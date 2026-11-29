@@ -13,6 +13,8 @@ import categoryRoutes from "./routes/category.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
 import orderRoutes from "./routes/order.routes.js"
+import adminOrderRoutes from "./routes/admin-order.routes.js"
+import ipRateLimiter from "./middleware/rateLimiter.middleware.js";
 
 const app = express();
 
@@ -33,6 +35,9 @@ app.use(cookieParser());
 
 // HTTP request logging
 app.use(pinoHttp());
+
+// ip rate limitting
+app.use(ipRateLimiter);
 
 // Health check API
 app.get("/health", async (req, res) => {
@@ -73,6 +78,7 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/admin/orders", adminOrderRoutes);
 
 // Basic welcome route
 app.get("/", (req, res) => {

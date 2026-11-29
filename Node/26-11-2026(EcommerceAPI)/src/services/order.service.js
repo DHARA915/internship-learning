@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import orderRepository from "../repositories/order.repository.js";
+import emailQueue from "../queues/email.queue.js";
 
 class OrderService {
 
-    //=============================For customer  =============================================================================================
+    //=============================For customer  =====================
 
-    async placeOrder(userId) {
+    async placeOrder(userId, userEmail) {
 
-        return orderRepository.executeTransaction(async (client) => {
+        const result = await orderRepository.executeTransaction(async (client) => {
 
             // 1. Fetch customer's cart items and lock products
             const cartItems = await orderRepository.findCartItemsForOrder(
@@ -101,13 +102,32 @@ class OrderService {
             // 9. Clear customer's cart items
             await orderRepository.clearCartItems(client, userId);
 
-            // 10. Return order details
+            // 10. Return order details from transaction
             return {
                 order,
                 items: orderItems
             };
 
+
+
         });
+
+        // Add email job after successful transaction commit
+        try {
+            await emailQueue.add("order-confirmation", {
+                orderId: result.order.id,
+                orderNumber: result.order.order_number,
+                email: userEmail,
+                totalAmount: result.order.total_amount
+            });
+
+            console.log("Order confirmation job added successfully");
+        } catch (error) {
+            console.error("Failed to add email job:", error.message);
+        }
+
+        return result;
+
     }
 
     // Get all orders placed by a customer
@@ -188,6 +208,74 @@ class OrderService {
 
             return cancelledOrder;
         });
+    }
+
+    //============================== FOR ADMIN ================================
+
+    // GET ALL ORDERS (Admin) - Filtering and Pagination
+    async getAllOrders({
+        status = null,
+        page = 1,
+        limit = 10
+    } = {}) {
+        const result = await orderRepository.findAllOrders({
+            status,
+            page,
+            limit
+        });
+
+        return result;
+    }
+
+    // GET ORDER BY ID 
+    async getAnyOrderById(orderId) {
+        const order = await orderRepository.findOrderById(orderId);
+
+        if (!order) {
+            const error = new Error("Order not found");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        return order;
+    }
+
+    async updateOrderStatus(orderId, newStatus) {
+        // 1. Find the existing order
+        const order = await orderRepository.findOrderById(orderId);
+
+        if (!order) {
+            const error = new Error("Order not found");
+            error.statusCode = 404;
+            throw error;
+        }
+
+        // 2. Define allowed status transitions
+        const allowedTransitions = {
+            pending: ["confirmed"],
+            confirmed: ["processing"],
+            processing: ["shipped"],
+            shipped: ["delivered"],
+            delivered: [],
+            cancelled: []
+        };
+
+        // 3. Check whether the transition is allowed
+        if (!allowedTransitions[order.status].includes(newStatus)) {
+            const error = new Error(
+                `Cannot change order status from "${order.status}" to "${newStatus}"`
+            );
+            error.statusCode = 409;
+            throw error;
+        }
+
+        // 4. Update the order status
+        const updatedOrder = await orderRepository.updateOrderStatus(
+            orderId,
+            newStatus
+        );
+
+        return updatedOrder;
     }
 
 }

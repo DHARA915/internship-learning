@@ -327,6 +327,138 @@ class OrderRepository {
         return result.rows[0] || null;
     }
 
+    // ==================== ADMIN REPOSITORY ================================
+    // Get all orders with status filtering and pagination (Admin)
+    async findAllOrders({ status, page, limit }) {
+        const offset = (page - 1) * limit;
+
+        // 1. Count matching orders
+        const countQuery = `
+        SELECT COUNT(*) AS total
+        FROM orders o
+        WHERE ($1::varchar IS NULL OR o.status = $1)
+    `;
+
+        const countResult = await pool.query(countQuery, [status]);
+
+        const total = Number(countResult.rows[0].total);
+
+        // 2. Fetch paginated orders
+        const query = `
+        SELECT
+            o.id,
+            o.user_id,
+            u.name AS customer_name,
+            u.email AS customer_email,
+            o.order_number,
+            o.status,
+            o.payment_status,
+            o.subtotal,
+            o.total_amount,
+            o.created_at,
+            o.updated_at,
+            COALESCE(
+                json_agg(
+                    json_build_object(
+                        'id', oi.id,
+                        'product_id', oi.product_id,
+                        'product_name', oi.product_name,
+                        'quantity', oi.quantity,
+                        'unit_price', oi.unit_price,
+                        'item_subtotal', oi.quantity * oi.unit_price
+                    )
+                    ORDER BY oi.id
+                ) FILTER (WHERE oi.id IS NOT NULL),
+                '[]'::json
+            ) AS items
+        FROM orders o
+        INNER JOIN users u ON o.user_id = u.id
+        LEFT JOIN order_items oi ON o.id = oi.order_id
+        WHERE ($1::varchar IS NULL OR o.status = $1)
+        GROUP BY o.id, u.name, u.email
+        ORDER BY o.created_at DESC, o.id DESC
+        LIMIT $2 OFFSET $3
+    `;
+
+        const result = await pool.query(query, [
+            status,
+            limit,
+            offset
+        ]);
+
+        return {
+            orders: result.rows,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
+        };
+    }
+
+    // Find any order by ID with customer details and order items (Admin)
+    async findOrderById(orderId) {
+        const query = `
+        SELECT
+            o.id,
+            o.user_id,
+            u.name AS customer_name,
+            u.email AS customer_email,
+            o.order_number,
+            o.status,
+            o.payment_status,
+            o.subtotal,
+            o.total_amount,
+            o.created_at,
+            o.updated_at,
+            COALESCE(
+                json_agg(
+                    json_build_object(
+                        'id', oi.id,
+                        'product_id', oi.product_id,
+                        'product_name', oi.product_name,
+                        'quantity', oi.quantity,
+                        'unit_price', oi.unit_price,
+                        'item_subtotal', oi.quantity * oi.unit_price
+                    )
+                    ORDER BY oi.id
+                ) FILTER (WHERE oi.id IS NOT NULL),
+                '[]'::json
+            ) AS items
+        FROM orders o
+        INNER JOIN users u ON o.user_id = u.id
+        LEFT JOIN order_items oi ON o.id = oi.order_id
+        WHERE o.id = $1
+        GROUP BY o.id, u.name, u.email
+    `;
+
+        const result = await pool.query(query, [orderId]);
+
+        return result.rows[0] || null;
+    }
+
+    // Update order status (Admin)
+    async updateOrderStatus(orderId, status) {
+        const query = `
+        UPDATE orders
+        SET status = $1,
+            updated_at = NOW()
+        WHERE id = $2
+        RETURNING
+            id,
+            user_id,
+            order_number,
+            status,
+            payment_status,
+            subtotal,
+            total_amount,
+            updated_at
+    `;
+
+        const result = await pool.query(query, [status, orderId]);
+
+        return result.rows[0] || null;
+    }
+
 }
 
 export default new OrderRepository();
