@@ -1,8 +1,12 @@
+import http from 'node:http';
 import app from './app.js';
 import pool from './config/db.js';
 import redis from './config/redis.js';
 import { env } from './config/env.js';
 import { describeError } from './utils/startupErrors.js';
+import { createSocketServer } from './realtime/socket.js';
+import holdExpiryQueue from './queues/holdExpiry.queue.js';
+import { startHoldExpiryWorker } from './workers/holdExpiry.worker.js';
 
 const PORT = env.PORT;
 
@@ -40,7 +44,13 @@ const startServer = async () => {
       console.log('Redis not configured (REDIS_URL is empty): using in-memory rate limits');
     }
 
-    const server = app.listen(PORT, () => {
+    // one HTTP server for the REST API and Socket.IO (live seat updates)
+    const server = http.createServer(app);
+    const io = createSocketServer(server);
+    const worker = startHoldExpiryWorker();
+    console.log(worker ? 'Seat holds: Redis + BullMQ expiry worker' : 'Seat holds: in memory (REDIS_URL is empty)');
+
+    server.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
     });
     server.on('error', (e: NodeJS.ErrnoException) => {
@@ -49,7 +59,9 @@ const startServer = async () => {
     });
 
     const shutdown = async () => {
-      server.close();
+      await io.close(); // also closes the HTTP server
+      await worker?.close();
+      await holdExpiryQueue.close();
       await pool.end();
       redis?.disconnect();
       process.exit(0);

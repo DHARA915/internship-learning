@@ -9,3 +9,7 @@ export const publicEventKeys = {
 /** Published, upcoming events. Keeps showing the old list while a new search loads. */
 export const usePublicEvents = (filter: PublicEventFilter) =>
   useQuery({ queryKey: publicEventKeys.list(filter), queryFn: () => eventsApi.list(filter), placeholderData: keepPreviousData });
+
+/** One published event (public). */
+export const usePublicEvent = (id: string) =>
+  useQuery({ queryKey: ['events', 'public', 'detail', id], queryFn: () => eventsApi.get(id), retry: false });

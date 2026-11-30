@@ -36,4 +36,16 @@ export const authRateLimiter = rateLimit({
   store: store('rl:auth:'),
 });
 
+/** Seat clicks per signed-in user (generous for real use, stops scripted hammering). Use AFTER authenticate. */
+export const holdRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: tooMany,
+  keyGenerator: (req) => `user:${req.user?.id ?? 'anonymous'}`,
+  skip: () => env.NODE_ENV === 'test',
+  store: store('rl:hold:'),
+});
+
 export default ipRateLimiter;

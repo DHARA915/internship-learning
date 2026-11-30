@@ -9,6 +9,7 @@ const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const ComingSoonPage = lazy(() => import('@/pages/ComingSoonPage'));
 const UserEventsPage = lazy(() => import('@/pages/user/UserEventsPage'));
+const UserEventDetailPage = lazy(() => import('@/pages/user/UserEventDetailPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const AdminEventsPage = lazy(() => import('@/pages/admin/AdminEventsPage'));
 const AdminVenuesPage = lazy(() => import('@/pages/admin/AdminVenuesPage'));
@@ -35,6 +36,7 @@ export function AppRouter() {
           <Route element={<RoleRoute role="user" />}>
             <Route element={<UserLayout />}>
               <Route path="/events" element={<UserEventsPage />} />
+              <Route path="/events/:id" element={<UserEventDetailPage />} />
               <Route path="/bookings" element={<ComingSoonPage title="My bookings" />} />
             </Route>
           </Route>

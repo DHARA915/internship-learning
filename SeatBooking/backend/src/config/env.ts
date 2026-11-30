@@ -15,7 +15,9 @@ const schema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('1d'),
   JWT_REFRESH_SECRET: z.string().min(16),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
-  SEAT_HOLD_TTL_SECONDS: z.coerce.number().default(300),
+  SEAT_HOLD_TTL_SECONDS: z.coerce.number().positive().default(300),
+  // how many seats one user may hold (and later book) per event
+  MAX_SEATS_PER_USER: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().default(60000),
   RATE_LIMIT_MAX: z.coerce.number().default(100),
   UPLOAD_DIR: z.string().default('uploads'),

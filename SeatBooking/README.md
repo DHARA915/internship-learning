@@ -10,8 +10,9 @@ Built **module by module**. Done so far:
 | Venues | admin | cinemas / theatres / halls |
 | Seat maps | admin | seat layouts of a venue: grid, aisles, walkways, seat categories, auto seat labels |
 | Events | admin + everyone | shows in a hall with date, time and a price per seat category; draft → published → cancelled; public listing |
+| Seat selection | users | live seat map, 5-minute seat holds (Redis SET NX), automatic release (BullMQ), Socket.IO updates, countdown |
 
-Next: seat selection with holds (Redis SETNX + 5-minute TTL, BullMQ expiry), booking confirmation (transactions + row locks), live seat status (Socket.IO) and reservation history.
+Next: booking confirmation (verify the hold, PostgreSQL transaction + row locks, create the reservation), reservation history and cancellation.
 
 ## Run locally WITHOUT Docker (Windows)
 
@@ -64,8 +65,12 @@ For the test database too, see [Tests](#tests).
 | Login says "Network Error" | The backend is not running: start it (step 2) |
 
 ### Optional: Redis
-Only needed when the app runs on several servers, and later for the BullMQ seat-expiry jobs.
+Without Redis (`REDIS_URL` empty) everything works on one server: rate limits, seat holds, the seat cache and
+hold expiry timers live in the backend's memory, and are lost when it restarts.
+With Redis, holds use atomic Redis commands, expiry runs as BullMQ delayed jobs (they survive restarts) and
+several backend instances can share the work. That is the production setup (Docker Compose uses it).
 On Windows use [Memurai](https://www.memurai.com/) or Redis inside WSL, then set `REDIS_URL=redis://localhost:6379` in `backend/.env`.
+The startup log says which mode is active: `Seat holds: Redis + BullMQ expiry worker` or `Seat holds: in memory`.
 
 ## Or with Docker
 ```bash
@@ -176,6 +181,36 @@ Body (POST and PUT):
 
 Event shape: `{ id, title, description, imageUrl, startsAt, endsAt, durationMinutes, status, isPast, venue: { id, name, city, address }, seatMap: { id, name }, prices, minPrice, totalSeats, bookedSeats, availableSeats, publishedAt, cancelledAt, createdAt, updatedAt }`.
 
+## Seat selection API (users)
+| Method | Path | Auth | Result |
+|---|---|---|---|
+| GET | /api/events/:id/seats | optional | 200 seat map of a published event: `{ title, startsAt, stageLabel, rows, cols, prices, seats, myHold, holdSeconds, maxSeatsPerUser, open }` |
+| POST | /api/events/:id/holds | Bearer | body `{ seatId }` → 201 `{ hold: { seatId, label, expiresAt } }` (200 if you already hold it) |
+| DELETE | /api/events/:id/holds/:seatId | Bearer | 204: give the seat back |
+| GET | /api/events/:id/holds/me | Bearer | 200 `{ hold: { seatIds, expiresAt } }` |
+
+Each seat: `{ id, row, col, rowLabel, number, label, category, price, status: available | held | booked, heldByMe, holdExpiresAt? }`.
+`seatId` is the event's own seat id (`event_seats.id`). Who holds a seat is never sent, only `heldByMe`.
+
+**How a hold works**
+- Selecting a seat holds it for `SEAT_HOLD_TTL_SECONDS` (default 300). All of a user's seats for one event share one
+  timer: the first seat starts it, later seats join it, so the UI shows a single countdown.
+- Atomic: a Lua script does `GET` → limit check → `SET key value PX ttl` in one step. When 25 users click the same seat at
+  the same moment exactly one gets 201, the others 409 (covered by tests). At most `MAX_SEATS_PER_USER` (default 10) per user per event.
+- Expiry: the Redis key expires by itself, and a BullMQ delayed job (`hold-expiry` queue) releases it and broadcasts
+  `expired`. Releasing a seat cancels its job. A hold whose time has passed is always shown as available, even before the job ran.
+- 409 when the seat is booked, held by someone else, the limit is reached or the event has started; 404 for unknown seats/events.
+- Cache: the seat map is cached in Redis (`seats:<eventId>`, 60 s) and invalidated on every hold, release, expiry and event change.
+
+**Live updates (Socket.IO, same port as the API)**
+| Direction | Event | Payload |
+|---|---|---|
+| client → server | `event:join` / `event:leave` | `{ eventId }` (join answers `{ ok }`) |
+| server → room `event:<id>` | `seat:update` | `{ eventId, seatId, status: available \| held \| expired \| confirmed \| cancelled, userId?, holdExpiresAt? }` |
+| server → room `event:<id>` | `event:changed` | `{ eventId, reason: updated \| cancelled }`: reload the seat map |
+
+`confirmed` and `cancelled` are sent by the booking module (next).
+
 ### Data model so far
 ```
 users
@@ -206,7 +241,9 @@ backend/
     validators/      *.validator.ts    zod schemas
     models/          *.model.ts        TypeScript types
     middleware/      auth, role (RBAC), validate (body/params/query), rateLimiter (Redis or in-memory), error, notFound
-    queues/ workers/ BullMQ (seat-expiry module)
+    stores/          holdStore (Redis Lua or memory), seatCache
+    queues/ workers/ BullMQ hold-expiry queue + worker
+    realtime/        Socket.IO server and seat update broadcasts
     utils/           AppError, jwt, password, seatLabels (row letters + seat numbers), startupErrors
     app.ts  server.ts
 ```
@@ -220,14 +257,19 @@ npm run db:create
 npm run migrate:up
 Remove-Item Env:DATABASE_URL
 ```
-Then run `npm test` whenever you like.
+Then run `npm test` whenever you like. That runs the seat-hold tests with the in-memory store.
+To run them against Redis + BullMQ (Redis running locally, uses database 1):
+```powershell
+$env:REDIS_URL="redis://localhost:6379/1"; npm test; Remove-Item Env:REDIS_URL
+```
 
 ## Frontend structure
 ```
 frontend/src
   api/             axios client + interceptors
   components/      ui (shadcn-style) | common (DataTable, FormDialog, ConfirmDialog...) | layout (Admin/User)
-  features/        auth | events (public: types, api, cards) | admin/venues | admin/seat-maps | admin/events
+  features/        auth | events (public: types, api, cards) | booking (seat picker, holds, live updates)
+                   | admin/venues | admin/seat-maps | admin/events
                    (each: api, hooks, components, schema)
                    seat-maps/components/SeatGridEditor.tsx = the drag-to-paint layout editor
   pages/ routes/ providers/ lib/ hooks/
