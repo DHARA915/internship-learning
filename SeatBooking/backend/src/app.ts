@@ -11,8 +11,12 @@ import { env } from './config/env.js';
 import errorHandler from './middleware/error.middleware.js';
 import notFound from './middleware/notFound.middleware.js';
 import ipRateLimiter from './middleware/rateLimiter.middleware.js';
+import authenticate from './middleware/auth.middleware.js';
+import authorize from './middleware/role.middleware.js';
 
 import authRoutes from './routes/auth.routes.js';
+import venueRoutes from './routes/venue.routes.js';
+
 
 const app = express();
 
@@ -70,8 +74,15 @@ app.get('/health', async (_req, res) => {
   res.status(health.status === 'ok' ? 200 : 503).json(health);
 });
 
+// ========================= API ROUTES =========================================================
+
 // Routes 
 app.use('/api/auth', authRoutes);
+
+// ----------- ADMIN ROUTES----------------
+app.use('/api/venues', authenticate, authorize('admin'), venueRoutes); // admin only
+
+// ==============================================================================
 
 // Basic welcome route
 app.get('/', (_req, res) => {

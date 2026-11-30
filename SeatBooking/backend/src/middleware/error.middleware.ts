@@ -18,6 +18,11 @@ const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return res.status(409).json({ message: 'This record already exists', code: 'CONFLICT' });
   }
 
+  // Postgres foreign-key violation (safety net: something still references this record)
+  if (err?.code === '23503') {
+    return res.status(409).json({ message: 'This record is linked to other data', code: 'CONFLICT' });
+  }
+
   logger.error({ err, path: req.originalUrl, method: req.method }, 'Unhandled error');
   res.status(500).json({ message: 'Something went wrong', code: 'INTERNAL_ERROR' });
 };
