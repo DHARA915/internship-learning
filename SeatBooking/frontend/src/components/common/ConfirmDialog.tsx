@@ -9,7 +9,8 @@ interface ConfirmDialogProps {
   icon?: ComponentType;
   variant?: 'danger' | 'primary';
   confirmLabel?: string;
-  onConfirm: () => void | Promise<void>;
+  /** Return false to keep the dialog open (e.g. the request failed). */
+  onConfirm: () => void | boolean | Promise<void | boolean>;
 }
 
 export function ConfirmDialog({ open, onOpenChange, title, description, icon: Icon, variant = 'primary', confirmLabel = 'Confirm', onConfirm }: ConfirmDialogProps) {

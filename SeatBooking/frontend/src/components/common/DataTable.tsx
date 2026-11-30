@@ -197,7 +197,7 @@ export function DataTable<T>({
         </div>
       )}
 
-      <div className="overflow-x-auto p-3">
+      <div className="relative overflow-x-auto p-3">
         <table
           className="w-full border-separate border-spacing-0 text-left text-sm"
           style={{ minWidth }}
