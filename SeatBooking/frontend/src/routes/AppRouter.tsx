@@ -6,6 +6,7 @@ import { PublicOnlyRoute, RoleRoute } from '@/features/auth/components/RouteGuar
 import { homePathFor, useAuth } from '@/features/auth/AuthContext';
 
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
+const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const ComingSoonPage = lazy(() => import('@/pages/ComingSoonPage'));
 const UserEventsPage = lazy(() => import('@/pages/user/UserEventsPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
@@ -25,6 +26,7 @@ export function AppRouter() {
 
           <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
           </Route>
 
           <Route element={<RoleRoute role="user" />}>
