@@ -17,9 +17,10 @@ api.interceptors.response.use(
   (res) => res,
   (error: AxiosError<{ message?: string; details?: unknown }>) => {
     const status = error.response?.status;
-    if (status === 401 && !error.config?.url?.includes('/auth/login')) {
+    // a wrong password on login/register is a normal form error, not an expired session
+    if (status === 401 && !/\/auth\/(login|register)/.test(error.config?.url ?? '')) {
       storage.clear();
-      if (location.pathname !== '/login') location.assign('/login');
+      if (!['/login', '/register'].includes(location.pathname)) location.assign('/login');
     }
     return Promise.reject(new ApiError(error.response?.data?.message ?? error.message ?? 'Network error', status, error.response?.data?.details));
   },

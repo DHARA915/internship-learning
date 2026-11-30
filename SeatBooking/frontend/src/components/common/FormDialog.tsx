@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { CommonDialog } from '@/components/common/CommonDialog';
-import { FormField, type FieldOption, type FormFieldType } from '@/components/form-field/FormField';
+import { FormField, type FieldOption, type FormFieldProps, type FormFieldType } from '@/components/form-field/FormField';
 import { cn } from '@/lib/utils';
 
 export type FormValues = Record<string, any>;
@@ -10,7 +10,8 @@ export type FormErrors = Record<string, string | undefined>;
 export interface FieldConfig {
   name: string;
   label: string;
-  type?: FormFieldType;
+  /** Any FormField type that holds a string value (checkbox holds a boolean, so it is left out). */
+  type?: Exclude<FormFieldType, 'checkbox'>;
   placeholder?: string;
   helperText?: string;
   options?: FieldOption[];
@@ -48,18 +49,21 @@ export function FormDialog({ fields, values, errors, onChange, ...dialog }: Form
           return (
             <FormFieldWithSection key={f.name} section={f.section}>
               <FormField
-                type={f.type ?? 'text'}
-                name={f.name}
-                label={f.label}
-                placeholder={f.placeholder}
-                helperText={f.helperText}
-                options={f.options}
-                required={f.required}
-                min={f.min}
-                value={values[f.name] ?? ''}
-                onChange={(v) => onChange(f.name, v)}
-                error={errors[f.name]}
-                className={cn(f.span === 2 && 'tablet:col-span-2')}
+                {...({
+                  type: f.type ?? 'text',
+                  name: f.name,
+                  label: f.label,
+                  placeholder: f.placeholder,
+                  helperText: f.helperText,
+                  options: f.options ?? [],
+                  required: f.required,
+                  min: f.min,
+                  value: values[f.name] ?? '',
+                  onChange: (v: string) => onChange(f.name, v),
+                  error: errors[f.name],
+                  className: cn(f.span === 2 && 'tablet:col-span-2'),
+                  // one config object serves every type; the switch in FormField picks the props it needs
+                } as FormFieldProps)}
               />
             </FormFieldWithSection>
           );

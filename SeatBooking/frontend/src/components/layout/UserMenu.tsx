@@ -15,7 +15,7 @@ export function UserMenu() {
         <p className="text-sm font-semibold">{user.name}</p>
         <p className="text-xs capitalize text-muted-foreground">{user.role}</p>
       </div>
-      <Button variant="outline" size="icon" aria-label="Log out" onClick={() => { logout(); navigate('/login', { replace: true }); }}>
+      <Button variant="outline" size="icon" aria-label="Log out" onClick={async () => { await logout(); navigate('/login', { replace: true }); }}>
         <LogOut />
       </Button>
     </div>
