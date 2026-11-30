@@ -38,8 +38,8 @@ function translate(err: unknown): never {
     throw new AppError(400, 'Validation failed', 'VALIDATION_ERROR', [{ field: 'venueId', message: 'Venue not found' }]);
   }
   if (code === '23503') {
-    // seats are referenced by event bookings (later modules)
-    throw AppError.conflict('This seat map is used by events, so its layout cannot be changed or deleted');
+    // seats / the map are referenced by events (events.seat_map_id, event_seats.seat_id)
+    throw AppError.conflict('This seat map is used by events, so its seats cannot be changed and it cannot be deleted');
   }
   throw err;
 }
@@ -103,22 +103,43 @@ export const seatMapRepository = {
   },
 
   /**
-   * Replaces the whole layout atomically. The seat map row is locked (FOR UPDATE) first, so two
+   * Saves details + layout atomically. The seat map row is locked (FOR UPDATE) first, so two
    * admins saving the same map at the same moment are applied one after the other, never mixed.
+   *  - same seats as before: only the details are updated (works even when events use the map)
+   *  - different seats: all seats are replaced. If events use them, the FK from event_seats
+   *    makes the DELETE fail and the API answers 409.
+   *  - another venue: not allowed while events use the map (they would silently move venue).
    * Returns undefined when the seat map does not exist.
    */
   async replace(id: string, data: SeatMapWrite): Promise<SeatMapRow | undefined> {
     try {
       return await withTransaction(async (client) => {
-        const locked = await client.query('SELECT id FROM seat_maps WHERE id = $1 FOR UPDATE', [id]);
+        const locked = await client.query<{ venue_id: string }>('SELECT venue_id FROM seat_maps WHERE id = $1 FOR UPDATE', [id]);
         if (locked.rowCount === 0) return undefined;
+
+        if (locked.rows[0]!.venue_id !== data.venueId) {
+          const used = await client.query('SELECT 1 FROM events WHERE seat_map_id = $1 LIMIT 1', [id]);
+          if (used.rowCount) throw AppError.conflict('This seat map is used by events, so it cannot be moved to another venue');
+        }
 
         await client.query(
           `UPDATE seat_maps SET venue_id = $1, name = $2, stage_label = $3, rows_count = $4, cols_count = $5 WHERE id = $6`,
           [data.venueId, data.name, data.stageLabel, data.rows, data.cols, id],
         );
-        await client.query('DELETE FROM seats WHERE seat_map_id = $1', [id]);
-        await insertSeats(client, id, data.seats);
+
+        const current = await client.query<{ row_index: number; col_index: number; category: SeatCategory }>(
+          'SELECT row_index, col_index, category FROM seats WHERE seat_map_id = $1 ORDER BY row_index, col_index',
+          [id],
+        );
+        const next = [...data.seats].sort((a, b) => a.row - b.row || a.col - b.col);
+        const sameLayout =
+          current.rows.length === next.length &&
+          current.rows.every((s, i) => s.row_index === next[i]!.row && s.col_index === next[i]!.col && s.category === next[i]!.category);
+
+        if (!sameLayout) {
+          await client.query('DELETE FROM seats WHERE seat_map_id = $1', [id]);
+          await insertSeats(client, id, data.seats);
+        }
         return findSummary(client, id);
       });
     } catch (err) {

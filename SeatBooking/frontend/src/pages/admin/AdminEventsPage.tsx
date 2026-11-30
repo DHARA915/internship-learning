@@ -1,106 +1,212 @@
-import { useState } from 'react';
-import { CalendarPlus, PencilLine, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Ban, CalendarPlus, PencilLine, Plus, RefreshCw, Rocket, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { FormDialog, type FieldConfig, type FormErrors, type FormValues } from '@/components/common/FormDialog';
+import { cn } from '@/lib/utils';
+import { EventFormDialog } from '@/features/admin/events/components/EventFormDialog';
+import { EventStatusBadge } from '@/features/admin/events/components/EventStatusBadge';
+import { useAdminEvents, useCancelEvent, useDeleteEvent, usePublishEvent } from '@/features/admin/events/hooks/useAdminEvents';
+import { useSeatMaps } from '@/features/admin/seat-maps/hooks/useSeatMaps';
+import { useVenues } from '@/features/admin/venues/hooks/useVenues';
+import { EventImage } from '@/features/events/components/EventImage';
+import { formatEventDate, formatPrice, formatTimeRange } from '@/features/events/format';
+import type { Event } from '@/features/events/types';
 
-interface EventRow { id: string; title: string; venue: string; date: string; capacity: number; booked: number; status: 'draft' | 'published' | 'closed' }
-
-// TODO: replace with TanStack Query hooks once the events API exists.
-const INITIAL: EventRow[] = [
-  { id: '1', title: 'Dune: Part Three', venue: 'PVR Icon', date: '2026-12-12', capacity: 200, booked: 116, status: 'published' },
-  { id: '2', title: 'Arijit Singh Live', venue: 'DY Patil Stadium', date: '2026-12-18', capacity: 5000, booked: 4688, status: 'published' },
-  { id: '3', title: 'Jazz at Dusk', venue: 'Blue Frog', date: '2026-12-26', capacity: 150, booked: 0, status: 'draft' },
+type Tab = 'all' | 'upcoming' | 'draft' | 'past' | 'cancelled';
+const TABS: { value: Tab; label: string; match: (e: Event) => boolean }[] = [
+  { value: 'all', label: 'All', match: () => true },
+  { value: 'upcoming', label: 'Published', match: (e) => e.status === 'published' && !e.isPast },
+  { value: 'draft', label: 'Drafts', match: (e) => e.status === 'draft' },
+  { value: 'past', label: 'Ended', match: (e) => e.status === 'published' && e.isPast },
+  { value: 'cancelled', label: 'Cancelled', match: (e) => e.status === 'cancelled' },
 ];
 
-// The modal is generic: these field definitions are all it needs.
-const EVENT_FIELDS: FieldConfig[] = [
-  { name: 'title', label: 'Event title', placeholder: 'e.g. Dune: Part Three', required: true, span: 2 },
-  { name: 'venue', label: 'Venue', required: true },
-  { name: 'date', label: 'Date', type: 'date', required: true },
-  { name: 'capacity', label: 'Capacity', type: 'number', min: 1, required: true, helperText: 'Total seats available' },
-  { name: 'status', label: 'Status', type: 'select', options: [
-    { label: 'Draft', value: 'draft' }, { label: 'Published', value: 'published' }, { label: 'Closed', value: 'closed' },
-  ] },
-];
+type Action = { kind: 'publish' | 'cancel' | 'delete'; event: Event };
 
-const DEFAULTS: FormValues = { status: 'draft' };
-const BADGE = { published: ['active', 'Published'], closed: ['inactive', 'Closed'], draft: ['option', 'Draft'] } as const;
-
-function validate(v: FormValues): FormErrors {
-  const e: FormErrors = {};
-  if (!String(v.title ?? '').trim()) e.title = 'Event title is required';
-  if (!String(v.venue ?? '').trim()) e.venue = 'Venue is required';
-  if (!v.date) e.date = 'Date is required';
-  if (!(Number(v.capacity) >= 1)) e.capacity = 'Capacity must be at least 1';
-  return e;
-}
+// what the admin may do in each state (the API enforces the same rules)
+const can = {
+  edit: (e: Event) => e.status !== 'cancelled' && !e.isPast,
+  publish: (e: Event) => e.status === 'draft' && new Date(e.startsAt).getTime() > Date.now(),
+  cancel: (e: Event) => e.status !== 'cancelled' && !e.isPast,
+  delete: (e: Event) => e.status !== 'published' && e.bookedSeats === 0,
+};
 
 export default function AdminEventsPage() {
-  const [events, setEvents] = useState(INITIAL);
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<EventRow | null>(null);
-  const [deleting, setDeleting] = useState<EventRow | null>(null);
-  const [values, setValues] = useState<FormValues>(DEFAULTS);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const { data: events = [], isLoading, isError, error, refetch, isFetching } = useAdminEvents();
+  const { data: venues = [] } = useVenues();
+  const { data: seatMaps = [] } = useSeatMaps();
+  const publishEvent = usePublishEvent();
+  const cancelEvent = useCancelEvent();
+  const deleteEvent = useDeleteEvent();
 
-  const openCreate = () => { setEditing(null); setValues(DEFAULTS); setErrors({}); setOpen(true); };
-  const openEdit = (e: EventRow) => { setEditing(e); setValues({ ...e }); setErrors({}); setOpen(true); };
+  const [tab, setTab] = useState<Tab>('all');
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<Event | null>(null);
+  const [action, setAction] = useState<Action | null>(null);
 
-  const save = () => {
-    const errs = validate(values);
-    setErrors(errs);
-    if (Object.keys(errs).length) return false;
-    const row = { title: String(values.title).trim(), venue: String(values.venue).trim(), date: values.date, capacity: Number(values.capacity), status: values.status } as const;
-    setEvents((prev) => editing
-      ? prev.map((e) => (e.id === editing.id ? { ...e, ...row } : e))
-      : [{ id: crypto.randomUUID(), booked: 0, ...row }, ...prev]);
+  const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.value, events.filter(t.match).length])) as Record<Tab, number>, [events]);
+  const visible = useMemo(() => events.filter(TABS.find((t) => t.value === tab)!.match), [events, tab]);
+
+  const openCreate = () => { setEditing(null); setFormOpen(true); };
+  const openEdit = (e: Event) => { setEditing(e); setFormOpen(true); };
+
+  const runAction = async () => {
+    if (!action) return;
+    const { kind, event } = action;
+    try {
+      if (kind === 'publish') await publishEvent.mutateAsync(event.id);
+      if (kind === 'cancel') await cancelEvent.mutateAsync(event.id);
+      if (kind === 'delete') await deleteEvent.mutateAsync(event.id);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Something went wrong');
+      return false;
+    }
   };
 
-  const columns: DataTableColumn<EventRow>[] = [
-    { key: 'title', header: 'Event', isSort: true, cellClassName: 'font-semibold', cell: (e) => e.title },
-    { key: 'venue', header: 'Venue', isSort: true, cell: (e) => e.venue },
-    { key: 'date', header: 'Date', isSort: true, cell: (e) => new Date(e.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) },
-    { key: 'booked', header: 'Booked', isSort: true, cell: (e) => `${e.booked} / ${e.capacity}` },
-    { key: 'status', header: 'Status', cell: (e) => <Badge variant={BADGE[e.status][0]}>{BADGE[e.status][1]}</Badge> },
+  const columns: DataTableColumn<Event>[] = [
     {
-      key: 'actions', header: 'Actions', srOnlyHeader: true, align: 'right', headerClassName: 'w-28',
+      key: 'title', header: 'Event', isSort: true,
       cell: (e) => (
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" size="icon" aria-label={`Edit ${e.title}`} onClick={() => openEdit(e)}><PencilLine /></Button>
-          <Button variant="destructive" size="icon" aria-label={`Delete ${e.title}`} onClick={() => setDeleting(e)}><Trash2 /></Button>
+        <div className="flex items-center gap-4">
+          <EventImage url={e.imageUrl} title={e.title} className="h-11 w-16 shrink-0 rounded-lg" />
+          <div className="min-w-0">
+            <p className="font-semibold leading-snug">{e.title}</p>
+            <p className="truncate text-muted-foreground">{e.venue.name}, {e.venue.city} · {e.seatMap.name}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'startsAt', header: 'When', isSort: true,
+      cell: (e) => (
+        <div className="whitespace-nowrap">
+          <p className="font-medium">{formatEventDate(e.startsAt)}</p>
+          <p className="text-muted-foreground">{formatTimeRange(e.startsAt, e.endsAt)}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'bookedSeats', header: 'Booked', isSort: true,
+      cell: (e) => {
+        const pct = e.totalSeats ? Math.round((e.bookedSeats / e.totalSeats) * 100) : 0;
+        return (
+          <div className="w-28">
+            <p className="tabular-nums"><span className="font-semibold">{e.bookedSeats}</span> / {e.totalSeats}</p>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Seats booked">
+              <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        );
+      },
+    },
+    { key: 'minPrice', header: 'From', isSort: true, cell: (e) => (e.minPrice === null ? '—' : formatPrice(e.minPrice)) },
+    { key: 'status', header: 'Status', cell: (e) => <EventStatusBadge event={e} /> },
+    {
+      key: 'actions', header: 'Actions', srOnlyHeader: true, align: 'right', headerClassName: 'w-44',
+      cell: (e) => (
+        <div className="flex items-center justify-end gap-2">
+          {can.publish(e) && (
+            <Button size="icon" aria-label={`Publish ${e.title}`} title="Publish" onClick={() => setAction({ kind: 'publish', event: e })}><Rocket /></Button>
+          )}
+          {can.edit(e) && (
+            <Button variant="outline" size="icon" aria-label={`Edit ${e.title}`} title="Edit" onClick={() => openEdit(e)}><PencilLine /></Button>
+          )}
+          {can.cancel(e) && (
+            <Button variant="outline" size="icon" aria-label={`Cancel ${e.title}`} title="Cancel event" onClick={() => setAction({ kind: 'cancel', event: e })}><Ban /></Button>
+          )}
+          {can.delete(e) && (
+            <Button variant="destructive" size="icon" aria-label={`Delete ${e.title}`} title="Delete" onClick={() => setAction({ kind: 'delete', event: e })}><Trash2 /></Button>
+          )}
         </div>
       ),
     },
   ];
 
+  const confirm = action && {
+    publish: {
+      title: 'Publish event?', label: 'Publish', variant: 'primary' as const, icon: Rocket,
+      text: <><span className="font-medium text-foreground">{action.event.title}</span> becomes visible to everyone and tickets go on sale. The hall can no longer be changed.</>,
+    },
+    cancel: {
+      title: 'Cancel event?', label: 'Cancel event', variant: 'danger' as const, icon: Ban,
+      text: <><span className="font-medium text-foreground">{action.event.title}</span> is taken off sale and the hall's time slot is freed. This cannot be undone.</>,
+    },
+    delete: {
+      title: 'Delete event?', label: 'Delete event', variant: 'danger' as const, icon: Trash2,
+      text: <><span className="font-medium text-foreground">{action.event.title}</span> will be removed permanently.</>,
+    },
+  }[action.kind];
+
   return (
     <>
-      <PageHeader title="Events" description="Create and manage events."
-        actions={<Button size="lg" onClick={openCreate}><Plus />New event</Button>} />
-
-      <DataTable columns={columns} data={events} getRowKey={(e) => e.id} caption="Events" minWidth={720}
-        searchFields={['title', 'venue']} searchPlaceholder="Search events" pageSize={5} />
-
-      <FormDialog
-        open={open} onOpenChange={setOpen}
-        icon={editing ? <PencilLine /> : <CalendarPlus />}
-        title={editing ? 'Edit event' : 'Create new event'}
-        description={editing ? 'Update the event details.' : 'Add the details attendees will see.'}
-        saveLabel={editing ? 'Save changes' : 'Create event'}
-        fields={EVENT_FIELDS} values={values} errors={errors}
-        onChange={(name, v) => { setValues((p) => ({ ...p, [name]: v })); setErrors((p) => ({ ...p, [name]: undefined })); }}
-        onSubmit={save}
+      <PageHeader
+        title="Events"
+        description="Shows in your halls: date, time and ticket prices."
+        actions={<Button size="lg" onClick={openCreate}><Plus />New event</Button>}
       />
 
+      {isLoading && <p role="status" className="rounded-2xl bg-card p-10 text-center text-muted-foreground shadow-sm">Loading events…</p>}
+
+      {isError && (
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl bg-card p-10 text-center shadow-sm">
+          <p className="text-danger">{error instanceof Error ? error.message : 'Could not load events'}</p>
+          <Button variant="outline" onClick={() => refetch()} disabled={isFetching}><RefreshCw />Try again</Button>
+        </div>
+      )}
+
+      {!isLoading && !isError && (
+        <>
+          <div role="tablist" aria-label="Filter events" className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-tertiary p-1 tablet:w-fit">
+            {TABS.map((t) => (
+              <button
+                key={t.value}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.value}
+                onClick={() => setTab(t.value)}
+                className={cn(
+                  'flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  tab === t.value ? 'bg-card text-brand shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {t.label}
+                <span className="rounded-full bg-line px-1.5 text-xs tabular-nums">{counts[t.value]}</span>
+              </button>
+            ))}
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={visible}
+            getRowKey={(e) => e.id}
+            caption="Events"
+            minWidth={900}
+            searchFields={['title']}
+            searchPlaceholder="Search events"
+            pageSize={10}
+            emptyMessage={
+              tab === 'all'
+                ? <span className="inline-flex flex-col items-center gap-2"><CalendarPlus className="size-6 text-brand" />No events yet. Click “New event” to schedule your first show.</span>
+                : 'No events here.'
+            }
+          />
+        </>
+      )}
+
+      <EventFormDialog open={formOpen} onOpenChange={setFormOpen} event={editing} venues={venues} seatMaps={seatMaps} />
+
       <ConfirmDialog
-        open={deleting !== null} onOpenChange={(o) => { if (!o) setDeleting(null); }}
-        icon={Trash2} variant="danger" title="Delete event?" confirmLabel="Delete event"
-        description={deleting && <><span className="font-medium text-foreground">{deleting.title}</span> will be removed permanently.</>}
-        onConfirm={() => { if (deleting) setEvents((p) => p.filter((e) => e.id !== deleting.id)); }}
+        open={action !== null}
+        onOpenChange={(o) => { if (!o) setAction(null); }}
+        icon={confirm?.icon}
+        variant={confirm?.variant}
+        title={confirm?.title ?? ''}
+        confirmLabel={confirm?.label}
+        description={confirm?.text}
+        onConfirm={runAction}
       />
     </>
   );

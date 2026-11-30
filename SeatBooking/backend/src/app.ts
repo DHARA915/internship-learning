@@ -17,6 +17,8 @@ import authorize from './middleware/role.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import venueRoutes from './routes/venue.routes.js';
 import seatMapRoutes from './routes/seatMap.routes.js';
+import eventRoutes from './routes/event.routes.js';
+import adminEventRoutes from './routes/adminEvent.routes.js';
 
 
 const app = express();
@@ -79,10 +81,12 @@ app.get('/health', async (_req, res) => {
 
 // Routes 
 app.use('/api/auth', authRoutes);
+app.use('/api/events', eventRoutes); // public: published events
 
 // ----------- ADMIN ROUTES----------------
 app.use('/api/venues', authenticate, authorize('admin'), venueRoutes); // admin only
 app.use('/api/seat-maps', authenticate, authorize('admin'), seatMapRoutes); // admin only
+app.use('/api/admin/events', authenticate, authorize('admin'), adminEventRoutes); // admin only
 
 // ==============================================================================
 

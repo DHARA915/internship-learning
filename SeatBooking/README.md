@@ -9,8 +9,9 @@ Built **module by module**. Done so far:
 | Auth | everyone | register, login, me, logout (JWT) |
 | Venues | admin | cinemas / theatres / halls |
 | Seat maps | admin | seat layouts of a venue: grid, aisles, walkways, seat categories, auto seat labels |
+| Events | admin + everyone | shows in a hall with date, time and a price per seat category; draft → published → cancelled; public listing |
 
-Next: events (an event = venue + seat map + date/prices), then seat holds (Redis + BullMQ), bookings and live seat status (Socket.IO).
+Next: seat selection with holds (Redis SETNX + 5-minute TTL, BullMQ expiry), booking confirmation (transactions + row locks), live seat status (Socket.IO) and reservation history.
 
 ## Run locally WITHOUT Docker (Windows)
 
@@ -127,15 +128,66 @@ Request body (POST and PUT), rows/cols are 0-based:
   seats are numbered 1…n left to right (aisles are skipped). Example seat: `{ "id", "row": 2, "col": 5, "rowLabel": "C", "number": 5, "label": "C5", "category": "vip" }`.
 - Errors: 400 per-field `details` (e.g. `seats.3`, `venueId: Venue not found`), 409 duplicate name in the same venue (case-insensitive).
 
+## Events API
+An event is a show in one hall (seat map) at a set time, with a ticket price for every seat category the hall uses.
+Creating an event copies the hall's seats into `event_seats` (all `available`); the booking modules lock and book those rows.
+
+**Admin** (`/api/admin/events`, admin only, `docs/seatbook-events.postman_collection.json`)
+
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/admin/events?status=&venueId= | 200 `{ events }`: every status, newest first |
+| POST | /api/admin/events | 201 `{ event }` as a **draft** |
+| GET | /api/admin/events/:id | 200 `{ event }` |
+| PUT | /api/admin/events/:id | 200 `{ event }` (the whole event) |
+| POST | /api/admin/events/:id/publish | 200 `{ event }`: on sale and visible to everyone |
+| POST | /api/admin/events/:id/cancel | 200 `{ event }`: off sale, frees the hall's time slot |
+| DELETE | /api/admin/events/:id | 204 |
+
+Body (POST and PUT):
+```json
+{
+  "seatMapId": "uuid",
+  "title": "Dune: Part Three",
+  "description": "IMAX 3D",
+  "imageUrl": "https://...",
+  "startsAt": "2026-12-12T13:00:00.000Z",
+  "durationMinutes": 150,
+  "prices": { "regular": 250, "premium": 350, "vip": 600 }
+}
+```
+- `startsAt` is ISO 8601 **with a timezone** and must be in the future. Duration 15–720 minutes.
+- Every seat category used in the hall needs a price (0–100000, at most 2 decimals); prices for categories the hall does not use are dropped.
+- **One hall, one event at a time:** a database exclusion constraint rejects overlapping, non-cancelled events in the same hall (409, also under simultaneous requests). Back-to-back is fine.
+
+| Action | Allowed when |
+|---|---|
+| edit | draft or published, not ended; the hall only while draft |
+| publish | draft, before it starts |
+| cancel | draft or published, before it ends |
+| delete | draft or cancelled, and no booked seats (cancel a published event first) |
+
+**Public** (`/api/events`, no login)
+
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/events?q=&city= | 200 `{ events }`: published events that have not ended, soonest first. `q` searches title and venue |
+| GET | /api/events/:id | 200 `{ event }`; drafts and cancelled events are 404 |
+
+Event shape: `{ id, title, description, imageUrl, startsAt, endsAt, durationMinutes, status, isPast, venue: { id, name, city, address }, seatMap: { id, name }, prices, minPrice, totalSeats, bookedSeats, availableSeats, publishedAt, cancelledAt, createdAt, updatedAt }`.
+
 ### Data model so far
 ```
 users
-venues      1 ── n  seat_maps   (ON DELETE RESTRICT: a venue with seat maps cannot be deleted)
-seat_maps   1 ── n  seats       (ON DELETE CASCADE)
-seats:      UNIQUE (seat_map_id, row_index, col_index), UNIQUE (seat_map_id, label)
+venues      1 ── n  seat_maps     (RESTRICT: a venue with seat maps cannot be deleted)
+seat_maps   1 ── n  seats         (CASCADE)
+seat_maps   1 ── n  events        (RESTRICT)   EXCLUDE: no overlapping non-cancelled events per hall
+events      1 ── n  event_prices  (CASCADE)    one price per seat category
+events      1 ── n  event_seats   (CASCADE)    this event's copy of every seat: available | booked
+seats       1 ── n  event_seats   (RESTRICT)
 ```
-`seats` are the physical seats. The booking modules will copy them per event (`event_seats`, which references `seats` with RESTRICT),
-so a layout that events use can no longer be re-drawn or deleted: the API then answers 409.
+Because `event_seats` references `seats`, a hall that events use can still be **renamed**, but its seats cannot be re-drawn,
+it cannot move to another venue and it cannot be deleted (409). Seat holds are kept in Redis, so the database only knows `available` / `booked`.
 
 ## Backend structure
 ```
@@ -175,7 +227,8 @@ Then run `npm test` whenever you like.
 frontend/src
   api/             axios client + interceptors
   components/      ui (shadcn-style) | common (DataTable, FormDialog, ConfirmDialog...) | layout (Admin/User)
-  features/        auth | admin/venues | admin/seat-maps (api, hooks, components, schema per feature)
+  features/        auth | events (public: types, api, cards) | admin/venues | admin/seat-maps | admin/events
+                   (each: api, hooks, components, schema)
                    seat-maps/components/SeatGridEditor.tsx = the drag-to-paint layout editor
   pages/ routes/ providers/ lib/ hooks/
 ```
