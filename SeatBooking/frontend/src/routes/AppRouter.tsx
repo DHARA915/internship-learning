@@ -1,0 +1,53 @@
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AdminLayout } from '@/components/layout/AdminLayout';
+import { UserLayout } from '@/components/layout/UserLayout';
+import { PublicOnlyRoute, RoleRoute } from '@/features/auth/components/RouteGuards';
+import { homePathFor, useAuth } from '@/features/auth/AuthContext';
+
+const LoginPage = lazy(() => import('@/pages/LoginPage'));
+const ComingSoonPage = lazy(() => import('@/pages/ComingSoonPage'));
+const UserEventsPage = lazy(() => import('@/pages/user/UserEventsPage'));
+const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
+const AdminEventsPage = lazy(() => import('@/pages/admin/AdminEventsPage'));
+
+function RootRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={user ? homePathFor(user.role) : '/login'} replace />;
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<div className="p-8 text-muted-foreground">Loading…</div>}>
+        <Routes>
+          <Route path="/" element={<RootRedirect />} />
+
+          <Route element={<PublicOnlyRoute />}>
+            <Route path="/login" element={<LoginPage />} />
+          </Route>
+
+          <Route element={<RoleRoute role="user" />}>
+            <Route element={<UserLayout />}>
+              <Route path="/events" element={<UserEventsPage />} />
+              <Route path="/bookings" element={<ComingSoonPage title="My bookings" />} />
+            </Route>
+          </Route>
+
+          <Route element={<RoleRoute role="admin" />}>
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminDashboardPage />} />
+              <Route path="events" element={<AdminEventsPage />} />
+              <Route path="venues" element={<ComingSoonPage title="Venues" />} />
+              <Route path="seat-maps" element={<ComingSoonPage title="Seat maps" />} />
+              <Route path="reservations" element={<ComingSoonPage title="Reservations" />} />
+              <Route path="users" element={<ComingSoonPage title="Users" />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<RootRedirect />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}

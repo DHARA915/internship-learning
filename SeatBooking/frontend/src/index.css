@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* ---- Responsive variants (use as tablet:, desktop:, wide: in components) ---- */
+@custom-variant tablet (@media (min-width: 768px));
+@custom-variant desktop (@media (min-width: 1024px));
+@custom-variant wide (@media (min-width: 1280px));
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+@custom-variant dark (&:is(.dark *));
+
+/* ---- Design tokens (shadcn-compatible) ---- */
+:root {
+  --background: oklch(0.985 0.002 250);
+  --foreground: oklch(0.2 0.02 265);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.96 0.005 250);
+  --muted-foreground: oklch(0.5 0.02 260);
+  --border: oklch(0.92 0.006 250);
+  --input: oklch(0.88 0.008 250);
+  --primary: oklch(0.45 0.2 277);
+  --primary-foreground: oklch(1 0 0);
+  --destructive: oklch(0.55 0.22 27);
+  --ring: oklch(0.55 0.2 277);
+  --line: oklch(0.94 0.005 250);
+  --line-strong: oklch(0.86 0.008 250);
+  --tertiary: oklch(0.965 0.006 255);
+  --brand: oklch(0.5 0.22 270);
+  --brand-soft: oklch(0.95 0.03 270);
+  --danger: oklch(0.55 0.22 27);
+  --danger-soft: oklch(0.96 0.03 27);
+  --button-primary: oklch(0.5 0.22 270);
+  --radius: 0.5rem;
+  /* seat status colours */
+  --seat-available: oklch(1 0 0);
+  --seat-selected: var(--primary);
+  --seat-held: oklch(0.93 0.09 85);
+  --seat-booked: oklch(0.88 0.01 260);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --color-seat-available: var(--seat-available);
+  --color-seat-selected: var(--seat-selected);
+  --color-seat-held: var(--seat-held);
+  --color-seat-booked: var(--seat-booked);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-tertiary: var(--tertiary);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-button-primary: var(--button-primary);
+  --radius-lg: var(--radius);
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans antialiased; }
+}
+
+/* ---- Reusable layout utilities ---- */
+@utility page-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 75rem;
+  padding-inline: 1rem;
+  @variant tablet { padding-inline: 1.5rem; }
+}
