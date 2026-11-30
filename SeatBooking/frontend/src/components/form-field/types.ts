@@ -52,8 +52,9 @@ export interface InputFieldProps extends Omit<BaseFieldProps<string>, 'value'> {
   // per-type options
   minLength?: number; // text, password (default 8), tel (default 10)
   maxLength?: number; // text, tel (default 10)
-  min?: number; // number
-  max?: number; // number
+  /** number: a number. date: "yyyy-mm-dd" (earlier days are greyed out in the picker). time: "HH:mm". */
+  min?: number | string;
+  max?: number | string;
   step?: number; // number, time
   requireStrong?: boolean; // password: upper + lower + digit + special
 }

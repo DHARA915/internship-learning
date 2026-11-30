@@ -119,6 +119,15 @@ export function EventFormDialog({ open, onOpenChange, event, venues, seatMaps }:
     }
   };
 
+  // Past days are greyed out in the date picker. When editing, the event's own date stays selectable
+  // (a running event keeps today's or yesterday's date).
+  const now = new Date();
+  const today = localDate(now);
+  const originalDate = event ? fromEvent(event).date : undefined;
+  const minDate = originalDate && originalDate < today ? originalDate : today;
+  // on today's date, earlier times are marked invalid too
+  const minTime = values.date === today ? localTime(now) : undefined;
+
   const noHalls = seatMaps.length === 0;
 
   return (
@@ -149,8 +158,8 @@ export function EventFormDialog({ open, onOpenChange, event, venues, seatMaps }:
             value={values.seatMapId} onChange={(v) => set('seatMapId', v)} error={errors.seatMapId}
             options={hallsOfVenue.map((m) => ({ label: `${m.name} · ${m.seatCount} seats`, value: m.id }))} />
 
-          <FormField type="date" name="date" label="Date" required value={values.date} onChange={(v) => set('date', v)} error={errors.date} />
-          <FormField type="time" name="time" label="Start time" required value={values.time} onChange={(v) => set('time', v)} error={errors.time} />
+          <FormField type="date" name="date" label="Date" required min={minDate} value={values.date} onChange={(v) => set('date', v)} error={errors.date} />
+          <FormField type="time" name="time" label="Start time" required min={minTime} value={values.time} onChange={(v) => set('time', v)} error={errors.time} />
           <FormField type="number" name="durationMinutes" label="Duration (minutes)" required min={MIN_DURATION} max={MAX_DURATION}
             helperText={/^\d+$/.test(values.durationMinutes) ? formatDuration(Number(values.durationMinutes)) : undefined}
             value={values.durationMinutes} onChange={(v) => set('durationMinutes', v)} error={errors.durationMinutes} />

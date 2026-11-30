@@ -49,20 +49,24 @@ export function validateInput(value: string, rules: Rules): string | undefined {
     case 'number': {
       const n = Number(value);
       if (Number.isNaN(n)) return 'Enter a valid number';
-      if (min !== undefined && n < min) return `Value must be at least ${min}`;
-      if (max !== undefined && n > max) return `Value must be at most ${max}`;
+      if (min !== undefined && n < Number(min)) return `Value must be at least ${min}`;
+      if (max !== undefined && n > Number(max)) return `Value must be at most ${max}`;
       return undefined;
     }
 
     case 'date':
-      // native date inputs give "YYYY-MM-DD"
-      return DATE_RE.test(value) && !Number.isNaN(new Date(`${value}T00:00:00`).getTime())
-        ? undefined
-        : 'Enter a valid date';
+      // native date inputs give "YYYY-MM-DD", so plain string comparison orders dates correctly
+      if (!DATE_RE.test(value) || Number.isNaN(new Date(`${value}T00:00:00`).getTime())) return 'Enter a valid date';
+      if (typeof min === 'string' && value < min) return 'Date is too early';
+      if (typeof max === 'string' && value > max) return 'Date is too late';
+      return undefined;
 
     case 'time':
       // native time inputs give "HH:mm" (24h)
-      return TIME_RE.test(value) ? undefined : 'Enter a valid time';
+      if (!TIME_RE.test(value)) return 'Enter a valid time';
+      if (typeof min === 'string' && value < min) return 'Time is too early';
+      if (typeof max === 'string' && value > max) return 'Time is too late';
+      return undefined;
 
     default:
       if (minLength !== undefined && value.length < minLength) return `Must be at least ${minLength} characters`;

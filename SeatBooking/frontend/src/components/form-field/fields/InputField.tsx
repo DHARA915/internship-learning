@@ -30,6 +30,9 @@ const INPUT_MODE: Partial<Record<InputType, 'email' | 'numeric' | 'decimal' | 'u
   search: 'search',
 };
 
+/** input types that understand min / max */
+const RANGED = new Set<InputType>(['number', 'date', 'time']);
+
 const ICON_SIZE = { sm: 'left-2.5', default: 'left-3', lg: 'left-4' } as const;
 const ICON_PAD = { sm: 'pl-8', default: 'pl-9', lg: 'pl-11' } as const;
 
@@ -109,8 +112,8 @@ export function InputField({
           inputMode={INPUT_MODE[type]}
           autoComplete={autoComplete ?? AUTOCOMPLETE[type]}
           maxLength={type === 'tel' ? telMax : type === 'text' ? maxLength : undefined}
-          min={type === 'number' ? min : undefined}
-          max={type === 'number' ? max : undefined}
+          min={RANGED.has(type) ? min : undefined}
+          max={RANGED.has(type) ? max : undefined}
           step={type === 'number' || type === 'time' ? step : undefined}
           aria-label={ariaLabel}
           aria-required={required || undefined}

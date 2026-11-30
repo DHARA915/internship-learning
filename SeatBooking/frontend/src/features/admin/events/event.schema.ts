@@ -58,8 +58,19 @@ export const eventFormSchema = (categories: SeatCategory[], checkFuture: boolean
     })
     .superRefine((v, ctx) => {
       const start = new Date(`${v.date}T${v.time}`);
-      if (Number.isNaN(start.getTime())) ctx.addIssue({ code: 'custom', path: ['date'], message: 'Enter a valid date' });
-      else if (checkFuture && start.getTime() <= Date.now()) ctx.addIssue({ code: 'custom', path: ['time'], message: 'Start time must be in the future' });
+      if (Number.isNaN(start.getTime())) {
+        ctx.addIssue({ code: 'custom', path: ['date'], message: 'Enter a valid date' });
+        return;
+      }
+      if (!checkFuture) return;
+      // a past day is reported on the date, a past time of today on the time
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      if (new Date(`${v.date}T00:00`).getTime() < startOfToday.getTime()) {
+        ctx.addIssue({ code: 'custom', path: ['date'], message: 'Date cannot be in the past' });
+      } else if (start.getTime() <= Date.now()) {
+        ctx.addIssue({ code: 'custom', path: ['time'], message: 'Start time must be in the future' });
+      }
     })
     .transform((v) => ({
       seatMapId: v.seatMapId,
