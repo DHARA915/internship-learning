@@ -12,5 +12,5 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["src", "tests", "migrations", "seeds", "check-db.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "migrations", "seeds", "scripts", "check-db.ts", "vitest.config.ts"]
 }

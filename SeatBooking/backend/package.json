@@ -13,6 +13,8 @@
     "migrate:down": "npm run migrate -- down",
     "migrate:create": "npm run migrate -- create",
     "seed": "tsx --env-file-if-exists=.env seeds/run.ts",
+    "db:create": "tsx --env-file-if-exists=.env scripts/create-db.ts",
+    "db:setup": "npm run db:create && npm run migrate:up && npm run seed",
     "check-db": "tsx --env-file-if-exists=.env check-db.ts",
     "test": "vitest run",
     "test:watch": "vitest"

@@ -5,12 +5,14 @@ import { env } from '../config/env.js';
 
 const tooMany = { message: 'Too many requests, please try again later', code: 'RATE_LIMITED' };
 
-// Counters live in Redis, so limits are shared across multiple server instances.
+// With Redis the counters are shared across server instances; without it they live in this process's memory.
 const store = (prefix: string) =>
-  new RedisStore({
-    prefix,
-    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<RedisReply>,
-  });
+  redis
+    ? new RedisStore({
+        prefix,
+        sendCommand: (command: string, ...args: string[]) => redis!.call(command, ...args) as Promise<RedisReply>,
+      })
+    : undefined; // express-rate-limit's built-in MemoryStore
 
 /** Applied to every request, per IP. */
 export const ipRateLimiter = rateLimit({

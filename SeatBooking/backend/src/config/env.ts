@@ -9,7 +9,8 @@ const schema = z.object({
   PORT: z.coerce.number().default(4000),
   CLIENT_URL: z.string().default('http://localhost:5173'),
   DATABASE_URL: z.string(),
-  REDIS_URL: z.string(),
+  // Optional. Empty = no Redis: rate limits are kept in memory (fine for local dev on one machine).
+  REDIS_URL: z.string().trim().optional().transform((v) => v || undefined),
   JWT_ACCESS_SECRET: z.string().min(16),
   JWT_ACCESS_EXPIRES_IN: z.string().default('1d'),
   JWT_REFRESH_SECRET: z.string().min(16),
@@ -22,4 +23,11 @@ const schema = z.object({
   LOG_LEVEL: z.string().default('info'),
 });
 
-export const env = schema.parse(process.env);
+const parsed = schema.safeParse(process.env);
+if (!parsed.success) {
+  const problems = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
+  console.error(`Invalid or missing environment variables:\n${problems}\n\nCopy .env.example to .env (in the backend folder) and fill it in.`);
+  process.exit(1);
+}
+
+export const env = parsed.data;

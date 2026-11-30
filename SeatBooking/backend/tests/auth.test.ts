@@ -12,7 +12,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await pool.end();
-  redis.disconnect();
+  redis?.disconnect();
 });
 
 describe('POST /api/auth/register', () => {
@@ -88,6 +88,7 @@ describe('GET /health', () => {
   it('reports postgres and redis', async () => {
     const res = await request(app).get('/health');
     expect(res.status).toBe(200);
-    expect(res.body.services).toEqual({ postgres: 'connected', redis: 'connected' });
+    // Redis is optional: "connected" when REDIS_URL is set, "not configured" when it is empty
+    expect(res.body.services).toEqual({ postgres: 'connected', redis: redis ? 'connected' : 'not configured' });
   });
 });

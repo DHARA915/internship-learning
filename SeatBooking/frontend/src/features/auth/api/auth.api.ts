@@ -1,7 +1,8 @@
 import { api, ApiError } from '@/api/client';
 import type { AuthUser, LoginPayload, LoginResult, RegisterPayload } from '../types';
 
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK_AUTH !== 'false';
+/** Real backend by default. Set VITE_USE_MOCK_AUTH=true to try the UI without a backend. */
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK_AUTH === 'true';
 
 // Demo accounts, the same ones the backend seed script creates.
 export const DEMO_ACCOUNTS = {
@@ -9,7 +10,7 @@ export const DEMO_ACCOUNTS = {
   user: { email: 'user@seatbook.com', password: 'User@123' },
 };
 
-/* ---------- mock backend (unless VITE_USE_MOCK_AUTH=false) ---------- */
+/* ---------- mock backend (only when VITE_USE_MOCK_AUTH=true) ---------- */
 
 const MOCK_USERS: (AuthUser & { password: string })[] = [
   { id: '1', name: 'Admin', email: DEMO_ACCOUNTS.admin.email, password: DEMO_ACCOUNTS.admin.password, role: 'admin' },

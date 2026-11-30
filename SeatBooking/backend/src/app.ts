@@ -36,7 +36,7 @@ app.use(cookieParser());
 // HTTP request logging
 app.use(pinoHttp({ logger }));
 
-// IP rate limiting (Redis-backed)
+// IP rate limiting (Redis-backed when REDIS_URL is set, in memory otherwise)
 app.use(ipRateLimiter);
 
 // Health check API
@@ -55,12 +55,16 @@ app.get('/health', async (_req, res) => {
     health.status = 'error';
   }
 
-  try {
-    await redis.ping();
-    health.services.redis = 'connected';
-  } catch {
-    health.services.redis = 'disconnected';
-    health.status = 'error';
+  if (!redis) {
+    health.services.redis = 'not configured';
+  } else {
+    try {
+      await redis.ping();
+      health.services.redis = 'connected';
+    } catch {
+      health.services.redis = 'disconnected';
+      health.status = 'error';
+    }
   }
 
   res.status(health.status === 'ok' ? 200 : 503).json(health);

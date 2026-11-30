@@ -2,6 +2,7 @@ import app from './app.js';
 import pool from './config/db.js';
 import redis from './config/redis.js';
 import { env } from './config/env.js';
+import { describeError } from './utils/startupErrors.js';
 
 const PORT = env.PORT;
 
@@ -9,40 +10,57 @@ const PORT = env.PORT;
 const withTimeout = <T>(promise: Promise<T>, label: string, ms = 5000): Promise<T> => {
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} connection timed out after ${ms}ms`)), ms);
+    timer = setTimeout(() => reject(Object.assign(new Error(`${label} connection timed out after ${ms}ms`), { code: 'ETIMEDOUT' })), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
 const startServer = async () => {
   try {
-    // Check PostgreSQL connection
-    await withTimeout(pool.query('SELECT 1'), 'PostgreSQL');
+    // PostgreSQL: reachable, and migrations have been run
+    try {
+      await withTimeout(pool.query('SELECT 1'), 'PostgreSQL');
+      const { rows } = await pool.query<{ users: string | null }>("SELECT to_regclass('public.users') AS users");
+      if (!rows[0]?.users) throw Object.assign(new Error('Table "users" not found'), { code: '42P01' });
+    } catch (e) {
+      throw new Error(`PostgreSQL: ${describeError(e)}`);
+    }
     console.log('PostgreSQL connected successfully');
 
-    // Check Redis connection
-    const redisResponse = await withTimeout(redis.ping(), 'Redis');
-    if (redisResponse !== 'PONG') throw new Error('Redis health check failed');
-    console.log('Redis connected successfully');
+    // Redis is optional in development
+    if (redis) {
+      try {
+        const pong = await withTimeout(redis.ping(), 'Redis');
+        if (pong !== 'PONG') throw new Error('Redis health check failed');
+      } catch (e) {
+        throw new Error(`Redis: ${describeError(e)}\n  Or leave REDIS_URL empty in .env to run without Redis.`);
+      }
+      console.log('Redis connected successfully');
+    } else {
+      console.log('Redis not configured (REDIS_URL is empty): using in-memory rate limits');
+    }
 
-    // Start Express server
     const server = app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
+    });
+    server.on('error', (e: NodeJS.ErrnoException) => {
+      console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Stop the other server or change PORT in .env.` : describeError(e));
+      process.exit(1);
     });
 
     const shutdown = async () => {
       server.close();
       await pool.end();
-      redis.disconnect();
+      redis?.disconnect();
       process.exit(0);
     };
     process.on('SIGINT', shutdown);
     process.on('SIGTERM', shutdown);
   } catch (error) {
-    console.error('Server startup failed:', error instanceof Error ? error.message : error);
+    console.error('Server startup failed:', error instanceof Error ? error.message : describeError(error));
 
     await pool.end().catch(() => undefined);
-    redis.disconnect();
+    redis?.disconnect();
 
     process.exit(1);
   }
