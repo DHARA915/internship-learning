@@ -20,4 +20,11 @@ export const validateParams = (schema: ZodType): RequestHandler => (req, _res, n
   next();
 };
 
+/** Validates req.query (e.g. ?venueId=). Express 5 req.query is a getter, so nothing is replaced. */
+export const validateQuery = (schema: ZodType): RequestHandler => (req, _res, next) => {
+  const result = schema.safeParse(req.query);
+  if (!result.success) return next(toError(result.error));
+  next();
+};
+
 export default validateBody;

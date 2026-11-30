@@ -68,7 +68,7 @@ export const venueRepository = {
     } catch (err) {
       // Later modules (seat maps, events) reference venues. Block deleting a venue that is in use.
       if ((err as { code?: string }).code === '23503') {
-        throw AppError.conflict('This venue is used by seat maps or events and cannot be deleted');
+        throw AppError.conflict('This venue has seat maps or events. Delete those first.');
       }
       throw err;
     }

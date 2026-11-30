@@ -14,7 +14,8 @@ const venue = { name: 'PVR Icon', city: 'Mumbai', address: 'Andheri West', image
 const create = (body: object = venue) => request(app).post('/api/venues').set(admin).send(body);
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE venues');
+  // CASCADE: seat_maps (and their seats) reference venues
+  await pool.query('TRUNCATE venues CASCADE');
 });
 
 afterAll(async () => {

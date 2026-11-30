@@ -2,7 +2,15 @@
 
 React + Vite + Tailwind v4 + shadcn-style UI + TanStack Query/Table | Node + Express 5 + **TypeScript** | PostgreSQL | Redis | BullMQ | Socket.IO
 
-Built **module by module**. Done so far: **Auth (login / register / me / logout)**.
+Built **module by module**. Done so far:
+
+| Module | Who | What |
+|---|---|---|
+| Auth | everyone | register, login, me, logout (JWT) |
+| Venues | admin | cinemas / theatres / halls |
+| Seat maps | admin | seat layouts of a venue: grid, aisles, walkways, seat categories, auto seat labels |
+
+Next: events (an event = venue + seat map + date/prices), then seat holds (Redis + BullMQ), bookings and live seat status (Socket.IO).
 
 ## Run locally WITHOUT Docker (Windows)
 
@@ -36,6 +44,13 @@ npm run dev
 ```
 Open http://localhost:5173 and sign in with an account below. Vite forwards `/api` to the backend on port 4000.
 To try the UI without a backend, set `VITE_USE_MOCK_AUTH=true` in `frontend/.env`.
+
+### After pulling new modules
+New modules add database tables. In `backend`, run the migrations once (safe to repeat):
+```powershell
+npm run migrate:up
+```
+For the test database too, see [Tests](#tests).
 
 ### Troubleshooting
 | Problem | Fix |
@@ -75,6 +90,53 @@ Only the databases: `docker compose up -d postgres redis`, then follow steps 2 a
 
 Errors always look like `{ "message": "...", "code": "...", "details"?: [...] }`.
 
+## Venues API (admin only, `docs/seatbook-venues.postman_collection.json`)
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/venues | 200 `{ venues }` |
+| POST | /api/venues | 201 `{ venue }`. Body `{ name, city, address?, imageUrl? }`. 409 same name in the same city |
+| GET | /api/venues/:id | 200 `{ venue }` |
+| PATCH | /api/venues/:id | 200 `{ venue }` (any subset of the fields) |
+| DELETE | /api/venues/:id | 204. 409 while the venue still has seat maps (or, later, events) |
+
+## Seat maps API (admin only, `docs/seatbook-seat-maps.postman_collection.json`)
+A seat map is the seat layout of one hall of a venue (e.g. "Audi 1" of PVR Icon). It is a grid of `rows` × `cols` cells;
+each cell holds a seat (with a category) or is empty (an aisle). Rows without any seat are walkways.
+
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/seat-maps?venueId= | 200 `{ seatMaps }`: summaries with `seatCount` and `categoryCounts`, no seats. `venueId` is optional |
+| POST | /api/seat-maps | 201 `{ seatMap }` with all `seats` |
+| GET | /api/seat-maps/:id | 200 `{ seatMap }` with all `seats` |
+| PUT | /api/seat-maps/:id | 200 `{ seatMap }`. Replaces details and the whole layout in one transaction |
+| DELETE | /api/seat-maps/:id | 204 (its seats are deleted with it) |
+
+Request body (POST and PUT), rows/cols are 0-based:
+```json
+{
+  "venueId": "uuid",
+  "name": "Audi 1",
+  "stageLabel": "Screen",
+  "rows": 10, "cols": 14,
+  "seats": [{ "row": 0, "col": 0, "category": "premium" }, { "row": 0, "col": 1 }]
+}
+```
+- `category`: `regular` (default) | `premium` | `vip` | `accessible`. `stageLabel` defaults to `Screen`.
+- Limits: 1–30 rows, 1–40 columns, at least one seat, every seat inside the grid, one seat per cell.
+- **Seat labels are computed by the server:** rows with seats get letters A, B, C… top to bottom (walkway rows are skipped),
+  seats are numbered 1…n left to right (aisles are skipped). Example seat: `{ "id", "row": 2, "col": 5, "rowLabel": "C", "number": 5, "label": "C5", "category": "vip" }`.
+- Errors: 400 per-field `details` (e.g. `seats.3`, `venueId: Venue not found`), 409 duplicate name in the same venue (case-insensitive).
+
+### Data model so far
+```
+users
+venues      1 ── n  seat_maps   (ON DELETE RESTRICT: a venue with seat maps cannot be deleted)
+seat_maps   1 ── n  seats       (ON DELETE CASCADE)
+seats:      UNIQUE (seat_map_id, row_index, col_index), UNIQUE (seat_map_id, label)
+```
+`seats` are the physical seats. The booking modules will copy them per event (`event_seats`, which references `seats` with RESTRICT),
+so a layout that events use can no longer be re-drawn or deleted: the API then answers 409.
+
 ## Backend structure
 ```
 backend/
@@ -91,9 +153,9 @@ backend/
     repositories/    *.repository.ts   SQL only
     validators/      *.validator.ts    zod schemas
     models/          *.model.ts        TypeScript types
-    middleware/      auth, role (RBAC), validate, rateLimiter (Redis or in-memory), error, notFound
+    middleware/      auth, role (RBAC), validate (body/params/query), rateLimiter (Redis or in-memory), error, notFound
     queues/ workers/ BullMQ (seat-expiry module)
-    utils/           AppError, jwt, password, startupErrors (readable connection errors + hints)
+    utils/           AppError, jwt, password, seatLabels (row letters + seat numbers), startupErrors
     app.ts  server.ts
 ```
 Adding a module = migration + model + repository + service + validator + controller + routes file + one `app.use(...)` line in `app.ts`.
@@ -113,6 +175,7 @@ Then run `npm test` whenever you like.
 frontend/src
   api/             axios client + interceptors
   components/      ui (shadcn-style) | common (DataTable, FormDialog, ConfirmDialog...) | layout (Admin/User)
-  features/        auth (+ booking, events, reservations, admin as they are built)
+  features/        auth | admin/venues | admin/seat-maps (api, hooks, components, schema per feature)
+                   seat-maps/components/SeatGridEditor.tsx = the drag-to-paint layout editor
   pages/ routes/ providers/ lib/ hooks/
 ```

@@ -16,6 +16,7 @@ import authorize from './middleware/role.middleware.js';
 
 import authRoutes from './routes/auth.routes.js';
 import venueRoutes from './routes/venue.routes.js';
+import seatMapRoutes from './routes/seatMap.routes.js';
 
 
 const app = express();
@@ -81,6 +82,7 @@ app.use('/api/auth', authRoutes);
 
 // ----------- ADMIN ROUTES----------------
 app.use('/api/venues', authenticate, authorize('admin'), venueRoutes); // admin only
+app.use('/api/seat-maps', authenticate, authorize('admin'), seatMapRoutes); // admin only
 
 // ==============================================================================
 
