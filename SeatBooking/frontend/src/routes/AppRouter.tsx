@@ -54,7 +54,6 @@ export function AppRouter() {
               <Route path="seat-maps/new" element={<AdminSeatMapEditorPage />} />
               <Route path="seat-maps/:id" element={<AdminSeatMapEditorPage />} />
               <Route path="reservations" element={<AdminReservationsPage />} />
-              <Route path="users" element={<ComingSoonPage title="Users" />} />
             </Route>
           </Route>
 
