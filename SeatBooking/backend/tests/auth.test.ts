@@ -7,7 +7,8 @@ import redis from '../src/config/redis.js';
 const user = { name: 'Test User', email: 'test@example.com', password: 'Passw0rd1' };
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE users');
+  // CASCADE: reservations reference users
+  await pool.query('TRUNCATE users CASCADE');
 });
 
 afterAll(async () => {

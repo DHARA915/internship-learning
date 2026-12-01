@@ -11,8 +11,9 @@ Built **module by module**. Done so far:
 | Seat maps | admin | seat layouts of a venue: grid, aisles, walkways, seat categories, auto seat labels |
 | Events | admin + everyone | shows in a hall with date, time and a price per seat category; draft → published → cancelled; public listing |
 | Seat selection | users | live seat map, 5-minute seat holds (Redis SET NX), automatic release (BullMQ), Socket.IO updates, countdown |
+| Booking | users | confirm held seats (transaction + row locks), ticket page with booking code, My bookings, cancel |
 
-Next: booking confirmation (verify the hold, PostgreSQL transaction + row locks, create the reservation), reservation history and cancellation.
+Next: admin Reservations page.
 
 ## Run locally WITHOUT Docker (Windows)
 
@@ -211,6 +212,29 @@ Each seat: `{ id, row, col, rowLabel, number, label, category, price, status: av
 
 `confirmed` and `cancelled` are sent by the booking module (next).
 
+## Booking API (signed-in users)
+| Method | Path | Result |
+|---|---|---|
+| POST | /api/bookings | body `{ eventId, seatIds }` → 201 `{ booking }`. Books seats **you currently hold** |
+| GET | /api/bookings | 200 `{ bookings }`: your bookings, newest first |
+| GET | /api/bookings/:id | 200 `{ booking }`; someone else's booking is 404 (admins may view any) |
+| POST | /api/bookings/:id/cancel | 200 `{ booking }`: cancelled, seats released |
+
+Booking: `{ id, code: "SB-7K2M9Q", status: confirmed | cancelled, seatCount, totalAmount, seats: [{ eventSeatId, label, category, price }], event: {...}, user: {...}, canCancel, createdAt, cancelledAt, cancelledBy: user | event }`.
+
+**How a booking is made (no double booking, even under concurrent requests)**
+1. Every seat must be held by you right now in Redis, otherwise 409 "Your seat hold has expired. Please select your seats again." Nothing is booked.
+2. One PostgreSQL transaction: lock the event row (`FOR SHARE`, so it cannot be cancelled meanwhile), lock the seat rows
+   (`SELECT … FOR UPDATE`, in id order so two bookings never deadlock), check every seat is still `available`,
+   insert the reservation + its seats (label and price copied for the ticket), mark the seats `booked`. All or nothing.
+3. A partial unique index (`reservation_seats (event_seat_id) WHERE active`) makes a second active booking of a seat impossible.
+4. After commit: your holds and their expiry jobs are removed, the seat cache is cleared, `confirmed` is broadcast to everyone viewing the event.
+
+The same booking sent several times at once (double click) creates exactly one reservation; users racing for the last seat: one wins (covered by tests).
+
+**Cancelling**: allowed for confirmed bookings until the event starts. Seats become `available` again and `cancelled` is broadcast.
+When an admin cancels an event, all its bookings are cancelled (`cancelledBy: "event"`). Events with bookings cannot be deleted.
+
 ### Data model so far
 ```
 users
@@ -220,6 +244,9 @@ seat_maps   1 ── n  events        (RESTRICT)   EXCLUDE: no overlapping non-c
 events      1 ── n  event_prices  (CASCADE)    one price per seat category
 events      1 ── n  event_seats   (CASCADE)    this event's copy of every seat: available | booked
 seats       1 ── n  event_seats   (RESTRICT)
+events      1 ── n  reservations  (RESTRICT)   booking history is kept
+users       1 ── n  reservations  (RESTRICT)
+reservations 1 ── n reservation_seats (CASCADE)  UNIQUE (event_seat_id) WHERE active: one active booking per seat
 ```
 Because `event_seats` references `seats`, a hall that events use can still be **renamed**, but its seats cannot be re-drawn,
 it cannot move to another venue and it cannot be deleted (409). Seat holds are kept in Redis, so the database only knows `available` / `booked`.
@@ -269,6 +296,7 @@ frontend/src
   api/             axios client + interceptors
   components/      ui (shadcn-style) | common (DataTable, FormDialog, ConfirmDialog...) | layout (Admin/User)
   features/        auth | events (public: types, api, cards) | booking (seat picker, holds, live updates)
+                   | bookings (confirm, ticket, my bookings, cancel)
                    | admin/venues | admin/seat-maps | admin/events
                    (each: api, hooks, components, schema)
                    seat-maps/components/SeatGridEditor.tsx = the drag-to-paint layout editor

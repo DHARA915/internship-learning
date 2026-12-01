@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarX2, Clock, MapPin, RefreshCw } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, CalendarX2, Clock, MapPin, RefreshCw, Ticket } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { cn } from '@/lib/utils';
+import { CATEGORY_BY_VALUE } from '@/features/admin/seat-maps/categories';
+import { useCreateBooking } from '@/features/bookings/hooks/useBookings';
 import { ApiError } from '@/api/client';
 import { EventImage } from '@/features/events/components/EventImage';
-import { formatDuration, formatEventDate, formatTimeRange } from '@/features/events/format';
+import { formatDuration, formatEventDate, formatPrice, formatTimeRange } from '@/features/events/format';
 import { usePublicEvent } from '@/features/events/hooks/useEvents';
 import { SeatLegend } from '@/features/booking/components/SeatLegend';
 import { SeatPicker } from '@/features/booking/components/SeatPicker';
@@ -19,6 +23,9 @@ export default function UserEventDetailPage() {
   const event = usePublicEvent(id);
   const seats = useEventSeats(id);
   const { hold, release } = useSeatHolds(id);
+  const createBooking = useCreateBooking();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState<Set<string>>(new Set());
   // "time is up" is handled once per countdown, even if the countdown re-appears while the server catches up
   const expiredHandled = useRef<number | null>(null);
@@ -43,6 +50,24 @@ export default function UserEventDetailPage() {
         return void toast.error(`You can select at most ${seats.data!.maxSeatsPerUser} seats`);
       }
       void track(s.id, () => hold.mutateAsync(s.id));
+    }
+  };
+
+  /**
+   * Books exactly the seats shown as "yours". The server checks every hold, locks the seat rows in one
+   * transaction and books them, or refuses all of them (nothing half-booked).
+   */
+  const confirmBooking = async () => {
+    const seatIds = (seats.data?.seats ?? []).filter((s) => s.heldByMe).map((s) => s.id);
+    if (seatIds.length === 0) return;
+    try {
+      const booking = await createBooking.mutateAsync({ eventId: id, seatIds });
+      toast.success(`Booked! Your code is ${booking.code}`);
+      navigate(`/bookings/${booking.id}`, { replace: true });
+    } catch (e) {
+      // hold expired / seat taken meanwhile: explain, close the dialog and show the current seats
+      toast.error(e instanceof Error ? e.message : 'Could not complete the booking');
+      void seats.refetch();
     }
   };
 
@@ -110,9 +135,31 @@ export default function UserEventDetailPage() {
             maxSeats={data.maxSeatsPerUser}
             onRemove={toggle}
             onExpire={() => data.myHold && onExpire(data.myHold.expiresAt)}
+            onContinue={() => setConfirming(true)}
+            busy={createBooking.isPending}
           />
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        icon={Ticket}
+        title="Confirm your booking"
+        confirmLabel={`Pay ${formatPrice(mine.reduce((sum, s) => sum + s.price, 0))} & book`}
+        description={
+          <div className="flex flex-col gap-3">
+            <p><span className="font-medium text-foreground">{e.title}</span> · {formatEventDate(e.startsAt)}, {formatTimeRange(e.startsAt, e.endsAt)}</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {mine.map((s) => (
+                <li key={s.id} className={cn('rounded-md border px-2 py-0.5 text-xs font-bold', CATEGORY_BY_VALUE[s.category].className)}>{s.label}</li>
+              ))}
+            </ul>
+            <p className="text-xs">You can cancel this booking until the event starts.</p>
+          </div>
+        }
+        onConfirm={confirmBooking}
+      />
     </>
   );
 }

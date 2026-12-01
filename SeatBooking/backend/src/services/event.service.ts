@@ -3,6 +3,7 @@ import { SEAT_CATEGORIES, type SeatCategory } from '../models/seatMap.model.js';
 import eventRepository, { type EventWrite, type LockedEvent } from '../repositories/event.repository.js';
 import seatMapRepository from '../repositories/seatMap.repository.js';
 import seatService from './seat.service.js';
+import bookingService from './booking.service.js';
 import AppError from '../utils/AppError.js';
 import type { AdminEventListQuery, EventInput, PublicEventListQuery } from '../validators/event.validator.js';
 
@@ -95,13 +96,13 @@ export const eventService = {
     return toEvent(row);
   },
 
-  // The booking module will also cancel this event's reservations here.
   async cancel(id: string): Promise<Event> {
     const row = await eventRepository.setStatus(id, 'cancelled', (current) => {
       if (current.status === 'cancelled') throw AppError.conflict('This event is already cancelled');
       if (current.ends_at.getTime() <= Date.now()) throw AppError.conflict('This event has already ended');
     });
     if (!row) throw notFound();
+    await bookingService.cancelAllForEvent(id); // every booking of the event is cancelled, seats freed
     await seatService.eventChanged(id, 'cancelled'); // seat picker closes for everyone watching
     return toEvent(row);
   },

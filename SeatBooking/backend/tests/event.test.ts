@@ -217,10 +217,17 @@ describe('publish / cancel / delete', () => {
     expect((await request(app).delete(`/api/admin/events/${published.id}`).set(admin)).status).toBe(404);
   });
 
-  it('an event with booked seats cannot be deleted', async () => {
+  it('an event with bookings (even cancelled ones) cannot be deleted', async () => {
     const { body } = await create();
-    await pool.query(`UPDATE event_seats SET status = 'booked' WHERE event_id = $1 AND seat_id IN (SELECT seat_id FROM event_seats WHERE event_id = $1 LIMIT 1)`, [body.event.id]);
-    await cancel(body.event.id);
+    // a booking made directly in the database (the booking API is tested in booking.test.ts)
+    const userId = (await pool.query<{ id: string }>(
+      `INSERT INTO users (name, email, password_hash) VALUES ('Booker', $1, 'x') RETURNING id`, [`booker-${randomUUID()}@example.com`],
+    )).rows[0]!.id;
+    await pool.query(
+      `INSERT INTO reservations (code, event_id, user_id, seat_count, total_amount) VALUES ($1, $2, $3, 1, 250)`,
+      [`T-${randomUUID().slice(0, 8)}`, body.event.id, userId],
+    );
+    await cancel(body.event.id); // cancels the booking too
     const res = await request(app).delete(`/api/admin/events/${body.event.id}`).set(admin);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/bookings/);

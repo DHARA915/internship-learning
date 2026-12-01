@@ -1,4 +1,4 @@
-import { Armchair, Lock, X } from 'lucide-react';
+import { Armchair, Loader2, Ticket, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { CATEGORY_BY_VALUE } from '@/features/admin/seat-maps/categories';
@@ -12,10 +12,14 @@ interface SelectionSummaryProps {
   maxSeats: number;
   onRemove: (seat: EventSeat) => void;
   onExpire: () => void;
+  /** opens the "confirm booking" dialog */
+  onContinue: () => void;
+  /** a booking request is in flight */
+  busy?: boolean;
 }
 
 /** "Your seats": countdown, chosen seats with prices, total. */
-export function SelectionSummary({ seats, expiresAt, maxSeats, onRemove, onExpire }: SelectionSummaryProps) {
+export function SelectionSummary({ seats, expiresAt, maxSeats, onRemove, onExpire, onContinue, busy }: SelectionSummaryProps) {
   const total = seats.reduce((sum, s) => sum + s.price, 0);
 
   return (
@@ -39,7 +43,7 @@ export function SelectionSummary({ seats, expiresAt, maxSeats, onRemove, onExpir
                 <span className={cn('flex h-7 min-w-10 items-center justify-center rounded-md border px-1.5 text-xs font-bold', CATEGORY_BY_VALUE[s.category].className)}>{s.label}</span>
                 <span className="flex-1 text-sm text-muted-foreground">{CATEGORY_BY_VALUE[s.category].label}</span>
                 <span className="text-sm font-semibold tabular-nums">{formatPrice(s.price)}</span>
-                <Button variant="ghost" size="icon-sm" aria-label={`Remove seat ${s.label}`} onClick={() => onRemove(s)}><X /></Button>
+                <Button variant="ghost" size="icon-sm" aria-label={`Remove seat ${s.label}`} disabled={busy} onClick={() => onRemove(s)}><X /></Button>
               </li>
             ))}
           </ul>
@@ -50,10 +54,10 @@ export function SelectionSummary({ seats, expiresAt, maxSeats, onRemove, onExpir
         </>
       )}
 
-      <Button size="lg" disabled title="Booking confirmation is the next module">
-        <Lock />Continue to booking
+      <Button size="lg" disabled={seats.length === 0 || busy} onClick={onContinue}>
+        {busy ? <Loader2 className="animate-spin" /> : <Ticket />}
+        {seats.length === 0 ? 'Continue to booking' : `Book ${seats.length} seat${seats.length > 1 ? 's' : ''} · ${formatPrice(total)}`}
       </Button>
-      <p className="-mt-2 text-center text-xs text-muted-foreground">Confirming and paying for seats opens in the next update.</p>
     </aside>
   );
 }

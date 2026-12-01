@@ -135,9 +135,30 @@ export const seatService = {
 
   /** Run by the BullMQ worker (or a timer without Redis) when a hold's time is up. Safe to run twice. */
   async onHoldExpired(job: HoldExpiryJob): Promise<void> {
-    if (await holdStore.expire(job.eventId, job.seatId, job.userId, job.expiresAt)) {
-      await changed({ eventId: job.eventId, seatId: job.seatId, status: 'expired' });
+    if (!(await holdStore.expire(job.eventId, job.seatId, job.userId, job.expiresAt))) return;
+    // the hold may have run out while the seat was being booked: then it is booked, not free
+    const seat = await eventSeatRepository.findSeat(job.eventId, job.seatId);
+    if (seat?.status === 'booked') return;
+    await changed({ eventId: job.eventId, seatId: job.seatId, status: 'expired' });
+  },
+
+  /**
+   * Called after a booking committed: the user's holds on those seats are used up (keys and expiry jobs
+   * removed), the cache is dropped and everyone sees the seats as booked ("confirmed").
+   */
+  async seatsBooked(eventId: string, userId: string, seatIds: string[]): Promise<void> {
+    for (const seatId of seatIds) {
+      const expiresAt = await holdStore.release(eventId, seatId, userId);
+      if (expiresAt !== null) await holdExpiryQueue.cancel({ eventId, seatId, userId, expiresAt });
     }
+    await seatCache.invalidate(eventId);
+    for (const seatId of seatIds) seatEvents.emit({ eventId, seatId, status: 'confirmed' });
+  },
+
+  /** Called after a booking was cancelled: the seats are free again ("cancelled"). */
+  async seatsFreed(eventId: string, seatIds: string[]): Promise<void> {
+    await seatCache.invalidate(eventId);
+    for (const seatId of seatIds) seatEvents.emit({ eventId, seatId, status: 'cancelled' });
   },
 
   /** The event itself changed (prices, time, cancelled): drop the cache and tell viewers to reload. */

@@ -72,7 +72,8 @@ const copySeats = (db: Db, eventId: string, seatMapId: string) =>
 async function lock(db: Db, id: string) {
   const { rows } = await db.query<{ status: EventStatus; seat_map_id: string; starts_at: Date; ends_at: Date; booked: number }>(
     `SELECT status, seat_map_id, starts_at, ends_at,
-            (SELECT count(*)::int FROM event_seats WHERE event_id = $1 AND status = 'booked') AS booked
+            -- any reservation, even a cancelled one, is booking history that must stay linked to the event
+            (SELECT count(*)::int FROM reservations WHERE event_id = $1) AS booked
      FROM events WHERE id = $1 FOR UPDATE`,
     [id],
   );
