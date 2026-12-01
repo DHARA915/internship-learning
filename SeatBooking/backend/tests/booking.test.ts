@@ -237,3 +237,33 @@ describe('cancelling', () => {
     expect((await request(app).delete(`/api/admin/events/${eventId}`).set(admin)).status).toBe(409);
   });
 });
+
+describe('admin reservations', () => {
+  it('admins list every booking, newest first, with customer and event; filters by status and event', async () => {
+    const b = (await holdAndBook(alice, ['A1'])).body.booking;
+    await holdAndBook(bob, ['A2', 'C1']);
+    await request(app).post(`/api/bookings/${b.id}/cancel`).set(as(alice));
+
+    const all = await request(app).get('/api/admin/reservations').set(admin);
+    expect(all.status).toBe(200);
+    expect(all.body.reservations.map((r: { user: { name: string }; status: string }) => [r.user.name, r.status])).toEqual([
+      ['Bob', 'confirmed'],
+      ['Alice', 'cancelled'],
+    ]);
+    expect(all.body.reservations[0]).toMatchObject({
+      seatCount: 2, totalAmount: 700, user: { email: 'bob@example.com' }, event: { id: eventId, title: 'Dune', venue: { name: 'PVR Icon' } },
+    });
+
+    const confirmed = await request(app).get('/api/admin/reservations?status=confirmed').set(admin);
+    expect(confirmed.body.reservations.map((r: { user: { name: string } }) => r.user.name)).toEqual(['Bob']);
+    expect((await request(app).get(`/api/admin/reservations?eventId=${eventId}`).set(admin)).body.reservations).toHaveLength(2);
+    expect((await request(app).get(`/api/admin/reservations?eventId=${randomUUID()}`).set(admin)).body.reservations).toEqual([]);
+  });
+
+  it('401 without a token, 403 for users, 400 for bad filters', async () => {
+    expect((await request(app).get('/api/admin/reservations')).status).toBe(401);
+    expect((await request(app).get('/api/admin/reservations').set(as(alice))).status).toBe(403);
+    expect((await request(app).get('/api/admin/reservations?status=paid').set(admin)).status).toBe(400);
+    expect((await request(app).get('/api/admin/reservations?eventId=x').set(admin)).status).toBe(400);
+  });
+});

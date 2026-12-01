@@ -17,6 +17,7 @@ const AdminEventsPage = lazy(() => import('@/pages/admin/AdminEventsPage'));
 const AdminVenuesPage = lazy(() => import('@/pages/admin/AdminVenuesPage'));
 const AdminSeatMapsPage = lazy(() => import('@/pages/admin/AdminSeatMapsPage'));
 const AdminSeatMapEditorPage = lazy(() => import('@/pages/admin/AdminSeatMapEditorPage'));
+const AdminReservationsPage = lazy(() => import('@/pages/admin/AdminReservationsPage'));
 
 function RootRedirect() {
   const { user } = useAuth();
@@ -52,7 +53,7 @@ export function AppRouter() {
               <Route path="seat-maps" element={<AdminSeatMapsPage />} />
               <Route path="seat-maps/new" element={<AdminSeatMapEditorPage />} />
               <Route path="seat-maps/:id" element={<AdminSeatMapEditorPage />} />
-              <Route path="reservations" element={<ComingSoonPage title="Reservations" />} />
+              <Route path="reservations" element={<AdminReservationsPage />} />
               <Route path="users" element={<ComingSoonPage title="Users" />} />
             </Route>
           </Route>

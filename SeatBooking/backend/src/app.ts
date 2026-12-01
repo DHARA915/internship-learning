@@ -20,6 +20,7 @@ import seatMapRoutes from './routes/seatMap.routes.js';
 import eventRoutes from './routes/event.routes.js';
 import adminEventRoutes from './routes/adminEvent.routes.js';
 import bookingRoutes from './routes/booking.routes.js';
+import adminReservationRoutes from './routes/adminReservation.routes.js';
 
 
 const app = express();
@@ -89,6 +90,7 @@ app.use('/api/bookings', authenticate, bookingRoutes); // signed-in users: their
 app.use('/api/venues', authenticate, authorize('admin'), venueRoutes); // admin only
 app.use('/api/seat-maps', authenticate, authorize('admin'), seatMapRoutes); // admin only
 app.use('/api/admin/events', authenticate, authorize('admin'), adminEventRoutes); // admin only
+app.use('/api/admin/reservations', authenticate, authorize('admin'), adminReservationRoutes); // admin only
 
 // ==============================================================================
 

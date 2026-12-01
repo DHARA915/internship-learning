@@ -6,7 +6,7 @@ import eventSeatRepository from '../repositories/eventSeat.repository.js';
 import reservationRepository from '../repositories/reservation.repository.js';
 import holdStore from '../stores/holdStore.js';
 import AppError from '../utils/AppError.js';
-import type { CreateBookingInput } from '../validators/booking.validator.js';
+import type { AdminReservationQuery, CreateBookingInput } from '../validators/booking.validator.js';
 import seatService from './seat.service.js';
 
 const notFound = () => AppError.notFound('Booking not found');
@@ -80,6 +80,12 @@ export const bookingService = {
     if (!result) throw notFound();
     await seatService.seatsFreed(result.eventId, result.seatIds);
     return toReservation((await reservationRepository.findById(id))!);
+  },
+
+  /** Admin: every booking, newest first. */
+  async listAll(filter: AdminReservationQuery = {}): Promise<Reservation[]> {
+    const now = Date.now();
+    return (await reservationRepository.findAll(filter)).map((r) => toReservation(r, now));
   },
 
   /** Called when an admin cancels the event. */

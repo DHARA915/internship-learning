@@ -103,6 +103,25 @@ export const reservationRepository = {
     return rows;
   },
 
+  /** Every booking (admin), newest first, optionally for one event and/or one status. */
+  async findAll(filter: { eventId?: string; status?: ReservationStatus } = {}): Promise<ReservationRow[]> {
+    const where: string[] = [];
+    const values: unknown[] = [];
+    if (filter.eventId) {
+      values.push(filter.eventId);
+      where.push(`r.event_id = $${values.length}`);
+    }
+    if (filter.status) {
+      values.push(filter.status);
+      where.push(`r.status = $${values.length}`);
+    }
+    const { rows } = await pool.query<ReservationRow>(
+      `${SELECT_RESERVATION} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY r.created_at DESC`,
+      values,
+    );
+    return rows;
+  },
+
   /**
    * Cancels one reservation under a row lock; `check` throws when it is not allowed.
    * Returns the event id and the freed seat ids, or undefined when the reservation does not exist.

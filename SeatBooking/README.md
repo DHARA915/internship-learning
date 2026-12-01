@@ -12,8 +12,9 @@ Built **module by module**. Done so far:
 | Events | admin + everyone | shows in a hall with date, time and a price per seat category; draft → published → cancelled; public listing |
 | Seat selection | users | live seat map, 5-minute seat holds (Redis SET NX), automatic release (BullMQ), Socket.IO updates, countdown |
 | Booking | users | confirm held seats (transaction + row locks), ticket page with booking code, My bookings, cancel |
+| Reservations | admin | every booking with customer, event, seats and total; status and event filters, search, totals |
 
-Next: admin Reservations page.
+Next: admin dashboard with real numbers.
 
 ## Run locally WITHOUT Docker (Windows)
 
@@ -234,6 +235,15 @@ The same booking sent several times at once (double click) creates exactly one r
 
 **Cancelling**: allowed for confirmed bookings until the event starts. Seats become `available` again and `cancelled` is broadcast.
 When an admin cancels an event, all its bookings are cancelled (`cancelledBy: "event"`). Events with bookings cannot be deleted.
+
+## Reservations API (admin only)
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/admin/reservations?eventId=&status= | 200 `{ reservations }`: every booking, newest first, same shape as a booking above (with the customer in `user`). Both filters optional; `status` is `confirmed` or `cancelled` |
+
+401 without a token, 403 for users, 400 for an invalid `eventId` or `status`.
+The admin Reservations page shows these with totals (bookings, seats sold, revenue from confirmed bookings, cancelled),
+status tabs, an event filter and a search on code, customer, event and seat. It refreshes every 30 seconds.
 
 ### Data model so far
 ```
