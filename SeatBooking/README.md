@@ -14,7 +14,11 @@ Built **module by module**. Done so far:
 | Booking | users | confirm held seats (transaction + row locks), ticket page with booking code, My bookings, cancel |
 | Reservations | admin | every booking with customer, event, seats and total; status and event filters, search, totals |
 
-Next: admin dashboard with real numbers.
+| Dashboard | admin | revenue, tickets, bookings, occupancy; revenue per day, tickets by category, seats filled per event, revenue by venue (7 / 30 / 90 days) |
+
+**Postman** (`docs/`, import into Postman and use *Run collection*): `seatbook-auth`, `seatbook-venues`, `seatbook-seat-maps`,
+`seatbook-events` and `seatbook-booking` (seat map, holds, booking, my bookings, admin reservations, cancelling).
+Each collection logs in with the seeded accounts and creates its own test data.
 
 ## Run locally WITHOUT Docker (Windows)
 
@@ -50,11 +54,12 @@ Open http://localhost:5173 and sign in with an account below. Vite forwards `/ap
 To try the UI without a backend, set `VITE_USE_MOCK_AUTH=true` in `frontend/.env`.
 
 ### After pulling new modules
-New modules add database tables. In `backend`, run the migrations once (safe to repeat):
+New modules can add database tables and packages. In `backend`, run the migrations once (safe to repeat):
 ```powershell
 npm run migrate:up
 ```
-For the test database too, see [Tests](#tests).
+For the test database too, see [Tests](#tests). When `package.json` changed (e.g. the dashboard added `recharts` to the frontend),
+run `npm install` in that folder.
 
 ### Troubleshooting
 | Problem | Fix |
@@ -244,6 +249,28 @@ When an admin cancels an event, all its bookings are cancelled (`cancelledBy: "e
 401 without a token, 403 for users, 400 for an invalid `eventId` or `status`.
 The admin Reservations page shows these with totals (bookings, seats sold, revenue from confirmed bookings, cancelled),
 status tabs, an event filter and a search on code, customer, event and seat. It refreshes every 30 seconds.
+
+## Dashboard API (admin only)
+| Method | Path | Result |
+|---|---|---|
+| GET | /api/admin/dashboard?days=7\|30\|90&tz=Asia/Kolkata | 200 `{ dashboard }` (defaults: 30 days, UTC) |
+
+`dashboard`:
+- `kpis`: `revenue`, `revenueChange` (% vs the previous period of the same length, `null` when there was nothing before),
+  `bookings`, `bookingsChange`, `seatsSold`, `cancelled`, `cancelledByEvent`, `averageOrder`, `upcomingEvents`, `draftEvents`,
+  `occupancy` (% of seats booked across upcoming events), `upcomingSeats`, `upcomingBooked`
+- `revenueByDay`: one row per calendar day **in `tz`** (zeros included): `{ date, revenue, bookings, seats }`
+- `seatsByCategory`: always all four categories in a fixed order: `{ category, seats, revenue }`
+- `revenueByVenue` (highest first), `upcomingEvents` (soonest first, with `occupancy`), `recentBookings` (latest 6)
+
+Figures "in the period" count bookings **made** in the last `days` days; revenue counts confirmed bookings only.
+Occupancy is about published events that have not ended. 400 for other `days` values or an unknown time zone.
+
+**The dashboard page**: one date-range filter (7 / 30 / 90 days) above everything, KPI tiles with the change vs the
+previous period (arrow + text, not colour alone), revenue per day (line with crosshair tooltip), tickets by seat category
+(segmented bar + legend: easier to compare than a pie), seats filled per upcoming event (meter list), revenue by venue
+(ranked bars) and the latest bookings. Every chart has a **Table** view with the same numbers. Chart colours are tokens
+in `frontend/src/index.css` (`--chart-*`), checked for colour-blind safety; a category keeps its colour everywhere.
 
 ### Data model so far
 ```

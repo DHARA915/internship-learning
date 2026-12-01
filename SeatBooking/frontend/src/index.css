@@ -44,6 +44,22 @@
   --seat-vip-ink: oklch(0.45 0.17 355);
   --seat-accessible: oklch(0.91 0.09 150);
   --seat-accessible-ink: oklch(0.42 0.11 150);
+  /*
+   * Charts (admin dashboard). Category slots validated with the dataviz palette checker:
+   * adjacent CVD ΔE >= 10.8, normal-vision ΔE >= 23 on white. Premium (aqua) and accessible (orange)
+   * are below 3:1 on white, so every chart that uses them also prints its values (labels + table view).
+   * Colour follows the category, never its rank.
+   */
+  --chart-regular: #257de0;
+  --chart-premium: #00b894;
+  --chart-vip: #6a4ce2;
+  --chart-accessible: #f47230;
+  /* single-series charts use the brand hue */
+  --chart-accent: var(--brand);
+  --chart-surface: #ffffff;
+  --chart-grid: #e7e7e7;
+  --chart-axis: #c2c2c2;
+  --chart-text: #666666;
 }
 
 @theme inline {
@@ -70,6 +86,12 @@
   --color-seat-vip-ink: var(--seat-vip-ink);
   --color-seat-accessible: var(--seat-accessible);
   --color-seat-accessible-ink: var(--seat-accessible-ink);
+  --color-chart-regular: var(--chart-regular);
+  --color-chart-premium: var(--chart-premium);
+  --color-chart-vip: var(--chart-vip);
+  --color-chart-accessible: var(--chart-accessible);
+  --color-chart-accent: var(--chart-accent);
+  --color-chart-grid: var(--chart-grid);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-tertiary: var(--tertiary);

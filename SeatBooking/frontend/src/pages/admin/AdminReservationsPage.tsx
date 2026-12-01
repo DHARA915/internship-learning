@@ -112,12 +112,13 @@ export default function AdminReservationsPage() {
         actions={<Button variant="outline" onClick={() => refetch()} disabled={isFetching}><RefreshCw className={cn(isFetching && 'animate-spin')} />Refresh</Button>}
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 tablet:gap-4 desktop:grid-cols-4">
+      {/* no cards while the list could not load: "0" would look like real figures */}
+      {!isError && <div className="mb-6 grid grid-cols-2 gap-3 tablet:gap-4 desktop:grid-cols-4">
         <StatCard label="Bookings" value={String(stats.confirmed)} hint={`${stats.total} in total`} icon={Ticket} />
         <StatCard label="Seats sold" value={String(stats.seats)} hint="in confirmed bookings" icon={Armchair} />
         <StatCard label="Revenue" value={formatPrice(stats.revenue)} hint="confirmed bookings" icon={IndianRupee} />
         <StatCard label="Cancelled" value={String(stats.cancelled)} hint="by customers or events" icon={XCircle} />
-      </div>
+      </div>}
 
       <div className="mb-4 flex flex-col gap-3 tablet:flex-row tablet:items-center tablet:justify-between">
         <div role="tablist" aria-label="Filter by status" className="flex gap-1 rounded-xl bg-tertiary p-1">
