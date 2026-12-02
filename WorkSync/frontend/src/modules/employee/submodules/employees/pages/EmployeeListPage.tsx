@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, Download, LayoutGrid, List, ListFilter, Settings, SquarePlus, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Bookmark, CircleX, Download, LayoutGrid, List, ListFilter, Settings, SquarePlus, Trash2, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -9,8 +9,9 @@ import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { fetchEmployeeIds, useEmployeeLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
 import { DEFAULT_EMPLOYEE_COLUMNS, employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
+import { storage } from '@/services/storage';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -49,6 +50,14 @@ export default function EmployeeListPage() {
   const [searchText, setSearchText] = useState(s.search);
   const search = useDebounce(searchText, 300);
   useEffect(() => { if (search !== s.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // Saved filter ("Save" button) is applied when the page opens with no filters set.
+    const saved = storage.get<{ filters: EmployeeFilters; search: string } | null>(STORAGE_KEYS.employeeSavedFilter, null);
+    if (saved && !s.search && Object.keys(s.filters).length === 0) {
+      dispatch(A.setFilters(saved.filters));
+      if (saved.search) { setSearchText(saved.search); dispatch(A.setSearch(saved.search)); }
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const params = useMemo(() => ({ page: s.page, per_page: s.perPage, sort: s.sort, order: s.order, search: s.search || undefined, ...s.filters }),
     [s.page, s.perPage, s.sort, s.order, s.search, s.filters]);
@@ -64,6 +73,9 @@ export default function EmployeeListPage() {
   const columns = EMPLOYEE_COLUMNS.filter((c) => s.visibleColumns.includes(c.key));
   const activeFilters = Object.entries(s.filters).filter(([, v]) => v) as [keyof EmployeeFilters, string][];
   const status = s.filters.is_active;
+  const filterCount = activeFilters.length + (s.search ? 1 : 0);
+  const clearAll = () => { setSearchText(''); dispatch(A.setSearch('')); dispatch(A.setFilters({})); storage.remove(STORAGE_KEYS.employeeSavedFilter); };
+  const saveFilter = () => { storage.set(STORAGE_KEYS.employeeSavedFilter, { filters: s.filters, search: s.search }); toast.success('Filter saved. It will be applied next time you open Employees.'); };
 
   const handlers = useMemo(() => ({
     onOpen: (e: EmployeeListItem) => navigate(paths.employee.view(e.id)),
@@ -119,7 +131,9 @@ export default function EmployeeListPage() {
           </div>
           <Button variant="outline" onClick={() => setFilterOpen(true)}>
             <ListFilter className="size-4" /> Filter
-            {activeFilters.length + (s.search ? 1 : 0) > 0 && <Badge tone="primary" size="dot" className="absolute -top-1.5 -right-1.5">{activeFilters.length + (s.search ? 1 : 0)}</Badge>}
+            {filterCount > 0 && (
+              <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{filterCount}</span>
+            )}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
@@ -137,7 +151,23 @@ export default function EmployeeListPage() {
         </div>
       </div>
 
-      {/* Select / chips / status */}
+      {/* Applied filters (Horilla): "Filters:" pill, chips, Save, clear-all */}
+      {filterCount > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+          <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-[13px] font-bold text-white">Filters:</span>
+          {s.search && <Chip label="Search" value={s.search} onRemove={() => { setSearchText(''); dispatch(A.setSearch('')); }} />}
+          {activeFilters.map(([k, v]) => <Chip key={k} label={FILTER_LABELS[k]} value={chipValue(k, v, lookups)} onRemove={() => dispatch(A.removeFilter(k))} />)}
+          <button type="button" onClick={saveFilter} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90">
+            <Bookmark className="size-3.5" /> Save
+          </button>
+          <button type="button" onClick={clearAll} aria-label="Clear all filters" title="Clear all filters"
+            className="grid h-8 w-10 place-items-center rounded-full bg-primary text-white transition-colors hover:bg-primary-active">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Select / status */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {s.selectedIds.length === 0 ? (
@@ -148,8 +178,6 @@ export default function EmployeeListPage() {
               <span className="text-xs text-text-soft"><strong className="text-primary">{s.selectedIds.length}</strong> selected</span>
             </>
           )}
-          {s.search && <Chip onRemove={() => { setSearchText(''); dispatch(A.setSearch('')); }}>Search: {s.search}</Chip>}
-          {activeFilters.map(([k, v]) => <Chip key={k} onRemove={() => dispatch(A.removeFilter(k))}>{FILTER_LABELS[k]}: {chipValue(k, v, lookups)}</Chip>)}
         </div>
         <div className="flex gap-2">
           {([['false', 'Inactive', 'bg-offline'], ['true', 'Active', 'bg-online']] as const).map(([v, text, dot]) => (
@@ -195,11 +223,13 @@ export default function EmployeeListPage() {
   );
 }
 
-function Chip({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+function Chip({ label, value, onRemove }: { label: string; value: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-primary-line bg-accent py-0.5 pr-1 pl-3 text-xs text-primary">
-      {children}
-      <button type="button" aria-label="Remove filter" onClick={onRemove} className="grid place-items-center rounded-full p-0.5 hover:bg-primary/15"><X className="size-3" /></button>
+    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-primary bg-card pr-1.5 pl-3 text-[13px] font-semibold text-foreground">
+      {label}:&nbsp;{value}
+      <button type="button" aria-label={`Remove ${label} filter`} onClick={onRemove} className="grid place-items-center text-primary hover:text-primary-active">
+        <CircleX className="size-[18px]" />
+      </button>
     </span>
   );
 }

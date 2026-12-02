@@ -1,0 +1,131 @@
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import * as Popover from '@radix-ui/react-popover';
+import { X } from 'lucide-react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '@/lib/cn';
+
+export interface ComboboxOption { value: string; label: string }
+
+const fieldVariants = cva(
+  'h-[38px] w-full rounded-lg border bg-card px-2 pr-7 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground',
+  {
+    variants: {
+      look: { filter: 'border-line-filter focus:border-primary', form: 'h-9 rounded-md border-input text-xs focus:border-primary-hover' },
+    },
+    defaultVariants: { look: 'filter' },
+  },
+);
+
+interface ComboboxProps extends VariantProps<typeof fieldVariants> {
+  id?: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: ComboboxOption[];
+  placeholder?: string;
+  emptyText?: string;
+  'aria-label'?: string;
+}
+
+/**
+ * Searchable single select (Horilla / select2 style): the field itself is the search box,
+ * the list opens below, typing filters it. Keyboard: ↑ ↓ Enter Esc; Backspace on empty clears.
+ */
+export function Combobox({ id, value, onChange, options, placeholder = 'Select…', emptyText = 'No results found', look, ...aria }: ComboboxProps) {
+  const listId = useId();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+
+  const selected = options.find((o) => o.value === value);
+  const filtered = useMemo(
+    () => (query ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase())) : options),
+    [options, query],
+  );
+
+  const openList = () => {
+    setQuery('');
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setOpen(true);
+  };
+  const choose = (o: ComboboxOption) => {
+    onChange(o.value);
+    setOpen(false);
+    setQuery('');
+  };
+  const move = (delta: number) => {
+    const next = (active + delta + filtered.length) % Math.max(filtered.length, 1);
+    setActive(next);
+    list.current?.children[next]?.scrollIntoView({ block: 'nearest' });
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openList(); else move(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (open) move(-1); }
+    else if (e.key === 'Enter' && open) { e.preventDefault(); const o = filtered[active]; if (o) choose(o); }
+    else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); setQuery(''); }
+    else if (e.key === 'Backspace' && !query && value) onChange('');
+  };
+
+  return (
+    <Popover.Root open={open} onOpenChange={(o) => (o ? openList() : (setOpen(false), setQuery('')))}>
+      <Popover.Anchor asChild>
+        <div className="relative">
+          <input
+            ref={input}
+            id={id}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={open && filtered[active] ? `${listId}-${active}` : undefined}
+            aria-label={aria['aria-label']}
+            autoComplete="off"
+            className={cn(fieldVariants({ look }), selected && !open && 'placeholder:text-foreground')}
+            placeholder={selected?.label ?? placeholder}
+            value={open ? query : ''}
+            onChange={(e) => { setQuery(e.target.value); setActive(0); if (!open) setOpen(true); }}
+            onFocus={() => !open && openList()}
+            onClick={() => !open && openList()}
+            onKeyDown={onKeyDown}
+          />
+          {selected && (
+            <button type="button" aria-label="Clear selection" tabIndex={-1}
+              onClick={() => { onChange(''); input.current?.focus(); }}
+              className="absolute inset-y-0 right-1.5 grid place-items-center text-muted-foreground hover:text-foreground">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      </Popover.Anchor>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          sideOffset={0}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onInteractOutside={(e) => { if (e.target === input.current) e.preventDefault(); }}
+          className="z-[60] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-b-md border border-t-0 border-line-filter bg-popover shadow-pop"
+        >
+          <ul ref={list} id={listId} role="listbox" className="max-h-[200px] overflow-y-auto py-0.5">
+            {filtered.length === 0 && <li className="px-2 py-2 text-[13px] text-muted-foreground">{emptyText}</li>}
+            {filtered.map((o, i) => (
+              <li
+                key={o.value}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={o.value === value}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(o)}
+                className={cn('cursor-pointer truncate px-2 py-1.5 text-[13px]',
+                  i === active ? 'bg-accent text-primary' : 'text-foreground', o.value === value && 'font-semibold')}
+              >
+                {o.label}
+              </li>
+            ))}
+          </ul>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

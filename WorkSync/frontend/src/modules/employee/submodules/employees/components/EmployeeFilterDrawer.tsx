@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { Combobox } from '@/components/ui/combobox';
 import type { EmployeeFilters, EmployeeLookups } from '../types/employee.types';
 
 interface Props {
@@ -29,13 +29,12 @@ export function EmployeeFilterDrawer({ open, onOpenChange, search, filters, look
   const sel = (k: keyof EmployeeFilters, text: string, opts: { id: number | string; name: string }[] | undefined, ph: string) => show(text) && (
     <div>
       <label htmlFor={`f-${k}`} className={label}>{text}</label>
-      <Select id={`f-${k}`} look="filter" size="lg" value={draft[k] ?? ''} onChange={(e) => set(k, e.target.value)}>
-        <option value="">{ph}</option>
-        {opts?.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
-      </Select>
+      <Combobox id={`f-${k}`} value={draft[k] ?? ''} onChange={(v) => set(k, v)} placeholder={ph}
+        options={(opts ?? []).map((o) => ({ value: String(o.id), label: o.name }))} />
     </div>
   );
   const positions = lookups?.jobPositions.filter((p) => !draft.department_id || String(p.department_id) === draft.department_id);
+  const roles = lookups?.jobRoles.filter((r) => !draft.job_position_id || String(r.job_position_id) === draft.job_position_id);
 
   return (
     <Sheet open={open} onOpenChange={(o) => { if (o) { setDraft(filters); setName(search); } onOpenChange(o); }}>
@@ -57,7 +56,7 @@ export function EmployeeFilterDrawer({ open, onOpenChange, search, filters, look
           {show('Name or Badge ID') && (
             <div>
               <label htmlFor="f-name" className={label}>Name or Badge ID</label>
-              <Input id="f-name" size="md" className="h-[38px] rounded-lg border-line-filter text-[12.5px]" placeholder="e.g. John, EMP0001"
+              <Input id="f-name" size="md" className="h-[38px] rounded-lg border-line-filter text-[13px]" placeholder="e.g. John, EMP0001, EMP0002"
                 value={name} onChange={(e) => setName(e.target.value)} />
             </div>
           )}
@@ -68,12 +67,14 @@ export function EmployeeFilterDrawer({ open, onOpenChange, search, filters, look
                 <Input id="f-email" className="h-[38px] rounded-lg border-line-filter text-[12.5px]" placeholder="Email" value={draft.email ?? ''} onChange={(e) => set('email', e.target.value)} />
               </div>
             )}
-            {sel('company_id', 'Company', lookups?.companies, 'Select company…')}
-            {sel('reporting_manager_id', 'Reporting Manager', lookups?.managers, 'Search employee…')}
-            {sel('department_id', 'Department', lookups?.departments, 'Select department…')}
-            {sel('job_position_id', 'Job Position', positions, 'Select job position…')}
-            {sel('shift_id', 'Shift', lookups?.shifts, 'Select shift…')}
-            {sel('tag_id', 'Employee Tag', lookups?.tags, 'Select employee tag…')}
+            {sel('company_id', 'Company', lookups?.companies, 'Select company...')}
+            {sel('reporting_manager_id', 'Reporting Manager', lookups?.managers, 'Search employee...')}
+            {sel('department_id', 'Department', lookups?.departments, 'Select department...')}
+            {sel('job_position_id', 'Job Position', positions, 'Select job position...')}
+            {sel('job_role_id', 'Job Role', roles, 'Select job role...')}
+            {sel('shift_id', 'Shift', lookups?.shifts, 'Select shift...')}
+            {sel('work_type_id', 'Work Type', lookups?.workTypes, 'Select work type...')}
+            {sel('tag_id', 'Employee Tag', lookups?.tags, 'Select employee tag...')}
             {show('Active?') && (
               <div>
                 <span className={label}>Active?</span>
@@ -88,9 +89,8 @@ export function EmployeeFilterDrawer({ open, onOpenChange, search, filters, look
             )}
           </Accordion>
           <Accordion icon={<User className="size-4" />} title="Employment & Personal">
-            {sel('work_type_id', 'Work Type', lookups?.workTypes, '---------')}
-            {sel('employee_type_id', 'Employee Type', lookups?.employeeTypes, '---------')}
-            {sel('gender', 'Gender', ['Male', 'Female', 'Other'].map((g) => ({ id: g, name: g })), '---------')}
+            {sel('employee_type_id', 'Employee Type', lookups?.employeeTypes, 'Select employee type...')}
+            {sel('gender', 'Gender', ['Male', 'Female', 'Other'].map((g) => ({ id: g, name: g })), 'Select gender...')}
             {show('Date of Joining') && (
               <div>
                 <span className={label}>Date of Joining</span>
