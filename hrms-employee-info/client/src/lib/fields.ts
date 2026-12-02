@@ -128,36 +128,45 @@ export const TABULAR_SECTIONS: TabularSectionDef[] = [
 ];
 
 export interface ListColumn {
-  key: keyof EmployeeRow; label: string; sort: string; default?: boolean; locked?: boolean;
-  type?: 'date' | 'datetime' | 'status';
+  key: keyof EmployeeRow | 'photo'; label: string; sort?: string; default?: boolean; locked?: boolean;
+  type?: 'date' | 'datetime' | 'status' | 'photo';
+  /** minimum column width in px */
+  width?: number;
 }
 
-// List view columns. `sort` is the server sort key; `default` marks initially visible columns.
+// List view columns, in display order. `sort` is the server sort key; `default` = in the default "Employee View".
 export const LIST_COLUMNS: ListColumn[] = [
-  { key: 'employee_id', label: 'Employee ID', sort: 'employee_id', default: true, locked: true },
-  { key: 'first_name', label: 'First Name', sort: 'first_name', default: true },
-  { key: 'last_name', label: 'Last Name', sort: 'last_name', default: true },
-  { key: 'nick_name', label: 'Nick Name', sort: 'nick_name' },
-  { key: 'email', label: 'Email address', sort: 'email', default: true },
-  { key: 'department_name', label: 'Department', sort: 'department_name', default: true },
-  { key: 'designation_name', label: 'Designation', sort: 'designation_name', default: true },
-  { key: 'location_name', label: 'Location', sort: 'location_name' },
-  { key: 'role', label: 'Role', sort: 'role' },
-  { key: 'employment_type', label: 'Employment Type', sort: 'employment_type' },
-  { key: 'employee_status', label: 'Employee Status', sort: 'employee_status', default: true, type: 'status' },
-  { key: 'source_of_hire', label: 'Source of Hire', sort: 'source_of_hire' },
-  { key: 'date_of_joining', label: 'Date of Joining', sort: 'date_of_joining', default: true, type: 'date' },
-  { key: 'reporting_manager_name', label: 'Reporting Manager', sort: 'reporting_manager_name', default: true },
-  { key: 'date_of_birth', label: 'Date of Birth', sort: 'date_of_birth', type: 'date' },
-  { key: 'gender', label: 'Gender', sort: 'gender' },
-  { key: 'marital_status', label: 'Marital Status', sort: 'marital_status' },
-  { key: 'work_phone', label: 'Work Phone Number', sort: 'work_phone' },
-  { key: 'personal_mobile', label: 'Personal Mobile Number', sort: 'personal_mobile' },
-  { key: 'date_of_exit', label: 'Date of Exit', sort: 'date_of_exit', type: 'date' },
-  { key: 'added_by', label: 'Added By', sort: 'added_by' },
-  { key: 'added_time', label: 'Added Time', sort: 'added_time', type: 'datetime' },
-  { key: 'modified_by', label: 'Modified By', sort: 'modified_by' },
-  { key: 'modified_time', label: 'Modified Time', sort: 'modified_time', type: 'datetime' },
+  { key: 'employee_id', label: 'Employee ID', sort: 'employee_id', default: true, locked: true, width: 150 },
+  { key: 'first_name', label: 'First Name', sort: 'first_name', default: true, width: 150 },
+  { key: 'last_name', label: 'Last Name', sort: 'last_name', default: true, width: 150 },
+  { key: 'nick_name', label: 'Nick name', sort: 'nick_name', default: true, width: 110 },
+  { key: 'email', label: 'Email address', sort: 'email', default: true, width: 230 },
+  { key: 'photo', label: 'Photo', type: 'photo', default: true, width: 100 },
+  { key: 'department_name', label: 'Department', sort: 'department_name', default: true, width: 120 },
+  { key: 'designation_name', label: 'Designation', sort: 'designation_name', default: true, width: 125 },
+  { key: 'role', label: 'Role', sort: 'role', default: true, width: 120 },
+  { key: 'employment_type', label: 'Employment Type', sort: 'employment_type', default: true, width: 160 },
+  { key: 'employee_status', label: 'Employee Status', sort: 'employee_status', default: true, type: 'status', width: 150 },
+  { key: 'source_of_hire', label: 'Source of Hire', sort: 'source_of_hire', width: 140 },
+  { key: 'date_of_joining', label: 'Date of Joining', sort: 'date_of_joining', default: true, type: 'date', width: 150 },
+  { key: 'reporting_manager_name', label: 'Reporting Manager', sort: 'reporting_manager_name', default: true, width: 170 },
+  { key: 'location_name', label: 'Location', sort: 'location_name', width: 120 },
+  { key: 'date_of_birth', label: 'Date of Birth', sort: 'date_of_birth', type: 'date', width: 140 },
+  { key: 'gender', label: 'Gender', sort: 'gender', width: 110 },
+  { key: 'marital_status', label: 'Marital Status', sort: 'marital_status', width: 140 },
+  { key: 'work_phone', label: 'Work Phone Number', sort: 'work_phone', width: 170 },
+  { key: 'personal_mobile', label: 'Personal Mobile Number', sort: 'personal_mobile', width: 200 },
+  { key: 'date_of_exit', label: 'Date of Exit', sort: 'date_of_exit', type: 'date', width: 130 },
+  { key: 'added_by', label: 'Added By', sort: 'added_by', width: 120 },
+  { key: 'added_time', label: 'Added Time', sort: 'added_time', type: 'datetime', width: 190 },
+  { key: 'modified_by', label: 'Modified By', sort: 'modified_by', width: 130 },
+  { key: 'modified_time', label: 'Modified Time', sort: 'modified_time', type: 'datetime', width: 190 },
+];
+
+/** Column layouts offered in the "Employee View ▾" dropdown. */
+export const COLUMN_VIEWS = [
+  { id: 'employee', label: 'Employee View', columns: LIST_COLUMNS.filter((c) => c.default).map((c) => c.key as string) },
+  { id: 'all_fields', label: 'All Fields View', columns: LIST_COLUMNS.map((c) => c.key as string) },
 ];
 
 export interface FilterFieldDef { field: string; label: string; type: FilterType; source?: LookupSource }

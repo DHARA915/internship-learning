@@ -11,15 +11,15 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Lato', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       fontSize: {
-        xs: ['11.5px', '16px'],
-        sm: ['12.5px', '18px'],
-        base: ['13px', '20px'],
-        md: ['14px', '20px'],
-        lg: ['15px', '22px'],
-        xl: ['18px', '26px'],
+        xs: ['12px', '16px'],
+        sm: ['13px', '18px'],
+        base: ['14px', '20px'],
+        md: ['15px', '22px'],
+        lg: ['16px', '24px'],
+        xl: ['19px', '26px'],
       },
       colors: {
         primary: { DEFAULT: v('primary'), hover: v('primary-hover'), soft: v('primary-soft'), ink: v('primary-ink') },
@@ -36,6 +36,7 @@ export default {
       borderRadius: { DEFAULT: '4px', md: '6px', lg: '8px' },
       boxShadow: {
         pop: '0 6px 24px rgba(17, 24, 39, .14)',
+        tool: '0 1px 2px rgba(16, 24, 40, .06)',
         bar: '0 -4px 12px rgba(0, 0, 0, .04)',
       },
       keyframes: {

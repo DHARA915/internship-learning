@@ -9,10 +9,10 @@
  */
 @layer base {
   :root {
-    --primary: 10 115 235;
-    --primary-hover: 7 95 196;
-    --primary-soft: 232 241 253;
-    --primary-ink: 11 79 158;
+    --primary: 26 140 255;
+    --primary-hover: 0 118 230;
+    --primary-soft: 232 243 255;
+    --primary-ink: 0 92 184;
 
     --danger: 226 66 60;
     --danger-hover: 199 50 44;
@@ -26,20 +26,20 @@
     --warning-soft: 255 244 224;
     --warning-line: 243 227 165;
 
-    --ink: 34 38 46;
-    --ink-soft: 75 85 99;
-    --ink-muted: 107 114 128;
+    --ink: 33 33 33;
+    --ink-soft: 84 88 102;
+    --ink-muted: 110 114 128;
     --ink-faint: 154 163 175;
 
-    --line: 226 230 236;
-    --line-strong: 207 213 222;
-    --line-soft: 240 242 245;
+    --line: 228 230 237;
+    --line-strong: 206 210 220;
+    --line-soft: 238 240 245;
 
     --surface: 255 255 255;
-    --surface-muted: 247 248 250;
-    --surface-hover: 245 249 255;
-    --surface-selected: 234 243 255;
-    --canvas: 244 246 249;
+    --surface-muted: 233 235 243;
+    --surface-hover: 246 248 252;
+    --surface-selected: 236 245 255;
+    --canvas: 238 240 245;
 
     --sidebar: 29 38 53;
     --sidebar-fg: 169 179 196;
@@ -60,5 +60,22 @@
 
   html { @apply text-base text-ink; }
   body { @apply m-0 bg-canvas font-sans antialiased; }
-  input[type='checkbox'] { @apply accent-primary; }
+
+  /* Rounded checkbox matching the reference list view */
+  input[type='checkbox'] {
+    @apply m-0 inline-grid h-[18px] w-[18px] shrink-0 cursor-pointer appearance-none place-content-center rounded border-[1.5px] border-line-strong bg-surface transition-colors;
+  }
+  input[type='checkbox']:hover:not(:disabled) { @apply border-primary; }
+  input[type='checkbox']:checked,
+  input[type='checkbox']:indeterminate { @apply border-primary bg-primary bg-center bg-no-repeat; }
+  input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    background-size: 12px;
+  }
+  input[type='checkbox']:indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='white' stroke-width='3.5' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
+    background-size: 12px;
+  }
+  input[type='checkbox']:disabled { @apply cursor-not-allowed opacity-50; }
+  input[type='checkbox']:focus-visible { @apply outline-none ring-2 ring-primary/30; }
 }

@@ -130,7 +130,7 @@ export function buildFilterConditions(filters: unknown, params: unknown[]): stri
 
 // Pre-defined list views (the "All Employees ▾" dropdown).
 export const VIEWS: Record<string, { label: string; cond: string | null }> = {
-  all:        { label: 'All Employees', cond: null },
+  all:        { label: 'All Data', cond: null },
   active:     { label: 'Active Employees', cond: `e.employee_status = 'Active'` },
   inactive:   { label: 'Inactive Employees', cond: `e.employee_status <> 'Active'` },
   new_hires:  { label: 'New Hires (last 30 days)', cond: `e.date_of_joining >= current_date - 30` },

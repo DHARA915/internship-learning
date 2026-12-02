@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { cn } from '@/lib/cn';
+import { useNavigate } from 'react-router-dom';
 import { api, qs } from '@/lib/api';
 import { useApp } from '@/context';
-import { FILTER_FIELDS, LIST_COLUMNS, NO_VALUE_OPS, OPERATOR_LABELS, formatCell, type ListColumn } from '@/lib/fields';
+import { COLUMN_VIEWS, FILTER_FIELDS, LIST_COLUMNS, NO_VALUE_OPS, OPERATOR_LABELS, formatCell, type ListColumn } from '@/lib/fields';
 import type { EmployeeRow, FilterCriterion, ID, Lookups, Paged } from '@/lib/types';
 import Icon from '@/components/Icon';
 import FilterPanel from '@/components/FilterPanel';
 import { Button } from '@/components/ui/Button';
-import { Badge, Chip, CountPill, StatusBadge } from '@/components/ui/Badge';
+import { Badge, Chip, StatusBadge } from '@/components/ui/Badge';
 import { Dropdown, MenuItem, MenuLabel } from '@/components/ui/Dropdown';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
-import { Avatar } from '@/components/ui/Avatar';
-import { Card } from '@/components/ui/Card';
+import { Photo } from '@/components/ui/Photo';
 import { Checkbox, FormRow, Select } from '@/components/ui/Field';
 import { SearchBox } from '@/components/ui/SearchBox';
-import { RowActions, Table, Td, Th, Tr } from '@/components/ui/Table';
+import { RowActions, SortLabel, Table, Td, Th, Tr } from '@/components/ui/Table';
 import { Alert } from '@/components/ui/Alert';
 
 const LS_COLS = 'peoplehub.employee.columns';
@@ -30,7 +30,9 @@ export default function EmployeeList() {
   const navigate = useNavigate();
   const { toast, lookups, meta, refreshLookups } = useApp();
 
-  const [views, setViews] = useState([{ id: 'all', label: 'All Employees' }]);
+  const [views, setViews] = useState([{ id: 'all', label: 'All Data' }]);
+  const [showSearch, setShowSearch] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState('all');
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -91,7 +93,11 @@ export default function EmployeeList() {
     if (n.has(id)) n.delete(id); else n.add(id);
     return n;
   });
-  const onSort = (col: ListColumn) => setSort((s) => ({ key: col.sort, order: s.key === col.sort && s.order === 'asc' ? 'desc' : 'asc' }));
+  const onSort = (col: ListColumn) => {
+    if (!col.sort) return;
+    const key = col.sort;
+    setSort((s) => ({ key, order: s.key === key && s.order === 'asc' ? 'desc' : 'asc' }));
+  };
 
   const doDelete = async () => {
     if (!confirm) return;
@@ -118,44 +124,71 @@ export default function EmployeeList() {
   const from = data.total ? (page - 1) * perPage + 1 : 0;
   const to = Math.min(page * perPage, data.total);
   const lastPage = Math.max(1, Math.ceil(data.total / perPage));
-  const viewLabel = views.find((v) => v.id === view)?.label ?? 'All Employees';
+  const viewLabel = views.find((v) => v.id === view)?.label ?? 'All Data';
+  const columnView = COLUMN_VIEWS.find((cv) => cv.columns.length === visibleCols.length && cv.columns.every((k) => visibleCols.includes(k)));
   const colSpan = columns.length + 2;
 
   return (
-    <div className="flex flex-col items-stretch gap-3 md:flex-row md:items-start">
+    <div className={cn('flex flex-col items-stretch gap-3 md:flex-row md:items-start',
+      expanded && 'fixed inset-0 z-40 overflow-auto bg-canvas p-4')}>
       {showFilter && <FilterPanel applied={filters} onApply={setFilters} onClose={() => setShowFilter(false)} />}
 
-      <Card className="min-w-0 flex-1">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
+      <section className="min-w-0 flex-1">
+        {/* Toolbar (sits on the page background) */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <Dropdown trigger={({ toggle }) => (
-              <button type="button" onClick={toggle} aria-haspopup="listbox"
-                className="inline-flex items-center gap-1.5 px-0.5 py-1 text-lg font-bold">
-                {viewLabel} <Icon name="chevronDown" size={14} />
-              </button>
+              <Button variant="select" size="lg" className="w-[250px] max-w-[60vw]" onClick={toggle} aria-haspopup="listbox">
+                <span className="truncate">{columnView?.label ?? 'Custom View'}</span>
+                <Icon name="chevronDown" size={16} className="text-ink-soft" />
+              </Button>
             )}>
               {({ close }) => (
                 <div className="py-1.5" role="listbox">
-                  <MenuLabel>System Views</MenuLabel>
+                  {COLUMN_VIEWS.map((cv) => (
+                    <MenuItem key={cv.id} selected={cv.id === columnView?.id} onClick={() => { setVisibleCols(cv.columns); close(); }}>
+                      {cv.label}
+                    </MenuItem>
+                  ))}
+                </div>
+              )}
+            </Dropdown>
+            <ColumnChooser visible={visibleCols} onChange={setVisibleCols}
+              trigger={(toggle) => <Button variant="link" className="text-base" onClick={toggle}>Edit</Button>} />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {showSearch && <SearchBox placeholder="Search employee" value={search} onChange={setSearch} className="h-9 border-transparent shadow-tool" />}
+            <Dropdown align="right" trigger={({ toggle }) => (
+              <Button variant="select" size="lg" className="w-[200px]" onClick={toggle} aria-haspopup="listbox">
+                <span className="truncate">{viewLabel}</span>
+                <Icon name="chevronDown" size={16} className="text-ink-soft" />
+              </Button>
+            )}>
+              {({ close }) => (
+                <div className="py-1.5" role="listbox">
                   {views.map((v) => (
                     <MenuItem key={v.id} selected={v.id === view} onClick={() => { setView(v.id); close(); }}>{v.label}</MenuItem>
                   ))}
                 </div>
               )}
             </Dropdown>
-            <CountPill>{data.total}</CountPill>
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <SearchBox placeholder="Search employee" value={search} onChange={setSearch} />
-            <Button variant="outline" size="icon" active={showFilter} onClick={() => setShowFilter((s) => !s)}
+            <Button size="lg" onClick={() => navigate('/operations/employees/new')}>Add Employee(s)</Button>
+            <Button variant="tool" size="iconLg" active={showSearch} title="Search" aria-label="Search" aria-pressed={showSearch}
+              onClick={() => { if (showSearch) setSearch(''); setShowSearch((v) => !v); }}>
+              <Icon name="search" size={17} />
+            </Button>
+            <Button variant="tool" size="iconLg" active={expanded} title={expanded ? 'Collapse' : 'Expand'}
+              aria-label={expanded ? 'Collapse' : 'Expand'} onClick={() => setExpanded((v) => !v)}>
+              <Icon name={expanded ? 'collapse' : 'expand'} size={17} />
+            </Button>
+            <Button variant="tool" size="iconLg" active={showFilter} onClick={() => setShowFilter((s) => !s)}
               title="Filter" aria-label="Filter" aria-pressed={showFilter}>
-              <Icon name="filter" />
+              <Icon name="filterLines" size={18} />
               {filters.length > 0 && <Badge tone="primary" size="dot" className="absolute -right-1.5 -top-1.5">{filters.length}</Badge>}
             </Button>
-            <Button onClick={() => navigate('/operations/employees/new')}><Icon name="plus" /> Add Employee</Button>
             <Dropdown align="right" trigger={({ toggle }) => (
-              <Button variant="outline" size="icon" onClick={toggle} title="More actions" aria-label="More actions"><Icon name="more" /></Button>
+              <Button variant="tool" size="iconLg" onClick={toggle} title="More actions" aria-label="More actions"><Icon name="more" size={18} /></Button>
             )}>
               {({ close }) => (
                 <div className="py-1.5">
@@ -163,115 +196,115 @@ export default function EmployeeList() {
                 </div>
               )}
             </Dropdown>
-            <ColumnChooser visible={visibleCols} onChange={setVisibleCols} />
           </div>
         </div>
 
-        {/* Applied filter chips */}
-        {filters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3.5 py-2">
-            {filters.map((f) => (
-              <Chip key={f.field} onRemove={() => setFilters(filters.filter((x) => x.field !== f.field))}>
-                {filterLabel(f, lookups)}
-              </Chip>
-            ))}
-            <Button variant="link" onClick={() => setFilters([])}>Clear all</Button>
-          </div>
-        )}
-
-        {/* Bulk action bar */}
-        {selected.size > 0 && (
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-warning-line bg-warning-soft/60 px-3.5 py-2">
-            <span><strong>{selected.size}</strong> record{selected.size > 1 ? 's' : ''} selected</span>
-            <Button variant="secondary" size="sm" onClick={() => setMassUpdate(true)}><Icon name="edit" /> Mass Update</Button>
-            <Button variant="secondary" size="sm" onClick={() => exportCsv([...selected])}><Icon name="download" /> Export</Button>
-            <Button variant="dangerOutline" size="sm" onClick={() => setConfirm({ ids: [...selected] })}><Icon name="trash" /> Delete</Button>
-            <Button variant="link" onClick={() => setSelected(new Set())}>Clear selection</Button>
-          </div>
-        )}
-
-        <Table>
-          <thead>
-            <tr>
-              <Th className="w-9 pr-0">
-                <input type="checkbox" checked={allChecked} aria-label="Select all" onChange={toggleAll}
-                  ref={(el) => { if (el) el.indeterminate = !allChecked && someChecked; }} />
-              </Th>
-              {columns.map((c) => (
-                <Th key={c.key} sortable onClick={() => onSort(c)}
-                  aria-sort={sort.key === c.sort ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
-                  <span className="inline-flex items-center gap-1">
-                    {c.label}
-                    {sort.key === c.sort && <Icon name={sort.order === 'asc' ? 'arrowUp' : 'arrowDown'} size={12} className="text-primary" />}
-                  </span>
-                </Th>
+        <div className="overflow-hidden rounded-md border border-line bg-surface">
+          {/* Applied filter chips */}
+          {filters.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3.5 py-2">
+              {filters.map((f) => (
+                <Chip key={f.field} onRemove={() => setFilters(filters.filter((x) => x.field !== f.field))}>
+                  {filterLabel(f, lookups)}
+                </Chip>
               ))}
-              <Th className="w-[76px]" aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {loading && !rows.length && <EmptyRow colSpan={colSpan}>Loading…</EmptyRow>}
-            {!loading && error && (
-              <EmptyRow colSpan={colSpan}>
-                <span className="text-danger">{error}</span> <Button variant="link" onClick={() => void load()}>Retry</Button>
-              </EmptyRow>
-            )}
-            {!loading && !error && !rows.length && (
-              <EmptyRow colSpan={colSpan}>
-                <div className="flex flex-col items-center gap-1.5 text-ink-faint">
-                  <Icon name="users" size={36} />
-                  <p className="text-md text-ink-muted">No records found</p>
-                  {(filters.length > 0 || debounced) && (
-                    <Button variant="link" onClick={() => { setFilters([]); setSearch(''); }}>Clear filters</Button>
-                  )}
-                </div>
-              </EmptyRow>
-            )}
-            {rows.map((r) => (
-              <Tr key={r.id} interactive selected={selected.has(r.id)} onClick={() => navigate(`/operations/employees/${r.id}`)}>
-                <Td className="w-9 pr-0" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} aria-label={`Select ${r.employee_id}`} />
-                </Td>
-                {columns.map((c) => (
-                  <Td key={c.key}>
-                    {c.key === 'employee_id' ? (
-                      <div className="flex items-center gap-2">
-                        <Avatar first={r.first_name} last={r.last_name} size="xs" />
-                        <Link to={`/operations/employees/${r.id}`} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
-                          {r.employee_id}
-                        </Link>
-                      </div>
-                    ) : c.type === 'status' ? <StatusBadge status={r.employee_status} /> : formatCell(c, r[c.key])}
-                  </Td>
-                ))}
-                <Td className="w-[76px]" onClick={(e) => e.stopPropagation()}>
-                  <RowActions>
-                    <Button variant="ghost" size="iconSm" title="Edit" aria-label={`Edit ${r.employee_id}`}
-                      onClick={() => navigate(`/operations/employees/${r.id}/edit`)}><Icon name="edit" /></Button>
-                    <Button variant="ghostDanger" size="iconSm" title="Delete" aria-label={`Delete ${r.employee_id}`}
-                      onClick={() => setConfirm({ ids: [r.id], label: `${r.first_name} ${r.last_name}` })}><Icon name="trash" /></Button>
-                  </RowActions>
-                </Td>
-              </Tr>
-            ))}
-          </tbody>
-        </Table>
+              <Button variant="link" onClick={() => setFilters([])}>Clear all</Button>
+            </div>
+          )}
 
-        {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-ink-muted">
-          <label className="flex items-center gap-2">
-            Records per page
-            <Select size="sm" className="w-16" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
-              {[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-            </Select>
-          </label>
-          <div className="flex items-center gap-1">
-            <span className="mr-2">{from} - {to} of {data.total}</span>
-            <Button variant="ghost" size="iconSm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><Icon name="chevronLeft" /></Button>
-            <Button variant="ghost" size="iconSm" disabled={page >= lastPage} onClick={() => setPage(page + 1)} aria-label="Next page"><Icon name="chevronRight" /></Button>
+          {/* Bulk action bar */}
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2.5 border-b border-line bg-primary-soft/60 px-3.5 py-2">
+              <span><strong className="font-semibold">{selected.size}</strong> record{selected.size > 1 ? 's' : ''} selected</span>
+              <Button variant="secondary" size="sm" onClick={() => setMassUpdate(true)}><Icon name="edit" /> Mass Update</Button>
+              <Button variant="secondary" size="sm" onClick={() => exportCsv([...selected])}><Icon name="download" /> Export</Button>
+              <Button variant="dangerOutline" size="sm" onClick={() => setConfirm({ ids: [...selected] })}><Icon name="trash" /> Delete</Button>
+              <Button variant="link" onClick={() => setSelected(new Set())}>Clear selection</Button>
+            </div>
+          )}
+
+          <Table wrapperClassName={cn('overflow-y-auto', expanded ? 'max-h-[calc(100vh-170px)]' : 'max-h-[calc(100vh-260px)]')}>
+            <thead>
+              <tr>
+                <Th className="w-[72px] px-0 text-center">
+                  <ColumnChooser visible={visibleCols} onChange={setVisibleCols} trigger={(toggle) => (
+                    <Button variant="ghost" size="iconSm" onClick={toggle} title="Customize columns" aria-label="Customize columns">
+                      <Icon name="listSettings" size={18} />
+                    </Button>
+                  )} />
+                </Th>
+                <Th className="w-[56px] text-center">
+                  <input type="checkbox" checked={allChecked} aria-label="Select all" onChange={toggleAll} className="align-middle"
+                    ref={(el) => { if (el) el.indeterminate = !allChecked && someChecked; }} />
+                </Th>
+                {columns.map((c) => (
+                  <Th key={c.key} sortable={!!c.sort} onClick={() => onSort(c)} style={{ minWidth: c.width }}
+                    aria-sort={c.sort && sort.key === c.sort ? (sort.order === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    {c.sort ? <SortLabel label={c.label} dir={sort.key === c.sort ? sort.order : null} /> : c.label}
+                  </Th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {loading && !rows.length && <EmptyRow colSpan={colSpan}>Loading…</EmptyRow>}
+              {!loading && error && (
+                <EmptyRow colSpan={colSpan}>
+                  <span className="text-danger">{error}</span> <Button variant="link" onClick={() => void load()}>Retry</Button>
+                </EmptyRow>
+              )}
+              {!loading && !error && !rows.length && (
+                <EmptyRow colSpan={colSpan}>
+                  <div className="flex flex-col items-center gap-1.5 text-ink-faint">
+                    <Icon name="users" size={36} />
+                    <p className="text-md text-ink-muted">No records found</p>
+                    {(filters.length > 0 || debounced) && (
+                      <Button variant="link" onClick={() => { setFilters([]); setSearch(''); }}>Clear filters</Button>
+                    )}
+                  </div>
+                </EmptyRow>
+              )}
+              {rows.map((r) => (
+                <Tr key={r.id} interactive selected={selected.has(r.id)} onClick={() => navigate(`/operations/employees/${r.id}`)}>
+                  <Td className="w-[72px] px-1" onClick={(e) => e.stopPropagation()}>
+                    <RowActions>
+                      <Button variant="ghost" size="iconSm" title="Edit" aria-label={`Edit ${r.employee_id}`}
+                        onClick={() => navigate(`/operations/employees/${r.id}/edit`)}><Icon name="edit" /></Button>
+                      <Button variant="ghostDanger" size="iconSm" title="Delete" aria-label={`Delete ${r.employee_id}`}
+                        onClick={() => setConfirm({ ids: [r.id], label: `${r.first_name} ${r.last_name}` })}><Icon name="trash" /></Button>
+                    </RowActions>
+                  </Td>
+                  <Td className="w-[56px] text-center" onClick={(e) => e.stopPropagation()}>
+                    <input type="checkbox" className="align-middle" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)}
+                      aria-label={`Select ${r.employee_id}`} />
+                  </Td>
+                  {columns.map((c) => (
+                    <Td key={c.key}>
+                      {c.type === 'photo' ? <Photo alt={`${r.first_name} ${r.last_name}`} />
+                        : c.type === 'status' ? <StatusBadge status={r.employee_status} />
+                          : formatCell(c, r[c.key as keyof EmployeeRow])}
+                    </Td>
+                  ))}
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+
+          {/* Pagination */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3.5 py-2 text-ink-muted">
+            <label className="flex items-center gap-2">
+              Records per page
+              <Select size="sm" className="w-16" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))}>
+                {[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </label>
+            <div className="flex items-center gap-1">
+              <span className="mr-2">{from} - {to} of {data.total}</span>
+              <Button variant="ghost" size="iconSm" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><Icon name="chevronLeft" /></Button>
+              <Button variant="ghost" size="iconSm" disabled={page >= lastPage} onClick={() => setPage(page + 1)} aria-label="Next page"><Icon name="chevronRight" /></Button>
+            </div>
           </div>
         </div>
-      </Card>
+      </section>
 
       {confirm && (
         <ConfirmDialog
@@ -316,19 +349,21 @@ function filterLabel(f: FilterCriterion, lookups: Lookups): string {
   return `${def.label} ${OPERATOR_LABELS[f.op]}${val ? ` ${val}` : ''}`;
 }
 
-function ColumnChooser({ visible, onChange }: { visible: string[]; onChange: (v: string[]) => void }) {
+interface ColumnChooserProps {
+  visible: string[]; onChange: (v: string[]) => void; trigger: (toggle: () => void) => ReactNode;
+}
+
+function ColumnChooser({ visible, onChange, trigger }: ColumnChooserProps) {
   const [q, setQ] = useState('');
   const toggle = (c: ListColumn) => {
     if (c.locked) return;
     onChange(visible.includes(c.key)
       ? visible.filter((k) => k !== c.key)
-      : LIST_COLUMNS.map((x) => x.key).filter((k) => k === c.key || visible.includes(k)));
+      : LIST_COLUMNS.map((x) => x.key as string).filter((k) => k === c.key || visible.includes(k)));
   };
   return (
-    <Dropdown align="right" trigger={({ toggle: t }) => (
-      <Button variant="outline" size="icon" onClick={t} title="Customize columns" aria-label="Customize columns"><Icon name="columns" /></Button>
-    )}>
-      <div className="flex w-[250px] flex-col gap-2 px-3 pb-3 pt-2">
+    <Dropdown trigger={({ toggle: t }) => trigger(t)}>
+      <div className="flex w-[260px] flex-col gap-2 px-3 pb-3 pt-2 text-left font-normal text-ink">
         <MenuLabel className="p-0">Columns ({visible.length})</MenuLabel>
         <SearchBox size="sm" width="auto" placeholder="Search columns" value={q} onChange={setQ} />
         <div className="flex max-h-[300px] flex-col overflow-y-auto">
@@ -336,7 +371,7 @@ function ColumnChooser({ visible, onChange }: { visible: string[]; onChange: (v:
             <Checkbox key={c.key} label={c.label} checked={visible.includes(c.key)} disabled={c.locked} onChange={() => toggle(c)} />
           ))}
         </div>
-        <Button variant="link" className="self-start" onClick={() => onChange(LIST_COLUMNS.filter((c) => c.default).map((c) => c.key))}>
+        <Button variant="link" className="self-start" onClick={() => onChange(COLUMN_VIEWS[0].columns)}>
           Reset to default
         </Button>
       </div>
