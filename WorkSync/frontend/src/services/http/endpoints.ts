@@ -14,6 +14,7 @@ export const endpoints = {
     archive: '/employees/archive',
     bulkDelete: '/employees/bulk-delete',
     byId: (id: number) => `/employees/${id}`,
+    photo: (id: number) => `/employees/${id}/photo`,
   },
   lookups: {
     employee: '/lookups/employee',

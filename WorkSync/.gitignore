@@ -11,6 +11,10 @@ coverage/
 .env.*
 !.env.example
 
+# Uploaded files (keep the folder)
+uploads/*
+!uploads/.gitkeep
+
 # Logs (keep the folder)
 logs/*
 !logs/.gitkeep

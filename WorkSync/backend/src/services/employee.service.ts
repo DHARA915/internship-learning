@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { AppError } from '../utils/AppError.js';
+import { UPLOAD_ROOT } from '../config/uploads.js';
 import { employeeRepository } from '../repositories/employee.repository.js';
 import type { EmployeeListQuery, Paged, EmployeeListItem } from '../types/employee.types.js';
 import type { EmployeeInput } from '../validators/employee.validator.js';
@@ -9,6 +12,13 @@ const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
   ['Job Role', 'job_role'], ['Reporting Manager', 'reporting_manager'], ['Company', 'company'], ['Date of Joining', 'date_joining'],
   ['Active', 'is_active'],
 ];
+
+/** '/uploads/employees/x.jpg' → absolute path inside UPLOAD_ROOT (never outside it). */
+const removeUpload = (url: string | null | undefined) => {
+  if (!url?.startsWith('/uploads/')) return;
+  const file = path.resolve(UPLOAD_ROOT, url.slice('/uploads/'.length));
+  if (file.startsWith(UPLOAD_ROOT + path.sep)) fs.rm(file, { force: true }, () => {});
+};
 
 const csvCell = (v: unknown) => {
   if (v === null || v === undefined) return '';
@@ -61,9 +71,31 @@ export const employeeService = {
   },
 
   async remove(ids: number[]) {
-    const deleted = await employeeRepository.remove(ids);
+    const { deleted, photos } = await employeeRepository.remove(ids);
     if (!deleted) throw AppError.notFound('Employee not found');
+    photos.forEach(removeUpload);
     return { deleted };
+  },
+
+  /** Saves an uploaded photo (already validated by the upload middleware) and deletes the old file. */
+  async setPhoto(id: number, file: Express.Multer.File) {
+    const old = await employeeRepository.getPhoto(id);
+    if (old === undefined) {
+      fs.rm(file.path, { force: true }, () => {});
+      throw AppError.notFound('Employee not found');
+    }
+    const url = `/uploads/employees/${path.basename(file.path)}`;
+    await employeeRepository.setPhoto(id, url);
+    removeUpload(old);
+    return { photo_url: url };
+  },
+
+  async removePhoto(id: number) {
+    const old = await employeeRepository.getPhoto(id);
+    if (old === undefined) throw AppError.notFound('Employee not found');
+    await employeeRepository.setPhoto(id, null);
+    removeUpload(old);
+    return { photo_url: null };
   },
 
   async exportCsv(q: Partial<EmployeeListQuery>, ids?: number[]) {

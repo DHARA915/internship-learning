@@ -10,6 +10,8 @@ import { apiRouter } from './routes/index.js';
 import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { apiLimiter } from './middlewares/rateLimiter.js';
+import { authenticate } from './middlewares/authenticate.js';
+import { UPLOAD_ROOT } from './config/uploads.js';
 
 /** Builds the Express app (no listening) so tests can use it with supertest. */
 export function createApp() {
@@ -28,6 +30,11 @@ export function createApp() {
     res.json({ status: 'ok', uptime: Math.round(process.uptime()), timestamp: new Date().toISOString() });
   });
   app.use('/api', apiRouter);
+  // Uploaded files (employee photos) — signed-in users only; never executed or listed.
+  app.use('/uploads', authenticate, express.static(UPLOAD_ROOT, {
+    index: false, dotfiles: 'deny', maxAge: '7d',
+    setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'"),
+  }));
 
   app.use(notFound);
   app.use(errorHandler);

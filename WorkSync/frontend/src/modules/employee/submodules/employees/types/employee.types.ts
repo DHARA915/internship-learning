@@ -9,6 +9,7 @@ export interface EmployeeListItem {
   email: string | null;
   phone: string | null;
   is_active: boolean;
+  photo_url: string | null;
   job_position: string | null;
   department: string | null;
   shift: string | null;
@@ -20,6 +21,9 @@ export interface EmployeeListItem {
   date_joining: string | null;
 }
 export type EmployeePage = Paged<EmployeeListItem>;
+
+/** Photo change chosen in the form: upload a new file, remove the current one, or keep it. */
+export type PhotoChange = { file: File } | { remove: true } | null;
 
 /** Filters sent to GET /employees (all optional). */
 export interface EmployeeFilters {
@@ -70,7 +74,7 @@ export interface EmployeeDetail {
     badge_id: string; last_name: string; email: string; phone: string; gender: string; address: string; country: string; state: string;
     city: string; zip: string; dob: string; qualification: string; experience: number; marital_status: string; children: number;
     emergency_contact: string; emergency_contact_name: string; emergency_contact_relation: string;
-  }> & { id: number; first_name: string; is_active: boolean };
+  }> & { id: number; first_name: string; is_active: boolean; photo_url: string | null };
   work: Nullable<{
     department_id: number; job_position_id: number; job_role_id: number; work_type_id: number; employee_type_id: number; shift_id: number;
     company_id: number; reporting_manager_id: number; location: string; email: string; mobile: string; date_joining: string; contract_end_date: string;

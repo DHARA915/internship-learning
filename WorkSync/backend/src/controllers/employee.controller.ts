@@ -42,6 +42,12 @@ export const employeeController = {
   async remove(req: Request, res: Response) {
     res.json(await employeeService.remove([idParam(req)]));
   },
+  async uploadPhoto(req: Request, res: Response) {
+    res.json(await employeeService.setPhoto(idParam(req), req.file!));
+  },
+  async removePhoto(req: Request, res: Response) {
+    res.json(await employeeService.removePhoto(idParam(req)));
+  },
   async bulkRemove(req: Request, res: Response) {
     res.json(await employeeService.remove((req.body as { ids: number[] }).ids));
   },

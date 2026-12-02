@@ -43,7 +43,7 @@ export default function EmployeeProfilePage() {
     <div className="mx-auto max-w-[1184px] space-y-5">
       <Link to={paths.employee.list()} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"><ArrowLeft className="size-3.5" /> Back to Employees</Link>
       <div className="flex flex-wrap items-center gap-5 rounded-2xl bg-card px-6 py-5 shadow-card">
-        <Avatar size="xl" status={e.is_active ? 'online' : 'offline'} alt={s.full_name} />
+        <Avatar size="xl" src={e.photo_url} status={e.is_active ? 'online' : 'offline'} alt={s.full_name} />
         <div className="flex min-w-[240px] flex-1 flex-col items-start gap-2">
           <h1 className="text-xl font-semibold">{s.full_name}{e.badge_id && <span className="ml-1 text-base font-normal text-muted-foreground">({e.badge_id})</span>}</h1>
           <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-text-meta">

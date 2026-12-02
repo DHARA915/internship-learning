@@ -65,6 +65,15 @@ export const employeeService = {
     const qs = toQueryString({ ...params, page: undefined, per_page: undefined, ids: ids?.length ? ids.join(',') : undefined });
     window.location.href = `${httpClient.defaults.baseURL}${endpoints.employees.export}${qs}`;
   },
+  async uploadPhoto(id: number, file: File): Promise<string> {
+    const body = new FormData();
+    body.append('photo', file);
+    const { data } = await httpClient.post<{ photo_url: string }>(endpoints.employees.photo(id), body, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return data.photo_url;
+  },
+  async removePhoto(id: number): Promise<void> {
+    await httpClient.delete(endpoints.employees.photo(id));
+  },
   async lookups(): Promise<EmployeeLookups> {
     const { data } = await httpClient.get<EmployeeLookups>(endpoints.lookups.employee);
     return data;

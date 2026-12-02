@@ -2,6 +2,6 @@
 export { employeeRoutes } from './employee.routes';
 export { employeeService } from './submodules/employees/services/employee.service';
 export type {
-  EmployeeDetail, EmployeeFilters, EmployeeListItem, EmployeeListParams, EmployeeLookups, EmployeePage, EmployeeSortKey,
+  EmployeeDetail, EmployeeFilters, PhotoChange, EmployeeListItem, EmployeeListParams, EmployeeLookups, EmployeePage, EmployeeSortKey,
 } from './submodules/employees/types/employee.types';
 export type { EmployeeFormValues } from './submodules/employees/schemas/employee.schema';

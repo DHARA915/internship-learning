@@ -18,7 +18,7 @@ export default function EmployeeFormPage() {
   const navigate = useNavigate();
   const { data: lookups } = useEmployeeLookups();
   const detail = useEmployee(employeeId);
-  const { create, update } = useEmployeeMutations();
+  const { create, update, photo } = useEmployeeMutations();
   const defaults = useMemo(() => (detail.data ? toFormValues(detail.data) : emptyEmployeeForm()), [detail.data]);
 
   if (mode === 'edit' && detail.isPending) return <PageLoader inline />;
@@ -30,10 +30,15 @@ export default function EmployeeFormPage() {
       employeeId={employeeId}
       defaultValues={defaults}
       lookups={lookups}
-      saving={create.isPending || update.isPending}
+      currentPhoto={detail.data?.employee.photo_url ?? null}
+      saving={create.isPending || update.isPending || photo.isPending}
       onCancel={() => navigate(-1)}
-      onSubmit={async (values, andNew) => {
+      onSubmit={async (values, andNew, photoChange) => {
         const saved = employeeId ? await update.mutateAsync({ id: employeeId, values }) : await create.mutateAsync(values);
+        if (photoChange) {
+          try { await photo.mutateAsync({ id: saved.employee.id, change: photoChange }); }
+          catch (e) { toast.error(`Employee saved, but the photo was not: ${(e as Error).message}`); }
+        }
         toast.success(employeeId ? 'Employee updated successfully.' : 'Employee created successfully.');
         if (!andNew) navigate(paths.employee.view(saved.employee.id), { replace: true });
       }}

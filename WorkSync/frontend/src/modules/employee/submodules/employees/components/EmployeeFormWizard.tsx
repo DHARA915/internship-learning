@@ -10,10 +10,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Avatar } from '@/components/ui/avatar';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
-import type { EmployeeLookups } from '../types/employee.types';
+import type { EmployeeLookups, PhotoChange } from '../types/employee.types';
+import { PhotoPicker } from './PhotoPicker';
 
 type Path = FieldPath<EmployeeFormValues>;
 interface Field { name: Path; label: string; type?: 'text' | 'email' | 'date' | 'number' | 'textarea' | 'select' | 'multiselect'; required?: boolean; options?: { value: string; label: string }[]; wide?: boolean; placeholder?: string }
@@ -35,16 +35,18 @@ interface Props {
   defaultValues: EmployeeFormValues;
   lookups: EmployeeLookups | undefined;
   employeeId?: number;
+  currentPhoto?: string | null;
   saving: boolean;
-  onSubmit: (values: EmployeeFormValues, andNew: boolean) => Promise<void>;
+  onSubmit: (values: EmployeeFormValues, andNew: boolean, photo: PhotoChange) => Promise<void>;
   onCancel: () => void;
 }
 
 /** Horilla 3-step employee wizard: Personal → Work → Bank. Each step is validated before moving on. */
-export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, saving, onSubmit, onCancel }: Props) {
+export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, currentPhoto = null, saving, onSubmit, onCancel }: Props) {
   const [step, setStep] = useState(0);
   const [formError, setFormError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [photo, setPhoto] = useState<PhotoChange>(null);
   const form = useForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' });
   const { register, handleSubmit, trigger, setError, watch, setValue, reset, formState: { errors, isDirty } } = form;
   useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
@@ -144,8 +146,8 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, s
   const submit = (andNew: boolean) => handleSubmit(async (values) => {
     setFormError('');
     try {
-      await onSubmit(values, andNew);
-      if (andNew) { reset(defaultValues); setStep(0); }
+      await onSubmit(values, andNew, photo);
+      if (andNew) { reset(defaultValues); setStep(0); setPhoto(null); }
     } catch (err) {
       const apiErr = err as ApiError;
       const fieldErrors = apiErr instanceof ApiError ? Object.entries(apiErr.errors) : [];
@@ -202,7 +204,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, s
     <div className="mx-auto max-w-[1184px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-card px-6 py-3 shadow-card">
         <div className="flex items-center gap-4">
-          <button type="button" aria-label="Back" onClick={() => (isDirty ? setDiscardOpen(true) : onCancel())}
+          <button type="button" aria-label="Back" onClick={() => (isDirty || photo ? setDiscardOpen(true) : onCancel())}
             className="grid size-10 place-items-center rounded-full border border-border hover:border-primary hover:text-primary"><ArrowLeft className="size-[18px]" /></button>
           <div>
             <h1 className="text-lg font-semibold text-text-strong">{mode === 'create' ? 'Add New Employee' : 'Edit Employee'}</h1>
@@ -237,15 +239,10 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, s
             ))}
             {step === 2 && <p className="-mt-2 mb-4 text-xs text-muted-foreground">Bank details are optional — leave every field empty to skip this step.</p>}
           </div>
-          {step === 0 && (
-            <div className="flex shrink-0 flex-col items-center lg:w-[140px]">
-              <div className="grid h-36 w-32 place-items-center rounded-xl border-2 border-dashed border-line-photo bg-surface-photo"><Avatar size="xl" alt="Employee photo" /></div>
-              <p className="mt-2 max-w-32 text-center text-xxs text-muted-foreground">Photo upload is not available yet</p>
-            </div>
-          )}
+          {step === 0 && <PhotoPicker current={currentPhoto} value={photo} onChange={setPhoto} />}
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <Button variant="secondary" disabled={saving} onClick={() => (isDirty ? setDiscardOpen(true) : onCancel())}>Cancel</Button>
+          <Button variant="secondary" disabled={saving} onClick={() => (isDirty || photo ? setDiscardOpen(true) : onCancel())}>Cancel</Button>
           <div className="flex flex-wrap gap-2">
             {step > 0 && <Button variant="outline" disabled={saving} onClick={() => void goTo(step - 1)}><ArrowLeft className="size-3.5" /> Previous</Button>}
             {!last && <Button type="submit">Next <ArrowRight className="size-3.5" /></Button>}

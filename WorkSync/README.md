@@ -112,11 +112,15 @@ How it works:
 | `/employee/employee-view-update/:id` | Edit employee (same wizard) |
 | `/employee/employee-view/:id` | Employee profile |
 
+**Photos:** click the photo box on the Add/Edit form (JPG, PNG or WebP, max 5 MB; checked by file content, SVG not allowed).
+Files are stored in `backend/uploads/employees/` (git-ignored) and served at `/uploads/...` to signed-in users only;
+changing, removing or deleting the employee deletes the old file.
+
 Hovering **Employee** in the sidebar opens its submenu (Dashboard, Employees, Organization Chart, Requests, Work Schedules,
 Policies & Discipline, Configuration); items other than Employees show a placeholder until those modules are built.
 
 API (all require a session): `GET/POST /api/employees`, `GET/PUT/DELETE /api/employees/:id`, `GET /api/employees/ids`,
-`GET /api/employees/export`, `POST /api/employees/archive`, `POST /api/employees/bulk-delete`, `GET /api/lookups/employee`.
+`GET /api/employees/export`, `POST/DELETE /api/employees/:id/photo`, `POST /api/employees/archive`, `POST /api/employees/bulk-delete`, `GET /api/lookups/employee`.
 
 ## Scripts
 

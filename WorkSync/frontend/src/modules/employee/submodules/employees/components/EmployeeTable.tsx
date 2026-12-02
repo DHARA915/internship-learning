@@ -74,7 +74,7 @@ export const EmployeeTable = memo(function EmployeeTable(p: Props) {
               </td>
               <td className={cn(td, 'sticky left-9 z-[1] min-w-[200px]')} title={`${r.full_name}${r.badge_id ? ` (${r.badge_id})` : ''}`}>
                 <span className="flex items-center gap-2">
-                  <Avatar size="xs" alt={r.full_name} />
+                  <Avatar size="xs" src={r.photo_url} alt={r.full_name} />
                   <span className={cn('truncate', !r.is_active && 'line-through opacity-60')}>{r.full_name}{r.badge_id ? ` (${r.badge_id})` : ''}</span>
                 </span>
               </td>

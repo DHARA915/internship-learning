@@ -49,7 +49,7 @@ function applyFilters(q: Knex.QueryBuilder, f: Partial<EmployeeListQuery>) {
 }
 
 const LIST_COLUMNS = [
-  'e.id', 'e.badge_id', 'e.first_name', 'e.last_name', 'e.is_active',
+  'e.id', 'e.badge_id', 'e.first_name', 'e.last_name', 'e.is_active', 'e.photo_url',
   db.raw(`${FULL_NAME} as full_name`),
   db.raw('coalesce(w.email, e.email) as email'),
   db.raw('coalesce(w.mobile, e.phone) as phone'),
@@ -134,7 +134,19 @@ export const employeeRepository = {
     return db('employees').whereIn('id', ids).update({ is_active: isActive, updated_at: db.fn.now() });
   },
 
-  async remove(ids: number[]): Promise<number> {
-    return db('employees').whereIn('id', ids).del();
+  /** Deletes employees; returns their photo paths so the files can be removed. */
+  async remove(ids: number[]): Promise<{ deleted: number; photos: string[] }> {
+    const photos: string[] = await db('employees').whereIn('id', ids).whereNotNull('photo_url').pluck('photo_url');
+    const deleted = await db('employees').whereIn('id', ids).del();
+    return { deleted, photos };
+  },
+
+  async getPhoto(id: number): Promise<string | null | undefined> {
+    const row = await db('employees').where({ id }).first('photo_url');
+    return row ? (row.photo_url as string | null) : undefined;
+  },
+
+  async setPhoto(id: number, photoUrl: string | null): Promise<void> {
+    await db('employees').where({ id }).update({ photo_url: photoUrl, updated_at: db.fn.now() });
   },
 };

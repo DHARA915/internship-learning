@@ -21,7 +21,7 @@ export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected,
               isSel ? 'border-primary bg-accent' : 'border-border hover:border-primary-line')}>
             <input type="checkbox" aria-label={`Select ${r.full_name}`} checked={isSel} onChange={() => onToggle(r.id)} onClick={(e) => e.stopPropagation()}
               className={cn('absolute top-1.5 left-1.5', isSel ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')} />
-            <Avatar size="md" status={r.is_active ? 'online' : 'offline'} alt={r.full_name} />
+            <Avatar size="md" src={r.photo_url} status={r.is_active ? 'online' : 'offline'} alt={r.full_name} />
             <div className="min-w-0 flex-1 py-2">
               <h5 className="mb-1 truncate text-base font-medium text-foreground">{r.full_name}{r.badge_id ? ` (${r.badge_id})` : ''}</h5>
               <span className="block truncate text-xs text-text-meta">{r.email || '—'}</span>

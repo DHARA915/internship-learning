@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { employeeService, type EmployeeFormValues, type EmployeeListParams } from '@/modules/employee';
+import { employeeService, type EmployeeFormValues, type EmployeeListParams, type PhotoChange } from '@/modules/employee';
 import { queryKeys } from '../queryKeys';
 
 /** Paged list; keeps the previous page on screen while the next loads. */
@@ -25,6 +25,13 @@ export function useEmployeeMutations() {
     update: useMutation({ mutationFn: ({ id, values }: { id: number; values: EmployeeFormValues }) => employeeService.update(id, values), onSuccess: refresh }),
     setActive: useMutation({ mutationFn: ({ ids, isActive }: { ids: number[]; isActive: boolean }) => employeeService.setActive(ids, isActive), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (ids: number[]) => employeeService.remove(ids), onSuccess: refresh }),
+    photo: useMutation({
+      mutationFn: async ({ id, change }: { id: number; change: PhotoChange }) => {
+        if (change && 'file' in change) await employeeService.uploadPhoto(id, change.file);
+        else if (change && 'remove' in change) await employeeService.removePhoto(id);
+      },
+      onSuccess: refresh,
+    }),
   };
 }
 

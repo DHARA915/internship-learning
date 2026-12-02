@@ -10,6 +10,7 @@ export interface EmployeeListItem {
   email: string | null;
   phone: string | null;
   is_active: boolean;
+  photo_url: string | null;
   job_position: string | null;
   department: string | null;
   shift: string | null;
