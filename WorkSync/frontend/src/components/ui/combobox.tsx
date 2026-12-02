@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { forwardRef, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { X } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -10,16 +10,27 @@ const fieldVariants = cva(
   'h-[38px] w-full rounded-lg border bg-card px-2 pr-7 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground',
   {
     variants: {
-      look: { filter: 'border-line-filter focus:border-primary', form: 'h-9 rounded-md border-input text-xs focus:border-primary-hover' },
+      look: {
+        filter: 'border-line-filter focus:border-primary',
+        form: 'h-9 rounded-md border-input text-xs focus:border-primary-hover',
+        compact: 'h-8 rounded-md border-input text-xs focus:border-primary-hover',
+      },
+      state: { default: '', invalid: '!border-destructive' },
     },
-    defaultVariants: { look: 'filter' },
+    defaultVariants: { look: 'filter', state: 'default' },
   },
 );
 
 interface ComboboxProps extends VariantProps<typeof fieldVariants> {
   id?: string;
+  name?: string;
   value: string;
   onChange: (value: string) => void;
+  onBlur?: () => void;
+  disabled?: boolean;
+  /** Hide the small âœ• clear button (e.g. for required choices like page size). */
+  clearable?: boolean;
+  className?: string;
   options: ComboboxOption[];
   placeholder?: string;
   emptyText?: string;
@@ -30,13 +41,17 @@ interface ComboboxProps extends VariantProps<typeof fieldVariants> {
  * Searchable single select (Horilla / select2 style): the field itself is the search box,
  * the list opens below, typing filters it. Keyboard: â†‘ â†“ Enter Esc; Backspace on empty clears.
  */
-export function Combobox({ id, value, onChange, options, placeholder = 'Selectâ€¦', emptyText = 'No results found', look, ...aria }: ComboboxProps) {
+export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
+  { id, name, value, onChange, onBlur, disabled, clearable = true, className, options, placeholder = 'Selectâ€¦', emptyText = 'No results found', look, state, ...aria },
+  ref,
+) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  useImperativeHandle(ref, () => input.current as HTMLInputElement);
 
   const selected = options.find((o) => o.value === value);
   const filtered = useMemo(
@@ -70,10 +85,13 @@ export function Combobox({ id, value, onChange, options, placeholder = 'Selectâ€
   return (
     <Popover.Root open={open} onOpenChange={(o) => (o ? openList() : (setOpen(false), setQuery('')))}>
       <Popover.Anchor asChild>
-        <div className="relative">
+        <div className={cn('relative', className)}>
           <input
             ref={input}
             id={id}
+            name={name}
+            disabled={disabled}
+            aria-invalid={state === 'invalid' || undefined}
             role="combobox"
             aria-expanded={open}
             aria-controls={listId}
@@ -81,15 +99,16 @@ export function Combobox({ id, value, onChange, options, placeholder = 'Selectâ€
             aria-activedescendant={open && filtered[active] ? `${listId}-${active}` : undefined}
             aria-label={aria['aria-label']}
             autoComplete="off"
-            className={cn(fieldVariants({ look }), selected && !open && 'placeholder:text-foreground')}
+            className={cn(fieldVariants({ look, state }), selected && !open && 'placeholder:text-foreground', disabled && 'cursor-not-allowed opacity-60')}
             placeholder={selected?.label ?? placeholder}
             value={open ? query : ''}
             onChange={(e) => { setQuery(e.target.value); setActive(0); if (!open) setOpen(true); }}
             onFocus={() => !open && openList()}
             onClick={() => !open && openList()}
             onKeyDown={onKeyDown}
+            onBlur={() => onBlur?.()}
           />
-          {selected && (
+          {selected && clearable && !disabled && (
             <button type="button" aria-label="Clear selection" tabIndex={-1}
               onClick={() => { onChange(''); input.current?.focus(); }}
               className="absolute inset-y-0 right-1.5 grid place-items-center text-muted-foreground hover:text-foreground">
@@ -128,4 +147,4 @@ export function Combobox({ id, value, onChange, options, placeholder = 'Selectâ€
       </Popover.Portal>
     </Popover.Root>
   );
-}
+});

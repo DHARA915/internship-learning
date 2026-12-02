@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useForm, type FieldPath } from 'react-hook-form';
+import { Controller, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, Check, LoaderCircle } from 'lucide-react';
 import { cva } from 'class-variance-authority';
@@ -8,7 +8,7 @@ import { ApiError } from '@/services/http/apiError';
 import { COUNTRIES } from '@/constants/countries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { Combobox } from '@/components/ui/combobox';
 import { Textarea } from '@/components/ui/textarea';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
@@ -48,7 +48,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const [discardOpen, setDiscardOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>(null);
   const form = useForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' });
-  const { register, handleSubmit, trigger, setError, watch, setValue, reset, formState: { errors, isDirty } } = form;
+  const { register, control: formControl, handleSubmit, trigger, setError, watch, setValue, reset, formState: { errors, isDirty } } = form;
   useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
 
   const dept = watch('work.department_id');
@@ -168,7 +168,13 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     const id = f.name.replace('.', '-');
     let control: ReactNode;
     if (f.type === 'select') {
-      control = <Select id={id} state={state} {...register(f.name)}><option value="">---------</option>{f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>;
+      control = (
+        <Controller control={formControl} name={f.name} render={({ field }) => (
+          <Combobox ref={field.ref} id={id} name={field.name} look="form" state={state} aria-label={f.label}
+            value={(field.value as string) ?? ''} onChange={field.onChange} onBlur={field.onBlur}
+            options={f.options ?? []} placeholder={`Select ${f.label.toLowerCase()}...`} />
+        )} />
+      );
     } else if (f.type === 'multiselect') {
       const value = (watch(f.name) as string[]) ?? [];
       control = (
