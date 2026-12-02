@@ -3,8 +3,7 @@ import { EllipsisVertical } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import type { EmployeeListItem } from '../types/employee.types';
-import type { EmployeeRowHandlers } from './EmployeeTable';
+import type { EmployeeListItem, EmployeeRowHandlers } from '../types/employee.types';
 
 interface Props extends EmployeeRowHandlers { rows: EmployeeListItem[]; selected: Set<number>; onToggle: (id: number) => void }
 

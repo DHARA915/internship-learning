@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, Bookmark, CircleX, Download, LayoutGrid, List, ListFilter, Settings, SquarePlus, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, ListFilter, Settings, SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -17,30 +17,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
-import { EMPLOYEE_COLUMNS } from '../constants/columns';
+import { DataTable, ColumnChooser, RowActionButton } from '@/components/common/DataTable';
+import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { EMPLOYEE_COLUMNS, EMPLOYEE_PRIMARY_COLUMN } from '../constants/columns';
+import { employeeFilterSections } from '../constants/filters';
 import { employeeService } from '../services/employee.service';
-import { EmployeeTable } from '../components/EmployeeTable';
 import { EmployeeCardGrid } from '../components/EmployeeCardGrid';
-import { EmployeeFilterDrawer } from '../components/EmployeeFilterDrawer';
-import { ColumnChooser } from '../components/ColumnChooser';
-import type { EmployeeFilters, EmployeeListItem, EmployeeLookups } from '../types/employee.types';
+import type { EmployeeFilters, EmployeeListItem, EmployeeRowHandlers, EmployeeSortKey } from '../types/employee.types';
 
 type Confirm = { kind: 'delete' | 'archive' | 'unarchive'; ids: number[]; name?: string } | null;
-
-const FILTER_LABELS: Record<keyof EmployeeFilters, string> = {
-  department_id: 'Department', job_position_id: 'Job Position', job_role_id: 'Job Role', work_type_id: 'Work Type',
-  employee_type_id: 'Employee Type', shift_id: 'Shift', company_id: 'Company', reporting_manager_id: 'Reporting Manager',
-  tag_id: 'Tag', gender: 'Gender', is_active: 'Active', email: 'Email', joined_from: 'Joined from', joined_to: 'Joined to',
-};
-const LOOKUP_OF: Partial<Record<keyof EmployeeFilters, keyof EmployeeLookups>> = {
-  department_id: 'departments', job_position_id: 'jobPositions', job_role_id: 'jobRoles', work_type_id: 'workTypes',
-  employee_type_id: 'employeeTypes', shift_id: 'shifts', company_id: 'companies', reporting_manager_id: 'managers', tag_id: 'tags',
-};
-const chipValue = (k: keyof EmployeeFilters, v: string, l?: EmployeeLookups) => {
-  if (k === 'is_active') return v === 'true' ? 'Yes' : 'No';
-  const list = LOOKUP_OF[k] && l?.[LOOKUP_OF[k]!];
-  return (list as { id: number; name: string }[] | undefined)?.find((o) => String(o.id) === v)?.name ?? v;
-};
+type Saved = { filters: EmployeeFilters; search: string };
 
 export default function EmployeeListPage() {
   useDocumentTitle('Employees');
@@ -50,12 +36,14 @@ export default function EmployeeListPage() {
   const [searchText, setSearchText] = useState(s.search);
   const search = useDebounce(searchText, 300);
   useEffect(() => { if (search !== s.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const setSearch = useCallback((v: string) => { setSearchText(v); dispatch(A.setSearch(v)); }, [dispatch]);
   useEffect(() => {
     // Saved filter ("Save" button) is applied when the page opens with no filters set.
-    const saved = storage.get<{ filters: EmployeeFilters; search: string } | null>(STORAGE_KEYS.employeeSavedFilter, null);
+    const saved = storage.get<Saved | null>(STORAGE_KEYS.employeeSavedFilter, null);
     if (saved && !s.search && Object.keys(s.filters).length === 0) {
       dispatch(A.setFilters(saved.filters));
-      if (saved.search) { setSearchText(saved.search); dispatch(A.setSearch(saved.search)); }
+      if (saved.search) setSearch(saved.search);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -71,18 +59,36 @@ export default function EmployeeListPage() {
   const total = list.data?.total ?? 0;
   const selected = useMemo(() => new Set(s.selectedIds), [s.selectedIds]);
   const columns = EMPLOYEE_COLUMNS.filter((c) => s.visibleColumns.includes(c.key));
-  const activeFilters = Object.entries(s.filters).filter(([, v]) => v) as [keyof EmployeeFilters, string][];
-  const status = s.filters.is_active;
-  const filterCount = activeFilters.length + (s.search ? 1 : 0);
-  const clearAll = () => { setSearchText(''); dispatch(A.setSearch('')); dispatch(A.setFilters({})); storage.remove(STORAGE_KEYS.employeeSavedFilter); };
-  const saveFilter = () => { storage.set(STORAGE_KEYS.employeeSavedFilter, { filters: s.filters, search: s.search }); toast.success('Filter saved. It will be applied next time you open Employees.'); };
 
-  const handlers = useMemo(() => ({
-    onOpen: (e: EmployeeListItem) => navigate(paths.employee.view(e.id)),
-    onEdit: (e: EmployeeListItem) => navigate(paths.employee.edit(e.id)),
-    onExport: (e: EmployeeListItem) => employeeService.exportCsv({}, [e.id]),
-    onToggleActive: (e: EmployeeListItem) => setConfirm({ kind: e.is_active ? 'archive' : 'unarchive', ids: [e.id], name: e.full_name }),
-    onDelete: (e: EmployeeListItem) => setConfirm({ kind: 'delete', ids: [e.id], name: e.full_name }),
+  // Filter drawer + chips share one config; 'search' is the Name or Badge ID field.
+  const sections = useMemo(() => employeeFilterSections(lookups), [lookups]);
+  const filterValues: FilterValues = useMemo(() => ({ ...s.filters, search: s.search || undefined }), [s.filters, s.search]);
+  const chips = describeFilters(sections, filterValues);
+  const applyFilters = (v: FilterValues) => {
+    const { search: name = '', ...rest } = v;
+    dispatch(A.setFilters(rest as EmployeeFilters));
+    setSearch(name);
+    setFilterOpen(false);
+  };
+  const removeFilter = (key: string) => (key === 'search' ? setSearch('') : dispatch(A.removeFilter(key as keyof EmployeeFilters)));
+  const clearAll = () => { applyFilters({}); storage.remove(STORAGE_KEYS.employeeSavedFilter); };
+  const saveFilter = () => {
+    storage.set(STORAGE_KEYS.employeeSavedFilter, { filters: s.filters, search: s.search } satisfies Saved);
+    toast.success('Filter saved. It will be applied next time you open Employees.');
+  };
+  const status = s.filters.is_active;
+  const setStatus = (v: 'true' | 'false') => {
+    const next = { ...s.filters };
+    if (next.is_active === v) delete next.is_active; else next.is_active = v;
+    dispatch(A.setFilters(next));
+  };
+
+  const handlers: EmployeeRowHandlers = useMemo(() => ({
+    onOpen: (e) => navigate(paths.employee.view(e.id)),
+    onEdit: (e) => navigate(paths.employee.edit(e.id)),
+    onExport: (e) => employeeService.exportCsv({}, [e.id]),
+    onToggleActive: (e) => setConfirm({ kind: e.is_active ? 'archive' : 'unarchive', ids: [e.id], name: e.full_name }),
+    onDelete: (e) => setConfirm({ kind: 'delete', ids: [e.id], name: e.full_name }),
   }), [navigate]);
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
   const onTogglePage = () => {
@@ -94,11 +100,18 @@ export default function EmployeeListPage() {
     try { dispatch(A.setSelected(await fetchEmployeeIds({ ...params, page: undefined, per_page: undefined }))); }
     catch (e) { toast.error((e as Error).message); }
   };
-  const setStatus = (v: 'true' | 'false') => {
-    const next = { ...s.filters };
-    if (next.is_active === v) delete next.is_active; else next.is_active = v;
-    dispatch(A.setFilters(next));
-  };
+
+  const rowActions = (r: EmployeeListItem) => (
+    <>
+      <RowActionButton label={`Export ${r.full_name}`} onClick={() => handlers.onExport(r)}><Download /></RowActionButton>
+      <RowActionButton label={`View ${r.full_name}`} onClick={() => handlers.onOpen(r)}><Eye /></RowActionButton>
+      <RowActionButton tone="danger" label={`${r.is_active ? 'Archive' : 'Un-archive'} ${r.full_name}`} onClick={() => handlers.onToggleActive(r)}>
+        {r.is_active ? <Archive /> : <ArchiveRestore />}
+      </RowActionButton>
+      <RowActionButton label={`Edit ${r.full_name}`} onClick={() => handlers.onEdit(r)}><SquarePen /></RowActionButton>
+      <RowActionButton tone="danger" label={`Delete ${r.full_name}`} onClick={() => handlers.onDelete(r)}><Trash2 /></RowActionButton>
+    </>
+  );
 
   const runConfirm = () => {
     if (!confirm) return;
@@ -110,7 +123,12 @@ export default function EmployeeListPage() {
       onSuccess: done(`${ids.length > 1 ? `${ids.length} employees` : 'Employee'} ${kind === 'archive' ? 'archived' : 'un-archived'} successfully.`), onError: fail,
     });
   };
-  const busy = m.remove.isPending || m.setActive.isPending;
+
+  const empty = (
+    <EmptyState title="No employees found">
+      {chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}
+    </EmptyState>
+  );
 
   return (
     <div>
@@ -131,9 +149,7 @@ export default function EmployeeListPage() {
           </div>
           <Button variant="outline" onClick={() => setFilterOpen(true)}>
             <ListFilter className="size-4" /> Filter
-            {filterCount > 0 && (
-              <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{filterCount}</span>
-            )}
+            {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
@@ -151,21 +167,7 @@ export default function EmployeeListPage() {
         </div>
       </div>
 
-      {/* Applied filters (Horilla): "Filters:" pill, chips, Save, clear-all */}
-      {filterCount > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
-          <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-[13px] font-bold text-white">Filters:</span>
-          {s.search && <Chip label="Search" value={s.search} onRemove={() => { setSearchText(''); dispatch(A.setSearch('')); }} />}
-          {activeFilters.map(([k, v]) => <Chip key={k} label={FILTER_LABELS[k]} value={chipValue(k, v, lookups)} onRemove={() => dispatch(A.removeFilter(k))} />)}
-          <button type="button" onClick={saveFilter} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90">
-            <Bookmark className="size-3.5" /> Save
-          </button>
-          <button type="button" onClick={clearAll} aria-label="Clear all filters" title="Clear all filters"
-            className="grid h-8 w-10 place-items-center rounded-full bg-primary text-white transition-colors hover:bg-primary-active">
-            <X className="size-4" />
-          </button>
-        </div>
-      )}
+      <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} onSave={saveFilter} />
 
       {/* Select / status */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -192,44 +194,37 @@ export default function EmployeeListPage() {
       <div className="rounded-md bg-card p-2 shadow-card">
         {list.isError ? (
           <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-        ) : list.isPending ? (
-          <div className="space-y-1 p-1" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-sm bg-muted" />)}</div>
-        ) : !rows.length ? (
-          <EmptyState title="No employees found">
-            {(activeFilters.length > 0 || s.search) && <Button variant="link" className="text-xs" onClick={() => { setSearchText(''); dispatch(A.setSearch('')); dispatch(A.setFilters({})); }}>Clear filters</Button>}
-          </EmptyState>
-        ) : s.viewMode === 'card' ? (
+        ) : s.viewMode === 'card' && rows.length ? (
           <EmployeeCardGrid rows={rows} selected={selected} onToggle={onToggle} {...handlers} />
         ) : (
-          <EmployeeTable rows={rows} columns={columns} sort={s.sort} order={s.order} onSort={(k) => dispatch(A.toggleSort(k))}
-            selected={selected} onToggle={onToggle} onTogglePage={onTogglePage} {...handlers}
-            columnChooser={<ColumnChooser visible={s.visibleColumns} onChange={(v) => dispatch(A.setVisibleColumns(v))}
-              onReset={() => dispatch(A.setVisibleColumns(DEFAULT_EMPLOYEE_COLUMNS))} />} />
+          <DataTable<EmployeeListItem>
+            rows={rows}
+            loading={list.isPending}
+            empty={empty}
+            primaryColumn={EMPLOYEE_PRIMARY_COLUMN}
+            columns={columns}
+            sort={{ key: s.sort, order: s.order }}
+            onSort={(k) => dispatch(A.toggleSort(k as EmployeeSortKey))}
+            selection={{ selected, onToggle, onTogglePage, label: (r) => r.full_name }}
+            onRowClick={handlers.onOpen}
+            rowActions={rowActions}
+            actionsWidth={185}
+            actionsHeader={<ColumnChooser columns={EMPLOYEE_COLUMNS} visible={s.visibleColumns}
+              onChange={(v) => dispatch(A.setVisibleColumns(v))} onReset={() => dispatch(A.setVisibleColumns(DEFAULT_EMPLOYEE_COLUMNS))} />}
+          />
         )}
         {total > 0 && (
           <Pagination page={s.page} perPage={s.perPage} total={total} onPage={(p) => dispatch(A.setPage(p))} onPerPage={(n) => dispatch(A.setPerPage(n))} />
         )}
       </div>
 
-      <EmployeeFilterDrawer open={filterOpen} onOpenChange={setFilterOpen} search={s.search} filters={s.filters} lookups={lookups}
-        onApply={(f, name) => { dispatch(A.setFilters(f)); setSearchText(name); dispatch(A.setSearch(name)); setFilterOpen(false); }} />
+      <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Employees" sections={sections} values={filterValues} onApply={applyFilters} />
 
-      <ConfirmDialog open={!!confirm} busy={busy} onOpenChange={(o) => !o && setConfirm(null)} onConfirm={runConfirm}
+      <ConfirmDialog open={!!confirm} busy={m.remove.isPending || m.setActive.isPending} onOpenChange={(o) => !o && setConfirm(null)} onConfirm={runConfirm}
         confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Confirm'}
         message={confirm && (confirm.kind === 'delete'
           ? `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}? This cannot be undone.`
           : `Do you want to ${confirm.kind === 'archive' ? 'archive' : 'un-archive'} ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}?`)} />
     </div>
-  );
-}
-
-function Chip({ label, value, onRemove }: { label: string; value: string; onRemove: () => void }) {
-  return (
-    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-primary bg-card pr-1.5 pl-3 text-[13px] font-semibold text-foreground">
-      {label}:&nbsp;{value}
-      <button type="button" aria-label={`Remove ${label} filter`} onClick={onRemove} className="grid place-items-center text-primary hover:text-primary-active">
-        <CircleX className="size-[18px]" />
-      </button>
-    </span>
   );
 }

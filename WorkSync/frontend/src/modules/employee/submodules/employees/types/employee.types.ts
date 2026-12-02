@@ -86,3 +86,12 @@ export interface EmployeeDetail {
   tag_ids: number[];
   summary: EmployeeListItem;
 }
+
+/** Row actions shared by the table and card views. */
+export interface EmployeeRowHandlers {
+  onOpen: (e: EmployeeListItem) => void;
+  onEdit: (e: EmployeeListItem) => void;
+  onExport: (e: EmployeeListItem) => void;
+  onToggleActive: (e: EmployeeListItem) => void;
+  onDelete: (e: EmployeeListItem) => void;
+}

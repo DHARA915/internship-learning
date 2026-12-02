@@ -122,6 +122,21 @@ Policies & Discipline, Configuration); items other than Employees show a placeho
 API (all require a session): `GET/POST /api/employees`, `GET/PUT/DELETE /api/employees/:id`, `GET /api/employees/ids`,
 `GET /api/employees/export`, `POST/DELETE /api/employees/:id/photo`, `POST /api/employees/archive`, `POST /api/employees/bulk-delete`, `GET /api/lookups/employee`.
 
+## Reusable list building blocks (frontend)
+
+Every list page should use these instead of writing its own table / filter:
+
+| Component | Where | What you pass |
+|---|---|---|
+| `DataTable<T>` | `components/common/DataTable` | `rows`, `columns` (`{ key, header, sortKey?, width?, cell?, text? }`), optional `primaryColumn` (pinned), `sort` + `onSort`, `selection`, `rowActions`, `actionsHeader`, `loading`, `empty` |
+| `ColumnChooser` | `components/common/DataTable` | all optional `columns`, `visible` keys, `onChange`, `onReset` |
+| `RowActionButton` | `components/common/DataTable` | `label`, `tone` (`light` / `danger` / `success`), icon as child |
+| `FilterDrawer` | `components/common/FilterDrawer` | `title`, `sections` (fields: `text`, `select` (searchable), `segmented`, `dateRange`), `values`, `onApply` |
+| `AppliedFilters` + `describeFilters` | `components/common/FilterDrawer` | chips built from the same `sections` + `values`; `onRemove`, `onClearAll`, optional `onSave` |
+
+Example: `modules/employee/submodules/employees/constants/columns.tsx` and `constants/filters.tsx` are the only
+employee-specific pieces; `EmployeeListPage` wires them into the shared components.
+
 ## Scripts
 
 | | Frontend | Backend |
