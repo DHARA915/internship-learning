@@ -8,6 +8,7 @@ import { HTTP_STATUS } from '../constants/http.js';
 const UNIQUE_FIELDS: Record<string, [string, string]> = {
   employees_badge_id_unique: ['personal.badge_id', 'Badge ID'],
   employees_email_unique: ['personal.email', 'Email'],
+  employee_contracts_one_active: ['contract_status', 'An active contract for this employee'],
 };
 
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */

@@ -17,6 +17,7 @@ import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../sch
 import type { EmployeeLookups, PhotoChange } from '../types/employee.types';
 import { PhotoPicker } from './PhotoPicker';
 import { CreateLookupDialog, type LookupTarget } from './CreateLookupDialog';
+import { SalaryFromContract } from './SalaryFromContract';
 
 type Path = FieldPath<EmployeeFormValues>;
 interface Field {
@@ -170,8 +171,9 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     return true;
   };
 
+  /** Create: each step must be valid before moving on. Edit: steps are tabs (Horilla); everything is checked on Save. */
   const goTo = async (target: number) => {
-    if (target > step) {
+    if (target > step && mode === 'create') {
       for (let i = step; i < target; i++) {
         const valid = await trigger(STEP_FIELDS[i]);
         if (!valid || (i === 0 && stateMissing())) { setStep(i); setFormError('Please correct the highlighted fields'); return; }
@@ -277,7 +279,10 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
             {sections[step]!.map((sec) => (
               <section key={sec.title} className="mb-5 rounded-md border border-border">
                 <h3 className="rounded-t-md bg-muted p-3 text-base font-semibold text-text-body">{sec.title}</h3>
-                <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-3 sm:grid-cols-2 lg:grid-cols-3">{sec.fields.map(renderField)}</div>
+                <div className="grid grid-cols-1 gap-x-4 gap-y-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {sec.fields.map(renderField)}
+                  {sec.title === 'Contact & Compensation' && employeeId && <SalaryFromContract employeeId={employeeId} />}
+                </div>
               </section>
             ))}
             {step === 2 && <p className="-mt-2 mb-4 text-xs text-muted-foreground">Bank details are optional — leave every field empty to skip this step.</p>}
