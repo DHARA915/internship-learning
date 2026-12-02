@@ -1,0 +1,17 @@
+# Local PostgreSQL for development: `docker compose up -d`
+# Matches the default DATABASE_URL in server/.env.example
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hrms
+      POSTGRES_PASSWORD: hrms
+      POSTGRES_DB: hrms
+    ports:
+      - "5432:5432"
+    volumes:
+      - hrms_pgdata:/var/lib/postgresql/data
+
+volumes:
+  hrms_pgdata:

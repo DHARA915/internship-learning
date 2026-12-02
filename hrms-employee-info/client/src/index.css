@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Colour tokens (RGB channels so Tailwind opacity modifiers work: bg-primary/15).
+ * Change values here to retheme every component. Add another theme variant by
+ * redefining the same variables under a selector such as [data-theme="teal"].
+ */
+@layer base {
+  :root {
+    --primary: 10 115 235;
+    --primary-hover: 7 95 196;
+    --primary-soft: 232 241 253;
+    --primary-ink: 11 79 158;
+
+    --danger: 226 66 60;
+    --danger-hover: 199 50 44;
+    --danger-soft: 253 236 236;
+    --danger-line: 242 184 181;
+    --danger-ink: 165 42 37;
+
+    --success: 31 157 85;
+    --success-soft: 228 246 236;
+    --warning: 217 139 6;
+    --warning-soft: 255 244 224;
+    --warning-line: 243 227 165;
+
+    --ink: 34 38 46;
+    --ink-soft: 75 85 99;
+    --ink-muted: 107 114 128;
+    --ink-faint: 154 163 175;
+
+    --line: 226 230 236;
+    --line-strong: 207 213 222;
+    --line-soft: 240 242 245;
+
+    --surface: 255 255 255;
+    --surface-muted: 247 248 250;
+    --surface-hover: 245 249 255;
+    --surface-selected: 234 243 255;
+    --canvas: 244 246 249;
+
+    --sidebar: 29 38 53;
+    --sidebar-fg: 169 179 196;
+    --sidebar-active: 45 58 80;
+    --sidebar-accent: 34 161 242;
+
+    --toast: 31 41 55;
+  }
+
+  /* Example alternate theme variant: <html data-theme="teal"> */
+  [data-theme='teal'] {
+    --primary: 13 148 136;
+    --primary-hover: 15 118 110;
+    --primary-soft: 224 245 242;
+    --primary-ink: 17 94 89;
+    --sidebar-accent: 45 212 191;
+  }
+
+  html { @apply text-base text-ink; }
+  body { @apply m-0 bg-canvas font-sans antialiased; }
+  input[type='checkbox'] { @apply accent-primary; }
+}
