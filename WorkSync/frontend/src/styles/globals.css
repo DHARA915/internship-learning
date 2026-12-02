@@ -1,0 +1,209 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Dark mode is class based: <html class="dark"> (set by index.html + useTheme). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * WorkSync design tokens — Horilla HR (v2.4) palette, light + dark.
+ * shadcn/ui names (background, foreground, primary, muted, border …) are kept so
+ * shadcn components work unchanged; brand-specific extras follow below them.
+ */
+:root {
+  --radius: 0.375rem; /* 6px */
+
+  /* shadcn core */
+  --background: #f6f6f6;          /* page canvas */
+  --foreground: #000000;
+  --card: #ffffff;
+  --card-foreground: #000000;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --primary: #e54f38;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;           /* outline buttons */
+  --secondary-foreground: #000000;
+  --muted: #f3f3f3;               /* section header bar */
+  --muted-foreground: #a8a8a8;
+  --accent: #fff5f1;              /* pale brand fill */
+  --accent-foreground: #e54f38;
+  --destructive: #ff3b38;
+  --destructive-foreground: #ffffff;
+  --border: #ebebeb;
+  --input: #e6e6e6;
+  --ring: #e54f38;
+
+  /* brand extras */
+  --primary-hover: #ce4732;
+  --primary-line: #f7c8c1;        /* outline of secondary buttons */
+  --nav-active: #e54f38;
+  --success: #22c55e;
+  --success-soft: #e6f8ec;
+  --warning: #f59e0b;
+  --warning-soft: #fef3c7;
+  --danger-soft: #feeceb;
+  --danger-text: #c0392b;
+  --online: #9acd32;
+  --offline: #a8a8a8;
+
+  --text-strong: #190906;
+  --text-body: #333333;
+  --text-soft: #666666;           /* table cells */
+  --text-meta: #565e6c;           /* card meta */
+  --text-label: #6f6d66;          /* filter labels */
+  --text-icon: #434851;
+
+  --surface-cell: #ffffff;
+  --surface-icon: #f9f9f9;
+  --surface-find: #f6f5f1;
+  --surface-photo: #f8fafc;
+  --checkbox: #e9edf7;
+
+  --line-cell: #efefef;
+  --line-header: #e6e6e6;
+  --line-filter: #dedbd4;
+  --line-check: #cccccc;
+  --line-photo: #cbd5e1;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #000000;
+  --header: #ffffff;
+  --backdrop: rgb(20 18 14 / 0.35);
+}
+
+.dark {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #242424;
+  --card-foreground: #ffffff;
+  --popover: #242424;
+  --popover-foreground: #ffffff;
+  --secondary: #2e2e2e;
+  --secondary-foreground: #ffffff;
+  --muted: #1a1a1a;
+  --muted-foreground: #999999;
+  --accent: #3f241f;
+  --accent-foreground: #f19e92;
+  --border: #3a3a3a;
+  --input: #656565;
+
+  --primary-line: #753228;
+  --nav-active: #ce4732;
+  --success-soft: #143420;
+  --danger-soft: #481e1c;
+  --danger-text: #ff7a6b;
+
+  --text-strong: #bbbbbb;
+  --text-body: #dddddd;
+  --text-soft: #bbbbbb;
+  --text-meta: #888888;
+  --text-label: #bbbbbb;
+  --text-icon: #ffffff;
+
+  --surface-cell: #444444;
+  --surface-icon: #2c2c2c;
+  --surface-find: #333333;
+  --surface-photo: #333333;
+  --checkbox: #1a1a1a;
+
+  --line-cell: #444444;
+  --line-header: #444444;
+  --line-filter: #656565;
+  --line-check: #444444;
+  --line-photo: #3a3a3a;
+
+  --sidebar: #242424;
+  --sidebar-foreground: #ffffff;
+  --header: #242424;
+}
+
+/* Expose tokens as Tailwind utilities: bg-primary, text-text-soft, border-line-cell … */
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --text-xxs: 10px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+
+  --shadow-card: 0 0 10px rgb(0 0 0 / 0.05);
+  --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.16);
+  --shadow-nav: rgb(20 20 30 / 0.25) 0 4px 10px -2px;
+  --shadow-drawer: -8px 0 30px rgb(0 0 0 / 0.12);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-line: var(--primary-line);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-nav-active: var(--nav-active);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-text: var(--danger-text);
+  --color-online: var(--online);
+  --color-offline: var(--offline);
+
+  --color-text-strong: var(--text-strong);
+  --color-text-body: var(--text-body);
+  --color-text-soft: var(--text-soft);
+  --color-text-meta: var(--text-meta);
+  --color-text-label: var(--text-label);
+  --color-text-icon: var(--text-icon);
+
+  --color-surface-cell: var(--surface-cell);
+  --color-surface-icon: var(--surface-icon);
+  --color-surface-find: var(--surface-find);
+  --color-surface-photo: var(--surface-photo);
+  --color-checkbox: var(--checkbox);
+
+  --color-line-cell: var(--line-cell);
+  --color-line-header: var(--line-header);
+  --color-line-filter: var(--line-filter);
+  --color-line-check: var(--line-check);
+  --color-line-photo: var(--line-photo);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-header: var(--header);
+  --color-backdrop: var(--backdrop);
+}
+
+@layer base {
+  html { font-size: 16px; color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply m-0 bg-background font-sans text-base text-foreground antialiased; }
+  * { @apply border-border; }
+  ::placeholder { color: var(--muted-foreground); }
+  .dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.8); }
+  /* Flip theme instantly (no half-faded elements). */
+  .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
+}
