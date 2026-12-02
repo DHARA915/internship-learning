@@ -13,11 +13,12 @@ export default function LoginPage() {
   const [params] = useSearchParams();
 
   return (
-    <main className="flex min-h-dvh w-full items-center justify-center bg-background p-4">
-      <div className="w-full max-w-[450px] rounded-2xl bg-auth-card p-6 shadow-[0_0_25px_var(--color-auth-shadow)] sm:p-[50px]">
+    // Horilla's login renders in the system sans-serif (Arial on Windows), not the Inter web font.
+    <main className="flex min-h-dvh w-full items-center justify-center bg-background p-4 font-[Arial,Helvetica,sans-serif]">
+      <div className="w-full max-w-[450px] rounded-2xl bg-auth-card p-6 text-[16px] leading-6 shadow-auth sm:p-[50px]">
         <BrandLogo size="lg" className="mx-auto mb-4" />
         <h1 className="mb-2 text-center text-[30px] leading-9 font-bold text-foreground">Welcome to {env.VITE_APP_NAME}</h1>
-        <p className="mb-5 text-center text-sm text-form-label">Please login to access the dashboard.</p>
+        <p className="mb-5 text-center text-[14px] leading-5 text-form-label">Please login to access the dashboard.</p>
         <DemoCredentials />
         <LoginForm onSuccess={() => navigate(safeRedirect(params.get('redirect')), { replace: true })} />
       </div>

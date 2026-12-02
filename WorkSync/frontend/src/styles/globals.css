@@ -155,6 +155,7 @@
   --shadow-pop: 0 10px 30px rgb(0 0 0 / 0.16);
   --shadow-nav: rgb(20 20 30 / 0.25) 0 4px 10px -2px;
   --shadow-drawer: -8px 0 30px rgb(0 0 0 / 0.12);
+  --shadow-auth: 0 0 25px var(--auth-shadow);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

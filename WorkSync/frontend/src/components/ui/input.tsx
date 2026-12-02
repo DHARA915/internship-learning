@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
 export const inputVariants = cva(
-  'w-full rounded-md border bg-card text-xs text-foreground transition-colors duration-300 ' +
+  'w-full rounded-md border text-xs transition-colors duration-300 ' +
     'placeholder:font-medium placeholder:text-foreground/25 focus-visible:outline-none ' +
     'disabled:cursor-not-allowed disabled:opacity-60',
   {
@@ -17,18 +17,24 @@ export const inputVariants = cva(
         default: 'border-input focus:border-primary-hover',
         invalid: 'border-destructive focus:border-destructive',
       },
+      /** demo = pre-filled demo credentials (green tint, as on the Horilla demo login) */
+      tone: {
+        default: 'bg-card text-foreground',
+        demo: 'border-notice-line bg-notice text-form-label',
+      },
     },
-    defaultVariants: { size: 'md', state: 'default' },
+    compoundVariants: [{ tone: 'demo', state: 'default', className: 'border-notice-line focus:border-primary-hover' }],
+    defaultVariants: { size: 'md', state: 'default', tone: 'default' },
   },
 );
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>, VariantProps<typeof inputVariants> {}
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, size, state, ...props }, ref) => (
+export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, size, state, tone, ...props }, ref) => (
   <input
     ref={ref}
     aria-invalid={state === 'invalid' || undefined}
-    className={cn(inputVariants({ size, state }), className)}
+    className={cn(inputVariants({ size, state, tone }), className)}
     {...props}
   />
 ));

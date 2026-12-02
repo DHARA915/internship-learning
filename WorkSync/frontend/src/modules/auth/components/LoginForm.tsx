@@ -8,6 +8,7 @@ import { PasswordInput } from '@/components/common/PasswordInput';
 import { ApiError } from '@/services/http/apiError';
 import { useLogin } from '@/hooks/queries/auth/useLogin';
 import { loginSchema, type LoginFormValues } from '../schemas/login.schema';
+import { DEMO_CREDENTIALS, isDemoMode } from '../constants/demo';
 
 interface LoginFormProps { onSuccess: () => void }
 
@@ -20,8 +21,10 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { username: '', password: '' },
+    // Demo mode (development): pre-filled like the Horilla demo login.
+    defaultValues: isDemoMode ? DEMO_CREDENTIALS : { username: '', password: '' },
   });
+  const tone = isDemoMode ? 'demo' : 'default';
 
   const onSubmit = handleSubmit((values) =>
     login.mutate(values, {
@@ -37,9 +40,8 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     }),
   );
 
-  const formError = login.error && !(login.error instanceof ApiError && Object.keys(login.error.errors).length)
-    ? login.error.message
-    : null;
+  const formError =
+    login.error && !(login.error instanceof ApiError && Object.keys(login.error.errors).length) ? login.error.message : null;
 
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Sign in">
@@ -47,8 +49,8 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         <Input
           id="username"
           size="lg"
+          tone={tone}
           autoComplete="username"
-          autoFocus
           placeholder="e.g. admin"
           state={errors.username ? 'invalid' : 'default'}
           aria-describedby={errors.username ? 'username-error' : undefined}
@@ -60,6 +62,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         <PasswordInput
           id="password"
           size="lg"
+          tone={tone}
+          toggle={false}
+          className="pr-10"
           autoComplete="current-password"
           placeholder="Enter Password"
           state={errors.password ? 'invalid' : 'default'}

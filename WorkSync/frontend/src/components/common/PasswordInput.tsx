@@ -3,9 +3,15 @@ import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Input, type InputProps } from '@/components/ui/input';
 
-/** Password field with a show / hide toggle. */
-export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type'>>(({ className, ...props }, ref) => {
+interface PasswordInputProps extends Omit<InputProps, 'type'> {
+  /** Show the eye button to reveal the password (default true). */
+  toggle?: boolean;
+}
+
+/** Password field with an optional show / hide toggle. */
+export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(({ className, toggle = true, ...props }, ref) => {
   const [visible, setVisible] = useState(false);
+  if (!toggle) return <Input ref={ref} type="password" className={className} {...props} />;
   return (
     <div className="relative">
       <Input ref={ref} type={visible ? 'text' : 'password'} className={cn('pr-10', className)} {...props} />

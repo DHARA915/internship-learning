@@ -26,8 +26,16 @@ describe('LoginForm', () => {
     login.mockReset();
   });
 
+  it('is pre-filled with the demo credentials in demo mode', () => {
+    setup();
+    expect(screen.getByLabelText('Username')).toHaveValue('admin');
+    expect(screen.getByLabelText('Password')).toHaveValue('admin');
+  });
+
   it('shows required-field errors without calling the API', async () => {
     const { user } = setup();
+    await user.clear(screen.getByLabelText('Username'));
+    await user.clear(screen.getByLabelText('Password'));
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     expect(await screen.findByText('Username is required')).toBeInTheDocument();
     expect(screen.getByText('Password is required')).toBeInTheDocument();
@@ -37,8 +45,6 @@ describe('LoginForm', () => {
   it('signs in with admin / admin', async () => {
     login.mockResolvedValue({ id: 1, username: 'admin', email: null, fullName: 'Admin', role: 'admin' });
     const { user, onSuccess } = setup();
-    await user.type(screen.getByLabelText('Username'), 'admin');
-    await user.type(screen.getByLabelText('Password'), 'admin');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(login.mock.calls[0]?.[0]).toEqual({ username: 'admin', password: 'admin' });
@@ -47,18 +53,10 @@ describe('LoginForm', () => {
   it('shows the API message for wrong credentials', async () => {
     login.mockRejectedValue(new ApiError('Invalid username or password', 401));
     const { user, onSuccess } = setup();
-    await user.type(screen.getByLabelText('Username'), 'admin');
+    await user.clear(screen.getByLabelText('Password'));
     await user.type(screen.getByLabelText('Password'), 'wrong');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     expect(await screen.findByText('Invalid username or password')).toBeInTheDocument();
     expect(onSuccess).not.toHaveBeenCalled();
-  });
-
-  it('toggles password visibility', async () => {
-    const { user } = setup();
-    const field = screen.getByLabelText('Password');
-    expect(field).toHaveAttribute('type', 'password');
-    await user.click(screen.getByRole('button', { name: 'Show password' }));
-    expect(field).toHaveAttribute('type', 'text');
   });
 });

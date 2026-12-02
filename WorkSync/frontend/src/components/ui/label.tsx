@@ -7,7 +7,7 @@ export const labelVariants = cva('select-none', {
   variants: {
     variant: {
       /** Auth screens: 14px regular, grey-700 */
-      auth: 'text-sm text-form-label',
+      auth: 'self-start text-[14px] leading-6 text-form-label',
       /** Data forms: 12px medium */
       form: 'text-xs font-medium text-foreground',
       /** Filter drawer: 10.5px bold uppercase */
