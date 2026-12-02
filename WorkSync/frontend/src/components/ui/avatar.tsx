@@ -1,0 +1,31 @@
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '@/lib/cn';
+
+const avatarVariants = cva('relative inline-block shrink-0', {
+  variants: { size: { xs: 'size-6', sm: 'size-8', md: 'size-11', lg: 'size-12', xl: 'size-[88px]' } },
+  defaultVariants: { size: 'md' },
+});
+const dotVariants = cva('absolute right-0 bottom-0 rounded-full border-2 border-card', {
+  variants: { status: { online: 'bg-success', offline: 'bg-destructive' }, size: { xs: 'size-2', sm: 'size-2.5', md: 'size-3', lg: 'size-3', xl: 'size-4' } },
+});
+
+interface AvatarProps extends VariantProps<typeof avatarVariants> {
+  src?: string | null; alt?: string; status?: 'online' | 'offline'; className?: string;
+}
+
+/** Round profile picture; grey silhouette (Horilla default) when there is no photo. */
+export function Avatar({ src, alt = '', size, status, className }: AvatarProps) {
+  return (
+    <span className={cn(avatarVariants({ size }), className)}>
+      <span className="grid size-full place-items-end justify-center overflow-hidden rounded-full bg-[#2f3640]">
+        {src ? <img src={src} alt={alt} className="size-full object-cover" /> : (
+          <svg viewBox="0 0 40 40" className="size-[92%] text-[#c9ced6]" role="img" aria-label={alt || 'No photo'}>
+            <circle cx="20" cy="15" r="7.5" fill="currentColor" />
+            <path d="M5 40c0-8.5 6.7-14 15-14s15 5.5 15 14z" fill="currentColor" />
+          </svg>
+        )}
+      </span>
+      {status && <span className={dotVariants({ status, size })} />}
+    </span>
+  );
+}

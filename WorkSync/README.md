@@ -2,7 +2,7 @@
 
 HRMS built module by module. React + TypeScript frontend, Express + PostgreSQL backend.
 
-> Status: project setup + **Auth (login)** module. Next: app layout, then the Employee module.
+> Status: setup, **Auth (login)**, app layout (sidebar + header) and **Employee → Employees** (list, card view, search, filters, create / edit / archive / delete, export).
 
 ## Stack
 
@@ -80,7 +80,7 @@ cd backend
 cp .env.example .env          # Windows: copy .env.example .env
 npm install
 npm run db:migrate            # creates the users table
-npm run db:seed               # creates the admin user (admin / admin)
+npm run db:seed               # admin user (admin / admin) + 30 demo employees and lookups
 npm run dev
 
 # 3. Frontend → http://localhost:5173
@@ -102,6 +102,21 @@ How it works:
 - `GET /api/auth/me` returns the signed-in user (401 when signed out); `POST /api/auth/logout` clears the cookie.
 - Frontend: `ProtectedRoute` redirects signed-out users to `/login?redirect=…`; `GuestRoute` keeps signed-in users off `/login`.
   The current user is cached by TanStack Query (`useCurrentUser`); a 401 from any API call signs the user out.
+
+## Employee module
+
+| URL | Page |
+|---|---|
+| `/employee/employee-view` | Employees list: search, list/card toggle, filter drawer, Actions (export, bulk archive / un-archive / delete), Select (N), Active / Inactive, sortable columns, column chooser, pagination |
+| `/employee/employee-view-new` | Add New Employee — 3 steps: Personal, Work, Bank information |
+| `/employee/employee-view-update/:id` | Edit employee (same wizard) |
+| `/employee/employee-view/:id` | Employee profile |
+
+Hovering **Employee** in the sidebar opens its submenu (Dashboard, Employees, Organization Chart, Requests, Work Schedules,
+Policies & Discipline, Configuration); items other than Employees show a placeholder until those modules are built.
+
+API (all require a session): `GET/POST /api/employees`, `GET/PUT/DELETE /api/employees/:id`, `GET /api/employees/ids`,
+`GET /api/employees/export`, `POST /api/employees/archive`, `POST /api/employees/bulk-delete`, `GET /api/lookups/employee`.
 
 ## Scripts
 

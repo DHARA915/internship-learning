@@ -1,0 +1,84 @@
+import type { Paged } from '@/types/api.types';
+
+export interface EmployeeListItem {
+  id: number;
+  badge_id: string | null;
+  first_name: string;
+  last_name: string | null;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  is_active: boolean;
+  job_position: string | null;
+  department: string | null;
+  shift: string | null;
+  work_type: string | null;
+  employee_type: string | null;
+  job_role: string | null;
+  reporting_manager: string | null;
+  company: string | null;
+  date_joining: string | null;
+}
+export type EmployeePage = Paged<EmployeeListItem>;
+
+/** Filters sent to GET /employees (all optional). */
+export interface EmployeeFilters {
+  department_id?: string;
+  job_position_id?: string;
+  job_role_id?: string;
+  work_type_id?: string;
+  employee_type_id?: string;
+  shift_id?: string;
+  company_id?: string;
+  reporting_manager_id?: string;
+  tag_id?: string;
+  gender?: string;
+  is_active?: 'true' | 'false';
+  email?: string;
+  joined_from?: string;
+  joined_to?: string;
+}
+
+export type EmployeeSortKey = 'full_name' | 'email' | 'phone' | 'badge_id' | 'job_position' | 'department' | 'shift' | 'work_type'
+  | 'employee_type' | 'job_role' | 'reporting_manager' | 'company' | 'date_joining';
+
+export interface EmployeeListParams extends EmployeeFilters {
+  page: number;
+  per_page: number;
+  sort: EmployeeSortKey;
+  order: 'asc' | 'desc';
+  search?: string;
+}
+
+export interface Named { id: number; name: string }
+export interface EmployeeLookups {
+  companies: Named[];
+  departments: Named[];
+  workTypes: Named[];
+  employeeTypes: Named[];
+  shifts: Named[];
+  tags: Named[];
+  jobPositions: (Named & { department_id: number | null })[];
+  jobRoles: (Named & { job_position_id: number | null })[];
+  managers: Named[];
+}
+
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
+export interface EmployeeDetail {
+  employee: Nullable<{
+    badge_id: string; last_name: string; email: string; phone: string; gender: string; address: string; country: string; state: string;
+    city: string; zip: string; dob: string; qualification: string; experience: number; marital_status: string; children: number;
+    emergency_contact: string; emergency_contact_name: string; emergency_contact_relation: string;
+  }> & { id: number; first_name: string; is_active: boolean };
+  work: Nullable<{
+    department_id: number; job_position_id: number; job_role_id: number; work_type_id: number; employee_type_id: number; shift_id: number;
+    company_id: number; reporting_manager_id: number; location: string; email: string; mobile: string; date_joining: string; contract_end_date: string;
+  }> | null;
+  bank: Nullable<{
+    bank_name: string; account_number: string; branch: string; bank_code_1: string; bank_code_2: string; address: string;
+    country: string; state: string; city: string;
+  }> | null;
+  tag_ids: number[];
+  summary: EmployeeListItem;
+}

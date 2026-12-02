@@ -7,4 +7,15 @@ export const endpoints = {
     logout: '/auth/logout',
     me: '/auth/me',
   },
+  employees: {
+    root: '/employees',
+    ids: '/employees/ids',
+    export: '/employees/export',
+    archive: '/employees/archive',
+    bulkDelete: '/employees/bulk-delete',
+    byId: (id: number) => `/employees/${id}`,
+  },
+  lookups: {
+    employee: '/lookups/employee',
+  },
 } as const;

@@ -1,0 +1,37 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText,
+} from 'lucide-react';
+
+export interface NavChild { label: string; to: string; /** extra URL prefixes that keep this item highlighted */ match?: string[] }
+export interface NavItem { label: string; icon: LucideIcon; to?: string; children?: NavChild[] }
+
+/** Sidebar: modules and their submenus (shown in a flyout on hover, as in Horilla). */
+export const NAVIGATION: NavItem[] = [
+  { label: 'Dashboard', icon: LayoutGrid, to: '/dashboard' },
+  {
+    label: 'Employee',
+    icon: Users,
+    children: [
+      { label: 'Dashboard', to: '/employee/dashboard' },
+      { label: 'Employees', to: '/employee/employee-view', match: ['/employee/employee-view-new', '/employee/employee-view-update'] },
+      { label: 'Organization Chart', to: '/employee/organisation-chart' },
+      { label: 'Requests', to: '/employee/requests' },
+      { label: 'Work Schedules', to: '/employee/work-schedules' },
+      { label: 'Policies & Discipline', to: '/employee/policies-discipline' },
+      { label: 'Configuration', to: '/employee/employee-settings-view' },
+    ],
+  },
+  { label: 'Attendance', icon: CircleCheckBig },
+  { label: 'Leave', icon: CircleX },
+  { label: 'Payroll', icon: Wallet },
+  { label: 'Recruitment', icon: Smartphone },
+  { label: 'Onboarding', icon: Rocket },
+  { label: 'Offboarding', icon: LogOut },
+  { label: 'Surveys', icon: ClipboardList },
+  { label: 'Performance', icon: TrendingUp },
+  { label: 'Project', icon: Building2 },
+  { label: 'Assets', icon: Monitor },
+  { label: 'Tickets', icon: Headset },
+  { label: 'Reports', icon: FileText },
+];

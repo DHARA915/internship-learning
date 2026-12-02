@@ -229,6 +229,21 @@
   * { @apply border-border; }
   ::placeholder { color: var(--muted-foreground); }
   .dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.8); }
+  /* Horilla checkbox: 16px, light fill, 2px border, brand when checked */
+  input[type='checkbox'] {
+    @apply m-0 inline-grid size-4 shrink-0 cursor-pointer appearance-none place-content-center rounded border-2 border-line-check bg-checkbox align-middle transition-colors;
+  }
+  input[type='checkbox']:checked, input[type='checkbox']:indeterminate { @apply border-primary bg-primary bg-center bg-no-repeat; }
+  input[type='checkbox']:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    background-size: 11px;
+  }
+  input[type='checkbox']:indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='white' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");
+    background-size: 11px;
+  }
+  input[type='checkbox']:focus-visible { @apply outline-none ring-2 ring-primary/30; }
+
   /* Flip theme instantly (no half-faded elements). */
   .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 }

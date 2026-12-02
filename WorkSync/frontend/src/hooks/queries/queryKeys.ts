@@ -4,4 +4,11 @@ export const queryKeys = {
     all: ['auth'] as const,
     me: () => [...queryKeys.auth.all, 'me'] as const,
   },
+  employees: {
+    all: ['employees'] as const,
+    list: (params: object) => [...queryKeys.employees.all, 'list', params] as const,
+    ids: (params: object) => [...queryKeys.employees.all, 'ids', params] as const,
+    detail: (id: number) => [...queryKeys.employees.all, 'detail', id] as const,
+    lookups: () => ['lookups', 'employee'] as const,
+  },
 } as const;

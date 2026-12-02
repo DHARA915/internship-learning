@@ -4,6 +4,12 @@ import { AppError } from '../utils/AppError.js';
 import { logger } from '../config/logger.js';
 import { HTTP_STATUS } from '../constants/http.js';
 
+/** Unique constraint → [form field path, label] for 409 messages. */
+const UNIQUE_FIELDS: Record<string, [string, string]> = {
+  employees_badge_id_unique: ['personal.badge_id', 'Badge ID'],
+  employees_email_unique: ['personal.email', 'Email'],
+};
+
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
@@ -12,6 +18,16 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof ZodError) {
     const errors = Object.fromEntries(err.issues.map((i) => [i.path.join('.'), i.message]));
     return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'Please correct the highlighted fields', errors });
+  }
+  // PostgreSQL constraint errors → friendly responses
+  const pg = err as { code?: string; constraint?: string };
+  if (pg.code === '23505') {
+    const field = UNIQUE_FIELDS[pg.constraint ?? ''];
+    const message = field ? `${field[1]} already exists` : 'This record already exists';
+    return res.status(HTTP_STATUS.CONFLICT).json({ message, errors: field ? { [field[0]]: message } : {} });
+  }
+  if (pg.code === '23503') {
+    return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'A selected value no longer exists' });
   }
   if ((err as { type?: string }).type === 'entity.parse.failed') {
     return res.status(HTTP_STATUS.BAD_REQUEST).json({ message: 'Invalid JSON body' });

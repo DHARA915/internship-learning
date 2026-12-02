@@ -1,0 +1,72 @@
+import { httpClient } from '@/services/http/httpClient';
+import { endpoints } from '@/services/http/endpoints';
+import { toQueryString } from '@/utils/url';
+import type { EmployeeFormValues } from '../schemas/employee.schema';
+import { emptyEmployeeForm } from '../schemas/employee.schema';
+import type { EmployeeDetail, EmployeeFilters, EmployeeListParams, EmployeeLookups, EmployeePage } from '../types/employee.types';
+
+/** Form strings → API payload ('' → null, ids/numbers → numbers). */
+export function toPayload(v: EmployeeFormValues) {
+  const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, x === '' ? null : x]));
+  const num = (x: string) => (x === '' ? null : Number(x));
+  const { tag_ids, ...work } = v.work;
+  const workOut = clean(work);
+  for (const k of Object.keys(workOut)) if (k.endsWith('_id')) workOut[k] = num(String(work[k as keyof typeof work] ?? ''));
+  return {
+    personal: { ...clean(v.personal), experience: num(v.personal.experience), children: num(v.personal.children) },
+    work: { ...workOut, tag_ids: tag_ids.map(Number) },
+    bank: Object.values(v.bank).some(Boolean) ? clean(v.bank) : null,
+  };
+}
+
+/** API detail → form strings. */
+export function toFormValues(d: EmployeeDetail): EmployeeFormValues {
+  const base = emptyEmployeeForm();
+  const str = (x: unknown) => (x === null || x === undefined ? '' : String(x));
+  const fill = <T extends Record<string, string>>(target: T, src: Record<string, unknown> | null) =>
+    Object.fromEntries(Object.keys(target).map((k) => [k, str(src?.[k])])) as T;
+  return {
+    personal: fill(base.personal, d.employee),
+    work: { ...fill(base.work as unknown as Record<string, string>, d.work), tag_ids: d.tag_ids.map(String) } as EmployeeFormValues['work'],
+    bank: fill(base.bank, d.bank),
+  };
+}
+
+export const employeeService = {
+  async list(params: EmployeeListParams): Promise<EmployeePage> {
+    const { data } = await httpClient.get<EmployeePage>(endpoints.employees.root, { params });
+    return data;
+  },
+  async ids(params: Partial<EmployeeListParams>): Promise<number[]> {
+    const { data } = await httpClient.get<{ ids: number[] }>(endpoints.employees.ids, { params });
+    return data.ids;
+  },
+  async get(id: number): Promise<EmployeeDetail> {
+    const { data } = await httpClient.get<EmployeeDetail>(endpoints.employees.byId(id));
+    return data;
+  },
+  async create(values: EmployeeFormValues): Promise<EmployeeDetail> {
+    const { data } = await httpClient.post<EmployeeDetail>(endpoints.employees.root, toPayload(values));
+    return data;
+  },
+  async update(id: number, values: EmployeeFormValues): Promise<EmployeeDetail> {
+    const { data } = await httpClient.put<EmployeeDetail>(endpoints.employees.byId(id), toPayload(values));
+    return data;
+  },
+  async setActive(ids: number[], isActive: boolean) {
+    await httpClient.post(endpoints.employees.archive, { ids, is_active: isActive });
+  },
+  async remove(ids: number[]) {
+    if (ids.length === 1) await httpClient.delete(endpoints.employees.byId(ids[0]!));
+    else await httpClient.post(endpoints.employees.bulkDelete, { ids });
+  },
+  /** Browser download of the CSV export (current filters, or the given ids). */
+  exportCsv(params: Partial<EmployeeListParams> & EmployeeFilters, ids?: number[]) {
+    const qs = toQueryString({ ...params, page: undefined, per_page: undefined, ids: ids?.length ? ids.join(',') : undefined });
+    window.location.href = `${httpClient.defaults.baseURL}${endpoints.employees.export}${qs}`;
+  },
+  async lookups(): Promise<EmployeeLookups> {
+    const { data } = await httpClient.get<EmployeeLookups>(endpoints.lookups.employee);
+    return data;
+  },
+};
