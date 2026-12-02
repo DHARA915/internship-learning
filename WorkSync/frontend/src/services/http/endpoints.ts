@@ -20,6 +20,10 @@ export const endpoints = {
   contracts: {
     root: '/contracts',
     current: '/contracts/current',
+    ids: '/contracts/ids',
+    export: '/contracts/export',
+    bulkDelete: '/contracts/bulk-delete',
+    status: (id: number) => `/contracts/${id}/status`,
     byId: (id: number) => `/contracts/${id}`,
     document: (id: number) => `/contracts/${id}/document`,
   },

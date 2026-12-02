@@ -4,11 +4,42 @@ import { AppError } from '../utils/AppError.js';
 import { removeUpload } from '../utils/removeUpload.js';
 import { contractRepository } from '../repositories/contract.repository.js';
 import { employeeRepository } from '../repositories/employee.repository.js';
-import type { ContractInput } from '../validators/contract.validator.js';
+import { toCsv } from '../utils/csv.js';
+import type { ContractInput, ContractListQuery } from '../validators/contract.validator.js';
+import type { ContractListItem } from '../types/contract.types.js';
+import type { Paged } from '../types/employee.types.js';
+
+const LABEL: Record<string, string> = {
+  draft: 'Draft', active: 'Active', expired: 'Expired', terminated: 'Terminated',
+  daily: 'Daily', monthly: 'Monthly', hourly: 'Hourly', weekly: 'Weekly', semi_monthly: 'Semi-Monthly',
+};
+const EXPORT: [string, (r: ContractListItem) => unknown][] = [
+  ['Contract', (r) => r.contract_name], ['Employee', (r) => r.employee_name], ['Badge ID', (r) => r.employee_badge_id],
+  ['Start Date', (r) => r.contract_start_date], ['End Date', (r) => r.contract_end_date], ['Wage Type', (r) => LABEL[r.wage_type]],
+  ['Pay Frequency', (r) => LABEL[r.pay_frequency]], ['Contract Wage', (r) => r.wage], ['Filing Status', (r) => r.filing_status],
+  ['Salary Structure', (r) => r.salary_structure], ['Status', (r) => LABEL[r.contract_status]],
+];
 
 const NOT_FOUND = 'Contract not found';
 
 export const contractService = {
+  async list(q: ContractListQuery): Promise<Paged<ContractListItem>> {
+    const { rows, total } = await contractRepository.list(q);
+    return { data: rows, total, page: q.page, per_page: q.per_page };
+  },
+
+  listIds: (q: Partial<ContractListQuery>) => contractRepository.listIds(q),
+
+  async exportCsv(q: Partial<ContractListQuery>, ids?: number[]) {
+    return toCsv(EXPORT, await contractRepository.exportRows(q, ids));
+  },
+
+  /** Inline status change from the list. */
+  async setStatus(id: number, status: string) {
+    if (!(await contractRepository.setStatus(id, status))) throw AppError.notFound(NOT_FOUND);
+    return this.get(id);
+  },
+
   async get(id: number) {
     const row = await contractRepository.findById(id);
     if (!row) throw AppError.notFound(NOT_FOUND);
@@ -30,10 +61,11 @@ export const contractService = {
     return this.get(id);
   },
 
-  async remove(id: number) {
-    const doc = await contractRepository.remove(id);
-    if (doc === undefined) throw AppError.notFound(NOT_FOUND);
-    removeUpload(doc);
+  async remove(ids: number[]) {
+    const { deleted, documents } = await contractRepository.remove(ids);
+    if (!deleted) throw AppError.notFound(NOT_FOUND);
+    documents.forEach(removeUpload);
+    return { deleted };
   },
 
   async setDocument(id: number, file: Express.Multer.File) {

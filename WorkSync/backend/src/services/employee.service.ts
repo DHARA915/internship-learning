@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../utils/AppError.js';
 import { removeUpload } from '../utils/removeUpload.js';
+import { csvCell } from '../utils/csv.js';
 import { employeeRepository } from '../repositories/employee.repository.js';
 import type { EmployeeListQuery, Paged, EmployeeListItem } from '../types/employee.types.js';
 import type { EmployeeInput } from '../validators/employee.validator.js';
@@ -14,12 +15,6 @@ const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
 ];
 
 
-const csvCell = (v: unknown) => {
-  if (v === null || v === undefined) return '';
-  let s = String(v);
-  if (/^[=@\t\r]/.test(s) || /^[+-](?![\d\s()-]+$)/.test(s)) s = `'${s}`; // block spreadsheet formulas
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /** Employee business rules. */
 export const employeeService = {

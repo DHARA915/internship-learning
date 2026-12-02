@@ -5,6 +5,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Combobox } from '@/components/ui/combobox';
+import { MultiCombobox } from '@/components/ui/multi-combobox';
 import type { FilterField, FilterSection, FilterValues } from './types';
 
 const labelCls = 'mb-1.5 block text-[10.5px] font-bold tracking-wide text-text-label uppercase';
@@ -35,18 +36,30 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
   const renderField = (f: FilterField): ReactNode => {
     if (!match(f)) return null;
     const id = `filter-${f.key}`;
+    const wrap = (node: ReactNode) => <div key={f.key} className={f.half ? 'col-span-1 min-w-0' : 'col-span-2 min-w-0'}>{node}</div>;
     switch (f.type) {
+      case 'number':
+        return wrap(<>
+          <label htmlFor={id} className={labelCls}>{f.label}</label>
+          <Input id={id} type="number" min={0} inputMode="decimal" className={inputCls} placeholder={f.placeholder ?? f.label} value={draft[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
+        </>);
+      case 'multiselect':
+        return wrap(<>
+          <label htmlFor={id} className={labelCls}>{f.label}</label>
+          <MultiCombobox id={id} aria-label={f.label} value={(draft[f.key] ?? '').split(',').filter(Boolean)} onChange={(v) => set(f.key, v.join(','))}
+            options={f.options.map((o) => ({ value: String(o.value), label: o.label }))} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
+        </>);
       case 'text':
-        return (
-          <div key={f.key}>
+        return wrap(
+          <div>
             <label htmlFor={id} className={labelCls}>{f.label}</label>
             <Input id={id} className={inputCls} placeholder={f.placeholder ?? f.label} value={draft[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
           </div>
         );
       case 'select': {
         const options = typeof f.options === 'function' ? f.options(draft) : f.options;
-        return (
-          <div key={f.key}>
+        return wrap(
+          <div>
             <label htmlFor={id} className={labelCls}>{f.label}</label>
             <Combobox id={id} value={draft[f.key] ?? ''} onChange={(v) => set(f.key, v)} options={options.map((o) => ({ value: String(o.value), label: o.label }))}
               placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
@@ -54,8 +67,8 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         );
       }
       case 'segmented':
-        return (
-          <div key={f.key}>
+        return wrap(
+          <div>
             <span className={labelCls}>{f.label}</span>
             <div role="radiogroup" aria-label={f.label} className="flex overflow-hidden rounded-lg border border-line-filter">
               {f.options.map((o, i) => {
@@ -70,8 +83,8 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
           </div>
         );
       case 'dateRange':
-        return (
-          <div key={f.key}>
+        return wrap(
+          <div>
             <span className={labelCls}>{f.label}</span>
             <div className="grid grid-cols-2 gap-3">
               <Input type="date" aria-label={`${f.label} from`} className={inputCls} value={draft[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
@@ -101,7 +114,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         <div className="space-y-4 px-5 py-4">
           {sections.map((s, i) => (s.title
             ? <Accordion key={s.title} title={s.title} icon={s.icon} defaultOpen={s.defaultOpen}>{s.fields.map(renderField)}</Accordion>
-            : <div key={i} className="space-y-3.5">{s.fields.map(renderField)}</div>))}
+            : <div key={i} className="grid grid-cols-2 gap-x-3 gap-y-3.5">{s.fields.map(renderField)}</div>))}
         </div>
       </SheetContent>
     </Sheet>
@@ -115,7 +128,7 @@ function Accordion({ title, icon, defaultOpen = false, children }: { title: stri
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 py-1.5 text-[13px] font-bold">
         <ChevronDown className={cn('size-3 text-text-label transition-transform', !open && '-rotate-90')} />{icon}{title}
       </button>
-      {open && <div className="mt-2 space-y-3.5">{children}</div>}
+      {open && <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3.5">{children}</div>}
     </section>
   );
 }

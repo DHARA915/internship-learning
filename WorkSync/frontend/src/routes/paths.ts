@@ -9,6 +9,7 @@ export const paths = {
     view: (id: number) => `/employee/employee-view/${id}`,
   },
   payroll: {
+    contracts: () => '/payroll/view-contract',
     createContract: (employeeId?: number) => (employeeId ? `/payroll/create-contract?employee=${employeeId}` : '/payroll/create-contract'),
     updateContract: (id: number) => `/payroll/update-contract/${id}`,
   },
