@@ -17,6 +17,12 @@ export const endpoints = {
     byId: (id: number) => `/employees/${id}`,
     photo: (id: number) => `/employees/${id}/photo`,
   },
+  contracts: {
+    root: '/contracts',
+    current: '/contracts/current',
+    byId: (id: number) => `/contracts/${id}`,
+    document: (id: number) => `/contracts/${id}/document`,
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../utils/AppError.js';
-import { UPLOAD_ROOT } from '../config/uploads.js';
+import { removeUpload } from '../utils/removeUpload.js';
 import { employeeRepository } from '../repositories/employee.repository.js';
 import type { EmployeeListQuery, Paged, EmployeeListItem } from '../types/employee.types.js';
 import type { EmployeeInput } from '../validators/employee.validator.js';
@@ -13,12 +13,6 @@ const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
   ['Active', 'is_active'],
 ];
 
-/** '/uploads/employees/x.jpg' → absolute path inside UPLOAD_ROOT (never outside it). */
-const removeUpload = (url: string | null | undefined) => {
-  if (!url?.startsWith('/uploads/')) return;
-  const file = path.resolve(UPLOAD_ROOT, url.slice('/uploads/'.length));
-  if (file.startsWith(UPLOAD_ROOT + path.sep)) fs.rm(file, { force: true }, () => {});
-};
 
 const csvCell = (v: unknown) => {
   if (v === null || v === undefined) return '';

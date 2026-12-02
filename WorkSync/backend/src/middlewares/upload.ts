@@ -1,26 +1,14 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import multer from 'multer';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
-import { EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES } from '../config/uploads.js';
+import {
+  CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+} from '../config/uploads.js';
 
-fs.mkdirSync(EMPLOYEE_PHOTO_DIR, { recursive: true });
-
-const INVALID = 'Upload a JPG, PNG or WebP image';
-
-/** Single "photo" field: random file name, allowed types only, max 5 MB. */
-const photoUpload = multer({
-  storage: multer.diskStorage({
-    destination: EMPLOYEE_PHOTO_DIR,
-    filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${PHOTO_TYPES[file.mimetype] ?? ''}`),
-  }),
-  limits: { fileSize: PHOTO_MAX_BYTES, files: 1, fields: 0 },
-  fileFilter: (_req, file, cb) => (PHOTO_TYPES[file.mimetype] ? cb(null, true) : cb(AppError.unprocessable(INVALID, { photo: INVALID }))),
-}).single('photo');
-
-/** Checks the file's first bytes really are a JPEG / PNG / WebP (the browser-sent type can be faked). */
-function looksLikeImage(file: string, mime: string): boolean {
+/** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
+function matchesType(file: string, mime: string): boolean {
   const fd = fs.openSync(file, 'r');
   const b = Buffer.alloc(12);
   fs.readSync(fd, b, 0, 12, 0);
@@ -28,21 +16,45 @@ function looksLikeImage(file: string, mime: string): boolean {
   if (mime === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
   if (mime === 'image/png') return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   if (mime === 'image/webp') return b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP';
+  if (mime === 'application/pdf') return b.toString('ascii', 0, 5) === '%PDF-';
   return false;
 }
 
-export function uploadPhoto(req: Request, res: Response, next: NextFunction) {
-  photoUpload(req, res, (err: unknown) => {
-    if (err instanceof multer.MulterError) {
-      const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Photo must be 5 MB or smaller' : 'Invalid upload';
-      return next(AppError.unprocessable(msg, { photo: msg }));
-    }
-    if (err) return next(err);
-    if (!req.file) return next(AppError.unprocessable('Choose a photo to upload', { photo: 'Choose a photo to upload' }));
-    if (!looksLikeImage(req.file.path, req.file.mimetype)) {
-      fs.rmSync(req.file.path, { force: true });
-      return next(AppError.unprocessable(INVALID, { photo: INVALID }));
-    }
-    return next();
-  });
+interface UploadOptions { field: string; dir: string; types: Record<string, string>; maxBytes: number; invalid: string; tooBig: string; missing: string }
+
+/** Single-file upload: random file name, allowed types only, size limit, content check. */
+function singleUpload(o: UploadOptions): RequestHandler {
+  fs.mkdirSync(o.dir, { recursive: true });
+  const fail = (msg: string) => AppError.unprocessable(msg, { [o.field]: msg });
+  const handler = multer({
+    storage: multer.diskStorage({
+      destination: o.dir,
+      filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
+    }),
+    limits: { fileSize: o.maxBytes, files: 1, fields: 0 },
+    fileFilter: (_req, file, cb) => (o.types[file.mimetype] ? cb(null, true) : cb(fail(o.invalid))),
+  }).single(o.field);
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    handler(req, res, (err: unknown) => {
+      if (err instanceof multer.MulterError) return next(fail(err.code === 'LIMIT_FILE_SIZE' ? o.tooBig : 'Invalid upload'));
+      if (err) return next(err);
+      if (!req.file) return next(fail(o.missing));
+      if (!matchesType(req.file.path, req.file.mimetype)) {
+        fs.rmSync(req.file.path, { force: true });
+        return next(fail(o.invalid));
+      }
+      return next();
+    });
+  };
 }
+
+export const uploadPhoto = singleUpload({
+  field: 'photo', dir: EMPLOYEE_PHOTO_DIR, types: PHOTO_TYPES, maxBytes: PHOTO_MAX_BYTES,
+  invalid: 'Upload a JPG, PNG or WebP image', tooBig: 'Photo must be 5 MB or smaller', missing: 'Choose a photo to upload',
+});
+
+export const uploadContractDocument = singleUpload({
+  field: 'document', dir: CONTRACT_DOC_DIR, types: DOCUMENT_TYPES, maxBytes: DOCUMENT_MAX_BYTES,
+  invalid: 'Upload a PDF, JPG, PNG or WebP file', tooBig: 'Document must be 10 MB or smaller', missing: 'Choose a file to upload',
+});

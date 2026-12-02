@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { authRoutes } from '@/modules/auth';
 import { employeeRoutes } from '@/modules/employee';
+import { payrollRoutes } from '@/modules/payroll';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { GuestRoute } from './guards/GuestRoute';
 import { paths } from './paths';
@@ -21,6 +22,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to={paths.employee.list()} replace /> },
           { path: 'dashboard', handle: { crumb: 'Dashboard' }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }) },
           employeeRoutes,
+          payrollRoutes,
         ],
       },
     ],
