@@ -2,7 +2,7 @@
 
 HRMS built module by module. React + TypeScript frontend, Express + PostgreSQL backend.
 
-> Status: **project setup only** — folder structure, tooling and dependencies. No modules are built yet.
+> Status: project setup + **Auth (login)** module. Next: app layout, then the Employee module.
 
 ## Stack
 
@@ -76,7 +76,8 @@ psql -U postgres -c "CREATE DATABASE worksync OWNER worksync;"
 cd backend
 cp .env.example .env          # Windows: copy .env.example .env
 npm install
-npm run db:migrate
+npm run db:migrate            # creates the users table
+npm run db:seed               # creates the admin user (admin / admin)
 npm run dev
 
 # 3. Frontend → http://localhost:5173
@@ -85,6 +86,19 @@ cp .env.example .env          # Windows: copy .env.example .env
 npm install
 npm run dev
 ```
+
+## Sign in
+
+Open http://localhost:5173 → you are sent to **/login**. Development account: **admin / admin**
+(created by `npm run db:seed`; the "Demo Credentials" box only shows in development builds).
+**Change this password before any real deployment**, and set a private `JWT_SECRET` in `backend/.env`.
+
+How it works:
+- `POST /api/auth/login` checks the bcrypt-hashed password and sets an **httpOnly** session cookie
+  (signed JWT, not readable by JavaScript; `Secure` in production). Login is rate-limited (10 failed tries / 15 min / IP).
+- `GET /api/auth/me` returns the signed-in user (401 when signed out); `POST /api/auth/logout` clears the cookie.
+- Frontend: `ProtectedRoute` redirects signed-out users to `/login?redirect=…`; `GuestRoute` keeps signed-in users off `/login`.
+  The current user is cached by TanStack Query (`useCurrentUser`); a 401 from any API call signs the user out.
 
 ## Scripts
 

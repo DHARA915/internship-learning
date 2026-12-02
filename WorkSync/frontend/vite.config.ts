@@ -16,10 +16,12 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       output: {
-        // Long-lived vendor chunks; feature modules are split by lazy routes.
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router'],
-          state: ['@reduxjs/toolkit', 'react-redux', '@tanstack/react-query'],
+        // Long-lived vendor chunks (cached across deploys); feature modules are split by lazy routes.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (/node_modules\/(react|react-dom|scheduler|react-router)\//.test(id)) return 'react';
+          if (/node_modules\/(@reduxjs|react-redux|redux|immer|reselect|@tanstack\/(query-core|react-query))\//.test(id)) return 'state';
+          return undefined;
         },
       },
     },

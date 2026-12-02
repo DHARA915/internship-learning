@@ -23,6 +23,11 @@ export default tseslint.config(
     },
   },
   {
+    // shadcn/ui convention: primitives export their cva variants next to the component.
+    files: ['src/components/ui/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+  {
     // Inside a module, relative imports of its own files are fine.
     files: ['src/modules/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': 'off' },

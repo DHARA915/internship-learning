@@ -2,4 +2,9 @@
 export const endpoints = {
   health: '/health',
   meta: '/meta',
+  auth: {
+    login: '/auth/login',
+    logout: '/auth/logout',
+    me: '/auth/me',
+  },
 } as const;

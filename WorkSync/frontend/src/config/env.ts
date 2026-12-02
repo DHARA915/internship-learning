@@ -1,9 +1,13 @@
-import { z } from 'zod';
+/**
+ * Typed environment variables. Kept dependency-free (no zod) so it doesn't
+ * add weight to the first page load.
+ */
+const read = (key: keyof ImportMetaEnv, fallback: string): string => {
+  const value = import.meta.env[key];
+  return typeof value === 'string' && value.trim() !== '' ? value : fallback;
+};
 
-const schema = z.object({
-  VITE_API_BASE_URL: z.string().default('/api'),
-  VITE_APP_NAME: z.string().default('WorkSync'),
-});
-
-/** Typed, validated environment variables (fails fast on bad config). */
-export const env = schema.parse(import.meta.env);
+export const env = {
+  VITE_API_BASE_URL: read('VITE_API_BASE_URL', '/api'),
+  VITE_APP_NAME: read('VITE_APP_NAME', 'WorkSync'),
+} as const;

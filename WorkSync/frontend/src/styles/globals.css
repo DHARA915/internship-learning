@@ -69,6 +69,15 @@
   --sidebar-foreground: #000000;
   --header: #ffffff;
   --backdrop: rgb(20 18 14 / 0.35);
+
+  /* Auth screens */
+  --auth-card: #fef6f5;
+  --auth-shadow: #a1a1a1;
+  --form-label: #374151;
+  --primary-active: #ac3b2a;      /* brand-800: pressed / hover on large CTAs */
+  --notice: #f0fdf4;              /* green info box */
+  --notice-line: #bbf7d0;
+  --notice-foreground: #15803d;
 }
 
 .dark {
@@ -115,6 +124,13 @@
   --sidebar: #242424;
   --sidebar-foreground: #ffffff;
   --header: #242424;
+
+  --auth-card: #242424;
+  --auth-shadow: rgb(0 0 0 / 0.7);
+  --form-label: #bbbbbb;
+  --notice: #12301e;
+  --notice-line: #1f5133;
+  --notice-foreground: #86efac;
 }
 
 /* Expose tokens as Tailwind utilities: bg-primary, text-text-soft, border-line-cell … */
@@ -195,6 +211,14 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-header: var(--header);
   --color-backdrop: var(--backdrop);
+
+  --color-auth-card: var(--auth-card);
+  --color-auth-shadow: var(--auth-shadow);
+  --color-form-label: var(--form-label);
+  --color-primary-active: var(--primary-active);
+  --color-notice: var(--notice);
+  --color-notice-line: var(--notice-line);
+  --color-notice-foreground: var(--notice-foreground);
 }
 
 @layer base {

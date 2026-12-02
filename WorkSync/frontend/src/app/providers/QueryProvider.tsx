@@ -1,6 +1,8 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
+import { setUnauthorizedHandler } from '@/services/http/httpClient';
+import { queryKeys } from '@/hooks/queries/queryKeys';
 
 // Devtools are only downloaded in development.
 const Devtools = import.meta.env.DEV
@@ -8,6 +10,12 @@ const Devtools = import.meta.env.DEV
   : () => null;
 
 export function QueryProvider({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    // Session expired mid-use → mark signed out; ProtectedRoute then redirects to /login.
+    setUnauthorizedHandler(() => queryClient.setQueryData(queryKeys.auth.me(), null));
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       {children}
