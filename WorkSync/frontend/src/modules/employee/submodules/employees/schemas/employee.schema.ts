@@ -3,29 +3,37 @@ import { z } from 'zod';
 const text = (max: number, msg = 'Too long') => z.string().trim().max(max, msg);
 const email = text(150).refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Enter a valid email address');
 const phone = text(30).refine((v) => !v || /^[+\d][\d\s()-]{4,}$/.test(v), 'Enter a valid phone number');
-const smallInt = z.string().refine((v) => !v || (/^\d+$/.test(v) && Number(v) <= 100), 'Enter a number between 0 and 100');
 
-/** All form values are strings (what inputs produce); the service converts them for the API. */
+const REQUIRED = 'This field is required';
+const req = (max: number) => text(max).min(1, REQUIRED);
+const reqEmail = req(150).refine((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Enter a valid email address');
+const reqPhone = req(30).refine((v) => /^[+\d][\d\s()-]{4,}$/.test(v), 'Enter a valid phone number');
+const reqCount = z.string().trim().min(1, REQUIRED).refine((v) => /^\d+$/.test(v) && Number(v) <= 100, 'Enter a number between 0 and 100');
+
+/**
+ * All form values are strings (what inputs produce); the service converts them for the API.
+ * Step 1 — every field is required. State is checked in the wizard (only when the country has states).
+ */
 export const personalSchema = z.object({
-  badge_id: text(30),
+  badge_id: req(30),
   first_name: text(100).min(1, 'First name is required'),
-  last_name: text(100),
-  email,
-  phone,
-  gender: z.string(),
-  address: text(500),
-  country: text(100),
+  last_name: req(100),
+  email: reqEmail,
+  phone: reqPhone,
+  gender: z.string().min(1, REQUIRED),
+  address: req(500),
+  country: req(100),
   state: text(100),
-  city: text(100),
-  zip: text(20),
-  dob: z.string().refine((v) => !v || v <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future'),
-  qualification: text(150),
-  experience: smallInt,
-  marital_status: z.string(),
-  children: smallInt,
-  emergency_contact: phone,
-  emergency_contact_name: text(150),
-  emergency_contact_relation: text(50),
+  city: req(100),
+  zip: req(20),
+  dob: z.string().min(1, REQUIRED).refine((v) => v <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future'),
+  qualification: req(150),
+  experience: reqCount,
+  marital_status: z.string().min(1, REQUIRED),
+  children: reqCount,
+  emergency_contact: reqPhone,
+  emergency_contact_name: req(150),
+  emergency_contact_relation: req(50),
 });
 
 export const workSchema = z.object({

@@ -109,6 +109,13 @@ export const employeeRepository = {
     return { employee, work: work ?? null, bank: bank ?? null, tag_ids: tags as number[], summary: names as EmployeeListItem };
   },
 
+  /** Next badge in the EMP0001 sequence (ignores custom badges that don't follow the pattern). */
+  async nextBadgeId(): Promise<string> {
+    const row = await db('employees').whereRaw("badge_id ~ '^EMP[0-9]+$'")
+      .max<{ max: number | null }>({ max: db.raw("substring(badge_id from 4)::int") }).first();
+    return `EMP${String((row?.max ?? 0) + 1).padStart(4, '0')}`;
+  },
+
   exists(id: number) {
     return db('employees').where({ id }).first('id');
   },

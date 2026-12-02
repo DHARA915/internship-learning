@@ -8,6 +8,7 @@ import { archiveBodySchema, employeeSchema, idsBodySchema, listQuerySchema } fro
 export const employeeRouter = Router();
 
 employeeRouter.get('/', validateQuery(listQuerySchema), employeeController.list);
+employeeRouter.get('/next-badge', employeeController.nextBadge);
 employeeRouter.get('/ids', validateQuery(listQuerySchema), employeeController.ids);
 employeeRouter.get('/export', validateQuery(listQuerySchema), employeeController.exportCsv);
 employeeRouter.post('/archive', validate(archiveBodySchema), employeeController.archive);

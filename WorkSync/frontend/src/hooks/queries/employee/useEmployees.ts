@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { employeeService, type EmployeeFormValues, type EmployeeListParams, type PhotoChange } from '@/modules/employee';
+import { employeeService, type EmployeeFormValues, type EmployeeListParams, type LookupType, type PhotoChange } from '@/modules/employee';
 import { queryKeys } from '../queryKeys';
 
 /** Paged list; keeps the previous page on screen while the next loads. */
@@ -12,6 +12,19 @@ export const useEmployee = (id: number | undefined) =>
 /** Dropdown data (departments, positions …). Rarely changes → cached for 10 minutes. */
 export const useEmployeeLookups = () =>
   useQuery({ queryKey: queryKeys.employees.lookups(), queryFn: employeeService.lookups, staleTime: 10 * 60_000 });
+
+/** Badge ID suggestion for a new employee (always fresh). */
+export const useNextBadge = (enabled: boolean) =>
+  useQuery({ queryKey: [...queryKeys.employees.all, 'next-badge'], queryFn: employeeService.nextBadge, enabled, staleTime: 0, gcTime: 0 });
+
+/** "Create New …" option inside the employee form dropdowns. */
+export function useCreateLookup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ type, name, parentId }: { type: LookupType; name: string; parentId?: string }) => employeeService.createLookup(type, name, parentId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
+  });
+}
 
 /** Create / update / archive / delete; every success refreshes lists and lookups. */
 export function useEmployeeMutations() {

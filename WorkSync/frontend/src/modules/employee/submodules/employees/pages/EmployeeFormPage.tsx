@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { useEmployee, useEmployeeLookups, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
+import { useEmployee, useEmployeeLookups, useEmployeeMutations, useNextBadge } from '@/hooks/queries/employee/useEmployees';
 import { PageLoader } from '@/components/common/PageLoader';
 import { paths } from '@/routes/paths';
 import { emptyEmployeeForm } from '../schemas/employee.schema';
@@ -19,8 +19,15 @@ export default function EmployeeFormPage() {
   const { data: lookups } = useEmployeeLookups();
   const detail = useEmployee(employeeId);
   const { create, update, photo } = useEmployeeMutations();
-  const defaults = useMemo(() => (detail.data ? toFormValues(detail.data) : emptyEmployeeForm()), [detail.data]);
+  const badge = useNextBadge(mode === 'create');
+  /** Create: Badge ID is pre-filled with the next EMP#### (still editable; refreshed after "Save & Add Another"). */
+  const defaults = useMemo(() => {
+    if (detail.data) return toFormValues(detail.data);
+    const empty = emptyEmployeeForm();
+    return { ...empty, personal: { ...empty.personal, badge_id: badge.data ?? '' } };
+  }, [detail.data, badge.data]);
 
+  if (mode === 'create' && badge.isPending) return <PageLoader inline />;
   if (mode === 'edit' && detail.isPending) return <PageLoader inline />;
   if (mode === 'edit' && detail.isError) return <p className="p-10 text-center text-destructive">{(detail.error as Error).message}</p>;
 

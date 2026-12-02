@@ -10,6 +10,7 @@ export const endpoints = {
   employees: {
     root: '/employees',
     ids: '/employees/ids',
+    nextBadge: '/employees/next-badge',
     export: '/employees/export',
     archive: '/employees/archive',
     bulkDelete: '/employees/bulk-delete',
@@ -18,5 +19,6 @@ export const endpoints = {
   },
   lookups: {
     employee: '/lookups/employee',
+    create: (type: string) => `/lookups/${type}`,
   },
 } as const;

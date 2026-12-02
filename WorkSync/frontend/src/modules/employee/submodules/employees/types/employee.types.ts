@@ -55,6 +55,9 @@ export interface EmployeeListParams extends EmployeeFilters {
 }
 
 export interface Named { id: number; name: string }
+/** Dropdown lists that support "Create New …" (matches POST /api/lookups/:type). */
+export type LookupType = 'departments' | 'job-positions' | 'job-roles' | 'work-types' | 'employee-types' | 'shifts' | 'companies' | 'employee-tags';
+
 export interface EmployeeLookups {
   companies: Named[];
   departments: Named[];

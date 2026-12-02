@@ -9,32 +9,39 @@ const optDate = z.string().optional().nullable().transform((v) => (v ? v : null)
 const optId = z.union([z.number(), z.string()]).optional().nullable()
   .transform((v) => (v === '' || v === null || v === undefined ? null : Number(v)))
   .refine((v) => v === null || (Number.isInteger(v) && v > 0), 'Invalid selection');
-const optInt = z.union([z.number(), z.string()]).optional().nullable()
-  .transform((v) => (v === '' || v === null || v === undefined ? null : Number(v)))
-  .refine((v) => v === null || (Number.isInteger(v) && v >= 0 && v <= 100), 'Enter a number between 0 and 100');
 const phone = (max = 30) => opt(max).refine((v) => v === null || /^[+\d][\d\s()-]{4,}$/.test(v), 'Enter a valid phone number');
 
-/** Step 1 — Personal Information */
+const REQUIRED = 'This field is required';
+/** Required text (trimmed, max length). */
+const req = (max: number) => z.string({ error: REQUIRED }).trim().min(1, REQUIRED).max(max);
+const reqPhone = req(30).refine((v) => /^[+\d][\d\s()-]{4,}$/.test(v), 'Enter a valid phone number');
+const reqCount = z.union([z.number(), z.string()], { error: REQUIRED })
+  .transform((v) => (v === '' ? Number.NaN : Number(v)))
+  .refine((v) => Number.isInteger(v) && v >= 0 && v <= 100, 'Enter a number between 0 and 100');
+
+/** Step 1 — Personal Information: every field is required (State only when the country has states; Badge ID is auto-generated if empty). */
 export const personalSchema = z.object({
+  /** Optional: generated (EMP0001, EMP0002 …) when left empty. */
   badge_id: opt(30),
   first_name: z.string({ error: 'First name is required' }).trim().min(1, 'First name is required').max(100),
-  last_name: opt(100),
-  email: optEmail,
-  phone: phone(),
-  gender: z.enum(['Male', 'Female', 'Other']).optional().nullable().or(z.literal('')).transform((v) => v || null),
-  address: opt(500),
-  country: opt(100),
+  last_name: req(100),
+  email: req(150).transform((v) => v.toLowerCase()).refine((v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Enter a valid email address'),
+  phone: reqPhone,
+  gender: z.enum(['Male', 'Female', 'Other'], { error: REQUIRED }),
+  address: req(500),
+  country: req(100),
   state: opt(100),
-  city: opt(100),
-  zip: opt(20),
-  dob: optDate.refine((v) => v === null || v <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future'),
-  qualification: opt(150),
-  experience: optInt,
-  marital_status: z.enum(['Single', 'Married', 'Divorced']).optional().nullable().or(z.literal('')).transform((v) => v || null),
-  children: optInt,
-  emergency_contact: phone(),
-  emergency_contact_name: opt(150),
-  emergency_contact_relation: opt(50),
+  city: req(100),
+  zip: req(20),
+  dob: z.string({ error: REQUIRED }).regex(/^\d{4}-\d{2}-\d{2}$/, REQUIRED)
+    .refine((v) => v <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future'),
+  qualification: req(150),
+  experience: reqCount,
+  marital_status: z.enum(['Single', 'Married', 'Divorced'], { error: REQUIRED }),
+  children: reqCount,
+  emergency_contact: reqPhone,
+  emergency_contact_name: req(150),
+  emergency_contact_relation: req(50),
 });
 
 /** Step 2 — Work Information */

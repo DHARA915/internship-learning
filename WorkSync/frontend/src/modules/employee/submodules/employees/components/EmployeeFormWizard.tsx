@@ -10,11 +10,13 @@ import { useStates } from '@/hooks/common/useStates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Combobox } from '@/components/ui/combobox';
+import { MultiCombobox } from '@/components/ui/multi-combobox';
 import { Textarea } from '@/components/ui/textarea';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
 import type { EmployeeLookups, PhotoChange } from '../types/employee.types';
 import { PhotoPicker } from './PhotoPicker';
+import { CreateLookupDialog, type LookupTarget } from './CreateLookupDialog';
 
 type Path = FieldPath<EmployeeFormValues>;
 interface Field {
@@ -24,6 +26,8 @@ interface Field {
   clears?: Path;
   disabled?: boolean;
   emptyText?: string;
+  /** Adds "Create New …" to the dropdown. */
+  create?: LookupTarget;
 }
 interface SectionDef { title: string; fields: Field[] }
 
@@ -55,8 +59,9 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const [formError, setFormError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>(null);
+  const [creating, setCreating] = useState<{ field: Path; target: LookupTarget; name: string } | null>(null);
   const form = useForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' });
-  const { register, control: formControl, handleSubmit, trigger, setError, watch, setValue, reset, formState: { errors, isDirty } } = form;
+  const { register, control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, formState: { errors, isDirty } } = form;
   useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
 
   const personalCountry = watch('personal.country');
@@ -70,12 +75,13 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     const roles = (lookups?.jobRoles ?? []).filter((r) => !pos || String(r.job_position_id) === pos);
     const managers = (lookups?.managers ?? []).filter((x) => x.id !== employeeId);
     const countries = opt(COUNTRIES);
+    const departments = named(lookups?.departments);
     /** State options for a country; keeps a saved value that is not in the list (e.g. older free text). */
-    const stateField = (name: Path, country: string, list: string[] | undefined, loading: boolean): Field => {
+    const stateField = (name: Path, country: string, list: string[] | undefined, loading: boolean, required = false): Field => {
       const current = (watch(name) as string) || '';
       const states = list ?? [];
       return {
-        name, label: 'State', type: 'select', disabled: !country,
+        name, label: 'State', type: 'select', disabled: !country, required: required && states.length > 0,
         options: opt(current && !states.includes(current) ? [current, ...states] : states),
         placeholder: !country ? 'Select country first' : loading ? 'Loading states...' : 'Select state...',
         emptyText: 'No states for this country',
@@ -84,49 +90,51 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     return [
       [
         { title: 'Basic Identity', fields: [
-          { name: 'personal.badge_id', label: 'Badge ID', placeholder: 'e.g. EMP0031' },
+          { name: 'personal.badge_id', label: 'Badge ID', placeholder: 'e.g. EMP0031', required: true },
           { name: 'personal.first_name', label: 'First Name', required: true },
-          { name: 'personal.last_name', label: 'Last Name' },
-          { name: 'personal.email', label: 'Email', type: 'email' },
-          { name: 'personal.phone', label: 'Phone' },
-          { name: 'personal.gender', label: 'Gender', type: 'select', options: opt(['Male', 'Female', 'Other']) },
+          { name: 'personal.last_name', label: 'Last Name', required: true },
+          { name: 'personal.email', label: 'Email', type: 'email', required: true },
+          { name: 'personal.phone', label: 'Phone', required: true },
+          { name: 'personal.gender', label: 'Gender', type: 'select', options: opt(['Male', 'Female', 'Other']), required: true },
         ] },
         { title: 'Contact & Address', fields: [
-          { name: 'personal.address', label: 'Address', type: 'textarea', wide: true },
-          { name: 'personal.country', label: 'Country', type: 'select', options: countries, clears: 'personal.state' },
-          stateField('personal.state', personalCountry, personalStates.data, personalStates.isFetching),
-          { name: 'personal.city', label: 'City' },
-          { name: 'personal.zip', label: 'Zip' },
+          { name: 'personal.address', label: 'Address', type: 'textarea', wide: true, required: true },
+          { name: 'personal.country', label: 'Country', type: 'select', options: countries, clears: 'personal.state', required: true },
+          stateField('personal.state', personalCountry, personalStates.data, personalStates.isFetching, true),
+          { name: 'personal.city', label: 'City', required: true },
+          { name: 'personal.zip', label: 'Zip', required: true },
         ] },
         { title: 'Personal Details', fields: [
-          { name: 'personal.dob', label: 'Date of Birth', type: 'date' },
-          { name: 'personal.qualification', label: 'Qualification' },
-          { name: 'personal.experience', label: 'Experience', type: 'number' },
-          { name: 'personal.marital_status', label: 'Marital Status', type: 'select', options: opt(['Single', 'Married', 'Divorced']) },
-          { name: 'personal.children', label: 'Children', type: 'number' },
+          { name: 'personal.dob', label: 'Date of Birth', type: 'date', required: true },
+          { name: 'personal.qualification', label: 'Qualification', required: true },
+          { name: 'personal.experience', label: 'Experience', type: 'number', required: true },
+          { name: 'personal.marital_status', label: 'Marital Status', type: 'select', options: opt(['Single', 'Married', 'Divorced']), required: true },
+          { name: 'personal.children', label: 'Children', type: 'number', required: true },
         ] },
         { title: 'Emergency Contact', fields: [
-          { name: 'personal.emergency_contact', label: 'Emergency Contact' },
-          { name: 'personal.emergency_contact_name', label: 'Emergency Contact Name' },
-          { name: 'personal.emergency_contact_relation', label: 'Emergency Contact Relation' },
+          { name: 'personal.emergency_contact', label: 'Emergency Contact', required: true },
+          { name: 'personal.emergency_contact_name', label: 'Emergency Contact Name', required: true },
+          { name: 'personal.emergency_contact_relation', label: 'Emergency Contact Relation', required: true },
         ] },
       ],
       [
         { title: 'Position', fields: [
-          { name: 'work.department_id', label: 'Department', type: 'select', options: named(lookups?.departments) },
-          { name: 'work.job_position_id', label: 'Job Position', type: 'select', options: named(positions) },
-          { name: 'work.job_role_id', label: 'Job Role', type: 'select', options: named(roles) },
+          { name: 'work.department_id', label: 'Department', type: 'select', options: departments, create: { type: 'departments', label: 'Department' } },
+          { name: 'work.job_position_id', label: 'Job Position', type: 'select', options: named(positions),
+            create: { type: 'job-positions', label: 'Job Position', parent: { label: 'Department', options: departments, value: dept } } },
+          { name: 'work.job_role_id', label: 'Job Role', type: 'select', options: named(roles),
+            create: { type: 'job-roles', label: 'Job Role', parent: { label: 'Job Position', options: named(lookups?.jobPositions), value: pos } } },
         ] },
         { title: 'Employment Details', fields: [
-          { name: 'work.work_type_id', label: 'Work Type', type: 'select', options: named(lookups?.workTypes) },
-          { name: 'work.employee_type_id', label: 'Employee Type', type: 'select', options: named(lookups?.employeeTypes) },
-          { name: 'work.shift_id', label: 'Shift', type: 'select', options: named(lookups?.shifts) },
-          { name: 'work.company_id', label: 'Company', type: 'select', options: named(lookups?.companies) },
+          { name: 'work.work_type_id', label: 'Work Type', type: 'select', options: named(lookups?.workTypes), create: { type: 'work-types', label: 'Work Type' } },
+          { name: 'work.employee_type_id', label: 'Employee Type', type: 'select', options: named(lookups?.employeeTypes), create: { type: 'employee-types', label: 'Employee Type' } },
+          { name: 'work.shift_id', label: 'Shift', type: 'select', options: named(lookups?.shifts), create: { type: 'shifts', label: 'Shift' } },
+          { name: 'work.company_id', label: 'Company', type: 'select', options: named(lookups?.companies), create: { type: 'companies', label: 'Company' } },
         ] },
         { title: 'Reporting & Location', fields: [
           { name: 'work.reporting_manager_id', label: 'Reporting Manager', type: 'select', options: named(managers) },
           { name: 'work.location', label: 'Work Location' },
-          { name: 'work.tag_ids', label: 'Tags', type: 'multiselect', options: named(lookups?.tags) },
+          { name: 'work.tag_ids', label: 'Tags', type: 'multiselect', options: named(lookups?.tags), create: { type: 'employee-tags', label: 'Tag' } },
         ] },
         { title: 'Contact & Compensation', fields: [
           { name: 'work.email', label: 'Email', type: 'email' },
@@ -155,10 +163,18 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
 
   const errorOf = (name: Path) => name.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as { message?: string } | undefined;
 
+  /** State is required only when the chosen country has a state list (zod cannot know that). */
+  const stateMissing = () => {
+    if (!personalStates.data?.length || getValues('personal.state')) return false;
+    setError('personal.state', { message: 'This field is required' });
+    return true;
+  };
+
   const goTo = async (target: number) => {
     if (target > step) {
       for (let i = step; i < target; i++) {
-        if (!(await trigger(STEP_FIELDS[i]))) { setStep(i); setFormError('Please correct the highlighted fields'); return; }
+        const valid = await trigger(STEP_FIELDS[i]);
+        if (!valid || (i === 0 && stateMissing())) { setStep(i); setFormError('Please correct the highlighted fields'); return; }
       }
     }
     setFormError('');
@@ -167,6 +183,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   };
 
   const submit = (andNew: boolean) => handleSubmit(async (values) => {
+    if (stateMissing()) { setStep(0); setFormError('Please correct the highlighted fields'); return; }
     setFormError('');
     try {
       await onSubmit(values, andNew, photo);
@@ -199,24 +216,17 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
               if (f.clears && v !== field.value) setValue(f.clears, '' as never, { shouldDirty: true });
               field.onChange(v);
             }}
-            options={f.options ?? []} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} emptyText={f.emptyText} />
+            options={f.options ?? []} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} emptyText={f.emptyText}
+            onCreate={f.create && ((q) => setCreating({ field: f.name, target: f.create!, name: q }))} createLabel={f.create && `Create New ${f.create.label}`} />
         )} />
       );
     } else if (f.type === 'multiselect') {
-      const value = (watch(f.name) as string[]) ?? [];
       control = (
-        <div id={id} className="flex min-h-9 flex-wrap gap-1.5 rounded-md border border-input bg-card p-1.5" role="group" aria-label={f.label}>
-          {f.options?.map((o) => {
-            const on = value.includes(o.value);
-            return (
-              <button key={o.value} type="button" aria-pressed={on}
-                onClick={() => setValue(f.name, (on ? value.filter((v) => v !== o.value) : [...value, o.value]) as never, { shouldDirty: true })}
-                className={cn('rounded-full border px-2.5 py-0.5 text-xs transition-colors', on ? 'border-primary bg-accent text-primary' : 'border-input text-text-soft hover:border-primary-line')}>
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
+        <Controller control={formControl} name={f.name} render={({ field }) => (
+          <MultiCombobox id={id} state={state} aria-label={f.label} value={(field.value as string[]) ?? []} onChange={field.onChange} onBlur={field.onBlur}
+            options={f.options ?? []} placeholder={`Select ${f.label.toLowerCase()}...`}
+            onCreate={f.create && ((q) => setCreating({ field: f.name, target: f.create!, name: q }))} createLabel={f.create && `Create New ${f.create.label}`} />
+        )} />
       );
     } else if (f.type === 'textarea') {
       control = <Textarea id={id} rows={2} state={state} placeholder={f.label} {...register(f.name)} />;
@@ -285,6 +295,17 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
           </div>
         </div>
       </form>
+      <CreateLookupDialog target={creating?.target ?? null} initialName={creating?.name} onClose={() => setCreating(null)}
+        onCreated={(newId, parentId) => {
+          if (!creating) return;
+          const opts = { shouldDirty: true, shouldValidate: true } as const;
+          if (creating.field === 'work.tag_ids') { setValue('work.tag_ids', [...getValues('work.tag_ids'), newId], opts); return; }
+          // A new position/role may belong to another department/position: follow it so the new value is visible.
+          if (creating.field === 'work.job_position_id' && parentId && parentId !== dept) { setValue('work.department_id', parentId, opts); setValue('work.job_role_id', '', opts); }
+          if (creating.field === 'work.job_role_id' && parentId && parentId !== pos) setValue('work.job_position_id', parentId, opts);
+          if (creating.field === 'work.department_id') { setValue('work.job_position_id', '', opts); setValue('work.job_role_id', '', opts); }
+          setValue(creating.field, newId as never, opts);
+        }} />
       <ConfirmDialog open={discardOpen} onOpenChange={setDiscardOpen} title="Discard changes?" confirmLabel="Discard"
         message="You have unsaved changes. If you leave this page they will be lost." onConfirm={() => { setDiscardOpen(false); onCancel(); }} />
     </div>

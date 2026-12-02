@@ -1,12 +1,12 @@
 import { forwardRef, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
 export interface ComboboxOption { value: string; label: string }
 
-const fieldVariants = cva(
+export const fieldVariants = cva(
   'h-[38px] w-full rounded-lg border bg-card px-2 pr-7 text-[13px] text-foreground outline-none transition-colors placeholder:text-muted-foreground',
   {
     variants: {
@@ -34,6 +34,9 @@ interface ComboboxProps extends VariantProps<typeof fieldVariants> {
   options: ComboboxOption[];
   placeholder?: string;
   emptyText?: string;
+  /** Adds a last "Create New …" option (Horilla); receives the typed search text to prefill the name. */
+  onCreate?: (query: string) => void;
+  createLabel?: string;
   'aria-label'?: string;
 }
 
@@ -42,7 +45,7 @@ interface ComboboxProps extends VariantProps<typeof fieldVariants> {
  * the list opens below, typing filters it. Keyboard: ↑ ↓ Enter Esc; Backspace on empty clears.
  */
 export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
-  { id, name, value, onChange, onBlur, disabled, clearable = true, className, options, placeholder = 'Select…', emptyText = 'No results found', look, state, ...aria },
+  { id, name, value, onChange, onBlur, disabled, clearable = true, className, options, placeholder = 'Select…', emptyText = 'No results found', onCreate, createLabel = 'Create New', look, state, ...aria },
   ref,
 ) {
   const listId = useId();
@@ -69,15 +72,17 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     setOpen(false);
     setQuery('');
   };
+  const count = filtered.length + (onCreate ? 1 : 0);
+  const create = () => { const q = query; setOpen(false); setQuery(''); onCreate?.(q); };
   const move = (delta: number) => {
-    const next = (active + delta + filtered.length) % Math.max(filtered.length, 1);
+    const next = (active + delta + count) % Math.max(count, 1);
     setActive(next);
     list.current?.children[next]?.scrollIntoView({ block: 'nearest' });
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openList(); else move(1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); if (open) move(-1); }
-    else if (e.key === 'Enter' && open) { e.preventDefault(); const o = filtered[active]; if (o) choose(o); }
+    else if (e.key === 'Enter' && open) { e.preventDefault(); const o = filtered[active]; if (o) choose(o); else if (onCreate && active === filtered.length) create(); }
     else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); setQuery(''); }
     else if (e.key === 'Backspace' && !query && value) onChange('');
   };
@@ -96,7 +101,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
-            aria-activedescendant={open && filtered[active] ? `${listId}-${active}` : undefined}
+            aria-activedescendant={open && active < count ? `${listId}-${active}` : undefined}
             aria-label={aria['aria-label']}
             autoComplete="off"
             className={cn(fieldVariants({ look, state }), selected && !open && 'placeholder:text-foreground', disabled && 'cursor-not-allowed opacity-60')}
@@ -142,6 +147,14 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
                 {o.label}
               </li>
             ))}
+            {onCreate && (
+              <li id={`${listId}-${filtered.length}`} role="option" aria-selected={false}
+                onMouseEnter={() => setActive(filtered.length)} onMouseDown={(e) => e.preventDefault()} onClick={create}
+                className={cn('sticky bottom-0 flex cursor-pointer items-center gap-1.5 border-t border-border px-2 py-1.5 text-[13px] font-medium text-primary',
+                  active === filtered.length ? 'bg-accent' : 'bg-popover')}>
+                <Plus className="size-3.5" />{createLabel}
+              </li>
+            )}
           </ul>
         </Popover.Content>
       </Popover.Portal>

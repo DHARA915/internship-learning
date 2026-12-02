@@ -26,6 +26,9 @@ export const employeeController = {
     res.setHeader('Content-Disposition', 'attachment; filename="employees.csv"');
     res.send(csv);
   },
+  async nextBadge(_req: Request, res: Response) {
+    res.json({ badge_id: await employeeService.nextBadgeId() });
+  },
   async get(req: Request, res: Response) {
     res.json(await employeeService.get(idParam(req)));
   },

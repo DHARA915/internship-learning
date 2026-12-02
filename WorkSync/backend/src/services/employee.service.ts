@@ -42,14 +42,28 @@ export const employeeService = {
     return found;
   },
 
+  nextBadgeId: () => employeeRepository.nextBadgeId(),
+
+  /** Creates an employee; an empty Badge ID gets the next EMP#### (retries once if two saves race). */
   async create(input: EmployeeInput) {
     await this.checkManager(null, input.work.reporting_manager_id);
-    const id = await employeeRepository.create(input);
-    return this.get(id);
+    const auto = !input.personal.badge_id;
+    for (let attempt = 0; ; attempt++) {
+      const personal = auto ? { ...input.personal, badge_id: await employeeRepository.nextBadgeId() } : input.personal;
+      try {
+        const id = await employeeRepository.create({ ...input, personal });
+        return this.get(id);
+      } catch (err) {
+        const e = err as { code?: string; constraint?: string };
+        if (auto && attempt === 0 && e.code === '23505' && e.constraint === 'employees_badge_id_unique') continue;
+        throw err;
+      }
+    }
   },
 
   async update(id: number, input: EmployeeInput) {
     if (!(await employeeRepository.exists(id))) throw AppError.notFound('Employee not found');
+    if (!input.personal.badge_id) throw AppError.unprocessable('Please correct the highlighted fields', { 'personal.badge_id': 'This field is required' });
     await this.checkManager(id, input.work.reporting_manager_id);
     await employeeRepository.update(id, input);
     return this.get(id);
