@@ -6,6 +6,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 import { ApiError } from '@/services/http/apiError';
 import { COUNTRIES } from '@/constants/countries';
+import { useStates } from '@/hooks/common/useStates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Combobox } from '@/components/ui/combobox';
@@ -16,7 +17,14 @@ import type { EmployeeLookups, PhotoChange } from '../types/employee.types';
 import { PhotoPicker } from './PhotoPicker';
 
 type Path = FieldPath<EmployeeFormValues>;
-interface Field { name: Path; label: string; type?: 'text' | 'email' | 'date' | 'number' | 'textarea' | 'select' | 'multiselect'; required?: boolean; options?: { value: string; label: string }[]; wide?: boolean; placeholder?: string }
+interface Field {
+  name: Path; label: string; type?: 'text' | 'email' | 'date' | 'number' | 'textarea' | 'select' | 'multiselect'; required?: boolean;
+  options?: { value: string; label: string }[]; wide?: boolean; placeholder?: string;
+  /** Field to clear when this one changes (Country → State). */
+  clears?: Path;
+  disabled?: boolean;
+  emptyText?: string;
+}
 interface SectionDef { title: string; fields: Field[] }
 
 const STEPS = ['Personal Information', 'Work Information', 'Bank Information'] as const;
@@ -51,6 +59,10 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const { register, control: formControl, handleSubmit, trigger, setError, watch, setValue, reset, formState: { errors, isDirty } } = form;
   useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
 
+  const personalCountry = watch('personal.country');
+  const bankCountry = watch('bank.country');
+  const personalStates = useStates(personalCountry || undefined);
+  const bankStates = useStates(bankCountry || undefined);
   const dept = watch('work.department_id');
   const pos = watch('work.job_position_id');
   const sections = useMemo<SectionDef[][]>(() => {
@@ -58,6 +70,17 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     const roles = (lookups?.jobRoles ?? []).filter((r) => !pos || String(r.job_position_id) === pos);
     const managers = (lookups?.managers ?? []).filter((x) => x.id !== employeeId);
     const countries = opt(COUNTRIES);
+    /** State options for a country; keeps a saved value that is not in the list (e.g. older free text). */
+    const stateField = (name: Path, country: string, list: string[] | undefined, loading: boolean): Field => {
+      const current = (watch(name) as string) || '';
+      const states = list ?? [];
+      return {
+        name, label: 'State', type: 'select', disabled: !country,
+        options: opt(current && !states.includes(current) ? [current, ...states] : states),
+        placeholder: !country ? 'Select country first' : loading ? 'Loading states...' : 'Select state...',
+        emptyText: 'No states for this country',
+      };
+    };
     return [
       [
         { title: 'Basic Identity', fields: [
@@ -70,8 +93,8 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
         ] },
         { title: 'Contact & Address', fields: [
           { name: 'personal.address', label: 'Address', type: 'textarea', wide: true },
-          { name: 'personal.country', label: 'Country', type: 'select', options: countries },
-          { name: 'personal.state', label: 'State' },
+          { name: 'personal.country', label: 'Country', type: 'select', options: countries, clears: 'personal.state' },
+          stateField('personal.state', personalCountry, personalStates.data, personalStates.isFetching),
           { name: 'personal.city', label: 'City' },
           { name: 'personal.zip', label: 'Zip' },
         ] },
@@ -122,13 +145,13 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
         ] },
         { title: 'Bank Address', fields: [
           { name: 'bank.address', label: 'Address', type: 'textarea', wide: true, required: true },
-          { name: 'bank.country', label: 'Country', type: 'select', options: countries },
-          { name: 'bank.state', label: 'State' },
+          { name: 'bank.country', label: 'Country', type: 'select', options: countries, clears: 'bank.state' },
+          stateField('bank.state', bankCountry, bankStates.data, bankStates.isFetching),
           { name: 'bank.city', label: 'City' },
         ] },
       ],
     ];
-  }, [lookups, dept, pos, employeeId]);
+  }, [lookups, dept, pos, employeeId, personalCountry, bankCountry, personalStates.data, personalStates.isFetching, bankStates.data, bankStates.isFetching, watch]);
 
   const errorOf = (name: Path) => name.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as { message?: string } | undefined;
 
@@ -170,9 +193,13 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     if (f.type === 'select') {
       control = (
         <Controller control={formControl} name={f.name} render={({ field }) => (
-          <Combobox ref={field.ref} id={id} name={field.name} look="form" state={state} aria-label={f.label}
-            value={(field.value as string) ?? ''} onChange={field.onChange} onBlur={field.onBlur}
-            options={f.options ?? []} placeholder={`Select ${f.label.toLowerCase()}...`} />
+          <Combobox ref={field.ref} id={id} name={field.name} look="form" state={state} aria-label={f.label} disabled={f.disabled}
+            value={(field.value as string) ?? ''} onBlur={field.onBlur}
+            onChange={(v) => {
+              if (f.clears && v !== field.value) setValue(f.clears, '' as never, { shouldDirty: true });
+              field.onChange(v);
+            }}
+            options={f.options ?? []} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} emptyText={f.emptyText} />
         )} />
       );
     } else if (f.type === 'multiselect') {

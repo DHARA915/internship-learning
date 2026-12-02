@@ -38,6 +38,7 @@
     "axios": "^1.21.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "country-region-data": "^4.1.0",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.86.0",
     "react": "^19.3.1",
