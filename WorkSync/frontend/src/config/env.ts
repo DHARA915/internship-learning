@@ -9,5 +9,4 @@ const read = (key: keyof ImportMetaEnv, fallback: string): string => {
 
 export const env = {
   VITE_API_BASE_URL: read('VITE_API_BASE_URL', '/api'),
-  VITE_APP_NAME: read('VITE_APP_NAME', 'WorkSync'),
 } as const;

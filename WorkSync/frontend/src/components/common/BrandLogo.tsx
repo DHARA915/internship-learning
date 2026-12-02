@@ -1,27 +1,36 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
+import { APP_NAME } from '@/constants/app';
 
-const logoVariants = cva('inline-block shrink-0', {
+const logoVariants = cva('block shrink-0', {
   variants: {
     size: {
       sm: 'h-7 w-9',
       md: 'h-10 w-[52px]',
-      lg: 'h-[62px] w-20', // auth screens (same footprint as the Horilla login mark)
+      lg: 'h-[62px] w-20', // auth screens: same footprint as the Horilla login mark
     },
   },
   defaultVariants: { size: 'md' },
 });
 
-/** WorkSync mark: brand-red circle with a bold "W" overlapping it (own brand, not Horilla's). */
+/** App mark: brand-red circle with the first letter of APP_NAME overlapping it. */
 export function BrandLogo({ size, className }: VariantProps<typeof logoVariants> & { className?: string }) {
+  const letter = APP_NAME.trim().charAt(0).toUpperCase();
   return (
-    <svg viewBox="0 0 80 62" className={cn(logoVariants({ size }), className)} role="img" aria-label="WorkSync">
+    <svg viewBox="0 0 80 62" className={cn(logoVariants({ size }), className)} role="img" aria-label={APP_NAME}>
       <circle cx="40" cy="34" r="27" fill="var(--color-primary)" />
-      <path
-        d="M10 10h13l7 27 9-27h9l9 27 7-27h13L65 58H53L44 31l-9 27H23z"
+      <text
+        x="40"
+        y="50"
+        textAnchor="middle"
+        fontFamily="Arial, Helvetica, sans-serif"
+        fontSize="54"
+        fontWeight="900"
         fill="currentColor"
         className="text-foreground"
-      />
+      >
+        {letter}
+      </text>
     </svg>
   );
 }

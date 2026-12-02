@@ -2,9 +2,10 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { db } from './config/database.js';
+import { APP_NAME } from './constants/app.js';
 
 const server = createApp().listen(env.PORT, () => {
-  logger.info(`WorkSync API listening on http://localhost:${env.PORT}`);
+  logger.info(`${APP_NAME} API listening on http://localhost:${env.PORT}`);
 });
 
 /** Graceful shutdown: stop accepting requests, then close the DB pool. */
