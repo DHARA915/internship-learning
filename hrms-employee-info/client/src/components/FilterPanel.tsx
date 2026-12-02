@@ -1,163 +1,251 @@
-import { useMemo, useState } from 'react';
-import { useApp } from '@/context';
-import { FILTER_FIELDS, NO_VALUE_OPS, OPERATOR_LABELS, type FilterFieldDef } from '@/lib/fields';
-import type { FilterCriterion, FilterValue } from '@/lib/types';
+import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
-import Icon from './Icon';
+import { useApp } from '@/context';
+import { FILTER_FIELDS, NO_VALUE_OPS, OPERATOR_LABELS } from '@/lib/fields';
+import { EMPTY_FILTERS, type FilterState } from '@/lib/employeeFilters';
+import type { FilterCriterion, FilterValue, Lookup } from '@/lib/types';
+import Icon, { type IconName } from './Icon';
 import { Button } from './ui/Button';
-import { Checkbox, FieldError, Input, Select } from './ui/Field';
+import { FieldError, FormRow, Input, Select } from './ui/Field';
 import { SearchBox } from './ui/SearchBox';
 
-interface Draft { op: string; value?: FilterValue }
-interface Option { value: string | number; label: string }
-
 interface Props {
-  applied: FilterCriterion[];
-  onApply: (f: FilterCriterion[]) => void;
+  value: FilterState;
+  nameOrId: string;
+  onApply: (f: FilterState, nameOrId: string) => void;
   onClose: () => void;
 }
 
-/** Left-side filter panel: tick a field, pick a condition, enter a value, Apply. */
-export default function FilterPanel({ applied, onApply, onClose }: Props) {
+/** Right-side "Filter Employees" drawer (Horilla style). */
+export default function FilterPanel({ value, nameOrId, onApply, onClose }: Props) {
   const { meta, lookups } = useApp();
-  const [search, setSearch] = useState('');
-  const [draft, setDraft] = useState<Record<string, Draft>>(
-    () => Object.fromEntries(applied.map((f) => [f.field, { op: f.op, value: f.value }])),
-  );
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState<FilterState>(value);
+  const [name, setName] = useState(nameOrId);
+  const [find, setFind] = useState('');
+  const [advErrors, setAdvErrors] = useState<Record<number, string>>({});
 
-  const fields = useMemo(
-    () => FILTER_FIELDS.filter((f) => f.label.toLowerCase().includes(search.toLowerCase())),
-    [search],
-  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
-  const ops = (f: FilterFieldDef) => meta.operators?.[f.type] ?? [];
-  const optionsFor = (f: FilterFieldDef): Option[] => (f.type === 'lookup' && f.source
-    ? lookups[f.source].map((o) => ({ value: o.id, label: o.name }))
-    : (meta.picklists?.[f.field] ?? []).map((o) => ({ value: o, label: o })));
-
-  const toggle = (f: FilterFieldDef) => {
-    setDraft((d) => {
-      const n = { ...d };
-      if (n[f.field]) delete n[f.field];
-      else n[f.field] = { op: ops(f)[0], value: f.type === 'lookup' || f.type === 'picklist' ? [] : '' };
-      return n;
-    });
-    setErrors(({ [f.field]: _, ...rest }) => rest);
-  };
-  const update = (field: string, patch: Partial<Draft>) => setDraft((d) => ({ ...d, [field]: { ...d[field], ...patch } }));
+  const set = <K extends keyof FilterState>(k: K, v: FilterState[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const show = (label: string) => !find || label.toLowerCase().includes(find.toLowerCase());
 
   const apply = () => {
-    const errs: Record<string, string> = {};
-    const out: FilterCriterion[] = [];
-    for (const f of FILTER_FIELDS) {
-      const c = draft[f.field];
-      if (!c) continue;
-      const noValue = NO_VALUE_OPS.includes(c.op);
-      if (!noValue) {
-        const v = c.value;
-        const empty = Array.isArray(v)
-          ? (c.op === 'between' ? !(v[0] && v[1]) : v.length === 0)
-          : !String(v ?? '').trim();
-        if (empty) { errs[f.field] = c.op === 'between' ? 'Enter both dates' : 'Enter a value'; continue; }
-      }
-      out.push({ field: f.field, op: c.op, value: noValue ? undefined : c.value });
-    }
-    setErrors(errs);
-    if (!Object.keys(errs).length) onApply(out);
+    const errs: Record<number, string> = {};
+    draft.advanced.forEach((c, i) => {
+      if (NO_VALUE_OPS.includes(c.op)) return;
+      const v = c.value;
+      const empty = Array.isArray(v) ? (c.op === 'between' ? !(v[0] && v[1]) : v.length === 0) : !String(v ?? '').trim();
+      if (empty) errs[i] = c.op === 'between' ? 'Enter both dates' : 'Enter a value';
+    });
+    setAdvErrors(errs);
+    if (!Object.keys(errs).length) onApply(draft, name.trim());
   };
 
-  return (
-    <aside aria-label="Filter"
-      className="flex max-h-[420px] w-full shrink-0 flex-col rounded-md border border-line bg-surface md:sticky md:top-4 md:max-h-[calc(100vh-140px)] md:w-[280px]">
-      <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-        <h4 className="text-md font-bold">Filter</h4>
-        <Button variant="ghost" size="iconSm" onClick={onClose} aria-label="Close filter"><Icon name="x" /></Button>
+  const select = (key: keyof FilterState, label: string, options: Lookup[] | string[], placeholder: string) => show(label) && (
+    <FormRow look="filter" label={label} htmlFor={`flt-${key}`}>
+      <Select look="filter" size="lg" id={`flt-${key}`} value={draft[key] as string} onChange={(e) => set(key, e.target.value as never)}>
+        <option value="">{placeholder}</option>
+        {options.map((o) => (typeof o === 'string'
+          ? <option key={o} value={o}>{o}</option>
+          : <option key={o.id} value={String(o.id)}>{o.name}</option>))}
+      </Select>
+    </FormRow>
+  );
+
+  const dateRange = (label: string, from: keyof FilterState, to: keyof FilterState) => show(label) && (
+    <div>
+      <span className="mb-1.5 block text-[10.5px] font-bold uppercase tracking-wide text-ink-label">{label}</span>
+      <div className="grid grid-cols-2 gap-3">
+        <Input look="filter" size="lg" type="date" aria-label={`${label} from`} value={draft[from] as string} onChange={(e) => set(from, e.target.value as never)} />
+        <Input look="filter" size="lg" type="date" aria-label={`${label} to`} value={draft[to] as string} onChange={(e) => set(to, e.target.value as never)} />
       </div>
-      <SearchBox size="sm" width="auto" className="mx-3.5 mb-1 mt-2.5 w-auto" placeholder="Search fields" value={search} onChange={setSearch} />
-      <div className="px-3.5 pb-1 pt-2 text-sm font-bold text-ink-muted">Filter by Fields</div>
-      <div className="flex-1 overflow-y-auto px-3.5 pb-2">
-        {fields.map((f) => {
-          const c = draft[f.field];
-          return (
-            <div key={f.field} className={cn('border-b border-line-soft py-0.5', c && 'pb-2')}>
-              <Checkbox label={f.label} checked={!!c} onChange={() => toggle(f)} />
-              {c && (
-                <div className="flex flex-col gap-1.5 pl-[22px]">
-                  <Select size="sm" value={c.op} aria-label={`${f.label} condition`} onChange={(e) => {
-                    const op = e.target.value;
-                    update(f.field, { op, value: op === 'between' ? ['', ''] : (f.type === 'date' ? '' : c.value) });
-                  }}>
-                    {ops(f).map((o) => <option key={o} value={o}>{OPERATOR_LABELS[o]}</option>)}
-                  </Select>
-                  {!NO_VALUE_OPS.includes(c.op) && (
-                    <FilterValueInput f={f} draft={c} options={optionsFor(f)} invalid={!!errors[f.field]}
-                      onChange={(value) => update(f.field, { value })} />
-                  )}
-                  <FieldError>{errors[f.field]}</FieldError>
-                </div>
-              )}
+    </div>
+  );
+
+  const pick = meta.picklists ?? {};
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60]">
+      <div className="absolute inset-0 animate-fade bg-backdrop/35" onClick={onClose} />
+      <aside aria-label="Filter Employees" role="dialog" aria-modal="true"
+        className="absolute inset-y-0 right-0 flex w-[420px] max-w-full animate-slide flex-col bg-surface text-ink shadow-drawer">
+        <div className="flex items-center justify-between px-5 py-4">
+          <h3 className="text-[16.8px] font-bold">Filter Employees</h3>
+          <button type="button" onClick={onClose} aria-label="Close filter"
+            className="grid h-7 w-7 place-items-center rounded-full bg-surface-find text-ink-label hover:text-ink">
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+        <div className="border-b border-line-card px-5 pb-4">
+          <SearchBox look="find" width="auto" icon={false} placeholder="Find a filter" value={find} onChange={setFind} />
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {show('Name or Employee ID') && (
+            <FormRow look="filter" label="Name or Employee ID" htmlFor="flt-name">
+              <Input look="filter" size="lg" id="flt-name" placeholder="e.g. Priya, EMP001" value={name} onChange={(e) => setName(e.target.value)} />
+            </FormRow>
+          )}
+
+          <Accordion icon="briefcase" title="Work Info" defaultOpen>
+            {show('Email') && (
+              <FormRow look="filter" label="Email" htmlFor="flt-email">
+                <Input look="filter" size="lg" id="flt-email" placeholder="Email" value={draft.email} onChange={(e) => set('email', e.target.value)} />
+              </FormRow>
+            )}
+            {select('department_id', 'Department', lookups.departments, 'Select department…')}
+            {select('designation_id', 'Designation', lookups.designations, 'Select designation…')}
+            {select('location_id', 'Location', lookups.locations, 'Select location…')}
+            {select('reporting_manager_id', 'Reporting Manager', lookups.employees, 'Search employee…')}
+            <div className="grid grid-cols-2 gap-3">
+              {select('role', 'Role', pick.role ?? [], '---------')}
+              {select('employment_type', 'Employment Type', pick.employment_type ?? [], '---------')}
             </div>
-          );
-        })}
-        {!fields.length && <div className="p-3 text-ink-muted">No fields found</div>}
-      </div>
-      <div className="flex gap-2 border-t border-line px-3.5 py-2.5">
-        <Button onClick={apply}>Apply</Button>
-        <Button variant="secondary" disabled={!Object.keys(draft).length && !applied.length}
-          onClick={() => { setDraft({}); setErrors({}); onApply([]); }}>
-          Clear
-        </Button>
-      </div>
-    </aside>
+            {select('source_of_hire', 'Source of Hire', pick.source_of_hire ?? [], '---------')}
+            {show('Active?') && (
+              <div>
+                <span className="mb-1.5 block text-[10.5px] font-bold uppercase tracking-wide text-ink-label">Active?</span>
+                <Segmented value={draft.status} onChange={(v) => set('status', v)}
+                  options={[{ value: 'any', label: 'Any' }, { value: 'active', label: 'Yes' }, { value: 'inactive', label: 'No' }]} />
+              </div>
+            )}
+            {dateRange('Date of Joining', 'joined_from', 'joined_to')}
+          </Accordion>
+
+          <Accordion icon="users" title="Personal Info">
+            <div className="grid grid-cols-2 gap-3">
+              {select('gender', 'Gender', pick.gender ?? [], '---------')}
+              {select('marital_status', 'Marital Status', pick.marital_status ?? [], '---------')}
+            </div>
+            {dateRange('Date of Birth', 'dob_from', 'dob_to')}
+          </Accordion>
+
+          <Accordion icon="sliders" title="Advanced" defaultOpen={draft.advanced.length > 0}>
+            {draft.advanced.map((c, i) => (
+              <AdvancedRow key={i} rule={c} error={advErrors[i]}
+                onChange={(r) => set('advanced', draft.advanced.map((x, j) => (j === i ? r : x)))}
+                onRemove={() => set('advanced', draft.advanced.filter((_, j) => j !== i))} />
+            ))}
+            <Button variant="link" className="text-xs font-medium" onClick={() => set('advanced', [...draft.advanced, { field: 'first_name', op: 'contains', value: '' }])}>
+              <Icon name="plus" size={13} /> Add filter
+            </Button>
+          </Accordion>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-line-card px-5 py-4">
+          <Button variant="linkDanger" className="text-[12.5px]" onClick={() => { setDraft(EMPTY_FILTERS); setName(''); onApply(EMPTY_FILTERS, ''); }}>
+            <Icon name="x" size={13} /> Clear all
+          </Button>
+          <Button className="h-[35px] rounded-lg px-4 text-[12.5px] font-semibold" onClick={apply}>
+            <Icon name="check" size={14} /> Apply
+          </Button>
+        </div>
+      </aside>
+    </div>,
+    document.body,
   );
 }
 
-interface ValueProps {
-  f: FilterFieldDef; draft: Draft; options: Option[]; invalid: boolean; onChange: (v: FilterValue) => void;
+function Accordion({ icon, title, children, defaultOpen = false }: { icon: IconName; title: string; children: ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="flex w-full items-center gap-2 py-1.5 text-[13px] font-bold text-ink">
+        <Icon name="chevronDown" size={12} className={cn('text-ink-label transition-transform', !open && '-rotate-90')} />
+        <Icon name={icon} size={15} />
+        {title}
+      </button>
+      {open && <div className="mt-2 space-y-3.5">{children}</div>}
+    </section>
+  );
 }
 
-function FilterValueInput({ f, draft, options, invalid, onChange }: ValueProps) {
-  const [q, setQ] = useState('');
-  const state = invalid ? 'invalid' : 'default';
+function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  return (
+    <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-line-filter" role="radiogroup">
+      {options.map((o, i) => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)}
+          className={cn('h-[34px] text-xs font-medium transition-colors', i > 0 && 'border-l border-line-filter',
+            value === o.value ? 'bg-primary/[0.08] text-primary' : 'text-ink-label hover:text-ink')}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
-  if (f.type === 'text') {
-    return <Input size="sm" state={state} placeholder="Enter value" value={String(draft.value ?? '')}
-      aria-label={`${f.label} value`} onChange={(e) => onChange(e.target.value)} />;
-  }
-  if (f.type === 'date') {
-    if (draft.op === 'between') {
-      const [a = '', b = ''] = (Array.isArray(draft.value) ? draft.value : []) as string[];
-      return (
-        <div className="flex flex-col gap-1">
-          <Input size="sm" state={state} type="date" value={a} aria-label="From" onChange={(e) => onChange([e.target.value, b])} />
-          <span className="text-sm text-ink-muted">and</span>
-          <Input size="sm" state={state} type="date" value={b} aria-label="To" onChange={(e) => onChange([a, e.target.value])} />
-        </div>
+function AdvancedRow({ rule, error, onChange, onRemove }: {
+  rule: FilterCriterion; error?: string; onChange: (r: FilterCriterion) => void; onRemove: () => void;
+}) {
+  const { meta, lookups } = useApp();
+  const def = FILTER_FIELDS.find((f) => f.field === rule.field) ?? FILTER_FIELDS[0];
+  const ops = meta.operators?.[def.type] ?? [];
+  const blankFor = (type: string, op: string): FilterValue => (op === 'between' ? ['', ''] : type === 'lookup' || type === 'picklist' ? [] : '');
+  const options = def.type === 'lookup' && def.source
+    ? lookups[def.source].map((o) => ({ value: String(o.id), label: o.name }))
+    : (meta.picklists?.[def.field] ?? []).map((o) => ({ value: o, label: o }));
+  const state = error ? 'invalid' : 'default';
+
+  let valueInput: ReactNode = null;
+  if (!NO_VALUE_OPS.includes(rule.op)) {
+    if (def.type === 'text') {
+      valueInput = <Input look="filter" size="lg" state={state} placeholder="Value" aria-label="Filter value"
+        value={String(rule.value ?? '')} onChange={(e) => onChange({ ...rule, value: e.target.value })} />;
+    } else if (def.type === 'date') {
+      if (rule.op === 'between') {
+        const [a = '', b = ''] = (Array.isArray(rule.value) ? rule.value : []) as string[];
+        valueInput = (
+          <div className="grid grid-cols-2 gap-2">
+            <Input look="filter" size="lg" state={state} type="date" aria-label="From" value={a} onChange={(e) => onChange({ ...rule, value: [e.target.value, b] })} />
+            <Input look="filter" size="lg" state={state} type="date" aria-label="To" value={b} onChange={(e) => onChange({ ...rule, value: [a, e.target.value] })} />
+          </div>
+        );
+      } else {
+        valueInput = <Input look="filter" size="lg" state={state} type="date" aria-label="Filter value"
+          value={String(rule.value ?? '')} onChange={(e) => onChange({ ...rule, value: e.target.value })} />;
+      }
+    } else {
+      const sel = (Array.isArray(rule.value) ? rule.value : []) as (string | number)[];
+      valueInput = (
+        <Select look="filter" size="lg" state={state} aria-label="Filter value" value={sel.length ? String(sel[0]) : ''}
+          onChange={(e) => {
+            const v = e.target.value;
+            onChange({ ...rule, value: v === '' ? [] : def.type === 'lookup' ? [Number(v)] : [v] } as FilterCriterion);
+          }}>
+          <option value="">Select…</option>
+          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
       );
     }
-    return <Input size="sm" state={state} type="date" value={String(draft.value ?? '')}
-      aria-label={`${f.label} value`} onChange={(e) => onChange(e.target.value)} />;
   }
 
-  const selected = (Array.isArray(draft.value) ? draft.value : []) as (string | number)[];
-  const shown = options.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()));
-  const toggle = (v: string | number) => {
-    const next = selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v];
-    onChange(next as FilterValue);
-  };
   return (
-    <div className={cn('rounded border px-2 py-1', invalid ? 'border-danger' : 'border-line')}>
-      {options.length > 6 && (
-        <input className="mb-1 h-[26px] w-full border-0 border-b border-line outline-none" placeholder="Search"
-          value={q} onChange={(e) => setQ(e.target.value)} />
-      )}
-      <div className="max-h-[150px] overflow-y-auto">
-        {shown.map((o) => (
-          <Checkbox key={o.value} label={o.label} checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
-        ))}
-        {!shown.length && <div className="text-ink-muted">No options</div>}
+    <div className="space-y-2 rounded-lg border border-line-filter p-3">
+      <div className="flex items-center gap-2">
+        <Select look="filter" size="lg" aria-label="Filter field" value={rule.field} onChange={(e) => {
+          const nd = FILTER_FIELDS.find((f) => f.field === e.target.value)!;
+          const op = meta.operators?.[nd.type]?.[0] ?? 'is';
+          onChange({ field: nd.field, op, value: blankFor(nd.type, op) });
+        }}>
+          {FILTER_FIELDS.map((f) => <option key={f.field} value={f.field}>{f.label}</option>)}
+        </Select>
+        <button type="button" onClick={onRemove} aria-label="Remove filter rule"
+          className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-lg text-ink-label hover:bg-danger-soft hover:text-danger">
+          <Icon name="trash" size={15} />
+        </button>
       </div>
+      <Select look="filter" size="lg" aria-label="Condition" value={rule.op}
+        onChange={(e) => onChange({ ...rule, op: e.target.value, value: blankFor(def.type, e.target.value) })}>
+        {ops.map((o) => <option key={o} value={o}>{OPERATOR_LABELS[o]}</option>)}
+      </Select>
+      {valueInput}
+      <FieldError>{error}</FieldError>
     </div>
   );
 }

@@ -15,8 +15,17 @@ interface AppContextValue {
 
 const AppCtx = createContext<AppContextValue | null>(null);
 
-const toastIcon = cva('grid h-[18px] w-[18px] place-items-center rounded-full text-[11px] font-bold', {
-  variants: { tone: { success: 'bg-success', error: 'bg-danger' } },
+/** Horilla-style alert toast: tinted background with a coloured left bar, top-right under the header. */
+const toastBox = cva('flex w-[420px] max-w-[calc(100vw-24px)] animate-toast items-center gap-3 border-l-4 px-4 py-3.5 text-base shadow-card', {
+  variants: {
+    tone: {
+      success: 'border-l-success-line bg-success-soft text-ink',
+      error: 'border-l-danger bg-danger-soft text-ink',
+    },
+  },
+});
+const toastIcon = cva('grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white', {
+  variants: { tone: { success: 'bg-success-line', error: 'bg-danger' } },
 });
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -56,9 +65,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={{ meta, lookups, refreshLookups, toast }}>
       {children}
-      <div className="fixed left-1/2 top-3.5 z-[100] flex -translate-x-1/2 flex-col items-center gap-2" role="status" aria-live="polite">
+      <div className="fixed right-0 top-[75px] z-[100] flex flex-col items-end gap-2" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className="flex max-w-[90vw] animate-pop items-center gap-2.5 rounded-md bg-toast px-4 py-2.5 text-white shadow-pop">
+          <div key={t.id} className={toastBox({ tone: t.tone })}>
             <span className={toastIcon({ tone: t.tone })}>{t.tone === 'error' ? '!' : '✓'}</span>
             {t.message}
           </div>

@@ -112,6 +112,20 @@ router.get('/', async (req: Request, res: Response) => {
   } catch (err) { handleError(res, err); }
 });
 
+// GET /api/employees/ids?view=&search=&filters=  -> every matching id ("Select (N)" selects across pages)
+router.get('/ids', async (req, res) => {
+  try {
+    const params: unknown[] = [];
+    const where = buildWhere(req.query as Q, params);
+    const { rows } = await query<{ id: number }>(`SELECT e.id FROM employees e
+      LEFT JOIN departments d ON d.id = e.department_id
+      LEFT JOIN designations g ON g.id = e.designation_id
+      LEFT JOIN locations l ON l.id = e.location_id
+      LEFT JOIN employees m ON m.id = e.reporting_manager_id ${where} ORDER BY e.id`, params);
+    res.json(rows.map((r) => r.id));
+  } catch (err) { handleError(res, err); }
+});
+
 // GET /api/employees/views
 router.get('/views', (_req, res) => {
   res.json(Object.entries(VIEWS).map(([id, v]) => ({ id, label: v.label })));

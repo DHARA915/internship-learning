@@ -44,29 +44,36 @@ add/edit form with tabular sections; a record view; and Department / Designation
 - Parent department for departments
 - Deleting a record that employees still use is blocked
 
-## UI: Tailwind tokens and component variants
+## UI: design, light/dark mode and component variants
 
-**Colours.** Every colour is a CSS variable in `client/src/index.css`. `client/tailwind.config.ts` maps
-those variables to Tailwind names such as `primary`, `danger`, `ink`, `line`, `surface` and `sidebar`.
-- To re-match a brand palette, change the RGB values in that one file.
-- To add a theme variant, redefine the variables under a selector. `[data-theme="teal"]` is included as an example.
+The UI follows the look of the open-source Horilla HR (v2.4) employee module: brand colour `#E54F38`,
+Inter font, white sidebar with pill nav items, round header icon chips, separated-cell data grid,
+card view, right-side filter drawer, 3-step create wizard and SweetAlert-style confirmations.
+It uses its own name and logo (PeopleHub); no Horilla code or assets are copied.
+
+**Light / dark mode.** The sun/moon chip in the header switches theme. The choice is saved per browser;
+until then the OS setting is followed. `index.html` applies it before first paint, so there is no flash.
+
+**Colours.** Every colour is a CSS variable in `client/src/index.css`: light values under `:root`,
+dark values under `.dark`. `client/tailwind.config.ts` maps them to names such as `primary`, `ink`,
+`surface`, `line` and `canvas`, so components need no `dark:` classes. Re-theming means editing that one file.
 
 **Components.** Each component in `client/src/components/ui/` exposes typed variants through `cva`:
 
 | Component | Variants |
 |---|---|
-| `Button` | `variant`: primary · secondary · danger · dangerOutline · outline · ghost · ghostDanger · link; `size`: sm · md · icon · iconSm · iconXs; `active` |
-| `Badge` / `StatusBadge` | `tone`: neutral · primary · success · warning · danger; `size`: sm · dot |
-| `Input` / `Select` / `Textarea` | `state`: default · invalid; `size`: sm · md |
-| `FormRow` | `layout`: horizontal · compact · stacked |
-| `Avatar` | `size`: xs · sm · md · lg |
-| `Card` | `padding`: none · md · section |
+| `Button` | `variant`: primary · outline · outlinePrimary · secondary · danger · icon · iconDanger · chip · ghost · link · linkDanger; `size`: sm · md · lg · toggle · row · chip · iconSm; `active` |
+| `Badge` / `StatusBadge` / `Dot` | `tone`: neutral · primary · success · warning · danger (Dot: online · offline · success · danger); `size` |
+| `Input` / `Select` / `Textarea` | `look`: form · filter; `state`: default · invalid; `size`: sm · md · lg |
+| `FormRow` | `layout`: stacked · horizontal; `look`: form · filter |
+| `Avatar` | `size`: xs · sm · md · lg · xl; `status`: online · offline |
+| `Card` | `look`: list · panel · plain |
 | `Modal` / `ConfirmDialog` | `size`: sm · md · lg; `tone`: danger · primary |
-| `Alert` | `tone`: danger · warning · info |
-| `Table` / `Th` / `Td` / `Tr` | `variant`: grid · tabular; `Th` also has `sortable`, `Tr` has `interactive` and `selected` |
-| `Tab` | `active`; `size`: md · lg |
-| `SearchBox` | `size`: sm · md; `width`: auto · md |
-| `Dropdown` | `align`: left · right |
+| `Alert` | `tone`: danger · success · info |
+| `Table` / `Th` / `Td` / `Tr` | `variant`: grid · tabular; `pin`: left · left2 · right (sticky columns); `sortable`; `interactive`; `selected` |
+| `Tab` | `active` |
+| `SearchBox` | `look`: page · find · plain; `width`: auto · md |
+| `Dropdown` / `MenuItem` | `align`: left · right; `tone`: default · danger; `selected` |
 
 ## Database
 

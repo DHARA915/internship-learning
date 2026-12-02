@@ -3,9 +3,17 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 import Icon from '../Icon';
 
-/** Data-grid table (list views) or bordered tabular-section table. */
-const tableVariants = cva('w-full border-separate border-spacing-0', {
-  variants: { variant: { grid: '', tabular: 'min-w-[640px] border-collapse' } },
+/**
+ * Horilla-style data grid: separated cells (2px spacing), each cell a bordered box.
+ * `tabular` is the plain bordered table used inside forms.
+ */
+const tableVariants = cva('w-full', {
+  variants: {
+    variant: {
+      grid: 'border-separate border-spacing-[2px]',
+      tabular: 'min-w-[640px] border-collapse',
+    },
+  },
   defaultVariants: { variant: 'grid' },
 });
 export const Table = ({ className, variant, wrapperClassName, ...p }:
@@ -15,34 +23,35 @@ export const Table = ({ className, variant, wrapperClassName, ...p }:
   </div>
 );
 
-const thVariants = cva('select-none whitespace-nowrap bg-surface-muted text-left font-normal text-ink-soft', {
+const thVariants = cva('select-none whitespace-nowrap text-left font-medium text-ink', {
   variants: {
     variant: {
-      // Lavender header row with vertical column dividers
-      grid: 'sticky top-0 z-[1] h-11 border-b border-r border-line px-3 text-base last:border-r-0',
-      tabular: 'border border-line p-2 text-sm',
+      grid: 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line bg-surface-cell px-1.5 text-base',
+      tabular: 'border border-line-card bg-surface-head p-2 text-xs',
     },
-    sortable: { true: 'cursor-pointer hover:text-ink' },
+    sortable: { true: 'cursor-pointer' },
+    /** pinned column: left (checkbox / Employee) or right (Actions) */
+    pin: { none: '', left: 'left-0 z-[3]', left2: 'left-[36px] z-[3]', right: 'right-0 z-[3]' },
   },
-  defaultVariants: { variant: 'grid' },
+  compoundVariants: [{ variant: 'grid', pin: ['left', 'left2', 'right'], className: 'sticky' }],
+  defaultVariants: { variant: 'grid', pin: 'none' },
 });
-export const Th = ({ className, variant, sortable, ...p }: ThHTMLAttributes<HTMLTableCellElement> & VariantProps<typeof thVariants>) => (
-  <th className={cn(thVariants({ variant, sortable }), className)} {...p} />
+export const Th = ({ className, variant, sortable, pin, ...p }: ThHTMLAttributes<HTMLTableCellElement> & VariantProps<typeof thVariants>) => (
+  <th className={cn(thVariants({ variant, sortable, pin }), className)} {...p} />
 );
 
-/** Header label with the ⇅ sort indicator pinned to the right edge. */
+/** Header label with Horilla's ⇅ sort glyph (brand colour) before the text. */
 export const SortLabel = ({ label, dir }: { label: ReactNode; dir?: 'asc' | 'desc' | null }) => (
-  <span className="flex items-center justify-between gap-3">
+  <span className="flex items-center gap-1.5 py-1.5">
+    <Icon name={dir === 'asc' ? 'arrowUp' : dir === 'desc' ? 'arrowDown' : 'sortUpDown'} size={15} className="text-primary" />
     <span>{label}</span>
-    <Icon name={dir === 'asc' ? 'arrowUp' : dir === 'desc' ? 'arrowDown' : 'sort'} size={15}
-      className={dir ? 'text-primary' : 'text-ink-faint'} />
   </span>
 );
 
 const trVariants = cva('group', {
   variants: {
-    interactive: { true: 'cursor-pointer hover:bg-surface-hover', false: '' },
-    selected: { true: 'bg-surface-selected hover:bg-surface-selected', false: 'bg-surface' },
+    interactive: { true: 'cursor-pointer', false: '' },
+    selected: { true: '[&>td]:bg-primary-soft', false: '' },
   },
   defaultVariants: { interactive: false, selected: false },
 });
@@ -53,18 +62,19 @@ export const Tr = ({ className, interactive, selected, ...p }: HTMLAttributes<HT
 const tdVariants = cva('', {
   variants: {
     variant: {
-      // Tall white rows with light horizontal + vertical rules
-      grid: 'h-[60px] whitespace-nowrap border-b border-r border-line-soft px-3 text-base text-ink last:border-r-0',
-      tabular: 'border border-line px-2 py-1.5 align-top',
+      grid: 'h-10 max-w-[260px] truncate rounded-sm border border-line bg-surface-cell px-1.5 text-base text-ink-soft ' +
+        'group-hover:border-primary-line',
+      tabular: 'border border-line-card px-2 py-1.5 align-top',
     },
+    pin: { none: '', left: 'sticky left-0 z-[1]', left2: 'sticky left-[36px] z-[1]', right: 'sticky right-0 z-[1]' },
   },
-  defaultVariants: { variant: 'grid' },
+  defaultVariants: { variant: 'grid', pin: 'none' },
 });
-export const Td = ({ className, variant, ...p }: TdHTMLAttributes<HTMLTableCellElement> & VariantProps<typeof tdVariants>) => (
-  <td className={cn(tdVariants({ variant }), className)} {...p} />
+export const Td = ({ className, variant, pin, ...p }: TdHTMLAttributes<HTMLTableCellElement> & VariantProps<typeof tdVariants>) => (
+  <td className={cn(tdVariants({ variant, pin }), className)} {...p} />
 );
 
-/** Edit/Delete icons that appear when the row is hovered or focused. */
+/** Row of square action buttons (always visible, as in Horilla). */
 export const RowActions = ({ children }: { children: ReactNode }) => (
-  <div className="invisible flex justify-center gap-0.5 group-hover:visible group-focus-within:visible max-sm:visible">{children}</div>
+  <div className="flex items-center justify-center gap-1">{children}</div>
 );

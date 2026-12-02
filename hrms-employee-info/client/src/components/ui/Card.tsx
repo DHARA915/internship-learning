@@ -2,23 +2,24 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
-const cardVariants = cva('rounded-md border border-line bg-surface', {
+const cardVariants = cva('bg-surface shadow-card', {
   variants: {
-    padding: { none: '', md: 'p-5', section: 'px-5 pb-4' },
+    /** list = table/card container (rounded-md, p-2); panel = form & header cards (rounded-2xl) */
+    look: { list: 'rounded-md p-2', panel: 'rounded-2xl px-6 py-5', plain: 'rounded-md' },
   },
-  defaultVariants: { padding: 'none' },
+  defaultVariants: { look: 'plain' },
 });
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement>, VariantProps<typeof cardVariants> {}
 
-export const Card = ({ className, padding, ...p }: CardProps) => (
-  <div className={cn(cardVariants({ padding }), className)} {...p} />
+export const Card = ({ className, look, ...p }: CardProps) => (
+  <div className={cn(cardVariants({ look }), className)} {...p} />
 );
 
-/** Titled form/view section ("Basic Information", "Work Information", …). */
-export const Section = ({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) => (
-  <Card padding="section" className={cn('mb-3.5', className)}>
-    <h3 className="mb-4 border-b border-line py-3.5 text-md font-bold">{title}</h3>
-    {children}
-  </Card>
+/** Bordered form section with a grey title bar ("Basic Identity", "Contact & Address", …). */
+export const Section = ({ title, children, className, id }: { title: ReactNode; children: ReactNode; className?: string; id?: string }) => (
+  <section id={id} className={cn('mb-5 rounded-md border border-line-card', className)}>
+    <h3 className="rounded-t-md bg-surface-head p-3 text-base font-semibold text-ink-body">{title}</h3>
+    <div className="p-3">{children}</div>
+  </section>
 );
