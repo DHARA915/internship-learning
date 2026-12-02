@@ -1,10 +1,11 @@
 import type { Request, Response } from 'express';
-import { env } from '../../config/env.js';
-import { HTTP_STATUS } from '../../constants/http.js';
-import { authService } from './auth.service.js';
-import { sessionCookieOptions } from './auth.cookie.js';
-import type { LoginInput } from './auth.validator.js';
+import { env } from '../config/env.js';
+import { HTTP_STATUS } from '../constants/http.js';
+import { authService } from '../services/auth.service.js';
+import { sessionCookieOptions } from '../utils/cookie.js';
+import type { LoginInput } from '../validators/auth.validator.js';
 
+/** HTTP layer: reads the request, calls the service, shapes the response. No business logic here. */
 export const authController = {
   async login(req: Request, res: Response) {
     const user = await authService.login(req.body as LoginInput);

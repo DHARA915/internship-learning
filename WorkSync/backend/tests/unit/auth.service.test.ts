@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { authRepository } from '../../src/modules/auth/auth.repository.js';
-import { authService } from '../../src/modules/auth/auth.service.js';
+import { userRepository } from '../../src/repositories/user.repository.js';
+import { authService } from '../../src/services/auth.service.js';
 import { adminUser } from '../fixtures/users.js';
 
-vi.mock('../../src/modules/auth/auth.repository.js', () => ({
-  authRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
+vi.mock('../../src/repositories/user.repository.js', () => ({
+  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
 }));
-const repo = vi.mocked(authRepository);
+const repo = vi.mocked(userRepository);
 
 describe('authService.login', () => {
   beforeEach(() => {

@@ -1,8 +1,8 @@
-import { db } from '../../config/database.js';
-import type { UserRecord } from './auth.types.js';
+import { db } from '../config/database.js';
+import type { UserRecord } from '../types/user.types.js';
 
-/** Data access for login accounts. */
-export const authRepository = {
+/** Data access for the `users` table. Only repositories talk to the database. */
+export const userRepository = {
   findByUsername(username: string): Promise<UserRecord | undefined> {
     return db<UserRecord>('users').whereRaw('lower(username) = lower(?)', [username]).first();
   },

@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { authRouter } from './auth/auth.routes.js';
+import { authRouter } from './auth.routes.js';
 
 /**
- * API router. Public routes first; protected module routers go under `authenticate`, e.g.
+ * API router (mounted at /api). Public routes first; protected routers go behind `authenticate`, e.g.
  *   apiRouter.use('/employees', authenticate, employeeRouter);
  */
 export const apiRouter = Router();

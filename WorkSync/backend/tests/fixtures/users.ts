@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import type { UserRecord } from '../../src/modules/auth/auth.types.js';
+import type { UserRecord } from '../../src/types/user.types.js';
 
 /** Admin user whose password is "admin" (low bcrypt cost to keep tests fast). */
 export const adminUser = (overrides: Partial<UserRecord> = {}): UserRecord => ({

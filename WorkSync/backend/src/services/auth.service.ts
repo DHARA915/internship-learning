@@ -1,10 +1,11 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { env } from '../../config/env.js';
-import { AppError } from '../../utils/AppError.js';
-import { authRepository } from './auth.repository.js';
-import type { AuthUser, TokenPayload, UserRecord } from './auth.types.js';
-import type { LoginInput } from './auth.validator.js';
+import { env } from '../config/env.js';
+import { AppError } from '../utils/AppError.js';
+import { userRepository } from '../repositories/user.repository.js';
+import type { AuthUser, TokenPayload } from '../types/auth.types.js';
+import type { UserRecord } from '../types/user.types.js';
+import type { LoginInput } from '../validators/auth.validator.js';
 
 // Compared against when the username doesn't exist, so response time doesn't reveal valid usernames.
 const DUMMY_HASH = '$2b$12$WyYXlACVMiS3RJid2siQGO2bG0U9.f8KXmZEk.XPIDoPIEN/yKtKS';
@@ -21,11 +22,11 @@ export const toAuthUser = (u: UserRecord): AuthUser => ({
 export const authService = {
   /** Checks credentials; returns the user or throws 401 with a generic message. */
   async login({ username, password }: LoginInput): Promise<AuthUser> {
-    const user = await authRepository.findByUsername(username);
+    const user = await userRepository.findByUsername(username);
     const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
     if (!user || !ok) throw AppError.unauthorized(INVALID);
     if (!user.is_active) throw AppError.unauthorized('This account is disabled');
-    await authRepository.touchLastLogin(user.id);
+    await userRepository.touchLastLogin(user.id);
     return toAuthUser(user);
   },
 
@@ -38,7 +39,7 @@ export const authService = {
   async userFromToken(token: string): Promise<AuthUser | null> {
     try {
       const { sub } = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
-      const user = await authRepository.findById(Number(sub));
+      const user = await userRepository.findById(Number(sub));
       return user?.is_active ? toAuthUser(user) : null;
     } catch {
       return null;

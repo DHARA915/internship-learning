@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
-import { authService } from '../modules/auth/auth.service.js';
+import { authService } from '../services/auth.service.js';
 
 /** Requires a valid session cookie; sets req.user. Use on every protected router. */
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {

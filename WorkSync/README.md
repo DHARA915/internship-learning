@@ -44,16 +44,19 @@ WorkSync/
 │   │   ├── constants/  config/  types/  styles/  assets/
 │   └── tests/                # setup/, unit/
 │
-├── backend/
+├── backend/                # layered architecture: route → controller → service → repository
 │   ├── src/
 │   │   ├── config/           # env (zod-validated), logger, database (knex)
-│   │   ├── modules/          # feature modules → submodules (routes/controller/service/repository/validator)
-│   │   │   └── employee/  employees/  departments/  designations/  locations/
-│   │   ├── middlewares/      # errorHandler, notFound (auth, validate … later)
+│   │   ├── routes/           # URL → middleware → controller wiring (index.ts mounts all at /api)
+│   │   ├── controllers/      # HTTP layer: read request, call service, send response
+│   │   ├── services/         # business logic (no req/res, no SQL)
+│   │   ├── repositories/     # database access (only layer that queries the DB)
+│   │   ├── validators/       # zod request schemas
+│   │   ├── middlewares/      # authenticate, validate, rateLimiter, errorHandler, notFound
 │   │   ├── database/         # migrations/, seeders/
-│   │   ├── services/         # cross-module services (mail, storage … later)
-│   │   ├── utils/            # AppError …
-│   │   ├── constants/  types/  docs/
+│   │   ├── types/            # shared TS types (user, auth, express augmentation)
+│   │   ├── utils/            # AppError, cookie options …
+│   │   ├── constants/  docs/
 │   │   ├── app.ts            # builds the Express app (used by tests)
 │   │   └── server.ts         # starts the server + graceful shutdown
 │   ├── tests/                # unit/, integration/, fixtures/, helpers/
