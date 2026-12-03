@@ -1,5 +1,5 @@
 import { Link, useMatches, useNavigate } from 'react-router';
-import { Bell, ChevronDown, ChevronRight, CircleHelp, Menu, Moon, Settings, Sun, LogOut } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, CircleHelp, KeyRound, Menu, Moon, Settings, ShieldCheck, Sun, LogOut, Users } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { APP_NAME } from '@/constants/app';
 import { useTheme } from '@/hooks/common/useTheme';
@@ -10,6 +10,7 @@ import { toggleSidebar } from '@/store/slices/ui.slice';
 import { paths } from '@/routes/paths';
 import { Avatar } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 
 const chip = 'grid size-12 place-items-center rounded-full bg-accent text-accent-foreground transition-colors hover:bg-primary hover:text-white';
 
@@ -38,7 +39,11 @@ function Breadcrumbs() {
 
 export function Header() {
   const { theme, toggle } = useTheme();
-  const { data: user } = useCurrentUser();
+  const { data: session } = useCurrentUser();
+  const user = session?.user;
+  const { can, roles } = usePermission();
+  const settingsTo = can(P.account.view) ? paths.settings.users() : can(P.role.view) ? paths.settings.roles() : null;
+  const roleLabel = roles.filter((r) => r.key !== 'employee').map((r) => r.name).at(-1) ?? 'Employee';
   const logout = useLogout();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -53,7 +58,9 @@ export function Header() {
         <button type="button" className={chip} onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" fill="currentColor" />}
         </button>
-        <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Settings"><Settings className="size-4" /></button>
+        {settingsTo && (
+          <Link to={settingsTo} className={cn(chip, 'hidden sm:grid')} aria-label="Settings" title="Users & Access"><Settings className="size-4" /></Link>
+        )}
         <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Help"><CircleHelp className="size-4" /></button>
         <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Notifications"><Bell className="size-4" fill="currentColor" /></button>
         <DropdownMenu>
@@ -61,11 +68,20 @@ export function Header() {
             <Avatar size="md" status="online" alt={user?.fullName} />
             <span className="hidden leading-tight md:block">
               <span className="block text-base font-semibold">{user?.fullName}</span>
-              <span className="block text-xs text-text-soft">Online</span>
+              <span className="block text-xs text-text-soft">{roleLabel}</span>
             </span>
             <ChevronDown className="hidden size-4 md:block" />
           </DropdownMenuTrigger>
           <DropdownMenuContent>
+            <DropdownMenuItem onSelect={() => navigate(paths.changePassword())}>
+              <KeyRound className="size-4" /> Change password
+            </DropdownMenuItem>
+            {can(P.account.view) && (
+              <DropdownMenuItem onSelect={() => navigate(paths.settings.users())}><Users className="size-4" /> Users & logins</DropdownMenuItem>
+            )}
+            {can(P.role.view) && (
+              <DropdownMenuItem onSelect={() => navigate(paths.settings.roles())}><ShieldCheck className="size-4" /> Roles & permissions</DropdownMenuItem>
+            )}
             <DropdownMenuItem tone="danger" disabled={logout.isPending}
               onSelect={() => logout.mutate(undefined, { onSettled: () => navigate(paths.login(), { replace: true }) })}>
               <LogOut className="size-4" /> Sign out

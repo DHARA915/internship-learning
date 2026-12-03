@@ -17,3 +17,12 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Please try again in a few minutes.' },
 });
+
+/** Password changes and admin resets: 20 per 15 minutes per IP. */
+export const sensitiveLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many attempts. Please try again in a few minutes.' },
+});

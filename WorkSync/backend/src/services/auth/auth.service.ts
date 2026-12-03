@@ -1,13 +1,18 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
+import { BCRYPT_COST, LOCKOUT_MINUTES, MAX_FAILED_LOGINS } from '../../constants/auth.js';
 import { AppError } from '../../utils/AppError.js';
+import { passwordProblem } from '../../utils/password.js';
 import { userRepository } from '../../repositories/auth/auth.user.repository.js';
-import type { AuthUser, TokenPayload } from '../../types/auth/auth.types.js';
+import { accessService } from '../access/access.service.js';
+import { auditService } from '../audit/audit.log.service.js';
+import type { AuthAccess, AuthUser, TokenPayload } from '../../types/auth/auth.types.js';
 import type { UserRecord } from '../../types/auth/auth.user.types.js';
-import type { LoginInput } from '../../validators/auth/auth.validator.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { ChangePasswordInput, LoginInput } from '../../validators/auth/auth.validator.js';
 
-// Compared against when the username doesn't exist, so response time doesn't reveal valid usernames.
+// Compared against when the user doesn't exist, so response time doesn't reveal valid usernames.
 const DUMMY_HASH = '$2b$12$WyYXlACVMiS3RJid2siQGO2bG0U9.f8KXmZEk.XPIDoPIEN/yKtKS';
 const INVALID = 'Invalid username or password';
 
@@ -16,33 +21,87 @@ export const toAuthUser = (u: UserRecord): AuthUser => ({
   username: u.username,
   email: u.email,
   fullName: u.full_name,
-  role: u.role,
+  employeeId: u.employee_id,
+  mustChangePassword: u.must_change_password,
 });
 
+export const toAuthAccess = (a: ResolvedAccess): AuthAccess => ({
+  roles: a.roles.map((r) => ({ key: r.key, name: r.name })),
+  all: a.all,
+  permissions: a.grants,
+  fields: a.fields,
+});
+
+export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_COST);
+
+type Meta = { ip?: string | null };
+
 export const authService = {
-  /** Checks credentials; returns the user or throws 401 with a generic message. */
-  async login({ username, password }: LoginInput): Promise<AuthUser> {
-    const user = await userRepository.findByUsername(username);
+  /** Checks credentials with lockout; returns the user and a token for a fresh session. Errors stay generic. */
+  async login({ username, password }: LoginInput, meta: Meta = {}): Promise<{ user: AuthUser; token: string }> {
+    const user = await userRepository.findByLogin(username);
+    if (user?.locked_until && new Date(user.locked_until) > new Date()) {
+      throw AppError.unauthorized('Too many failed attempts. Try again in a few minutes or ask HR to unlock your account.');
+    }
     const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
-    if (!user || !ok) throw AppError.unauthorized(INVALID);
-    if (!user.is_active) throw AppError.unauthorized('This account is disabled');
-    await userRepository.touchLastLogin(user.id);
-    return toAuthUser(user);
+    if (!user || !ok) {
+      if (user) {
+        const locked = await userRepository.recordFailedLogin(user.id, MAX_FAILED_LOGINS, LOCKOUT_MINUTES);
+        await auditService.record({ actorId: null, action: locked ? 'auth.locked' : 'auth.login_failed', targetType: 'user', targetId: user.id, ip: meta.ip });
+      }
+      throw AppError.unauthorized(INVALID);
+    }
+    if (!user.is_active) throw AppError.unauthorized('This account is disabled. Please contact HR.');
+    if (user.must_change_password && user.temp_password_expires_at && new Date(user.temp_password_expires_at) < new Date()) {
+      throw AppError.unauthorized('Your temporary password has expired. Ask HR for a new one.');
+    }
+    await userRepository.recordLogin(user.id);
+    await auditService.record({ actorId: user.id, action: 'auth.login', targetType: 'user', targetId: user.id, ip: meta.ip });
+    return { user: toAuthUser(user), token: this.signToken(user.id, user.session_version) };
   },
 
-  signToken(userId: number): string {
-    const payload: TokenPayload = { sub: String(userId) };
-    return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.SESSION_TTL_HOURS * 3600 });
+  signToken(userId: number, sessionVersion: number): string {
+    const payload: TokenPayload = { sub: String(userId), sv: sessionVersion };
+    return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.SESSION_TTL_HOURS * 3600, algorithm: 'HS256' });
   },
 
-  /** Returns the active user for a token, or null if the token is invalid/expired. */
+  /** The active user for a token, or null if it is invalid, expired or revoked (session version changed). */
   async userFromToken(token: string): Promise<AuthUser | null> {
     try {
-      const { sub } = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
+      const { sub, sv } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
       const user = await userRepository.findById(Number(sub));
-      return user?.is_active ? toAuthUser(user) : null;
+      if (!user?.is_active || user.session_version !== sv) return null;
+      return toAuthUser(user);
     } catch {
       return null;
     }
+  },
+
+  async access(user: AuthUser): Promise<AuthAccess> {
+    return toAuthAccess(await accessService.resolve(user));
+  },
+
+  /** Self-service change: needs the current password; other sessions end; returns a token for this one. */
+  async changePassword(userId: number, input: ChangePasswordInput, meta: Meta = {}): Promise<string> {
+    const user = await userRepository.findById(userId);
+    if (!user) throw AppError.unauthorized();
+    if (!(await bcrypt.compare(input.current_password, user.password_hash))) {
+      throw AppError.unprocessable('Please correct the highlighted fields', { current_password: 'Current password is incorrect' });
+    }
+    if (input.new_password === input.current_password) {
+      throw AppError.unprocessable('Please correct the highlighted fields', { new_password: 'Choose a password different from the current one' });
+    }
+    const problem = passwordProblem(input.new_password, [user.username, user.full_name, user.email]);
+    if (problem) throw AppError.unprocessable('Please correct the highlighted fields', { new_password: problem });
+    const sv = await userRepository.setPassword(user.id, await hashPassword(input.new_password), { mustChange: false, tempExpiresAt: null });
+    await auditService.record({ actorId: user.id, action: 'auth.password_changed', targetType: 'user', targetId: user.id, ip: meta.ip });
+    return this.signToken(user.id, sv);
+  },
+
+  /** "Sign out everywhere": every session ends; returns a token so this device stays signed in. */
+  async revokeOtherSessions(userId: number, meta: Meta = {}): Promise<string> {
+    const sv = await userRepository.bumpSessionVersion(userId);
+    await auditService.record({ actorId: userId, action: 'auth.sessions_revoked', targetType: 'user', targetId: userId, ip: meta.ip });
+    return this.signToken(userId, sv);
   },
 };

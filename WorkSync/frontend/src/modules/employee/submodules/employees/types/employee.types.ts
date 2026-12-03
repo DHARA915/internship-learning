@@ -88,13 +88,17 @@ export interface EmployeeDetail {
   }> | null;
   tag_ids: number[];
   summary: EmployeeListItem;
+  /** What the viewer may do with each field group on this record; hidden groups come back empty. */
+  field_access: Record<'personal' | 'sensitive', 'hidden' | 'view' | 'edit'>;
+  restricted: ('personal' | 'sensitive')[];
 }
 
 /** Row actions shared by the table and card views. */
+/** Row actions; an action the user isn't allowed to do is left undefined (and hidden). */
 export interface EmployeeRowHandlers {
   onOpen: (e: EmployeeListItem) => void;
-  onEdit: (e: EmployeeListItem) => void;
-  onExport: (e: EmployeeListItem) => void;
-  onToggleActive: (e: EmployeeListItem) => void;
-  onDelete: (e: EmployeeListItem) => void;
+  onEdit?: (e: EmployeeListItem) => void;
+  onExport?: (e: EmployeeListItem) => void;
+  onToggleActive?: (e: EmployeeListItem) => void;
+  onDelete?: (e: EmployeeListItem) => void;
 }

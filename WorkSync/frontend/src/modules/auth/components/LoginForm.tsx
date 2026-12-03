@@ -8,9 +8,13 @@ import { useLogin } from '@/hooks/queries/auth/useLogin';
 import { loginSchema, type LoginFormValues } from '../schemas/login.schema';
 import { DEMO_CREDENTIALS, isDemoMode } from '../constants/demo';
 
-interface LoginFormProps { onSuccess: () => void }
+interface LoginFormProps {
+  onSuccess: () => void;
+  /** Demo mode: values to pre-fill (a chosen demo role). */
+  initial?: LoginFormValues;
+}
 
-export function LoginForm({ onSuccess }: LoginFormProps) {
+export function LoginForm({ onSuccess, initial }: LoginFormProps) {
   const login = useLogin();
   const {
     control,
@@ -20,7 +24,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     // Demo mode (development): pre-filled like the Horilla demo login.
-    defaultValues: isDemoMode ? DEMO_CREDENTIALS : { username: '', password: '' },
+    defaultValues: isDemoMode ? (initial ?? DEMO_CREDENTIALS) : { username: '', password: '' },
   });
   const tone = isDemoMode ? 'demo' : 'default';
 

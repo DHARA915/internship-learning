@@ -23,6 +23,8 @@ export interface ListParams {
 export interface ApiErrorBody {
   message: string;
   errors?: Record<string, string>;
+  /** Machine-readable reason, e.g. PASSWORD_CHANGE_REQUIRED. */
+  code?: string;
 }
 
 export interface DeleteResult { deleted: number }

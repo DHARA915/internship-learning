@@ -1,16 +1,22 @@
 import { Router } from 'express';
 import { authenticate } from '../middlewares/authenticate.js';
+import { requirePasswordChanged } from '../middlewares/authorize.js';
+import { accountRouter, auditRouter, roleRouter } from './access/access.routes.js';
 import { authRouter } from './auth/auth.routes.js';
 import { employeeRouter } from './employee/employee.employees.routes.js';
 import { lookupRouter } from './employee/employee.lookup.routes.js';
 import { orgChartRouter } from './employee/employee.orgChart.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
 
-/** API router (mounted at /api). Public routes first; everything else requires a session. */
+/** API router (mounted at /api). Public routes first; everything else requires a session whose temporary password was replaced. */
 export const apiRouter = Router();
+const session = [authenticate, requirePasswordChanged];
 
 apiRouter.use('/auth', authRouter);
-apiRouter.use('/employees', authenticate, employeeRouter);
-apiRouter.use('/lookups', authenticate, lookupRouter);
-apiRouter.use('/org-chart', authenticate, orgChartRouter);
-apiRouter.use('/contracts', authenticate, contractRouter);
+apiRouter.use('/employees', session, employeeRouter);
+apiRouter.use('/lookups', session, lookupRouter);
+apiRouter.use('/org-chart', session, orgChartRouter);
+apiRouter.use('/contracts', session, contractRouter);
+apiRouter.use('/accounts', session, accountRouter);
+apiRouter.use('/roles', session, roleRouter);
+apiRouter.use('/audit-log', session, auditRouter);

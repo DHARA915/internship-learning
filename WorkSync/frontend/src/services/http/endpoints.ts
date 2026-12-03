@@ -6,6 +6,23 @@ export const endpoints = {
     login: '/auth/login',
     logout: '/auth/logout',
     me: '/auth/me',
+    changePassword: '/auth/change-password',
+    revokeSessions: '/auth/sessions/revoke',
+  },
+  accounts: {
+    root: '/accounts',
+    candidates: '/accounts/candidates',
+    roles: '/accounts/roles',
+    byId: (id: number) => `/accounts/${id}`,
+    roleIds: (id: number) => `/accounts/${id}/roles`,
+    resetPassword: (id: number) => `/accounts/${id}/reset-password`,
+    status: (id: number) => `/accounts/${id}/status`,
+    unlock: (id: number) => `/accounts/${id}/unlock`,
+    revokeSessions: (id: number) => `/accounts/${id}/revoke-sessions`,
+  },
+  roles: {
+    root: '/roles',
+    byId: (id: number) => `/roles/${id}`,
   },
   employees: {
     root: '/employees',

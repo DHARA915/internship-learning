@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { Check, Download, FileText, FolderOpen, ImageIcon, LoaderCircle, Plus, Trash2, Upload } from 'lucide-react';
 import { ApiError } from '@/services/http/apiError';
 import { formatDateTime } from '@/utils/date';
@@ -79,12 +80,15 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
   const { remove } = useDocumentMutations(employeeId);
   const [uploading, setUploading] = useState(false);
   const [confirm, setConfirm] = useState<{ id: number; title: string } | null>(null);
+  const { reaches } = usePermission();
+  const canUpload = reaches(PERMISSIONS.document.create, employeeId);
+  const canDelete = reaches(PERMISSIONS.document.delete, employeeId);
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2">
         <h2 className="text-[15px] font-semibold">Documents</h2>
-        <Button size="sm" onClick={() => setUploading(true)}><Plus className="size-3.5" /> Upload</Button>
+        {canUpload && <Button size="sm" onClick={() => setUploading(true)}><Plus className="size-3.5" /> Upload</Button>}
       </div>
       {isPending ? <PageLoader inline /> : !docs?.length ? (
         <EmptyState icon={FolderOpen} title="No documents have been uploaded for this employee" />
@@ -101,8 +105,8 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
                   <p className="truncate text-[11px] text-muted-foreground">{formatDateTime(d.created_at)}{d.uploaded_by_name && ` · ${d.uploaded_by_name}`}</p>
                 </div>
                 <a href={d.file_url} download={d.file_name} aria-label={`Download ${d.title}`} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary"><Download className="size-3.5" /></a>
-                <button type="button" aria-label={`Delete ${d.title}`} onClick={() => setConfirm({ id: d.id, title: d.title })}
-                  className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-3.5" /></button>
+                {canDelete && <button type="button" aria-label={`Delete ${d.title}`} onClick={() => setConfirm({ id: d.id, title: d.title })}
+                  className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-3.5" /></button>}
               </li>
             );
           })}

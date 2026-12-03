@@ -43,7 +43,10 @@ describe('LoginForm', () => {
   });
 
   it('signs in with admin / admin', async () => {
-    login.mockResolvedValue({ id: 1, username: 'admin', email: null, fullName: 'Admin', role: 'admin' });
+    login.mockResolvedValue({
+      user: { id: 1, username: 'admin', email: null, fullName: 'Admin', employeeId: null, mustChangePassword: false },
+      access: { roles: [{ key: 'super_admin', name: 'Super Admin' }], all: true, permissions: {}, fields: { personal: 'edit', sensitive: 'edit' } },
+    });
     const { user, onSuccess } = setup();
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled());

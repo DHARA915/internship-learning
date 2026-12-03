@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
+import { applyEmployeeScope } from '../access/access.scope.js';
+import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem, ContractRow, ContractSummary } from '../../types/payroll/payroll.contract.types.js';
 
@@ -26,8 +28,9 @@ function baseQuery() {
   return db('employee_contracts as c').join('employees as e', 'e.id', 'c.employee_id').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id');
 }
 
-/** Search + filters; every value is a bound parameter. */
-function applyFilters(q: Knex.QueryBuilder, f: Partial<ContractListQuery>) {
+/** Access scope, search + filters; every value is a bound parameter. */
+function applyFilters(q: Knex.QueryBuilder, f: Partial<ContractListQuery>, ctx: ScopeCtx) {
+  applyEmployeeScope(q, 'c.employee_id', ctx);
   if (f.search) {
     const like = `%${escapeLike(f.search)}%`;
     q.where((w) => w.where('c.contract_name', 'ilike', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like));
@@ -49,21 +52,21 @@ function applyFilters(q: Knex.QueryBuilder, f: Partial<ContractListQuery>) {
 }
 
 export const contractRepository = {
-  async list(f: ContractListQuery): Promise<{ rows: ContractListItem[]; total: number }> {
+  async list(f: ContractListQuery, ctx: ScopeCtx): Promise<{ rows: ContractListItem[]; total: number }> {
     const dir = f.order === 'desc' ? 'desc' : 'asc';
-    const countQ = applyFilters(baseQuery(), f).count<{ count: string }[]>('c.id as count');
-    const rowsQ = applyFilters(baseQuery(), f).select(LIST_COLUMNS)
+    const countQ = applyFilters(baseQuery(), f, ctx).count<{ count: string }[]>('c.id as count');
+    const rowsQ = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS)
       .orderByRaw(`${SORT[f.sort]} ${dir} nulls last, c.id ${dir}`).limit(f.per_page).offset((f.page - 1) * f.per_page);
     const [[countRow], rows] = await Promise.all([countQ, rowsQ]);
     return { rows: rows.map(toNumbers) as ContractListItem[], total: Number(countRow?.count ?? 0) };
   },
 
-  async listIds(f: Partial<ContractListQuery>): Promise<number[]> {
-    return (await applyFilters(baseQuery(), f).select('c.id').orderBy('c.id')).map((r: { id: number }) => r.id);
+  async listIds(f: Partial<ContractListQuery>, ctx: ScopeCtx): Promise<number[]> {
+    return (await applyFilters(baseQuery(), f, ctx).select('c.id').orderBy('c.id')).map((r: { id: number }) => r.id);
   },
 
-  async exportRows(f: Partial<ContractListQuery>, ids?: number[]): Promise<ContractListItem[]> {
-    const q = applyFilters(baseQuery(), f).select(LIST_COLUMNS).orderBy('c.contract_start_date', 'desc');
+  async exportRows(f: Partial<ContractListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<ContractListItem[]> {
+    const q = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS).orderBy('c.contract_start_date', 'desc');
     if (ids?.length) q.whereIn('c.id', ids);
     return (await q).map(toNumbers) as ContractListItem[];
   },
@@ -115,6 +118,11 @@ export const contractRepository = {
   },
 
   /** undefined = no such contract; null = no document. */
+  /** Employee id of each contract (for access checks). */
+  employeeIds(ids: number[]): Promise<number[]> {
+    return db('employee_contracts').whereIn('id', ids).pluck('employee_id');
+  },
+
   async getDocument(id: number): Promise<string | null | undefined> {
     const row = await db('employee_contracts').select('contract_document').where({ id }).first();
     return row ? row.contract_document : undefined;

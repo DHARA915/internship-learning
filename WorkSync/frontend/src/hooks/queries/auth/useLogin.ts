@@ -6,6 +6,6 @@ export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: authService.login,
-    onSuccess: (user) => qc.setQueryData(queryKeys.auth.me(), user),
+    onSuccess: (session) => qc.setQueryData(queryKeys.auth.me(), session),
   });
 }

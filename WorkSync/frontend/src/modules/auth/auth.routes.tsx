@@ -8,3 +8,12 @@ export const authRoutes: RouteObject[] = [
     handle: { title: 'Sign in' },
   },
 ];
+
+/** Signed-in, outside the app layout (also reachable while a temporary password is active). */
+export const accountRoutes: RouteObject[] = [
+  {
+    path: 'change-password',
+    lazy: async () => ({ Component: (await import('./pages/ChangePasswordPage')).default }),
+    handle: { title: 'Change password' },
+  },
+];

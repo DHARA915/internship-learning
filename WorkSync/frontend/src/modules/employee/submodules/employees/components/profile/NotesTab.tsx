@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { LoaderCircle, NotebookPen, Send, Trash2 } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { useEmployeeNotes, useNoteMutations } from '@/hooks/queries/employee/useEmployeeProfile';
@@ -17,6 +18,9 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  const { reaches } = usePermission();
+  const canAdd = reaches(PERMISSIONS.note.create, employeeId);
+  const canDelete = reaches(PERMISSIONS.note.delete, employeeId);
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
@@ -30,7 +34,7 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
   return (
     <div className="space-y-4">
       <h2 className="text-[15px] font-semibold">{name}&apos;s Notes</h2>
-      <form onSubmit={submit} noValidate>
+      {canAdd && <form onSubmit={submit} noValidate>
         <div className={`flex items-end gap-2 rounded-full border bg-muted px-4 py-1.5 focus-within:border-primary-hover ${error ? 'border-destructive' : 'border-transparent'}`}>
           <textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} value={text}
             onChange={(e) => { setText(e.target.value); if (error) setError(''); }}
@@ -41,7 +45,7 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
           </button>
         </div>
         {error && <p role="alert" className="mt-1 px-4 text-xs text-destructive">{error}</p>}
-      </form>
+      </form>}
 
       {isPending ? <PageLoader inline /> : !notes?.length ? (
         <EmptyState icon={NotebookPen} title="No notes have been added for this employee" />
@@ -57,10 +61,10 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
                 </div>
                 <p className="mt-1 text-[13px] break-words whitespace-pre-wrap">{n.description}</p>
               </div>
-              <button type="button" aria-label="Delete note" onClick={() => setConfirmId(n.id)}
+              {canDelete && <button type="button" aria-label="Delete note" onClick={() => setConfirmId(n.id)}
                 className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-60 hover:bg-danger-soft hover:text-destructive group-hover:opacity-100">
                 <Trash2 className="size-3.5" />
-              </button>
+              </button>}
             </li>
           ))}
         </ul>

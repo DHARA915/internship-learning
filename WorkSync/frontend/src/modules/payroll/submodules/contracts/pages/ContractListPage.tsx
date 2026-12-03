@@ -6,6 +6,7 @@ import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { fetchContractIds, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
 import { contractListActions as A, DEFAULT_CONTRACT_FILTERS } from '@/store/slices/payroll/contractList.slice';
 import { storage } from '@/services/storage';
@@ -51,6 +52,12 @@ export default function ContractListPage() {
   const list = useContracts(params);
   const { data: lookups } = useEmployeeLookups();
   const m = useContractMutations();
+  const { can, isSelf, isSuperAdmin } = usePermission();
+  // Nobody changes their own contract (separation of duties), so own rows get no edit / delete.
+  const canChange = (key: string, r: ContractListItem) => can(key) && (isSuperAdmin || !isSelf(r.employee_id));
+  const canEdit = can(P.contract.edit);
+  const canDelete = can(P.contract.delete);
+  const canExport = can(P.contract.export);
   const [filterOpen, setFilterOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [formTarget, setFormTarget] = useState<number | 'new' | null>(null);
@@ -83,7 +90,7 @@ export default function ContractListPage() {
       onError: (e) => toast.error(e.message),
     });
   }, [m.setStatus]);
-  const columns = useMemo(() => orderColumns(contractColumns(changeStatus), s.columnOrder), [changeStatus, s.columnOrder]);
+  const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), s.columnOrder), [canEdit, changeStatus, s.columnOrder]);
   const shownColumns = columns.filter((c) => s.visibleColumns.includes(c.key));
 
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
@@ -110,12 +117,13 @@ export default function ContractListPage() {
     });
   };
 
-  const rowActions = (r: ContractListItem) => (
+  const rowActions = (canEdit || canDelete) ? (r: ContractListItem) => (
     <>
-      <RowActionButton label={`Edit ${r.contract_name}`} onClick={() => setFormTarget(r.id)}><SquarePen /></RowActionButton>
-      <RowActionButton tone="danger" label={`Delete ${r.contract_name}`} onClick={() => setConfirm({ ids: [r.id], name: r.contract_name })}><Trash2 /></RowActionButton>
+      {canChange(P.contract.edit, r) && <RowActionButton label={`Edit ${r.contract_name}`} onClick={() => setFormTarget(r.id)}><SquarePen /></RowActionButton>}
+      {canChange(P.contract.delete, r) && <RowActionButton tone="danger" label={`Delete ${r.contract_name}`} onClick={() => setConfirm({ ids: [r.id], name: r.contract_name })}><Trash2 /></RowActionButton>}
     </>
-  );
+  ) : undefined;
+  const selectable = canExport || canDelete;
 
   return (
     <div>
@@ -127,19 +135,25 @@ export default function ContractListPage() {
             <ListFilter className="size-4" /> Filter
             {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onSelect={() => contractService.exportCsv(params, s.selectedIds)}>
-                <Download className="size-4" /> {s.selectedIds.length ? `Export (${s.selectedIds.length})` : 'Export'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem tone="danger" disabled={!s.selectedIds.length} onSelect={() => setConfirm({ ids: s.selectedIds })}>
-                <Trash2 className="size-4" /> Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button onClick={() => setFormTarget('new')}><SquarePlus className="size-4" /> Create</Button>
+          {selectable && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                {canExport && (
+                  <DropdownMenuItem onSelect={() => contractService.exportCsv(params, s.selectedIds)}>
+                    <Download className="size-4" /> {s.selectedIds.length ? `Export (${s.selectedIds.length})` : 'Export'}
+                  </DropdownMenuItem>
+                )}
+                {canExport && canDelete && <DropdownMenuSeparator />}
+                {canDelete && (
+                  <DropdownMenuItem tone="danger" disabled={!s.selectedIds.length} onSelect={() => setConfirm({ ids: s.selectedIds })}>
+                    <Trash2 className="size-4" /> Delete
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {can(P.contract.create) && <Button onClick={() => setFormTarget('new')}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>
 
@@ -147,7 +161,7 @@ export default function ContractListPage() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {s.selectedIds.length === 0 ? (
+          {!selectable ? null : s.selectedIds.length === 0 ? (
             <Button variant="outlinePrimary" size="sm" className="h-[34px] px-4" disabled={!total} onClick={() => void selectAll()}>Select ({total})</Button>
           ) : (
             <>
@@ -178,11 +192,11 @@ export default function ContractListPage() {
             columns={shownColumns}
             sort={{ key: s.sort, order: s.order }}
             onSort={(k) => dispatch(A.toggleSort(k as ContractSortKey))}
-            selection={{ selected, onToggle, onTogglePage, label: (r) => r.contract_name }}
+            selection={selectable ? { selected, onToggle, onTogglePage, label: (r) => r.contract_name } : undefined}
             rowAccent={(r) => STATUS_STYLE[r.contract_status]?.edge}
             onRowClick={(r) => setViewId(r.id)}
             rowActions={rowActions}
-            actionsWidth={110}
+            actionsWidth={rowActions ? 110 : 56}
             actionsHeader={<ColumnChooser columns={columns} visible={s.visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
               onChange={(v) => dispatch(A.setVisibleColumns(v))} onReorder={(o) => dispatch(A.setColumnOrder(o))} onReset={() => dispatch(A.resetColumns())} />}
           />
@@ -193,7 +207,8 @@ export default function ContractListPage() {
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Contracts" sections={sections} values={filterValues} onApply={applyFilters} />
       <ContractFormDialog target={formTarget} onClose={() => setFormTarget(null)} />
       <ContractDetailDialog id={viewId} ids={rows.map((r) => r.id)} onNavigate={setViewId} onClose={() => setViewId(null)}
-        onEdit={(id) => { setViewId(null); setFormTarget(id); }} onDelete={(c) => setConfirm({ ids: [c.id], name: c.contract_name })} />
+        onEdit={canEdit ? (id) => { setViewId(null); setFormTarget(id); } : undefined}
+        onDelete={canDelete ? (c) => setConfirm({ ids: [c.id], name: c.contract_name }) : undefined} />
       <ConfirmDialog open={!!confirm} busy={m.remove.isPending} onOpenChange={(o) => !o && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
         message={confirm && `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} contracts`}? This cannot be undone.`} />
     </div>

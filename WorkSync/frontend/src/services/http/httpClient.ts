@@ -15,6 +15,10 @@ export const httpClient = axios.create({
 let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn; };
 
+/** Called when the server says a temporary password must be replaced first (403 PASSWORD_CHANGE_REQUIRED). */
+let onPasswordChangeRequired: (() => void) | null = null;
+export const setPasswordChangeHandler = (fn: (() => void) | null) => { onPasswordChangeRequired = fn; };
+
 httpClient.interceptors.response.use(
   (res) => res,
   (error: AxiosError<ApiErrorBody>) => {
@@ -22,6 +26,7 @@ httpClient.interceptors.response.use(
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
     if (status === 401 && !error.config?.url?.startsWith('/auth/')) onUnauthorized?.();
+    if (status === 403 && body?.code === 'PASSWORD_CHANGE_REQUIRED') onPasswordChangeRequired?.();
     return Promise.reject(
       status ? ApiError.fromBody(status, body) : new ApiError('Network error. Please check your connection.', 0),
     );

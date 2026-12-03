@@ -6,13 +6,13 @@ import { contractRepository } from '../../../src/repositories/payroll/payroll.co
 import { employeeRepository } from '../../../src/repositories/employee/employee.employees.repository.js';
 import { adminUser } from '../../fixtures/users.js';
 
-vi.mock('../../../src/repositories/auth/auth.user.repository.js', () => ({
-  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
-}));
+vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
   contractRepository: {
     findById: vi.fn(), currentForEmployee: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), getDocument: vi.fn(), setDocument: vi.fn(),
-    list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), setStatus: vi.fn(),
+    list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), setStatus: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)),
   },
 }));
 vi.mock('../../../src/repositories/employee/employee.employees.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
@@ -34,7 +34,7 @@ async function signedIn() {
 describe('/api/contracts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    users.findByUsername.mockResolvedValue(adminUser());
+    users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
     employees.exists.mockResolvedValue(true);
   });
@@ -100,7 +100,7 @@ describe('/api/contracts', () => {
     expect(res.body).toEqual({ data: [], total: 0, page: 1, per_page: 20 });
     expect(repo.list).toHaveBeenCalledWith(expect.objectContaining({
       search: 'dan', contract_status: ['draft', 'active'], wage_min: 1000, wage_max: 9000, start_from: '2024-01-01', sort: 'wage', order: 'asc', department_id: 2,
-    }));
+    }), { scope: 'all', employeeId: null });
   });
 
   it('rejects bad filter values', async () => {
@@ -136,6 +136,6 @@ describe('/api/contracts', () => {
     expect(res.headers['content-type']).toMatch(/text\/csv/);
     expect(res.text).toContain(`"'=HYPERLINK(""x"")"`);
     expect(res.text).toContain('Monthly');
-    expect(repo.exportRows).toHaveBeenCalledWith(expect.anything(), [1, 2]);
+    expect(repo.exportRows).toHaveBeenCalledWith(expect.anything(), { scope: 'all', employeeId: null }, [1, 2]);
   });
 });

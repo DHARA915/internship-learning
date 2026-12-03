@@ -5,8 +5,14 @@ export interface UserRecord {
   email: string | null;
   full_name: string;
   password_hash: string;
-  role: string;
+  employee_id: number | null;
   is_active: boolean;
+  must_change_password: boolean;
+  temp_password_expires_at: Date | null;
+  session_version: number;
+  password_changed_at: Date | null;
+  failed_logins: number;
+  locked_until: Date | null;
   last_login_at: Date | null;
   created_at: Date;
   updated_at: Date;

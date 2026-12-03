@@ -13,7 +13,8 @@ export const CONTRACT_PRIMARY_COLUMN: DataTableColumn<ContractListItem> = {
 };
 
 /** Columns after "Contract"; Status is an inline dropdown (changes the contract straight away). */
-export function contractColumns(onStatus: (row: ContractListItem, status: ContractStatus) => void): DataTableColumn<ContractListItem>[] {
+/** `onStatus` makes the Status cell an inline picker; without it (no edit permission) it is plain text. */
+export function contractColumns(onStatus?: (row: ContractListItem, status: ContractStatus) => void): DataTableColumn<ContractListItem>[] {
   return [
     { key: 'employee', header: 'Employee', sortKey: 'employee', width: 150, text: employee },
     { key: 'contract_start_date', header: 'Start Date', sortKey: 'contract_start_date', width: 110 },
@@ -24,12 +25,12 @@ export function contractColumns(onStatus: (row: ContractListItem, status: Contra
     { key: 'salary_structure', header: 'Salary Structure', width: 130 },
     {
       key: 'contract_status', header: 'Status', sortKey: 'contract_status', width: 120, text: (r) => label(CONTRACT_STATUS_OPTIONS, r.contract_status),
-      cell: (r) => (
+      cell: onStatus && ((r) => (
         <span className="block" onClick={(e) => e.stopPropagation()}>
           <Combobox look="compact" clearable={false} aria-label={`Status of ${r.contract_name}`} value={r.contract_status}
             options={[...CONTRACT_STATUS_OPTIONS]} onChange={(v) => v && v !== r.contract_status && onStatus(r, v as ContractStatus)} />
         </span>
-      ),
+      )),
     },
   ];
 }

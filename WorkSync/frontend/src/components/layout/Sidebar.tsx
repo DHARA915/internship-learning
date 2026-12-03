@@ -3,7 +3,8 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { Lock } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
-import { NAVIGATION, isChildActive as childActive, isModuleActive as itemActive } from '@/config/navigation';
+import { visibleNavigation, isChildActive as childActive, isModuleActive as itemActive } from '@/config/navigation';
+import { usePermission } from '@/hooks/auth/usePermission';
 import { APP_LOGO, APP_NAME } from '@/constants/app';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { setSidebarOpen } from '@/store/slices/ui.slice';
@@ -27,6 +28,8 @@ export function Sidebar() {
   const dispatch = useAppDispatch();
   const [flyout, setFlyout] = useState<{ label: string; top: number } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { can } = usePermission();
+  const NAVIGATION = visibleNavigation(can);
 
   const show = (label: string, el: HTMLElement) => {
     clearTimeout(closeTimer.current);
@@ -55,7 +58,7 @@ export function Sidebar() {
             const Icon = n.icon;
             const state = itemActive(n, pathname) ? 'active' : 'idle';
             if (n.children) {
-              const first = n.children.find((c) => c.label === 'Employees') ?? n.children[0]!;
+              const first = n.children.find((c) => c.label === 'Employees') ?? n.children.find((c) => c.permission) ?? n.children[0]!;
               return (
                 <Link key={n.label} to={first.to} className={navItem({ state })} aria-haspopup="menu" aria-expanded={flyout?.label === n.label}
                   onMouseEnter={(e) => show(n.label, e.currentTarget)} onMouseLeave={hide}
