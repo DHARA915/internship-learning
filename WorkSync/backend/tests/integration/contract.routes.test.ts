@@ -10,7 +10,10 @@ vi.mock('../../src/repositories/user.repository.js', () => ({
   userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
 }));
 vi.mock('../../src/repositories/contract.repository.js', () => ({
-  contractRepository: { findById: vi.fn(), currentForEmployee: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), getDocument: vi.fn(), setDocument: vi.fn() },
+  contractRepository: {
+    findById: vi.fn(), currentForEmployee: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), getDocument: vi.fn(), setDocument: vi.fn(),
+    list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), setStatus: vi.fn(),
+  },
 }));
 vi.mock('../../src/repositories/employee.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
 const users = vi.mocked(userRepository);
@@ -88,5 +91,51 @@ describe('/api/contracts', () => {
     const res = await (await signedIn()).post('/api/contracts/5/document').attach('document', Buffer.from('MZ fake exe'), { filename: 'x.pdf', contentType: 'application/pdf' });
     expect(res.status).toBe(422);
     expect(res.body.errors.document).toMatch(/PDF/);
+  });
+
+  it('lists with search, multi-status, ranges and sort', async () => {
+    repo.list.mockResolvedValue({ rows: [], total: 0 });
+    const res = await (await signedIn()).get('/api/contracts?search=dan&contract_status=draft,active&wage_min=1000&wage_max=9000&start_from=2024-01-01&sort=wage&order=asc&department_id=2');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: [], total: 0, page: 1, per_page: 20 });
+    expect(repo.list).toHaveBeenCalledWith(expect.objectContaining({
+      search: 'dan', contract_status: ['draft', 'active'], wage_min: 1000, wage_max: 9000, start_from: '2024-01-01', sort: 'wage', order: 'asc', department_id: 2,
+    }));
+  });
+
+  it('rejects bad filter values', async () => {
+    const agent = await signedIn();
+    expect((await agent.get('/api/contracts?contract_status=draft,nope')).status).toBe(422);
+    expect((await agent.get('/api/contracts?sort=password')).status).toBe(422);
+  });
+
+  it('changes the status inline and blocks a second active contract', async () => {
+    repo.setStatus.mockResolvedValue(true);
+    repo.findById.mockResolvedValue({ id: 5, contract_status: 'expired' } as never);
+    const agent = await signedIn();
+    const ok = await agent.patch('/api/contracts/5/status').send({ contract_status: 'expired' });
+    expect(ok.status).toBe(200);
+    expect(repo.setStatus).toHaveBeenCalledWith(5, 'expired');
+    expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'gone' })).status).toBe(422);
+    repo.setStatus.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505', constraint: 'employee_contracts_one_active' }));
+    expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).status).toBe(409);
+  });
+
+  it('deletes one or many contracts', async () => {
+    repo.remove.mockResolvedValue({ deleted: 2, documents: [] });
+    const agent = await signedIn();
+    expect((await agent.post('/api/contracts/bulk-delete').send({ ids: [1, 2] })).body).toEqual({ deleted: 2 });
+    expect(repo.remove).toHaveBeenCalledWith([1, 2]);
+    repo.remove.mockResolvedValue({ deleted: 0, documents: [] });
+    expect((await agent.delete('/api/contracts/99')).status).toBe(404);
+  });
+
+  it('exports CSV with formulas neutralised', async () => {
+    repo.exportRows.mockResolvedValue([{ contract_name: '=HYPERLINK("x")', employee_name: 'Dan', wage_type: 'monthly', contract_status: 'active', wage: 10 } as never]);
+    const res = await (await signedIn()).get('/api/contracts/export?ids=1,2');
+    expect(res.headers['content-type']).toMatch(/text\/csv/);
+    expect(res.text).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(res.text).toContain('Monthly');
+    expect(repo.exportRows).toHaveBeenCalledWith(expect.anything(), [1, 2]);
   });
 });

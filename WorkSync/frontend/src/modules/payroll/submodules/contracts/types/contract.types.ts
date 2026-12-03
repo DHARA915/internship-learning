@@ -32,6 +32,51 @@ export interface Contract {
   note: string | null;
 }
 
+/** Extra names on GET /api/contracts/:id (detail view). */
+export interface ContractDetail extends Contract {
+  employee_photo_url: string | null;
+  employee_job_position: string | null;
+  employee_department: string | null;
+  department: string | null;
+  job_position: string | null;
+  job_role: string | null;
+  shift: string | null;
+  work_type: string | null;
+}
+
+/** One row of the Contracts list. */
+export interface ContractListItem {
+  id: number;
+  contract_name: string;
+  contract_status: ContractStatus;
+  contract_start_date: string;
+  contract_end_date: string | null;
+  wage_type: string;
+  pay_frequency: string;
+  wage: number;
+  filing_status: string | null;
+  salary_structure: string | null;
+  employee_id: number;
+  employee_name: string;
+  employee_badge_id: string | null;
+  employee_photo_url: string | null;
+}
+
+export type ContractSortKey = 'contract_name' | 'employee' | 'contract_start_date' | 'contract_end_date' | 'wage' | 'contract_status';
+
+/** Filter values (all strings, as in the URL); contract_status is comma-separated. */
+export interface ContractFilters {
+  employee_id?: string; wage_type?: string; filing_status?: string; pay_frequency?: string; contract_status?: string;
+  company_id?: string; department_id?: string; job_position_id?: string; job_role_id?: string; shift_id?: string; work_type_id?: string;
+  start_from?: string; start_to?: string; end_from?: string; end_to?: string; wage_min?: string; wage_max?: string;
+}
+
+export interface ContractListParams extends ContractFilters {
+  page: number; per_page: number; sort: ContractSortKey; order: 'asc' | 'desc'; search?: string;
+}
+
+export interface ContractPage { data: ContractListItem[]; total: number; page: number; per_page: number }
+
 /** Salary block on the employee form. */
 export interface ContractSummary {
   id: number;

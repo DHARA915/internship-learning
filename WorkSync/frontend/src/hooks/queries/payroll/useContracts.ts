@@ -1,6 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { contractService, type ContractFormValues, type DocumentChange } from '@/modules/payroll';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { contractService, type ContractFormValues, type ContractListParams, type ContractStatus, type DocumentChange } from '@/modules/payroll';
 import { queryKeys } from '../queryKeys';
+
+/** Paged list; keeps the previous page on screen while the next loads. */
+export const useContracts = (params: ContractListParams) =>
+  useQuery({ queryKey: queryKeys.contracts.list(params), queryFn: () => contractService.list(params), placeholderData: keepPreviousData });
 
 export const useContract = (id: number | undefined) =>
   useQuery({ queryKey: queryKeys.contracts.detail(id ?? 0), queryFn: () => contractService.get(id!), enabled: !!id });
@@ -15,6 +19,16 @@ export function useContractMutations() {
   return {
     create: useMutation({ mutationFn: (v: ContractFormValues) => contractService.create(v), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, values }: { id: number; values: ContractFormValues }) => contractService.update(id, values), onSuccess: refresh }),
+    setStatus: useMutation({ mutationFn: ({ id, status }: { id: number; status: ContractStatus }) => contractService.setStatus(id, status), onSuccess: refresh }),
+    remove: useMutation({
+      mutationFn: (ids: number[]) => contractService.remove(ids),
+      // Refresh everything except the deleted contracts' own detail (refetching those would 404), then drop them.
+      onSuccess: async (_n, ids) => {
+        const deleted = (key: readonly unknown[]) => key[1] === 'detail' && ids.includes(key[2] as number);
+        await qc.invalidateQueries({ queryKey: queryKeys.contracts.all, predicate: (q) => !deleted(q.queryKey) });
+        qc.removeQueries({ queryKey: queryKeys.contracts.all, predicate: (q) => deleted(q.queryKey) });
+      },
+    }),
     document: useMutation({
       mutationFn: async ({ id, change }: { id: number; change: DocumentChange }) => {
         if (change && 'file' in change) await contractService.uploadDocument(id, change.file);
@@ -24,3 +38,6 @@ export function useContractMutations() {
     }),
   };
 }
+
+/** Every id matching the current filters ("Select (N)"). */
+export const fetchContractIds = (params: Partial<ContractListParams>) => contractService.ids(params);

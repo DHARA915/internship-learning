@@ -17,7 +17,10 @@ export function describeFilters(sections: FilterSection[], values: FilterValues)
     }
     const v = values[f.key];
     if (!v) continue;
-    if (f.type === 'select' || f.type === 'segmented') {
+    if (f.type === 'multiselect') {
+      const labels = v.split(',').filter(Boolean).map((x) => f.options.find((o) => String(o.value) === x)?.label ?? x);
+      out.push({ key: f.key, label: f.label, value: labels.join(', ') });
+    } else if (f.type === 'select' || f.type === 'segmented') {
       const options = typeof f.options === 'function' ? f.options(values) : f.options;
       out.push({ key: f.key, label: f.label, value: options.find((o) => String(o.value) === v)?.label ?? v });
     } else {

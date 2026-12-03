@@ -25,4 +25,16 @@ describe('describeFilters', () => {
   it('returns nothing when no filters are set', () => {
     expect(describeFilters(sections, {})).toEqual([]);
   });
+
+  it('shows multi-select labels and number fields', () => {
+    const sections = [{ fields: [
+      { key: 'contract_status', label: 'Status', type: 'multiselect' as const, options: [{ value: 'draft', label: 'Draft' }, { value: 'active', label: 'Active' }] },
+      { key: 'wage_min', label: 'Contract Wage At Least', type: 'number' as const },
+    ] }];
+    expect(describeFilters(sections, { contract_status: 'draft,active', wage_min: '5000' })).toEqual([
+      { key: 'contract_status', label: 'Status', value: 'Draft, Active' },
+      { key: 'wage_min', label: 'Contract Wage At Least', value: '5000' },
+    ]);
+  });
 });
+

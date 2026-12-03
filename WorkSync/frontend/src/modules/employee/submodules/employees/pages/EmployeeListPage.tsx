@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { fetchEmployeeIds, useEmployeeLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
-import { DEFAULT_EMPLOYEE_COLUMNS, employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
+import { employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -17,7 +17,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
-import { DataTable, ColumnChooser, RowActionButton } from '@/components/common/DataTable';
+import { DataTable, RowActionButton } from '@/components/common/DataTable';
+import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { EMPLOYEE_COLUMNS, EMPLOYEE_PRIMARY_COLUMN } from '../constants/columns';
 import { employeeFilterSections } from '../constants/filters';
@@ -58,7 +59,8 @@ export default function EmployeeListPage() {
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
   const selected = useMemo(() => new Set(s.selectedIds), [s.selectedIds]);
-  const columns = EMPLOYEE_COLUMNS.filter((c) => s.visibleColumns.includes(c.key));
+  const orderedColumns = useMemo(() => orderColumns(EMPLOYEE_COLUMNS, s.columnOrder), [s.columnOrder]);
+  const columns = orderedColumns.filter((c) => s.visibleColumns.includes(c.key));
 
   // Filter drawer + chips share one config; 'search' is the Name or Badge ID field.
   const sections = useMemo(() => employeeFilterSections(lookups), [lookups]);
@@ -209,8 +211,8 @@ export default function EmployeeListPage() {
             onRowClick={handlers.onOpen}
             rowActions={rowActions}
             actionsWidth={185}
-            actionsHeader={<ColumnChooser columns={EMPLOYEE_COLUMNS} visible={s.visibleColumns}
-              onChange={(v) => dispatch(A.setVisibleColumns(v))} onReset={() => dispatch(A.setVisibleColumns(DEFAULT_EMPLOYEE_COLUMNS))} />}
+            actionsHeader={<ColumnChooser columns={orderedColumns} visible={s.visibleColumns} locked={EMPLOYEE_PRIMARY_COLUMN}
+              onChange={(v) => dispatch(A.setVisibleColumns(v))} onReorder={(o) => dispatch(A.setColumnOrder(o))} onReset={() => dispatch(A.resetColumns())} />}
           />
         )}
         {total > 0 && (

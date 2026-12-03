@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { validate, validateQuery } from '../middlewares/validate.js';
-import { uploadPhoto } from '../middlewares/upload.js';
+import { uploadEmployeeDocument, uploadPhoto } from '../middlewares/upload.js';
 import { employeeController } from '../controllers/employee.controller.js';
+import { employeeProfileController as profile } from '../controllers/employeeProfile.controller.js';
+import { historyQuerySchema, noteSchema } from '../validators/employeeProfile.validator.js';
 import { archiveBodySchema, employeeSchema, idsBodySchema, listQuerySchema } from '../validators/employee.validator.js';
 
 /** /api/employees (mounted behind `authenticate`). */
@@ -19,3 +21,12 @@ employeeRouter.put('/:id', validate(employeeSchema), employeeController.update);
 employeeRouter.delete('/:id', employeeController.remove);
 employeeRouter.post('/:id/photo', uploadPhoto, employeeController.uploadPhoto);
 employeeRouter.delete('/:id/photo', employeeController.removePhoto);
+
+// Profile tabs
+employeeRouter.get('/:id/notes', profile.notes);
+employeeRouter.post('/:id/notes', validate(noteSchema), profile.addNote);
+employeeRouter.delete('/:id/notes/:noteId', profile.removeNote);
+employeeRouter.get('/:id/documents', profile.documents);
+employeeRouter.post('/:id/documents', uploadEmployeeDocument, profile.addDocument);
+employeeRouter.delete('/:id/documents/:docId', profile.removeDocument);
+employeeRouter.get('/:id/history', validateQuery(historyQuerySchema), profile.history);

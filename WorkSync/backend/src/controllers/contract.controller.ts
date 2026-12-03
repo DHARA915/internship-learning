@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
 import { contractService } from '../services/contract.service.js';
-import type { ContractInput } from '../validators/contract.validator.js';
+import type { ContractInput, ContractListQuery } from '../validators/contract.validator.js';
 
 const idParam = (req: Request) => {
   const id = Number(req.params.id);
@@ -10,6 +10,24 @@ const idParam = (req: Request) => {
 };
 
 export const contractController = {
+  async list(_req: Request, res: Response) {
+    res.json(await contractService.list(res.locals.query as ContractListQuery));
+  },
+  async ids(_req: Request, res: Response) {
+    res.json({ ids: await contractService.listIds(res.locals.query as ContractListQuery) });
+  },
+  async exportCsv(req: Request, res: Response) {
+    const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0) : undefined;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="contracts.csv"');
+    res.send(await contractService.exportCsv(res.locals.query as ContractListQuery, ids));
+  },
+  async setStatus(req: Request, res: Response) {
+    res.json(await contractService.setStatus(idParam(req), (req.body as { contract_status: string }).contract_status));
+  },
+  async bulkRemove(req: Request, res: Response) {
+    res.json(await contractService.remove((req.body as { ids: number[] }).ids));
+  },
   async current(_req: Request, res: Response) {
     res.json(await contractService.current((res.locals.query as { employee_id: number }).employee_id));
   },
@@ -23,8 +41,7 @@ export const contractController = {
     res.json(await contractService.update(idParam(req), req.body as ContractInput));
   },
   async remove(req: Request, res: Response) {
-    await contractService.remove(idParam(req));
-    res.status(204).end();
+    res.json(await contractService.remove([idParam(req)]));
   },
   async uploadDocument(req: Request, res: Response) {
     res.json(await contractService.setDocument(idParam(req), req.file!));

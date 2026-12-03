@@ -5,11 +5,14 @@ import { employeeService } from '../services/employee.service.js';
 import type { EmployeeListQuery } from '../types/employee.types.js';
 import type { EmployeeInput } from '../validators/employee.validator.js';
 
-const idParam = (req: Request) => {
+export const idParam = (req: Request) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) throw AppError.notFound('Employee not found');
   return id;
 };
+
+/** Signed-in user, for "who did it" in History / Notes / Documents. */
+export const actor = (req: Request) => ({ id: req.user!.id, name: req.user!.fullName || req.user!.username });
 
 /** HTTP layer for /api/employees. */
 export const employeeController = {
@@ -36,7 +39,7 @@ export const employeeController = {
     res.status(HTTP_STATUS.CREATED).json(await employeeService.create(req.body as EmployeeInput));
   },
   async update(req: Request, res: Response) {
-    res.json(await employeeService.update(idParam(req), req.body as EmployeeInput));
+    res.json(await employeeService.update(idParam(req), req.body as EmployeeInput, actor(req)));
   },
   async archive(req: Request, res: Response) {
     const { ids, is_active } = req.body as { ids: number[]; is_active: boolean };

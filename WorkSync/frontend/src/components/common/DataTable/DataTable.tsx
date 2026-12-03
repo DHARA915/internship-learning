@@ -16,6 +16,8 @@ interface DataTableProps<T extends { id: number | string }> {
   /** Row checkboxes (pinned left). */
   selection?: { selected: Set<T['id']>; onToggle: (id: T['id']) => void; onTogglePage: () => void; label?: (row: T) => string };
   onRowClick?: (row: T) => void;
+  /** Colour class for the row's left edge, e.g. status (Horilla contracts: green active, red expired …). */
+  rowAccent?: (row: T) => string | undefined;
   /** Buttons for the pinned-right Actions column. */
   rowActions?: (row: T) => ReactNode;
   actionsWidth?: number;
@@ -88,7 +90,7 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
           {p.rows.map((row) => (
             <tr key={row.id} className={cn('group', p.onRowClick && 'cursor-pointer')} onClick={() => p.onRowClick?.(row)}>
               {sel && (
-                <td className={cn(td, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center')} onClick={(e) => e.stopPropagation()}>
+                <td className={cn(td, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', p.rowAccent && cn('border-l-4', p.rowAccent(row)))} onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
                 </td>
               )}

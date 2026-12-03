@@ -18,11 +18,13 @@ export interface EmployeeListState {
   viewMode: EmployeeViewMode;
   selectedIds: number[];
   visibleColumns: string[];
+  /** Optional columns in display order (empty = configured order). */
+  columnOrder: string[];
 }
 
 const initialState: EmployeeListState = {
   search: '', filters: {}, page: 1, perPage: DEFAULT_PAGE_SIZE, sort: 'badge_id', order: 'asc',
-  viewMode: 'list', selectedIds: [], visibleColumns: DEFAULT_EMPLOYEE_COLUMNS,
+  viewMode: 'list', selectedIds: [], visibleColumns: DEFAULT_EMPLOYEE_COLUMNS, columnOrder: [],
 };
 
 const slice = createSlice({
@@ -44,6 +46,8 @@ const slice = createSlice({
       s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((x) => x !== a.payload) : [...s.selectedIds, a.payload];
     },
     setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
+    setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },
+    resetColumns: (s) => { s.visibleColumns = DEFAULT_EMPLOYEE_COLUMNS; s.columnOrder = []; },
   },
 });
 

@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { Lock } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
-import { NAVIGATION, type NavChild, type NavItem } from '@/config/navigation';
+import { NAVIGATION, isChildActive as childActive, isModuleActive as itemActive } from '@/config/navigation';
 import { APP_LOGO, APP_NAME } from '@/constants/app';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { setSidebarOpen } from '@/store/slices/ui.slice';
@@ -17,8 +17,8 @@ const navItem = cva('flex h-[45px] w-full items-center gap-3 rounded-lg px-3 tex
   },
 });
 
-const childActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((p) => path === p || path.startsWith(p + '/'));
-const itemActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((c) => childActive(c, path)));
+/** Flyout only where there is room beside the sidebar and a pointer that hovers (desktop); phones / tablets use the ⋮ submodule menu. */
+const canFlyout = () => window.matchMedia('(min-width: 1024px) and (hover: hover)').matches;
 
 /** Horilla sidebar: pill items; modules with children show a flyout submenu on hover / focus. */
 export function Sidebar() {
@@ -30,6 +30,7 @@ export function Sidebar() {
 
   const show = (label: string, el: HTMLElement) => {
     clearTimeout(closeTimer.current);
+    if (!canFlyout()) return;
     setFlyout({ label, top: el.getBoundingClientRect().top });
   };
   const hide = () => { closeTimer.current = setTimeout(() => setFlyout(null), 150); };
@@ -83,13 +84,13 @@ export function Sidebar() {
       {current?.children && flyout && (
         <div role="menu" aria-label={`${current.label} menu`} onMouseEnter={() => clearTimeout(closeTimer.current)} onMouseLeave={hide}
           style={{ top: Math.min(flyout.top, window.innerHeight - 260) }}
-          className="fixed left-[214px] z-50 w-[200px] rounded-[10px] border border-border bg-popover p-1.5 shadow-[0_8px_24px_-4px_rgb(15_23_42/0.12)] animate-in fade-in-0">
+          className="fixed left-[214px] z-50 w-max min-w-[200px] rounded-[10px] border border-border bg-popover p-1.5 shadow-[0_8px_24px_-4px_rgb(15_23_42/0.12)] animate-in fade-in-0">
           <ul className="space-y-0.5">
             {current.children.map((c) => (
               <li key={c.to}>
                 <Link to={c.to} role="menuitem" onClick={close} onFocus={() => clearTimeout(closeTimer.current)} onBlur={hide}
                   className={cn('block truncate rounded-md px-3 py-1.5 text-[13px] transition-colors',
-                    childActive(c, pathname) ? 'bg-primary font-semibold text-white shadow-[0_4px_14px_-4px_rgb(20_20_30/0.25)]' : 'text-text-soft hover:bg-muted hover:text-foreground')}>
+                    childActive(c, pathname) ? 'bg-primary font-semibold text-white shadow-[0_4px_14px_-4px_rgb(20_20_30/0.25)]' : 'text-text-soft outline-none hover:bg-accent hover:text-primary focus-visible:bg-accent focus-visible:text-primary')}>
                   {c.label}
                 </Link>
               </li>

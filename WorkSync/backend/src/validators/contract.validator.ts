@@ -44,3 +44,40 @@ export const contractSchema = z.object({
 export type ContractInput = z.infer<typeof contractSchema>;
 
 export const currentContractQuery = z.object({ employee_id: z.coerce.number().int().positive() });
+
+const id = z.coerce.number().int().positive();
+const date = z.string().regex(DATE);
+const amountParam = z.coerce.number().min(0);
+/** Comma-separated list of allowed values, e.g. contract_status=draft,active */
+const csvOf = <T extends readonly [string, ...string[]]>(list: T) => z.string().transform((v) => v.split(',').filter(Boolean))
+  .pipe(z.array(z.enum(list)).min(1));
+
+/** GET /api/contracts — search, filters, sort, paging (Horilla "Filter Contracts"). */
+export const contractListQuery = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(200).default(20),
+  sort: z.enum(['contract_name', 'employee', 'contract_start_date', 'contract_end_date', 'wage', 'contract_status']).default('contract_start_date'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+  search: z.string().trim().max(100).optional(),
+  employee_id: id.optional(),
+  wage_type: z.enum(WAGE_TYPES).optional(),
+  filing_status: z.enum(FILING_STATUSES).optional(),
+  pay_frequency: z.enum(PAY_FREQUENCIES).optional(),
+  contract_status: csvOf(CONTRACT_STATUSES).optional(),
+  company_id: id.optional(),
+  department_id: id.optional(),
+  job_position_id: id.optional(),
+  job_role_id: id.optional(),
+  shift_id: id.optional(),
+  work_type_id: id.optional(),
+  start_from: date.optional(),
+  start_to: date.optional(),
+  end_from: date.optional(),
+  end_to: date.optional(),
+  wage_min: amountParam.optional(),
+  wage_max: amountParam.optional(),
+});
+export type ContractListQuery = z.infer<typeof contractListQuery>;
+
+export const contractStatusBody = z.object({ contract_status: z.enum(CONTRACT_STATUSES, { error: 'Invalid status' }) });
+export const contractIdsBody = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1, 'Select at least one contract').max(1000) });
