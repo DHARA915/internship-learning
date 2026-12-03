@@ -29,10 +29,9 @@ function Chip({ children, to }: { children: ReactNode; to?: string }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col overflow-hidden rounded-lg border border-border lg:max-h-[min(460px,calc(100vh-380px))] lg:min-h-[300px]">
-      <h2 className="shrink-0 bg-muted px-4 py-3 text-[15px] font-semibold">{title}</h2>
-      {/* Each card scrolls on its own; the title stays put (Horilla). */}
-      <div tabIndex={0} aria-label={`${title} details`} className="min-h-0 flex-1 overflow-y-auto px-4 py-2 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-primary/30">{children}</div>
+    <section aria-label={title} className="overflow-hidden rounded-lg border border-border">
+      <h2 className="bg-muted px-4 py-3 text-[15px] font-semibold">{title}</h2>
+      <div className="px-4 py-2">{children}</div>
     </section>
   );
 }
@@ -53,55 +52,59 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   const chip = (v: string | null | undefined) => (v ? <Chip>{v}</Chip> : null);
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-      <Card title="Personal Information">
-        <Group title="Basic">
-          <Row label="Date of birth" value={formatDate(e.dob)} /><Row label="Gender" value={e.gender} />
-          <Row label="Qualification" value={e.qualification} /><Row label="Experience" value={e.experience} />
-          <Row label="Marital status" value={e.marital_status} /><Row label="Children" value={e.children} />
-        </Group>
-        <Group title="Address">
-          <Row label="Address" value={e.address} /><Row label="City" value={e.city} /><Row label="State" value={e.state} />
-          <Row label="Country" value={e.country} /><Row label="Zip" value={e.zip} />
-        </Group>
-        <Group title="Emergency contact">
-          <Row label="Contact number" value={e.emergency_contact} /><Row label="Contact name" value={e.emergency_contact_name} />
-          <Row label="Relation" value={e.emergency_contact_relation} />
-        </Group>
-      </Card>
+    // One scroll area for all three cards (Horilla); the page itself stays put.
+    <div tabIndex={0} aria-label="About details"
+      className="-mr-2 overflow-y-auto pr-2 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-primary/30 lg:max-h-[max(300px,calc(100vh-460px))]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+        <Card title="Personal Information">
+          <Group title="Basic">
+            <Row label="Date of birth" value={formatDate(e.dob)} /><Row label="Gender" value={e.gender} />
+            <Row label="Qualification" value={e.qualification} /><Row label="Experience" value={e.experience} />
+            <Row label="Marital status" value={e.marital_status} /><Row label="Children" value={e.children} />
+          </Group>
+          <Group title="Address">
+            <Row label="Address" value={e.address} /><Row label="City" value={e.city} /><Row label="State" value={e.state} />
+            <Row label="Country" value={e.country} /><Row label="Zip" value={e.zip} />
+          </Group>
+          <Group title="Emergency contact">
+            <Row label="Contact number" value={e.emergency_contact} /><Row label="Contact name" value={e.emergency_contact_name} />
+            <Row label="Relation" value={e.emergency_contact_relation} />
+          </Group>
+        </Card>
 
-      <Card title="Work Information">
-        <Group>
-          <Row label="Department" value={chip(s.department)} />
-          <Row label="Job Position" value={chip(s.job_position)} />
-          <Row label="Job Role" value={chip(s.job_role)} />
-          <Row label="Shift Information" value={chip(s.shift)} />
-          <Row label="Work Type" value={chip(s.work_type)} />
-          <Row label="Employee Type" value={chip(s.employee_type)} />
-          <Row label="Reporting Manager" value={w?.reporting_manager_id && s.reporting_manager
-            ? <Chip to={paths.employee.view(w.reporting_manager_id)}><Avatar size="xs" />{s.reporting_manager}</Chip> : null} />
-          <Row label="Salary" value={contract
-            ? <Chip to={paths.payroll.updateContract(contract.id)}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
-          <Row label="Company" value={chip(s.company)} />
-          <Row label="Work Location" value={w?.location} />
-          <Row label="Work Email" value={w?.email} />
-          <Row label="Work Phone" value={w?.mobile} />
-          <Row label="Joining Date" value={formatDate(w?.date_joining)} />
-          <Row label="End Date" value={formatDate(w?.contract_end_date)} />
-          <Row label="Tags" value={tags.length ? (
-            <span className="flex flex-wrap justify-end gap-1">{tags.map((t) => <span key={t.id} className="rounded-full bg-[#2f6fed] px-2 py-0.5 text-[11px] font-semibold text-white">{t.name}</span>)}</span>
-          ) : null} />
-        </Group>
-      </Card>
+        <Card title="Work Information">
+          <Group>
+            <Row label="Department" value={chip(s.department)} />
+            <Row label="Job Position" value={chip(s.job_position)} />
+            <Row label="Job Role" value={chip(s.job_role)} />
+            <Row label="Shift Information" value={chip(s.shift)} />
+            <Row label="Work Type" value={chip(s.work_type)} />
+            <Row label="Employee Type" value={chip(s.employee_type)} />
+            <Row label="Reporting Manager" value={w?.reporting_manager_id && s.reporting_manager
+              ? <Chip to={paths.employee.view(w.reporting_manager_id)}><Avatar size="xs" />{s.reporting_manager}</Chip> : null} />
+            <Row label="Salary" value={contract
+              ? <Chip to={paths.payroll.updateContract(contract.id)}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
+            <Row label="Company" value={chip(s.company)} />
+            <Row label="Work Location" value={w?.location} />
+            <Row label="Work Email" value={w?.email} />
+            <Row label="Work Phone" value={w?.mobile} />
+            <Row label="Joining Date" value={formatDate(w?.date_joining)} />
+            <Row label="End Date" value={formatDate(w?.contract_end_date)} />
+            <Row label="Tags" value={tags.length ? (
+              <span className="flex flex-wrap justify-end gap-1">{tags.map((t) => <span key={t.id} className="rounded-full bg-[#2f6fed] px-2 py-0.5 text-[11px] font-semibold text-white">{t.name}</span>)}</span>
+            ) : null} />
+          </Group>
+        </Card>
 
-      <Card title="Bank Information">
-        <Group>
-          <Row label="Bank Name" value={b?.bank_name} /><Row label="Account Number" value={b?.account_number} />
-          <Row label="Branch" value={b?.branch} /><Row label="Bank Address" value={b?.address} />
-          <Row label="Bank Code #1" value={b?.bank_code_1} /><Row label="Bank Code #2" value={b?.bank_code_2} />
-          <Row label="Country" value={b?.country} /><Row label="State" value={b?.state} /><Row label="City" value={b?.city} />
-        </Group>
-      </Card>
+        <Card title="Bank Information">
+          <Group>
+            <Row label="Bank Name" value={b?.bank_name} /><Row label="Account Number" value={b?.account_number} />
+            <Row label="Branch" value={b?.branch} /><Row label="Bank Address" value={b?.address} />
+            <Row label="Bank Code #1" value={b?.bank_code_1} /><Row label="Bank Code #2" value={b?.bank_code_2} />
+            <Row label="Country" value={b?.country} /><Row label="State" value={b?.state} /><Row label="City" value={b?.city} />
+          </Group>
+        </Card>
+      </div>
     </div>
   );
 }
