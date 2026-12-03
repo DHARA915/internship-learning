@@ -1,17 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, Info, LoaderCircle } from 'lucide-react';
+import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { cn } from '@/lib/cn';
 import { ApiError } from '@/services/http/apiError';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useContractMutations } from '@/hooks/queries/payroll/useContracts';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
-import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
+import { type ComboboxOption } from '@/components/ui/combobox';
+import { FieldWrapper, FormField } from '@/components/common/form-field';
 import { contractFormSchema, emptyContractForm, type ContractFormValues } from '../schemas/contract.schema';
 import { toContractFormValues } from '../services/contract.service';
 import {
@@ -60,7 +57,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     return { ...emptyContractForm(), employee_id: defaultEmployeeId };
   }, [detail, defaultEmployeeId]);
   const form = useForm<ContractFormValues>({ resolver: zodResolver(contractFormSchema), defaultValues: defaults, mode: 'onTouched' });
-  const { register, control, handleSubmit, setError, setValue, watch, reset, formState: { errors } } = form;
+  const { control, handleSubmit, setError, setValue, watch, reset, formState: { errors } } = form;
   useEffect(() => { reset(defaults); }, [defaults, reset]);
 
   const dept = watch('department_id');
@@ -95,43 +92,39 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   }, () => setFormError('Please correct the highlighted fields'));
 
   const err = (name: Path) => errors[name]?.message;
-  const label = (htmlFor: string, text: ReactNode, opts: { required?: boolean; help?: string } = {}) => (
-    <label htmlFor={htmlFor} className="mb-1.5 flex items-center gap-1 text-[13px] font-medium text-text-body">
-      {text}{opts.required && <span className="text-primary">*</span>}
-      {opts.help && <span title={opts.help} aria-label={opts.help} className="text-muted-foreground"><Info className="size-3.5" /></span>}
-    </label>
-  );
   const message = (name: Path) => err(name) && <p role="alert" className="mt-1 text-xs text-destructive">{err(name)}</p>;
-  const field = (name: Path, text: string, control: ReactNode, opts: { required?: boolean; help?: string; wide?: boolean } = {}) => (
-    <div key={name} className={cn('min-w-0', opts.wide && 'sm:col-span-2')}>
-      {label(`c-${name}`, text, opts)}{control}{message(name)}
-    </div>
-  );
-  const select = (name: Path, text: string, opts: ComboboxOption[] | readonly ComboboxOption[], extra: { required?: boolean; help?: string; clears?: Path[] } = {}) =>
-    field(name, text, (
-      <Controller control={control} name={name} render={({ field: f }) => (
-        <Combobox ref={f.ref} id={`c-${name}`} look="form" aria-label={text} state={err(name) ? 'invalid' : 'default'} clearable={!extra.required}
-          value={(f.value as string) ?? ''} onBlur={f.onBlur} options={[...opts]} placeholder={`---Choose ${text}---`}
-          onChange={(v) => { if (v !== f.value) extra.clears?.forEach((c) => setValue(c, '', { shouldDirty: true })); f.onChange(v); }} />
-      )} />
-    ), extra);
-  const text = (name: Path, t: string, extra: { required?: boolean; help?: string; type?: string; placeholder?: string } = {}) =>
-    field(name, t, <Input id={`c-${name}`} type={extra.type ?? 'text'} inputMode={extra.type === 'number' ? 'decimal' : undefined}
-      min={extra.type === 'number' ? 0 : undefined} step={extra.type === 'number' ? '0.01' : undefined}
-      state={err(name) ? 'invalid' : 'default'} placeholder={extra.placeholder ?? t} {...register(name)} />, extra);
-  const toggle = (name: Path, t: string, help: string) => field(name, t, (
-    <Controller control={control} name={name} render={({ field: f }) => (
-      <Switch id={`c-${name}`} checked={Boolean(f.value)} onCheckedChange={f.onChange} />
+  const select = (name: Path, text: string, opts: ComboboxOption[] | readonly ComboboxOption[], extra: { required?: boolean; help?: string; clears?: Path[] } = {}) => (
+    <Controller key={name} control={control} name={name} render={({ field: f }) => (
+      <FormField type="select" look="detail" id={`c-${name}`} name={name} label={text} required={extra.required} help={extra.help}
+        clearable={!extra.required} options={opts} placeholder={`---Choose ${text}---`} error={err(name)}
+        value={(f.value as string) ?? ''} onBlur={f.onBlur} inputRef={f.ref}
+        onChange={(value) => { if (value !== f.value) extra.clears?.forEach((c) => setValue(c, '', { shouldDirty: true })); f.onChange(value); }} />
     )} />
-  ), { help });
+  );
+  const text = (name: Path, t: string, extra: { required?: boolean; help?: string; type?: 'text' | 'date' | 'number'; placeholder?: string } = {}) => {
+    const num = extra.type === 'number';
+    return (
+      <Controller key={name} control={control} name={name} render={({ field: f }) => (
+        <FormField type={extra.type ?? 'text'} look="detail" id={`c-${name}`} name={name} label={t} required={extra.required} help={extra.help}
+          inputMode={num ? 'decimal' : undefined} min={num ? 0 : undefined} step={num ? '0.01' : undefined}
+          placeholder={extra.placeholder ?? t} error={err(name)} value={(f.value as string) ?? ''}
+          onChange={(value: string) => f.onChange(value)} onBlur={f.onBlur} inputRef={f.ref} />
+      )} />
+    );
+  };
+  const toggle = (name: Path, t: string, help: string) => (
+    <Controller key={name} control={control} name={name} render={({ field: f }) => (
+      <FormField type="switch" look="detail" id={`c-${name}`} name={name} label={t} help={help} error={err(name)}
+        value={Boolean(f.value)} onChange={(value) => f.onChange(value)} />
+    )} />
+  );
 
   const status = (
-    <div className="w-[160px]">
-      <Controller control={control} name="contract_status" render={({ field: f }) => (
-        <Combobox id="c-contract_status" look="form" aria-label="Contract status" clearable={false} value={f.value} onChange={f.onChange}
-          state={err('contract_status') ? 'invalid' : 'default'} options={[...CONTRACT_STATUS_OPTIONS]} />
-      )} />
-    </div>
+    <Controller control={control} name="contract_status" render={({ field: f }) => (
+      <FormField type="select" id="c-contract_status" name="contract_status" aria-label="Contract status" className="w-[160px]" clearable={false}
+        options={CONTRACT_STATUS_OPTIONS} value={f.value} onChange={(value) => f.onChange(value)} onBlur={f.onBlur} inputRef={f.ref}
+        error={err('contract_status')} showError={false} />
+    )} />
   );
   const banner = formError && <p role="alert" className="mt-3 rounded-md border border-destructive/30 border-l-4 border-l-destructive bg-danger-soft px-3 py-2.5 text-xs text-destructive">{formError}</p>;
   const dialog = variant === 'dialog';
@@ -179,10 +172,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {select('job_role_id', 'Job Role', options.roles)}
           {select('shift_id', 'Shift', options.shifts)}
           {select('work_type_id', 'Work Type', options.workTypes)}
-          <div className="min-w-0">
-            {label('c-document', 'Contract Document')}
+          <FieldWrapper look="detail" id="c-document" label="Contract Document">
             <DocumentDrop id="c-document" current={detail?.contract_document ?? null} value={doc} onChange={setDoc} />
-          </div>
+          </FieldWrapper>
           {toggle('deduct_leave_from_basic_pay', 'Take Loss Of Pay Off Basic Pay', HELP.lop)}
           {toggle('calculate_daily_leave_amount', 'Calculate Daily Leave Amount', HELP.daily)}
           {calcDaily
@@ -190,7 +182,10 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
             : text('deduction_for_one_leave_amount', 'Deduction For One Leave Amount', { help: HELP.fixed, type: 'number' })}
           {toggle('loss_of_pay_is_pretax', 'Loss Of Pay Is Pre-Tax', HELP.pretax)}
           {calcDaily ? select('daily_leave_amount_divisor', 'Daily Leave Amount Divided By', LEAVE_DIVISOR_OPTIONS, { required: true, help: HELP.divisor }) : <div />}
-          {field('note', 'Note', <Textarea id="c-note" rows={4} placeholder="Note" state={err('note') ? 'invalid' : 'default'} {...register('note')} />, { wide: true })}
+          <Controller control={control} name="note" render={({ field: f }) => (
+            <FormField type="textarea" look="detail" id="c-note" name="note" label="Note" rows={4} placeholder="Note" className="sm:col-span-2"
+              error={err('note')} value={f.value ?? ''} onChange={(value) => f.onChange(value)} onBlur={f.onBlur} inputRef={f.ref} />
+          )} />
         </div>
         <div className="mt-8 flex justify-end">
           <Button type="submit" disabled={saving}>

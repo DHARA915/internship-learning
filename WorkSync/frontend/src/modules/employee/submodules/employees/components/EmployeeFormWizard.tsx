@@ -8,11 +8,8 @@ import { ApiError } from '@/services/http/apiError';
 import { COUNTRIES } from '@/constants/countries';
 import { useStates } from '@/hooks/common/useStates';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Combobox } from '@/components/ui/combobox';
-import { MultiCombobox } from '@/components/ui/multi-combobox';
-import { Textarea } from '@/components/ui/textarea';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { FormField, type InputType } from '@/components/common/form-field';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
 import type { EmployeeLookups, PhotoChange } from '../types/employee.types';
 import { PhotoPicker } from './PhotoPicker';
@@ -62,7 +59,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const [photo, setPhoto] = useState<PhotoChange>(null);
   const [creating, setCreating] = useState<{ field: Path; target: LookupTarget; name: string } | null>(null);
   const form = useForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' });
-  const { register, control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, formState: { errors, isDirty } } = form;
+  const { control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, formState: { errors, isDirty } } = form;
   useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
 
   const personalCountry = watch('personal.country');
@@ -204,45 +201,40 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     setFormError('Please correct the highlighted fields');
   });
 
-  const renderField = (f: Field): ReactNode => {
-    const err = errorOf(f.name)?.message;
-    const state = err ? 'invalid' : 'default';
-    const id = f.name.replace('.', '-');
-    let control: ReactNode;
-    if (f.type === 'select') {
-      control = (
-        <Controller control={formControl} name={f.name} render={({ field }) => (
-          <Combobox ref={field.ref} id={id} name={field.name} look="form" state={state} aria-label={f.label} disabled={f.disabled}
-            value={(field.value as string) ?? ''} onBlur={field.onBlur}
-            onChange={(v) => {
-              if (f.clears && v !== field.value) setValue(f.clears, '' as never, { shouldDirty: true });
-              field.onChange(v);
-            }}
-            options={f.options ?? []} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} emptyText={f.emptyText}
-            onCreate={f.create && ((q) => setCreating({ field: f.name, target: f.create!, name: q }))} createLabel={f.create && `Create New ${f.create.label}`} />
-        )} />
-      );
-    } else if (f.type === 'multiselect') {
-      control = (
-        <Controller control={formControl} name={f.name} render={({ field }) => (
-          <MultiCombobox id={id} state={state} aria-label={f.label} value={(field.value as string[]) ?? []} onChange={field.onChange} onBlur={field.onBlur}
-            options={f.options ?? []} placeholder={`Select ${f.label.toLowerCase()}...`}
-            onCreate={f.create && ((q) => setCreating({ field: f.name, target: f.create!, name: q }))} createLabel={f.create && `Create New ${f.create.label}`} />
-        )} />
-      );
-    } else if (f.type === 'textarea') {
-      control = <Textarea id={id} rows={2} state={state} placeholder={f.label} {...register(f.name)} />;
-    } else {
-      control = <Input id={id} type={f.type ?? 'text'} min={f.type === 'number' ? 0 : undefined} state={state} placeholder={f.placeholder ?? f.label} {...register(f.name)} />;
-    }
-    return (
-      <div key={f.name} className={cn('min-w-0', f.wide && 'sm:col-span-2 lg:col-span-3')}>
-        <label htmlFor={id} className="mb-1.5 block text-xs font-medium">{f.label}{f.required && <span className="ml-0.5 text-primary">*</span>}</label>
-        {control}
-        {err && <p role="alert" className="mt-1 text-xs text-destructive">{err}</p>}
-      </div>
-    );
-  };
+  const renderField = (f: Field): ReactNode => (
+    <Controller key={f.name} control={formControl} name={f.name} render={({ field }) => {
+      const common = {
+        id: f.name.replace('.', '-'), name: f.name, label: f.label, required: f.required, disabled: f.disabled,
+        error: errorOf(f.name)?.message, onBlur: field.onBlur, inputRef: field.ref, className: cn(f.wide && 'sm:col-span-2 lg:col-span-3'),
+      };
+      const create = f.create && {
+        onCreate: (q: string) => setCreating({ field: f.name, target: f.create!, name: q }), createLabel: `Create New ${f.create.label}`,
+      };
+      switch (f.type) {
+        case 'select':
+          return (
+            <FormField {...common} {...create} type="select" options={f.options ?? []} emptyText={f.emptyText}
+              placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} value={(field.value as string) ?? ''}
+              onChange={(value) => {
+                if (f.clears && value !== field.value) setValue(f.clears, '' as never, { shouldDirty: true });
+                field.onChange(value);
+              }} />
+          );
+        case 'multiselect':
+          return (
+            <FormField {...common} {...create} type="multiselect" options={f.options ?? []} placeholder={`Select ${f.label.toLowerCase()}...`}
+              value={(field.value as string[]) ?? []} onChange={(value) => field.onChange(value)} />
+          );
+        case 'textarea':
+          return <FormField {...common} type="textarea" rows={2} placeholder={f.label} value={(field.value as string) ?? ''} onChange={(value) => field.onChange(value)} />;
+        default:
+          return (
+            <FormField {...common} type={(f.type ?? 'text') as InputType} min={f.type === 'number' ? 0 : undefined} placeholder={f.placeholder ?? f.label}
+              value={(field.value as string) ?? ''} onChange={(value: string) => field.onChange(value)} />
+          );
+      }
+    }} />
+  );
 
   const last = step === STEPS.length - 1;
   return (

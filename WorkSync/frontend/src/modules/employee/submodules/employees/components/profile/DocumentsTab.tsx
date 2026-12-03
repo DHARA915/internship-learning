@@ -7,7 +7,7 @@ import { useDocumentMutations, useEmployeeDocuments } from '@/hooks/queries/empl
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { FieldWrapper, FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 
@@ -49,14 +49,10 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
       {open && (
         <DialogContent title="Upload Document" size="sm">
           <form noValidate onSubmit={submit} className="space-y-4">
-            <div>
-              <label htmlFor="doc-title" className="mb-1.5 block text-xs font-medium">Title<span className="ml-0.5 text-primary">*</span></label>
-              <Input id="doc-title" value={title} maxLength={150} placeholder="e.g. Passport" state={errors.title ? 'invalid' : 'default'} onChange={(e) => setTitle(e.target.value)} />
-              {errors.title && <p role="alert" className="mt-1 text-xs text-destructive">{errors.title}</p>}
-            </div>
-            <div>
-              <span className="mb-1.5 block text-xs font-medium">Document<span className="ml-0.5 text-primary">*</span></span>
-              <button type="button" onClick={() => input.current?.click()}
+            <FormField type="text" id="doc-title" name="title" label="Title" placeholder="e.g. Passport" maxLength={150}
+              value={title} onChange={(value) => setTitle(value)} error={errors.title} required />
+            <FieldWrapper id="doc-file" label="Document" error={errors.document} required>
+              <button id="doc-file" type="button" onClick={() => input.current?.click()}
                 onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}
                 className={`flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed px-3 py-5 text-xs hover:border-primary hover:bg-accent ${errors.document ? 'border-destructive' : 'border-input'}`}>
                 <Upload className="size-5 text-primary" />
@@ -64,8 +60,7 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
                 <span className="text-muted-foreground">PDF, JPG, PNG or WebP · up to 10 MB</span>
               </button>
               <input ref={input} type="file" accept={ACCEPT} hidden aria-label="Document file" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-              {errors.document && <p role="alert" className="mt-1 text-xs text-destructive">{errors.document}</p>}
-            </div>
+            </FieldWrapper>
             <div className="flex justify-end">
               <Button type="submit" disabled={upload.isPending}>
                 {upload.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} {upload.isPending ? 'Uploading…' : 'Save'}
