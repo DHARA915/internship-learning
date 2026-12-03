@@ -9,6 +9,7 @@ import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { fetchEmployeeIds, useEmployeeLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
 import { employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
+import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
@@ -85,13 +86,19 @@ export default function EmployeeListPage() {
     dispatch(A.setFilters(next));
   };
 
+  const { can } = usePermission();
+  const canEdit = can(P.employee.edit);
+  const canArchive = can(P.employee.archive);
+  const canDelete = can(P.employee.delete);
+  const canExport = can(P.employee.export);
+  const selectable = canExport || canArchive || canDelete;
   const handlers: EmployeeRowHandlers = useMemo(() => ({
     onOpen: (e) => navigate(paths.employee.view(e.id)),
-    onEdit: (e) => navigate(paths.employee.edit(e.id)),
-    onExport: (e) => employeeService.exportCsv({}, [e.id]),
-    onToggleActive: (e) => setConfirm({ kind: e.is_active ? 'archive' : 'unarchive', ids: [e.id], name: e.full_name }),
-    onDelete: (e) => setConfirm({ kind: 'delete', ids: [e.id], name: e.full_name }),
-  }), [navigate]);
+    onEdit: canEdit ? (e) => navigate(paths.employee.edit(e.id)) : undefined,
+    onExport: canExport ? (e) => employeeService.exportCsv({}, [e.id]) : undefined,
+    onToggleActive: canArchive ? (e) => setConfirm({ kind: e.is_active ? 'archive' : 'unarchive', ids: [e.id], name: e.full_name }) : undefined,
+    onDelete: canDelete ? (e) => setConfirm({ kind: 'delete', ids: [e.id], name: e.full_name }) : undefined,
+  }), [navigate, canEdit, canExport, canArchive, canDelete]);
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
   const onTogglePage = () => {
     const ids = rows.map((r) => r.id);
@@ -105,13 +112,15 @@ export default function EmployeeListPage() {
 
   const rowActions = (r: EmployeeListItem) => (
     <>
-      <RowActionButton label={`Export ${r.full_name}`} onClick={() => handlers.onExport(r)}><Download /></RowActionButton>
+      {handlers.onExport && <RowActionButton label={`Export ${r.full_name}`} onClick={() => handlers.onExport?.(r)}><Download /></RowActionButton>}
       <RowActionButton label={`View ${r.full_name}`} onClick={() => handlers.onOpen(r)}><Eye /></RowActionButton>
-      <RowActionButton tone="danger" label={`${r.is_active ? 'Archive' : 'Un-archive'} ${r.full_name}`} onClick={() => handlers.onToggleActive(r)}>
-        {r.is_active ? <Archive /> : <ArchiveRestore />}
-      </RowActionButton>
-      <RowActionButton label={`Edit ${r.full_name}`} onClick={() => handlers.onEdit(r)}><SquarePen /></RowActionButton>
-      <RowActionButton tone="danger" label={`Delete ${r.full_name}`} onClick={() => handlers.onDelete(r)}><Trash2 /></RowActionButton>
+      {handlers.onToggleActive && (
+        <RowActionButton tone="danger" label={`${r.is_active ? 'Archive' : 'Un-archive'} ${r.full_name}`} onClick={() => handlers.onToggleActive?.(r)}>
+          {r.is_active ? <Archive /> : <ArchiveRestore />}
+        </RowActionButton>
+      )}
+      {handlers.onEdit && <RowActionButton label={`Edit ${r.full_name}`} onClick={() => handlers.onEdit?.(r)}><SquarePen /></RowActionButton>}
+      {handlers.onDelete && <RowActionButton tone="danger" label={`Delete ${r.full_name}`} onClick={() => handlers.onDelete?.(r)}><Trash2 /></RowActionButton>}
     </>
   );
 
@@ -153,19 +162,23 @@ export default function EmployeeListPage() {
             <ListFilter className="size-4" /> Filter
             {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, s.selectedIds)}>
-                <Download className="size-4" /> {s.selectedIds.length ? `Export (${s.selectedIds.length})` : 'Export'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={!s.selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: s.selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>
-              <DropdownMenuItem disabled={!s.selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: s.selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>
-              <DropdownMenuItem tone="danger" disabled={!s.selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: s.selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button onClick={() => navigate(paths.employee.create())}><SquarePlus className="size-4" /> Create</Button>
+          {selectable && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                {canExport && (
+                  <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, s.selectedIds)}>
+                    <Download className="size-4" /> {s.selectedIds.length ? `Export (${s.selectedIds.length})` : 'Export'}
+                  </DropdownMenuItem>
+                )}
+                {canExport && (canArchive || canDelete) && <DropdownMenuSeparator />}
+                {canArchive && <DropdownMenuItem disabled={!s.selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: s.selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>}
+                {canArchive && <DropdownMenuItem disabled={!s.selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: s.selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>}
+                {canDelete && <DropdownMenuItem tone="danger" disabled={!s.selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: s.selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          {can(P.employee.create) && <Button onClick={() => navigate(paths.employee.create())}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>
 
@@ -174,7 +187,7 @@ export default function EmployeeListPage() {
       {/* Select / status */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {s.selectedIds.length === 0 ? (
+          {!selectable ? null : s.selectedIds.length === 0 ? (
             <Button variant="outlinePrimary" size="sm" className="h-[34px] px-4" disabled={!total} onClick={() => void selectAll()}>Select ({total})</Button>
           ) : (
             <>
@@ -197,7 +210,7 @@ export default function EmployeeListPage() {
         {list.isError ? (
           <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
         ) : s.viewMode === 'card' && rows.length ? (
-          <EmployeeCardGrid rows={rows} selected={selected} onToggle={onToggle} {...handlers} />
+          <EmployeeCardGrid rows={rows} selected={selected} onToggle={selectable ? onToggle : undefined} {...handlers} />
         ) : (
           <DataTable<EmployeeListItem>
             rows={rows}
@@ -207,10 +220,10 @@ export default function EmployeeListPage() {
             columns={columns}
             sort={{ key: s.sort, order: s.order }}
             onSort={(k) => dispatch(A.toggleSort(k as EmployeeSortKey))}
-            selection={{ selected, onToggle, onTogglePage, label: (r) => r.full_name }}
+            selection={selectable ? { selected, onToggle, onTogglePage, label: (r) => r.full_name } : undefined}
             onRowClick={handlers.onOpen}
             rowActions={rowActions}
-            actionsWidth={185}
+            actionsWidth={36 * (1 + [canExport, canArchive, canEdit, canDelete].filter(Boolean).length) + 5}
             actionsHeader={<ColumnChooser columns={orderedColumns} visible={s.visibleColumns} locked={EMPLOYEE_PRIMARY_COLUMN}
               onChange={(v) => dispatch(A.setVisibleColumns(v))} onReorder={(o) => dispatch(A.setColumnOrder(o))} onReset={() => dispatch(A.resetColumns())} />}
           />

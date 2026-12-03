@@ -8,6 +8,21 @@ import type { EmployeeListQuery, Paged, EmployeeListItem } from '../../types/emp
 import type { EmployeeInput } from '../../validators/employee/employee.employees.validator.js';
 import type { Actor } from '../../types/employee/employee.profile.types.js';
 import { employeeProfileService } from './employee.profile.service.js';
+import { P, type FieldAccess, type FieldGroup } from '../../constants/permissions.js';
+import { accessService } from '../access/access.service.js';
+import { accountRepository } from '../../repositories/access/access.account.repository.js';
+import { PERSONAL_GROUP } from '../../repositories/employee/employee.employees.repository.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+
+type Found = NonNullable<Awaited<ReturnType<typeof employeeRepository.findById>>>;
+
+/** Hides field groups the viewer may not see; tells the client what it may view or edit. */
+export function filterFields(found: Found, fields: Record<FieldGroup, FieldAccess>) {
+  const employee = { ...found.employee };
+  if (fields.personal === 'hidden') for (const k of PERSONAL_GROUP) employee[k] = null;
+  const restricted = (Object.keys(fields) as FieldGroup[]).filter((g) => fields[g] === 'hidden');
+  return { ...found, employee, bank: fields.sensitive === 'hidden' ? null : found.bank, field_access: fields, restricted };
+}
 
 const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
   ['Badge ID', 'badge_id'], ['Employee', 'full_name'], ['Email', 'email'], ['Phone', 'phone'], ['Job Position', 'job_position'],
@@ -20,30 +35,41 @@ const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
 
 /** Employee business rules. */
 export const employeeService = {
-  async list(q: EmployeeListQuery): Promise<Paged<EmployeeListItem>> {
-    const { rows, total } = await employeeRepository.list(q);
+  async list(access: ResolvedAccess, q: EmployeeListQuery): Promise<Paged<EmployeeListItem>> {
+    const { rows, total } = await employeeRepository.list(q, accessService.require(access, P.employee.view));
     return { data: rows, total, page: q.page, per_page: q.per_page };
   },
 
-  listIds: (q: Partial<EmployeeListQuery>) => employeeRepository.listIds(q),
+  listIds: (access: ResolvedAccess, q: Partial<EmployeeListQuery>) => employeeRepository.listIds(q, accessService.require(access, P.employee.view)),
 
-  async get(id: number) {
+  /** Raw record (no access checks); for internal use. */
+  async load(id: number): Promise<Found> {
     const found = await employeeRepository.findById(id);
     if (!found) throw AppError.notFound('Employee not found');
     return found;
   },
 
+  /** One employee as the viewer may see it. */
+  async get(access: ResolvedAccess, id: number) {
+    const found = await this.load(id);
+    await accessService.requireReach(access, P.employee.view, [id]);
+    return filterFields(found, accessService.fieldAccess(access, id));
+  },
+
   nextBadgeId: () => employeeRepository.nextBadgeId(),
 
   /** Creates an employee; an empty Badge ID gets the next EMP#### (retries once if two saves race). */
-  async create(input: EmployeeInput) {
+  async create(access: ResolvedAccess, input: EmployeeInput) {
+    accessService.require(access, P.employee.create);
+    if (access.fields.personal !== 'edit') throw AppError.forbidden("You can't add personal details");
+    if (access.fields.sensitive !== 'edit') input = { ...input, bank: undefined as never };
     await this.checkManager(null, input.work.reporting_manager_id);
     const auto = !input.personal.badge_id;
     for (let attempt = 0; ; attempt++) {
       const personal = auto ? { ...input.personal, badge_id: await employeeRepository.nextBadgeId() } : input.personal;
       try {
         const id = await employeeRepository.create({ ...input, personal });
-        return this.get(id);
+        return filterFields(await this.load(id), access.fields);
       } catch (err) {
         const e = err as { code?: string; constraint?: string };
         if (auto && attempt === 0 && e.code === '23505' && e.constraint === 'employees_badge_id_unique') continue;
@@ -53,15 +79,18 @@ export const employeeService = {
   },
 
   /** Updates an employee; with `by`, the changed fields are saved to its History. */
-  async update(id: number, input: EmployeeInput, by?: Actor) {
-    const before = await employeeRepository.findById(id);
-    if (!before) throw AppError.notFound('Employee not found');
+  async update(access: ResolvedAccess, id: number, input: EmployeeInput, by?: Actor) {
+    const before = await this.load(id);
+    await accessService.requireReach(access, P.employee.edit, [id]);
+    const fields = accessService.fieldAccess(access, id);
+    // Separation of duties: nobody edits their own bank details (Super Admin aside).
+    const groups = { personal: fields.personal === 'edit', bank: fields.sensitive === 'edit' && (access.all || !accessService.isSelf(access, id)) };
     if (!input.personal.badge_id) throw AppError.unprocessable('Please correct the highlighted fields', { 'personal.badge_id': 'This field is required' });
     await this.checkManager(id, input.work.reporting_manager_id);
-    await employeeRepository.update(id, input);
-    const after = await this.get(id);
+    await employeeRepository.update(id, input, groups);
+    const after = await this.load(id);
     if (by) await employeeProfileService.record(id, before, after, by);
-    return after;
+    return filterFields(after, fields);
   },
 
   /** A reporting manager must exist and must not be the employee themselves. */
@@ -75,11 +104,18 @@ export const employeeService = {
     }
   },
 
-  async setActive(ids: number[], isActive: boolean) {
-    return { updated: await employeeRepository.setActive(ids, isActive) };
+  /** Archive / restore. Archiving also disables the employees' logins and ends their sessions. */
+  async setActive(access: ResolvedAccess, ids: number[], isActive: boolean) {
+    await accessService.requireReach(access, P.employee.archive, ids);
+    if (ids.some((id) => accessService.isSelf(access, id))) throw AppError.forbidden("You can't archive your own record");
+    const updated = await employeeRepository.setActive(ids, isActive);
+    if (!isActive) await accountRepository.deactivateForEmployees(ids);
+    return { updated };
   },
 
-  async remove(ids: number[]) {
+  async remove(access: ResolvedAccess, ids: number[]) {
+    await accessService.requireReach(access, P.employee.delete, ids);
+    if (ids.some((id) => accessService.isSelf(access, id))) throw AppError.forbidden("You can't delete your own record");
     const { deleted, photos } = await employeeRepository.remove(ids);
     if (!deleted) throw AppError.notFound('Employee not found');
     photos.forEach(removeUpload);
@@ -87,7 +123,13 @@ export const employeeService = {
   },
 
   /** Saves an uploaded photo (already validated by the upload middleware) and deletes the old file. */
-  async setPhoto(id: number, file: Express.Multer.File) {
+  async setPhoto(access: ResolvedAccess, id: number, file: Express.Multer.File) {
+    try {
+      await accessService.requireReach(access, P.employee.edit, [id]);
+    } catch (err) {
+      fs.rm(file.path, { force: true }, () => {});
+      throw err;
+    }
     const old = await employeeRepository.getPhoto(id);
     if (old === undefined) {
       fs.rm(file.path, { force: true }, () => {});
@@ -99,7 +141,8 @@ export const employeeService = {
     return { photo_url: url };
   },
 
-  async removePhoto(id: number) {
+  async removePhoto(access: ResolvedAccess, id: number) {
+    await accessService.requireReach(access, P.employee.edit, [id]);
     const old = await employeeRepository.getPhoto(id);
     if (old === undefined) throw AppError.notFound('Employee not found');
     await employeeRepository.setPhoto(id, null);
@@ -107,8 +150,8 @@ export const employeeService = {
     return { photo_url: null };
   },
 
-  async exportCsv(q: Partial<EmployeeListQuery>, ids?: number[]) {
-    const rows = await employeeRepository.exportRows(q, ids);
+  async exportCsv(access: ResolvedAccess, q: Partial<EmployeeListQuery>, ids?: number[]) {
+    const rows = await employeeRepository.exportRows(q, accessService.require(access, P.employee.export), ids);
     const lines = [EXPORT_COLUMNS.map((c) => c[0]).join(','), ...rows.map((r) => EXPORT_COLUMNS.map((c) => csvCell(r[c[1]])).join(','))];
     return '﻿' + lines.join('\r\n');
   },

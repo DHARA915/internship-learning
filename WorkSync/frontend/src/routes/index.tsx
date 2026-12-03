@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router';
-import { authRoutes } from '@/modules/auth';
+import { accountRoutes, authRoutes } from '@/modules/auth';
+import { settingsRoutes } from '@/modules/settings';
 import { employeeRoutes } from '@/modules/employee';
 import { payrollRoutes } from '@/modules/payroll';
 import { ProtectedRoute } from './guards/ProtectedRoute';
@@ -16,6 +17,7 @@ export const router = createBrowserRouter([
   {
     Component: ProtectedRoute,
     children: [
+      ...accountRoutes,
       {
         lazy: async () => ({ Component: (await import('@/components/layout/AppLayout')).default }),
         children: [
@@ -23,6 +25,7 @@ export const router = createBrowserRouter([
           { path: 'dashboard', handle: { crumb: 'Dashboard' }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }) },
           employeeRoutes,
           payrollRoutes,
+          settingsRoutes,
         ],
       },
     ],

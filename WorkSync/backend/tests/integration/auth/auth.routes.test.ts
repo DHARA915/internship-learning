@@ -4,16 +4,16 @@ import { createApp } from '../../../src/app.js';
 import { userRepository } from '../../../src/repositories/auth/auth.user.repository.js';
 import { adminUser } from '../../fixtures/users.js';
 
-vi.mock('../../../src/repositories/auth/auth.user.repository.js', () => ({
-  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
-}));
+vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 const repo = vi.mocked(userRepository);
 
 describe('auth routes', () => {
   const app = createApp();
   beforeEach(() => {
     vi.clearAllMocks();
-    repo.findByUsername.mockImplementation(async (u) => (u.toLowerCase() === 'admin' ? adminUser() : undefined));
+    repo.findByLogin.mockImplementation(async (u) => (u.toLowerCase() === 'admin' ? adminUser() : undefined));
     repo.findById.mockResolvedValue(adminUser());
   });
 

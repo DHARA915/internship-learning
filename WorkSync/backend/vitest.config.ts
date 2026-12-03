@@ -5,6 +5,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
-    env: { NODE_ENV: 'test', LOG_LEVEL: 'silent' },
+    // Tests mock repositories; an unreachable database makes any unmocked query fail instead of touching dev data.
+    env: { NODE_ENV: 'test', LOG_LEVEL: 'silent', DATABASE_URL: 'postgres://test:test@127.0.0.1:1/none' },
   },
 });

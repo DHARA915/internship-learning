@@ -5,7 +5,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { EmployeeListItem, EmployeeRowHandlers } from '../types/employee.types';
 
-interface Props extends EmployeeRowHandlers { rows: EmployeeListItem[]; selected: Set<number>; onToggle: (id: number) => void }
+interface Props extends EmployeeRowHandlers { rows: EmployeeListItem[]; selected: Set<number>; onToggle?: (id: number) => void }
 
 /** Card view: avatar + status dot, "Name (Badge)", email, "Position - (Department)", kebab menu. */
 export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected, onToggle, ...h }: Props) {
@@ -18,8 +18,8 @@ export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected,
           <div key={r.id} role="link" tabIndex={0} onClick={() => h.onOpen(r)} onKeyDown={(e) => e.key === 'Enter' && h.onOpen(r)}
             className={cn('group relative flex cursor-pointer items-center gap-3 rounded-md border bg-card px-3.5 py-2 transition-colors',
               isSel ? 'border-primary bg-accent' : 'border-border hover:border-primary-line')}>
-            <input type="checkbox" aria-label={`Select ${r.full_name}`} checked={isSel} onChange={() => onToggle(r.id)} onClick={(e) => e.stopPropagation()}
-              className={cn('absolute top-1.5 left-1.5', isSel ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')} />
+            {onToggle && <input type="checkbox" aria-label={`Select ${r.full_name}`} checked={isSel} onChange={() => onToggle(r.id)} onClick={(e) => e.stopPropagation()}
+              className={cn('absolute top-1.5 left-1.5', isSel ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')} />}
             <Avatar size="md" src={r.photo_url} status={r.is_active ? 'online' : 'offline'} alt={r.full_name} />
             <div className="min-w-0 flex-1 py-2">
               <h5 className="mb-1 truncate text-base font-medium text-foreground">{r.full_name}{r.badge_id ? ` (${r.badge_id})` : ''}</h5>
@@ -33,10 +33,10 @@ export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected,
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                   <DropdownMenuItem onSelect={() => h.onOpen(r)}>View</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => h.onEdit(r)}>Edit</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => h.onExport(r)}>Export</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => h.onToggleActive(r)}>{r.is_active ? 'Archive' : 'Un-archive'}</DropdownMenuItem>
-                  <DropdownMenuItem tone="danger" onSelect={() => h.onDelete(r)}>Delete</DropdownMenuItem>
+                  {h.onEdit && <DropdownMenuItem onSelect={() => h.onEdit?.(r)}>Edit</DropdownMenuItem>}
+                  {h.onExport && <DropdownMenuItem onSelect={() => h.onExport?.(r)}>Export</DropdownMenuItem>}
+                  {h.onToggleActive && <DropdownMenuItem onSelect={() => h.onToggleActive?.(r)}>{r.is_active ? 'Archive' : 'Un-archive'}</DropdownMenuItem>}
+                  {h.onDelete && <DropdownMenuItem tone="danger" onSelect={() => h.onDelete?.(r)}>Delete</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

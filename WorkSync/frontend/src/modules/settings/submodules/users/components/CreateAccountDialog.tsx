@@ -1,0 +1,77 @@
+import { useMemo } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Check, LoaderCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/common/form-field';
+import { ApiError } from '@/services/http/apiError';
+import { useAccountCandidates, useAccountMutations, useAssignableRoles } from '@/hooks/queries/settings/useAccounts';
+import { createAccountSchema, type CreateAccountValues } from '../schemas/account.schema';
+import type { TemporaryPassword } from '../types/account.types';
+import { RolePicker } from './RolePicker';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (result: TemporaryPassword & { username: string; name: string }) => void;
+}
+
+const EMPTY: CreateAccountValues = { employee_id: '', username: '', role_ids: [] };
+
+/** Settings → Users → Create login: links a login to an employee and returns a one-time temporary password. */
+export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
+  const { data: candidates = [], isPending: loadingPeople } = useAccountCandidates('', open);
+  const { data: roles = [] } = useAssignableRoles(open);
+  const { create } = useAccountMutations();
+  const { control, handleSubmit, reset, setError, formState: { errors } } = useForm<CreateAccountValues>({
+    resolver: zodResolver(createAccountSchema), defaultValues: EMPTY,
+  });
+  const options = useMemo(() => candidates.map((c) => ({ value: String(c.id), label: c.badge_id ? `${c.name} (${c.badge_id})` : c.name })), [candidates]);
+
+  const close = () => { reset(EMPTY); create.reset(); onClose(); };
+  const submit = handleSubmit((v) => create.mutate(
+    { employee_id: Number(v.employee_id), username: v.username || undefined, role_ids: v.role_ids },
+    {
+      onSuccess: (res) => {
+        toast.success('Login created successfully.');
+        onCreated({ ...res, username: res.account.username, name: res.account.full_name });
+        close();
+      },
+      onError: (err) => {
+        const fieldErrors = err instanceof ApiError ? Object.entries(err.errors) : [];
+        fieldErrors.forEach(([k, msg]) => setError(k as keyof CreateAccountValues, { message: msg }));
+        if (!fieldErrors.length) toast.error(err.message);
+      },
+    },
+  ));
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+      <DialogContent title="Create login" size="md" footer={
+        <Button onClick={() => void submit()} disabled={create.isPending}>
+          {create.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Create login
+        </Button>
+      }>
+        <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <Controller control={control} name="employee_id" render={({ field: f }) => (
+            <FormField type="select" name="employee_id" label="Employee" required options={options} value={f.value} onChange={(v) => f.onChange(v ?? '')}
+              onBlur={f.onBlur} inputRef={f.ref} error={errors.employee_id?.message}
+              placeholder={loadingPeople ? 'Loading…' : 'Search employee'} emptyText="Every active employee already has a login"
+              helperText="Only active employees without a login are listed." />
+          )} />
+          <Controller control={control} name="username" render={({ field: f }) => (
+            <FormField name="username" label="Username" value={f.value} onChange={(v) => f.onChange(v)} onBlur={f.onBlur} inputRef={f.ref}
+              autoComplete="off" maxLength={50} error={errors.username?.message}
+              helperText="Leave empty to use the work email (or badge id). People can also sign in with their work email." />
+          )} />
+          <Controller control={control} name="role_ids" render={({ field: f }) => (
+            <RolePicker roles={roles} value={f.value} onChange={f.onChange} />
+          )} />
+          <button type="submit" hidden />
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

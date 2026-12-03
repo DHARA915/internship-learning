@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Lock } from 'lucide-react';
 import { formatDate } from '@/utils/date';
 import { paths } from '@/routes/paths';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
 import { Avatar } from '@/components/ui/avatar';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import type { EmployeeDetail } from '../../types/employee.types';
 
 type Value = ReactNode | string | number | null | undefined;
@@ -36,6 +37,11 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Shown in place of a field group the viewer isn't allowed to see. */
+const Restricted = () => (
+  <p className="flex items-center gap-2 py-6 text-[13px] text-muted-foreground"><Lock className="size-3.5" />Restricted. You don't have access to this information.</p>
+);
+
 const Group = ({ title, children }: { title?: string; children: ReactNode }) => (
   <dl className="border-b border-border py-1 last:border-b-0">
     {title && <p className="pt-2 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</p>}
@@ -47,9 +53,13 @@ const Group = ({ title, children }: { title?: string; children: ReactNode }) => 
 export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   const { employee: e, work: w, bank: b, summary: s } = detail;
   const { data: lookups } = useEmployeeLookups();
-  const { data: contract } = useCurrentContract(e.id);
+  const { reaches, isSelf } = usePermission();
+  // Salary comes from the contract; only ask for it when the viewer may see this employee's contract.
+  const { data: contract } = useCurrentContract(reaches(PERMISSIONS.contract.view, e.id) ? e.id : undefined);
+  const editContract = reaches(PERMISSIONS.contract.edit, e.id) && !isSelf(e.id);
   const tags = (lookups?.tags ?? []).filter((t) => detail.tag_ids.includes(t.id));
   const chip = (v: string | null | undefined) => (v ? <Chip>{v}</Chip> : null);
+  const hidden = (g: 'personal' | 'sensitive') => detail.restricted?.includes(g);
 
   return (
     // One scroll area for all three cards at every width (Horilla); the page itself stays put.
@@ -57,6 +67,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
       className="-mr-2 overflow-y-auto pr-2 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-primary/30 max-h-[max(360px,calc(100dvh-460px))]">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Card title="Personal Information">
+          {hidden('personal') ? <Restricted /> : <>
           <Group title="Basic">
             <Row label="Date of birth" value={formatDate(e.dob)} /><Row label="Gender" value={e.gender} />
             <Row label="Qualification" value={e.qualification} /><Row label="Experience" value={e.experience} />
@@ -70,6 +81,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Contact number" value={e.emergency_contact} /><Row label="Contact name" value={e.emergency_contact_name} />
             <Row label="Relation" value={e.emergency_contact_relation} />
           </Group>
+          </>}
         </Card>
 
         <Card title="Work Information">
@@ -83,7 +95,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Reporting Manager" value={w?.reporting_manager_id && s.reporting_manager
               ? <Chip to={paths.employee.view(w.reporting_manager_id)}><Avatar size="xs" />{s.reporting_manager}</Chip> : null} />
             <Row label="Salary" value={contract
-              ? <Chip to={paths.payroll.updateContract(contract.id)}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
+              ? <Chip to={editContract ? paths.payroll.updateContract(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
             <Row label="Company" value={chip(s.company)} />
             <Row label="Work Location" value={w?.location} />
             <Row label="Work Email" value={w?.email} />
@@ -97,12 +109,12 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
         </Card>
 
         <Card title="Bank Information">
-          <Group>
+          {hidden('sensitive') ? <Restricted /> : <Group>
             <Row label="Bank Name" value={b?.bank_name} /><Row label="Account Number" value={b?.account_number} />
             <Row label="Branch" value={b?.branch} /><Row label="Bank Address" value={b?.address} />
             <Row label="Bank Code #1" value={b?.bank_code_1} /><Row label="Bank Code #2" value={b?.bank_code_2} />
             <Row label="Country" value={b?.country} /><Row label="State" value={b?.state} /><Row label="City" value={b?.city} />
-          </Group>
+          </Group>}
         </Card>
       </div>
     </div>

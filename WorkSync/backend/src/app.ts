@@ -11,6 +11,8 @@ import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { apiLimiter } from './middlewares/rateLimiter.js';
 import { authenticate } from './middlewares/authenticate.js';
+import { requirePasswordChanged } from './middlewares/authorize.js';
+import { uploadAccess } from './middlewares/uploadAccess.js';
 import { UPLOAD_ROOT } from './config/uploads.js';
 
 /** Builds the Express app (no listening) so tests can use it with supertest. */
@@ -30,8 +32,8 @@ export function createApp() {
     res.json({ status: 'ok', uptime: Math.round(process.uptime()), timestamp: new Date().toISOString() });
   });
   app.use('/api', apiRouter);
-  // Uploaded files (employee photos) — signed-in users only; never executed or listed.
-  app.use('/uploads', authenticate, express.static(UPLOAD_ROOT, {
+  // Uploaded files — signed-in users only; contracts and documents also need a permission that reaches the employee.
+  app.use('/uploads', authenticate, requirePasswordChanged, uploadAccess, express.static(UPLOAD_ROOT, {
     index: false, dotfiles: 'deny', maxAge: '7d',
     setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'"),
   }));

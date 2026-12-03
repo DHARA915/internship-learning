@@ -4,13 +4,15 @@ import { createApp } from '../../../src/app.js';
 import { userRepository } from '../../../src/repositories/auth/auth.user.repository.js';
 import { employeeRepository } from '../../../src/repositories/employee/employee.employees.repository.js';
 import { adminUser } from '../../fixtures/users.js';
+import { accountRepository } from '../../../src/repositories/access/access.account.repository.js';
 
-vi.mock('../../../src/repositories/auth/auth.user.repository.js', () => ({
-  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
-}));
+vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/employee/employee.employees.repository.js', () => ({
   employeeRepository: { list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), findById: vi.fn(), exists: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), getPhoto: vi.fn(), setPhoto: vi.fn(), nextBadgeId: vi.fn() },
 }));
+vi.mock('../../../src/repositories/access/access.account.repository.js', () => ({ accountRepository: { deactivateForEmployees: vi.fn(async () => []) } }));
 const users = vi.mocked(userRepository);
 
 /** A complete Personal Information step (all fields are required). */
@@ -31,7 +33,7 @@ async function signedIn() {
 describe('employee routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    users.findByUsername.mockResolvedValue(adminUser());
+    users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
   });
 
@@ -44,7 +46,7 @@ describe('employee routes', () => {
     const res = await (await signedIn()).get('/api/employees?department_id=3&is_active=true&search=emily');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ data: [], total: 0, page: 1, per_page: 20 });
-    expect(repo.list).toHaveBeenCalledWith(expect.objectContaining({ department_id: 3, is_active: true, search: 'emily', sort: 'badge_id', order: 'asc' }));
+    expect(repo.list).toHaveBeenCalledWith(expect.objectContaining({ department_id: 3, is_active: true, search: 'emily', sort: 'badge_id', order: 'asc' }), { scope: 'all', employeeId: null });
   });
 
   it('rejects invalid query params with 422', async () => {
@@ -113,6 +115,7 @@ describe('employee routes', () => {
     repo.remove.mockResolvedValue({ deleted: 2, photos: [] });
     const agent = await signedIn();
     expect((await agent.post('/api/employees/archive').send({ ids: [1, 2], is_active: false })).body).toEqual({ updated: 2 });
+    expect(accountRepository.deactivateForEmployees).toHaveBeenCalledWith([1, 2]);
     expect((await agent.post('/api/employees/bulk-delete').send({ ids: [1, 2] })).body).toEqual({ deleted: 2 });
     expect((await agent.post('/api/employees/bulk-delete').send({ ids: [] })).status).toBe(422);
   });
@@ -127,7 +130,7 @@ describe('employee photo upload', () => {
   const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
   beforeEach(() => {
     vi.clearAllMocks();
-    users.findByUsername.mockResolvedValue(adminUser());
+    users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
   });
 

@@ -6,12 +6,15 @@ import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { usePageCrumb } from '@/hooks/common/usePageCrumb';
 import { useAppSelector } from '@/hooks/store/useAppStore';
 import { useProfileTabs } from '@/hooks/store/useProfileTabs';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
 import { useEmployeeNeighbours, usePrefetchEmployees } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { PageLoader } from '@/components/common/PageLoader';
+import { NoAccess } from '@/components/common/can';
+import { ApiError } from '@/services/http/apiError';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { paths } from '@/routes/paths';
 import { DEFAULT_PROFILE_TAB, type ProfileTab } from '../constants/profileTabs';
@@ -63,12 +66,17 @@ export default function EmployeeProfilePage() {
   usePageCrumb(name);
 
   // ⋮ chooser: shown tabs + order. A hidden (or unknown) ?tab= falls back to About.
-  const { tabs, chooser } = useProfileTabs();
+  const { tabs: allTabs, chooser } = useProfileTabs();
+  const { reaches, isSelf } = usePermission();
+  // Notes / Documents tabs need their own view permission.
+  const tabNeeds: Record<string, string> = { note: PERMISSIONS.note.view, documents: PERMISSIONS.document.view };
+  const tabs = allTabs.filter((t) => !t.live || !tabNeeds[t.live] || reaches(tabNeeds[t.live]!, id));
   const tabId = tabs.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   usePrefetchEmployees([prevId, nextId], tabId);
   const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });
 
   if (isPending) return <PageLoader inline />;
+  if (isError && error instanceof ApiError && error.status === 403) return <NoAccess />;
   if (isError) return <p className="p-10 text-center text-destructive">{(error as Error).message}</p>;
   const active = data.employee.is_active;
 
@@ -83,19 +91,23 @@ export default function EmployeeProfilePage() {
     });
   };
 
-  const settings = (
+  // Nobody archives or deletes their own record (separation of duties; the server enforces it too).
+  const self = isSelf(id);
+  const canEdit = reaches(PERMISSIONS.employee.edit, id);
+  const canArchive = reaches(PERMISSIONS.employee.archive, id) && !self;
+  const canDelete = reaches(PERMISSIONS.employee.delete, id) && !self;
+  const settings = !(canEdit || canArchive || canDelete) ? null : (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Employee actions" title="Employee actions"
         className="grid size-9 place-items-center rounded-lg border border-border bg-card hover:border-primary-line hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary">
         <Settings className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={() => navigate(paths.employee.edit(id))}><SquarePen className="size-3.5" /> Edit</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setConfirm('archive')}>
+        {canEdit && <DropdownMenuItem onSelect={() => navigate(paths.employee.edit(id))}><SquarePen className="size-3.5" /> Edit</DropdownMenuItem>}
+        {canArchive && <DropdownMenuItem onSelect={() => setConfirm('archive')}>
           {active ? <><Archive className="size-3.5" /> Archive</> : <><ArchiveRestore className="size-3.5" /> Un-archive</>}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem tone="danger" onSelect={() => setConfirm('delete')}><Trash2 className="size-3.5" /> Delete</DropdownMenuItem>
+        </DropdownMenuItem>}
+        {canDelete && <><DropdownMenuSeparator /><DropdownMenuItem tone="danger" onSelect={() => setConfirm('delete')}><Trash2 className="size-3.5" /> Delete</DropdownMenuItem></>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

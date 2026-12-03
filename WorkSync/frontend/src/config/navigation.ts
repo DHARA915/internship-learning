@@ -3,7 +3,16 @@ import {
   LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText,
 } from 'lucide-react';
 
-export interface NavChild { label: string; to: string; /** extra URL prefixes that keep this item highlighted */ match?: string[] }
+import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
+
+export interface NavChild {
+  label: string;
+  to: string;
+  /** extra URL prefixes that keep this item highlighted */
+  match?: string[];
+  /** Shown only with this permission (any of several). Pages not built yet have none. */
+  permission?: PermissionReq;
+}
 export interface NavItem { label: string; icon: LucideIcon; to?: string; children?: NavChild[] }
 
 /** Sidebar: modules and their submenus (shown in a flyout on hover, as in Horilla). */
@@ -14,12 +23,12 @@ export const NAVIGATION: NavItem[] = [
     icon: Users,
     children: [
       { label: 'Dashboard', to: '/employee/dashboard' },
-      { label: 'Employees', to: '/employee/employee-view', match: ['/employee/employee-view-new', '/employee/employee-view-update'] },
-      { label: 'Organization Chart', to: '/employee/organisation-chart' },
+      { label: 'Employees', to: '/employee/employee-view', match: ['/employee/employee-view-new', '/employee/employee-view-update'], permission: P.employee.view },
+      { label: 'Organization Chart', to: '/employee/organisation-chart', permission: P.orgChart.view },
       { label: 'Requests', to: '/employee/requests' },
       { label: 'Work Schedules', to: '/employee/work-schedules' },
       { label: 'Policies & Discipline', to: '/employee/policies-discipline' },
-      { label: 'Configuration', to: '/employee/employee-settings-view' },
+      { label: 'Configuration', to: '/employee/employee-settings-view', permission: P.configuration.view },
     ],
   },
   { label: 'Attendance', icon: CircleCheckBig },
@@ -32,7 +41,7 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Payslips', to: '/payroll/view-payslip' },
       { label: 'Loans & Salary Advances', to: '/payroll/view-loan' },
       { label: 'Encashments & Reimbursements', to: '/payroll/view-reimbursement' },
-      { label: 'Contracts', to: '/payroll/view-contract', match: ['/payroll/create-contract', '/payroll/update-contract'] },
+      { label: 'Contracts', to: '/payroll/view-contract', match: ['/payroll/create-contract', '/payroll/update-contract'], permission: P.contract.view },
       { label: 'Income Tax', to: '/payroll/filing-status-view' },
       { label: 'Component Report', to: '/payroll/component-report' },
       { label: 'Configuration', to: '/payroll/payroll-settings-view' },
@@ -49,9 +58,14 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Reports', icon: FileText },
 ];
 
+/** The navigation the user may see: submodules they lack permission for are dropped, and so are emptied modules. */
+export const visibleNavigation = (can: (req: PermissionReq) => boolean): NavItem[] => NAVIGATION
+  .map((n) => (n.children ? { ...n, children: n.children.filter((c) => !c.permission || can(c.permission)) } : n))
+  .filter((n) => !n.children || n.children.length > 0);
+
 /** True when `path` is this submodule's page (or one of its `match` prefixes). */
 export const isChildActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((p) => path === p || path.startsWith(p + '/'));
 /** True when `path` belongs to this module. */
 export const isModuleActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((c) => isChildActive(c, path)));
 /** The module (with submodules) the user is in, e.g. Employee on /employee/employee-view. */
-export const moduleForPath = (path: string) => NAVIGATION.find((n) => n.children && isModuleActive(n, path));
+export const moduleForPath = (path: string, nav: NavItem[] = NAVIGATION) => nav.find((n) => n.children && isModuleActive(n, path));

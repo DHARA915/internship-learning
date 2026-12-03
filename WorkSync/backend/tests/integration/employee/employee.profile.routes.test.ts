@@ -7,9 +7,9 @@ import { employeeProfileRepository } from '../../../src/repositories/employee/em
 import { diffEmployee } from '../../../src/services/employee/employee.profile.service.js';
 import { adminUser } from '../../fixtures/users.js';
 
-vi.mock('../../../src/repositories/auth/auth.user.repository.js', () => ({
-  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
-}));
+vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/employee/employee.employees.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
 vi.mock('../../../src/repositories/employee/employee.profile.repository.js', () => ({
   employeeProfileRepository: {
@@ -31,7 +31,7 @@ async function signedIn() {
 describe('/api/employees/:id profile tabs', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    users.findByUsername.mockResolvedValue(adminUser());
+    users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
     employees.exists.mockResolvedValue({ id: 3 } as never);
   });

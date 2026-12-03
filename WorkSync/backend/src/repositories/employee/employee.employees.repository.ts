@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
+import { applyEmployeeScope } from '../access/access.scope.js';
+import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { EmployeeListItem, EmployeeListQuery } from '../../types/employee/employee.employees.types.js';
 import type { EmployeeInput } from '../../validators/employee/employee.employees.validator.js';
 
@@ -25,8 +27,9 @@ function baseQuery(trx: Knex = db) {
     .leftJoin('employees as m', 'm.id', 'w.reporting_manager_id');
 }
 
-/** Applies search + filters (all values are bound parameters). */
-function applyFilters(q: Knex.QueryBuilder, f: Partial<EmployeeListQuery>) {
+/** Applies the access scope, search + filters (all values are bound parameters). */
+function applyFilters(q: Knex.QueryBuilder, f: Partial<EmployeeListQuery>, ctx: ScopeCtx) {
+  applyEmployeeScope(q, 'e.id', ctx);
   if (f.search) {
     const like = `%${escapeLike(f.search)}%`;
     q.where((w) => w.whereRaw(`${FULL_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like)
@@ -58,14 +61,21 @@ const LIST_COLUMNS = [
   db.raw("nullif(trim(m.first_name || ' ' || coalesce(m.last_name, '')), '') as reporting_manager"),
 ];
 
-const PERSONAL_COLS = ['badge_id', 'first_name', 'last_name', 'email', 'phone', 'gender', 'address', 'country', 'state', 'city', 'zip',
+export const PERSONAL_COLS = ['badge_id', 'first_name', 'last_name', 'email', 'phone', 'gender', 'address', 'country', 'state', 'city', 'zip',
   'dob', 'qualification', 'experience', 'marital_status', 'children', 'emergency_contact', 'emergency_contact_name', 'emergency_contact_relation'] as const;
 
-async function saveRelated(trx: Knex.Transaction, employeeId: number, input: EmployeeInput) {
+/** Personal fields (the "personal" field group); badge and names are public. */
+export const PERSONAL_GROUP = PERSONAL_COLS.filter((c) => !['badge_id', 'first_name', 'last_name'].includes(c));
+
+/** Which field groups a save may write. */
+export interface SaveGroups { personal: boolean; bank: boolean }
+
+async function saveRelated(trx: Knex.Transaction, employeeId: number, input: EmployeeInput, groups: SaveGroups) {
   const { tag_ids, ...work } = input.work;
   await trx('employee_work_info').insert({ employee_id: employeeId, ...work, updated_at: trx.fn.now() }).onConflict('employee_id').merge();
   await trx('employee_work_info_tags').where({ employee_id: employeeId }).del();
   if (tag_ids.length) await trx('employee_work_info_tags').insert(tag_ids.map((tag_id) => ({ employee_id: employeeId, tag_id })));
+  if (!groups.bank) return;
   const bank = input.bank;
   if (bank && Object.values(bank).some(Boolean)) {
     await trx('employee_bank_details').insert({ employee_id: employeeId, ...bank, updated_at: trx.fn.now() }).onConflict('employee_id').merge();
@@ -76,23 +86,23 @@ async function saveRelated(trx: Knex.Transaction, employeeId: number, input: Emp
 
 /** Data access for employees. */
 export const employeeRepository = {
-  async list(f: EmployeeListQuery): Promise<{ rows: EmployeeListItem[]; total: number }> {
-    const countQ = applyFilters(baseQuery(), f).count<{ count: string }[]>('e.id as count');
+  async list(f: EmployeeListQuery, ctx: ScopeCtx): Promise<{ rows: EmployeeListItem[]; total: number }> {
+    const countQ = applyFilters(baseQuery(), f, ctx).count<{ count: string }[]>('e.id as count');
     const sortCol = SORT_COLUMNS[f.sort] ?? 'e.badge_id';
-    const rowsQ = applyFilters(baseQuery(), f).select(LIST_COLUMNS)
+    const rowsQ = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS)
       .orderByRaw(`${sortCol} ${f.order === 'desc' ? 'desc' : 'asc'} nulls last, e.id ${f.order === 'desc' ? 'desc' : 'asc'}`)
       .limit(f.per_page).offset((f.page - 1) * f.per_page);
     const [[countRow], rows] = await Promise.all([countQ, rowsQ]);
     return { rows: rows as EmployeeListItem[], total: Number(countRow?.count ?? 0) };
   },
 
-  async listIds(f: Partial<EmployeeListQuery>): Promise<number[]> {
-    const rows = await applyFilters(baseQuery(), f).select('e.id').orderBy('e.id');
+  async listIds(f: Partial<EmployeeListQuery>, ctx: ScopeCtx): Promise<number[]> {
+    const rows = await applyFilters(baseQuery(), f, ctx).select('e.id').orderBy('e.id');
     return rows.map((r: { id: number }) => r.id);
   },
 
-  async exportRows(f: Partial<EmployeeListQuery>, ids?: number[]): Promise<EmployeeListItem[]> {
-    const q = applyFilters(baseQuery(), f).select(LIST_COLUMNS).orderBy('e.badge_id');
+  async exportRows(f: Partial<EmployeeListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<EmployeeListItem[]> {
+    const q = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS).orderBy('e.badge_id');
     if (ids?.length) q.whereIn('e.id', ids);
     return q as unknown as Promise<EmployeeListItem[]>;
   },
@@ -124,16 +134,18 @@ export const employeeRepository = {
     return db.transaction(async (trx) => {
       const row = Object.fromEntries(PERSONAL_COLS.map((k) => [k, input.personal[k]]));
       const [{ id }] = await trx('employees').insert(row).returning('id');
-      await saveRelated(trx, id, input);
+      await saveRelated(trx, id, input, { personal: true, bank: true });
       return id as number;
     });
   },
 
-  async update(id: number, input: EmployeeInput): Promise<void> {
+  /** Saves an employee; field groups the caller may not edit are left as they are. */
+  async update(id: number, input: EmployeeInput, groups: SaveGroups = { personal: true, bank: true }): Promise<void> {
     await db.transaction(async (trx) => {
-      const row = Object.fromEntries(PERSONAL_COLS.map((k) => [k, input.personal[k]]));
+      const cols = PERSONAL_COLS.filter((k) => groups.personal || !PERSONAL_GROUP.includes(k));
+      const row = Object.fromEntries(cols.map((k) => [k, input.personal[k]]));
       await trx('employees').where({ id }).update({ ...row, updated_at: trx.fn.now() });
-      await saveRelated(trx, id, input);
+      await saveRelated(trx, id, input, groups);
     });
   },
 

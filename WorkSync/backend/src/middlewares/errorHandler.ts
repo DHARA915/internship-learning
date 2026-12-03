@@ -9,12 +9,17 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   employees_badge_id_unique: ['personal.badge_id', 'Badge ID'],
   employees_email_unique: ['personal.email', 'Email'],
   employee_contracts_one_active: ['contract_status', 'An active contract for this employee'],
+  users_username_lower_unique: ['username', 'Username'],
+  users_username_unique: ['username', 'Username'],
+  users_email_lower_unique: ['email', 'Email'],
+  users_employee_id_unique: ['employee_id', 'A login for this employee'],
+  roles_name_lower_unique: ['name', 'Role name'],
 };
 
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
-    return res.status(err.statusCode).json({ message: err.message, errors: err.errors });
+    return res.status(err.statusCode).json({ message: err.message, errors: err.errors, ...(err.code ? { code: err.code } : {}) });
   }
   if (err instanceof ZodError) {
     const errors = Object.fromEntries(err.issues.map((i) => [i.path.join('.'), i.message]));

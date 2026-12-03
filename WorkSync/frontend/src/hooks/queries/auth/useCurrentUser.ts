@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { authService, type AuthUser } from '@/modules/auth';
+import { authService, type Session } from '@/modules/auth';
 import { ApiError } from '@/services/http/apiError';
 import { queryKeys } from '../queryKeys';
 
-/** Current signed-in user, or null when signed out. Cached for the whole session. */
+/** Current session (user + permissions), or null when signed out. Cached for the whole session. */
 export function useCurrentUser() {
-  return useQuery<AuthUser | null>({
+  return useQuery<Session | null>({
     queryKey: queryKeys.auth.me(),
     queryFn: async () => {
       try {

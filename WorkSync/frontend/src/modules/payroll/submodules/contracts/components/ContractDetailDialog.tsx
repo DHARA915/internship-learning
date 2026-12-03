@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { usePermission } from '@/hooks/auth/usePermission';
 import { ArrowUpRight, ChevronLeft, ChevronRight, SquarePen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { paths } from '@/routes/paths';
@@ -22,12 +23,16 @@ interface Props {
   ids: number[];
   onNavigate: (id: number) => void;
   onClose: () => void;
-  onEdit: (id: number) => void;
-  onDelete: (c: ContractDetail) => void;
+  /** Omitted when the user may not edit / delete contracts. */
+  onEdit?: (id: number) => void;
+  onDelete?: (c: ContractDetail) => void;
 }
 
 /** Horilla contract view: employee, pay summary, Terms / Components tabs, Edit / Delete, ‹ › between contracts. */
 export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onDelete }: Props) {
+  const { isSelf, isSuperAdmin } = usePermission();
+  /** Nobody changes their own contract. */
+  const ownLocked = (c: ContractDetail) => !isSuperAdmin && isSelf(c.employee_id);
   const { data: c, isPending, isError, error } = useContract(id ?? undefined);
   const [tab, setTab] = useState<'terms' | 'components'>('terms');
   const at = id ? ids.indexOf(id) : -1;
@@ -61,8 +66,8 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
           headerActions={<>{nav(prev, 'Previous contract', <ChevronLeft className="size-4" />)}{nav(next, 'Next contract', <ChevronRight className="size-4" />)}</>}
           footer={c && (
             <div className="flex w-full gap-2">
-              <Button variant="secondary" onClick={() => onEdit(c.id)}><SquarePen className="size-3.5" /> Edit</Button>
-              <Button variant="destructive" onClick={() => onDelete(c)}><Trash2 className="size-3.5" /> Delete</Button>
+              {onEdit && !ownLocked(c) && <Button variant="secondary" onClick={() => onEdit(c.id)}><SquarePen className="size-3.5" /> Edit</Button>}
+              {onDelete && !ownLocked(c) && <Button variant="destructive" onClick={() => onDelete(c)}><Trash2 className="size-3.5" /> Delete</Button>}
             </div>
           )}>
           {isPending ? <PageLoader inline /> : isError ? <p className="p-6 text-center text-destructive">{(error as Error).message}</p> : c && (

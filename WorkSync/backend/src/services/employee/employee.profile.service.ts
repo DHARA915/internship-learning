@@ -6,6 +6,12 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { employeeProfileRepository as repo } from '../../repositories/employee/employee.profile.repository.js';
 import type { Actor, FieldChange } from '../../types/employee/employee.profile.types.js';
 import type { HistoryQuery } from '../../validators/employee/employee.profile.validator.js';
+import { P } from '../../constants/permissions.js';
+import { accessService } from '../access/access.service.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+
+/** History sections hidden with their field group. */
+const MODEL_GROUP: Record<string, 'personal' | 'sensitive'> = { 'Personal Information': 'personal', 'Bank Information': 'sensitive' };
 
 type Found = NonNullable<Awaited<ReturnType<typeof employeeRepository.findById>>>;
 type Field = [label: string, get: (f: Found, tags: Map<number, string>) => unknown];
@@ -43,49 +49,58 @@ export function diffEmployee(before: Found, after: Found, tags: Map<number, stri
     .filter((c) => c.old !== c.new)]).filter(([, changes]) => changes.length > 0);
 }
 
-async function ensureEmployee(id: number) {
+/** 404 when the employee doesn't exist, 403 when the permission or its scope doesn't reach them. */
+async function ensureEmployee(access: ResolvedAccess, id: number, key: string) {
   if (!(await employeeRepository.exists(id))) throw AppError.notFound('Employee not found');
+  await accessService.requireReach(access, key, [id]);
 }
 
 /** Profile tabs: Notes, Documents, History. */
 export const employeeProfileService = {
-  async notes(id: number) {
-    await ensureEmployee(id);
+  async notes(access: ResolvedAccess, id: number) {
+    await ensureEmployee(access, id, P.note.view);
     return repo.listNotes(id);
   },
-  async addNote(id: number, description: string, by: Actor) {
-    await ensureEmployee(id);
+  async addNote(access: ResolvedAccess, id: number, description: string, by: Actor) {
+    await ensureEmployee(access, id, P.note.create);
     return repo.createNote(id, description, by);
   },
-  async removeNote(id: number, noteId: number) {
+  async removeNote(access: ResolvedAccess, id: number, noteId: number) {
+    await ensureEmployee(access, id, P.note.delete);
     if (!(await repo.deleteNote(id, noteId))) throw AppError.notFound('Note not found');
     return { deleted: 1 };
   },
 
-  async documents(id: number) {
-    await ensureEmployee(id);
+  async documents(access: ResolvedAccess, id: number) {
+    await ensureEmployee(access, id, P.document.view);
     return repo.listDocuments(id);
   },
-  async addDocument(id: number, title: string, file: Express.Multer.File, by: Actor) {
-    if (!(await employeeRepository.exists(id))) {
+  async addDocument(access: ResolvedAccess, id: number, title: string, file: Express.Multer.File, by: Actor) {
+    try {
+      await ensureEmployee(access, id, P.document.create);
+    } catch (err) {
       fs.rm(file.path, { force: true }, () => {});
-      throw AppError.notFound('Employee not found');
+      throw err;
     }
     return repo.createDocument({
       employee_id: id, title, file_url: `/uploads/employee-documents/${path.basename(file.path)}`,
       file_name: file.originalname.slice(0, 255), mime_type: file.mimetype, size_bytes: file.size,
     }, by);
   },
-  async removeDocument(id: number, docId: number) {
+  async removeDocument(access: ResolvedAccess, id: number, docId: number) {
+    await ensureEmployee(access, id, P.document.delete);
     const url = await repo.deleteDocument(id, docId);
     if (url === undefined) throw AppError.notFound('Document not found');
     removeUpload(url);
     return { deleted: 1 };
   },
 
-  async history(id: number, q: HistoryQuery) {
-    await ensureEmployee(id);
-    return repo.listHistory(id, q);
+  /** Change history; sections of hidden field groups are left out. */
+  async history(access: ResolvedAccess, id: number, q: HistoryQuery) {
+    await ensureEmployee(access, id, P.employee.view);
+    const fields = accessService.fieldAccess(access, id);
+    const rows = await repo.listHistory(id, q);
+    return rows.filter((r) => !MODEL_GROUP[r.model] || fields[MODEL_GROUP[r.model]!] !== 'hidden');
   },
   /** Saves one History entry per changed section. */
   async record(id: number, before: Found, after: Found, by: Actor) {

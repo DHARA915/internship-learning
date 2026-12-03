@@ -1,0 +1,96 @@
+import { FEATURES, FIELD_GROUPS, P, SCOPES, type FieldAccess, type FieldGroup, type Scope } from '../../constants/permissions.js';
+import { AppError } from '../../utils/AppError.js';
+import { roleRepository, type RoleRow } from '../../repositories/access/access.role.repository.js';
+import { accessService } from './access.service.js';
+import { auditService } from '../audit/audit.log.service.js';
+import type { ResolvedAccess, RolesAccess } from '../../types/access/access.types.js';
+import type { CreateRoleInput, UpdateRoleInput } from '../../validators/access/access.validator.js';
+
+type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
+const NOT_FOUND = 'Role not found';
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, 'r_$1').slice(0, 40) || 'role';
+
+/** Why the actor can't edit this role, or null when they can. */
+async function editBlock(actor: ResolvedAccess, role: RoleRow): Promise<string | null> {
+  if (!accessService.can(actor, P.role.edit)) return "You don't have permission to edit roles";
+  if (role.grants_all) return 'Super Admin always has every permission';
+  if (!actor.all && actor.roles.some((r) => r.id === role.id)) return "You can't change a role you hold (including roles yours inherit from)";
+  return null;
+}
+
+export const roleService = {
+  /** Feature × action catalog for the permission grid. */
+  catalog() {
+    return { features: FEATURES, scopes: SCOPES, field_groups: FIELD_GROUPS };
+  },
+
+  async list(access: ResolvedAccess) {
+    accessService.require(access, P.role.view);
+    const [roles, { grants, fields }] = await Promise.all([roleRepository.list(), roleRepository.grantsByRole()]);
+    return Promise.all(roles.map(async (r) => ({
+      ...r,
+      grants: Object.fromEntries(grants.filter((g) => g.role_id === r.id).map((g) => [g.key, g.scope])) as Record<string, Scope>,
+      fields: Object.fromEntries(FIELD_GROUPS.map((g) => [g, fields.find((f) => f.role_id === r.id && f.field_group === g)?.access ?? 'hidden'])) as Record<FieldGroup, FieldAccess>,
+      edit_block: await editBlock(access, r),
+    })));
+  },
+
+  async create(actor: Actor, input: CreateRoleInput) {
+    accessService.require(actor.access, P.role.edit);
+    if (input.parent_role_id) {
+      const parent = await roleRepository.findById(input.parent_role_id);
+      if (!parent) throw AppError.unprocessable('Please correct the highlighted fields', { parent_role_id: 'Role not found' });
+      if (!accessService.covers(actor.access, await accessService.rolesAccess([parent.id]))) {
+        throw AppError.forbidden(`You can't build on ${parent.name} because it has permissions you don't have`);
+      }
+    }
+    let key = slug(input.name);
+    const existing = new Set((await roleRepository.list()).map((r) => r.key));
+    for (let i = 2; existing.has(key); i++) key = `${slug(input.name)}_${i}`;
+    const id = await roleRepository.create({ key, name: input.name, description: input.description, parent_role_id: input.parent_role_id });
+    await auditService.record({ actorId: actor.userId, action: 'role.created', targetType: 'role', targetId: id, ip: actor.ip, details: { name: input.name } });
+    return (await this.list(actor.access)).find((r) => r.id === id)!;
+  },
+
+  /** Replaces a role's own grants and field access. The result must not exceed what the actor holds. */
+  async update(actor: Actor, id: number, input: UpdateRoleInput) {
+    const role = await roleRepository.findById(id);
+    if (!role) throw AppError.notFound(NOT_FOUND);
+    const block = await editBlock(actor.access, role);
+    if (block) throw AppError.forbidden(block);
+    if (role.is_system && input.name !== role.name) {
+      throw AppError.unprocessable('Please correct the highlighted fields', { name: 'System roles keep their name' });
+    }
+
+    const keys = [...new Set(input.grants.map((g) => g.key))];
+    const perms = await roleRepository.permissionIds(keys);
+    if (perms.length !== keys.length) throw AppError.unprocessable('Unknown permission in the list');
+    const permId = Object.fromEntries(perms.map((p) => [p.key, p.id]));
+
+    // Effective result = inherited (parent chain) + the new own grants.
+    const inherited = role.parent_role_id ? await accessService.rolesAccess([role.parent_role_id]) : null;
+    const after: RolesAccess = { grantsAll: false, roles: [], grants: { ...(inherited?.grants ?? {}) }, fields: { ...(inherited?.fields ?? { personal: 'hidden', sensitive: 'hidden' }) } };
+    for (const g of input.grants) after.grants[g.key] = g.scope;
+    for (const g of FIELD_GROUPS) if (input.fields[g] !== 'hidden') after.fields[g] = input.fields[g];
+    if (!accessService.covers(actor.access, after)) throw AppError.forbidden("You can't give a role permissions or scopes you don't have yourself");
+
+    await roleRepository.update(id, { name: input.name, description: input.description },
+      input.grants.map((g) => ({ permission_id: permId[g.key]!, scope: g.scope })),
+      FIELD_GROUPS.map((g) => ({ field_group: g, access: input.fields[g] })));
+    await auditService.record({ actorId: actor.userId, action: 'role.updated', targetType: 'role', targetId: id, ip: actor.ip,
+      details: { grants: input.grants.length, fields: input.fields } });
+    return (await this.list(actor.access)).find((r) => r.id === id)!;
+  },
+
+  async remove(actor: Actor, id: number) {
+    const role = await roleRepository.findById(id);
+    if (!role) throw AppError.notFound(NOT_FOUND);
+    if (role.is_system) throw AppError.forbidden('System roles cannot be deleted');
+    const block = await editBlock(actor.access, role);
+    if (block) throw AppError.forbidden(block);
+    if (await roleRepository.hasUsersOrChildren(id)) throw AppError.unprocessable('Remove this role from every account and child role first');
+    await roleRepository.remove(id);
+    await auditService.record({ actorId: actor.userId, action: 'role.deleted', targetType: 'role', targetId: id, ip: actor.ip, details: { name: role.name } });
+    return { deleted: 1 };
+  },
+};

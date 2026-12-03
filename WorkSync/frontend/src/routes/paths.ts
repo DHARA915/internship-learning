@@ -2,6 +2,11 @@
 export const paths = {
   root: () => '/',
   login: (redirect?: string) => (redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login'),
+  changePassword: () => '/change-password',
+  settings: {
+    users: () => '/settings/users',
+    roles: () => '/settings/roles',
+  },
   employee: {
     list: () => '/employee/employee-view',
     create: () => '/employee/employee-view-new',

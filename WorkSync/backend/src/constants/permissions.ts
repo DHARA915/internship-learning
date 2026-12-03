@@ -1,0 +1,167 @@
+/**
+ * Access-control catalog: the single source of truth for permission keys, scopes and the default roles.
+ * Keys are `module.feature.action`. The seeder copies this catalog into the `permissions` table;
+ * code always checks permission keys, never role names.
+ */
+
+/** How far a permission reaches. Ordered narrowest → widest ("wider scope wins" when roles overlap). */
+export const SCOPES = ['own', 'direct_reports', 'all_reports', 'department', 'company', 'all'] as const;
+export type Scope = (typeof SCOPES)[number];
+export const scopeRank = (s: Scope) => SCOPES.indexOf(s);
+export const widerScope = (a: Scope, b: Scope): Scope => (scopeRank(a) >= scopeRank(b) ? a : b);
+
+/** Groups of employee fields that roles can hide, view or edit. Public + Work fields follow record access. */
+export const FIELD_GROUPS = ['personal', 'sensitive'] as const;
+export type FieldGroup = (typeof FIELD_GROUPS)[number];
+export const FIELD_ACCESS = ['hidden', 'view', 'edit'] as const;
+export type FieldAccess = (typeof FIELD_ACCESS)[number];
+
+/** Roles the system gives automatically (never assigned by hand). */
+export const AUTO_RULES = ['all_users', 'has_direct_reports'] as const;
+export type AutoRule = (typeof AUTO_RULES)[number];
+
+interface FeatureDef { module: string; feature: string; label: string; actions: string[] }
+
+/** Every feature and its actions, grouped as in the sidebar. */
+export const FEATURES: FeatureDef[] = [
+  { module: 'employee', feature: 'employee', label: 'Employees', actions: ['view', 'create', 'edit', 'archive', 'delete', 'export'] },
+  { module: 'employee', feature: 'note', label: 'Employee notes', actions: ['view', 'create', 'delete'] },
+  { module: 'employee', feature: 'document', label: 'Employee documents', actions: ['view', 'create', 'delete'] },
+  { module: 'employee', feature: 'org_chart', label: 'Organization Chart', actions: ['view'] },
+  { module: 'employee', feature: 'shift_request', label: 'Shift Requests', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
+  { module: 'employee', feature: 'shift_allocation', label: 'Shift Allocations', actions: ['view', 'create', 'delete', 'approve'] },
+  { module: 'employee', feature: 'work_type_request', label: 'Work Type Requests', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
+  { module: 'employee', feature: 'document_request', label: 'Document Requests', actions: ['view', 'create', 'delete', 'approve'] },
+  { module: 'employee', feature: 'rotating_shift', label: 'Rotating Shift Assign', actions: ['view', 'create', 'edit', 'delete'] },
+  { module: 'employee', feature: 'rotating_work_type', label: 'Rotating Work Type Assign', actions: ['view', 'create', 'edit', 'delete'] },
+  { module: 'employee', feature: 'shift_roster', label: 'Shift Roster', actions: ['view', 'edit', 'export'] },
+  { module: 'employee', feature: 'policy', label: 'Policies', actions: ['view', 'create', 'edit', 'publish', 'delete'] },
+  { module: 'employee', feature: 'faq', label: 'FAQ', actions: ['view', 'create', 'edit', 'delete'] },
+  { module: 'employee', feature: 'disciplinary_action', label: 'Disciplinary Actions', actions: ['view', 'create', 'edit', 'delete', 'login_block'] },
+  { module: 'employee', feature: 'penalty', label: 'Penalty', actions: ['view', 'create', 'edit', 'delete'] },
+  { module: 'employee', feature: 'configuration', label: 'Employee Configuration', actions: ['view', 'edit'] },
+  { module: 'payroll', feature: 'contract', label: 'Contracts', actions: ['view', 'create', 'edit', 'delete', 'export'] },
+  { module: 'access', feature: 'account', label: 'Login accounts', actions: ['view', 'create', 'edit'] },
+  { module: 'access', feature: 'role', label: 'Roles & Permissions', actions: ['view', 'edit'] },
+  { module: 'access', feature: 'audit', label: 'Audit log', actions: ['view'] },
+];
+
+export interface PermissionDef { key: string; module: string; feature: string; action: string; label: string }
+
+export const PERMISSIONS: PermissionDef[] = FEATURES.flatMap((f) =>
+  f.actions.map((action) => ({ key: `${f.module}.${f.feature}.${action}`, module: f.module, feature: f.feature, action, label: f.label })));
+
+/** Typed keys used by routes, e.g. P.employee.view → 'employee.employee.view'. */
+export const P = {
+  employee: {
+    view: 'employee.employee.view', create: 'employee.employee.create', edit: 'employee.employee.edit',
+    archive: 'employee.employee.archive', delete: 'employee.employee.delete', export: 'employee.employee.export',
+  },
+  note: { view: 'employee.note.view', create: 'employee.note.create', delete: 'employee.note.delete' },
+  document: { view: 'employee.document.view', create: 'employee.document.create', delete: 'employee.document.delete' },
+  orgChart: { view: 'employee.org_chart.view' },
+  configuration: { view: 'employee.configuration.view', edit: 'employee.configuration.edit' },
+  contract: {
+    view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
+    delete: 'payroll.contract.delete', export: 'payroll.contract.export',
+  },
+  account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },
+  role: { view: 'access.role.view', edit: 'access.role.edit' },
+  audit: { view: 'access.audit.view' },
+} as const;
+
+// ---------------------------------------------------------------- default roles
+
+type Grants = Record<string, Scope>;
+const grant = (scope: Scope, keys: string[]): Grants => Object.fromEntries(keys.map((k) => [k, scope]));
+const all = (feature: string, actions?: string[]) => {
+  const f = FEATURES.find((x) => `${x.module}.${x.feature}` === feature)!;
+  return (actions ?? f.actions).map((a) => `${feature}.${a}`);
+};
+
+export interface RoleDef {
+  key: string;
+  name: string;
+  description: string;
+  parent?: string;
+  autoRule?: AutoRule;
+  grantsAll?: boolean;
+  grants: Grants;
+  fields: Record<FieldGroup, FieldAccess>;
+}
+
+/** The five system roles. A role holds only what it adds to its parent. */
+export const SYSTEM_ROLES: RoleDef[] = [
+  {
+    key: 'super_admin', name: 'Super Admin', grantsAll: true,
+    description: 'Every permission on every record, including roles and login accounts.',
+    grants: {}, fields: { personal: 'edit', sensitive: 'edit' },
+  },
+  {
+    key: 'employee', name: 'Employee', autoRule: 'all_users',
+    description: 'Every account. Own profile, own requests, own schedule, policies and FAQ.',
+    grants: {
+      ...grant('own', [
+        P.employee.view, P.document.view, P.contract.view,
+        'employee.shift_request.view', 'employee.shift_request.create', 'employee.shift_request.edit',
+        'employee.shift_allocation.view', 'employee.shift_allocation.create',
+        'employee.work_type_request.view', 'employee.work_type_request.create', 'employee.work_type_request.edit',
+        'employee.document_request.view',
+        'employee.rotating_shift.view', 'employee.rotating_work_type.view', 'employee.shift_roster.view',
+        'employee.disciplinary_action.view', 'employee.penalty.view',
+      ]),
+      ...grant('all', [P.orgChart.view, 'employee.policy.view', 'employee.faq.view']),
+    },
+    fields: { personal: 'hidden', sensitive: 'hidden' },
+  },
+  {
+    key: 'reporting_manager', name: 'Reporting Manager', parent: 'employee', autoRule: 'has_direct_reports',
+    description: 'Anyone with direct reports. Sees the team and approves the team’s requests.',
+    grants: grant('direct_reports', [
+      P.employee.view,
+      'employee.shift_request.view', 'employee.shift_request.approve',
+      'employee.shift_allocation.view', 'employee.shift_allocation.approve',
+      'employee.work_type_request.view', 'employee.work_type_request.approve',
+      'employee.document_request.view',
+      'employee.rotating_shift.view', 'employee.rotating_work_type.view', 'employee.shift_roster.view',
+      'employee.disciplinary_action.view', 'employee.disciplinary_action.create', 'employee.penalty.view',
+    ]),
+    fields: { personal: 'hidden', sensitive: 'hidden' },
+  },
+  {
+    key: 'hr_executive', name: 'HR Executive', parent: 'employee',
+    description: 'HR staff. Creates and edits employees, handles requests, documents and schedules.',
+    grants: {
+      ...grant('all', [
+        ...all('employee.employee', ['view', 'create', 'edit', 'export']),
+        ...all('employee.note', ['view', 'create']), ...all('employee.document', ['view', 'create']),
+        ...all('employee.shift_request', ['view', 'create', 'edit', 'approve', 'export']),
+        ...all('employee.shift_allocation', ['view', 'create', 'approve']),
+        ...all('employee.work_type_request', ['view', 'create', 'edit', 'approve', 'export']),
+        ...all('employee.document_request', ['view', 'create', 'approve']),
+        ...all('employee.rotating_shift', ['view', 'create', 'edit']),
+        ...all('employee.rotating_work_type', ['view', 'create', 'edit']),
+        ...all('employee.shift_roster', ['view', 'edit']),
+        ...all('employee.policy', ['view', 'create', 'edit']), ...all('employee.faq'),
+        ...all('employee.disciplinary_action', ['view', 'create', 'edit']), ...all('employee.penalty', ['view', 'create']),
+        P.configuration.view,
+        ...all('payroll.contract', ['view', 'create', 'edit', 'export']),
+        P.account.view, P.account.create, P.account.edit,
+      ]),
+    },
+    fields: { personal: 'edit', sensitive: 'edit' },
+  },
+  {
+    key: 'hr_manager', name: 'HR Manager', parent: 'hr_executive',
+    description: 'Head of HR. Everything in HR, including deletes, Configuration and roles.',
+    grants: grant('all', [
+      ...all('employee.employee'), ...all('employee.note'), ...all('employee.document'),
+      ...all('employee.shift_request'), ...all('employee.shift_allocation'), ...all('employee.work_type_request'),
+      ...all('employee.document_request'), ...all('employee.rotating_shift'), ...all('employee.rotating_work_type'),
+      ...all('employee.shift_roster'), ...all('employee.policy'), ...all('employee.disciplinary_action'), ...all('employee.penalty'),
+      ...all('employee.configuration'), ...all('payroll.contract'),
+      P.role.view, P.role.edit, P.audit.view,
+    ]),
+    fields: { personal: 'edit', sensitive: 'edit' },
+  },
+];

@@ -5,9 +5,9 @@ import { userRepository } from '../../../src/repositories/auth/auth.user.reposit
 import { lookupRepository } from '../../../src/repositories/employee/employee.lookup.repository.js';
 import { adminUser } from '../../fixtures/users.js';
 
-vi.mock('../../../src/repositories/auth/auth.user.repository.js', () => ({
-  userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
-}));
+vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/employee/employee.lookup.repository.js', () => ({
   lookupRepository: { employeeLookups: vi.fn(), create: vi.fn(), existsIn: vi.fn() },
 }));
@@ -23,7 +23,7 @@ async function signedIn() {
 describe('POST /api/lookups/:type ("Create New …")', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    users.findByUsername.mockResolvedValue(adminUser());
+    users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
   });
 

@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router';
 import { EllipsisVertical } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { isChildActive, moduleForPath } from '@/config/navigation';
+import { isChildActive, moduleForPath, visibleNavigation } from '@/config/navigation';
+import { usePermission } from '@/hooks/auth/usePermission';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 /**
@@ -10,7 +11,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
  */
 export function SubmoduleMenu() {
   const { pathname } = useLocation();
-  const module = moduleForPath(pathname);
+  const { can } = usePermission();
+  const module = moduleForPath(pathname, visibleNavigation(can));
   if (!module?.children) return null;
   return (
     <div className="mb-3 flex lg:hidden">
