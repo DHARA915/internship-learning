@@ -8,6 +8,7 @@ const TOP = 76;
 const EDGE = 24;
 const GLIDE_MS = 450;
 const EASE = 'easeOutCubic';
+const CLOSE_MS = 180;
 
 interface Props {
   root: OrgNode;
@@ -20,7 +21,8 @@ interface Props {
 export function OrgChartCanvas({ root, search, notice }: Props) {
   const zoom = useRef<ReactZoomPanPinchRef>(null);
   const [expanded, setExpanded] = useState<number[]>([root.member.id]);
-  const anchor = useRef<{ id: number; x: number; y: number } | null>(null);
+  const anchor = useRef<{ id: number; parentId?: number; x: number; y: number } | null>(null);
+  const closing = useRef(false);
 
   /** Top person centred at the top, at 100 % (80 % on phones); glides there when the manager or search changes. */
   const placed = useRef(false);
@@ -41,7 +43,7 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
     placed.current = true;
   }, [fitTop, search]);
 
-  // Opening / closing a branch: first keep the clicked card where it was (no jump), then glide so the new team is in view.
+  // Opening / closing a branch: first keep the clicked card where it was (no jump), then glide (open: team in view; closed: manager back in view).
   useLayoutEffect(() => {
     const a = anchor.current, z = zoom.current;
     anchor.current = null;
@@ -54,7 +56,21 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
     const team = el.nextElementSibling as HTMLElement | null;
     const W = wrapper.getBoundingClientRect(), T = team?.getBoundingClientRect(); // measure before moving (setTransform is synchronous)
     z.setTransform(keepX, keepY, scale, 0);
-    if (!T) return; // closed
+    // Two frames later: the library's resize check (the team just changed the chart's size) cancels any animation started before it.
+    const glide = (dx: number, dy: number) => {
+      if (dx || dy) requestAnimationFrame(() => requestAnimationFrame(() => z.setTransform(keepX + dx, keepY + dy, scale, GLIDE_MS, EASE)));
+    };
+    if (!T) {
+      // Closed: glide up so the level above (the manager) is back in view, keeping the clicked card on screen.
+      if (a.parentId === undefined) return fitTop(true);
+      const P = z.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${a.parentId}"]`)?.getBoundingClientRect();
+      const shiftY = keepY - positionY, shiftX = keepX - positionX;
+      let dx = 0, dy = 0;
+      if (a.x < W.left + EDGE || a.x + r.width > W.right - EDGE) dx = W.left + W.width / 2 - (a.x + r.width / 2);
+      if (P && P.top + shiftY < W.top + EDGE) dy = W.top + EDGE - (P.top + shiftY);
+      if (P && !dx && (P.left + shiftX < W.left || P.right + shiftX > W.right)) dx = Math.max(-(a.x - W.left - EDGE), Math.min(W.right - EDGE - a.x - r.width, W.left + W.width / 2 - (P.left + shiftX + P.width / 2)));
+      return glide(dx, dy);
+    }
     const t = { left: T.left + keepX - positionX, right: T.right + keepX - positionX, bottom: T.bottom + keepY - positionY };
     const card = { top: a.y, centre: a.x + r.width / 2 };
     let dx = 0, dy = 0;
@@ -62,9 +78,8 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
     else if (t.left < W.left + EDGE) dx = W.left + EDGE - t.left;
     else if (t.right > W.right - EDGE) dx = W.right - EDGE - t.right;
     if (t.bottom > W.bottom - EDGE) dy = Math.max(W.top + EDGE - card.top, W.bottom - EDGE - t.bottom);
-    // Two frames later: the library's resize check (the team just changed the chart's size) cancels any animation started before it.
-    if (dx || dy) requestAnimationFrame(() => requestAnimationFrame(() => z.setTransform(keepX + dx, keepY + dy, scale, GLIDE_MS, EASE)));
-  }, [expanded]);
+    glide(dx, dy);
+  }, [expanded, fitTop]);
 
   useEffect(() => {
     const onResize = () => fitTop();
@@ -73,9 +88,19 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
   }, [fitTop]);
 
   const onToggle = (node: OrgNode, depth: number, el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    anchor.current = { id: node.member.id, x: r.left, y: r.top };
-    setExpanded((path) => (path[depth] === node.member.id ? path.slice(0, depth) : [...path.slice(0, depth), node.member.id]));
+    if (closing.current) return;
+    const id = node.member.id;
+    const commit = () => {
+      const r = el.getBoundingClientRect();
+      anchor.current = { id, parentId: depth > 0 ? expanded[depth - 1] : undefined, x: r.left, y: r.top };
+      setExpanded((path) => (path[depth] === id ? path.slice(0, depth) : [...path.slice(0, depth), id]));
+    };
+    const team = el.nextElementSibling as HTMLElement | null;
+    if (expanded[depth] !== id || !team) return commit();
+    // Closing: the team folds up first (reverse of opening), then it is removed and the view glides back.
+    closing.current = true;
+    team.classList.add('org-team-closing');
+    window.setTimeout(() => { closing.current = false; commit(); }, CLOSE_MS);
   };
 
   return (

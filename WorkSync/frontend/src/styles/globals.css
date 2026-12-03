@@ -286,3 +286,7 @@
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes org-fold {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+.org-team-closing { animation: org-fold 180ms ease-in forwards; pointer-events: none; }
