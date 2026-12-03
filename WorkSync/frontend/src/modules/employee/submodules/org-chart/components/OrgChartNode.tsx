@@ -1,3 +1,4 @@
+import { useRef, type MouseEvent } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { Avatar } from '@/components/ui/avatar';
@@ -13,8 +14,9 @@ const card = cva(
         match: 'border-primary shadow-[0_6px_18px_rgb(20_20_30/0.14)]',
       },
       faded: { true: 'opacity-45', false: '' },
+      clickable: { true: 'cursor-pointer select-none', false: '' },
     },
-    defaultVariants: { tone: 'idle', faded: false },
+    defaultVariants: { tone: 'idle', faded: false, clickable: false },
   },
 );
 
@@ -40,14 +42,25 @@ export function OrgChartNode({ node, depth, expanded, search, onToggle }: Props)
   const shown = !open ? [] : search ? children.filter((c) => c.member.id === search.ids[depth + 1]) : children;
   const tone = search?.matchId === member.id ? 'match' : depth === 0 || open ? 'active' : 'idle';
   const count = children.length;
+  const canToggle = count > 0 && !search;
+  // The whole card opens / closes the team (Horilla), but not when the click ends a drag of the chart.
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const toggle = (e: MouseEvent<HTMLDivElement>) => {
+    const d = down.current;
+    down.current = null;
+    if (!canToggle || (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4)) return;
+    onToggle(node, depth, e.currentTarget);
+  };
 
   return (
     <>
-      <div data-node-id={member.id} className={card({ tone, faded: !!search && search.matchId !== member.id })}>
+      <div data-node-id={member.id} onClick={toggle} onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
+        className={card({ tone, faded: !!search && search.matchId !== member.id, clickable: canToggle })}>
         <Avatar src={member.photo_url} name={member.name} alt={member.name} colorSeed={member.id} size="lg" className="rounded-full ring-3 ring-chart-ring" />
         <p className="mt-2.5 w-full truncate text-sm leading-[21px] font-semibold text-chart-node-name" title={member.name}>{member.name}</p>
         <p className="w-full truncate text-xs leading-[18px] font-medium text-chart-node-meta" title={member.job_position ?? undefined}>{member.job_position ?? '—'}</p>
-        <button type="button" disabled={!count || !!search} onClick={(e) => onToggle(node, depth, e.currentTarget.parentElement!)}
+        {/* No handler of its own: its click (mouse or keyboard) bubbles to the card. */}
+        <button type="button" disabled={!canToggle}
           aria-expanded={count ? open : undefined} aria-label={count ? `${open ? 'Hide' : 'Show'} ${count} direct report${count > 1 ? 's' : ''} of ${member.name}` : `${member.name} has no direct reports`}
           className="absolute -bottom-[13px] left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border border-chart-node-line bg-card text-chart-node-meta shadow-[0_2px_6px_rgb(20_20_30/0.08)] enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default">
           {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
