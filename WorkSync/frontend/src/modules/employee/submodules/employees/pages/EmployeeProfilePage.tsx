@@ -7,7 +7,7 @@ import { usePageCrumb } from '@/hooks/common/usePageCrumb';
 import { useAppSelector } from '@/hooks/store/useAppStore';
 import { useProfileTabs } from '@/hooks/store/useProfileTabs';
 import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
-import { useEmployeeNeighbours } from '@/hooks/queries/employee/useEmployeeProfile';
+import { useEmployeeNeighbours, usePrefetchEmployees } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
@@ -45,7 +45,8 @@ export default function EmployeeProfilePage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
-  const { data, isPending, isError, error } = useEmployee(id);
+  // Keeps the current employee on screen while ‹ › loads the next one (no full-page loader flash).
+  const { data, isPending, isError, error, isPlaceholderData } = useEmployee(id, { keepPrevious: true });
   const m = useEmployeeMutations();
   const [confirm, setConfirm] = useState<Confirm>(null);
 
@@ -54,6 +55,8 @@ export default function EmployeeProfilePage() {
   const listParams = useMemo(() => ({ sort: list.sort, order: list.order, search: list.search || undefined, ...list.filters }), [list.sort, list.order, list.search, list.filters]);
   const { data: ids } = useEmployeeNeighbours(listParams);
   const at = ids?.indexOf(id) ?? -1;
+  const prevId = at > 0 ? ids![at - 1] : undefined;
+  const nextId = at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined;
 
   const name = data ? `${data.summary.full_name}${data.employee.badge_id ? ` (${data.employee.badge_id})` : ''}` : undefined;
   useDocumentTitle(data?.summary.full_name ?? 'Employee');
@@ -62,6 +65,7 @@ export default function EmployeeProfilePage() {
   // ⋮ chooser: shown tabs + order. A hidden (or unknown) ?tab= falls back to About.
   const { tabs, chooser } = useProfileTabs();
   const tabId = tabs.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
+  usePrefetchEmployees([prevId, nextId], tabId);
   const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });
 
   if (isPending) return <PageLoader inline />;
@@ -97,9 +101,8 @@ export default function EmployeeProfilePage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4">
-      <ProfileHeader detail={data} settings={settings}
-        prevId={at > 0 ? ids![at - 1] : undefined} nextId={at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined} />
+    <div className="mx-auto max-w-[1600px] space-y-4" aria-busy={isPlaceholderData}>
+      <ProfileHeader detail={data} settings={settings} prevId={prevId} nextId={nextId} />
       <Tabs value={tabId} onValueChange={selectTab} className="space-y-4">
         <div className="flex items-start gap-3 rounded-xl bg-card px-5 py-4 shadow-card">
           <TabsList aria-label="Employee sections" className="flex-1">

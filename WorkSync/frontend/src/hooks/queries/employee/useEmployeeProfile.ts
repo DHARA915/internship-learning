@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { employeeService, profileService, type EmployeeListParams, type HistoryParams } from '@/modules/employee';
+import { contractService } from '@/modules/payroll';
 import { queryKeys } from '../queryKeys';
 
 export const useEmployeeNotes = (id: number) =>
@@ -32,3 +34,20 @@ export const useEmployeeHistory = (id: number, params: HistoryParams) =>
 /** Ids of the employee list (same filters / sort as the list page) for ‹ › on the profile. */
 export const useEmployeeNeighbours = (params: Partial<EmployeeListParams>) =>
   useQuery({ queryKey: queryKeys.employees.ids(params), queryFn: () => employeeService.ids(params), staleTime: 60_000 });
+
+/**
+ * Loads the ‹ › neighbours in the background (profile, salary, and the open tab's list) so switching employees is instant.
+ */
+export function usePrefetchEmployees(ids: (number | undefined)[], tab: string) {
+  const qc = useQueryClient();
+  const key = ids.join(',');
+  useEffect(() => {
+    for (const id of ids) {
+      if (!id) continue;
+      void qc.prefetchQuery({ queryKey: queryKeys.employees.detail(id), queryFn: () => employeeService.get(id) });
+      void qc.prefetchQuery({ queryKey: queryKeys.contracts.current(id), queryFn: () => contractService.current(id) });
+      if (tab === 'note') void qc.prefetchQuery({ queryKey: queryKeys.employees.notes(id), queryFn: () => profileService.notes(id) });
+      if (tab === 'documents') void qc.prefetchQuery({ queryKey: queryKeys.employees.documents(id), queryFn: () => profileService.documents(id) });
+    }
+  }, [key, tab, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+}

@@ -6,8 +6,12 @@ import { queryKeys } from '../queryKeys';
 export const useEmployees = (params: EmployeeListParams) =>
   useQuery({ queryKey: queryKeys.employees.list(params), queryFn: () => employeeService.list(params), placeholderData: keepPreviousData });
 
-export const useEmployee = (id: number | undefined) =>
-  useQuery({ queryKey: queryKeys.employees.detail(id ?? 0), queryFn: () => employeeService.get(id!), enabled: !!id });
+/** `keepPrevious`: while another id loads, keep showing the last one (profile ‹ ›). Not for forms. */
+export const useEmployee = (id: number | undefined, opts: { keepPrevious?: boolean } = {}) =>
+  useQuery({
+    queryKey: queryKeys.employees.detail(id ?? 0), queryFn: () => employeeService.get(id!), enabled: !!id,
+    placeholderData: opts.keepPrevious ? keepPreviousData : undefined,
+  });
 
 /** Dropdown data (departments, positions …). Rarely changes → cached for 10 minutes. */
 export const useEmployeeLookups = () =>
