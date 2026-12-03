@@ -59,18 +59,18 @@ export function OrgChartNode({ node, depth, expanded, search, onToggle }: Props)
         <Avatar src={member.photo_url} name={member.name} alt={member.name} colorSeed={member.id} size="lg" className="rounded-full ring-3 ring-chart-ring" />
         <p className="mt-2.5 w-full truncate text-sm leading-[21px] font-semibold text-chart-node-name" title={member.name}>{member.name}</p>
         <p className="w-full truncate text-xs leading-[18px] font-medium text-chart-node-meta" title={member.job_position ?? undefined}>{member.job_position ?? '—'}</p>
-        {/* No handler of its own: its click (mouse or keyboard) bubbles to the card. */}
-        <button type="button" disabled={!canToggle}
-          aria-expanded={count ? open : undefined} aria-label={count ? `${open ? 'Hide' : 'Show'} ${count} direct report${count > 1 ? 's' : ''} of ${member.name}` : `${member.name} has no direct reports`}
-          className="absolute -bottom-[13px] left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border border-chart-node-line bg-card text-chart-node-meta shadow-[0_2px_6px_rgb(20_20_30/0.08)] enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default">
-          {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-          {count > 0 && (
+        {/* Only people with reports get the arrow. No handler of its own: its click (mouse or keyboard) bubbles to the card. */}
+        {count > 0 && (
+          <button type="button" disabled={!canToggle} aria-expanded={open}
+            aria-label={`${open ? 'Hide' : 'Show'} ${count} direct report${count > 1 ? 's' : ''} of ${member.name}`}
+            className="absolute -bottom-[13px] left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border border-chart-node-line bg-card text-chart-node-meta shadow-[0_2px_6px_rgb(20_20_30/0.08)] enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default">
+            {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
             <span className="absolute -top-[7px] -right-[7px] grid h-[17px] min-w-[17px] place-items-center rounded-full bg-primary px-1 text-[10px] leading-none font-bold text-white">{count}</span>
-          )}
-        </button>
+          </button>
+        )}
       </div>
       {shown.length > 0 && (
-        <ul className="relative flex pt-[36px] before:absolute before:top-[13px] before:left-1/2 before:h-[23px] before:border-l before:border-chart-link before:content-['']">
+        <ul className="relative flex animate-[org-reveal_260ms_ease-out] pt-[36px] before:absolute before:top-[13px] before:left-1/2 before:h-[23px] before:border-l before:border-chart-link before:content-['']">
           {shown.map((c) => (
             <li key={c.member.id} className={branch}>
               <OrgChartNode node={c} depth={depth + 1} expanded={expanded} search={search} onToggle={onToggle} />

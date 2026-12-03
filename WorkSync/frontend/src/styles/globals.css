@@ -280,3 +280,9 @@
   /* Flip theme instantly (no half-faded elements). */
   .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 }
+
+/* Org chart: a newly opened team fades / slides in. */
+@keyframes org-reveal {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
