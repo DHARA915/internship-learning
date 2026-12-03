@@ -1,0 +1,48 @@
+import { useMemo, useState } from 'react';
+import { Network } from 'lucide-react';
+import { useOrgChart } from '@/hooks/queries/employee/useOrgChart';
+import { useDebounce } from '@/hooks/common/useDebounce';
+import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { Combobox } from '@/components/ui/combobox';
+import { SearchInput } from '@/components/common/SearchInput';
+import { PageLoader } from '@/components/common/PageLoader';
+import { EmptyState } from '@/components/common/EmptyState';
+import { buildOrgTree, findOrgPath } from '../services/orgChart.service';
+import { OrgChartCanvas } from '../components/OrgChartCanvas';
+
+/** Horilla Organization Chart: pick a reporting manager, see who reports to them (and further down), search a person. */
+export default function OrgChartPage() {
+  useDocumentTitle('Organization Chart');
+  const { data, isLoading, error } = useOrgChart();
+  const [picked, setPicked] = useState('');
+  const [searchText, setSearchText] = useState('');
+  const query = useDebounce(searchText, 300);
+
+  const managerId = picked || String(data?.managers[0]?.id ?? '');
+  const root = useMemo(() => (data && managerId ? buildOrgTree(data.members, Number(managerId)) : null), [data, managerId]);
+  const search = useMemo(() => (root ? findOrgPath(root, query) : null), [root, query]);
+  const options = useMemo(() => (data?.managers ?? []).map((m) => ({ value: String(m.id), label: m.name })), [data]);
+
+  let body;
+  if (isLoading) body = <PageLoader />;
+  else if (error) body = <EmptyState title="Could not load the organization chart" icon={Network}>{error.message}</EmptyState>;
+  else if (!root) body = <EmptyState title="No reporting managers yet" icon={Network}>Set a reporting manager on an employee's work information to build the chart.</EmptyState>;
+  else body = <OrgChartCanvas key={root.member.id} root={root} search={search} notice={query.trim() && !search ? `No employee named “${query.trim()}” reports to ${root.member.name}.` : undefined} />;
+
+  return (
+    <div>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-lg font-semibold">Organization Chart</h1>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-sm font-semibold whitespace-nowrap">Reporting Managers :</span>
+            <Combobox id="org-manager" look="compact" aria-label="Reporting manager" clearable={false} className="w-[160px]"
+              value={managerId} onChange={(v) => { setPicked(v); setSearchText(''); }} options={options} placeholder="Select manager..." />
+          </div>
+        </div>
+        <SearchInput value={searchText} onChange={setSearchText} placeholder="Search" />
+      </div>
+      {body}
+    </div>
+  );
+}

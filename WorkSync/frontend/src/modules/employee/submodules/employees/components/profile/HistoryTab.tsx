@@ -9,6 +9,7 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import type { HistoryEntry, HistoryParams, HistorySort } from '../../types/profile.types';
+import { initials } from '@/utils/avatar';
 
 const MODELS = ['Personal Information', 'Work Information', 'Bank Information'];
 
@@ -21,7 +22,6 @@ function dayLabel(iso: string) {
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return formatDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
 }
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
 const summary = (h: HistoryEntry) => {
   const first = h.changes[0]?.field.toLowerCase() ?? 'details';
   const more = h.changes.length - 1;

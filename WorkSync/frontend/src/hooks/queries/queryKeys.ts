@@ -13,6 +13,8 @@ export const queryKeys = {
     documents: (id: number) => [...queryKeys.employees.all, 'documents', id] as const,
     history: (id: number, params: object) => [...queryKeys.employees.all, 'history', id, params] as const,
     lookups: () => ['lookups', 'employee'] as const,
+    /** Under `employees` so any employee change refreshes the chart. */
+    orgChart: () => [...queryKeys.employees.all, 'org-chart'] as const,
   },
   contracts: {
     all: ['contracts'] as const,

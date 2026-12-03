@@ -1,5 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
+import { avatarColor, initials } from '@/utils/avatar';
 
 const avatarVariants = cva('relative inline-block shrink-0', {
   variants: {
@@ -14,10 +15,21 @@ const dotVariants = cva('absolute right-0 bottom-0 rounded-full border-2 border-
 
 interface AvatarProps extends VariantProps<typeof avatarVariants> {
   src?: string | null; alt?: string; status?: 'online' | 'offline'; className?: string;
+  /** No photo + `name`: coloured initials (org chart) instead of the grey silhouette. `colorSeed` picks the colour (e.g. the id). */
+  name?: string; colorSeed?: number;
 }
 
 /** Profile picture (round, or rounded square on the profile header); grey silhouette (Horilla default) when there is no photo. */
-export function Avatar({ src, alt = '', size, shape, status, className }: AvatarProps) {
+export function Avatar({ src, alt = '', size, shape, status, className, name, colorSeed = 0 }: AvatarProps) {
+  if (!src && name) {
+    return (
+      <span className={cn(avatarVariants({ size, shape }), className)}>
+        <span role="img" aria-label={alt || name} style={{ backgroundColor: avatarColor(colorSeed) }}
+          className="grid size-full place-items-center rounded-[var(--avatar-radius)] text-[15px] font-semibold text-white">{initials(name)}</span>
+        {status && <span className={dotVariants({ status, size })} />}
+      </span>
+    );
+  }
   return (
     <span className={cn(avatarVariants({ size, shape }), className)}>
       <span className="grid size-full place-items-end justify-center overflow-hidden rounded-[var(--avatar-radius)] bg-[#2f3640]">
