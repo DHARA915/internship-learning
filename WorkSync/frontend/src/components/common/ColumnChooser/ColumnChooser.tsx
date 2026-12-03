@@ -4,7 +4,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Equal, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 interface ColumnRef { key: string; header: string }
@@ -29,6 +29,14 @@ interface Props {
 
 const TRIGGER = 'grid size-7 place-items-center rounded-md border border-border bg-surface-icon text-text-icon hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Every row (Select All, locked, sortable) shares this box so the checkboxes line up in one column.
+ * Both the Select All strip and the list reserve the same scrollbar gutter, so a scrolling list doesn't shift its ticks.
+ */
+const ROW = 'flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px]';
+const GUTTER = 'px-3 [scrollbar-gutter:stable] [scrollbar-width:thin]';
+const ICON = 'size-4 shrink-0 text-muted-foreground';
 
 /** Puts `columns` in the saved `order`; keys missing from it keep their configured position at the end. */
 export function orderColumns<T extends { key: string }>(columns: T[], order: string[]): T[] {
@@ -92,20 +100,20 @@ export function ColumnChooser({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} aria-label={cap(noun)}
-          className="z-50 flex w-[220px] flex-col rounded-lg border border-border bg-popover text-popover-foreground shadow-pop">
-          <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2">
+          className="z-50 flex w-[280px] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-pop">
+          <div className="flex items-start justify-between gap-2 border-b border-border px-4 pt-3.5 pb-3">
             <div>
-              <p className="text-xs font-semibold text-foreground">Columns</p>
-              <p className="text-[10.5px] text-muted-foreground">Show, hide, or reorder</p>
+              <p className="text-[13px] font-semibold text-foreground">Columns</p>
+              <p className="text-[11px] text-muted-foreground">Show, hide, or reorder</p>
             </div>
-            <span aria-label={`${count} of ${total} ${noun} shown`} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{count}/{total}</span>
+            <span aria-label={`${count} of ${total} ${noun} shown`} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{count}/{total}</span>
           </div>
 
-          <div className="px-3 pb-2">
-            <div className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-card px-2 focus-within:border-primary-hover">
+          <div className="px-3 pt-3 pb-2">
+            <div className="flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 focus-within:border-primary-hover">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(e) => setQuery(e.target.value)}
-                className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground" />
+                className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground" />
               {query && (
                 <button type="button" aria-label="Clear column search" onClick={() => setQuery('')} className="grid place-items-center text-muted-foreground hover:text-primary">
                   <X className="size-3.5" />
@@ -114,18 +122,20 @@ export function ColumnChooser({
             </div>
           </div>
 
-          <label className="mx-3 mb-1 flex cursor-pointer items-center justify-between rounded-md bg-muted px-2 py-1.5 text-xs font-medium">
-            Select All
-            <input type="checkbox" className="shrink-0" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
-              ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} />
-          </label>
+          <div className={cn(GUTTER, 'overflow-hidden pb-1')}>
+            <label className={cn(ROW, 'cursor-pointer bg-muted py-2.5 font-semibold')}>
+              <span className="flex-1">Select All</span>
+              <input type="checkbox" className="shrink-0" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
+                ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} />
+            </label>
+          </div>
 
-          <ul aria-label={`${cap(noun)} list`} className="relative max-h-[260px] overflow-y-auto px-3 py-1">
+          <ul aria-label={`${cap(noun)} list`} className={cn(GUTTER, 'relative max-h-[280px] overflow-y-auto py-1')}>
             {lockedShown && locked && (
-              <li className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground" title="This column is always shown">
-                <Lock className="size-3 shrink-0" />
+              <li className={ROW} title="Always shown">
+                <Lock aria-hidden className={ICON} />
                 <span className="flex-1 truncate">{locked.header}</span>
-                <input type="checkbox" className="shrink-0 cursor-not-allowed opacity-60" checked disabled aria-label={`${locked.header} (always shown)`} />
+                <input type="checkbox" className="shrink-0 cursor-not-allowed opacity-50" checked disabled aria-label={`${locked.header} (always shown)`} />
               </li>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
@@ -135,12 +145,12 @@ export function ColumnChooser({
                 ))}
               </SortableContext>
             </DndContext>
-            {!shown.length && !lockedShown && <li className="px-2 py-3 text-center text-xs text-muted-foreground">No {noun} found</li>}
+            {!shown.length && !lockedShown && <li className="px-3 py-4 text-center text-[13px] text-muted-foreground">No {noun} found</li>}
           </ul>
 
-          <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-            <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground"><Move className="size-3" /> Drag rows to reorder {noun}</span>
-            {onReset && <button type="button" onClick={onReset} className="text-[10.5px] font-medium text-primary hover:underline">Reset</button>}
+          <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
+            <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Move className="size-3.5" /> Drag rows to reorder {noun}</span>
+            {onReset && <button type="button" onClick={onReset} className="text-[11px] font-medium text-primary hover:underline">Reset</button>}
           </div>
         </Popover.Content>
       </Popover.Portal>
@@ -156,11 +166,11 @@ function SortableRow({ column, sortable, checked, onToggle }: RowProps) {
   return (
     <li ref={setNodeRef} {...(sortable ? { ...attributes, ...listeners } : {})} role={undefined} aria-label={column.header}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn('relative flex touch-none items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-xs outline-none select-none hover:bg-accent focus-visible:border-primary-line',
+      className={cn(ROW, 'relative touch-none outline-none select-none hover:bg-accent focus-visible:border-primary-line',
         sortable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'z-10 border-primary-line bg-accent shadow-pop')}>
-      <GripVertical aria-hidden className={cn('size-3 shrink-0 text-muted-foreground', !sortable && 'opacity-30')} />
-      <label className={cn('flex flex-1 items-center justify-between gap-2', sortable ? 'cursor-grab' : 'cursor-pointer')}>
+      <Equal aria-hidden className={cn(ICON, !sortable && 'opacity-30')} />
+      <label className={cn('flex min-w-0 flex-1 items-center justify-between gap-3', sortable ? 'cursor-grab' : 'cursor-pointer')}>
         <span className="truncate">{column.header}</span>
         <input type="checkbox" className="shrink-0 cursor-pointer" checked={checked} onChange={onToggle}
           onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} />
