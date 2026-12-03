@@ -83,13 +83,13 @@ export function Sidebar() {
       {current?.children && flyout && (
         <div role="menu" aria-label={`${current.label} menu`} onMouseEnter={() => clearTimeout(closeTimer.current)} onMouseLeave={hide}
           style={{ top: Math.min(flyout.top, window.innerHeight - 260) }}
-          className="fixed left-[214px] z-50 w-[200px] rounded-[10px] border border-border bg-popover p-1.5 shadow-[0_8px_24px_-4px_rgb(15_23_42/0.12)] animate-in fade-in-0">
+          className="fixed left-[214px] z-50 w-max min-w-[200px] rounded-[10px] border border-border bg-popover p-1.5 shadow-[0_8px_24px_-4px_rgb(15_23_42/0.12)] animate-in fade-in-0">
           <ul className="space-y-0.5">
             {current.children.map((c) => (
               <li key={c.to}>
                 <Link to={c.to} role="menuitem" onClick={close} onFocus={() => clearTimeout(closeTimer.current)} onBlur={hide}
                   className={cn('block truncate rounded-md px-3 py-1.5 text-[13px] transition-colors',
-                    childActive(c, pathname) ? 'bg-primary font-semibold text-white shadow-[0_4px_14px_-4px_rgb(20_20_30/0.25)]' : 'text-text-soft hover:bg-muted hover:text-foreground')}>
+                    childActive(c, pathname) ? 'bg-primary font-semibold text-white shadow-[0_4px_14px_-4px_rgb(20_20_30/0.25)]' : 'text-text-soft outline-none hover:bg-accent hover:text-primary focus-visible:bg-accent focus-visible:text-primary')}>
                   {c.label}
                 </Link>
               </li>
