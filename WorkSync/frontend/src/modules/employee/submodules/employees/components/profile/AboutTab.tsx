@@ -29,9 +29,10 @@ function Chip({ children, to }: { children: ReactNode; to?: string }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="overflow-hidden rounded-lg border border-border">
-      <h2 className="bg-muted px-4 py-3 text-[15px] font-semibold">{title}</h2>
-      <div className="px-4 py-2">{children}</div>
+    <section aria-label={title} className="flex flex-col overflow-hidden rounded-lg border border-border lg:max-h-[min(460px,calc(100vh-380px))] lg:min-h-[300px]">
+      <h2 className="shrink-0 bg-muted px-4 py-3 text-[15px] font-semibold">{title}</h2>
+      {/* Each card scrolls on its own; the title stays put (Horilla). */}
+      <div tabIndex={0} aria-label={`${title} details`} className="min-h-0 flex-1 overflow-y-auto px-4 py-2 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-primary/30">{children}</div>
     </section>
   );
 }
@@ -52,7 +53,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   const chip = (v: string | null | undefined) => (v ? <Chip>{v}</Chip> : null);
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
       <Card title="Personal Information">
         <Group title="Basic">
           <Row label="Date of birth" value={formatDate(e.dob)} /><Row label="Gender" value={e.gender} />
