@@ -17,7 +17,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
-import { DataTable, ColumnChooser, RowActionButton, orderColumns } from '@/components/common/DataTable';
+import { DataTable, RowActionButton } from '@/components/common/DataTable';
+import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { EMPLOYEE_COLUMNS, EMPLOYEE_PRIMARY_COLUMN } from '../constants/columns';
 import { employeeFilterSections } from '../constants/filters';

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -19,7 +19,16 @@ interface Props {
   /** Always-shown first column (e.g. Employee): listed with a lock, cannot be hidden or moved. */
   locked?: ColumnRef;
   onReset?: () => void;
+  /** Trigger icon + accessible name (default: sliders, "Show or hide columns"). */
+  triggerIcon?: ReactNode;
+  triggerLabel?: string;
+  triggerClassName?: string;
+  /** What is being chosen, plural & lower case (default "columns" → "Search columns...", "Drag rows to reorder columns"). */
+  noun?: string;
 }
+
+const TRIGGER = 'grid size-7 place-items-center rounded-md border border-border bg-surface-icon text-text-icon hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary';
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Puts `columns` in the saved `order`; keys missing from it keep their configured position at the end. */
 export function orderColumns<T extends { key: string }>(columns: T[], order: string[]): T[] {
@@ -28,8 +37,14 @@ export function orderColumns<T extends { key: string }>(columns: T[], order: str
   return [...columns].sort((a, b) => (rank.get(a.key) ?? order.length + columns.indexOf(a)) - (rank.get(b.key) ?? order.length + columns.indexOf(b)));
 }
 
-/** Horilla "Columns — Show, hide, or reorder" popover: search, Select All, drag rows to reorder, count of shown columns. */
-export function ColumnChooser({ columns, visible, onChange, onReorder, locked, onReset }: Props) {
+/**
+ * Horilla "Columns — Show, hide, or reorder" popover: search, Select All, drag rows to reorder, count shown.
+ * Used for table columns and for the employee profile tabs (`noun="tabs"`, ⋮ trigger).
+ */
+export function ColumnChooser({
+  columns, visible, onChange, onReorder, locked, onReset,
+  triggerIcon = <SlidersHorizontal className="size-3.5" />, triggerLabel = 'Show or hide columns', triggerClassName = TRIGGER, noun = 'columns',
+}: Props) {
   const [query, setQuery] = useState('');
   const sensors = useSensors(
     // 4px before a drag starts, so a plain click still ticks the checkbox.
@@ -72,25 +87,24 @@ export function ColumnChooser({ columns, visible, onChange, onReorder, locked, o
 
   return (
     <Popover.Root onOpenChange={(o) => !o && setQuery('')}>
-      <Popover.Trigger aria-label="Show or hide columns" title="Show, hide, or reorder columns"
-        className="grid size-7 place-items-center rounded-md border border-border bg-surface-icon text-text-icon hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary">
-        <SlidersHorizontal className="size-3.5" />
+      <Popover.Trigger aria-label={triggerLabel} title={`Show, hide, or reorder ${noun}`} className={triggerClassName}>
+        {triggerIcon}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} aria-label="Columns"
+        <Popover.Content align="end" sideOffset={6} aria-label={cap(noun)}
           className="z-50 flex w-[220px] flex-col rounded-lg border border-border bg-popover text-popover-foreground shadow-pop">
           <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2">
             <div>
               <p className="text-xs font-semibold text-foreground">Columns</p>
               <p className="text-[10.5px] text-muted-foreground">Show, hide, or reorder</p>
             </div>
-            <span aria-label={`${count} of ${total} columns shown`} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{count}/{total}</span>
+            <span aria-label={`${count} of ${total} ${noun} shown`} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{count}/{total}</span>
           </div>
 
           <div className="px-3 pb-2">
             <div className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-card px-2 focus-within:border-primary-hover">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <input aria-label="Search columns" placeholder="Search columns..." value={query} onChange={(e) => setQuery(e.target.value)}
+              <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(e) => setQuery(e.target.value)}
                 className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground" />
               {query && (
                 <button type="button" aria-label="Clear column search" onClick={() => setQuery('')} className="grid place-items-center text-muted-foreground hover:text-primary">
@@ -106,7 +120,7 @@ export function ColumnChooser({ columns, visible, onChange, onReorder, locked, o
               ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} />
           </label>
 
-          <ul aria-label="Columns list" className="relative max-h-[260px] overflow-y-auto px-3 py-1">
+          <ul aria-label={`${cap(noun)} list`} className="relative max-h-[260px] overflow-y-auto px-3 py-1">
             {lockedShown && locked && (
               <li className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground" title="This column is always shown">
                 <Lock className="size-3 shrink-0" />
@@ -121,11 +135,11 @@ export function ColumnChooser({ columns, visible, onChange, onReorder, locked, o
                 ))}
               </SortableContext>
             </DndContext>
-            {!shown.length && !lockedShown && <li className="px-2 py-3 text-center text-xs text-muted-foreground">No columns found</li>}
+            {!shown.length && !lockedShown && <li className="px-2 py-3 text-center text-xs text-muted-foreground">No {noun} found</li>}
           </ul>
 
           <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-            <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground"><Move className="size-3" /> Drag rows to reorder columns</span>
+            <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground"><Move className="size-3" /> Drag rows to reorder {noun}</span>
             {onReset && <button type="button" onClick={onReset} className="text-[10.5px] font-medium text-primary hover:underline">Reset</button>}
           </div>
         </Popover.Content>

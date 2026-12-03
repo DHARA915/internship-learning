@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, EllipsisVertical, SquarePen, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, EllipsisVertical, Settings, SquarePen, Trash2 } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { usePageCrumb } from '@/hooks/common/usePageCrumb';
 import { useAppSelector } from '@/hooks/store/useAppStore';
+import { useProfileTabs } from '@/hooks/store/useProfileTabs';
 import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
 import { useEmployeeNeighbours } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { PageLoader } from '@/components/common/PageLoader';
+import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { paths } from '@/routes/paths';
-import { DEFAULT_PROFILE_TAB, PROFILE_TABS, type ProfileTab } from '../constants/profileTabs';
+import { DEFAULT_PROFILE_TAB, type ProfileTab } from '../constants/profileTabs';
 import { ProfileHeader } from '../components/profile/ProfileHeader';
 import { AboutTab } from '../components/profile/AboutTab';
 import { NotesTab } from '../components/profile/NotesTab';
@@ -57,7 +59,9 @@ export default function EmployeeProfilePage() {
   useDocumentTitle(data?.summary.full_name ?? 'Employee');
   usePageCrumb(name);
 
-  const tabId = PROFILE_TABS.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
+  // ⋮ chooser: shown tabs + order. A hidden (or unknown) ?tab= falls back to About.
+  const { tabs, chooser } = useProfileTabs();
+  const tabId = tabs.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });
 
   if (isPending) return <PageLoader inline />;
@@ -75,29 +79,36 @@ export default function EmployeeProfilePage() {
     });
   };
 
+  const settings = (
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label="Employee actions" title="Employee actions"
+        className="grid size-9 place-items-center rounded-lg border border-border bg-card hover:border-primary-line hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary">
+        <Settings className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onSelect={() => navigate(paths.employee.edit(id))}><SquarePen className="size-3.5" /> Edit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setConfirm('archive')}>
+          {active ? <><Archive className="size-3.5" /> Archive</> : <><ArchiveRestore className="size-3.5" /> Un-archive</>}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem tone="danger" onSelect={() => setConfirm('delete')}><Trash2 className="size-3.5" /> Delete</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <div className="mx-auto max-w-[1600px] space-y-4">
-      <ProfileHeader detail={data} prevId={at > 0 ? ids![at - 1] : undefined} nextId={at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined} />
+      <ProfileHeader detail={data} settings={settings}
+        prevId={at > 0 ? ids![at - 1] : undefined} nextId={at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined} />
       <Tabs value={tabId} onValueChange={selectTab} className="space-y-4">
         <div className="flex items-start gap-3 rounded-xl bg-card px-5 py-4 shadow-card">
           <TabsList aria-label="Employee sections" className="flex-1">
-            {PROFILE_TABS.map((t) => <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>)}
+            {tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>)}
           </TabsList>
-          <DropdownMenu>
-            <DropdownMenuTrigger aria-label="More actions" className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card hover:border-primary-line hover:text-primary">
-              <EllipsisVertical className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuItem onSelect={() => navigate(paths.employee.edit(id))}><SquarePen className="size-3.5" /> Edit</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setConfirm('archive')}>
-                {active ? <><Archive className="size-3.5" /> Archive</> : <><ArchiveRestore className="size-3.5" /> Un-archive</>}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem tone="danger" onSelect={() => setConfirm('delete')}><Trash2 className="size-3.5" /> Delete</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ColumnChooser {...chooser} noun="tabs" triggerLabel="Show, hide, or reorder tabs" triggerIcon={<EllipsisVertical className="size-4" />}
+            triggerClassName="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card hover:border-primary-line hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary" />
         </div>
-        {PROFILE_TABS.map((t) => (
+        {tabs.map((t) => (
           <TabsContent key={t.id} value={t.id} className="rounded-xl bg-card p-5 shadow-card">
             <TabBody tab={t} detail={data} name={name!} />
           </TabsContent>

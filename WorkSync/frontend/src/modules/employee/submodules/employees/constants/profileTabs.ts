@@ -27,4 +27,6 @@ export const PROFILE_TABS: ProfileTab[] = [
   { id: 'projects', label: 'Projects', static: { columns: ['Project', 'Project Manager', 'Start Date', 'End Date', 'Status'] } },
 ];
 
-export const DEFAULT_PROFILE_TAB = 'about';
+/** Always shown, always first (lock in the tab chooser). */
+export const LOCKED_PROFILE_TAB = 'about';
+export const DEFAULT_PROFILE_TAB = LOCKED_PROFILE_TAB;
