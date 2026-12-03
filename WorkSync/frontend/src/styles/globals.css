@@ -78,6 +78,18 @@
   --notice: #f0fdf4;              /* green info box */
   --notice-line: #bbf7d0;
   --notice-foreground: #15803d;
+
+  /* Organization chart */
+  --chart-canvas: #fbfbfc;
+  --chart-canvas-line: #ececef;
+  --chart-dot: #e3e5e9;
+  --chart-link: #d4d7dd;          /* tree connector lines */
+  --chart-node-line: #e8e9ec;
+  --chart-node-name: #21252b;
+  --chart-node-meta: #8a8f98;
+  --chart-ring: #fbe5e1;          /* avatar halo */
+  --chart-control: #26262b;
+  --chart-control-line: #2c2c33;
 }
 
 .dark {
@@ -131,6 +143,17 @@
   --notice: #12301e;
   --notice-line: #1f5133;
   --notice-foreground: #86efac;
+
+  --chart-canvas: #1c1c1c;
+  --chart-canvas-line: #333333;
+  --chart-dot: #333333;
+  --chart-link: #4a4a4a;
+  --chart-node-line: #3a3a3a;
+  --chart-node-name: #f2f2f2;
+  --chart-node-meta: #9a9a9a;
+  --chart-ring: #4a2620;
+  --chart-control: #3a3a3f;
+  --chart-control-line: #4a4a52;
 }
 
 /* Expose tokens as Tailwind utilities: bg-primary, text-text-soft, border-line-cell … */
@@ -220,6 +243,16 @@
   --color-notice: var(--notice);
   --color-notice-line: var(--notice-line);
   --color-notice-foreground: var(--notice-foreground);
+  --color-chart-canvas: var(--chart-canvas);
+  --color-chart-canvas-line: var(--chart-canvas-line);
+  --color-chart-dot: var(--chart-dot);
+  --color-chart-link: var(--chart-link);
+  --color-chart-node-line: var(--chart-node-line);
+  --color-chart-node-name: var(--chart-node-name);
+  --color-chart-node-meta: var(--chart-node-meta);
+  --color-chart-ring: var(--chart-ring);
+  --color-chart-control: var(--chart-control);
+  --color-chart-control-line: var(--chart-control-line);
 }
 
 @layer base {

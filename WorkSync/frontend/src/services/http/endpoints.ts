@@ -32,6 +32,7 @@ export const endpoints = {
     byId: (id: number) => `/contracts/${id}`,
     document: (id: number) => `/contracts/${id}/document`,
   },
+  orgChart: '/org-chart',
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,

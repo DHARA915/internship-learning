@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { employeesRoutes } from './submodules/employees/employees.routes';
+import { orgChartRoutes } from './submodules/org-chart/orgChart.routes';
 
 const comingSoon = (path: string, crumb: string): RouteObject => ({
   path, handle: { crumb }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }),
@@ -13,7 +14,7 @@ export const employeeRoutes: RouteObject = {
     { index: true, element: <Navigate to="employee-view" replace /> },
     ...employeesRoutes,
     comingSoon('dashboard', 'Dashboard'),
-    comingSoon('organisation-chart', 'Organization Chart'),
+    ...orgChartRoutes,
     comingSoon('requests', 'Requests'),
     comingSoon('work-schedules', 'Work Schedules'),
     comingSoon('policies-discipline', 'Policies & Discipline'),
