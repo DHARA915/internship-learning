@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { userRepository } from '../../src/repositories/user.repository.js';
-import { authService } from '../../src/services/auth.service.js';
+import { userRepository } from '../../src/repositories/auth/auth.user.repository.js';
+import { authService } from '../../src/services/auth/auth.service.js';
 import { adminUser } from '../fixtures/users.js';
 
-vi.mock('../../src/repositories/user.repository.js', () => ({
+vi.mock('../../src/repositories/auth/auth.user.repository.js', () => ({
   userRepository: { findByUsername: vi.fn(), findById: vi.fn(), touchLastLogin: vi.fn() },
 }));
 const repo = vi.mocked(userRepository);
