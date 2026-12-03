@@ -48,3 +48,10 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Tickets', icon: Headset },
   { label: 'Reports', icon: FileText },
 ];
+
+/** True when `path` is this submodule's page (or one of its `match` prefixes). */
+export const isChildActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((p) => path === p || path.startsWith(p + '/'));
+/** True when `path` belongs to this module. */
+export const isModuleActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((c) => isChildActive(c, path)));
+/** The module (with submodules) the user is in, e.g. Employee on /employee/employee-view. */
+export const moduleForPath = (path: string) => NAVIGATION.find((n) => n.children && isModuleActive(n, path));

@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { Lock } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
-import { NAVIGATION, type NavChild, type NavItem } from '@/config/navigation';
+import { NAVIGATION, isChildActive as childActive, isModuleActive as itemActive } from '@/config/navigation';
 import { APP_LOGO, APP_NAME } from '@/constants/app';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { setSidebarOpen } from '@/store/slices/ui.slice';
@@ -17,8 +17,8 @@ const navItem = cva('flex h-[45px] w-full items-center gap-3 rounded-lg px-3 tex
   },
 });
 
-const childActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((p) => path === p || path.startsWith(p + '/'));
-const itemActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((c) => childActive(c, path)));
+/** Flyout only where there is room beside the sidebar and a pointer that hovers (desktop); phones / tablets use the ⋮ submodule menu. */
+const canFlyout = () => window.matchMedia('(min-width: 1024px) and (hover: hover)').matches;
 
 /** Horilla sidebar: pill items; modules with children show a flyout submenu on hover / focus. */
 export function Sidebar() {
@@ -30,6 +30,7 @@ export function Sidebar() {
 
   const show = (label: string, el: HTMLElement) => {
     clearTimeout(closeTimer.current);
+    if (!canFlyout()) return;
     setFlyout({ label, top: el.getBoundingClientRect().top });
   };
   const hide = () => { closeTimer.current = setTimeout(() => setFlyout(null), 150); };
