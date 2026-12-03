@@ -1,0 +1,76 @@
+import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import { LoaderCircle, NotebookPen, Send, Trash2 } from 'lucide-react';
+import { formatDateTime } from '@/utils/date';
+import { useEmployeeNotes, useNoteMutations } from '@/hooks/queries/employee/useEmployeeProfile';
+import { Avatar } from '@/components/ui/avatar';
+import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PageLoader } from '@/components/common/PageLoader';
+
+const MAX = 2000;
+
+/** Note tab: "<name>'s Notes" — write a note (Enter sends, Shift+Enter new line), newest first, delete with confirm. */
+export function NotesTab({ employeeId, name }: { employeeId: number; name: string }) {
+  const { data: notes, isPending } = useEmployeeNotes(employeeId);
+  const m = useNoteMutations(employeeId);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!text.trim()) { setError('Write a note first'); return; }
+    m.add.mutate(text.trim(), {
+      onSuccess: () => { setText(''); setError(''); toast.success('Note added successfully.'); },
+      onError: (err) => toast.error(err.message),
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-[15px] font-semibold">{name}&apos;s Notes</h2>
+      <form onSubmit={submit} noValidate>
+        <div className={`flex items-end gap-2 rounded-full border bg-muted px-4 py-1.5 focus-within:border-primary-hover ${error ? 'border-destructive' : 'border-transparent'}`}>
+          <textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} value={text}
+            onChange={(e) => { setText(e.target.value); if (error) setError(''); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+            className="max-h-32 min-h-7 flex-1 resize-none bg-transparent py-1 text-[13px] outline-none field-sizing-content placeholder:text-muted-foreground" />
+          <button type="submit" aria-label="Add note" disabled={m.add.isPending} className="grid size-7 place-items-center text-primary hover:text-primary-hover disabled:opacity-50">
+            {m.add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+          </button>
+        </div>
+        {error && <p role="alert" className="mt-1 px-4 text-xs text-destructive">{error}</p>}
+      </form>
+
+      {isPending ? <PageLoader inline /> : !notes?.length ? (
+        <EmptyState icon={NotebookPen} title="No notes have been added for this employee" />
+      ) : (
+        <ul aria-label="Notes" className="space-y-3">
+          {notes.map((n) => (
+            <li key={n.id} className="group flex gap-3 rounded-lg border border-border p-3">
+              <Avatar size="sm" alt={n.created_by_name ?? ''} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 text-xs">
+                  <span className="font-semibold">{n.created_by_name ?? 'Unknown'}</span>
+                  <span className="text-muted-foreground">{formatDateTime(n.created_at)}</span>
+                </div>
+                <p className="mt-1 text-[13px] break-words whitespace-pre-wrap">{n.description}</p>
+              </div>
+              <button type="button" aria-label="Delete note" onClick={() => setConfirmId(n.id)}
+                className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-60 hover:bg-danger-soft hover:text-destructive group-hover:opacity-100">
+                <Trash2 className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog open={confirmId !== null} onOpenChange={(o) => !o && setConfirmId(null)} busy={m.remove.isPending} confirmLabel="Delete"
+        message="Do you want to delete this note?"
+        onConfirm={() => confirmId !== null && m.remove.mutate(confirmId, {
+          onSuccess: () => { toast.success('Note deleted successfully.'); setConfirmId(null); },
+          onError: (err) => { toast.error(err.message); setConfirmId(null); },
+        })} />
+    </div>
+  );
+}

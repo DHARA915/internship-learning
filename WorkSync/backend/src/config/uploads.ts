@@ -11,3 +11,4 @@ export const CONTRACT_DOC_DIR = path.join(UPLOAD_ROOT, 'contracts');
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 /** Contract documents: PDF or image. */
 export const DOCUMENT_TYPES: Record<string, string> = { 'application/pdf': '.pdf', ...PHOTO_TYPES };
+export const EMPLOYEE_DOC_DIR = path.join(UPLOAD_ROOT, 'employee-documents');

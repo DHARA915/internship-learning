@@ -1,6 +1,8 @@
 // Public API of the employee module — import from '@/modules/employee' only.
 export { employeeRoutes } from './employee.routes';
 export { employeeService } from './submodules/employees/services/employee.service';
+export { profileService } from './submodules/employees/services/profile.service';
+export type { EmployeeNote, EmployeeDocument, HistoryEntry, HistoryParams, HistorySort, FieldChange } from './submodules/employees/types/profile.types';
 export type {
   EmployeeDetail, EmployeeFilters, PhotoChange, EmployeeListItem, EmployeeListParams, EmployeeLookups, EmployeePage, EmployeeSortKey, LookupType,
 } from './submodules/employees/types/employee.types';

@@ -4,7 +4,7 @@ import multer from 'multer';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
 import {
-  CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+  CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
 } from '../config/uploads.js';
 
 /** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
@@ -20,7 +20,11 @@ function matchesType(file: string, mime: string): boolean {
   return false;
 }
 
-interface UploadOptions { field: string; dir: string; types: Record<string, string>; maxBytes: number; invalid: string; tooBig: string; missing: string }
+interface UploadOptions {
+  field: string; dir: string; types: Record<string, string>; maxBytes: number; invalid: string; tooBig: string; missing: string;
+  /** Text fields allowed next to the file (default none). */
+  fields?: number;
+}
 
 /** Single-file upload: random file name, allowed types only, size limit, content check. */
 function singleUpload(o: UploadOptions): RequestHandler {
@@ -31,7 +35,7 @@ function singleUpload(o: UploadOptions): RequestHandler {
       destination: o.dir,
       filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
     }),
-    limits: { fileSize: o.maxBytes, files: 1, fields: 0 },
+    limits: { fileSize: o.maxBytes, files: 1, fields: o.fields ?? 0, fieldSize: 1024 },
     fileFilter: (_req, file, cb) => (o.types[file.mimetype] ? cb(null, true) : cb(fail(o.invalid))),
   }).single(o.field);
 
@@ -56,5 +60,10 @@ export const uploadPhoto = singleUpload({
 
 export const uploadContractDocument = singleUpload({
   field: 'document', dir: CONTRACT_DOC_DIR, types: DOCUMENT_TYPES, maxBytes: DOCUMENT_MAX_BYTES,
+  invalid: 'Upload a PDF, JPG, PNG or WebP file', tooBig: 'Document must be 10 MB or smaller', missing: 'Choose a file to upload',
+});
+
+export const uploadEmployeeDocument = singleUpload({
+  field: 'document', dir: EMPLOYEE_DOC_DIR, types: DOCUMENT_TYPES, maxBytes: DOCUMENT_MAX_BYTES, fields: 1,
   invalid: 'Upload a PDF, JPG, PNG or WebP file', tooBig: 'Document must be 10 MB or smaller', missing: 'Choose a file to upload',
 });

@@ -6,6 +6,8 @@ import { csvCell } from '../utils/csv.js';
 import { employeeRepository } from '../repositories/employee.repository.js';
 import type { EmployeeListQuery, Paged, EmployeeListItem } from '../types/employee.types.js';
 import type { EmployeeInput } from '../validators/employee.validator.js';
+import type { Actor } from '../types/employeeProfile.types.js';
+import { employeeProfileService } from './employeeProfile.service.js';
 
 const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
   ['Badge ID', 'badge_id'], ['Employee', 'full_name'], ['Email', 'email'], ['Phone', 'phone'], ['Job Position', 'job_position'],
@@ -50,12 +52,16 @@ export const employeeService = {
     }
   },
 
-  async update(id: number, input: EmployeeInput) {
-    if (!(await employeeRepository.exists(id))) throw AppError.notFound('Employee not found');
+  /** Updates an employee; with `by`, the changed fields are saved to its History. */
+  async update(id: number, input: EmployeeInput, by?: Actor) {
+    const before = await employeeRepository.findById(id);
+    if (!before) throw AppError.notFound('Employee not found');
     if (!input.personal.badge_id) throw AppError.unprocessable('Please correct the highlighted fields', { 'personal.badge_id': 'This field is required' });
     await this.checkManager(id, input.work.reporting_manager_id);
     await employeeRepository.update(id, input);
-    return this.get(id);
+    const after = await this.get(id);
+    if (by) await employeeProfileService.record(id, before, after, by);
+    return after;
   },
 
   /** A reporting manager must exist and must not be the employee themselves. */

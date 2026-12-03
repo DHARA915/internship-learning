@@ -16,6 +16,11 @@ export const endpoints = {
     bulkDelete: '/employees/bulk-delete',
     byId: (id: number) => `/employees/${id}`,
     photo: (id: number) => `/employees/${id}/photo`,
+    notes: (id: number) => `/employees/${id}/notes`,
+    note: (id: number, noteId: number) => `/employees/${id}/notes/${noteId}`,
+    documents: (id: number) => `/employees/${id}/documents`,
+    document: (id: number, docId: number) => `/employees/${id}/documents/${docId}`,
+    history: (id: number) => `/employees/${id}/history`,
   },
   contracts: {
     root: '/contracts',

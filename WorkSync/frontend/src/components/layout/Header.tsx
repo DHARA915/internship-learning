@@ -6,7 +6,7 @@ import { APP_NAME } from '@/constants/app';
 import { useTheme } from '@/hooks/common/useTheme';
 import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
 import { useLogout } from '@/hooks/queries/auth/useLogout';
-import { useAppDispatch } from '@/hooks/store/useAppStore';
+import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { toggleSidebar } from '@/store/slices/ui.slice';
 import { paths } from '@/routes/paths';
 import { Avatar } from '@/components/ui/avatar';
@@ -19,6 +19,8 @@ function Breadcrumbs() {
   const crumbs = useMatches()
     .map((m) => m.handle as { crumb?: string; to?: string } | undefined)
     .filter((h): h is { crumb: string; to?: string } => !!h?.crumb);
+  const pageCrumb = useAppSelector((s) => s.ui.pageCrumb);
+  if (pageCrumb && crumbs.length) crumbs[crumbs.length - 1] = { crumb: pageCrumb };
   return (
     <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.8px] font-medium">
       <Link to={paths.root()} className="text-foreground/80 hover:text-primary">{APP_NAME}</Link>

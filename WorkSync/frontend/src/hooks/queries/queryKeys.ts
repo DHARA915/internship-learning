@@ -9,6 +9,9 @@ export const queryKeys = {
     list: (params: object) => [...queryKeys.employees.all, 'list', params] as const,
     ids: (params: object) => [...queryKeys.employees.all, 'ids', params] as const,
     detail: (id: number) => [...queryKeys.employees.all, 'detail', id] as const,
+    notes: (id: number) => [...queryKeys.employees.all, 'notes', id] as const,
+    documents: (id: number) => [...queryKeys.employees.all, 'documents', id] as const,
+    history: (id: number, params: object) => [...queryKeys.employees.all, 'history', id, params] as const,
     lookups: () => ['lookups', 'employee'] as const,
   },
   contracts: {

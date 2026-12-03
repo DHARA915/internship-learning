@@ -1,82 +1,113 @@
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowLeft, Building2, Mail, Phone, SquarePen, Trash2, Briefcase } from 'lucide-react';
-import { formatDate } from '@/utils/date';
+import { Archive, ArchiveRestore, EllipsisVertical, SquarePen, Trash2 } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { useEmployee, useEmployeeLookups, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
-import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { usePageCrumb } from '@/hooks/common/usePageCrumb';
+import { useAppSelector } from '@/hooks/store/useAppStore';
+import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
+import { useEmployeeNeighbours } from '@/hooks/queries/employee/useEmployeeProfile';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { PageLoader } from '@/components/common/PageLoader';
 import { paths } from '@/routes/paths';
+import { DEFAULT_PROFILE_TAB, PROFILE_TABS, type ProfileTab } from '../constants/profileTabs';
+import { ProfileHeader } from '../components/profile/ProfileHeader';
+import { AboutTab } from '../components/profile/AboutTab';
+import { NotesTab } from '../components/profile/NotesTab';
+import { DocumentsTab } from '../components/profile/DocumentsTab';
+import { HistoryTab } from '../components/profile/HistoryTab';
+import { GroupsPermissionsTab } from '../components/profile/GroupsPermissionsTab';
+import { BonusPointsTab } from '../components/profile/BonusPointsTab';
+import { StaticTab } from '../components/profile/StaticTab';
+import type { EmployeeDetail } from '../types/employee.types';
 
-/** /employee/employee-view/:id — read-only profile. */
+type Confirm = 'delete' | 'archive' | null;
+
+function TabBody({ tab, detail, name }: { tab: ProfileTab; detail: EmployeeDetail; name: string }) {
+  const id = detail.employee.id;
+  switch (tab.live) {
+    case 'about': return <AboutTab detail={detail} />;
+    case 'groups-permissions': return <GroupsPermissionsTab detail={detail} />;
+    case 'note': return <NotesTab employeeId={id} name={name} />;
+    case 'documents': return <DocumentsTab employeeId={id} />;
+    case 'history': return <HistoryTab employeeId={id} name={name} />;
+    case 'bonus-points': return <BonusPointsTab />;
+    default: return <StaticTab key={tab.id} cfg={tab.static ?? {}} />;
+  }
+}
+
+/** /employee/employee-view/:id — Horilla profile: header card + tabs (?tab=…), ‹ › through the current list. */
 export default function EmployeeProfilePage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
   const { data, isPending, isError, error } = useEmployee(id);
-  const { data: lookups } = useEmployeeLookups();
-  const { remove } = useEmployeeMutations();
-  const [confirm, setConfirm] = useState(false);
+  const m = useEmployeeMutations();
+  const [confirm, setConfirm] = useState<Confirm>(null);
+
+  // ‹ › follow the list page's filters and sort.
+  const list = useAppSelector((s) => s.employeeList);
+  const listParams = useMemo(() => ({ sort: list.sort, order: list.order, search: list.search || undefined, ...list.filters }), [list.sort, list.order, list.search, list.filters]);
+  const { data: ids } = useEmployeeNeighbours(listParams);
+  const at = ids?.indexOf(id) ?? -1;
+
+  const name = data ? `${data.summary.full_name}${data.employee.badge_id ? ` (${data.employee.badge_id})` : ''}` : undefined;
   useDocumentTitle(data?.summary.full_name ?? 'Employee');
+  usePageCrumb(name);
+
+  const tabId = PROFILE_TABS.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
+  const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });
 
   if (isPending) return <PageLoader inline />;
   if (isError) return <p className="p-10 text-center text-destructive">{(error as Error).message}</p>;
-  const { employee: e, work: w, bank: b, summary: s } = data;
-  const tags = (lookups?.tags ?? []).filter((t) => data.tag_ids.includes(t.id)).map((t) => t.name).join(', ');
+  const active = data.employee.is_active;
 
-  const sections: [string, [string, string | number | null | undefined][]][] = [
-    ['Personal Information', [['Badge ID', e.badge_id], ['First Name', e.first_name], ['Last Name', e.last_name], ['Email', e.email], ['Phone', e.phone],
-      ['Gender', e.gender], ['Date of Birth', formatDate(e.dob)], ['Qualification', e.qualification], ['Experience', e.experience],
-      ['Marital Status', e.marital_status], ['Children', e.children], ['Address', e.address], ['Country', e.country], ['State', e.state], ['City', e.city], ['Zip', e.zip]]],
-    ['Emergency Contact', [['Contact', e.emergency_contact], ['Name', e.emergency_contact_name], ['Relation', e.emergency_contact_relation]]],
-    ['Work Information', [['Department', s.department], ['Job Position', s.job_position], ['Job Role', s.job_role], ['Work Type', s.work_type],
-      ['Employee Type', s.employee_type], ['Shift', s.shift], ['Company', s.company], ['Reporting Manager', s.reporting_manager], ['Work Location', w?.location],
-      ['Work Email', w?.email], ['Work Phone', w?.mobile], ['Joining Date', formatDate(w?.date_joining)], ['Contract End Date', formatDate(w?.contract_end_date)], ['Tags', tags]]],
-    ['Bank Information', [['Bank Name', b?.bank_name], ['Account Number', b?.account_number], ['Branch', b?.branch], ['Bank Code #1', b?.bank_code_1],
-      ['Bank Code #2', b?.bank_code_2], ['Address', b?.address], ['Country', b?.country], ['State', b?.state], ['City', b?.city]]],
-  ];
+  const runConfirm = () => {
+    if (confirm === 'delete') m.remove.mutate([id], {
+      onSuccess: () => { toast.success('Employee deleted successfully.'); navigate(paths.employee.list(), { replace: true }); },
+      onError: (err) => { toast.error(err.message); setConfirm(null); },
+    });
+    else m.setActive.mutate({ ids: [id], isActive: !active }, {
+      onSuccess: () => { toast.success(active ? 'Employee archived successfully.' : 'Employee un-archived successfully.'); setConfirm(null); },
+      onError: (err) => { toast.error(err.message); setConfirm(null); },
+    });
+  };
 
   return (
-    <div className="mx-auto max-w-[1184px] space-y-5">
-      <Link to={paths.employee.list()} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"><ArrowLeft className="size-3.5" /> Back to Employees</Link>
-      <div className="flex flex-wrap items-center gap-5 rounded-2xl bg-card px-6 py-5 shadow-card">
-        <Avatar size="xl" src={e.photo_url} status={e.is_active ? 'online' : 'offline'} alt={s.full_name} />
-        <div className="flex min-w-[240px] flex-1 flex-col items-start gap-2">
-          <h1 className="text-xl font-semibold">{s.full_name}{e.badge_id && <span className="ml-1 text-base font-normal text-muted-foreground">({e.badge_id})</span>}</h1>
-          <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-text-meta">
-            {s.job_position && <span className="inline-flex items-center gap-1.5"><Briefcase className="size-3.5" />{s.job_position}</span>}
-            {s.department && <span className="inline-flex items-center gap-1.5"><Building2 className="size-3.5" />{s.department}</span>}
-            {s.email && <span className="inline-flex items-center gap-1.5"><Mail className="size-3.5" />{s.email}</span>}
-            {s.phone && <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5" />{s.phone}</span>}
-          </div>
-          <Badge tone={e.is_active ? 'success' : 'danger'}>{e.is_active ? 'Active' : 'Archived'}</Badge>
+    <div className="mx-auto max-w-[1600px] space-y-4">
+      <ProfileHeader detail={data} prevId={at > 0 ? ids![at - 1] : undefined} nextId={at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined} />
+      <Tabs value={tabId} onValueChange={selectTab} className="space-y-4">
+        <div className="flex items-start gap-3 rounded-xl bg-card px-5 py-4 shadow-card">
+          <TabsList aria-label="Employee sections" className="flex-1">
+            {PROFILE_TABS.map((t) => <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>)}
+          </TabsList>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="More actions" className="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card hover:border-primary-line hover:text-primary">
+              <EllipsisVertical className="size-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onSelect={() => navigate(paths.employee.edit(id))}><SquarePen className="size-3.5" /> Edit</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setConfirm('archive')}>
+                {active ? <><Archive className="size-3.5" /> Archive</> : <><ArchiveRestore className="size-3.5" /> Un-archive</>}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem tone="danger" onSelect={() => setConfirm('delete')}><Trash2 className="size-3.5" /> Delete</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate(paths.employee.edit(id))}><SquarePen className="size-4" /> Edit</Button>
-          <Button variant="destructive" onClick={() => setConfirm(true)}><Trash2 className="size-4" /> Delete</Button>
-        </div>
-      </div>
-      <div className="space-y-5 rounded-2xl bg-card px-6 py-5 shadow-card">
-        {sections.map(([title, rows]) => (
-          <section key={title} className="rounded-md border border-border">
-            <h3 className="rounded-t-md bg-muted p-3 text-base font-semibold text-text-body">{title}</h3>
-            <dl className="grid grid-cols-1 gap-x-6 gap-y-4 p-3 sm:grid-cols-2 lg:grid-cols-3">
-              {rows.map(([label, value]) => (
-                <div key={label}><dt className="mb-1 text-xs font-medium text-muted-foreground">{label}</dt><dd className="text-base break-words">{value === null || value === undefined || value === '' ? <span className="text-muted-foreground">None</span> : value}</dd></div>
-              ))}
-            </dl>
-          </section>
+        {PROFILE_TABS.map((t) => (
+          <TabsContent key={t.id} value={t.id} className="rounded-xl bg-card p-5 shadow-card">
+            <TabBody tab={t} detail={data} name={name!} />
+          </TabsContent>
         ))}
-      </div>
-      <ConfirmDialog open={confirm} onOpenChange={setConfirm} busy={remove.isPending} confirmLabel="Delete"
-        message={`Do you want to delete "${s.full_name}"? This cannot be undone.`}
-        onConfirm={() => remove.mutate([id], {
-          onSuccess: () => { toast.success('Employee deleted successfully.'); navigate(paths.employee.list(), { replace: true }); },
-          onError: (err) => { toast.error((err as Error).message); setConfirm(false); },
-        })} />
+      </Tabs>
+      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={m.remove.isPending || m.setActive.isPending}
+        confirmLabel={confirm === 'delete' ? 'Delete' : active ? 'Archive' : 'Un-archive'}
+        message={confirm === 'delete' ? `Do you want to delete "${data.summary.full_name}"? This cannot be undone.`
+          : `Do you want to ${active ? 'archive' : 'un-archive'} "${data.summary.full_name}"?`}
+        onConfirm={runConfirm} />
     </div>
   );
 }
