@@ -1,35 +1,157 @@
+import { useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { SlidersHorizontal } from 'lucide-react';
+import { GripVertical, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
+import { cn } from '@/lib/cn';
+
+interface ColumnRef { key: string; header: string }
 
 interface Props {
-  /** All optional columns, in display order. */
-  columns: { key: string; header: string }[];
+  /** Optional columns in their current display order. */
+  columns: ColumnRef[];
   visible: string[];
   onChange: (visible: string[]) => void;
+  /** New full order of `columns` after a drag (or Alt+↑/↓). */
+  onReorder?: (order: string[]) => void;
+  /** Always-shown first column (e.g. Employee): listed with a lock, cannot be hidden or moved. */
+  locked?: ColumnRef;
   onReset?: () => void;
 }
 
-/** Show / hide columns (button in the Actions header). Keeps the configured column order. */
-export function ColumnChooser({ columns, visible, onChange, onReset }: Props) {
-  const toggle = (key: string) =>
-    onChange(visible.includes(key) ? visible.filter((k) => k !== key) : columns.map((c) => c.key).filter((k) => k === key || visible.includes(k)));
+/** Puts `columns` in the saved `order`; keys missing from it keep their configured position at the end. */
+export function orderColumns<T extends { key: string }>(columns: T[], order: string[]): T[] {
+  if (!order.length) return columns;
+  const rank = new Map(order.map((k, i) => [k, i]));
+  return [...columns].sort((a, b) => (rank.get(a.key) ?? order.length + columns.indexOf(a)) - (rank.get(b.key) ?? order.length + columns.indexOf(b)));
+}
+
+/** Horilla "Columns — Show, hide, or reorder" popover: search, Select All, drag rows to reorder, count of shown columns. */
+export function ColumnChooser({ columns, visible, onChange, onReorder, locked, onReset }: Props) {
+  const [query, setQuery] = useState('');
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+
+  const keys = columns.map((c) => c.key);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return q ? columns.filter((c) => c.header.toLowerCase().includes(q)) : columns;
+  }, [columns, query]);
+  const lockedShown = locked && (!query.trim() || locked.header.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const total = columns.length + (locked ? 1 : 0);
+  const count = keys.filter((k) => visible.includes(k)).length + (locked ? 1 : 0);
+  const allChecked = shown.length > 0 && shown.every((c) => visible.includes(c.key));
+  const someChecked = shown.some((c) => visible.includes(c.key));
+
+  /** Visible keys always follow the display order. */
+  const commit = (set: Set<string>) => onChange(keys.filter((k) => set.has(k)));
+  const toggle = (key: string) => {
+    const set = new Set(visible);
+    if (set.has(key)) set.delete(key); else set.add(key);
+    commit(set);
+  };
+  const toggleAll = () => {
+    const set = new Set(visible);
+    shown.forEach((c) => (allChecked ? set.delete(c.key) : set.add(c.key)));
+    commit(set);
+  };
+
+  const move = (from: string, to: string) => {
+    if (from === to || !onReorder) return;
+    const next = keys.filter((k) => k !== from);
+    const target = keys.indexOf(to) > keys.indexOf(from) ? next.indexOf(to) + 1 : next.indexOf(to);
+    next.splice(target, 0, from);
+    onReorder(next);
+    onChange(next.filter((k) => visible.includes(k)));
+  };
+  const onDrop = (e: DragEvent, to: string) => {
+    e.preventDefault();
+    if (dragKey) move(dragKey, to);
+    setDragKey(null); setOverKey(null);
+  };
+  const onRowKey = (e: KeyboardEvent, key: string) => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const i = keys.indexOf(key) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (i >= 0 && i < keys.length) move(key, keys[i]!);
+  };
+
+  const box = 'shrink-0';
   return (
-    <Popover.Root>
-      <Popover.Trigger aria-label="Show or hide columns" title="Show / hide columns"
-        className="grid size-7 place-items-center rounded-md border border-border bg-surface-icon text-text-icon hover:text-primary">
+    <Popover.Root onOpenChange={(o) => !o && setQuery('')}>
+      <Popover.Trigger aria-label="Show or hide columns" title="Show, hide, or reorder columns"
+        className="grid size-7 place-items-center rounded-md border border-border bg-surface-icon text-text-icon hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary">
         <SlidersHorizontal className="size-3.5" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} className="z-50 w-[230px] rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-pop">
-          <p className="mb-2 text-[10.5px] font-bold tracking-wide text-text-label uppercase">Columns</p>
-          <div className="max-h-[300px] space-y-1 overflow-y-auto">
-            {columns.map((c) => (
-              <label key={c.key} className="flex cursor-pointer items-center gap-2 py-1 text-xs">
-                <input type="checkbox" checked={visible.includes(c.key)} onChange={() => toggle(c.key)} /> {c.header}
-              </label>
-            ))}
+        <Popover.Content align="end" sideOffset={6} aria-label="Columns"
+          className="z-50 flex w-[220px] flex-col rounded-lg border border-border bg-popover text-popover-foreground shadow-pop">
+          <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2">
+            <div>
+              <p className="text-xs font-semibold text-foreground">Columns</p>
+              <p className="text-[10.5px] text-muted-foreground">Show, hide, or reorder</p>
+            </div>
+            <span aria-label={`${count} of ${total} columns shown`} className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">{count}/{total}</span>
           </div>
-          {onReset && <button type="button" onClick={onReset} className="mt-2 text-xs text-primary hover:underline">Reset to default</button>}
+
+          <div className="px-3 pb-2">
+            <div className="flex h-7 items-center gap-1.5 rounded-md border border-input bg-card px-2 focus-within:border-primary-hover">
+              <Search className="size-3.5 shrink-0 text-muted-foreground" />
+              <input aria-label="Search columns" placeholder="Search columns..." value={query} onChange={(e) => setQuery(e.target.value)}
+                className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground" />
+              {query && (
+                <button type="button" aria-label="Clear column search" onClick={() => setQuery('')} className="grid place-items-center text-muted-foreground hover:text-primary">
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <label className="mx-3 mb-1 flex cursor-pointer items-center justify-between rounded-md bg-muted px-2 py-1.5 text-xs font-medium">
+            Select All
+            <input type="checkbox" className={box} checked={allChecked} disabled={!shown.length} onChange={toggleAll}
+              ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} />
+          </label>
+
+          <ul aria-label="Columns list" className="max-h-[260px] overflow-y-auto px-3 py-1">
+            {lockedShown && locked && (
+              <li className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted-foreground" title="This column is always shown">
+                <Lock className="size-3 shrink-0" />
+                <span className="flex-1 truncate">{locked.header}</span>
+                <input type="checkbox" className={cn(box, 'cursor-not-allowed opacity-60')} checked disabled aria-label={`${locked.header} (always shown)`} />
+              </li>
+            )}
+            {shown.map((c) => {
+              const draggable = !!onReorder && !query.trim();
+              return (
+                <li key={c.key}
+                  draggable={draggable}
+                  tabIndex={draggable ? 0 : -1}
+                  aria-label={c.header}
+                  onKeyDown={(e) => draggable && onRowKey(e, c.key)}
+                  onDragStart={(e) => { setDragKey(c.key); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.key); }}
+                  onDragOver={(e) => { if (!dragKey) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOverKey(c.key); }}
+                  onDragLeave={() => setOverKey((k) => (k === c.key ? null : k))}
+                  onDrop={(e) => onDrop(e, c.key)}
+                  onDragEnd={() => { setDragKey(null); setOverKey(null); }}
+                  className={cn('flex items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-xs outline-none hover:bg-accent focus-visible:border-primary-line',
+                    draggable && 'cursor-grab active:cursor-grabbing',
+                    dragKey === c.key && 'opacity-40',
+                    overKey === c.key && dragKey !== c.key && 'border-dashed border-primary bg-accent')}>
+                  <GripVertical aria-hidden className={cn('size-3 shrink-0 text-muted-foreground', !draggable && 'opacity-30')} />
+                  <label className="flex flex-1 cursor-pointer items-center justify-between gap-2">
+                    <span className="truncate">{c.header}</span>
+                    <input type="checkbox" className={box} checked={visible.includes(c.key)} onChange={() => toggle(c.key)} />
+                  </label>
+                </li>
+              );
+            })}
+            {!shown.length && !lockedShown && <li className="px-2 py-3 text-center text-xs text-muted-foreground">No columns found</li>}
+          </ul>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
+            <span className="flex items-center gap-1 text-[10.5px] text-muted-foreground"><Move className="size-3" /> Drag rows to reorder columns</span>
+            {onReset && <button type="button" onClick={onReset} className="text-[10.5px] font-medium text-primary hover:underline">Reset</button>}
+          </div>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

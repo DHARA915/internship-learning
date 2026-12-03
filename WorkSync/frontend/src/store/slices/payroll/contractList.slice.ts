@@ -16,11 +16,13 @@ export interface ContractListState {
   order: 'asc' | 'desc';
   selectedIds: number[];
   visibleColumns: string[];
+  /** Optional columns in display order (empty = configured order). */
+  columnOrder: string[];
 }
 
 const initialState: ContractListState = {
   search: '', filters: DEFAULT_CONTRACT_FILTERS, page: 1, perPage: DEFAULT_PAGE_SIZE, sort: 'contract_start_date', order: 'desc',
-  selectedIds: [], visibleColumns: DEFAULT_CONTRACT_COLUMNS,
+  selectedIds: [], visibleColumns: DEFAULT_CONTRACT_COLUMNS, columnOrder: [],
 };
 
 const slice = createSlice({
@@ -48,6 +50,8 @@ const slice = createSlice({
       s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((x) => x !== a.payload) : [...s.selectedIds, a.payload];
     },
     setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
+    setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },
+    resetColumns: (s) => { s.visibleColumns = DEFAULT_CONTRACT_COLUMNS; s.columnOrder = []; },
   },
 });
 

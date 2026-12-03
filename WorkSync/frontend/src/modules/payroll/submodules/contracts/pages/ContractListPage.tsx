@@ -7,7 +7,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { fetchContractIds, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
-import { contractListActions as A, DEFAULT_CONTRACT_COLUMNS, DEFAULT_CONTRACT_FILTERS } from '@/store/slices/payroll/contractList.slice';
+import { contractListActions as A, DEFAULT_CONTRACT_FILTERS } from '@/store/slices/payroll/contractList.slice';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
-import { DataTable, ColumnChooser, RowActionButton } from '@/components/common/DataTable';
+import { DataTable, ColumnChooser, RowActionButton, orderColumns } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { CONTRACT_PRIMARY_COLUMN, contractColumns } from '../constants/columns';
 import { contractFilterSections } from '../constants/filters';
@@ -82,7 +82,7 @@ export default function ContractListPage() {
       onError: (e) => toast.error(e.message),
     });
   }, [m.setStatus]);
-  const columns = useMemo(() => contractColumns(changeStatus), [changeStatus]);
+  const columns = useMemo(() => orderColumns(contractColumns(changeStatus), s.columnOrder), [changeStatus, s.columnOrder]);
   const shownColumns = columns.filter((c) => s.visibleColumns.includes(c.key));
 
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
@@ -182,8 +182,8 @@ export default function ContractListPage() {
             onRowClick={(r) => setViewId(r.id)}
             rowActions={rowActions}
             actionsWidth={110}
-            actionsHeader={<ColumnChooser columns={columns} visible={s.visibleColumns}
-              onChange={(v) => dispatch(A.setVisibleColumns(v))} onReset={() => dispatch(A.setVisibleColumns(DEFAULT_CONTRACT_COLUMNS))} />}
+            actionsHeader={<ColumnChooser columns={columns} visible={s.visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
+              onChange={(v) => dispatch(A.setVisibleColumns(v))} onReorder={(o) => dispatch(A.setColumnOrder(o))} onReset={() => dispatch(A.resetColumns())} />}
           />
         )}
         {total > 0 && <Pagination page={s.page} perPage={s.perPage} total={total} onPage={(p) => dispatch(A.setPage(p))} onPerPage={(n) => dispatch(A.setPerPage(n))} />}

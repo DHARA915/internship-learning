@@ -1,4 +1,4 @@
 export { DataTable } from './DataTable';
-export { ColumnChooser } from './ColumnChooser';
+export { ColumnChooser, orderColumns } from './ColumnChooser';
 export { RowActionButton } from './RowActionButton';
 export type { DataTableColumn, SortOrder } from './types';
