@@ -52,9 +52,9 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   const chip = (v: string | null | undefined) => (v ? <Chip>{v}</Chip> : null);
 
   return (
-    // One scroll area for all three cards (Horilla); the page itself stays put.
+    // One scroll area for all three cards at every width (Horilla); the page itself stays put.
     <div tabIndex={0} aria-label="About details"
-      className="-mr-2 overflow-y-auto pr-2 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-primary/30 lg:max-h-[max(300px,calc(100vh-460px))]">
+      className="-mr-2 overflow-y-auto pr-2 outline-none [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-primary/30 max-h-[max(360px,calc(100dvh-460px))]">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Card title="Personal Information">
           <Group title="Basic">

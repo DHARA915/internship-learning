@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Link, useMatches, useNavigate } from 'react-router';
 import { Bell, ChevronDown, ChevronRight, CircleHelp, Menu, Moon, Settings, Sun, LogOut } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -22,15 +21,16 @@ function Breadcrumbs() {
   const pageCrumb = useAppSelector((s) => s.ui.pageCrumb);
   if (pageCrumb && crumbs.length) crumbs[crumbs.length - 1] = { crumb: pageCrumb };
   return (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[12.8px] font-medium">
-      <Link to={paths.root()} className="text-foreground/80 hover:text-primary">{APP_NAME}</Link>
+    // Wraps on small screens (Horilla): each "› crumb" stays together; the last one may move to its own line.
+    <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.8px] font-medium">
+      <Link to={paths.root()} className="whitespace-nowrap text-foreground/80 hover:text-primary">{APP_NAME}</Link>
       {crumbs.map((c, i) => (
-        <Fragment key={c.crumb + i}>
+        <span key={c.crumb + i} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
           <ChevronRight className="size-3 shrink-0" />
           {c.to && i < crumbs.length - 1
-            ? <Link to={c.to} className="truncate text-foreground/80 hover:text-primary">{c.crumb}</Link>
+            ? <Link to={c.to} className="whitespace-nowrap text-foreground/80 hover:text-primary">{c.crumb}</Link>
             : <span className={cn('truncate', i === crumbs.length - 1 ? 'text-primary' : 'text-foreground/80')}>{c.crumb}</span>}
-        </Fragment>
+        </span>
       ))}
     </nav>
   );
