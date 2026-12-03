@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ColumnChooser, orderColumns } from './ColumnChooser';
 
 const columns = [{ key: 'email', header: 'Email' }, { key: 'phone', header: 'Phone' }, { key: 'shift', header: 'Shift' }];
 
 describe('ColumnChooser', () => {
-  it('searches, counts, selects all and reorders', async () => {
+  it('searches, counts, toggles and selects all', async () => {
     const onChange = vi.fn();
     const onReorder = vi.fn();
     render(<ColumnChooser columns={columns} visible={['email']} locked={{ key: 'employee', header: 'Employee' }} onChange={onChange} onReorder={onReorder} />);
@@ -21,8 +21,10 @@ describe('ColumnChooser', () => {
     expect(onChange).toHaveBeenLastCalledWith(['email', 'phone']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear column search' }));
-    fireEvent.keyDown(within(list).getByRole('listitem', { name: 'Email' }), { key: 'ArrowDown', altKey: true });
-    expect(onReorder).toHaveBeenLastCalledWith(['phone', 'email', 'shift']);
+    await userEvent.click(within(list).getByText('Shift'));
+    expect(onChange).toHaveBeenLastCalledWith(['email', 'shift']);
+    expect(onReorder).not.toHaveBeenCalled();
+    // Drag order (dnd-kit) needs real layout: covered by the browser e2e.
   });
 
   it('orderColumns applies a saved order and keeps unknown keys at the end', () => {
