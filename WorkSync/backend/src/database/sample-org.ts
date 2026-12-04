@@ -94,12 +94,48 @@ export const SAMPLE_ASSIGNMENTS: Record<string, [string, string, string, string 
   EMP0016: ['Operations', 'IT Support', 'IT Support Executive', 'EMP0028'],
 };
 
+/** Login-independent way to find a sample employee when their badge number was changed (email user part). */
+const SAMPLE_EMAILS: Record<string, string> = {
+  EMP0001: 'emily.carter@example.com', EMP0002: 'daniel.nguyen@example.com', EMP0003: 'priya.raman@example.com',
+  EMP0004: 'marcus.johnson@example.com', EMP0005: 'sofia.hernandez@example.com', EMP0006: 'wei.zhang@example.com',
+  EMP0007: 'olivia.bennett@example.com', EMP0008: 'ahmed.hassan@example.com', EMP0009: 'hannah.kim@example.com',
+  EMP0010: 'jacob.rosenberg@example.com', EMP0011: 'aisha.okafor@example.com', EMP0012: 'liam.oconnor@example.com',
+  EMP0013: 'isabella.rossi@example.com', EMP0014: 'chloe.dubois@example.com', EMP0015: 'maria.gonzalez@example.com',
+  EMP0016: 'grace.sullivan@example.com', EMP0017: 'natalie.cohen@example.com', EMP0018: 'lucia.fernandez@example.com',
+  EMP0019: 'ethan.park@example.com', EMP0020: 'zoe.anderson@example.com', EMP0021: 'samuel.adeyemi@example.com',
+  EMP0022: 'meilin.chen@example.com', EMP0023: 'brandon.foster@example.com', EMP0024: 'fatima.khan@example.com',
+  EMP0025: 'noah.mitchell@example.com', EMP0026: 'ryan.patel@example.com', EMP0027: 'ava.thompson@example.com',
+  EMP0028: 'lucas.silva@example.com', EMP0029: 'mia.wilson@example.com', EMP0030: 'james.brown@example.com',
+  EMP0031: 'dhruv.patel@example.com',
+};
+
 const MARKER = ['Engineering', 'Software Development'] as const;
 
-/** True once the sample organization has been applied (its marker position exists). */
+/**
+ * True once the sample organization has been applied: its marker position exists and the CEO
+ * (EMP0001) has a team. A database where the CEO ended up with nobody under them is fixed again.
+ */
 export async function sampleOrgApplied(knex: Knex): Promise<boolean> {
-  return !!(await knex('job_positions as p').join('departments as d', 'd.id', 'p.department_id')
-    .whereRaw('lower(d.name) = lower(?) and lower(p.name) = lower(?)', MARKER).first('p.id'));
+  const marker = await knex('job_positions as p').join('departments as d', 'd.id', 'p.department_id')
+    .whereRaw('lower(d.name) = lower(?) and lower(p.name) = lower(?)', MARKER).first('p.id');
+  if (!marker) return false;
+  const ids = await sampleEmployeeIds(knex);
+  return !ids.EMP0001 || !!(await knex('employee_work_info').where({ reporting_manager_id: ids.EMP0001 }).first('employee_id'));
+}
+
+/** badge → employee id for the sample people, found by badge or, failing that, by email. */
+async function sampleEmployeeIds(knex: Knex): Promise<Record<string, number>> {
+  const rows: { id: number; badge_id: string | null; email: string | null }[] = await knex('employees')
+    .whereIn('badge_id', Object.keys(SAMPLE_ASSIGNMENTS))
+    .orWhereRaw("lower(split_part(email, '@', 1)) = any(?)", [Object.values(SAMPLE_EMAILS).map((e) => e.split('@')[0]!)])
+    .select('id', 'badge_id', 'email');
+  const ids: Record<string, number> = {};
+  for (const badge of Object.keys(SAMPLE_ASSIGNMENTS)) {
+    const user = SAMPLE_EMAILS[badge]?.split('@')[0];
+    const hit = rows.find((r) => r.badge_id === badge) ?? rows.find((r) => r.email?.toLowerCase().split('@')[0] === user);
+    if (hit) ids[badge] = hit.id;
+  }
+  return ids;
 }
 
 const findOrCreate = async (knex: Knex, table: string, where: Record<string, unknown>, name: string) => {
@@ -127,8 +163,10 @@ export async function applySampleOrg(knex: Knex): Promise<void> {
       }
     }
 
-    const people: { id: number; badge_id: string }[] = await trx('employees').whereIn('badge_id', Object.keys(SAMPLE_ASSIGNMENTS)).select('id', 'badge_id');
-    const idOf = Object.fromEntries(people.map((p) => [p.badge_id, p.id]));
+    const idOf = await sampleEmployeeIds(trx);
+    const missing = Object.keys(SAMPLE_ASSIGNMENTS).filter((b) => !idOf[b]);
+    // eslint-disable-next-line no-console -- seeder output
+    if (missing.length) console.warn(`Sample organization: no employee found for ${missing.join(', ')} (matched by badge, then email).`);
     for (const [badge, [d, p, r, manager]] of Object.entries(SAMPLE_ASSIGNMENTS)) {
       const id = idOf[badge];
       if (!id) continue;
