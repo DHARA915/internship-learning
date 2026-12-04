@@ -39,7 +39,7 @@ export const FEATURES: FeatureDef[] = [
   { module: 'employee', feature: 'faq', label: 'FAQ', actions: ['view', 'create', 'edit', 'delete'] },
   { module: 'employee', feature: 'disciplinary_action', label: 'Disciplinary Actions', actions: ['view', 'create', 'edit', 'delete', 'login_block'] },
   { module: 'employee', feature: 'penalty', label: 'Penalty', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'employee', feature: 'configuration', label: 'Employee Configuration', actions: ['view', 'edit'] },
+  { module: 'employee', feature: 'configuration', label: 'Employee Configuration (shifts, work types, tags …)', actions: ['view', 'create', 'edit', 'delete'] },
   { module: 'settings', feature: 'organization', label: 'Organization (companies, departments, positions, roles)', actions: ['view', 'create', 'edit', 'delete'] },
   { module: 'payroll', feature: 'contract', label: 'Contracts', actions: ['view', 'create', 'edit', 'delete', 'export'] },
   { module: 'access', feature: 'account', label: 'Login accounts', actions: ['view', 'create', 'edit'] },
@@ -61,7 +61,10 @@ export const P = {
   note: { view: 'employee.note.view', create: 'employee.note.create', delete: 'employee.note.delete' },
   document: { view: 'employee.document.view', create: 'employee.document.create', delete: 'employee.document.delete' },
   orgChart: { view: 'employee.org_chart.view' },
-  configuration: { view: 'employee.configuration.view', edit: 'employee.configuration.edit' },
+  configuration: {
+    view: 'employee.configuration.view', create: 'employee.configuration.create',
+    edit: 'employee.configuration.edit', delete: 'employee.configuration.delete',
+  },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',

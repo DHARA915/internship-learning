@@ -4,7 +4,7 @@ import type { inputVariants } from '@/components/ui/input';
 import type { fieldLookVariants } from '../fieldVariants';
 
 export type FieldType = InputType | 'textarea' | 'select' | 'multiselect' | 'radio' | 'checkbox' | 'switch';
-export type InputType = 'text' | 'email' | 'password' | 'search' | 'number' | 'tel' | 'url' | 'time' | 'date';
+export type InputType = 'text' | 'email' | 'password' | 'search' | 'number' | 'tel' | 'url' | 'time' | 'date' | 'color';
 
 export interface Option { label: string; value: string; disabled?: boolean }
 
