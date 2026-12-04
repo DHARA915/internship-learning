@@ -43,3 +43,37 @@ describe('ConfigFormDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe('ConfigFormDialog steps and numbered dropdowns', () => {
+  it('walks through the steps, checking each before Next', async () => {
+    const onSubmit = vi.fn(async () => undefined);
+    const fields: ConfigField[] = [
+      { name: 'name', label: 'Label', type: 'text', required: true, step: 0 },
+      { name: 'order', label: 'Order', type: 'number', step: 1 },
+    ];
+    render(<ConfigFormDialog open title="Create Field" fields={fields} steps={[{ title: 'Field', hint: 'a' }, { title: 'Order', hint: 'b' }]}
+      initialValues={{ name: '', order: '0' }} onSubmit={onSubmit} onClose={vi.fn()} resetKey="new" />);
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(screen.getByText('Label is required')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Label/), 'Size');
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(screen.getByLabelText(/Order/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'Size', order: '0' });
+  });
+
+  it('shows the required dropdowns and adds more with the link', async () => {
+    const fields: ConfigField[] = [{ name: 'steps', label: 'Shift', type: 'selects', required: true, min: 2, addLabel: 'Add more shift..',
+      options: [{ value: '1', label: 'Morning' }, { value: '2', label: 'Night' }] }];
+    const onSubmit = vi.fn(async () => undefined);
+    render(<ConfigFormDialog open title="Create Rotating Shift" fields={fields} initialValues={{ steps: [] }} onSubmit={onSubmit} onClose={vi.fn()} resetKey="new" />);
+    expect(screen.getByText('Shift 1')).toBeInTheDocument();
+    expect(screen.getByText('Shift 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Choose at least 2 shifts')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add more shift..' }));
+    expect(screen.getByRole('button', { name: 'Remove Shift 3' })).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

@@ -20,7 +20,10 @@ export interface ShiftSchedule {
 export interface Rotation { id: number; name: string; steps: NamedRef[] }
 export interface NamedItem { id: number; name: string }
 export interface EmployeeTag { id: number; name: string; color: string }
-export interface AdditionalInfoField { id: number; name: string; field_type: FieldType; options: string[]; is_required: boolean }
+export interface AdditionalInfoField {
+  id: number; name: string; field_type: FieldType; options: string[]; help_text: string | null;
+  is_required: boolean; is_active: boolean; sort_order: number;
+}
 export interface DisciplinaryActionType { id: number; name: string; action_type: ActionType; block_login: boolean }
 
 export interface ConfigRowMap {

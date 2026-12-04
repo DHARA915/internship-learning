@@ -73,7 +73,7 @@ export async function seed(knex: Knex): Promise<void> {
     await knex('disciplinary_action_types').insert(ACTION_TYPES.map(([name, action_type, block_login]) => ({ name, action_type, block_login })));
   }
   if (!(await knex('employee_additional_fields').first('id'))) {
-    await knex('employee_additional_fields').insert(FIELDS.map(([name, field_type, options, is_required]) =>
-      ({ name, field_type, options: JSON.stringify(options), is_required })));
+    await knex('employee_additional_fields').insert(FIELDS.map(([name, field_type, options, is_required], i) =>
+      ({ name, field_type, options: JSON.stringify(options), is_required, sort_order: i + 1 })));
   }
 }

@@ -21,11 +21,10 @@ export default function ConfigurationPage() {
   const tab = isTab(params.get('tab')) ? (params.get('tab') as ConfigType) : 'shifts';
 
   return (
-    <div>
-      <h1 className="mb-4 text-lg font-semibold">Configuration</h1>
+    <div className="rounded-xl bg-card p-3 shadow-card">
       <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
-        <TabsList className="mb-4" aria-label="Configuration lists">
-          {CONFIG_TABS.map((t) => <TabsTrigger key={t} value={t}>{CONFIG[t].tab}</TabsTrigger>)}
+        <TabsList look="box" className="mb-3" aria-label="Configuration lists">
+          {CONFIG_TABS.map((t) => <TabsTrigger key={t} look="box" value={t}>{CONFIG[t].tab}</TabsTrigger>)}
         </TabsList>
       </Tabs>
       {/* A new tab starts with a clean search, selection and dialogs. */}
@@ -47,16 +46,18 @@ function ConfigTab({ type }: { type: ConfigType }) {
   const { create, update, remove } = useConfigurationMutations(type);
 
   const { data: lookups } = useEmployeeLookups();
-  const fields = useMemo(() => {
+  const fieldSets = useMemo(() => {
     const opts: ConfigOptions = {
       shifts: (lookups?.shifts ?? []).map((s) => ({ value: String(s.id), label: s.name })),
       workTypes: (lookups?.workTypes ?? []).map((w) => ({ value: String(w.id), label: w.name })),
     };
-    return cfg.fields(opts);
+    return { create: cfg.fields(opts, false), edit: cfg.fields(opts, true) };
   }, [cfg, lookups]);
 
   const [target, setTarget] = useState<'new' | AnyConfigRow | null>(null);
   const editing = target && target !== 'new' ? target : undefined;
+  // Some forms differ when editing (a schedule is created for several days, but edited one day at a time).
+  const fields = editing ? fieldSets.edit : fieldSets.create;
 
   const submit = async (values: ConfigValues) => {
     const body = toBody(fields, values);
@@ -64,19 +65,20 @@ function ConfigTab({ type }: { type: ConfigType }) {
       await update.mutateAsync({ id: editing.id, body });
       toast.success(`${cfg.noun} updated successfully.`);
     } else {
-      await create.mutateAsync(body);
-      toast.success(`${cfg.noun} created successfully.`);
+      const made = await create.mutateAsync(body) as { created?: number };
+      toast.success(made?.created && made.created > 1 ? `${made.created} ${cfg.noun.toLowerCase()}s created successfully.` : `${cfg.noun} created successfully.`);
     }
   };
 
   const onDelete = (ids: number[]) => remove.mutateAsync(ids).then(
-    (n) => toast.success(n === 1 ? `${cfg.noun} deleted successfully.` : `${n} ${cfg.title.toLowerCase()} deleted successfully.`),
+    (n) => toast.success(n === 1 ? `${cfg.noun} deleted successfully.` : `${n} ${cfg.noun.toLowerCase()}s deleted successfully.`),
     // Rows still in use can't be deleted; the server says where they're used.
     (err: Error) => toast.error(err.message, { duration: 8000 }),
   );
 
   const primaryColumn: DataTableColumn<AnyConfigRow> = {
-    key: 'name', header: cfg.primaryHeader, sortKey: 'name', width: 220, text: (r) => (cfg.primaryText ? cfg.primaryText(r) : r.name),
+    key: 'name', header: cfg.primaryHeader, sortKey: cfg.unsorted ? undefined : 'name', width: 200,
+    text: (r) => (cfg.primaryText ? cfg.primaryText(r) : r.name), cell: cfg.primaryCell,
   };
 
   return (
@@ -89,7 +91,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
     >
       <ConfigFormDialog
         open={!!target} onClose={() => setTarget(null)} resetKey={editing ? String(editing.id) : 'new'}
-        title={`${editing ? 'Update' : 'Create'} ${cfg.noun}`} fields={fields}
+        title={`${editing ? 'Update' : 'Create'} ${cfg.formNoun ?? cfg.noun}`} fields={fields} steps={cfg.steps}
         initialValues={toFormValues(fields, editing)} onSubmit={submit}
         onAddAnother={editing ? undefined : (saved) => {
           const next = toFormValues(fields);

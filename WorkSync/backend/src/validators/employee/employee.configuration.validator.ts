@@ -52,6 +52,10 @@ const scheduleSchema = z.object({
   ...s, minimum_working_minutes: minutesOf(minimum_working_hours), auto_checkout_time: s.auto_checkout ? auto_checkout_time : null,
 }));
 
+/** Creating a schedule can cover several days at once (one row per day). */
+export const scheduleDaysSchema = z.array(z.enum(WEEK_DAYS), { error: 'Day is required' }).min(1, 'Day is required')
+  .transform((a) => [...new Set(a)]);
+
 export const CONFIG_SCHEMAS = {
   shifts: z.object({
     name: name('Shift'),
@@ -73,7 +77,12 @@ export const CONFIG_SCHEMAS = {
     field_type: z.enum(FIELD_TYPES, { error: 'Field type is required' }),
     options: z.array(z.string().trim().min(1).max(100)).max(50, 'Use at most 50 options').default([])
       .transform((a) => [...new Set(a)]),
+    help_text: z.union([z.literal(''), z.null(), z.string().trim().max(200, 'Use at most 200 characters')]).optional().transform((v) => v || null),
     is_required: z.boolean().default(false),
+    is_active: z.boolean().default(true),
+    sort_order: z.union([z.literal(''), z.null(), z.coerce.number({ error: 'Enter a number' })]).optional()
+      .transform((v) => (v === '' || v === null || v === undefined ? 0 : v))
+      .refine((v) => Number.isInteger(v) && v >= 0 && v <= 999, 'Enter a whole number between 0 and 999'),
   }).superRefine((f, ctx) => {
     if (f.field_type === 'select' && f.options.length < 2) ctx.addIssue({ code: 'custom', path: ['options'], message: 'A dropdown needs at least 2 options' });
   }).transform((f) => ({ ...f, options: f.field_type === 'select' ? f.options : [] })),

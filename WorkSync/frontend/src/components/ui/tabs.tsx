@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 export const Tabs = TabsPrimitive.Root;
 
 const listVariants = cva('flex flex-wrap', {
-  variants: { look: { pill: 'gap-x-2 gap-y-2.5', sub: 'gap-2' } },
+  variants: { look: { pill: 'gap-x-2 gap-y-2.5', sub: 'gap-2', box: 'gap-1' } },
   defaultVariants: { look: 'pill' },
 });
 
@@ -17,6 +17,8 @@ const triggerVariants = cva('inline-flex items-center gap-2 whitespace-nowrap tr
       pill: 'rounded-full border border-border bg-card px-4 py-1.5 text-[13px] text-foreground hover:border-primary-line hover:bg-accent hover:text-primary data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-white',
       /** Inner tabs with a count bubble: light box, soft brand when active. */
       sub: 'rounded-md border border-border bg-card px-2.5 py-1.5 text-[13px] text-foreground hover:bg-accent data-[state=active]:border-primary-line data-[state=active]:bg-accent data-[state=active]:text-primary',
+      /** Horilla settings tabs (Employee → Configuration): square boxes, soft brand when active. */
+      box: 'rounded-sm border border-border bg-card px-2 py-2 text-sm text-foreground hover:text-primary data-[state=active]:bg-accent data-[state=active]:text-primary',
     },
   },
   defaultVariants: { look: 'pill' },

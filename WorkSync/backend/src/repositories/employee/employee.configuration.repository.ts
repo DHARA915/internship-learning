@@ -83,7 +83,7 @@ const DEFS: Record<ConfigType, Def> = {
   },
   'additional-info-fields': {
     table: 'employee_additional_fields', label: 'Additional info field', sortCol: 'x.name', searchCols: ['x.name'],
-    list: () => db('employee_additional_fields as x').select('x.id', 'x.name', 'x.field_type', 'x.options', 'x.is_required'),
+    list: () => db('employee_additional_fields as x').select('x.id', 'x.name', 'x.field_type', 'x.options', 'x.is_required', 'x.help_text', 'x.is_active', 'x.sort_order'),
     usage: [],
   },
   'disciplinary-action-types': {
@@ -100,7 +100,10 @@ export const configSteps = (type: ConfigType) => DEFS[type].steps;
 export const configurationRepository = {
   list(type: ConfigType, q: ConfigQuery) {
     const def = DEFS[type];
-    const query = def.list().orderBy(def.sortCol, q.order);
+    const query = def.list();
+    // Additional info fields keep the order HR gives them (as on the employee's Additional Info tab).
+    if (type === 'additional-info-fields') query.orderBy('x.sort_order');
+    query.orderBy(def.sortCol, q.order);
     if (type === 'shift-schedules') query.orderBy('day_order');
     if (q.search) {
       const like = `%${escapeLike(q.search)}%`;
@@ -115,6 +118,11 @@ export const configurationRepository = {
 
   findNames(type: ConfigType, ids: number[]): Promise<{ id: number; name: string }[]> {
     return DEFS[type].list().whereIn('x.id', ids).then((rows: { id: number; name: string }[]) => rows.map(({ id, name }) => ({ id, name })));
+  },
+
+  /** Days a shift already has a schedule for. */
+  async scheduledDays(shiftId: number): Promise<string[]> {
+    return (await db('shift_schedules').where({ shift_id: shiftId }).pluck('day')) as string[];
   },
 
   /** How many of `ids` exist in `table` (to check the steps of a rotation). */

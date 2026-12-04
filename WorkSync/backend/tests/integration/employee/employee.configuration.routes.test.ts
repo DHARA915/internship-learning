@@ -18,7 +18,7 @@ vi.mock('../../../src/repositories/employee/employee.configuration.repository.js
     configSteps: (t: string) => steps[t],
     configurationRepository: {
       list: vi.fn(), findById: vi.fn(), findNames: vi.fn(), countExisting: vi.fn(), create: vi.fn(), update: vi.fn(),
-      setSteps: vi.fn(), usage: vi.fn(async () => new Map()), remove: vi.fn(),
+      setSteps: vi.fn(), scheduledDays: vi.fn(async () => []), usage: vi.fn(async () => new Map()), remove: vi.fn(),
       transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({})),
     },
   };
@@ -85,6 +85,25 @@ describe('/api/configuration/:type', () => {
       .send({ ...SCHEDULE, start_time: '22:00', end_time: '06:00', minimum_working_hours: '07:30', is_night_shift: true });
     expect(night.status).toBe(201);
     expect(repo.create.mock.calls[0]![1]).toMatchObject({ minimum_working_minutes: 450, is_night_shift: true, auto_checkout_time: null });
+  });
+
+  it('creates one schedule per chosen day, refusing days the shift already has', async () => {
+    const agent = await signedIn();
+    const { day: _day, ...hours } = SCHEDULE;
+    const none = await agent.post('/api/configuration/shift-schedules').send({ ...hours, days: [], end_time: '' });
+    expect(none.body.errors).toMatchObject({ days: 'Day is required', end_time: expect.any(String) });
+
+    repo.scheduledDays.mockResolvedValueOnce(['monday']);
+    const clash = await agent.post('/api/configuration/shift-schedules').send({ ...hours, days: ['monday', 'tuesday'] });
+    expect(clash.body.errors.days).toBe('This shift already has a schedule for Monday');
+    expect(repo.create).not.toHaveBeenCalled();
+
+    repo.create.mockResolvedValueOnce(7).mockResolvedValueOnce(8);
+    repo.findById.mockResolvedValue({ id: 7, name: 'Regular Shift' } as never);
+    const ok = await agent.post('/api/configuration/shift-schedules').send({ ...hours, days: ['tuesday', 'wednesday'] });
+    expect(ok.status).toBe(201);
+    expect(ok.body.created).toBe(2);
+    expect(repo.create.mock.calls.map((c) => (c[1] as { day: string }).day)).toEqual(['tuesday', 'wednesday']);
   });
 
   it('saves a rotation with its steps in order', async () => {

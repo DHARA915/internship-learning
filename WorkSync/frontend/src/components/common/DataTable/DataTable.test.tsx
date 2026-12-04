@@ -29,3 +29,15 @@ describe('DataTable', () => {
     expect(screen.getByText('Nothing here')).toBeInTheDocument();
   });
 });
+
+describe('DataTable groups', () => {
+  const rows = [{ id: 1, day: 'Monday', shift: 'Regular' }, { id: 2, day: 'Tuesday', shift: 'Regular' }, { id: 3, day: 'Monday', shift: 'Night' }];
+  it('shows rows under collapsible groups with counts, the first one open', async () => {
+    render(<DataTable rows={rows} columns={[{ key: 'day', header: 'Day' }]} groupBy={(r) => ({ key: r.shift, label: r.shift })} />);
+    expect(screen.getByRole('button', { name: /Regular/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /Night/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getAllByText('Monday')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: /Night/ }));
+    expect(screen.getAllByText('Monday')).toHaveLength(2);
+  });
+});

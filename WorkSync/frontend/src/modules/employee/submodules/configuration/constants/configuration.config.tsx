@@ -1,8 +1,7 @@
-import { ArrowRight } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import type { ReactNode } from 'react';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
-import { emptyValue, type ConfigField, type ConfigValues } from '@/components/common/config-list';
+import { emptyValue, type ConfigField, type ConfigStep, type ConfigValues } from '@/components/common/config-list';
 import type { Option } from '@/components/common/form-field/fields/Types';
 import type {
   AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, NamedRef, Rotation, Shift, ShiftSchedule,
@@ -14,17 +13,26 @@ export interface ConfigOptions { shifts: Option[]; workTypes: Option[] }
 export interface TabConfig {
   /** Tab label (Horilla). */
   tab: string;
+  /** Panel title (Horilla: "Employee Shift" on the Shift tab). */
   title: string;
-  /** Singular, for "Create Shift" / "Update Shift". */
+  /** Singular, for messages ("Shift created successfully."). */
   noun: string;
+  /** Singular in the dialog title when it differs ("Create Employee Shift Schedule"). */
+  formNoun?: string;
   description: string;
-  fields: (o: ConfigOptions) => ConfigField[];
+  /** The form's fields; `editing` is true in the Update dialog. */
+  fields: (o: ConfigOptions, editing: boolean) => ConfigField[];
+  /** Wizard steps of the form (fields pick theirs with `step`). */
+  steps?: ConfigStep[];
   /** Header of the first column (its cell is the row name, or `primaryText`). */
   primaryHeader: string;
   primaryText?: (row: AnyConfigRow) => string;
+  primaryCell?: (row: AnyConfigRow) => ReactNode;
+  /** No sort arrows on the first column (Horilla lists that keep their own order). */
+  unsorted?: boolean;
   columns?: DataTableColumn<AnyConfigRow>[];
   groupBy?: (row: AnyConfigRow) => ListGroup;
-  /** Fields kept after "Save and add another" (e.g. the shift, to add several days in a row). */
+  /** Fields kept after "Save And Add Another" (e.g. the shift and hours, to add other days). */
   keepOnAddAnother?: string[];
 }
 
@@ -33,22 +41,29 @@ export const WEEK_DAYS: Option[] = ['monday', 'tuesday', 'wednesday', 'thursday'
 const ACTION_TYPES: Option[] = [{ value: 'warning', label: 'Warning' }, { value: 'suspension', label: 'Suspension' }, { value: 'dismissal', label: 'Dismissal' }];
 const FIELD_TYPES: Option[] = [{ value: 'text', label: 'Text' }, { value: 'number', label: 'Number' }, { value: 'date', label: 'Date' }, { value: 'select', label: 'Dropdown' }];
 const labelOf = (list: Option[], v: string) => list.find((o) => o.value === v)?.label ?? v;
+const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
 
-const yesNo = (v: boolean) => (v ? <Badge tone="success">Yes</Badge> : <span className="text-muted-foreground">No</span>);
-const name = (label: string): ConfigField => ({ name: 'name', label, type: 'text', required: true, maxLength: 100, wide: true });
-/** "Morning Shift → Evening Shift" */
-const stepsCell = (steps: NamedRef[]) => (
-  <span className="flex flex-wrap items-center gap-1">
-    {steps.map((s, i) => (
-      <span key={s.id} className="inline-flex items-center gap-1">
-        {i > 0 && <ArrowRight className="size-3 text-muted-foreground" aria-hidden />}
-        <Badge>{s.name}</Badge>
-      </span>
-    ))}
-  </span>
-);
-const stepsColumn = (header: string): DataTableColumn<AnyConfigRow> => ({
-  key: 'steps', header, width: 320, text: (r) => (r as Rotation).steps.map((s) => s.name).join(' → '), cell: (r) => stepsCell((r as Rotation).steps),
+/** 15 → "00:15:00 - Hours" (Horilla grace time). */
+export const graceLabel = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00 - Hours`;
+const GRACE_TIMES: Option[] = Array.from({ length: 24 }, (_, i) => (i + 1) * 5).map((m) => ({ value: String(m), label: graceLabel(m) }));
+/** "18:00" → "18:00:00" (Horilla shows seconds). */
+const withSeconds = (t: string) => (t.length === 5 ? `${t}:00` : t);
+
+const name = (label: string, step?: number): ConfigField => ({ name: 'name', label, type: 'text', required: true, maxLength: 100, wide: step === undefined, step });
+
+/** Rotating shift / work type: "Shift 1", "Shift 2" and the rest as "Additional Shifts". */
+const rotation = (item: string, plural: string, options: (o: ConfigOptions) => Option[]): Pick<TabConfig, 'fields' | 'columns' | 'primaryHeader'> => ({
+  primaryHeader: 'Title',
+  fields: (o) => [
+    { ...name('Name'), placeholder: 'Name' },
+    { name: 'steps', label: item, type: 'selects', required: true, min: 2, max: 10, options: options(o), addLabel: `Add more ${item.toLowerCase()}..` },
+  ],
+  columns: [
+    { key: 'step1', header: `${item} 1`, width: 160, text: (r) => (r as Rotation).steps[0]?.name },
+    { key: 'step2', header: `${item} 2`, width: 160, text: (r) => (r as Rotation).steps[1]?.name },
+    { key: 'more', header: `Additional ${plural}`, width: 200, text: (r) => (r as Rotation).steps.slice(2).map((s) => s.name).join(', ') },
+  ],
 });
 
 export const CONFIG_TABS: ConfigType[] = [
@@ -58,129 +73,125 @@ export const CONFIG_TABS: ConfigType[] = [
 
 export const CONFIG: Record<ConfigType, TabConfig> = {
   shifts: {
-    tab: 'Shift', title: 'Shifts', noun: 'Shift', primaryHeader: 'Shift',
-    description: 'Working shifts employees are assigned to, with the minutes they may arrive late without being marked late.',
+    tab: 'Shift', title: 'Employee Shift', noun: 'Shift', primaryHeader: 'Shift',
+    description: 'Create and manage shift definitions used across the organization.',
     fields: () => [
-      name('Shift'),
-      { name: 'grace_minutes', label: 'Grace time (minutes)', type: 'number', placeholder: 'e.g. 15', help: 'Minutes after the start before a check-in counts as late (0–120). Leave empty for none.', wide: true },
+      { ...name('Employee Shift'), placeholder: 'Employee Shift' },
+      { name: 'grace_minutes', label: 'Grace Time', type: 'select', options: GRACE_TIMES, wide: true,
+        help: 'How late an employee may check in before it counts as late.' },
     ],
-    columns: [{ key: 'grace_minutes', header: 'Grace Time', width: 140, text: (r) => ((r as Shift).grace_minutes === null ? null : `${(r as Shift).grace_minutes} min`) }],
+    columns: [{ key: 'grace_minutes', header: 'Grace Time', width: 200,
+      text: (r) => { const g = (r as Shift).grace_minutes; return g ? graceLabel(g) : 'Nil'; } }],
   },
   'shift-schedules': {
-    tab: 'Shift Schedule', title: 'Shift Schedules', noun: 'Shift Schedule', primaryHeader: 'Shift',
-    primaryText: (r) => (r as ShiftSchedule).shift_name,
-    description: 'Working hours of each shift per day. A night shift ends the next day.',
+    tab: 'Shift Schedule', title: 'Shift Schedule', noun: 'Shift Schedule', formNoun: 'Employee Shift Schedule', primaryHeader: 'Day', unsorted: true,
+    primaryText: (r) => labelOf(WEEK_DAYS, (r as ShiftSchedule).day),
+    description: 'Configure day-wise schedules linked to each shift.',
     keepOnAddAnother: ['shift_id', 'start_time', 'end_time', 'minimum_working_hours', 'is_night_shift', 'auto_checkout', 'auto_checkout_time'],
-    fields: (o) => [
+    fields: (o, editing) => [
       { name: 'shift_id', label: 'Shift', type: 'select', required: true, options: o.shifts },
-      { name: 'day', label: 'Day', type: 'select', required: true, options: WEEK_DAYS },
-      { name: 'start_time', label: 'Start time', type: 'time', required: true },
-      { name: 'end_time', label: 'End time', type: 'time', required: true },
-      { name: 'minimum_working_hours', label: 'Minimum working hours', type: 'text', required: true, maxLength: 5, placeholder: 'HH:MM, e.g. 08:00', help: 'Hours and minutes worked for a full day.' },
-      { name: 'is_night_shift', label: 'Night shift', type: 'checkbox', help: 'Ends the next day (e.g. 22:00 – 06:00).' },
-      { name: 'auto_checkout', label: 'Auto check-out', type: 'checkbox', help: 'Check employees out automatically if they forget.' },
-      { name: 'auto_checkout_time', label: 'Auto check-out time', type: 'time', required: true, showIf: (v) => Boolean(v.auto_checkout) },
+      { name: 'minimum_working_hours', label: 'Minimum Working Hours', type: 'text', required: true, maxLength: 5, defaultValue: '08:15', placeholder: 'HH:MM' },
+      { name: 'start_time', label: 'Start Time', type: 'time', required: true },
+      { name: 'end_time', label: 'End Time', type: 'time', required: true },
+      { name: 'is_night_shift', label: 'Night Shift', type: 'switch' },
+      { name: 'auto_checkout', label: 'Enable Automatic Check Out', type: 'switch', help: 'Checks employees out automatically at the time below if they forget.' },
+      { name: 'auto_checkout_time', label: 'Automatic Check Out Time', type: 'time', required: true, wide: true, showIf: (v) => Boolean(v.auto_checkout) },
+      editing
+        ? { name: 'day', label: 'Day', type: 'select', required: true, options: WEEK_DAYS, wide: true }
+        : { name: 'days', label: 'Day', type: 'multiselect', required: true, options: WEEK_DAYS, wide: true },
     ],
     columns: [
-      { key: 'day', header: 'Day', width: 120, text: (r) => labelOf(WEEK_DAYS, (r as ShiftSchedule).day) },
-      { key: 'start_time', header: 'Start Time', width: 110, text: (r) => (r as ShiftSchedule).start_time },
-      { key: 'end_time', header: 'End Time', width: 110, text: (r) => (r as ShiftSchedule).end_time },
-      { key: 'minimum_working_hours', header: 'Minimum Hours', width: 140, text: (r) => (r as ShiftSchedule).minimum_working_hours },
-      { key: 'is_night_shift', header: 'Night Shift', width: 110, text: (r) => ((r as ShiftSchedule).is_night_shift ? 'Yes' : 'No'), cell: (r) => yesNo((r as ShiftSchedule).is_night_shift) },
-      { key: 'auto_checkout', header: 'Auto Check-out', width: 140, text: (r) => (r as ShiftSchedule).auto_checkout_time ?? 'No',
-        cell: (r) => ((r as ShiftSchedule).auto_checkout ? <Badge tone="success">{(r as ShiftSchedule).auto_checkout_time}</Badge> : yesNo(false)) },
+      { key: 'end_time', header: 'End Time', width: 120, text: (r) => withSeconds((r as ShiftSchedule).end_time) },
+      { key: 'minimum_working_hours', header: 'Minimum Working Hours', width: 120, text: (r) => (r as ShiftSchedule).minimum_working_hours },
+      { key: 'start_time', header: 'Start Time', width: 120, text: (r) => withSeconds((r as ShiftSchedule).start_time) },
+      { key: 'auto_checkout', header: 'Auto Check Out', width: 120, text: (r) => yesNo((r as ShiftSchedule).auto_checkout) },
     ],
+    groupBy: (r) => ({ key: String((r as ShiftSchedule).shift_id), label: (r as ShiftSchedule).shift_name }),
   },
   'rotating-shifts': {
-    tab: 'Rotating Shift', title: 'Rotating Shifts', noun: 'Rotating Shift', primaryHeader: 'Rotating Shift',
-    description: 'Shifts that take turns, in this order (e.g. a week of mornings, then a week of evenings).',
-    fields: (o) => [
-      name('Rotating shift'),
-      { name: 'steps', label: 'Shifts', type: 'multiselect', required: true, options: o.shifts, wide: true, help: 'Pick at least 2, in the order they rotate.' },
-    ],
-    columns: [stepsColumn('Shifts (in order)')],
+    tab: 'Rotating Shift', title: 'Rotating Shift', noun: 'Rotating Shift',
+    description: 'Set up rotating shift patterns for employees.',
+    ...rotation('Shift', 'Shifts', (o) => o.shifts),
   },
   'work-types': {
-    tab: 'Work Type', title: 'Work Types', noun: 'Work Type', primaryHeader: 'Work Type',
-    description: 'Where employees work: from the office, from home, hybrid and so on.',
-    fields: () => [name('Work type')],
+    tab: 'Work Type', title: 'Work Type', noun: 'Work Type', primaryHeader: 'Work Type',
+    description: 'Define work modes such as office, remote, or hybrid.',
+    fields: () => [{ ...name('Work Type'), placeholder: 'Work Type' }],
   },
   'rotating-work-types': {
-    tab: 'Rotating Work Type', title: 'Rotating Work Types', noun: 'Rotating Work Type', primaryHeader: 'Rotating Work Type',
-    description: 'Work types that take turns, in this order (e.g. office one week, home the next).',
-    fields: (o) => [
-      name('Rotating work type'),
-      { name: 'steps', label: 'Work types', type: 'multiselect', required: true, options: o.workTypes, wide: true, help: 'Pick at least 2, in the order they rotate.' },
-    ],
-    columns: [stepsColumn('Work Types (in order)')],
+    tab: 'Rotating Work Type', title: 'Rotating Work Type', noun: 'Rotating Work Type',
+    description: 'Set up rotating work type patterns for employees.',
+    ...rotation('Work Type', 'Work Types', (o) => o.workTypes),
   },
   'employee-types': {
-    tab: 'Employee Type', title: 'Employee Types', noun: 'Employee Type', primaryHeader: 'Employee Type',
-    description: 'Kinds of employment: full-time, part-time, contract, intern and so on.',
-    fields: () => [name('Employee type')],
+    tab: 'Employee Type', title: 'Employee Type', noun: 'Employee Type', primaryHeader: 'Employee Type',
+    description: 'Manage employee categories such as permanent or contract.',
+    fields: () => [{ ...name('Employee Type'), placeholder: 'Employee Type' }],
   },
   'employee-tags': {
-    tab: 'Employee Tags', title: 'Employee Tags', noun: 'Tag', primaryHeader: 'Tag',
-    description: 'Labels to mark employees (e.g. Mentor, Key Resource), each with its own colour.',
-    fields: () => [name('Tag'), { name: 'color', label: 'Colour', type: 'color', required: true, wide: true }],
+    tab: 'Employee Tags', title: 'Employee Tags', noun: 'Employee Tag', primaryHeader: 'Title', unsorted: true,
+    description: 'Create tags used to group and filter employees.',
+    fields: () => [{ ...name('Title'), placeholder: 'Title' }, { name: 'color', label: 'Color', type: 'color', required: true, wide: true, defaultValue: '#000000' }],
     columns: [{
-      key: 'color', header: 'Colour', width: 160, text: (r) => (r as EmployeeTag).color,
-      cell: (r) => (
-        <span className="inline-flex items-center gap-2">
-          <span className="size-4 rounded-full border border-border" style={{ backgroundColor: (r as EmployeeTag).color }} aria-hidden />
-          <span className="font-mono text-xs">{(r as EmployeeTag).color}</span>
-        </span>
-      ),
+      key: 'color', header: 'Color', width: 200, text: (r) => (r as EmployeeTag).color,
+      cell: (r) => <span className="inline-block size-6 rounded-full align-middle" style={{ backgroundColor: (r as EmployeeTag).color }} aria-label={(r as EmployeeTag).color} />,
     }],
   },
   'additional-info-fields': {
-    tab: 'Additional Info', title: 'Additional Info Fields', noun: 'Field', primaryHeader: 'Field',
-    description: 'Extra details to keep about employees (e.g. Blood Group, T-Shirt Size), with their type.',
+    tab: 'Additional Info Fields', title: 'Additional Info Fields', noun: 'Additional Info Field', primaryHeader: 'Label', unsorted: true,
+    description: 'Fields Added Here Appear On The Additional Info Tab Of Every Employee.',
+    steps: [{ title: 'Field', hint: 'Label, type and options.' }, { title: 'Order', hint: 'Where it sits among the others.' }],
     fields: () => [
-      name('Field name'),
-      { name: 'field_type', label: 'Type', type: 'select', required: true, options: FIELD_TYPES },
-      { name: 'is_required', label: 'Required', type: 'checkbox', help: 'Must be filled in for every employee.' },
-      { name: 'options', label: 'Options', type: 'lines', wide: true, placeholder: 'One option per line', help: 'The choices in the dropdown, one per line (at least 2).',
+      { ...name('Label', 0), placeholder: 'Label' },
+      { name: 'field_type', label: 'Type', type: 'select', required: true, options: FIELD_TYPES, defaultValue: 'text', step: 0 },
+      { name: 'help_text', label: 'Help Text', type: 'text', maxLength: 200, wide: true, step: 0, placeholder: 'Shown under the input to guide whoever fills it' },
+      { name: 'options', label: 'Options', type: 'lines', wide: true, step: 0, placeholder: 'One option per line', help: 'The choices in the dropdown, one per line (at least 2).',
         showIf: (v) => v.field_type === 'select' },
+      { name: 'is_required', label: 'Required', type: 'switch', step: 0 },
+      { name: 'is_active', label: 'Active', type: 'switch', step: 0, defaultValue: true },
+      { name: 'sort_order', label: 'Order', type: 'number', wide: true, step: 1, defaultValue: '0', placeholder: '0',
+        help: 'Lower numbers come first on the Additional Info tab (0–999).' },
     ],
     columns: [
       { key: 'field_type', header: 'Type', width: 120, text: (r) => labelOf(FIELD_TYPES, (r as AdditionalInfoField).field_type) },
-      { key: 'options', header: 'Options', width: 260, text: (r) => (r as AdditionalInfoField).options.join(', ') || null },
-      { key: 'is_required', header: 'Required', width: 110, text: (r) => ((r as AdditionalInfoField).is_required ? 'Yes' : 'No'), cell: (r) => yesNo((r as AdditionalInfoField).is_required) },
+      { key: 'help_text', header: 'Help Text', width: 220, text: (r) => (r as AdditionalInfoField).help_text },
+      { key: 'is_required', header: 'Required', width: 100, text: (r) => yesNo((r as AdditionalInfoField).is_required) },
+      { key: 'is_active', header: 'Active', width: 100, text: (r) => yesNo((r as AdditionalInfoField).is_active) },
+      { key: 'sort_order', header: 'Order', width: 80, text: (r) => String((r as AdditionalInfoField).sort_order) },
     ],
   },
   'disciplinary-action-types': {
-    tab: 'Disciplinary Action Type', title: 'Disciplinary Action Types', noun: 'Disciplinary Action Type', primaryHeader: 'Title',
-    description: 'Kinds of disciplinary action. Suspension and dismissal can also block the employee’s login.',
+    tab: 'Disciplinary Action Type', title: 'Disciplinary Action Type', noun: 'Action Type', primaryHeader: 'Title',
+    description: 'Define disciplinary action types used when recording employee incidents.',
     fields: () => [
-      name('Title'),
-      { name: 'action_type', label: 'Action type', type: 'select', required: true, options: ACTION_TYPES },
-      { name: 'block_login', label: 'Block login', type: 'checkbox', help: 'Not available for warnings.', disabledIf: (v) => v.action_type === 'warning' },
+      { ...name('Title'), placeholder: 'Title' },
+      { name: 'action_type', label: 'Action Type', type: 'select', required: true, options: ACTION_TYPES, placeholder: '---------', wide: true },
+      { name: 'block_login', label: 'Login Block', type: 'switch', wide: true, help: 'Stops the employee from logging in while this action applies.',
+        showIf: (v) => !!v.action_type && v.action_type !== 'warning' },
     ],
     columns: [
-      { key: 'action_type', header: 'Action Type', width: 150, text: (r) => labelOf(ACTION_TYPES, (r as DisciplinaryActionType).action_type),
-        cell: (r) => { const t = (r as DisciplinaryActionType).action_type; return <Badge tone={t === 'warning' ? 'neutral' : 'danger'}>{labelOf(ACTION_TYPES, t)}</Badge>; } },
-      { key: 'block_login', header: 'Login Block', width: 120, text: (r) => ((r as DisciplinaryActionType).block_login ? 'Yes' : 'No'), cell: (r) => yesNo((r as DisciplinaryActionType).block_login) },
+      { key: 'action_type', header: 'Type', width: 160, text: (r) => labelOf(ACTION_TYPES, (r as DisciplinaryActionType).action_type) },
+      { key: 'block_login', header: 'Login Block', width: 160, text: (r) => yesNo((r as DisciplinaryActionType).block_login) },
     ],
   },
 };
 
-/** Empty form, or the row's values for editing. */
+/** Empty form (with the fields' defaults), or the row's values for editing. */
 export function toFormValues(fields: ConfigField[], row?: AnyConfigRow): ConfigValues {
   const out: ConfigValues = {};
   for (const f of fields) {
     const v = row?.[f.name as keyof AnyConfigRow] as unknown;
-    if (v === null || v === undefined) out[f.name] = f.type === 'color' ? '#e54f38' : emptyValue(f);
-    else if (f.type === 'multiselect') out[f.name] = (v as NamedRef[]).map((s) => String(s.id));
+    if (v === null || v === undefined) out[f.name] = row ? emptyValue(f) : (f.defaultValue ?? emptyValue(f));
+    else if (f.type === 'multiselect' || f.type === 'selects') out[f.name] = (v as NamedRef[]).map((s) => String(s.id));
     else if (f.type === 'lines') out[f.name] = v as string[];
-    else if (f.type === 'checkbox') out[f.name] = Boolean(v);
+    else if (f.type === 'checkbox' || f.type === 'switch') out[f.name] = Boolean(v);
     else out[f.name] = String(v);
   }
   return out;
 }
 
 /** Ids picked from a list → numbers; everything else as typed. */
-const ID_FIELDS = new Set(['shift_id']);
+const ID_FIELDS = new Set(['shift_id', 'grace_minutes']);
 
 /** Form values → API body. Hidden fields are sent empty so old values don't linger. */
 export function toBody(fields: ConfigField[], values: ConfigValues): Record<string, unknown> {
@@ -188,8 +199,9 @@ export function toBody(fields: ConfigField[], values: ConfigValues): Record<stri
   for (const f of fields) {
     const shown = !f.showIf || f.showIf(values);
     const v = shown ? values[f.name] : emptyValue(f);
-    if (f.type === 'checkbox') out[f.name] = Boolean(v) && !f.disabledIf?.(values);
-    else if (f.type === 'multiselect') out[f.name] = (v as string[]).map(Number);
+    if (f.type === 'checkbox' || f.type === 'switch') out[f.name] = Boolean(v) && !f.disabledIf?.(values);
+    else if (f.name === 'days') out[f.name] = v as string[];
+    else if (f.type === 'multiselect' || f.type === 'selects') out[f.name] = (v as string[]).filter(Boolean).map(Number);
     else if (f.type === 'lines') out[f.name] = (v as string[]).map((s) => s.trim()).filter(Boolean);
     else if (f.type === 'number') out[f.name] = String(v).trim() === '' ? null : Number(v);
     else if (ID_FIELDS.has(f.name)) out[f.name] = v ? Number(v) : null;

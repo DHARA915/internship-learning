@@ -1,5 +1,5 @@
-import { type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { Fragment, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { DataTableColumn, SortOrder } from './types';
 
@@ -27,6 +27,10 @@ interface DataTableProps<T extends { id: number | string }> {
   /** Shown instead of the table when there are no rows. */
   empty?: ReactNode;
   maxHeight?: string;
+  /** Rows under collapsible group headers with a count (Horilla "Shift Schedule"), in the order groups first appear. Only the first group starts open. */
+  groupBy?: (row: T) => { key: string; label: string };
+  /** Open every group (e.g. while searching). */
+  expandAll?: boolean;
 }
 
 function SortHead({ label, state }: { label: string; state: SortOrder | null }) {
@@ -39,6 +43,7 @@ function SortHead({ label, state }: { label: string; state: SortOrder | null }) 
  * pinned checkbox / primary / Actions columns, loading skeleton.
  */
 export function DataTable<T extends { id: number | string }>(p: DataTableProps<T>) {
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(null);
   if (p.loading && !p.rows.length) {
     return <div className="space-y-1 p-1" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-sm bg-muted" />)}</div>;
   }
@@ -66,6 +71,32 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
     return <td key={c.key} className={cn(td, extra)} style={{ minWidth: c.width }} title={shown}>{c.cell ? c.cell(row) : shown}</td>;
   };
 
+  const renderRow = (row: T) => (
+    <tr key={row.id} className={cn('group', p.onRowClick && 'cursor-pointer')} onClick={() => p.onRowClick?.(row)}>
+      {sel && (
+        <td className={cn(td, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', p.rowAccent && cn('border-l-4', p.rowAccent(row)))} onClick={(e) => e.stopPropagation()}>
+          <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
+        </td>
+      )}
+      {p.primaryColumn && cell(p.primaryColumn, row, cn('sticky z-[1]', primaryLeft))}
+      {p.columns.map((c) => cell(c, row))}
+      {p.rowActions && (
+        <td className={cn(td, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-center gap-1">{p.rowActions(row)}</div>
+        </td>
+      )}
+    </tr>
+  );
+
+  const groupBy = p.groupBy;
+  const groups = groupBy ? [...p.rows.reduce((m, row) => {
+    const g = groupBy(row);
+    m.set(g.key, { label: g.label, rows: [...(m.get(g.key)?.rows ?? []), row] });
+    return m;
+  }, new Map<string, { label: string; rows: T[] }>())] : [];
+  const open = openGroups ?? (groups[0] ? { [groups[0][0]]: true } : {});
+  const colCount = (sel ? 1 : 0) + (p.primaryColumn ? 1 : 0) + p.columns.length + (p.rowActions ? 1 : 0);
+
   return (
     <div className="min-h-[200px] overflow-auto" style={{ maxHeight: p.maxHeight ?? 'calc(100dvh - 300px)' }}>
       <table className="w-full border-separate border-spacing-[2px]">
@@ -87,22 +118,24 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
           </tr>
         </thead>
         <tbody>
-          {p.rows.map((row) => (
-            <tr key={row.id} className={cn('group', p.onRowClick && 'cursor-pointer')} onClick={() => p.onRowClick?.(row)}>
-              {sel && (
-                <td className={cn(td, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', p.rowAccent && cn('border-l-4', p.rowAccent(row)))} onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
-                </td>
-              )}
-              {p.primaryColumn && cell(p.primaryColumn, row, cn('sticky z-[1]', primaryLeft))}
-              {p.columns.map((c) => cell(c, row))}
-              {p.rowActions && (
-                <td className={cn(td, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-center gap-1">{p.rowActions(row)}</div>
-                </td>
-              )}
-            </tr>
-          ))}
+          {groupBy ? groups.map(([key, g]) => {
+            const isOpen = p.expandAll || !!open[key];
+            return (
+              <Fragment key={key}>
+                <tr>
+                  <td colSpan={colCount} className="p-0 pt-2">
+                    <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroups({ ...open, [key]: !isOpen })}
+                      className="flex w-full items-center gap-3 rounded-sm border border-line-cell bg-accent px-3 py-3 text-left text-sm font-semibold hover:bg-accent/70">
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{g.rows.length}</span>
+                      <span className="min-w-0 flex-1 truncate">{g.label}</span>
+                      <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
+                    </button>
+                  </td>
+                </tr>
+                {isOpen && g.rows.map(renderRow)}
+              </Fragment>
+            );
+          }) : p.rows.map(renderRow)}
         </tbody>
       </table>
     </div>
