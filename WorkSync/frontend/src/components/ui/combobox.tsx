@@ -128,7 +128,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           sideOffset={0}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onInteractOutside={(e) => { if (e.target === input.current) e.preventDefault(); }}
-          className="z-[60] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-b-md border border-t-0 border-line-filter bg-popover shadow-pop"
+          className="z-[90] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-b-md border border-t-0 border-line-filter bg-popover shadow-pop"
         >
           <ul ref={list} id={listId} role="listbox" className="max-h-[200px] overflow-y-auto py-0.5">
             {filtered.length === 0 && <li className="px-2 py-2 text-[13px] text-muted-foreground">{emptyText}</li>}

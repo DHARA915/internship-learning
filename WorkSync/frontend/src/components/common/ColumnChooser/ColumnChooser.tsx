@@ -100,7 +100,7 @@ export function ColumnChooser({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} aria-label={cap(noun)}
-          className="z-50 flex w-[280px] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-pop">
+          className="z-[90] flex w-[280px] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-pop">
           <div className="flex items-start justify-between gap-2 border-b border-border px-4 pt-3.5 pb-3">
             <div>
               <p className="text-[13px] font-semibold text-foreground">Columns</p>

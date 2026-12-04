@@ -8,13 +8,14 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useOrganizationList, useOrganizationMutations } from '@/hooks/queries/settings/useOrganization';
 import { DataTable, RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
+import { GroupedList } from '@/components/common/GroupedList';
 import { EmptyState } from '@/components/common/EmptyState';
+import { SelectionBar } from '@/components/common/SelectionBar';
 import { PageLoader } from '@/components/common/PageLoader';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { ORG_CONFIG } from '../constants/organization.config';
 import { OrgFormDialog, type OrgFormTarget } from '../components/OrgFormDialog';
-import { OrgGroupedList } from '../components/OrgGroupedList';
 import type { OrgRow, OrgType } from '../types/organization.types';
 
 const TYPES: OrgType[] = ['companies', 'departments', 'job-positions', 'job-roles'];
@@ -79,26 +80,18 @@ function OrgList({ type }: { type: OrgType }) {
       <p className="mb-4 text-xs text-muted-foreground">{cfg.description}</p>
 
       {selectable && rows.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          {picked.length === 0 ? (
-            <Button variant="outlinePrimary" size="sm" className="h-[34px] px-4" onClick={toggleAll}>Select ({rows.length})</Button>
-          ) : (
-            <>
-              <Button variant="outlinePrimary" size="sm" className="h-[34px] bg-accent px-4" onClick={() => setSelected(new Set())}>Unselect All</Button>
-              <span className="text-xs text-text-soft"><strong className="text-primary">{picked.length}</strong> selected</span>
-              <Button variant="destructive" size="sm" className="h-[34px] px-4" onClick={() => setConfirm({ ids: picked, label: `${picked.length} selected ${picked.length === 1 ? cfg.noun.toLowerCase() : cfg.title.toLowerCase()}` })}>
-                <Trash2 className="size-3.5" /> Delete
-              </Button>
-            </>
-          )}
-        </div>
+        <SelectionBar className="mb-3" total={rows.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())}>
+          <Button variant="destructive" size="sm" className="h-[34px] px-4" onClick={() => setConfirm({ ids: picked, label: `${picked.length} selected ${picked.length === 1 ? cfg.noun.toLowerCase() : cfg.title.toLowerCase()}` })}>
+            <Trash2 className="size-3.5" /> Delete
+          </Button>
+        </SelectionBar>
       )}
 
       {list.isError ? (
         <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
       ) : cfg.groupBy ? (
         list.isPending ? <PageLoader inline /> : rows.length
-          ? <OrgGroupedList rows={rows} groupBy={cfg.groupBy} actions={actions} expandAll={!!search} noun={cfg.noun} />
+          ? <GroupedList items={rows} groupBy={cfg.groupBy} itemLabel={(r) => r.name} header={cfg.noun} actions={actions} expandAll={!!search} />
           : <EmptyState title={search ? `No ${cfg.title.toLowerCase()} match "${search}"` : `No ${cfg.title.toLowerCase()} yet`} />
       ) : (
         <DataTable<OrgRow>
