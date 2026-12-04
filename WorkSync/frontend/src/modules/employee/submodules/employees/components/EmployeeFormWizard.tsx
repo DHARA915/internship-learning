@@ -74,6 +74,16 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const bankStates = useStates(bankCountry || undefined);
   const dept = watch('work.department_id');
   const pos = watch('work.job_position_id');
+  const role = watch('work.job_role_id');
+  // Department → Position → Role: picking a parent clears a child that no longer belongs to it.
+  useEffect(() => {
+    if (!lookups) return;
+    const clear = { shouldDirty: true } as const;
+    const position = lookups.jobPositions.find((p) => String(p.id) === pos);
+    if (pos && dept && position && String(position.department_id) !== dept) { setValue('work.job_position_id', '', clear); setValue('work.job_role_id', '', clear); return; }
+    const jobRole = lookups.jobRoles.find((r) => String(r.id) === role);
+    if (role && pos && jobRole && String(jobRole.job_position_id) !== pos) setValue('work.job_role_id', '', clear);
+  }, [dept, pos, role, lookups, setValue]);
   const sections = useMemo<SectionDef[][]>(() => {
     const positions = (lookups?.jobPositions ?? []).filter((p) => !dept || String(p.department_id) === dept);
     const roles = (lookups?.jobRoles ?? []).filter((r) => !pos || String(r.job_position_id) === pos);

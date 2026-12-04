@@ -64,6 +64,7 @@ export const employeeService = {
     if (access.fields.personal !== 'edit') throw AppError.forbidden("You can't add personal details");
     if (access.fields.sensitive !== 'edit') input = { ...input, bank: undefined as never };
     await this.checkManager(null, input.work.reporting_manager_id);
+    input = { ...input, work: { ...input.work, ...(await this.checkOrg(input.work)) } };
     const auto = !input.personal.badge_id;
     for (let attempt = 0; ; attempt++) {
       const personal = auto ? { ...input.personal, badge_id: await employeeRepository.nextBadgeId() } : input.personal;
@@ -87,13 +88,17 @@ export const employeeService = {
     const groups = { personal: fields.personal === 'edit', bank: fields.sensitive === 'edit' && (access.all || !accessService.isSelf(access, id)) };
     if (!input.personal.badge_id) throw AppError.unprocessable('Please correct the highlighted fields', { 'personal.badge_id': 'This field is required' });
     await this.checkManager(id, input.work.reporting_manager_id);
+    input = { ...input, work: { ...input.work, ...(await this.checkOrg(input.work)) } };
     await employeeRepository.update(id, input, groups);
     const after = await this.load(id);
     if (by) await employeeProfileService.record(id, before, after, by);
     return filterFields(after, fields);
   },
 
-  /** A reporting manager must exist and must not be the employee themselves. */
+  /**
+   * A reporting manager must exist, must not be the employee themselves, and must not report
+   * (directly or further up) to the employee: that would make a loop with no top in the hierarchy.
+   */
   async checkManager(id: number | null, managerId: number | null | undefined) {
     if (!managerId) return;
     if (id && managerId === id) {
@@ -102,6 +107,38 @@ export const employeeService = {
     if (!(await employeeRepository.exists(managerId))) {
       throw AppError.unprocessable('Reporting manager not found', { 'work.reporting_manager_id': 'Selected manager no longer exists' });
     }
+    if (id && (await employeeRepository.managerChain(managerId)).includes(id)) {
+      throw AppError.unprocessable('This manager already reports to this employee', {
+        'work.reporting_manager_id': 'This person reports to this employee (directly or through others), so they cannot be their manager',
+      });
+    }
+  },
+
+  /**
+   * Department → Position → Role must line up: the position belongs to the department and the role
+   * to the position. A missing department or position is filled in from the one below it.
+   */
+  async checkOrg(work: EmployeeInput['work']) {
+    const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+    let departmentId = num(work.department_id);
+    let positionId = num(work.job_position_id);
+    const roleId = num(work.job_role_id);
+    const { positionDepartment, rolePosition } = await employeeRepository.orgParents(positionId, roleId);
+    const errors: Record<string, string> = {};
+    if (roleId) {
+      if (!rolePosition) errors['work.job_role_id'] = 'Selected job role no longer exists';
+      else if (!positionId) positionId = rolePosition;
+      else if (rolePosition !== positionId) errors['work.job_role_id'] = 'This job role is not part of the selected job position';
+    }
+    const { positionDepartment: dept } = positionId && positionId !== num(work.job_position_id)
+      ? await employeeRepository.orgParents(positionId, null) : { positionDepartment };
+    if (positionId) {
+      if (!dept) errors['work.job_position_id'] = 'Selected job position no longer exists';
+      else if (!departmentId) departmentId = dept;
+      else if (dept !== departmentId) errors['work.job_position_id'] = 'This job position is not in the selected department';
+    }
+    if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
+    return { department_id: departmentId, job_position_id: positionId, job_role_id: roleId };
   },
 
   /** Archive / restore. Archiving also disables the employees' logins and ends their sessions. */

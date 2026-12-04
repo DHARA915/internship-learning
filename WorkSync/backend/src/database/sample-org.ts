@@ -123,16 +123,19 @@ export async function sampleOrgApplied(knex: Knex): Promise<boolean> {
   return !ids.EMP0001 || !!(await knex('employee_work_info').where({ reporting_manager_id: ids.EMP0001 }).first('employee_id'));
 }
 
-/** badge → employee id for the sample people, found by badge or, failing that, by email. */
+/**
+ * badge → employee id for the sample people. Each is found by name (first.last, as in their sample
+ * email), then by email, then by badge, so a database with renumbered badges or other emails still matches.
+ */
 async function sampleEmployeeIds(knex: Knex): Promise<Record<string, number>> {
-  const rows: { id: number; badge_id: string | null; email: string | null }[] = await knex('employees')
-    .whereIn('badge_id', Object.keys(SAMPLE_ASSIGNMENTS))
-    .orWhereRaw("lower(split_part(email, '@', 1)) = any(?)", [Object.values(SAMPLE_EMAILS).map((e) => e.split('@')[0]!)])
-    .select('id', 'badge_id', 'email');
+  const slug = (v: string | null | undefined) => (v ?? '').toLowerCase().split('@')[0]!.replace(/[^a-z.]/g, '');
+  const rows: { id: number; badge_id: string | null; email: string | null; first_name: string; last_name: string | null }[] =
+    await knex('employees').select('id', 'badge_id', 'email', 'first_name', 'last_name').orderBy('id');
   const ids: Record<string, number> = {};
   for (const badge of Object.keys(SAMPLE_ASSIGNMENTS)) {
-    const user = SAMPLE_EMAILS[badge]?.split('@')[0];
-    const hit = rows.find((r) => r.badge_id === badge) ?? rows.find((r) => r.email?.toLowerCase().split('@')[0] === user);
+    const want = slug(SAMPLE_EMAILS[badge]);
+    const hit = rows.find((r) => slug(`${r.first_name}.${r.last_name ?? ''}`) === want)
+      ?? rows.find((r) => slug(r.email) === want) ?? rows.find((r) => r.badge_id === badge);
     if (hit) ids[badge] = hit.id;
   }
   return ids;
@@ -166,7 +169,7 @@ export async function applySampleOrg(knex: Knex): Promise<void> {
     const idOf = await sampleEmployeeIds(trx);
     const missing = Object.keys(SAMPLE_ASSIGNMENTS).filter((b) => !idOf[b]);
     // eslint-disable-next-line no-console -- seeder output
-    if (missing.length) console.warn(`Sample organization: no employee found for ${missing.join(', ')} (matched by badge, then email).`);
+    if (missing.length) console.warn(`Sample organization: no employee found for ${missing.join(', ')} (matched by name, email, then badge).`);
     for (const [badge, [d, p, r, manager]] of Object.entries(SAMPLE_ASSIGNMENTS)) {
       const id = idOf[badge];
       if (!id) continue;
