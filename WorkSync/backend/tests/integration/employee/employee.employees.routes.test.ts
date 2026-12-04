@@ -10,7 +10,7 @@ vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (a
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/employee/employee.employees.repository.js', () => ({
-  employeeRepository: { list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), findById: vi.fn(), exists: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), getPhoto: vi.fn(), setPhoto: vi.fn(), nextBadgeId: vi.fn() },
+  employeeRepository: { list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), findById: vi.fn(), exists: vi.fn(), managerChain: vi.fn(), orgParents: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), getPhoto: vi.fn(), setPhoto: vi.fn(), nextBadgeId: vi.fn() },
 }));
 vi.mock('../../../src/repositories/access/access.account.repository.js', () => ({ accountRepository: { deactivateForEmployees: vi.fn(async () => []) } }));
 const users = vi.mocked(userRepository);
@@ -35,6 +35,8 @@ describe('employee routes', () => {
     vi.clearAllMocks();
     users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
+    repo.managerChain.mockResolvedValue([]);
+    repo.orgParents.mockResolvedValue({ positionDepartment: null, rolePosition: null });
   });
 
   it('requires a session', async () => {
@@ -101,6 +103,35 @@ describe('employee routes', () => {
     const res = await (await signedIn()).put('/api/employees/5').send({ personal: PERSONAL, work: { reporting_manager_id: 5 } });
     expect(res.status).toBe(422);
     expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('blocks a reporting loop (the new manager already reports to the employee)', async () => {
+    repo.exists.mockResolvedValue({ id: 2 } as never);
+    repo.managerChain.mockResolvedValue([2, 5, 1]);
+    const res = await (await signedIn()).put('/api/employees/5').send({ personal: { ...PERSONAL, badge_id: 'EMP0005' }, work: { reporting_manager_id: 2 } });
+    expect(res.status).toBe(422);
+    expect(res.body.errors).toHaveProperty(['work.reporting_manager_id']);
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a job position from another department and a job role from another position', async () => {
+    repo.orgParents.mockResolvedValue({ positionDepartment: 3, rolePosition: 9 });
+    const res = await (await signedIn()).post('/api/employees').send({ personal: PERSONAL, work: { department_id: 1, job_position_id: 4, job_role_id: 7 } });
+    expect(res.status).toBe(422);
+    expect(res.body.errors).toEqual({
+      'work.job_role_id': 'This job role is not part of the selected job position',
+      'work.job_position_id': 'This job position is not in the selected department',
+    });
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('fills in the department from the chosen job position', async () => {
+    repo.orgParents.mockResolvedValue({ positionDepartment: 3, rolePosition: 4 });
+    repo.create.mockResolvedValue(7);
+    repo.findById.mockResolvedValue({ employee: { id: 7 }, work: null, bank: null, tag_ids: [], summary: {} } as never);
+    const res = await (await signedIn()).post('/api/employees').send({ personal: { ...PERSONAL, badge_id: 'EMP0099' }, work: { job_position_id: 4, job_role_id: 7 } });
+    expect(res.status).toBe(201);
+    expect(repo.create.mock.calls[0]![0].work).toMatchObject({ department_id: 3, job_position_id: 4, job_role_id: 7 });
   });
 
   it('maps a duplicate badge id to 409', async () => {

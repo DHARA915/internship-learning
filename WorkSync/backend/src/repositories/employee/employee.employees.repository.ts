@@ -130,6 +130,28 @@ export const employeeRepository = {
     return db('employees').where({ id }).first('id');
   },
 
+  /** The manager chain above `managerId` (them, their manager, …), used to stop reporting loops. */
+  async managerChain(managerId: number): Promise<number[]> {
+    const { rows } = await db.raw<{ rows: { id: number }[] }>(`
+      with recursive up(id, depth) as (
+        select ?::int, 0
+        union all
+        select w.reporting_manager_id, up.depth + 1 from up join employee_work_info w on w.employee_id = up.id
+        where w.reporting_manager_id is not null and up.depth < 100
+      ) cycle id set looped using path
+      select id from up where not looped`, [managerId]);
+    return rows.map((r) => r.id);
+  },
+
+  /** Which department a position belongs to, and which position a role belongs to. */
+  async orgParents(positionId: number | null, roleId: number | null) {
+    const [position, role] = await Promise.all([
+      positionId ? db('job_positions').where({ id: positionId }).first<{ department_id: number }>('department_id') : undefined,
+      roleId ? db('job_roles').where({ id: roleId }).first<{ job_position_id: number }>('job_position_id') : undefined,
+    ]);
+    return { positionDepartment: position?.department_id ?? null, rolePosition: role?.job_position_id ?? null };
+  },
+
   async create(input: EmployeeInput): Promise<number> {
     return db.transaction(async (trx) => {
       const row = Object.fromEntries(PERSONAL_COLS.map((k) => [k, input.personal[k]]));

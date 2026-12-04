@@ -94,12 +94,73 @@ export const SAMPLE_ASSIGNMENTS: Record<string, [string, string, string, string 
   EMP0016: ['Operations', 'IT Support', 'IT Support Executive', 'EMP0028'],
 };
 
+/** Login-independent way to find a sample employee when their badge number was changed (email user part). */
+const SAMPLE_EMAILS: Record<string, string> = {
+  EMP0001: 'emily.carter@example.com', EMP0002: 'daniel.nguyen@example.com', EMP0003: 'priya.raman@example.com',
+  EMP0004: 'marcus.johnson@example.com', EMP0005: 'sofia.hernandez@example.com', EMP0006: 'wei.zhang@example.com',
+  EMP0007: 'olivia.bennett@example.com', EMP0008: 'ahmed.hassan@example.com', EMP0009: 'hannah.kim@example.com',
+  EMP0010: 'jacob.rosenberg@example.com', EMP0011: 'aisha.okafor@example.com', EMP0012: 'liam.oconnor@example.com',
+  EMP0013: 'isabella.rossi@example.com', EMP0014: 'chloe.dubois@example.com', EMP0015: 'maria.gonzalez@example.com',
+  EMP0016: 'grace.sullivan@example.com', EMP0017: 'natalie.cohen@example.com', EMP0018: 'lucia.fernandez@example.com',
+  EMP0019: 'ethan.park@example.com', EMP0020: 'zoe.anderson@example.com', EMP0021: 'samuel.adeyemi@example.com',
+  EMP0022: 'meilin.chen@example.com', EMP0023: 'brandon.foster@example.com', EMP0024: 'fatima.khan@example.com',
+  EMP0025: 'noah.mitchell@example.com', EMP0026: 'ryan.patel@example.com', EMP0027: 'ava.thompson@example.com',
+  EMP0028: 'lucas.silva@example.com', EMP0029: 'mia.wilson@example.com', EMP0030: 'james.brown@example.com',
+  EMP0031: 'dhruv.patel@example.com',
+};
+
 const MARKER = ['Engineering', 'Software Development'] as const;
 
-/** True once the sample organization has been applied (its marker position exists). */
+/**
+ * True once the sample organization has been applied: its marker position exists and the CEO
+ * (EMP0001) exists and has a team. A database where the CEO was deleted or has nobody under them is fixed again.
+ */
 export async function sampleOrgApplied(knex: Knex): Promise<boolean> {
-  return !!(await knex('job_positions as p').join('departments as d', 'd.id', 'p.department_id')
-    .whereRaw('lower(d.name) = lower(?) and lower(p.name) = lower(?)', MARKER).first('p.id'));
+  const marker = await knex('job_positions as p').join('departments as d', 'd.id', 'p.department_id')
+    .whereRaw('lower(d.name) = lower(?) and lower(p.name) = lower(?)', MARKER).first('p.id');
+  if (!marker) return false;
+  const ids = await sampleEmployeeIds(knex);
+  return !!ids.EMP0001 && !!(await knex('employee_work_info').where({ reporting_manager_id: ids.EMP0001 }).first('employee_id'));
+}
+
+/**
+ * badge → employee id for the sample people. Each is found by name (first.last, as in their sample
+ * email), then by email, then by badge, so a database with renumbered badges or other emails still matches.
+ */
+async function sampleEmployeeIds(knex: Knex): Promise<Record<string, number>> {
+  const slug = (v: string | null | undefined) => (v ?? '').toLowerCase().split('@')[0]!.replace(/[^a-z.]/g, '');
+  const rows: { id: number; badge_id: string | null; email: string | null; first_name: string; last_name: string | null }[] =
+    await knex('employees').select('id', 'badge_id', 'email', 'first_name', 'last_name').orderBy('id');
+  const ids: Record<string, number> = {};
+  for (const badge of Object.keys(SAMPLE_ASSIGNMENTS)) {
+    const want = slug(SAMPLE_EMAILS[badge]);
+    const hit = rows.find((r) => slug(`${r.first_name}.${r.last_name ?? ''}`) === want)
+      ?? rows.find((r) => slug(r.email) === want) ?? rows.find((r) => r.badge_id === badge);
+    if (hit) ids[badge] = hit.id;
+  }
+  return ids;
+}
+
+/**
+ * The CEO is the top of the sample hierarchy, so if she was deleted she is added back
+ * (Emily Carter; badge EMP0001 and her sample email when they are free). Nobody else is recreated.
+ */
+async function ensureCeo(trx: Knex.Transaction) {
+  if ((await sampleEmployeeIds(trx)).EMP0001) return;
+  const free = async (col: string, value: string) => !(await trx('employees').whereRaw(`lower(${col}) = lower(?)`, [value]).first('id'));
+  const badge = (await free('badge_id', 'EMP0001')) ? 'EMP0001' : null;
+  const email = (await free('email', SAMPLE_EMAILS.EMP0001!)) ? SAMPLE_EMAILS.EMP0001! : null;
+  const [emp] = await trx('employees').insert({
+    badge_id: badge, first_name: 'Emily', last_name: 'Carter', email, phone: '+1 512 555 1000', gender: 'Female',
+    address: '101 Market Street', country: 'United States', state: 'Texas', city: 'Austin', zip: '73001', dob: '1985-01-01',
+    qualification: 'B.Tech', experience: 1, marital_status: 'Married', children: 0,
+    emergency_contact: '+1 512 555 3001', emergency_contact_name: 'Carter Family', emergency_contact_relation: 'Father', is_active: true,
+  }).returning('id');
+  const company = await trx('companies').orderBy([{ column: 'is_hq', order: 'desc' }, 'id']).first('id');
+  await trx('employee_work_info').insert({
+    employee_id: emp.id, company_id: company?.id ?? null, location: 'Austin, TX',
+    email: 'emily.carter@mycompany.com', mobile: '+1 512 555 2000', date_joining: '2019-01-01',
+  });
 }
 
 const findOrCreate = async (knex: Knex, table: string, where: Record<string, unknown>, name: string) => {
@@ -116,6 +177,7 @@ const findOrCreate = async (knex: Knex, table: string, where: Record<string, unk
  */
 export async function applySampleOrg(knex: Knex): Promise<void> {
   await knex.transaction(async (trx) => {
+    await ensureCeo(trx);
     const dept: Record<string, number> = {};
     const pos: Record<string, number> = {};
     const role: Record<string, number> = {};
@@ -127,13 +189,20 @@ export async function applySampleOrg(knex: Knex): Promise<void> {
       }
     }
 
-    const people: { id: number; badge_id: string }[] = await trx('employees').whereIn('badge_id', Object.keys(SAMPLE_ASSIGNMENTS)).select('id', 'badge_id');
-    const idOf = Object.fromEntries(people.map((p) => [p.badge_id, p.id]));
+    const idOf = await sampleEmployeeIds(trx);
+    const missing = Object.keys(SAMPLE_ASSIGNMENTS).filter((b) => !idOf[b]);
+    // eslint-disable-next-line no-console -- seeder output
+    if (missing.length) console.warn(`Sample organization: no employee found for ${missing.join(', ')} (matched by name, email, then badge).`);
+    // A missing sample manager is skipped: the person reports to the next one up who exists.
+    const managerOf = (badge: string | null): number | null => {
+      for (let b = badge, hops = 0; b && hops < 10; b = SAMPLE_ASSIGNMENTS[b]?.[3] ?? null, hops++) if (idOf[b]) return idOf[b]!;
+      return null;
+    };
     for (const [badge, [d, p, r, manager]] of Object.entries(SAMPLE_ASSIGNMENTS)) {
       const id = idOf[badge];
       if (!id) continue;
       const org = { department_id: dept[d], job_position_id: pos[`${d}/${p}`], job_role_id: role[`${d}/${p}/${r}`] };
-      await trx('employee_work_info').where({ employee_id: id }).update({ ...org, reporting_manager_id: manager ? (idOf[manager] ?? null) : null });
+      await trx('employee_work_info').where({ employee_id: id }).update({ ...org, reporting_manager_id: managerOf(manager) });
       await trx('employee_contracts').where({ employee_id: id }).update(org);
       if (p.endsWith('Management') || p === 'Executive Leadership') await trx('departments').where({ id: dept[d] }).update({ manager_id: id });
     }

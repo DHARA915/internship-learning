@@ -18,16 +18,28 @@ export default function OrgChartPage() {
   const [searchText, setSearchText] = useState('');
   const query = useDebounce(searchText, 300);
 
-  const managerId = picked || String(data?.managers[0]?.id ?? '');
-  const root = useMemo(() => (data && managerId ? buildOrgTree(data.members, Number(managerId)) : null), [data, managerId]);
-  const search = useMemo(() => (root ? findOrgPath(root, query) : null), [root, query]);
+  // Start at the top of the company: a manager who reports to nobody (falls back to the first manager).
+  const topId = useMemo(() => {
+    const noManager = new Set(data?.members.filter((m) => m.reporting_manager_id === null).map((m) => m.id));
+    return data?.managers.find((m) => noManager.has(m.id))?.id ?? data?.managers[0]?.id;
+  }, [data]);
+  const managerId = picked || String(topId ?? '');
+  const pickedRoot = useMemo(() => (data && managerId ? buildOrgTree(data.members, Number(managerId)) : null), [data, managerId]);
+  const top = useMemo(() => (data && topId ? buildOrgTree(data.members, topId) : null), [data, topId]);
+  // Search the selected manager's team first; if the person isn't there, search the whole company.
+  const { root, search } = useMemo(() => {
+    const inPicked = pickedRoot ? findOrgPath(pickedRoot, query) : null;
+    if (inPicked || !query.trim() || !top) return { root: pickedRoot, search: inPicked };
+    const inTop = findOrgPath(top, query);
+    return inTop ? { root: top, search: inTop } : { root: pickedRoot, search: null };
+  }, [pickedRoot, top, query]);
   const options = useMemo(() => (data?.managers ?? []).map((m) => ({ value: String(m.id), label: m.name })), [data]);
 
   let body;
   if (isLoading) body = <PageLoader />;
   else if (error) body = <EmptyState title="Could not load the organization chart" icon={Network}>{error.message}</EmptyState>;
   else if (!root) body = <EmptyState title="No reporting managers yet" icon={Network}>Set a reporting manager on an employee's work information to build the chart.</EmptyState>;
-  else body = <OrgChartCanvas key={root.member.id} root={root} search={search} notice={query.trim() && !search ? `No employee named “${query.trim()}” reports to ${root.member.name}.` : undefined} />;
+  else body = <OrgChartCanvas key={root.member.id} root={root} search={search} notice={query.trim() && !search ? `No employee named “${query.trim()}” in the organization chart.` : undefined} />;
 
   return (
     <div>
