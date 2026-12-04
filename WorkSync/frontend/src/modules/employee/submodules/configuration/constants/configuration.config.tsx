@@ -32,6 +32,8 @@ export interface TabConfig {
   unsorted?: boolean;
   columns?: DataTableColumn<AnyConfigRow>[];
   groupBy?: (row: AnyConfigRow) => ListGroup;
+  /** Show the "Columns" chooser in the Actions header (Horilla Shift Schedule / rotations). */
+  chooseColumns?: boolean;
   /** Fields kept after "Save And Add Another" (e.g. the shift and hours, to add other days). */
   keepOnAddAnother?: string[];
 }
@@ -47,14 +49,30 @@ const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
 export const graceLabel = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00 - Hours`;
 const GRACE_TIMES: Option[] = Array.from({ length: 24 }, (_, i) => (i + 1) * 5).map((m) => ({ value: String(m), label: graceLabel(m) }));
+/** Each weekday's badge colour (Horilla shift schedule: MO, TU, WE … in their own colour). */
+const DAY_COLORS: Record<string, string> = {
+  monday: 'bg-cyan-500 text-white', tuesday: 'bg-purple-600 text-white', wednesday: 'bg-red-500 text-white', thursday: 'bg-green-600 text-white',
+  friday: 'bg-pink-100 text-pink-700', saturday: 'bg-amber-500 text-white', sunday: 'bg-blue-600 text-white',
+};
+const dayCell = (r: AnyConfigRow) => {
+  const day = (r as ShiftSchedule).day;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-medium ${DAY_COLORS[day] ?? 'bg-muted'}`}>
+        {day.slice(0, 2).toUpperCase()}
+      </span>
+      {labelOf(WEEK_DAYS, day)}
+    </span>
+  );
+};
 /** "18:00" → "18:00:00" (Horilla shows seconds). */
 const withSeconds = (t: string) => (t.length === 5 ? `${t}:00` : t);
 
 const name = (label: string, step?: number): ConfigField => ({ name: 'name', label, type: 'text', required: true, maxLength: 100, wide: step === undefined, step });
 
 /** Rotating shift / work type: "Shift 1", "Shift 2" and the rest as "Additional Shifts". */
-const rotation = (item: string, plural: string, options: (o: ConfigOptions) => Option[]): Pick<TabConfig, 'fields' | 'columns' | 'primaryHeader'> => ({
-  primaryHeader: 'Title',
+const rotation = (item: string, plural: string, options: (o: ConfigOptions) => Option[]): Pick<TabConfig, 'fields' | 'columns' | 'primaryHeader' | 'chooseColumns'> => ({
+  primaryHeader: 'Title', chooseColumns: true,
   fields: (o) => [
     { ...name('Name'), placeholder: 'Name' },
     { name: 'steps', label: item, type: 'selects', required: true, min: 2, max: 10, options: options(o), addLabel: `Add more ${item.toLowerCase()}..` },
@@ -85,7 +103,7 @@ export const CONFIG: Record<ConfigType, TabConfig> = {
   },
   'shift-schedules': {
     tab: 'Shift Schedule', title: 'Shift Schedule', noun: 'Shift Schedule', formNoun: 'Employee Shift Schedule', primaryHeader: 'Day', unsorted: true,
-    primaryText: (r) => labelOf(WEEK_DAYS, (r as ShiftSchedule).day),
+    primaryText: (r) => labelOf(WEEK_DAYS, (r as ShiftSchedule).day), primaryCell: dayCell, chooseColumns: true,
     description: 'Configure day-wise schedules linked to each shift.',
     keepOnAddAnother: ['shift_id', 'start_time', 'end_time', 'minimum_working_hours', 'is_night_shift', 'auto_checkout', 'auto_checkout_time'],
     fields: (o, editing) => [
