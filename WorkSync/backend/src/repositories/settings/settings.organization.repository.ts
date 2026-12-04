@@ -1,0 +1,111 @@
+import type { Knex } from 'knex';
+import { db } from '../../config/database.js';
+import type { OrgQuery, OrgType } from '../../validators/settings/settings.organization.validator.js';
+
+const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+
+interface Usage { table: string; column: string; one: string; many: string }
+
+/** Table, list query and "where is it used" for each Organization list. */
+const DEFS: Record<OrgType, { table: string; label: string; list: () => Knex.QueryBuilder; searchCols: string[]; usage: Usage[] }> = {
+  companies: {
+    table: 'companies', label: 'Company',
+    list: () => db('companies as x').select('x.id', 'x.name', 'x.is_hq', 'x.address', 'x.country', 'x.state', 'x.city', 'x.zip'),
+    searchCols: ['x.name', 'x.city', 'x.country'],
+    usage: [{ table: 'employee_work_info', column: 'company_id', one: 'employee', many: 'employees' }],
+  },
+  departments: {
+    table: 'departments', label: 'Department',
+    list: () => db('departments as x').leftJoin('employees as m', 'm.id', 'x.manager_id')
+      .select('x.id', 'x.name', 'x.manager_id', db.raw("trim(m.first_name || ' ' || coalesce(m.last_name, '')) as manager_name")),
+    searchCols: ['x.name'],
+    usage: [
+      { table: 'employee_work_info', column: 'department_id', one: 'employee', many: 'employees' },
+      { table: 'job_positions', column: 'department_id', one: 'job position', many: 'job positions' },
+      { table: 'employee_contracts', column: 'department_id', one: 'contract', many: 'contracts' },
+    ],
+  },
+  'job-positions': {
+    table: 'job_positions', label: 'Job position',
+    list: () => db('job_positions as x').join('departments as d', 'd.id', 'x.department_id')
+      .select('x.id', 'x.name', 'x.department_id', 'd.name as department_name'),
+    searchCols: ['x.name', 'd.name'],
+    usage: [
+      { table: 'employee_work_info', column: 'job_position_id', one: 'employee', many: 'employees' },
+      { table: 'job_roles', column: 'job_position_id', one: 'job role', many: 'job roles' },
+      { table: 'employee_contracts', column: 'job_position_id', one: 'contract', many: 'contracts' },
+    ],
+  },
+  'job-roles': {
+    table: 'job_roles', label: 'Job role',
+    list: () => db('job_roles as x').join('job_positions as p', 'p.id', 'x.job_position_id').join('departments as d', 'd.id', 'p.department_id')
+      .select('x.id', 'x.name', 'x.job_position_id', 'p.name as job_position_name', 'd.name as department_name'),
+    searchCols: ['x.name', 'p.name'],
+    usage: [
+      { table: 'employee_work_info', column: 'job_role_id', one: 'employee', many: 'employees' },
+      { table: 'employee_contracts', column: 'job_role_id', one: 'contract', many: 'contracts' },
+    ],
+  },
+};
+
+export const orgLabel = (type: OrgType) => DEFS[type].label;
+
+/** Settings → Organization data access. */
+export const organizationRepository = {
+  list(type: OrgType, q: OrgQuery) {
+    const def = DEFS[type];
+    const query = def.list().orderBy('x.name', q.order);
+    if (q.search) {
+      const like = `%${escapeLike(q.search)}%`;
+      query.where((w) => def.searchCols.forEach((c) => w.orWhere(c, 'ilike', like)));
+    }
+    return query;
+  },
+
+  findById(type: OrgType, id: number) {
+    return DEFS[type].list().where('x.id', id).first();
+  },
+
+  findNames(type: OrgType, ids: number[]): Promise<{ id: number; name: string }[]> {
+    return db(DEFS[type].table).whereIn('id', ids).select('id', 'name');
+  },
+
+  async create(type: OrgType, row: Record<string, unknown>, trx?: Knex.Transaction) {
+    const [created] = await (trx ?? db)(DEFS[type].table).insert(row).returning('id');
+    return (created as { id: number }).id;
+  },
+
+  async update(type: OrgType, id: number, row: Record<string, unknown>, trx?: Knex.Transaction) {
+    return (await (trx ?? db)(DEFS[type].table).where({ id }).update({ ...row, updated_at: db.fn.now() })) > 0;
+  },
+
+  /** Only one company can be the headquarters. */
+  clearHq(exceptId: number | null, trx: Knex.Transaction) {
+    return trx('companies').where('is_hq', true).modify((q) => { if (exceptId) q.whereNot('id', exceptId); }).update({ is_hq: false });
+  },
+
+  /** "Used by 2 employees, 1 job position" per id; ids that aren't used are left out. */
+  async usage(type: OrgType, ids: number[]): Promise<Map<number, string[]>> {
+    const out = new Map<number, string[]>();
+    for (const u of DEFS[type].usage) {
+      const rows: { id: number; n: string }[] = await db(u.table).whereIn(u.column, ids).groupBy(u.column).select(`${u.column} as id`, db.raw('count(*) as n'));
+      for (const r of rows) {
+        const n = Number(r.n);
+        out.set(r.id, [...(out.get(r.id) ?? []), `${n} ${n === 1 ? u.one : u.many}`]);
+      }
+    }
+    return out;
+  },
+
+  async remove(type: OrgType, ids: number[]) {
+    return db(DEFS[type].table).whereIn('id', ids).del();
+  },
+
+  transaction<T>(fn: (trx: Knex.Transaction) => Promise<T>) {
+    return db.transaction(fn);
+  },
+
+  activeEmployeeExists(id: number) {
+    return db('employees').where({ id, is_active: true }).first('id').then(Boolean);
+  },
+};

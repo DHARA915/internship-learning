@@ -1,0 +1,73 @@
+import { P } from '../../constants/permissions.js';
+import { AppError } from '../../utils/AppError.js';
+import { accessService } from '../access/access.service.js';
+import { auditService } from '../audit/audit.log.service.js';
+import { organizationRepository as repo, orgLabel } from '../../repositories/settings/settings.organization.repository.js';
+import { ORG_SCHEMAS, type OrgQuery, type OrgType } from '../../validators/settings/settings.organization.validator.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+
+type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
+
+const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+const audit = (actor: Actor, type: OrgType, what: string, targetId: number | null, details: Record<string, unknown>) =>
+  auditService.record({ actorId: actor.userId, action: `organization.${type}.${what}`, targetType: type, targetId, ip: actor.ip ?? null, details });
+
+/** Validates the body for its list, and checks references the database can't (an active manager). */
+async function parse(type: OrgType, body: unknown) {
+  const input = ORG_SCHEMAS[type].parse(body) as Record<string, unknown>;
+  if (type === 'departments' && input.manager_id && !(await repo.activeEmployeeExists(input.manager_id as number))) {
+    throw AppError.unprocessable('Please correct the highlighted fields', { manager_id: 'Choose an active employee' });
+  }
+  return input;
+}
+
+/** Writes a row; the headquarters flag moves to this company. */
+async function save(type: OrgType, input: Record<string, unknown>, id?: number) {
+  return repo.transaction(async (trx) => {
+    if (type === 'companies' && input.is_hq) await repo.clearHq(id ?? null, trx);
+    if (id === undefined) return repo.create(type, input, trx);
+    if (!(await repo.update(type, id, input, trx))) throw AppError.notFound(`${orgLabel(type)} not found`);
+    return id;
+  });
+}
+
+/** Settings → Organization: companies, departments, job positions and job roles. */
+export const organizationService = {
+  list(access: ResolvedAccess, type: OrgType, q: OrgQuery) {
+    accessService.require(access, P.organization.view);
+    return repo.list(type, q);
+  },
+
+  async create(actor: Actor, type: OrgType, body: unknown) {
+    accessService.require(actor.access, P.organization.create);
+    const input = await parse(type, body);
+    const id = await save(type, input);
+    await audit(actor, type, 'created', id, { name: input.name });
+    return repo.findById(type, id);
+  },
+
+  async update(actor: Actor, type: OrgType, id: number, body: unknown) {
+    accessService.require(actor.access, P.organization.edit);
+    const before = await repo.findById(type, id);
+    if (!before) throw AppError.notFound(`${orgLabel(type)} not found`);
+    const input = await parse(type, body);
+    await save(type, input, id);
+    await audit(actor, type, 'updated', id, { before: before.name, after: input.name });
+    return repo.findById(type, id);
+  },
+
+  /** Deletes rows that nothing uses; if any is still used, nothing is deleted and the message says where. */
+  async remove(actor: Actor, type: OrgType, ids: number[]) {
+    accessService.require(actor.access, P.organization.delete);
+    const rows = await repo.findNames(type, ids);
+    if (rows.length !== ids.length) throw AppError.notFound(`${orgLabel(type)} not found`);
+    const used = await repo.usage(type, ids);
+    if (used.size) {
+      const lines = rows.filter((r) => used.has(r.id)).map((r) => `"${r.name}" is used by ${list(used.get(r.id)!)}`);
+      throw AppError.conflict(`${lines.join('. ')}. Move or remove them first, then delete.`);
+    }
+    const deleted = await repo.remove(type, ids);
+    await audit(actor, type, 'deleted', ids.length === 1 ? ids[0]! : null, { names: rows.map((r) => r.name) });
+    return { deleted };
+  },
+};

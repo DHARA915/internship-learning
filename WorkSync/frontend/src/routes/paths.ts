@@ -4,6 +4,10 @@ export const paths = {
   login: (redirect?: string) => (redirect ? `/login?redirect=${encodeURIComponent(redirect)}` : '/login'),
   changePassword: () => '/change-password',
   settings: {
+    companies: () => '/settings/companies',
+    departments: () => '/settings/departments',
+    jobPositions: () => '/settings/job-positions',
+    jobRoles: () => '/settings/job-roles',
     users: () => '/settings/users',
     roles: () => '/settings/roles',
   },

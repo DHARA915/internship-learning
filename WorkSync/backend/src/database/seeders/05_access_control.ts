@@ -3,11 +3,13 @@ import { PERMISSIONS, SYSTEM_ROLES } from '../../constants/permissions.js';
 
 /**
  * Syncs the permission catalog and the five system roles from `constants/permissions.ts`.
- * Default grants are written only for a role that has none yet, so changes made in the
- * Roles & Permissions screen are never overwritten.
+ * Default grants are written for a role that has none yet, and for permissions that are new in the catalog
+ * (e.g. a new module), so changes made in the Roles & Permissions screen are never overwritten.
  */
 export async function seed(knex: Knex): Promise<void> {
   await knex.transaction(async (trx) => {
+    const known = new Set((await trx('permissions').select('key')).map((p: { key: string }) => p.key));
+    const isNew = (key: string) => known.size > 0 && !known.has(key);
     await trx('permissions')
       .insert(PERMISSIONS.map(({ key, module, feature, action, label }) => ({ key, module, feature, action, label })))
       .onConflict('key').merge(['module', 'feature', 'action', 'label']);
@@ -25,8 +27,11 @@ export async function seed(knex: Knex): Promise<void> {
 
       const [grantCount] = await trx('role_permissions').where({ role_id: id }).count<{ count: string }[]>('* as count');
       const grants = Object.entries(role.grants);
-      if (Number(grantCount?.count ?? 0) === 0 && grants.length) {
-        await trx('role_permissions').insert(grants.map(([key, scope]) => ({ role_id: id, permission_id: permId[key], scope })));
+      const fresh = Number(grantCount?.count ?? 0) === 0;
+      const toAdd = grants.filter(([key]) => fresh || isNew(key));
+      if (toAdd.length) {
+        await trx('role_permissions').insert(toAdd.map(([key, scope]) => ({ role_id: id, permission_id: permId[key], scope })))
+          .onConflict(['role_id', 'permission_id']).ignore();
       }
       await trx('role_field_access')
         .insert(Object.entries(role.fields).map(([field_group, access]) => ({ role_id: id, field_group, access })))

@@ -14,6 +14,11 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   users_email_lower_unique: ['email', 'Email'],
   users_employee_id_unique: ['employee_id', 'A login for this employee'],
   roles_name_lower_unique: ['name', 'Role name'],
+  companies_name_lower_unique: ['name', 'Company'],
+  companies_one_hq: ['is_hq', 'A headquarters company'],
+  departments_name_lower_unique: ['name', 'Department'],
+  job_positions_name_lower_unique: ['name', 'This job position in the department'],
+  job_roles_name_lower_unique: ['name', 'This job role for the job position'],
 };
 
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */
@@ -31,6 +36,9 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     const field = UNIQUE_FIELDS[pg.constraint ?? ''];
     const message = field ? `${field[1]} already exists` : 'This record already exists';
     return res.status(HTTP_STATUS.CONFLICT).json({ message, errors: field ? { [field[0]]: message } : {} });
+  }
+  if (pg.code === '23503' && /update or delete/.test((err as Error).message ?? '')) {
+    return res.status(HTTP_STATUS.CONFLICT).json({ message: 'This record is still in use, so it can\'t be deleted' });
   }
   if (pg.code === '23503') {
     return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'A selected value no longer exists' });

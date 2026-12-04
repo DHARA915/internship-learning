@@ -1,3 +1,4 @@
+import { visibleSettings } from '@/modules/settings';
 import { Link, useMatches, useNavigate } from 'react-router';
 import { Bell, ChevronDown, ChevronRight, CircleHelp, KeyRound, Menu, Moon, Settings, ShieldCheck, Sun, LogOut, Users } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -42,7 +43,7 @@ export function Header() {
   const { data: session } = useCurrentUser();
   const user = session?.user;
   const { can, roles } = usePermission();
-  const settingsTo = can(P.account.view) ? paths.settings.users() : can(P.role.view) ? paths.settings.roles() : null;
+  const settingsTo = visibleSettings(can).length ? '/settings' : null;
   const roleLabel = roles.filter((r) => r.key !== 'employee').map((r) => r.name).at(-1) ?? 'Employee';
   const logout = useLogout();
   const navigate = useNavigate();
@@ -59,7 +60,7 @@ export function Header() {
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" fill="currentColor" />}
         </button>
         {settingsTo && (
-          <Link to={settingsTo} className={cn(chip, 'hidden sm:grid')} aria-label="Settings" title="Users & Access"><Settings className="size-4" /></Link>
+          <Link to={settingsTo} className={cn(chip, 'hidden sm:grid')} aria-label="Settings" title="Settings"><Settings className="size-4" /></Link>
         )}
         <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Help"><CircleHelp className="size-4" /></button>
         <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Notifications"><Bell className="size-4" fill="currentColor" /></button>

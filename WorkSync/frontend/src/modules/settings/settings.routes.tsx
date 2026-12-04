@@ -1,12 +1,21 @@
-import { Navigate, type RouteObject } from 'react-router';
+import type { RouteObject } from 'react-router';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 
-/** Settings: /settings/users (logins) and /settings/roles (roles & permissions). */
+const org = (path: string, crumb: string): RouteObject => ({
+  path, handle: { crumb, permission: P.organization.view },
+  lazy: async () => ({ Component: (await import('./submodules/organization/pages/OrganizationPage')).default }),
+});
+
+/** /settings: left menu (SettingsLayout) + Organization lists, logins, roles. /settings itself opens the first page the user may see. */
 export const settingsRoutes: RouteObject = {
   path: 'settings',
-  handle: { crumb: 'Settings' },
+  handle: { crumb: 'Settings', to: '/settings' },
+  lazy: async () => ({ Component: (await import('./components/SettingsLayout')).default }),
   children: [
-    { index: true, element: <Navigate to="users" replace /> },
+    org('companies', 'Companies'),
+    org('departments', 'Departments'),
+    org('job-positions', 'Job Positions'),
+    org('job-roles', 'Job Roles'),
     { path: 'users', lazy: async () => ({ Component: (await import('./submodules/users/pages/UserListPage')).default }), handle: { crumb: 'Users & logins', permission: P.account.view } },
     { path: 'roles', lazy: async () => ({ Component: (await import('./submodules/roles/pages/RolesPage')).default }), handle: { crumb: 'Roles & permissions', permission: P.role.view } },
   ],

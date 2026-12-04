@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { SettingsTabs } from '../../../components/SettingsTabs';
 import { ACCOUNT_COLUMNS, ACCOUNT_PRIMARY_COLUMN } from '../constants/columns';
 import { CreateAccountDialog } from '../components/CreateAccountDialog';
 import { EditRolesDialog } from '../components/EditRolesDialog';
@@ -90,10 +89,9 @@ export default function UserListPage() {
 
   return (
     <div>
-      <SettingsTabs />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Users &amp; logins</h1>
+          <h2 className="text-[17px] font-semibold">Users &amp; logins</h2>
           <p className="text-xs text-muted-foreground">Who can sign in to WorkSync and which roles they hold.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

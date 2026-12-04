@@ -16,6 +16,10 @@ export const PERMISSIONS = {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',
   },
+  organization: {
+    view: 'settings.organization.view', create: 'settings.organization.create',
+    edit: 'settings.organization.edit', delete: 'settings.organization.delete',
+  },
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },
   role: { view: 'access.role.view', edit: 'access.role.edit' },
 } as const;
