@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/cn';
+import { usePermission } from '@/hooks/auth/usePermission';
+import { SearchInput } from '@/components/common/SearchInput';
+import { NoAccess } from '@/components/common/can';
+import { visibleSettings } from '../constants/settings.nav';
+
+/** /settings/*: Horilla "Settings" card on the left (search + collapsible groups), the chosen page on the right. */
+export default function SettingsLayout() {
+  const { can } = usePermission();
+  const { pathname } = useLocation();
+  const groups = visibleSettings(can);
+  const [search, setSearch] = useState('');
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+
+  if (!groups.length) return <NoAccess />;
+  if (pathname.replace(/\/$/, '') === '/settings') return <Navigate to={groups[0]!.items[0]!.to} replace />;
+
+  const q = search.trim().toLowerCase();
+  const shown = groups.map((g) => ({ ...g, items: g.items.filter((i) => !q || i.label.toLowerCase().includes(q) || g.label.toLowerCase().includes(q)) }))
+    .filter((g) => g.items.length);
+
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <aside aria-label="Settings menu" className="rounded-xl bg-card p-4 shadow-card lg:sticky lg:top-4">
+        <h1 className="mb-3 text-lg font-semibold">Settings</h1>
+        <SearchInput value={search} onChange={setSearch} placeholder="Search settings..." className="mb-3 w-full sm:w-full" />
+        <nav className="space-y-1">
+          {shown.map((g) => {
+            const open = !!q || !closed[g.label];
+            return (
+              <div key={g.label}>
+                <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [g.label]: open }))}
+                  className="flex w-full items-center justify-between rounded-md px-2 py-2 text-[13px] font-medium text-primary hover:bg-accent">
+                  {g.label}<ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+                </button>
+                {open && (
+                  <ul className="mb-1 space-y-0.5 pl-3">
+                    {g.items.map((i) => (
+                      <li key={i.to}>
+                        <NavLink to={i.to} className={({ isActive }) => cn('block rounded-md px-2 py-1.5 text-[13px] transition-colors',
+                          isActive ? 'font-medium text-primary' : 'text-foreground/80 hover:text-primary')}>
+                          {i.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+          {!shown.length && <p className="px-2 py-3 text-xs text-muted-foreground">No settings match “{search}”.</p>}
+        </nav>
+      </aside>
+      <section className="min-w-0"><Outlet /></section>
+    </div>
+  );
+}

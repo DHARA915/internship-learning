@@ -20,6 +20,11 @@ export const endpoints = {
     unlock: (id: number) => `/accounts/${id}/unlock`,
     revokeSessions: (id: number) => `/accounts/${id}/revoke-sessions`,
   },
+  organization: {
+    list: (type: string) => `/organization/${type}`,
+    byId: (type: string, id: number) => `/organization/${type}/${id}`,
+    bulkDelete: (type: string) => `/organization/${type}/bulk-delete`,
+  },
   roles: {
     root: '/roles',
     byId: (id: number) => `/roles/${id}`,

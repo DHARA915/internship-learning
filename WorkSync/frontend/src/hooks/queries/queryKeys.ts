@@ -25,6 +25,10 @@ export const queryKeys = {
   roles: {
     all: ['roles'] as const,
   },
+  organization: {
+    all: ['organization'] as const,
+    list: (type: string, params: object) => [...queryKeys.organization.all, type, params] as const,
+  },
   contracts: {
     all: ['contracts'] as const,
     detail: (id: number) => [...queryKeys.contracts.all, 'detail', id] as const,

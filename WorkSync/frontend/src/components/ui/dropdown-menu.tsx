@@ -12,7 +12,7 @@ export function DropdownMenuContent({ className, align = 'end', ...props }: Comp
       <Menu.Content
         align={align}
         sideOffset={6}
-        className={cn('z-50 min-w-[190px] rounded-lg border border-border bg-popover py-1.5 text-popover-foreground shadow-pop data-[state=open]:animate-in data-[state=open]:fade-in-0', className)}
+        className={cn('z-[90] min-w-[190px] rounded-lg border border-border bg-popover py-1.5 text-popover-foreground shadow-pop data-[state=open]:animate-in data-[state=open]:fade-in-0', className)}
         {...props}
       />
     </Menu.Portal>

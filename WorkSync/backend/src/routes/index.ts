@@ -7,6 +7,7 @@ import { employeeRouter } from './employee/employee.employees.routes.js';
 import { lookupRouter } from './employee/employee.lookup.routes.js';
 import { orgChartRouter } from './employee/employee.orgChart.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
+import { organizationRouter } from './settings/settings.organization.routes.js';
 
 /** API router (mounted at /api). Public routes first; everything else requires a session whose temporary password was replaced. */
 export const apiRouter = Router();
@@ -17,6 +18,7 @@ apiRouter.use('/employees', session, employeeRouter);
 apiRouter.use('/lookups', session, lookupRouter);
 apiRouter.use('/org-chart', session, orgChartRouter);
 apiRouter.use('/contracts', session, contractRouter);
+apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/accounts', session, accountRouter);
 apiRouter.use('/roles', session, roleRouter);
 apiRouter.use('/audit-log', session, auditRouter);

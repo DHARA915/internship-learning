@@ -1,0 +1,29 @@
+import { paths } from '@/routes/paths';
+import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
+
+export interface SettingsItem { label: string; to: string; permission: string }
+export interface SettingsGroup { label: string; items: SettingsItem[] }
+
+/** Left menu of the Settings page (Horilla layout). Items the user may not open are hidden. */
+export const SETTINGS_NAV: SettingsGroup[] = [
+  {
+    label: 'Organization',
+    items: [
+      { label: 'Companies', to: paths.settings.companies(), permission: P.organization.view },
+      { label: 'Departments', to: paths.settings.departments(), permission: P.organization.view },
+      { label: 'Job Positions', to: paths.settings.jobPositions(), permission: P.organization.view },
+      { label: 'Job Roles', to: paths.settings.jobRoles(), permission: P.organization.view },
+    ],
+  },
+  {
+    label: 'Users & Access',
+    items: [
+      { label: 'Users & logins', to: paths.settings.users(), permission: P.account.view },
+      { label: 'Roles & permissions', to: paths.settings.roles(), permission: P.role.view },
+    ],
+  },
+];
+
+/** Groups with only the items this user may open (empty groups removed). */
+export const visibleSettings = (can: (key: string) => boolean) =>
+  SETTINGS_NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.permission)) })).filter((g) => g.items.length);

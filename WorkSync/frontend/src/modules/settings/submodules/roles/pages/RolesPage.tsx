@@ -7,7 +7,6 @@ import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
-import { SettingsTabs } from '../../../components/SettingsTabs';
 import { RoleEditor } from '../components/RoleEditor';
 import { CreateRoleDialog } from '../components/CreateRoleDialog';
 
@@ -24,10 +23,9 @@ export default function RolesPage() {
 
   return (
     <div>
-      <SettingsTabs />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Roles &amp; permissions</h1>
+          <h2 className="text-[17px] font-semibold">Roles &amp; permissions</h2>
           <p className="text-xs text-muted-foreground">Access is denied unless a role grants it. When someone has several roles, the widest access wins.</p>
         </div>
         {can(P.role.edit) && <Button onClick={() => setCreating(true)}><SquarePlus className="size-4" /> Create role</Button>}

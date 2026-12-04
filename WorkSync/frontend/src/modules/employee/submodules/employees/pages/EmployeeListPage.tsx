@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
+import { SelectionBar } from '@/components/common/SelectionBar';
 import { DataTable, RowActionButton } from '@/components/common/DataTable';
 import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
@@ -187,14 +188,7 @@ export default function EmployeeListPage() {
       {/* Select / status */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {!selectable ? null : s.selectedIds.length === 0 ? (
-            <Button variant="outlinePrimary" size="sm" className="h-[34px] px-4" disabled={!total} onClick={() => void selectAll()}>Select ({total})</Button>
-          ) : (
-            <>
-              <Button variant="outlinePrimary" size="sm" className="h-[34px] bg-accent px-4" onClick={() => dispatch(A.setSelected([]))}>Unselect All</Button>
-              <span className="text-xs text-text-soft"><strong className="text-primary">{s.selectedIds.length}</strong> selected</span>
-            </>
-          )}
+          {selectable && <SelectionBar total={total} selected={s.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
         </div>
         <div className="flex gap-2">
           {([['false', 'Inactive', 'bg-offline'], ['true', 'Active', 'bg-online']] as const).map(([v, text, dot]) => (

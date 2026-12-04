@@ -1,3 +1,4 @@
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Controller, useForm, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { FormField, type InputType } from '@/components/common/form-field';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
-import type { EmployeeLookups, PhotoChange } from '../types/employee.types';
+import type { EmployeeLookups, LookupType, PhotoChange } from '../types/employee.types';
 import { PhotoPicker } from './PhotoPicker';
 import { CreateLookupDialog, type LookupTarget } from './CreateLookupDialog';
 import { SalaryFromContract } from './SalaryFromContract';
@@ -52,8 +53,13 @@ interface Props {
 }
 
 /** Horilla 3-step employee wizard: Personal → Work → Bank. Each step is validated before moving on. */
+const ORG_LOOKUPS: LookupType[] = ['companies', 'departments', 'job-positions', 'job-roles'];
+
 export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, currentPhoto = null, saving, onSubmit, onCancel }: Props) {
   const [step, setStep] = useState(0);
+  const { can } = usePermission();
+  // "Create New …" in a dropdown needs the same permission as the Settings / Configuration page for that list.
+  const canCreateLookup = (type: LookupType) => can(ORG_LOOKUPS.includes(type) ? P.organization.create : P.configuration.edit);
   const [formError, setFormError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>(null);
@@ -207,7 +213,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
         id: f.name.replace('.', '-'), name: f.name, label: f.label, required: f.required, disabled: f.disabled,
         error: errorOf(f.name)?.message, onBlur: field.onBlur, inputRef: field.ref, className: cn(f.wide && 'sm:col-span-2 lg:col-span-3'),
       };
-      const create = f.create && {
+      const create = f.create && canCreateLookup(f.create.type) && {
         onCreate: (q: string) => setCreating({ field: f.name, target: f.create!, name: q }), createLabel: `Create New ${f.create.label}`,
       };
       switch (f.type) {
