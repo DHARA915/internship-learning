@@ -40,6 +40,13 @@ export const queryKeys = {
     detail: (id: number) => [...queryKeys.policies.all, 'detail', id] as const,
     audiencePreview: (audience: object) => [...queryKeys.policies.all, 'audience-preview', audience] as const,
   },
+  faq: {
+    all: ['faq'] as const,
+    categories: (params: object) => [...queryKeys.faq.all, 'categories', params] as const,
+    category: (id: number) => [...queryKeys.faq.all, 'category', id] as const,
+    faqs: (params: object) => [...queryKeys.faq.all, 'faqs', params] as const,
+    tags: () => [...queryKeys.faq.all, 'tags'] as const,
+  },
   contracts: {
     all: ['contracts'] as const,
     detail: (id: number) => [...queryKeys.contracts.all, 'detail', id] as const,

@@ -15,3 +15,5 @@ export type { OrgChart, OrgChartMember, OrgNode, OrgSearchPath } from './submodu
 export { POLICIES_DISCIPLINE_PERMISSION } from './submodules/policies-discipline/constants/policiesDiscipline.tabs';
 export { policyService } from './submodules/policies-discipline/services/policy.service';
 export type * from './submodules/policies-discipline/types/policy.types';
+export { faqService } from './submodules/policies-discipline/services/faq.service';
+export type * from './submodules/policies-discipline/types/faq.types';

@@ -11,6 +11,7 @@ import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { usePolicies, usePolicyMutations } from '@/hooks/queries/employee/usePolicies';
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { PolicyListItem } from '../../types/policy.types';
+import { TabPanel } from '../TabPanel';
 import { PolicyCard } from './PolicyCard';
 import { PolicyFormDialog } from './PolicyFormDialog';
 import { PolicyViewDialog } from './PolicyViewDialog';
@@ -46,16 +47,10 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   });
 
   return (
-    <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-muted px-3 py-2.5 sm:px-4">
-        <h2 className="text-[15px] font-semibold">{tab.title}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={search} onChange={setSearch} />
-          {allowed.create && <Button onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
-        </div>
-      </div>
-      <div className="p-2 sm:px-2.5">
-        <p className="mx-1 mt-1 mb-3 text-xs text-text-soft">{manage ? tab.description : 'Company policies shared with you.'}</p>
+    <TabPanel title={tab.title} description={manage ? tab.description : 'Company policies shared with you.'} actions={<>
+      <SearchInput value={search} onChange={setSearch} />
+      {allowed.create && <Button onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
+    </>}>
         {isLoading ? <PageLoader inline /> : error ? (
           <EmptyState icon={FileText} title={error.message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>
         ) : !policies.length ? (
@@ -71,12 +66,11 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
             ))}
           </div>
         )}
-      </div>
 
       <PolicyFormDialog target={form} onClose={() => setForm(null)} />
       <PolicyViewDialog id={viewing} onClose={() => setViewing(null)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} busy={remove.isPending}
         message={deleting ? `Are you sure you want to delete the policy "${deleting.title}"? Its files are deleted too.` : ''} onConfirm={runDelete} />
-    </section>
+    </TabPanel>
   );
 }

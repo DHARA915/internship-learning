@@ -72,6 +72,14 @@ export const endpoints = {
     attachment: (id: number, attachmentId: number) => `/policies/${id}/attachments/${attachmentId}`,
     audiencePreview: '/policies/audience-preview',
   },
+  faq: {
+    categories: '/faq/categories',
+    category: (id: number) => `/faq/categories/${id}`,
+    categoryFaqs: (id: number) => `/faq/categories/${id}/faqs`,
+    faqs: '/faq/faqs',
+    faq: (id: number) => `/faq/faqs/${id}`,
+    tags: '/faq/tags',
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,
