@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Check, Info, LoaderCircle, Lock, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, LoaderCircle, Lock, Trash2 } from 'lucide-react';
 import type { FieldAccess, FieldGroup, Scope } from '@/modules/auth';
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useRoleMutations } from '@/hooks/queries/settings/useRoles';
@@ -69,6 +69,40 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
     return next;
   });
 
+  // Modules / submodules expanded in the grid (modules start open, submodules closed).
+  const allGroups = useMemo(() => modules.flatMap((m) => [m.module, ...m.subs.map((s) => `${m.module}/${s.name}`)]), [modules]);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(modules.map((m) => m.module)));
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  /** Actions granted (here or inherited) out of all actions of these features. */
+  const countOf = (features: FeatureDef[]) => {
+    const keys = features.flatMap((f) => f.actions.map((a) => `${f.module}.${f.feature}.${a}`));
+    return { granted: keys.filter((k) => grants[k] || inherited.grants[k]).length, total: keys.length };
+  };
+
+  const featureRow = (f: FeatureDef, indent: boolean) => (
+    <tr key={f.feature} className="border-t border-border">
+      <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', indent ? 'pl-10' : 'pl-7')}>{f.label}</th>
+      {actions.map((a) => {
+        if (!f.actions.includes(a)) return <td key={a} className="px-2 py-1.5" />;
+        const key = `${f.module}.${f.feature}.${a}`;
+        const from = inherited.grants[key];
+        const mine = maxScope(key);
+        return (
+          <td key={a} className="px-2 py-1.5">
+            <Select size="sm" aria-label={`${f.label}: ${ACTION_LABEL[a]}`} value={grants[key] ?? ''} disabled={readOnly}
+              onChange={(e) => setGrant(key, e.target.value)}
+              className={cn('min-w-[118px]', !grants[key] && 'text-muted-foreground', grants[key] && 'border-primary-line text-primary')}>
+              <option value="">{from ? `${SCOPE_LABEL[from]} (inherited)` : '—'}</option>
+              {SCOPE_ORDER.map((s) => (
+                <option key={s} value={s} disabled={scopeRank(s) > scopeRank(mine) || scopeRank(s) <= scopeRank(from)}>{SCOPE_LABEL[s]}</option>
+              ))}
+            </Select>
+          </td>
+        );
+      })}
+    </tr>
+  );
+
   const save = () => update.mutate(
     { id: role.id, input: { name: name.trim(), description: description.trim() || null, grants: Object.entries(grants).map(([key, scope]) => ({ key, scope })), fields } },
     {
@@ -98,10 +132,16 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
       </div>
 
       <section aria-labelledby="perm-heading" className="space-y-2">
-        <h3 id="perm-heading" className="text-[14px] font-semibold">Permissions</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="perm-heading" className="text-[14px] font-semibold">Permissions</h3>
+          <div className="flex gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setOpen(new Set(allGroups))}><ChevronsUpDown className="size-3.5" /> Expand all</Button>
+            <Button size="sm" variant="ghost" onClick={() => setOpen(new Set())}><ChevronsDownUp className="size-3.5" /> Collapse all</Button>
+          </div>
+        </div>
         <p className="text-xs text-muted-foreground">
           Pick how far each action reaches. <b>Own</b> = their own record · <b>Direct reports</b> / <b>All reports</b> = their team · <b>Everyone</b> = all employees.
-          {parent && <> Greyed values come from <b>{parent.name}</b>.</>}
+          {parent && <> Greyed values come from <b>{parent.name}</b>.</>} Click a module or submodule to expand or collapse it.
         </p>
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[900px] border-collapse text-xs">
@@ -111,45 +151,25 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
                 {actions.map((a) => <th key={a} scope="col" className="px-2 py-2 font-semibold">{ACTION_LABEL[a]}</th>)}
               </tr>
             </thead>
-            {modules.map(({ module: mod, subs }) => (
-              <tbody key={mod}>
-                <tr><th colSpan={actions.length + 1} scope="colgroup" className="bg-card px-3 pt-3 pb-1 text-left text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{MODULE_LABEL[mod] ?? mod}</th></tr>
-                {subs.flatMap(({ name, features }) => {
-                  // A submodule that is a single page (Organization Chart) is one row, without its own heading.
-                  const single = features.length === 1 && features[0]!.label === name;
-                  return [
-                    !single && (
-                      <tr key={`sub-${name}`} className="border-t border-border bg-muted/40">
-                        <th colSpan={actions.length + 1} scope="colgroup" className="px-3 py-1.5 text-left text-[12px] font-semibold">{name}</th>
-                      </tr>
-                    ),
-                    ...features.map((f) => (
-                  <tr key={f.feature} className="border-t border-border">
-                    <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', single ? 'pl-3' : 'pl-6')}>{f.label}</th>
-                    {actions.map((a) => {
-                      if (!f.actions.includes(a)) return <td key={a} className="px-2 py-1.5" />;
-                      const key = `${f.module}.${f.feature}.${a}`;
-                      const from = inherited.grants[key];
-                      const mine = maxScope(key);
-                      return (
-                        <td key={a} className="px-2 py-1.5">
-                          <Select size="sm" aria-label={`${f.label}: ${ACTION_LABEL[a]}`} value={grants[key] ?? ''} disabled={readOnly}
-                            onChange={(e) => setGrant(key, e.target.value)}
-                            className={cn('min-w-[118px]', !grants[key] && 'text-muted-foreground', grants[key] && 'border-primary-line text-primary')}>
-                            <option value="">{from ? `${SCOPE_LABEL[from]} (inherited)` : '—'}</option>
-                            {SCOPE_ORDER.map((s) => (
-                              <option key={s} value={s} disabled={scopeRank(s) > scopeRank(mine) || scopeRank(s) <= scopeRank(from)}>{SCOPE_LABEL[s]}</option>
-                            ))}
-                          </Select>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                    )),
-                  ];
-                })}
-              </tbody>
-            ))}
+            {modules.map(({ module: mod, subs }) => {
+              const modOpen = open.has(mod);
+              return (
+                <tbody key={mod}>
+                  <GroupRow level="module" label={MODULE_LABEL[mod] ?? mod} open={modOpen} onToggle={() => toggle(mod)} span={actions.length + 1}
+                    count={countOf(subs.flatMap((s) => s.features))} />
+                  {modOpen && subs.flatMap(({ name, features }) => {
+                    // A submodule that is a single page (Organization Chart) is one row, without its own heading.
+                    if (features.length === 1 && features[0]!.label === name) return [featureRow(features[0]!, false)];
+                    const id = `${mod}/${name}`;
+                    return [
+                      <GroupRow key={`sub-${id}`} level="submodule" label={name} open={open.has(id)} onToggle={() => toggle(id)} span={actions.length + 1}
+                        count={countOf(features)} />,
+                      ...(open.has(id) ? features.map((f) => featureRow(f, true)) : []),
+                    ];
+                  })}
+                </tbody>
+              );
+            })}
           </table>
         </div>
       </section>
@@ -197,6 +217,27 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
           onError: (err) => { toast.error(err.message); setConfirmDelete(false); },
         })} />
     </div>
+  );
+}
+
+interface GroupRowProps { level: 'module' | 'submodule'; label: string; open: boolean; onToggle: () => void; span: number; count: { granted: number; total: number } }
+
+/** Clickable module / submodule heading of the permission grid, with how many of its actions are granted. */
+function GroupRow({ level, label, open, onToggle, span, count }: GroupRowProps) {
+  const module = level === 'module';
+  return (
+    <tr className={cn('border-t border-border', module ? 'bg-muted' : 'bg-muted/40')}>
+      <th colSpan={span} scope="colgroup" className="p-0 text-left">
+        <button type="button" onClick={onToggle} aria-expanded={open}
+          className={cn('sticky left-0 flex items-center gap-2 py-2 pr-3 hover:text-primary', module ? 'pl-3 text-[12.5px] font-semibold tracking-wide uppercase' : 'pl-6 text-[12px] font-semibold')}>
+          <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
+          {label}
+          <span className={cn('rounded-full px-2 py-0.5 text-[10.5px] font-semibold normal-case tracking-normal', count.granted ? 'bg-primary/10 text-primary' : 'bg-card text-muted-foreground')}>
+            {count.granted}/{count.total}
+          </span>
+        </button>
+      </th>
+    </tr>
   );
 }
 
