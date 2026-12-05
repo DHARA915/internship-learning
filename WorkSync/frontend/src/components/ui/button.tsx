@@ -28,6 +28,8 @@ export const buttonVariants = cva(
       },
       size: {
         sm: 'h-8 px-3 text-xs',
+        /** Horilla tab toolbar (Search / Filter / Actions / Create): 34px tall. */
+        toolbar: 'h-[34px] px-4 text-xs',
         md: 'h-[38px] px-5 text-xs',
         lg: 'h-12 px-3 text-[16px] font-normal',
         icon: 'size-[38px] p-0',

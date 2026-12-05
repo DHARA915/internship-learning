@@ -8,6 +8,7 @@ import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDr
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqCategory, useFaqs, useFaqTags } from '@/hooks/queries/employee/useFaq';
+import { TOOLBAR_SEARCH_CLASS } from '../../constants/policiesDiscipline.tabs';
 import { TabPanel } from '../TabPanel';
 import { FaqManagedList } from './FaqManagedList';
 import { FaqTagFilter } from './FaqTagFilter';
@@ -43,9 +44,9 @@ export function FaqCategoryView({ categoryId, onBack }: { categoryId: number; on
 
   return (
     <TabPanel title={category ? `${category.title} FAQs` : 'FAQs'} top={back} actions={<>
-      <SearchInput value={search} onChange={setSearch} placeholder={category ? `Search in ${category.title}` : 'Search'} />
+      <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder={category ? `Search in ${category.title}` : 'Search'} />
       <FaqTagFilter value={tagIds} onChange={setTagIds} />
-      {can(PERMISSIONS.faq.create) && <Button onClick={() => setCreating(true)}><SquarePlus className="size-4" /> Create</Button>}
+      {can(PERMISSIONS.faq.create) && <Button size="toolbar" onClick={() => setCreating(true)}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
       <div className="px-1.5"><AppliedFilters items={chips} onRemove={removeChip} onClearAll={clearAll} /></div>
       {isLoading ? <PageLoader inline /> : error ? <EmptyState icon={CircleHelp} title={error.message} /> : (

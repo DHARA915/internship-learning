@@ -12,6 +12,9 @@ export interface PolicyTabConfig {
   permission: string;
 }
 
+/** Search box of the tab toolbars, sized like Horilla's (34px tall, 240px wide). */
+export const TOOLBAR_SEARCH_CLASS = 'h-[34px] sm:w-[240px]';
+
 /** Horilla Employee → Policies & Discipline, in Horilla's order. Each tab is built one at a time. */
 export const POLICY_TABS: PolicyTabConfig[] = [
   { value: 'policies', label: 'Policies', title: 'Policies', permission: P.policy.view },

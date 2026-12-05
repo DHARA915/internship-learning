@@ -13,7 +13,7 @@ export function FaqTagFilter({ value, onChange }: { value: number[]; onChange: (
   return (
     <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (o) setDraft(value.map(String)); }}>
       <Popover.Trigger asChild>
-        <Button variant="outline"><ListFilter className="size-4" /> Filter{value.length > 0 && ` (${value.length})`}</Button>
+        <Button variant="outline" size="toolbar" className="border-primary"><ListFilter className="size-4" /> Filter{value.length > 0 && ` (${value.length})`}</Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} className="z-[80] w-[280px] rounded-lg border border-border bg-popover p-4 shadow-pop">

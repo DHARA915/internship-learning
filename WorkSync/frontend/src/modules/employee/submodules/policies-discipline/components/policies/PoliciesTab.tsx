@@ -9,7 +9,7 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { usePolicies, usePolicyMutations } from '@/hooks/queries/employee/usePolicies';
-import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
+import { TOOLBAR_SEARCH_CLASS, type PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { PolicyListItem } from '../../types/policy.types';
 import { TabPanel } from '../TabPanel';
 import { CardGrid } from '../ContentCard';
@@ -49,8 +49,8 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
 
   return (
     <TabPanel title={tab.title} actions={<>
-      <SearchInput value={search} onChange={setSearch} />
-      {allowed.create && <Button onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
+      <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} />
+      {allowed.create && <Button size="toolbar" onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
         {isLoading ? <PageLoader inline /> : error ? (
           <EmptyState icon={FileText} title={error.message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>

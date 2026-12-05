@@ -11,7 +11,7 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqCategories, useFaqMutations, useFaqs } from '@/hooks/queries/employee/useFaq';
-import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
+import { TOOLBAR_SEARCH_CLASS, type PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { FaqCategory } from '../../types/faq.types';
 import { TabPanel } from '../TabPanel';
 import { CardGrid } from '../ContentCard';
@@ -75,16 +75,16 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
 
   return (
     <TabPanel title={tab.title} actions={<>
-      <SearchInput value={search} onChange={setSearch} placeholder="Search in FAQs..." />
+      <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder="Search in FAQs..." />
       {can(P.create) && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="toolbar" className="border-primary px-5"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setLoading(true)}><Download className="size-4" /> Load FAQs</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {can(P.create) && <Button onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
+      {can(P.create) && <Button size="toolbar" onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
       {body}
       <FaqCategoryFormDialog target={form} onClose={() => setForm(null)} />
