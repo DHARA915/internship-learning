@@ -6,17 +6,22 @@ import bcrypt from 'bcryptjs';
  * Reporting Manager is automatic: "manager" gets it because Daniel Nguyen has direct reports.
  */
 export const DEMO_ACCOUNTS = [
-  { username: 'hrmanager', password: 'HrManager@2026!', employeeEmail: 'olivia.bennett@example.com', role: 'hr_manager' },
-  { username: 'hrexecutive', password: 'HrExecutive@2026!', employeeEmail: 'ahmed.hassan@example.com', role: 'hr_executive' },
-  { username: 'manager', password: 'Manager@Demo2026!', employeeEmail: 'daniel.nguyen@example.com', role: null },
-  { username: 'employee', password: 'Employee@Demo2026!', employeeEmail: 'hannah.kim@example.com', role: null },
+  { username: 'hrmanager', password: 'HrManager@2026!', employeeEmail: 'olivia.bennett@example.com', name: ['Olivia', 'Bennett'], role: 'hr_manager' },
+  { username: 'hrexecutive', password: 'HrExecutive@2026!', employeeEmail: 'ahmed.hassan@example.com', name: ['Ahmed', 'Hassan'], role: 'hr_executive' },
+  { username: 'manager', password: 'Manager@Demo2026!', employeeEmail: 'daniel.nguyen@example.com', name: ['Daniel', 'Nguyen'], role: null },
+  { username: 'employee', password: 'Employee@Demo2026!', employeeEmail: 'hannah.kim@example.com', name: ['Hannah', 'Kim'], role: null },
 ] as const;
 
 export async function seed(knex: Knex): Promise<void> {
   if (process.env.NODE_ENV === 'production') return;
   for (const a of DEMO_ACCOUNTS) {
+    // The demo person by email, else by the same name before the "@" (any domain, personal or work email), else by full name.
+    const local = `${a.employeeEmail.split('@')[0]}@%`;
     const emp = await knex('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id')
-      .where('e.email', a.employeeEmail).first('e.id', 'e.first_name', 'e.last_name', knex.raw('coalesce(w.email, e.email) as email'));
+      .where((q) => q.whereRaw('lower(e.email) = ?', [a.employeeEmail]).orWhereRaw('lower(e.email) like ?', [local]).orWhereRaw('lower(w.email) like ?', [local])
+        .orWhere((n) => n.whereRaw('lower(e.first_name) = ?', [a.name[0].toLowerCase()]).whereRaw('lower(e.last_name) = ?', [a.name[1].toLowerCase()])))
+      .orderByRaw('(lower(e.email) = ?) desc, e.id', [a.employeeEmail])
+      .first('e.id', 'e.first_name', 'e.last_name', knex.raw('coalesce(w.email, e.email) as email'));
     if (!emp) continue;
     const exists = await knex('users').whereRaw('lower(username) = ?', [a.username]).orWhere({ employee_id: emp.id }).first('id');
     if (exists) continue;
