@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, rectSwappingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 import { Equal, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -14,7 +14,7 @@ interface Props {
   columns: ColumnRef[];
   visible: string[];
   onChange: (visible: string[]) => void;
-  /** New full order of `columns` after a drag (mouse, touch, or Space + arrows). */
+  /** New full order of `columns` after a drag (mouse, touch, or Space + arrows): the two rows swap places. */
   onReorder?: (order: string[]) => void;
   /** Always-shown first column (e.g. Employee): listed with a lock, cannot be hidden or moved. */
   locked?: ColumnRef;
@@ -85,9 +85,12 @@ export function ColumnChooser({
     commit(set);
   };
 
+  /** Dropping a row on another swaps just those two; every other column keeps its place. */
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id || !onReorder) return;
-    const next = arrayMove(keys, keys.indexOf(String(active.id)), keys.indexOf(String(over.id)));
+    const from = keys.indexOf(String(active.id)), to = keys.indexOf(String(over.id));
+    const next = [...keys];
+    [next[from], next[to]] = [next[to]!, next[from]!];
     onReorder(next);
     onChange(next.filter((k) => visible.includes(k)));
   };
@@ -139,7 +142,7 @@ export function ColumnChooser({
               </li>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
-              <SortableContext items={shown.map((c) => c.key)} strategy={verticalListSortingStrategy} disabled={!sortable}>
+              <SortableContext items={shown.map((c) => c.key)} strategy={rectSwappingStrategy} disabled={!sortable}>
                 {shown.map((c) => (
                   <SortableRow key={c.key} column={c} sortable={sortable} checked={visible.includes(c.key)} onToggle={() => toggle(c.key)} />
                 ))}

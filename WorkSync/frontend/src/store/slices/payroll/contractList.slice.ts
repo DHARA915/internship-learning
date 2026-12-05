@@ -1,6 +1,8 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { ContractFilters, ContractSortKey } from '@/modules/payroll';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { readColumnLayout } from '@/utils/columnLayout';
 
 export const DEFAULT_CONTRACT_COLUMNS = ['employee', 'contract_start_date', 'contract_end_date', 'wage_type', 'wage', 'filing_status', 'salary_structure', 'contract_status'];
 /** Horilla opens Contracts showing Draft + Active. */
@@ -22,7 +24,9 @@ export interface ContractListState {
 
 const initialState: ContractListState = {
   search: '', filters: DEFAULT_CONTRACT_FILTERS, page: 1, perPage: DEFAULT_PAGE_SIZE, sort: 'contract_start_date', order: 'desc',
-  selectedIds: [], visibleColumns: DEFAULT_CONTRACT_COLUMNS, columnOrder: [],
+  selectedIds: [],
+  // Columns shown + order are saved in the browser, so they survive a reload.
+  ...readColumnLayout(STORAGE_KEYS.contractListColumns, DEFAULT_CONTRACT_COLUMNS, DEFAULT_CONTRACT_COLUMNS),
 };
 
 const slice = createSlice({

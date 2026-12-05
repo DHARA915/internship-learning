@@ -1,6 +1,8 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { EmployeeFilters, EmployeeSortKey } from '@/modules/employee';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
+import { STORAGE_KEYS } from '@/constants/storageKeys';
+import { readColumnLayout } from '@/utils/columnLayout';
 
 export type EmployeeViewMode = 'list' | 'card';
 
@@ -24,7 +26,9 @@ export interface EmployeeListState {
 
 const initialState: EmployeeListState = {
   search: '', filters: {}, page: 1, perPage: DEFAULT_PAGE_SIZE, sort: 'badge_id', order: 'asc',
-  viewMode: 'list', selectedIds: [], visibleColumns: DEFAULT_EMPLOYEE_COLUMNS, columnOrder: [],
+  viewMode: 'list', selectedIds: [],
+  // Columns shown + order are saved in the browser, so they survive a reload.
+  ...readColumnLayout(STORAGE_KEYS.employeeListColumns, DEFAULT_EMPLOYEE_COLUMNS, DEFAULT_EMPLOYEE_COLUMNS),
 };
 
 const slice = createSlice({
