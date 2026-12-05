@@ -1,22 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ConfigFormDialog } from './ConfigFormDialog';
-import type { ConfigField } from './configFields';
+import { SettingsFormDialog } from './SettingsFormDialog';
+import type { SettingsField } from './settingsFields';
 
-const FIELDS: ConfigField[] = [
+const FIELDS: SettingsField[] = [
   { name: 'name', label: 'Title', type: 'text', required: true },
   { name: 'auto', label: 'Auto check-out', type: 'checkbox' },
   { name: 'at', label: 'Check-out time', type: 'time', required: true, showIf: (v) => Boolean(v.auto) },
 ];
 
 const open = (onSubmit = vi.fn(async () => undefined), onClose = vi.fn()) => {
-  render(<ConfigFormDialog open title="Create Thing" fields={FIELDS} initialValues={{ name: '', auto: false, at: '' }}
+  render(<SettingsFormDialog open title="Create Thing" fields={FIELDS} initialValues={{ name: '', auto: false, at: '' }}
     onSubmit={onSubmit} onClose={onClose} resetKey="new" />);
   return { onSubmit, onClose };
 };
 
-describe('ConfigFormDialog', () => {
+describe('SettingsFormDialog', () => {
   it('checks required fields before saving', async () => {
     const { onSubmit } = open();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -44,14 +44,14 @@ describe('ConfigFormDialog', () => {
   });
 });
 
-describe('ConfigFormDialog steps and numbered dropdowns', () => {
+describe('SettingsFormDialog steps and numbered dropdowns', () => {
   it('walks through the steps, checking each before Next', async () => {
     const onSubmit = vi.fn(async () => undefined);
-    const fields: ConfigField[] = [
+    const fields: SettingsField[] = [
       { name: 'name', label: 'Label', type: 'text', required: true, step: 0 },
       { name: 'order', label: 'Order', type: 'number', step: 1 },
     ];
-    render(<ConfigFormDialog open title="Create Field" fields={fields} steps={[{ title: 'Field', hint: 'a' }, { title: 'Order', hint: 'b' }]}
+    render(<SettingsFormDialog open title="Create Field" fields={fields} steps={[{ title: 'Field', hint: 'a' }, { title: 'Order', hint: 'b' }]}
       initialValues={{ name: '', order: '0' }} onSubmit={onSubmit} onClose={vi.fn()} resetKey="new" />);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Next/ }));
@@ -64,10 +64,10 @@ describe('ConfigFormDialog steps and numbered dropdowns', () => {
   });
 
   it('shows the required dropdowns and adds more with the link', async () => {
-    const fields: ConfigField[] = [{ name: 'steps', label: 'Shift', type: 'selects', required: true, min: 2, addLabel: 'Add more shift..',
+    const fields: SettingsField[] = [{ name: 'steps', label: 'Shift', type: 'selects', required: true, min: 2, addLabel: 'Add more shift..',
       options: [{ value: '1', label: 'Morning' }, { value: '2', label: 'Night' }] }];
     const onSubmit = vi.fn(async () => undefined);
-    render(<ConfigFormDialog open title="Create Rotating Shift" fields={fields} initialValues={{ steps: [] }} onSubmit={onSubmit} onClose={vi.fn()} resetKey="new" />);
+    render(<SettingsFormDialog open title="Create Rotating Shift" fields={fields} initialValues={{ steps: [] }} onSubmit={onSubmit} onClose={vi.fn()} resetKey="new" />);
     expect(screen.getByText('Shift 1')).toBeInTheDocument();
     expect(screen.getByText('Shift 2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

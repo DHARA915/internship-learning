@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
-import { emptyValue, type ConfigField, type ConfigStep, type ConfigValues } from '../components/config-list';
+import { emptyValue, type SettingsField, type SettingsStep, type SettingsValues } from '@/components/common/settings-list';
 import type { Option } from '@/components/common/form-field/fields/Types';
 import type {
   AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, NamedRef, Rotation, Shift, ShiftSchedule,
@@ -21,9 +21,9 @@ export interface TabConfig {
   formNoun?: string;
   description: string;
   /** The form's fields; `editing` is true in the Update dialog. */
-  fields: (o: ConfigOptions, editing: boolean) => ConfigField[];
+  fields: (o: ConfigOptions, editing: boolean) => SettingsField[];
   /** Wizard steps of the form (fields pick theirs with `step`). */
-  steps?: ConfigStep[];
+  steps?: SettingsStep[];
   /** Header of the first column (its cell is the row name, or `primaryText`). */
   primaryHeader: string;
   primaryText?: (row: AnyConfigRow) => string;
@@ -68,7 +68,7 @@ const dayCell = (r: AnyConfigRow) => {
 /** "18:00" → "18:00:00" (Horilla shows seconds). */
 const withSeconds = (t: string) => (t.length === 5 ? `${t}:00` : t);
 
-const name = (label: string, step?: number): ConfigField => ({ name: 'name', label, type: 'text', required: true, maxLength: 100, wide: step === undefined, step });
+const name = (label: string, step?: number): SettingsField => ({ name: 'name', label, type: 'text', required: true, maxLength: 100, wide: step === undefined, step });
 
 /** Rotating shift / work type: "Shift 1", "Shift 2" and the rest as "Additional Shifts". */
 const rotation = (item: string, plural: string, options: (o: ConfigOptions) => Option[]): Pick<TabConfig, 'fields' | 'columns' | 'primaryHeader' | 'chooseColumns'> => ({
@@ -195,8 +195,8 @@ export const CONFIG: Record<ConfigType, TabConfig> = {
 };
 
 /** Empty form (with the fields' defaults), or the row's values for editing. */
-export function toFormValues(fields: ConfigField[], row?: AnyConfigRow): ConfigValues {
-  const out: ConfigValues = {};
+export function toFormValues(fields: SettingsField[], row?: AnyConfigRow): SettingsValues {
+  const out: SettingsValues = {};
   for (const f of fields) {
     const v = row?.[f.name as keyof AnyConfigRow] as unknown;
     if (v === null || v === undefined) out[f.name] = row ? emptyValue(f) : (f.defaultValue ?? emptyValue(f));
@@ -212,7 +212,7 @@ export function toFormValues(fields: ConfigField[], row?: AnyConfigRow): ConfigV
 const ID_FIELDS = new Set(['shift_id', 'grace_minutes']);
 
 /** Form values → API body. Hidden fields are sent empty so old values don't linger. */
-export function toBody(fields: ConfigField[], values: ConfigValues): Record<string, unknown> {
+export function toBody(fields: SettingsField[], values: SettingsValues): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const f of fields) {
     const shown = !f.showIf || f.showIf(values);

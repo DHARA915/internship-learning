@@ -1,10 +1,10 @@
 import type { Option } from '@/components/common/form-field/fields/Types';
 
 /** What the form holds for each field. */
-export type ConfigValue = string | boolean | string[];
-export type ConfigValues = Record<string, ConfigValue>;
+export type SettingsValue = string | boolean | string[];
+export type SettingsValues = Record<string, SettingsValue>;
 
-export interface ConfigField {
+export interface SettingsField {
   name: string;
   label: string;
   /**
@@ -21,10 +21,10 @@ export interface ConfigField {
   wide?: boolean;
   options?: readonly Option[];
   /** Only shown (and only checked) when this returns true. */
-  showIf?: (values: ConfigValues) => boolean;
-  disabledIf?: (values: ConfigValues) => boolean;
+  showIf?: (values: SettingsValues) => boolean;
+  disabledIf?: (values: SettingsValues) => boolean;
   /** Value of a new form (otherwise empty). */
-  defaultValue?: ConfigValue;
+  defaultValue?: SettingsValue;
   /** `selects`: how many dropdowns are required / allowed, and the add link ("Add more shift.."). */
   min?: number;
   max?: number;
@@ -34,15 +34,15 @@ export interface ConfigField {
 }
 
 /** A step of a wizard form (Horilla "1 Field · Label, type and options"). */
-export interface ConfigStep { title: string; hint: string }
+export interface SettingsStep { title: string; hint: string }
 
 /** Empty value for a field type. */
-export const emptyValue = (f: ConfigField): ConfigValue =>
+export const emptyValue = (f: SettingsField): SettingsValue =>
   (f.type === 'checkbox' || f.type === 'switch' ? false : f.type === 'multiselect' || f.type === 'lines' || f.type === 'selects' ? [] : '');
 
 /** A required field with nothing in it (`selects`: fewer than `min` picked). */
-export const isMissing = (f: ConfigField, v: ConfigValue | undefined) =>
+export const isMissing = (f: SettingsField, v: SettingsValue | undefined) =>
   !!f.required && (f.type === 'selects' ? ((v as string[] | undefined) ?? []).filter(Boolean).length < (f.min ?? 1) : isEmpty(v));
 
-export const isEmpty = (v: ConfigValue | undefined) => (Array.isArray(v) ? v.length === 0 : typeof v === 'boolean' ? false : !String(v ?? '').trim());
+export const isEmpty = (v: SettingsValue | undefined) => (Array.isArray(v) ? v.length === 0 : typeof v === 'boolean' ? false : !String(v ?? '').trim());
 

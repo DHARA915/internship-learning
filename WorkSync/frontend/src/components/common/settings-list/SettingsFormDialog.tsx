@@ -6,29 +6,33 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { ApiError } from '@/services/http/apiError';
 import { cn } from '@/lib/cn';
-import { isMissing, type ConfigField, type ConfigStep, type ConfigValue, type ConfigValues } from './configFields';
+import { isMissing, type SettingsField, type SettingsStep, type SettingsValue, type SettingsValues } from './settingsFields';
 
-interface ConfigFormDialogProps {
+interface SettingsFormDialogProps {
   open: boolean;
   title: string;
-  fields: ConfigField[];
-  initialValues: ConfigValues;
+  fields: SettingsField[];
+  initialValues: SettingsValues;
   /** Saves the values; reject with an ApiError to show its field errors. */
-  onSubmit: (values: ConfigValues) => Promise<unknown>;
+  onSubmit: (values: SettingsValues) => Promise<unknown>;
   onClose: () => void;
   /** Shows "Save And Add Another"; gets the saved values and returns the next form's values. */
-  onAddAnother?: (saved: ConfigValues) => ConfigValues;
+  onAddAnother?: (saved: SettingsValues) => SettingsValues;
   /** Changes the dialog body (new row vs another row) so the form starts fresh. */
   resetKey: string;
+  /** Prefix of the inputs' ids (e.g. `org` → `org-name`). */
+  idPrefix?: string;
+  /** Dialog width; by default `lg` for more than 3 fields (2 columns), else `md`. */
+  size?: 'sm' | 'md' | 'lg';
   /** Splits the form into steps (fields pick theirs with `step`), with Next / Back. */
-  steps?: ConfigStep[];
+  steps?: SettingsStep[];
 }
 
 /**
- * Create / Update dialog for a settings list (Horilla "Create Shift" modal), built from a field list.
+ * Create / Update dialog built from a field list (Horilla "Create Shift" / "Create Department" / "Create Work Type" modals).
  * Required fields are checked before sending; server field errors show under their fields.
  */
-export function ConfigFormDialog({ open, onClose, resetKey, ...rest }: ConfigFormDialogProps) {
+export function SettingsFormDialog({ open, onClose, resetKey, ...rest }: SettingsFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       {open && <Body key={resetKey} onClose={onClose} {...rest} />}
@@ -36,8 +40,8 @@ export function ConfigFormDialog({ open, onClose, resetKey, ...rest }: ConfigFor
   );
 }
 
-function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, steps }: Omit<ConfigFormDialogProps, 'open' | 'resetKey'>) {
-  const [values, setValues] = useState<ConfigValues>(initialValues);
+function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, steps, idPrefix = 'field', size }: Omit<SettingsFormDialogProps, 'open' | 'resetKey'>) {
+  const [values, setValues] = useState<SettingsValues>(initialValues);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState(0);
@@ -46,11 +50,11 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
   const lastStep = !steps || step === steps.length - 1;
   const wideForm = shown.length > 3;
 
-  const set = (name: string, v: ConfigValue) => {
+  const set = (name: string, v: SettingsValue) => {
     setValues((s) => ({ ...s, [name]: v }));
     if (errors[name]) setErrors(({ [name]: _gone, ...others }) => others);
   };
-  const missingIn = (list: ConfigField[]) => Object.fromEntries(list.filter((f) => isMissing(f, values[f.name]))
+  const missingIn = (list: SettingsField[]) => Object.fromEntries(list.filter((f) => isMissing(f, values[f.name]))
     .map((f) => [f.name, f.type === 'selects' ? `Choose at least ${f.min ?? 1} ${f.label.toLowerCase()}s` : `${f.label} is required`]));
 
   const next = () => {
@@ -81,7 +85,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
   };
 
   return (
-    <DialogContent title={title} size={wideForm || steps ? 'lg' : 'md'} footer={
+    <DialogContent title={title} size={size ?? (wideForm || steps ? 'lg' : 'md')} footer={
       <>
         {steps && step > 0 && <Button variant="secondary" disabled={saving} onClick={() => setStep((s) => s - 1)}><ChevronLeft className="size-4" /> Back</Button>}
         {!lastStep ? (
@@ -113,7 +117,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
         onSubmit={(e) => { e.preventDefault(); if (lastStep) void save(false); else next(); }}>
         {shown.map((f, i) => {
           const common = {
-            name: f.name, id: `cfg-${f.name}`, label: f.label, required: f.required, error: errors[f.name],
+            name: f.name, id: `${idPrefix}-${f.name}`, label: f.label, required: f.required, error: errors[f.name],
             disabled: f.disabledIf?.(values), className: cn(f.wide && 'sm:col-span-2'),
           };
           const v = values[f.name];
@@ -129,7 +133,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
               return <FormField key={f.name} type="multiselect" {...common} help={f.help} value={(v as string[]) ?? []} onChange={(x) => set(f.name, x)}
                 options={f.options ?? []} placeholder={f.placeholder ?? ''} />;
             case 'selects':
-              return <SelectList key={f.name} field={f} value={(v as string[]) ?? []} error={errors[f.name]} onChange={(x) => set(f.name, x)} />;
+              return <SelectList key={f.name} idPrefix={idPrefix} field={f} value={(v as string[]) ?? []} error={errors[f.name]} onChange={(x) => set(f.name, x)} />;
             case 'lines':
               return <FormField key={f.name} type="textarea" {...common} help={f.help} rows={4} placeholder={f.placeholder}
                 value={(v as string[]).join('\n')} onChange={(x) => set(f.name, x.split('\n'))} />;
@@ -146,7 +150,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
 }
 
 /** Horilla rotating shift form: "Shift 1", "Shift 2" … and "Add more shift..". Each value can be picked once. */
-function SelectList({ field: f, value, error, onChange }: { field: ConfigField; value: string[]; error?: string; onChange: (v: string[]) => void }) {
+function SelectList({ idPrefix, field: f, value, error, onChange }: { idPrefix: string; field: SettingsField; value: string[]; error?: string; onChange: (v: string[]) => void }) {
   const min = f.min ?? 1;
   const items = value.length >= min ? value : [...value, ...Array<string>(min - value.length).fill('')];
   const put = (i: number, v: string) => onChange(items.map((x, j) => (j === i ? v : x)));
@@ -154,7 +158,7 @@ function SelectList({ field: f, value, error, onChange }: { field: ConfigField; 
     <div className="grid gap-4 sm:col-span-2">
       {items.map((x, i) => (
         <div key={i} className="flex items-end gap-2">
-          <FormField type="select" name={`${f.name}-${i}`} id={`cfg-${f.name}-${i}`} label={`${f.label} ${i + 1}`} required={f.required && i < min}
+          <FormField type="select" name={`${f.name}-${i}`} id={`${idPrefix}-${f.name}-${i}`} label={`${f.label} ${i + 1}`} required={f.required && i < min}
             className="min-w-0 flex-1" value={x} onChange={(v) => put(i, v ?? '')} clearable={i >= min}
             options={(f.options ?? []).filter((o) => o.value === x || !items.includes(o.value))} placeholder={`---Choose ${f.label} ${i + 1}---`} />
           {i >= min && (

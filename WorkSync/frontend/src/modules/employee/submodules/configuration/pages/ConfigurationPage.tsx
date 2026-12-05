@@ -7,7 +7,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useConfigurationList, useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
-import { ConfigFormDialog, ConfigListPanel, type ConfigValues } from '../components/config-list';
+import { SettingsFormDialog, SettingsListPanel, type SettingsValues } from '@/components/common/settings-list';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CONFIG, CONFIG_TABS, toBody, toFormValues, type ConfigOptions } from '../constants/configuration.config';
@@ -60,7 +60,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
   // Some forms differ when editing (a schedule is created for several days, but edited one day at a time).
   const fields = editing ? fieldSets.edit : fieldSets.create;
 
-  const submit = async (values: ConfigValues) => {
+  const submit = async (values: SettingsValues) => {
     const body = toBody(fields, values);
     if (editing) {
       await update.mutateAsync({ id: editing.id, body });
@@ -83,7 +83,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
   };
 
   return (
-    <ConfigListPanel<AnyConfigRow>
+    <SettingsListPanel<AnyConfigRow>
       title={cfg.title} noun={cfg.noun} description={cfg.description}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
@@ -91,9 +91,9 @@ function ConfigTab({ type }: { type: ConfigType }) {
       columnsKey={cfg.chooseColumns ? `${STORAGE_KEYS.configurationColumns}.${type}` : undefined}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >
-      <ConfigFormDialog
+      <SettingsFormDialog
         open={!!target} onClose={() => setTarget(null)} resetKey={editing ? String(editing.id) : 'new'}
-        title={`${editing ? 'Update' : 'Create'} ${cfg.formNoun ?? cfg.noun}`} fields={fields} steps={cfg.steps}
+        title={`${editing ? 'Update' : 'Create'} ${cfg.formNoun ?? cfg.noun}`} fields={fields} steps={cfg.steps} idPrefix="cfg"
         initialValues={toFormValues(fields, editing)} onSubmit={submit}
         onAddAnother={editing ? undefined : (saved) => {
           const next = toFormValues(fields);
@@ -101,6 +101,6 @@ function ConfigTab({ type }: { type: ConfigType }) {
           return next;
         }}
       />
-    </ConfigListPanel>
+    </SettingsListPanel>
   );
 }

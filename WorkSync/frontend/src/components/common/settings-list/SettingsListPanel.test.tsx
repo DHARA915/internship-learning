@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { SettingsListPanel } from './SettingsListPanel';
+
+const rows = [{ id: 1, name: 'Engineer', dept: 'Tech' }, { id: 2, name: 'Recruiter', dept: 'HR' }];
+const base = {
+  title: 'Job Positions', noun: 'Job Position', description: 'Positions per department.', rows, loading: false,
+  search: '', onSearch: vi.fn(), order: 'asc' as const, onToggleOrder: vi.fn(),
+  primaryColumn: { key: 'name', header: 'Job Position', sortKey: 'name' }, onCreate: vi.fn(), onEdit: vi.fn(), deleting: false,
+};
+const all = { create: true, edit: true, delete: true };
+
+describe('SettingsListPanel', () => {
+  it('asks before deleting, then deletes the row', async () => {
+    const onDelete = vi.fn(async () => undefined);
+    render(<SettingsListPanel {...base} can={all} onDelete={onDelete} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Engineer' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete this job position?');
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(onDelete).toHaveBeenCalledWith([1]);
+  });
+
+  it('uses the given plural for bulk delete', async () => {
+    render(<SettingsListPanel {...base} noun="Company" plural="companies" can={all} onDelete={vi.fn(async () => undefined)} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Select (2)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete these 2 companies?');
+  });
+
+  it('hides Create, Select, Edit and Delete without permission', () => {
+    render(<SettingsListPanel {...base} can={{ create: false, edit: false, delete: false }} onDelete={vi.fn()} />);
+    expect(screen.getByText('Engineer')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Create|Select|Edit|Delete/ })).not.toBeInTheDocument();
+  });
+
+  it('shows groups as a one-column list with groupStyle="list"', () => {
+    render(<SettingsListPanel {...base} look="card" groupStyle="list" groupBy={(r) => ({ key: r.dept, label: r.dept })} can={all} onDelete={vi.fn()} />);
+    expect(screen.getByRole('table', { name: 'Job Position list' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Select/ })).not.toBeInTheDocument();
+  });
+});
