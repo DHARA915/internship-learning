@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { faqService, type FaqCategoryInput, type FaqInput, type FaqListParams } from '@/modules/employee';
+import { faqService, type FaqCategoryInput, type FaqInput, type FaqListParams, type FaqTagInput, type FaqTagListParams } from '@/modules/employee';
 import { queryKeys } from '../queryKeys';
 
 export const useFaqCategories = (search?: string) =>
@@ -15,6 +15,10 @@ export const useFaqs = (params: FaqListParams, enabled = true) =>
 /** Load FAQs dialog: fetched only while it is open. */
 export const useFaqTemplates = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.faq.templates(), queryFn: faqService.templates, enabled });
+
+/** Settings → FAQ Tags: searched and sorted list. */
+export const useFaqTagList = (params: FaqTagListParams) =>
+  useQuery({ queryKey: queryKeys.faq.tagList(params), queryFn: () => faqService.tagList(params), placeholderData: keepPreviousData });
 
 export const useFaqTags = () => useQuery({ queryKey: queryKeys.faq.tags(), queryFn: faqService.tags, staleTime: 5 * 60_000 });
 
@@ -34,6 +38,11 @@ export function useFaqMutations() {
     }),
     removeFaq: useMutation({ mutationFn: (id: number) => faqService.removeFaq(id), onSettled: refresh }),
     loadTemplates: useMutation({ mutationFn: (ids: number[]) => faqService.loadTemplates(ids), onSettled: refresh }),
-    createTag: useMutation({ mutationFn: (name: string) => faqService.createTag(name), onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.faq.tags() }) }),
+    /** Create (no id) or update a tag; FAQ lists refresh too, as they show tag names and colours. */
+    saveTag: useMutation({
+      mutationFn: ({ id, input }: { id?: number; input: FaqTagInput }) => (id ? faqService.updateTag(id, input) : faqService.createTag(input)),
+      onSettled: refresh,
+    }),
+    removeTag: useMutation({ mutationFn: (id: number) => faqService.removeTag(id), onSettled: refresh }),
   };
 }

@@ -3,7 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { faqRepository as repo } from '../../repositories/employee/employee.faq.repository.js';
-import { faqCategorySchema, faqLoadSchema, faqSchema, faqTagSchema, type FaqQuery } from '../../validators/employee/employee.faq.validator.js';
+import { faqCategorySchema, faqLoadSchema, faqSchema, faqTagSchema, type FaqQuery, type FaqTagQuery } from '../../validators/employee/employee.faq.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
@@ -105,9 +105,9 @@ export const faqService = {
     return { deleted: 1 };
   },
 
-  tags(access: ResolvedAccess) {
+  tags(access: ResolvedAccess, q: Partial<FaqTagQuery> = {}) {
     accessService.require(access, P.faq.view);
-    return repo.tags();
+    return repo.tags(q);
   },
   /** New tag from the FAQ form ("Create Tags"); colours rotate unless one is given. */
   async createTag(actor: Actor, body: unknown) {
@@ -117,6 +117,25 @@ export const faqService = {
     const tag = await repo.createTag({ name: input.name, color });
     await audit(actor, 'tag_created', 'faq_tag', tag.id, { name: tag.name });
     return tag;
+  },
+  /** Settings → FAQ Tags: rename or recolour a tag. */
+  async updateTag(actor: Actor, id: number, body: unknown) {
+    accessService.require(actor.access, P.faq.edit);
+    const before = await repo.findTag(id);
+    if (!before) throw AppError.notFound('Tag not found');
+    const input = faqTagSchema.parse(body);
+    await repo.updateTag(id, { name: input.name, color: input.color ?? before.color });
+    await audit(actor, 'tag_updated', 'faq_tag', id, { before: before.name, after: input.name });
+    return repo.findTag(id);
+  },
+  /** Settings → FAQ Tags: deletes a tag; it comes off the FAQs that had it. */
+  async removeTag(actor: Actor, id: number) {
+    accessService.require(actor.access, P.faq.delete);
+    const tag = await repo.findTag(id);
+    if (!tag) throw AppError.notFound('Tag not found');
+    const faqs = await repo.removeTag(id);
+    await audit(actor, 'tag_deleted', 'faq_tag', id, { name: tag.name, faqs });
+    return { deleted: 1, faqs };
   },
 
   /** Load FAQs: the prewritten FAQs, each marked when it is already in the FAQ tab. */

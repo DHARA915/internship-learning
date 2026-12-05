@@ -3,7 +3,7 @@ import { HTTP_STATUS } from '../../constants/http.js';
 import { AppError } from '../../utils/AppError.js';
 import { loadAccess } from '../../middlewares/authorize.js';
 import { faqService as service } from '../../services/employee/employee.faq.service.js';
-import type { FaqQuery } from '../../validators/employee/employee.faq.validator.js';
+import type { FaqQuery, FaqTagQuery } from '../../validators/employee/employee.faq.validator.js';
 
 const idParam = (req: Request) => {
   const id = Number(req.params.id);
@@ -45,10 +45,16 @@ export const faqController = {
     res.json(await service.removeFaq(await actor(req), idParam(req)));
   },
   async tags(req: Request, res: Response) {
-    res.json({ data: await service.tags(await loadAccess(req)) });
+    res.json({ data: await service.tags(await loadAccess(req), res.locals.query as FaqTagQuery) });
   },
   async createTag(req: Request, res: Response) {
     res.status(HTTP_STATUS.CREATED).json(await service.createTag(await actor(req), req.body));
+  },
+  async updateTag(req: Request, res: Response) {
+    res.json(await service.updateTag(await actor(req), idParam(req), req.body));
+  },
+  async removeTag(req: Request, res: Response) {
+    res.json(await service.removeTag(await actor(req), idParam(req)));
   },
   async templates(req: Request, res: Response) {
     res.json({ data: await service.templates(await loadAccess(req)) });

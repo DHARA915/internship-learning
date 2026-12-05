@@ -64,8 +64,24 @@ export const faqRepository = {
     return db('faqs').where({ id }).del();
   },
 
-  async tags(): Promise<FaqTag[]> {
-    return db('faq_tags').orderBy('name').select('id', 'name', 'color');
+  async tags(q: { search?: string; order?: 'asc' | 'desc' } = {}): Promise<FaqTag[]> {
+    const query = db('faq_tags').orderByRaw(`lower(name) ${q.order === 'desc' ? 'desc' : 'asc'}`).select('id', 'name', 'color');
+    if (q.search) query.whereILike('name', `%${q.search}%`);
+    return query;
+  },
+  async findTag(id: number): Promise<FaqTag | undefined> {
+    return db('faq_tags').where({ id }).first('id', 'name', 'color');
+  },
+  async updateTag(id: number, row: { name: string; color: string }) {
+    return db('faq_tags').where({ id }).update(row);
+  },
+  /** Deletes a tag (it comes off every FAQ); returns how many FAQs used it. */
+  async removeTag(id: number): Promise<number> {
+    return db.transaction(async (trx) => {
+      const [r] = await trx('faq_tag_links').where({ tag_id: id }).count<{ count: string }[]>('faq_id as count');
+      await trx('faq_tags').where({ id }).del();
+      return Number(r?.count ?? 0);
+    });
   },
   async createTag(row: { name: string; color: string }, trx: Knex = db): Promise<FaqTag> {
     const [tag] = await trx('faq_tags').insert(row).returning(['id', 'name', 'color']);

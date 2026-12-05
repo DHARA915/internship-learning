@@ -16,4 +16,5 @@ export { POLICIES_DISCIPLINE_PERMISSION } from './submodules/policies-discipline
 export { policyService } from './submodules/policies-discipline/services/policy.service';
 export type * from './submodules/policies-discipline/types/policy.types';
 export { faqService } from './submodules/policies-discipline/services/faq.service';
+export { FaqTagFormDialog } from './submodules/policies-discipline/components/faq/FaqTagFormDialog';
 export type * from './submodules/policies-discipline/types/faq.types';

@@ -32,6 +32,13 @@ export type FaqQuery = z.infer<typeof faqQuerySchema>;
 
 export const faqCategoryQuerySchema = z.object({ search: z.string().trim().max(100).optional() });
 
+/** Settings → Employee → FAQ Tags: search by name, sort by name. */
+export const faqTagQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  order: z.enum(['asc', 'desc']).default('asc'),
+});
+export type FaqTagQuery = z.infer<typeof faqTagQuerySchema>;
+
 /** Load FAQs: the templates to add. */
 export const faqLoadSchema = z.object({
   template_ids: z.array(id, { error: 'Choose at least one FAQ' }).min(1, 'Choose at least one FAQ').max(500).transform((ids) => [...new Set(ids)]),

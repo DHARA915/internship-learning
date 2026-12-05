@@ -7,6 +7,7 @@ import { ApiError } from '@/services/http/apiError';
 import { usePermission, PERMISSIONS } from '@/hooks/auth/usePermission';
 import { useFaqMutations, useFaqTags } from '@/hooks/queries/employee/useFaq';
 import type { Faq } from '../../types/faq.types';
+import { FaqTagFormDialog } from './FaqTagFormDialog';
 
 type Errors = Partial<Record<'question' | 'answer' | 'tag_ids', string>>;
 
@@ -22,7 +23,7 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { can } = usePermission();
   const { data: tags = [] } = useFaqTags();
-  const { saveFaq, createTag } = useFaqMutations();
+  const { saveFaq } = useFaqMutations();
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [tagIds, setTagIds] = useState<string[]>([]);
@@ -36,13 +37,9 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
     setErrors({});
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const addTag = (name: string) => {
-    if (!name.trim()) return;
-    createTag.mutate(name.trim(), {
-      onSuccess: (tag) => { setTagIds((ids) => [...ids, String(tag.id)]); toast.success(`Tag "${tag.name}" created.`); },
-      onError: (err) => toast.error(err.message),
-    });
-  };
+  // "Create Tags" opens the Create FAQ Tag dialog (Title + Color); the new tag is ticked on this FAQ.
+  const [newTag, setNewTag] = useState<string | null>(null);
+  const addTag = (name: string) => setNewTag(name.trim());
 
   const submit = async (another: boolean) => {
     const found: Errors = {};
@@ -81,6 +78,8 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
               options={tags.map((t) => ({ value: String(t.id), label: t.name }))}
               onCreate={canAddTags ? addTag : undefined} createLabel="Create Tags" />
           </form>
+          <FaqTagFormDialog target={newTag !== null ? 'new' : null} initialName={newTag ?? ''} onClose={() => setNewTag(null)}
+            onSaved={(tag) => { setTagIds((ids) => [...ids, String(tag.id)]); setNewTag(null); }} />
         </DialogContent>
       )}
     </Dialog>

@@ -15,6 +15,7 @@ vi.mock('../../../src/repositories/employee/employee.faq.repository.js', () => (
     categories: vi.fn(async () => []), findCategory: vi.fn(), createCategory: vi.fn(async () => 3), updateCategory: vi.fn(), removeCategory: vi.fn(),
     faqs: vi.fn(async () => []), findFaq: vi.fn(), createFaq: vi.fn(async () => 9), updateFaq: vi.fn(), setTags: vi.fn(), removeFaq: vi.fn(),
     tags: vi.fn(async () => []), createTag: vi.fn(async (r: object) => ({ id: 4, ...r })), missingTags: vi.fn(async () => []), tagCount: vi.fn(async () => 1),
+    findTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(async () => 2),
     templates: vi.fn(async () => []), templatesByIds: vi.fn(async () => []), categoryIdByTitle: vi.fn(), tagByName: vi.fn(), faqExists: vi.fn(async () => false),
   },
 }));
@@ -140,5 +141,25 @@ describe('/api/faq', () => {
     expect(repo.setTags).toHaveBeenNthCalledWith(1, 9, [4, 7], expect.anything());
     expect(repo.setTags).toHaveBeenNthCalledWith(2, 9, [4], expect.anything());
     expect(repo.templatesByIds).toHaveBeenCalledWith([1, 2, 3]);
+  });
+
+  it('Settings → FAQ Tags: lists with search and order; edit and delete need their permissions', async () => {
+    const TAG = { id: 4, name: 'Leave', color: '#3fa37a' };
+    repo.findTag.mockResolvedValue(TAG);
+    const employee = await signedIn(EMPLOYEE);
+    expect((await employee.get('/api/faq/tags?search=lea&order=desc')).status).toBe(200);
+    expect(repo.tags).toHaveBeenLastCalledWith({ search: 'lea', order: 'desc' });
+    expect((await employee.put('/api/faq/tags/4').send({ name: 'Leaves', color: '#000000' })).status).toBe(403);
+    expect((await employee.delete('/api/faq/tags/4')).status).toBe(403);
+
+    const hr = await signedIn(HR);
+    expect((await hr.put('/api/faq/tags/4').send({ name: ' ', color: '#000000' })).status).toBe(422);
+    expect((await hr.put('/api/faq/tags/4').send({ name: 'Leaves', color: 'red' })).status).toBe(422);
+    expect((await hr.put('/api/faq/tags/4').send({ name: 'Leaves', color: '#112233' })).status).toBe(200);
+    expect(repo.updateTag).toHaveBeenCalledWith(4, { name: 'Leaves', color: '#112233' });
+    const del = await hr.delete('/api/faq/tags/4');
+    expect(del.body).toEqual({ deleted: 1, faqs: 2 });
+    repo.findTag.mockResolvedValueOnce(undefined);
+    expect((await hr.delete('/api/faq/tags/99')).status).toBe(404);
   });
 });

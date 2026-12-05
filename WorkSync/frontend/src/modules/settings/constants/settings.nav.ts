@@ -16,6 +16,12 @@ export const SETTINGS_NAV: SettingsGroup[] = [
     ],
   },
   {
+    label: 'Employee',
+    items: [
+      { label: 'FAQ Tags', to: paths.settings.faqTags(), permission: P.faq.edit },
+    ],
+  },
+  {
     label: 'Users & Access',
     items: [
       { label: 'Users & logins', to: paths.settings.users(), permission: P.account.view },

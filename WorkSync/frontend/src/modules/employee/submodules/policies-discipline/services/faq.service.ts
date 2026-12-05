@@ -1,7 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
-import type { Faq, FaqCategory, FaqCategoryInput, FaqInput, FaqListParams, FaqTag, FaqLoadResult, FaqTemplate } from '../types/faq.types';
+import type { Faq, FaqCategory, FaqCategoryInput, FaqInput, FaqListParams, FaqTag, FaqTagInput, FaqTagListParams, FaqLoadResult, FaqTemplate } from '../types/faq.types';
 
 const e = endpoints.faq;
 
@@ -23,7 +23,12 @@ export const faqService = {
   removeFaq: async (id: number) => { await httpClient.delete(e.faq(id)); },
 
   tags: async () => (await httpClient.get<{ data: FaqTag[] }>(e.tags)).data.data,
-  createTag: async (name: string) => (await httpClient.post<FaqTag>(e.tags, { name })).data,
+  /** Settings → FAQ Tags list. */
+  tagList: async ({ search, order }: FaqTagListParams) =>
+    (await httpClient.get<{ data: FaqTag[] }>(e.tags + toQueryString({ search, order }))).data.data,
+  createTag: async (body: FaqTagInput) => (await httpClient.post<FaqTag>(e.tags, body)).data,
+  updateTag: async (id: number, body: FaqTagInput) => (await httpClient.put<FaqTag>(e.tag(id), body)).data,
+  removeTag: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(e.tag(id))).data,
 
   /** Load FAQs: prewritten FAQs, and adding the chosen ones. */
   templates: async () => (await httpClient.get<{ data: FaqTemplate[] }>(e.templates)).data.data,

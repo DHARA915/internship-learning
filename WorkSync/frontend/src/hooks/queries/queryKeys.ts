@@ -46,6 +46,7 @@ export const queryKeys = {
     category: (id: number) => [...queryKeys.faq.all, 'category', id] as const,
     faqs: (params: object) => [...queryKeys.faq.all, 'faqs', params] as const,
     tags: () => [...queryKeys.faq.all, 'tags'] as const,
+    tagList: (params: object) => [...queryKeys.faq.all, 'tags', params] as const,
     templates: () => [...queryKeys.faq.all, 'templates'] as const,
   },
   contracts: {
