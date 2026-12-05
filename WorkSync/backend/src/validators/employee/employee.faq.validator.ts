@@ -1,0 +1,33 @@
+import { z } from 'zod';
+
+const id = z.coerce.number().int().positive();
+const required = (label: string, max: number) =>
+  z.string({ error: `${label} is required` }).trim().min(1, `${label} is required`).max(max, `Use at most ${max} characters`);
+
+export const faqCategorySchema = z.object({
+  title: required('Title', 100),
+  description: z.string().trim().max(1000, 'Use at most 1000 characters').nullish().transform((v) => v || null),
+});
+export type FaqCategoryInput = z.infer<typeof faqCategorySchema>;
+
+export const faqSchema = z.object({
+  category_id: id,
+  question: required('Question', 255),
+  answer: required('Answer', 5000),
+  tag_ids: z.array(id).max(20, 'Choose at most 20 tags').default([]).transform((a) => [...new Set(a)]),
+});
+export type FaqInput = z.infer<typeof faqSchema>;
+
+export const faqTagSchema = z.object({
+  name: required('Tag', 50),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a colour').optional(),
+});
+
+/** Search (question or answer) and tag filter: ?search=…&tag_ids=1,2 */
+export const faqQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  tag_ids: z.string().optional().transform((v) => (v ? v.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0) : [])),
+});
+export type FaqQuery = z.infer<typeof faqQuerySchema>;
+
+export const faqCategoryQuerySchema = z.object({ search: z.string().trim().max(100).optional() });

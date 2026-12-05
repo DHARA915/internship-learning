@@ -65,6 +65,7 @@ export const P = {
     view: 'employee.policy.view', create: 'employee.policy.create', edit: 'employee.policy.edit',
     publish: 'employee.policy.publish', delete: 'employee.policy.delete',
   },
+  faq: { view: 'employee.faq.view', create: 'employee.faq.create', edit: 'employee.faq.edit', delete: 'employee.faq.delete' },
   configuration: {
     view: 'employee.configuration.view', create: 'employee.configuration.create',
     edit: 'employee.configuration.edit', delete: 'employee.configuration.delete',
