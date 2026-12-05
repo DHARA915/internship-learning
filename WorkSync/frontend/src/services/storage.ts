@@ -1,3 +1,6 @@
+/** A preference key for one user ("worksync.employee.listColumns.user7"), so people sharing a browser keep their own. */
+export const userKey = (key: string, userId: number) => `${key}.user${userId}`;
+
 /** localStorage wrapper that never throws (private mode, blocked storage, bad JSON). */
 export const storage = {
   get<T>(key: string, fallback: T): T {

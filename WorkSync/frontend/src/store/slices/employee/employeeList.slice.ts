@@ -1,8 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { EmployeeFilters, EmployeeSortKey } from '@/modules/employee';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { readColumnLayout } from '@/utils/columnLayout';
+import type { ColumnLayout } from '@/utils/columnLayout';
 
 export type EmployeeViewMode = 'list' | 'card';
 
@@ -27,8 +26,8 @@ export interface EmployeeListState {
 const initialState: EmployeeListState = {
   search: '', filters: {}, page: 1, perPage: DEFAULT_PAGE_SIZE, sort: 'badge_id', order: 'asc',
   viewMode: 'list', selectedIds: [],
-  // Columns shown + order are saved in the browser, so they survive a reload.
-  ...readColumnLayout(STORAGE_KEYS.employeeListColumns, DEFAULT_EMPLOYEE_COLUMNS, DEFAULT_EMPLOYEE_COLUMNS),
+  // The signed-in user's saved columns are loaded by useUserPreferences.
+  visibleColumns: DEFAULT_EMPLOYEE_COLUMNS, columnOrder: [],
 };
 
 const slice = createSlice({
@@ -51,6 +50,8 @@ const slice = createSlice({
     },
     setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
     setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },
+    /** The signed-in user's saved columns. */
+    loadColumns: (s, a: PayloadAction<ColumnLayout>) => { s.visibleColumns = a.payload.visibleColumns; s.columnOrder = a.payload.columnOrder; },
     resetColumns: (s) => { s.visibleColumns = DEFAULT_EMPLOYEE_COLUMNS; s.columnOrder = []; },
   },
 });

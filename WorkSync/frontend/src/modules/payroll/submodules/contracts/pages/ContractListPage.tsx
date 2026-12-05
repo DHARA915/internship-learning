@@ -37,8 +37,6 @@ export default function ContractListPage() {
   useDocumentTitle('Contracts');
   const dispatch = useAppDispatch();
   const s = useAppSelector((st) => st.contractList);
-  // Columns shown + order are kept in the browser (read back by the slice on reload).
-  useEffect(() => { storage.set(STORAGE_KEYS.contractListColumns, { visibleColumns: s.visibleColumns, columnOrder: s.columnOrder }); }, [s.visibleColumns, s.columnOrder]);
   const [searchText, setSearchText] = useState(s.search);
   const search = useDebounce(searchText, 300);
   useEffect(() => { if (search !== s.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
