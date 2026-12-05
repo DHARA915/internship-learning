@@ -106,7 +106,7 @@ export function PolicyFormDialog({ target, onClose }: Props) {
   const busy = save.isPending;
   const footer = (
     <>
-      {!editId && <Button variant="outline" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
+      {!editId && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
       <Button disabled={busy || (!!editId && isLoading)} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
     </>
   );

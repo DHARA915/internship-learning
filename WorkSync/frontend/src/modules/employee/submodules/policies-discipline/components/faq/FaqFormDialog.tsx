@@ -68,7 +68,7 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
   return (
     <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
       {target && (
-        <DialogContent framed title={editing ? 'Edit FAQ' : 'FAQ Create'} footer={<>
+        <DialogContent title={editing ? 'Edit FAQ' : 'FAQ Create'} footer={<>
           {!editing && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
           <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
         </>}>

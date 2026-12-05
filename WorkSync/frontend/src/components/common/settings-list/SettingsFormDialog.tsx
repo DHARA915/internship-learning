@@ -92,7 +92,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
           <Button onClick={next}>Next <ChevronRight className="size-4" /></Button>
         ) : (
           <>
-            {onAddAnother && <Button className="bg-primary/45 hover:bg-primary/60" disabled={saving} onClick={() => void save(true)}>Save And Add Another</Button>}
+            {onAddAnother && <Button variant="soft" disabled={saving} onClick={() => void save(true)}>Save And Add Another</Button>}
             <Button disabled={saving} onClick={() => void save(false)}>{saving && <LoaderCircle className="size-3.5 animate-spin" />} Save</Button>
           </>
         )}

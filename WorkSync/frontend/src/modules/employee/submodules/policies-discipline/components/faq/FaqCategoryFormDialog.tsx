@@ -40,7 +40,7 @@ export function FaqCategoryFormDialog({ target, onClose }: { target: 'new' | Faq
   return (
     <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
       {target && (
-        <DialogContent framed title={editing ? 'Edit FAQ Category' : 'FAQ category Create'} footer={<>
+        <DialogContent title={editing ? 'Edit FAQ Category' : 'FAQ category Create'} footer={<>
           {!editing && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
           <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
         </>}>
