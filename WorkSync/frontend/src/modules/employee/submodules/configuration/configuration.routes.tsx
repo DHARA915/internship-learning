@@ -5,7 +5,7 @@ import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 export const configurationRoutes: RouteObject[] = [
   {
     path: 'employee-settings-view',
-    handle: { crumb: 'Configuration', permission: P.configuration.view },
+    handle: { crumb: 'Configuration', permission: P.configurationAny },
     lazy: async () => ({ Component: (await import('./pages/ConfigurationPage')).default }),
   },
 ];

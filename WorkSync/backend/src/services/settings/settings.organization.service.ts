@@ -1,4 +1,4 @@
-import { P } from '../../constants/permissions.js';
+import { orgKey } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
@@ -34,12 +34,12 @@ async function save(type: OrgType, input: Record<string, unknown>, id?: number) 
 /** Settings → Organization: companies, departments, job positions and job roles. */
 export const organizationService = {
   list(access: ResolvedAccess, type: OrgType, q: OrgQuery) {
-    accessService.require(access, P.organization.view);
+    accessService.require(access, orgKey(type, 'view'));
     return repo.list(type, q);
   },
 
   async create(actor: Actor, type: OrgType, body: unknown) {
-    accessService.require(actor.access, P.organization.create);
+    accessService.require(actor.access, orgKey(type, 'create'));
     const input = await parse(type, body);
     const id = await save(type, input);
     await audit(actor, type, 'created', id, { name: input.name });
@@ -47,7 +47,7 @@ export const organizationService = {
   },
 
   async update(actor: Actor, type: OrgType, id: number, body: unknown) {
-    accessService.require(actor.access, P.organization.edit);
+    accessService.require(actor.access, orgKey(type, 'edit'));
     const before = await repo.findById(type, id);
     if (!before) throw AppError.notFound(`${orgLabel(type)} not found`);
     const input = await parse(type, body);
@@ -58,7 +58,7 @@ export const organizationService = {
 
   /** Deletes rows that nothing uses; if any is still used, nothing is deleted and the message says where. */
   async remove(actor: Actor, type: OrgType, ids: number[]) {
-    accessService.require(actor.access, P.organization.delete);
+    accessService.require(actor.access, orgKey(type, 'delete'));
     const rows = await repo.findNames(type, ids);
     if (rows.length !== ids.length) throw AppError.notFound(`${orgLabel(type)} not found`);
     const used = await repo.usage(type, ids);

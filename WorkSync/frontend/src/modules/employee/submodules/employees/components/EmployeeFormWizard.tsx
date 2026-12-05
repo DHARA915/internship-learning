@@ -53,13 +53,12 @@ interface Props {
 }
 
 /** Horilla 3-step employee wizard: Personal → Work → Bank. Each step is validated before moving on. */
-const ORG_LOOKUPS: LookupType[] = ['companies', 'departments', 'job-positions', 'job-roles'];
 
 export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, currentPhoto = null, saving, onSubmit, onCancel }: Props) {
   const [step, setStep] = useState(0);
   const { can } = usePermission();
-  // "Create New …" in a dropdown needs the same permission as the Settings / Configuration page for that list.
-  const canCreateLookup = (type: LookupType) => can(ORG_LOOKUPS.includes(type) ? P.organization.create : P.configuration.create);
+  // "Create New …" in a dropdown needs create on that list's Settings page or Configuration tab.
+  const canCreateLookup = (type: LookupType) => can(type in P.orgPage ? P.orgPage[type as keyof typeof P.orgPage].create : P.configTab[type as keyof typeof P.configTab].create);
   const [formError, setFormError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>(null);

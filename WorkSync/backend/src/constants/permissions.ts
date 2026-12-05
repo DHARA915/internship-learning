@@ -20,31 +20,68 @@ export type FieldAccess = (typeof FIELD_ACCESS)[number];
 export const AUTO_RULES = ['all_users', 'has_direct_reports'] as const;
 export type AutoRule = (typeof AUTO_RULES)[number];
 
-interface FeatureDef { module: string; feature: string; label: string; actions: string[] }
+interface FeatureDef {
+  module: string;
+  /** Sidebar submodule (or Settings group) the feature belongs to; the role editor groups rows by it. */
+  submodule: string;
+  feature: string;
+  /** Row label: the page or tab name. */
+  label: string;
+  actions: string[];
+}
 
-/** Every feature and its actions, grouped as in the sidebar. */
+const CRUD = ['view', 'create', 'edit', 'delete'];
+
+/** Employee → Configuration: one feature per tab (key: `employee.configuration_<tab>.<action>`), by list type. */
+export const CONFIG_FEATURES = {
+  shifts: ['configuration_shift', 'Shift'],
+  'shift-schedules': ['configuration_shift_schedule', 'Shift Schedule'],
+  'rotating-shifts': ['configuration_rotating_shift', 'Rotating Shift'],
+  'work-types': ['configuration_work_type', 'Work Type'],
+  'rotating-work-types': ['configuration_rotating_work_type', 'Rotating Work Type'],
+  'employee-types': ['configuration_employee_type', 'Employee Type'],
+  'employee-tags': ['configuration_employee_tag', 'Employee Tag'],
+  'additional-info-fields': ['configuration_additional_info', 'Additional Info'],
+  'disciplinary-action-types': ['configuration_disciplinary_action_type', 'Disciplinary Action Type'],
+} as const;
+export type ConfigListType = keyof typeof CONFIG_FEATURES;
+/** e.g. configKey('shifts', 'edit') → 'employee.configuration_shift.edit' */
+export const configKey = (type: ConfigListType, action: string) => `employee.${CONFIG_FEATURES[type][0]}.${action}`;
+
+/** Settings → Organization: one feature per page (key: `settings.<page>.<action>`), by list type. */
+export const ORG_FEATURES = {
+  companies: ['company', 'Companies'],
+  departments: ['department', 'Departments'],
+  'job-positions': ['job_position', 'Job Positions'],
+  'job-roles': ['job_role', 'Job Roles'],
+} as const;
+export type OrgListType = keyof typeof ORG_FEATURES;
+/** e.g. orgKey('departments', 'create') → 'settings.department.create' */
+export const orgKey = (type: OrgListType, action: string) => `settings.${ORG_FEATURES[type][0]}.${action}`;
+
+/** Every feature and its actions, grouped by module and submodule as in the sidebar (each tab is its own row). */
 export const FEATURES: FeatureDef[] = [
-  { module: 'employee', feature: 'employee', label: 'Employees', actions: ['view', 'create', 'edit', 'archive', 'delete', 'export'] },
-  { module: 'employee', feature: 'note', label: 'Employee notes', actions: ['view', 'create', 'delete'] },
-  { module: 'employee', feature: 'document', label: 'Employee documents', actions: ['view', 'create', 'delete'] },
-  { module: 'employee', feature: 'org_chart', label: 'Organization Chart', actions: ['view'] },
-  { module: 'employee', feature: 'shift_request', label: 'Shift Requests', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
-  { module: 'employee', feature: 'shift_allocation', label: 'Shift Allocations', actions: ['view', 'create', 'delete', 'approve'] },
-  { module: 'employee', feature: 'work_type_request', label: 'Work Type Requests', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
-  { module: 'employee', feature: 'document_request', label: 'Document Requests', actions: ['view', 'create', 'delete', 'approve'] },
-  { module: 'employee', feature: 'rotating_shift', label: 'Rotating Shift Assign', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'employee', feature: 'rotating_work_type', label: 'Rotating Work Type Assign', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'employee', feature: 'shift_roster', label: 'Shift Roster', actions: ['view', 'edit', 'export'] },
-  { module: 'employee', feature: 'policy', label: 'Policies', actions: ['view', 'create', 'edit', 'publish', 'delete'] },
-  { module: 'employee', feature: 'faq', label: 'FAQ', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'employee', feature: 'disciplinary_action', label: 'Disciplinary Actions', actions: ['view', 'create', 'edit', 'delete', 'login_block'] },
-  { module: 'employee', feature: 'penalty', label: 'Penalty', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'employee', feature: 'configuration', label: 'Employee Configuration (shifts, work types, tags …)', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'settings', feature: 'organization', label: 'Organization (companies, departments, positions, roles)', actions: ['view', 'create', 'edit', 'delete'] },
-  { module: 'payroll', feature: 'contract', label: 'Contracts', actions: ['view', 'create', 'edit', 'delete', 'export'] },
-  { module: 'access', feature: 'account', label: 'Login accounts', actions: ['view', 'create', 'edit'] },
-  { module: 'access', feature: 'role', label: 'Roles & Permissions', actions: ['view', 'edit'] },
-  { module: 'access', feature: 'audit', label: 'Audit log', actions: ['view'] },
+  { module: 'employee', submodule: 'Employees', feature: 'employee', label: 'Employees', actions: ['view', 'create', 'edit', 'archive', 'delete', 'export'] },
+  { module: 'employee', submodule: 'Employees', feature: 'note', label: 'Notes (profile tab)', actions: ['view', 'create', 'delete'] },
+  { module: 'employee', submodule: 'Employees', feature: 'document', label: 'Documents (profile tab)', actions: ['view', 'create', 'delete'] },
+  { module: 'employee', submodule: 'Organization Chart', feature: 'org_chart', label: 'Organization Chart', actions: ['view'] },
+  { module: 'employee', submodule: 'Requests', feature: 'shift_request', label: 'Shift Requests', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
+  { module: 'employee', submodule: 'Requests', feature: 'work_type_request', label: 'Work Type Requests', actions: ['view', 'create', 'edit', 'delete', 'approve', 'export'] },
+  { module: 'employee', submodule: 'Requests', feature: 'document_request', label: 'Document Requests', actions: ['view', 'create', 'delete', 'approve'] },
+  { module: 'employee', submodule: 'Work Schedules', feature: 'shift_allocation', label: 'Shift Allocations', actions: ['view', 'create', 'delete', 'approve'] },
+  { module: 'employee', submodule: 'Work Schedules', feature: 'rotating_shift', label: 'Rotating Shift Assign', actions: ['view', 'create', 'edit', 'delete'] },
+  { module: 'employee', submodule: 'Work Schedules', feature: 'rotating_work_type', label: 'Rotating Work Type Assign', actions: ['view', 'create', 'edit', 'delete'] },
+  { module: 'employee', submodule: 'Work Schedules', feature: 'shift_roster', label: 'Shift Roster', actions: ['view', 'edit', 'export'] },
+  { module: 'employee', submodule: 'Policies & Discipline', feature: 'policy', label: 'Policies', actions: ['view', 'create', 'edit', 'publish', 'delete'] },
+  { module: 'employee', submodule: 'Policies & Discipline', feature: 'faq', label: 'FAQ (and Settings → FAQ Tags)', actions: CRUD },
+  { module: 'employee', submodule: 'Policies & Discipline', feature: 'disciplinary_action', label: 'Disciplinary Actions', actions: ['view', 'create', 'edit', 'delete', 'login_block'] },
+  { module: 'employee', submodule: 'Policies & Discipline', feature: 'penalty', label: 'Penalty', actions: CRUD },
+  ...Object.values(CONFIG_FEATURES).map(([feature, label]) => ({ module: 'employee', submodule: 'Configuration', feature, label, actions: CRUD })),
+  { module: 'payroll', submodule: 'Contracts', feature: 'contract', label: 'Contracts', actions: ['view', 'create', 'edit', 'delete', 'export'] },
+  ...Object.values(ORG_FEATURES).map(([feature, label]) => ({ module: 'settings', submodule: 'Organization', feature, label, actions: CRUD })),
+  { module: 'access', submodule: 'Users & Access', feature: 'account', label: 'Users & logins', actions: ['view', 'create', 'edit'] },
+  { module: 'access', submodule: 'Users & Access', feature: 'role', label: 'Roles & permissions', actions: ['view', 'edit'] },
+  { module: 'access', submodule: 'Users & Access', feature: 'audit', label: 'Audit log', actions: ['view'] },
 ];
 
 export interface PermissionDef { key: string; module: string; feature: string; action: string; label: string }
@@ -70,17 +107,9 @@ export const P = {
     delete: 'employee.disciplinary_action.delete', loginBlock: 'employee.disciplinary_action.login_block',
   },
   faq: { view: 'employee.faq.view', create: 'employee.faq.create', edit: 'employee.faq.edit', delete: 'employee.faq.delete' },
-  configuration: {
-    view: 'employee.configuration.view', create: 'employee.configuration.create',
-    edit: 'employee.configuration.edit', delete: 'employee.configuration.delete',
-  },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',
-  },
-  organization: {
-    view: 'settings.organization.view', create: 'settings.organization.create',
-    edit: 'settings.organization.edit', delete: 'settings.organization.delete',
   },
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },
   role: { view: 'access.role.view', edit: 'access.role.edit' },
@@ -95,6 +124,12 @@ const all = (feature: string, actions?: string[]) => {
   const f = FEATURES.find((x) => `${x.module}.${x.feature}` === feature)!;
   return (actions ?? f.actions).map((a) => `${feature}.${a}`);
 };
+
+/** Every Configuration tab and Organization page (`module.feature`). */
+const CONFIG_AND_ORG = [
+  ...Object.values(CONFIG_FEATURES).map(([f]) => `employee.${f}`),
+  ...Object.values(ORG_FEATURES).map(([f]) => `settings.${f}`),
+];
 
 export interface RoleDef {
   key: string;
@@ -161,7 +196,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
         ...all('employee.shift_roster', ['view', 'edit']),
         ...all('employee.policy', ['view', 'create', 'edit']), ...all('employee.faq'),
         ...all('employee.disciplinary_action'), ...all('employee.penalty', ['view', 'create']),
-        P.configuration.view, P.organization.view,
+        ...CONFIG_AND_ORG.map((f) => `${f}.view`),
         ...all('payroll.contract', ['view', 'create', 'edit', 'export']),
         P.account.view, P.account.create, P.account.edit,
       ]),
@@ -176,7 +211,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
       ...all('employee.shift_request'), ...all('employee.shift_allocation'), ...all('employee.work_type_request'),
       ...all('employee.document_request'), ...all('employee.rotating_shift'), ...all('employee.rotating_work_type'),
       ...all('employee.shift_roster'), ...all('employee.policy'), ...all('employee.disciplinary_action'), ...all('employee.penalty'),
-      ...all('employee.configuration'), ...all('settings.organization'), ...all('payroll.contract'),
+      ...CONFIG_AND_ORG.flatMap((f) => all(f)), ...all('payroll.contract'),
       P.role.view, P.role.edit, P.audit.view,
     ]),
     fields: { personal: 'edit', sensitive: 'edit' },

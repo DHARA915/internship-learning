@@ -17,7 +17,8 @@ export interface Role {
   edit_block: string | null;
 }
 
-export interface FeatureDef { module: string; feature: string; label: string; actions: string[] }
+/** One row of the role editor: a feature (usually a page or tab) of a sidebar submodule. */
+export interface FeatureDef { module: string; submodule: string; feature: string; label: string; actions: string[] }
 export interface RoleCatalog { features: FeatureDef[]; scopes: Scope[]; field_groups: FieldGroup[] }
 export interface RolesResponse { data: Role[]; catalog: RoleCatalog }
 

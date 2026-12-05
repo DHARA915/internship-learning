@@ -150,7 +150,7 @@ describe('/api/configuration/:type', () => {
   it('lets a view-only role list but not change anything', async () => {
     access.expand.mockResolvedValue({
       roles: [{ id: 4, key: 'hr_executive', name: 'HR Executive', grants_all: false }],
-      grants: [{ role_id: 4, key: 'employee.configuration.view', scope: 'all' }], fields: [],
+      grants: [{ role_id: 4, key: 'employee.configuration_shift.view', scope: 'all' }, { role_id: 4, key: 'employee.configuration_work_type.create', scope: 'all' }], fields: [],
     });
     repo.list.mockResolvedValue([] as never);
     const agent = await signedIn();
@@ -160,6 +160,9 @@ describe('/api/configuration/:type', () => {
     expect((await agent.delete('/api/configuration/shifts/1')).status).toBe(403);
     // "Create New" in the employee form follows the same permission.
     expect((await agent.post('/api/lookups/shifts').send({ name: 'X' })).status).toBe(403);
+    // Each tab has its own permission: viewing Shift does not open Work Type, creating a Work Type does not view Shift Schedule.
+    expect((await agent.get('/api/configuration/work-types')).status).toBe(403);
+    expect((await agent.get('/api/configuration/shift-schedules')).status).toBe(403);
   });
 
   it('gives no access without the permission', async () => {

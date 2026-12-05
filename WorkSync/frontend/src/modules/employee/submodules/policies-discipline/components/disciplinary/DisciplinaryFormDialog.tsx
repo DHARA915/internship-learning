@@ -105,7 +105,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   }, [options, row]);
   const type = types.find((t) => String(t.id) === values.action_type_id);
   const suspension = type?.action_type === 'suspension';
-  const canCreateType = can(P.configuration.create);
+  const canCreateType = can(P.configTab['disciplinary-action-types'].create);
   const typeOptions = [
     ...types.map((t) => ({ value: String(t.id), label: t.name })),
     ...(canCreateType ? [{ value: CREATE_ACTION, label: 'Create Action' }] : []),

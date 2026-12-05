@@ -28,7 +28,7 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Requests', to: '/employee/requests' },
       { label: 'Work Schedules', to: '/employee/work-schedules' },
       { label: 'Policies & Discipline', to: '/employee/policies-discipline', permission: POLICIES_DISCIPLINE_PERMISSION },
-      { label: 'Configuration', to: '/employee/employee-settings-view', permission: P.configuration.view },
+      { label: 'Configuration', to: '/employee/employee-settings-view', permission: P.configurationAny },
     ],
   },
   { label: 'Attendance', icon: CircleCheckBig },

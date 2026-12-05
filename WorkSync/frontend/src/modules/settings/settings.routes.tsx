@@ -1,8 +1,8 @@
 import type { RouteObject } from 'react-router';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 
-const org = (path: string, crumb: string): RouteObject => ({
-  path, handle: { crumb, permission: P.organization.view },
+const org = (path: keyof typeof P.orgPage, crumb: string): RouteObject => ({
+  path, handle: { crumb, permission: P.orgPage[path].view },
   lazy: async () => ({ Component: (await import('./submodules/organization/pages/OrganizationPage')).default }),
 });
 

@@ -1,5 +1,5 @@
 import { ZodError } from 'zod';
-import { P } from '../../constants/permissions.js';
+import { configKey } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
@@ -73,12 +73,12 @@ async function createSchedules(actor: Actor, { days: rawDays, ...body }: Record<
  */
 export const configurationService = {
   list(access: ResolvedAccess, type: ConfigType, q: ConfigQuery) {
-    accessService.require(access, P.configuration.view);
+    accessService.require(access, configKey(type, 'view'));
     return repo.list(type, q);
   },
 
   async create(actor: Actor, type: ConfigType, body: unknown) {
-    accessService.require(actor.access, P.configuration.create);
+    accessService.require(actor.access, configKey(type, 'create'));
     if (type === 'shift-schedules' && body && typeof body === 'object' && 'days' in body) return createSchedules(actor, body as Record<string, unknown>);
     const input = await parse(type, body);
     const id = await save(type, input);
@@ -88,7 +88,7 @@ export const configurationService = {
   },
 
   async update(actor: Actor, type: ConfigType, id: number, body: unknown) {
-    accessService.require(actor.access, P.configuration.edit);
+    accessService.require(actor.access, configKey(type, 'edit'));
     const before = await repo.findById(type, id);
     if (!before) throw AppError.notFound(`${configLabel(type)} not found`);
     const input = await parse(type, body);
@@ -100,7 +100,7 @@ export const configurationService = {
 
   /** Deletes rows that nothing uses; if any is still used, nothing is deleted and the message says where. */
   async remove(actor: Actor, type: ConfigType, ids: number[]) {
-    accessService.require(actor.access, P.configuration.delete);
+    accessService.require(actor.access, configKey(type, 'delete'));
     const rows = await repo.findNames(type, ids);
     if (rows.length !== ids.length) throw AppError.notFound(`${configLabel(type)} not found`);
     const used = await repo.usage(type, ids);

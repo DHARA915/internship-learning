@@ -2,6 +2,32 @@ import { useCallback, useMemo } from 'react';
 import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
 import type { FieldAccess, FieldGroup, Scope } from '@/modules/auth';
 
+/** view / create / edit / delete keys of one feature. */
+const crud = <K extends string>(feature: K) => ({
+  view: `${feature}.view`, create: `${feature}.create`, edit: `${feature}.edit`, delete: `${feature}.delete`,
+}) as const;
+
+/** Employee → Configuration: one feature per tab (keyed by the tab / API list type). */
+const CONFIG_TAB = {
+  shifts: crud('employee.configuration_shift'),
+  'shift-schedules': crud('employee.configuration_shift_schedule'),
+  'rotating-shifts': crud('employee.configuration_rotating_shift'),
+  'work-types': crud('employee.configuration_work_type'),
+  'rotating-work-types': crud('employee.configuration_rotating_work_type'),
+  'employee-types': crud('employee.configuration_employee_type'),
+  'employee-tags': crud('employee.configuration_employee_tag'),
+  'additional-info-fields': crud('employee.configuration_additional_info'),
+  'disciplinary-action-types': crud('employee.configuration_disciplinary_action_type'),
+};
+
+/** Settings → Organization: one feature per page. */
+const ORG_PAGE = {
+  companies: crud('settings.company'),
+  departments: crud('settings.department'),
+  'job-positions': crud('settings.job_position'),
+  'job-roles': crud('settings.job_role'),
+};
+
 /** Permission keys the UI checks, e.g. PERMISSIONS.employee.create (mirrors backend constants/permissions.ts). */
 export const PERMISSIONS = {
   employee: {
@@ -11,10 +37,10 @@ export const PERMISSIONS = {
   note: { view: 'employee.note.view', create: 'employee.note.create', delete: 'employee.note.delete' },
   document: { view: 'employee.document.view', create: 'employee.document.create', delete: 'employee.document.delete' },
   orgChart: { view: 'employee.org_chart.view' },
-  configuration: {
-    view: 'employee.configuration.view', create: 'employee.configuration.create',
-    edit: 'employee.configuration.edit', delete: 'employee.configuration.delete',
-  },
+  /** Per tab, e.g. PERMISSIONS.configTab['work-types'].create */
+  configTab: CONFIG_TAB,
+  /** Any Configuration tab opens the page. */
+  configurationAny: Object.values(CONFIG_TAB).map((t) => t.view),
   policy: {
     view: 'employee.policy.view', create: 'employee.policy.create', edit: 'employee.policy.edit',
     publish: 'employee.policy.publish', delete: 'employee.policy.delete',
@@ -29,10 +55,8 @@ export const PERMISSIONS = {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',
   },
-  organization: {
-    view: 'settings.organization.view', create: 'settings.organization.create',
-    edit: 'settings.organization.edit', delete: 'settings.organization.delete',
-  },
+  /** Per page, e.g. PERMISSIONS.orgPage.departments.view */
+  orgPage: ORG_PAGE,
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },
   role: { view: 'access.role.view', edit: 'access.role.edit' },
 } as const;
