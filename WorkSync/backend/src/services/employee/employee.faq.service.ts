@@ -3,7 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { faqRepository as repo } from '../../repositories/employee/employee.faq.repository.js';
-import { faqCategorySchema, faqSchema, faqTagSchema, type FaqQuery } from '../../validators/employee/employee.faq.validator.js';
+import { faqCategorySchema, faqLoadSchema, faqSchema, faqTagSchema, type FaqQuery } from '../../validators/employee/employee.faq.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
@@ -117,5 +117,52 @@ export const faqService = {
     const tag = await repo.createTag({ name: input.name, color });
     await audit(actor, 'tag_created', 'faq_tag', tag.id, { name: tag.name });
     return tag;
+  },
+
+  /** Load FAQs: the prewritten FAQs, each marked when it is already in the FAQ tab. */
+  templates(access: ResolvedAccess) {
+    accessService.require(access, P.faq.create);
+    return repo.templates();
+  },
+
+  /**
+   * Adds the chosen templates: creates missing categories and tags, and skips a question its category already has.
+   * Returns how many were added and the questions skipped.
+   */
+  async loadTemplates(actor: Actor, body: unknown) {
+    accessService.require(actor.access, P.faq.create);
+    const { template_ids } = faqLoadSchema.parse(body);
+    const templates = await repo.templatesByIds(template_ids);
+    if (!templates.length) throw AppError.unprocessable('Please correct the highlighted fields', { template_ids: 'Choose at least one FAQ' });
+    const result = await repo.transaction(async (trx) => {
+      const categories = new Map<string, number>();
+      const tags = new Map<string, number>();
+      let tagCount = await repo.tagCount(trx);
+      const added: string[] = [];
+      const skipped: string[] = [];
+      for (const t of templates) {
+        const key = t.category.toLowerCase();
+        let categoryId = categories.get(key) ?? (await repo.categoryIdByTitle(t.category, trx));
+        if (!categoryId) {
+          categoryId = await repo.createCategory({ title: t.category, description: `FAQs related to ${key} are shown here`, created_by: actor.userId }, trx);
+        }
+        categories.set(key, categoryId);
+        if (await repo.faqExists(categoryId, t.question, trx)) { skipped.push(t.question); continue; }
+        const tagIds: number[] = [];
+        for (const name of t.tags) {
+          const tagKey = name.toLowerCase();
+          let tagId = tags.get(tagKey) ?? (await repo.tagByName(name, trx))?.id;
+          if (!tagId) tagId = (await repo.createTag({ name, color: TAG_COLORS[tagCount++ % TAG_COLORS.length]! }, trx)).id;
+          tags.set(tagKey, tagId);
+          tagIds.push(tagId);
+        }
+        const faqId = await repo.createFaq({ category_id: categoryId, question: t.question, answer: t.answer, created_by: actor.userId, updated_by: actor.userId }, trx);
+        await repo.setTags(faqId, [...new Set(tagIds)], trx);
+        added.push(t.question);
+      }
+      return { added, skipped };
+    });
+    if (result.added.length) await audit(actor, 'templates_loaded', 'faq', null, { questions: result.added });
+    return { added: result.added.length, skipped: result.skipped };
   },
 };

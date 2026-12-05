@@ -14,6 +14,8 @@ export const buttonVariants = cva(
         primary: 'border-transparent bg-primary text-primary-foreground hover:bg-primary-active',
         /** Pale brand button, the second action of a form ("Save And Add Another") */
         soft: 'border-transparent bg-primary/45 text-primary-foreground hover:bg-primary/60',
+        /** Pale brand fill with brand text, solid on hover (card "View FAQs" / "View Policy") */
+        light: 'border-transparent bg-accent text-primary hover:bg-primary hover:text-primary-foreground',
         /** White button with pale brand outline ("Filter", "Actions") */
         outline: 'border-primary-line bg-secondary text-secondary-foreground hover:border-primary',
         /** Brand outline + brand text ("Select (27)") */

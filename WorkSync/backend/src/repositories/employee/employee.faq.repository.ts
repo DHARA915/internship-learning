@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
-import type { Faq, FaqCategory, FaqTag } from '../../types/employee/employee.faq.types.js';
+import type { Faq, FaqCategory, FaqTag, FaqTemplate } from '../../types/employee/employee.faq.types.js';
 
 /** Tags of each FAQ as a JSON array, ordered by name. */
 const TAGS = db.raw(`coalesce((select json_agg(json_build_object('id', t.id, 'name', t.name, 'color', t.color) order by t.name)
@@ -22,8 +22,8 @@ export const faqRepository = {
       .first('c.id', 'c.title', 'c.description', db.raw('(select count(*)::int from faqs f where f.category_id = c.id) as faq_count'));
   },
 
-  async createCategory(row: Record<string, unknown>): Promise<number> {
-    const [r] = await db('faq_categories').insert(row).returning('id');
+  async createCategory(row: Record<string, unknown>, trx: Knex = db): Promise<number> {
+    const [r] = await trx('faq_categories').insert(row).returning('id');
     return (r as { id: number }).id;
   },
   async updateCategory(id: number, row: Record<string, unknown>) {
@@ -67,8 +67,8 @@ export const faqRepository = {
   async tags(): Promise<FaqTag[]> {
     return db('faq_tags').orderBy('name').select('id', 'name', 'color');
   },
-  async createTag(row: { name: string; color: string }): Promise<FaqTag> {
-    const [tag] = await db('faq_tags').insert(row).returning(['id', 'name', 'color']);
+  async createTag(row: { name: string; color: string }, trx: Knex = db): Promise<FaqTag> {
+    const [tag] = await trx('faq_tags').insert(row).returning(['id', 'name', 'color']);
     return tag as FaqTag;
   },
   async missingTags(ids: number[]): Promise<number[]> {
@@ -76,8 +76,27 @@ export const faqRepository = {
     const found = new Set((await db('faq_tags').whereIn('id', ids).pluck('id')) as number[]);
     return ids.filter((id) => !found.has(id));
   },
-  async tagCount(): Promise<number> {
-    const [r] = await db('faq_tags').count<{ count: string }[]>('id as count');
+  async tagCount(trx: Knex = db): Promise<number> {
+    const [r] = await trx('faq_tags').count<{ count: string }[]>('id as count');
     return Number(r?.count ?? 0);
+  },
+
+  /** Load FAQs: every template, with `loaded` = an FAQ with that question is already in a category of that name. */
+  async templates(): Promise<FaqTemplate[]> {
+    return db('faq_templates as t').orderBy(['t.sort_order', 't.id']).select('t.id', 't.category', 't.question', 't.answer', 't.tags',
+      db.raw(`exists (select 1 from faqs f join faq_categories c on c.id = f.category_id
+        where lower(c.title) = lower(t.category) and lower(f.question) = lower(t.question)) as loaded`));
+  },
+  async templatesByIds(ids: number[]): Promise<FaqTemplate[]> {
+    return db('faq_templates').whereIn('id', ids).orderBy(['sort_order', 'id']).select('id', 'category', 'question', 'answer', 'tags');
+  },
+  async categoryIdByTitle(title: string, trx: Knex): Promise<number | undefined> {
+    return (await trx('faq_categories').whereRaw('lower(title) = lower(?)', [title]).first('id'))?.id;
+  },
+  async tagByName(name: string, trx: Knex): Promise<FaqTag | undefined> {
+    return trx('faq_tags').whereRaw('lower(name) = lower(?)', [name]).first('id', 'name', 'color');
+  },
+  async faqExists(categoryId: number, question: string, trx: Knex) {
+    return !!(await trx('faqs').where({ category_id: categoryId }).whereRaw('lower(question) = lower(?)', [question]).first('id'));
   },
 };

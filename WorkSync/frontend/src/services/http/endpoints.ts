@@ -79,6 +79,8 @@ export const endpoints = {
     faqs: '/faq/faqs',
     faq: (id: number) => `/faq/faqs/${id}`,
     tags: '/faq/tags',
+    templates: '/faq/templates',
+    loadTemplates: '/faq/templates/load',
   },
   lookups: {
     employee: '/lookups/employee',

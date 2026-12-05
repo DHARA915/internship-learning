@@ -12,6 +12,10 @@ export const useFaqCategory = (id: number | null) =>
 export const useFaqs = (params: FaqListParams, enabled = true) =>
   useQuery({ queryKey: queryKeys.faq.faqs(params), queryFn: () => faqService.faqs(params), enabled, placeholderData: keepPreviousData });
 
+/** Load FAQs dialog: fetched only while it is open. */
+export const useFaqTemplates = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.faq.templates(), queryFn: faqService.templates, enabled });
+
 export const useFaqTags = () => useQuery({ queryKey: queryKeys.faq.tags(), queryFn: faqService.tags, staleTime: 5 * 60_000 });
 
 /** Every FAQ change refreshes categories (their counts), FAQ lists and tags. */
@@ -29,6 +33,7 @@ export function useFaqMutations() {
       onSettled: refresh,
     }),
     removeFaq: useMutation({ mutationFn: (id: number) => faqService.removeFaq(id), onSettled: refresh }),
+    loadTemplates: useMutation({ mutationFn: (ids: number[]) => faqService.loadTemplates(ids), onSettled: refresh }),
     createTag: useMutation({ mutationFn: (name: string) => faqService.createTag(name), onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.faq.tags() }) }),
   };
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { CircleHelp, SquarePlus } from 'lucide-react';
+import { CircleHelp, Download, Settings, SquarePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -13,6 +14,8 @@ import { useFaqCategories, useFaqMutations, useFaqs } from '@/hooks/queries/empl
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { FaqCategory } from '../../types/faq.types';
 import { TabPanel } from '../TabPanel';
+import { CardGrid } from '../ContentCard';
+import { LoadFaqsDialog } from './LoadFaqsDialog';
 import { FaqCategoryCard } from './FaqCategoryCard';
 import { FaqCategoryFormDialog } from './FaqCategoryFormDialog';
 import { FaqCategoryView } from './FaqCategoryView';
@@ -46,6 +49,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
   const { removeCategory } = useFaqMutations();
   const [form, setForm] = useState<'new' | FaqCategory | null>(null);
   const [deleting, setDeleting] = useState<FaqCategory | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const runDelete = () => deleting && removeCategory.mutate(deleting.id, {
     onSuccess: () => toast.success('FAQ category deleted successfully.'),
@@ -61,22 +65,31 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
   ) : !list.length ? (
     <EmptyState icon={CircleHelp} title="No FAQ categories yet" />
   ) : (
-    <div className="grid gap-3 p-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+    <CardGrid>
       {list.map((c) => (
         <FaqCategoryCard key={c.id} category={c} onView={() => onOpen(c.id)}
           onEdit={can(P.edit) ? () => setForm(c) : undefined}
           onDelete={can(P.delete) ? () => setDeleting(c) : undefined} />
       ))}
-    </div>
+    </CardGrid>
   );
 
   return (
     <TabPanel title="FAQ Categories" description={manage ? tab.description : 'Answers to common questions.'} actions={<>
       <SearchInput value={search} onChange={setSearch} placeholder="Search in FAQs..." />
+      {can(P.create) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setLoading(true)}><Download className="size-4" /> Load FAQs</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {can(P.create) && <Button onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
       {body}
       <FaqCategoryFormDialog target={form} onClose={() => setForm(null)} />
+      <LoadFaqsDialog open={loading} onClose={() => setLoading(false)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} busy={removeCategory.isPending}
         message={deleting ? `Are you sure you want to delete "${deleting.title}" and its ${deleting.faq_count} FAQ(s)?` : ''} onConfirm={runDelete} />
     </TabPanel>

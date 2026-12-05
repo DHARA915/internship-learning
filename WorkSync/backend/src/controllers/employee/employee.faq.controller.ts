@@ -50,4 +50,10 @@ export const faqController = {
   async createTag(req: Request, res: Response) {
     res.status(HTTP_STATUS.CREATED).json(await service.createTag(await actor(req), req.body));
   },
+  async templates(req: Request, res: Response) {
+    res.json({ data: await service.templates(await loadAccess(req)) });
+  },
+  async loadTemplates(req: Request, res: Response) {
+    res.status(HTTP_STATUS.CREATED).json(await service.loadTemplates(await actor(req), req.body));
+  },
 };

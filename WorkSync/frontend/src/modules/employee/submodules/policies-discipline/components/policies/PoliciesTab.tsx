@@ -12,6 +12,7 @@ import { usePolicies, usePolicyMutations } from '@/hooks/queries/employee/usePol
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { PolicyListItem } from '../../types/policy.types';
 import { TabPanel } from '../TabPanel';
+import { CardGrid } from '../ContentCard';
 import { PolicyCard } from './PolicyCard';
 import { PolicyFormDialog } from './PolicyFormDialog';
 import { PolicyViewDialog } from './PolicyViewDialog';
@@ -56,7 +57,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
         ) : !policies.length ? (
           <EmptyState icon={FileText} title={query ? `No policies match "${query}"` : 'No policies available at the moment'} />
         ) : (
-          <div className="grid gap-3 p-1 sm:grid-cols-2 xl:grid-cols-3">
+          <CardGrid>
             {policies.map((p) => (
               <PolicyCard key={p.id} policy={p} manage={manage} onView={() => setViewing(p.id)}
                 onEdit={allowed.edit ? () => setForm(p.id) : undefined}
@@ -64,7 +65,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
                 onTogglePublish={allowed.publish ? () => togglePublish(p) : undefined}
                 publishing={publish.isPending && publish.variables?.id === p.id} />
             ))}
-          </div>
+          </CardGrid>
         )}
 
       <PolicyFormDialog target={form} onClose={() => setForm(null)} />

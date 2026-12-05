@@ -15,6 +15,7 @@ vi.mock('../../../src/repositories/employee/employee.faq.repository.js', () => (
     categories: vi.fn(async () => []), findCategory: vi.fn(), createCategory: vi.fn(async () => 3), updateCategory: vi.fn(), removeCategory: vi.fn(),
     faqs: vi.fn(async () => []), findFaq: vi.fn(), createFaq: vi.fn(async () => 9), updateFaq: vi.fn(), setTags: vi.fn(), removeFaq: vi.fn(),
     tags: vi.fn(async () => []), createTag: vi.fn(async (r: object) => ({ id: 4, ...r })), missingTags: vi.fn(async () => []), tagCount: vi.fn(async () => 1),
+    templates: vi.fn(async () => []), templatesByIds: vi.fn(async () => []), categoryIdByTitle: vi.fn(), tagByName: vi.fn(), faqExists: vi.fn(async () => false),
   },
 }));
 
@@ -109,5 +110,35 @@ describe('/api/faq', () => {
     expect((await agent.delete('/api/faq/faqs/77')).status).toBe(404);
     repo.findCategory.mockResolvedValueOnce(undefined as never);
     expect((await agent.get('/api/faq/categories/77/faqs')).status).toBe(404);
+  });
+
+  it('Load FAQs: only for FAQ creators', async () => {
+    const agent = await signedIn(EMPLOYEE);
+    expect((await agent.get('/api/faq/templates')).status).toBe(403);
+    expect((await agent.post('/api/faq/templates/load').send({ template_ids: [1] })).status).toBe(403);
+    expect((await (await signedIn(HR)).get('/api/faq/templates')).status).toBe(200);
+  });
+
+  it('Load FAQs: creates missing categories and tags once, and skips questions already there', async () => {
+    repo.templatesByIds.mockResolvedValueOnce([
+      { id: 1, category: 'Asset', question: 'How do I request an asset?', answer: 'Ask.', tags: ['Asset', 'Request'] },
+      { id: 2, category: 'Asset', question: 'How do I return an asset?', answer: 'Return it.', tags: ['Asset'] },
+      { id: 3, category: 'Leave', question: 'How?', answer: 'Like this.', tags: [] },
+    ]);
+    repo.categoryIdByTitle.mockImplementation(async (title) => (title === 'Leave' ? 3 : undefined));
+    repo.tagByName.mockImplementation(async (name) => (name === 'Request' ? { id: 7, name, color: '#000000' } : undefined));
+    repo.createCategory.mockResolvedValueOnce(5);
+    repo.faqExists.mockImplementation(async (categoryId) => categoryId === 3);
+    const agent = await signedIn(HR);
+    expect((await agent.post('/api/faq/templates/load').send({ template_ids: [] })).status).toBe(422);
+    const res = await agent.post('/api/faq/templates/load').send({ template_ids: [1, 2, 3, 3] });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ added: 2, skipped: ['How?'] });
+    expect(repo.createCategory).toHaveBeenCalledTimes(1);
+    expect(repo.createCategory.mock.calls[0]![0]).toMatchObject({ title: 'Asset' });
+    expect(repo.createTag).toHaveBeenCalledTimes(1);
+    expect(repo.setTags).toHaveBeenNthCalledWith(1, 9, [4, 7], expect.anything());
+    expect(repo.setTags).toHaveBeenNthCalledWith(2, 9, [4], expect.anything());
+    expect(repo.templatesByIds).toHaveBeenCalledWith([1, 2, 3]);
   });
 });

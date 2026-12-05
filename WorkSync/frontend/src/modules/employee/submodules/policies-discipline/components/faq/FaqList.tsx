@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, CircleHelp } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { ColorTag } from '@/components/common/ColorTag';
+import { ColorTagList } from '@/components/common/ColorTagList';
 import { ActionsMenu, type MenuAction } from '@/components/common/ActionsMenu';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { Faq } from '../../types/faq.types';
@@ -37,17 +37,18 @@ function FaqItem({ faq, open, onToggle, showCategory, actions }: { faq: Faq; ope
   const panel = useId();
   return (
     <li className="overflow-hidden rounded-md border border-primary-line">
-      <div className="flex items-center gap-2 bg-accent pr-2">
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle}
-          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-left text-sm text-primary">
-          <span className="min-w-[160px] flex-1 font-medium">{faq.question}</span>
-          <span className="flex flex-wrap items-center gap-1.5">
-            {showCategory && <span className="rounded-full bg-card px-2 py-px text-[11px] text-text-soft">{faq.category_title}</span>}
-            {faq.tags.map((t) => <ColorTag key={t.id} name={t.name} color={t.color} />)}
-          </span>
-          <ChevronDown aria-hidden className={cn('size-4 shrink-0 transition-transform', open && 'rotate-180')} />
+      {/* The whole row toggles; the question is the keyboard button, tags and ⋮ stay outside it. */}
+      <div className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 bg-accent py-2 pr-2 pl-4" onClick={onToggle}>
+        <button type="button" aria-expanded={open} aria-controls={panel} onClick={(e) => { e.stopPropagation(); onToggle(); }}
+          className="min-w-[160px] flex-1 py-1 text-left text-sm font-medium text-primary outline-none focus-visible:underline">
+          {faq.question}
         </button>
-        <ActionsMenu label={`Actions for ${faq.question}`} actions={actions} />
+        <span className="flex items-center gap-1.5">
+          {showCategory && <span className="rounded-full bg-card px-2 py-px text-[11px] text-text-soft">{faq.category_title}</span>}
+          <ColorTagList tags={faq.tags} />
+          <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-primary transition-transform', open && 'rotate-180')} />
+          <span onClick={(e) => e.stopPropagation()}><ActionsMenu label={`Actions for ${faq.question}`} actions={actions} /></span>
+        </span>
       </div>
       {open && <div id={panel} className="px-4 py-3 text-sm whitespace-pre-line text-foreground">{faq.answer}</div>}
     </li>

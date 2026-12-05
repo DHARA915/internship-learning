@@ -22,3 +22,6 @@ faqRouter.delete('/faqs/:id', authorize(P.faq.delete), c.removeFaq);
 
 faqRouter.get('/tags', authorize(P.faq.view), c.tags);
 faqRouter.post('/tags', authorize(P.faq.create, P.faq.edit), c.createTag);
+
+faqRouter.get('/templates', authorize(P.faq.create), c.templates);
+faqRouter.post('/templates/load', authorize(P.faq.create), c.loadTemplates);

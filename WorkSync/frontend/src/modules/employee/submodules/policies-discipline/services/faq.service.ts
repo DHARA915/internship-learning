@@ -1,7 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
-import type { Faq, FaqCategory, FaqCategoryInput, FaqInput, FaqListParams, FaqTag } from '../types/faq.types';
+import type { Faq, FaqCategory, FaqCategoryInput, FaqInput, FaqListParams, FaqTag, FaqLoadResult, FaqTemplate } from '../types/faq.types';
 
 const e = endpoints.faq;
 
@@ -24,4 +24,8 @@ export const faqService = {
 
   tags: async () => (await httpClient.get<{ data: FaqTag[] }>(e.tags)).data.data,
   createTag: async (name: string) => (await httpClient.post<FaqTag>(e.tags, { name })).data,
+
+  /** Load FAQs: prewritten FAQs, and adding the chosen ones. */
+  templates: async () => (await httpClient.get<{ data: FaqTemplate[] }>(e.templates)).data.data,
+  loadTemplates: async (templateIds: number[]) => (await httpClient.post<FaqLoadResult>(e.loadTemplates, { template_ids: templateIds })).data,
 };
