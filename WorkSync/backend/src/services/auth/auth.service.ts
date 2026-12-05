@@ -52,6 +52,9 @@ export const authService = {
       throw AppError.unauthorized(INVALID);
     }
     if (!user.is_active) throw AppError.unauthorized('This account is disabled. Please contact HR.');
+    if (user.login_blocked) {
+      throw AppError.unauthorized('Your login is blocked by a disciplinary action. Please contact HR.');
+    }
     if (user.must_change_password && user.temp_password_expires_at && new Date(user.temp_password_expires_at) < new Date()) {
       throw AppError.unauthorized('Your temporary password has expired. Ask HR for a new one.');
     }
@@ -71,6 +74,8 @@ export const authService = {
       const { sub, sv } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
       const user = await userRepository.findById(Number(sub));
       if (!user?.is_active || user.session_version !== sv) return null;
+      // A login-blocking disciplinary action (suspension, dismissal) also ends sessions already open.
+      if (user.login_blocked) return null;
       return toAuthUser(user);
     } catch {
       return null;

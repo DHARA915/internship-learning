@@ -1,0 +1,66 @@
+import { useMemo } from 'react';
+import { Lock } from 'lucide-react';
+import { FormField } from '@/components/common/form-field';
+import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import type { AudienceIds } from '../../types/policy.types';
+import { AudiencePreview } from './AudiencePreview';
+
+export interface AudienceValue extends AudienceIds { is_visible_to_all: boolean }
+
+interface Props {
+  value: AudienceValue;
+  onChange: (value: AudienceValue) => void;
+  errors: Partial<Record<keyof AudienceValue, string>>;
+  /** HR Executive on a published policy: shown but not changeable. */
+  locked?: boolean;
+}
+
+const toStrings = (ids: number[]) => ids.map(String);
+const toIds = (v: string[]) => v.map(Number);
+
+/**
+ * "Publish to all" switch; when off, Employees, Department and Job Position pickers. Picks combine with OR
+ * (anyone matching at least one), so the pickers never filter each other.
+ */
+export function PolicyAudienceFields({ value, onChange, errors, locked }: Props) {
+  const { data: lookups } = useEmployeeLookups();
+  const options = useMemo(() => {
+    const departments = new Map((lookups?.departments ?? []).map((d) => [d.id, d.name]));
+    return {
+      employees: (lookups?.managers ?? []).map((e) => ({ value: String(e.id), label: e.name })),
+      departments: (lookups?.departments ?? []).map((d) => ({ value: String(d.id), label: d.name })),
+      // Names repeat across departments ("Manager"), so the department is part of the label.
+      jobPositions: (lookups?.jobPositions ?? []).map((j) => ({
+        value: String(j.id), label: j.department_id && departments.has(j.department_id) ? `${j.name} (${departments.get(j.department_id)})` : j.name,
+      })),
+    };
+  }, [lookups]);
+  const set = (patch: Partial<AudienceValue>) => onChange({ ...value, ...patch });
+
+  return (
+    <div className="space-y-3">
+      <FormField type="switch" name="is_visible_to_all" label="Publish to all" disabled={locked}
+        help="On: every employee sees this policy. Off: only the employees, departments and job positions you choose."
+        value={value.is_visible_to_all} onChange={(v) => set({ is_visible_to_all: v })} />
+
+      {locked && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Lock className="size-3.5" /> Only HR Manager can change who sees a published policy.
+        </p>
+      )}
+
+      {!value.is_visible_to_all && (
+        <fieldset disabled={locked} className="space-y-3 rounded-md border border-border p-3">
+          <legend className="px-1 text-xs text-muted-foreground">Visible to anyone who matches at least one selection</legend>
+          <FormField type="multiselect" name="employee_ids" label="Employees" placeholder="Choose employees"
+            options={options.employees} value={toStrings(value.employee_ids)} onChange={(v) => set({ employee_ids: toIds(v) })} error={errors.employee_ids} />
+          <FormField type="multiselect" name="department_ids" label="Department" placeholder="Choose departments" helperText="Everyone currently in these departments"
+            options={options.departments} value={toStrings(value.department_ids)} onChange={(v) => set({ department_ids: toIds(v) })} error={errors.department_ids} />
+          <FormField type="multiselect" name="job_position_ids" label="Job Position" placeholder="Choose job positions" helperText="Everyone currently in these job positions"
+            options={options.jobPositions} value={toStrings(value.job_position_ids)} onChange={(v) => set({ job_position_ids: toIds(v) })} error={errors.job_position_ids} />
+          <AudiencePreview audience={value} />
+        </fieldset>
+      )}
+    </div>
+  );
+}

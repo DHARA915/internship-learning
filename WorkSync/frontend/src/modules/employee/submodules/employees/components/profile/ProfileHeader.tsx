@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { Link, useNavigate } from 'react-router';
 import { ArrowLeft, Briefcase, Building2, ChevronLeft, ChevronRight, Mail, Phone, Send } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
@@ -47,9 +48,9 @@ export function ProfileHeader({ detail, prevId, nextId, settings }: Props) {
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <Link to={paths.employee.list()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-sm font-medium hover:border-primary-line hover:text-primary">
-          <ArrowLeft className="size-4" /> Back
-        </Link>
+        <Button asChild variant="muted" className="h-9 px-3.5 text-sm">
+          <Link to={paths.employee.list()}><ArrowLeft className="size-4" /> Back</Link>
+        </Button>
         {settings}
         <div className="flex overflow-hidden rounded-lg border border-border bg-card">
           <button type="button" aria-label="Previous employee" disabled={!prevId} onClick={() => prevId && navigate(paths.employee.view(prevId))} className={navBtn}><ChevronLeft className="size-4" /></button>

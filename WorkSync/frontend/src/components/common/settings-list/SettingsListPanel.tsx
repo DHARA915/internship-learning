@@ -43,6 +43,8 @@ interface SettingsListPanelProps<T extends SettingsRow> {
   /** How groups show: `table` (default) keeps every column; `list` is the one-column GroupedList (Settings → Job Positions). */
   groupStyle?: 'table' | 'list';
   can: { create: boolean; edit: boolean; delete: boolean };
+  /** Row checkboxes with "Select (N)" and bulk delete (default true with the delete permission). */
+  bulkSelect?: boolean;
   onCreate: () => void;
   onEdit: (row: T) => void;
   /** Deletes the ids; resolves when done (the caller shows the toast). */
@@ -84,7 +86,7 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const plural = p.plural ?? `${p.noun.toLowerCase()}s`;
   const look = LOOK[p.look ?? 'bar'];
-  const selectable = p.can.delete && !p.groupBy;
+  const selectable = p.can.delete && !p.groupBy && p.bulkSelect !== false;
   const shownIds = p.rows.map((r) => r.id);
   const picked = shownIds.filter((id) => selected.has(id));
 

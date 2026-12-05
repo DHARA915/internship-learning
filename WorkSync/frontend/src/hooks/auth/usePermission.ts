@@ -15,6 +15,16 @@ export const PERMISSIONS = {
     view: 'employee.configuration.view', create: 'employee.configuration.create',
     edit: 'employee.configuration.edit', delete: 'employee.configuration.delete',
   },
+  policy: {
+    view: 'employee.policy.view', create: 'employee.policy.create', edit: 'employee.policy.edit',
+    publish: 'employee.policy.publish', delete: 'employee.policy.delete',
+  },
+  faq: { view: 'employee.faq.view', create: 'employee.faq.create', edit: 'employee.faq.edit', delete: 'employee.faq.delete' },
+  disciplinaryAction: {
+    view: 'employee.disciplinary_action.view', create: 'employee.disciplinary_action.create', edit: 'employee.disciplinary_action.edit',
+    delete: 'employee.disciplinary_action.delete', loginBlock: 'employee.disciplinary_action.login_block',
+  },
+  penalty: { view: 'employee.penalty.view', create: 'employee.penalty.create', edit: 'employee.penalty.edit', delete: 'employee.penalty.delete' },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',

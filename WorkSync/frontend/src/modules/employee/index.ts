@@ -12,3 +12,11 @@ export { configurationService } from './submodules/configuration/services/config
 export type * from './submodules/configuration/types/configuration.types';
 export { orgChartService, buildOrgTree, findOrgPath } from './submodules/org-chart/services/orgChart.service';
 export type { OrgChart, OrgChartMember, OrgNode, OrgSearchPath } from './submodules/org-chart/types/orgChart.types';
+export { POLICIES_DISCIPLINE_PERMISSION } from './submodules/policies-discipline/constants/policiesDiscipline.tabs';
+export { policyService } from './submodules/policies-discipline/services/policy.service';
+export type * from './submodules/policies-discipline/types/policy.types';
+export { faqService } from './submodules/policies-discipline/services/faq.service';
+export { FaqTagFormDialog } from './submodules/policies-discipline/components/faq/FaqTagFormDialog';
+export type * from './submodules/policies-discipline/types/faq.types';
+export { disciplinaryService } from './submodules/policies-discipline/services/disciplinary.service';
+export type * from './submodules/policies-discipline/types/disciplinary.types';

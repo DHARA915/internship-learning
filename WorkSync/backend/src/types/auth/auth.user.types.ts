@@ -13,6 +13,8 @@ export interface UserRecord {
   password_changed_at: Date | null;
   failed_logins: number;
   locked_until: Date | null;
+  /** A disciplinary action (suspension, dismissal) blocks sign-in right now. */
+  login_blocked?: boolean;
   last_login_at: Date | null;
   created_at: Date;
   updated_at: Date;

@@ -1,15 +1,19 @@
 import { db } from '../../config/database.js';
+import { loginBlockedSql } from '../employee/employee.disciplinary.repository.js';
 import type { UserRecord } from '../../types/auth/auth.user.types.js';
+
+/** Every column, plus whether a disciplinary action blocks the user's login right now. */
+const WITH_BLOCK = () => ['users.*', db.raw(`(users.employee_id is not null and ${loginBlockedSql('users.employee_id')}) as login_blocked`)];
 
 /** Data access for the `users` table. Only repositories talk to the database. */
 export const userRepository = {
   /** Login accepts the username or the email (case-insensitive). */
   findByLogin(login: string): Promise<UserRecord | undefined> {
-    return db<UserRecord>('users').whereRaw('lower(username) = lower(?)', [login]).orWhereRaw('lower(email) = lower(?)', [login]).first();
+    return db<UserRecord>('users').whereRaw('lower(username) = lower(?)', [login]).orWhereRaw('lower(email) = lower(?)', [login]).first(...WITH_BLOCK());
   },
 
   findById(id: number): Promise<UserRecord | undefined> {
-    return db<UserRecord>('users').where({ id }).first();
+    return db<UserRecord>('users').where({ id }).first(...WITH_BLOCK());
   },
 
   /** Successful sign-in: clears failed attempts. */

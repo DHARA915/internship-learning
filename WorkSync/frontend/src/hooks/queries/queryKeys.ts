@@ -34,6 +34,27 @@ export const queryKeys = {
     all: ['organization'] as const,
     list: (type: string, params: object) => [...queryKeys.organization.all, type, params] as const,
   },
+  policies: {
+    all: ['policies'] as const,
+    list: (params: object) => [...queryKeys.policies.all, 'list', params] as const,
+    detail: (id: number) => [...queryKeys.policies.all, 'detail', id] as const,
+    audiencePreview: (audience: object) => [...queryKeys.policies.all, 'audience-preview', audience] as const,
+  },
+  disciplinaryActions: {
+    all: ['disciplinary-actions'] as const,
+    list: (params: object) => [...queryKeys.disciplinaryActions.all, 'list', params] as const,
+    options: () => [...queryKeys.disciplinaryActions.all, 'options'] as const,
+    actionTypes: () => [...queryKeys.disciplinaryActions.all, 'action-types'] as const,
+  },
+  faq: {
+    all: ['faq'] as const,
+    categories: (params: object) => [...queryKeys.faq.all, 'categories', params] as const,
+    category: (id: number) => [...queryKeys.faq.all, 'category', id] as const,
+    faqs: (params: object) => [...queryKeys.faq.all, 'faqs', params] as const,
+    tags: () => [...queryKeys.faq.all, 'tags'] as const,
+    tagList: (params: object) => [...queryKeys.faq.all, 'tags', params] as const,
+    templates: () => [...queryKeys.faq.all, 'templates'] as const,
+  },
   contracts: {
     all: ['contracts'] as const,
     detail: (id: number) => [...queryKeys.contracts.all, 'detail', id] as const,

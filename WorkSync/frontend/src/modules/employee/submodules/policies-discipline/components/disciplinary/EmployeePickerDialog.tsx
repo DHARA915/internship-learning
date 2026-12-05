@@ -1,0 +1,171 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { ChevronDown, Search, X } from 'lucide-react';
+import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Combobox } from '@/components/ui/combobox';
+import { Avatar } from '@/components/ui/avatar';
+import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { employeeLabel } from './employeeLabel';
+
+/** An employee the picker can offer, with the work info its filters use. */
+export interface PickerEmployee {
+  id: number; name: string; badge_id: string | null; photo_url: string | null;
+  department_id?: number | null; job_position_id?: number | null; company_id?: number | null; work_type_id?: number | null;
+  shift_id?: number | null; employee_type_id?: number | null; job_role_id?: number | null; date_joining?: string | null;
+}
+
+type WorkKey = 'department_id' | 'job_position_id' | 'company_id' | 'work_type_id' | 'shift_id' | 'employee_type_id' | 'job_role_id';
+type Filters = Partial<Record<WorkKey | 'joined_from' | 'joined_to', string>>;
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  employees: PickerEmployee[];
+  /** Ids already chosen in the form (ticked when the picker opens). */
+  value: number[];
+  onAdd: (ids: number[]) => void;
+}
+
+
+/** Accordion section of the filter panel. */
+function Section({ title, defaultOpen, children }: { title: string; defaultOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  return (
+    <div className="border-b border-border">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between py-3 text-[13px] font-semibold">
+        {title}<ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && <div className="space-y-2.5 pb-3">{children}</div>}
+    </div>
+  );
+}
+
+/**
+ * Horilla employee picker (the "Filter" button next to an Employees field): filters on the left (name or badge,
+ * work info, joining date), the matching employees with checkboxes on the right, "N selected", Cancel / Add.
+ */
+export function EmployeePickerDialog({ open, onOpenChange, employees, value, onAdd }: Props) {
+  const { data: lookups } = useEmployeeLookups();
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<Filters>({});
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+
+  // Start fresh each time it opens, from the ids already in the form.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      setPicked(new Set(value));
+      setSearch('');
+      setFilters({});
+    }
+    wasOpen.current = open;
+  }, [open, value]);
+
+  const options = (list?: { id: number; name: string }[]) => (list ?? []).map((x) => ({ value: String(x.id), label: x.name }));
+  const workFields: [WorkKey, string, { id: number; name: string }[] | undefined][] = [
+    ['department_id', 'Department', lookups?.departments],
+    ['job_position_id', 'Job position', lookups?.jobPositions.filter((j) => !filters.department_id || String(j.department_id) === filters.department_id)],
+    ['company_id', 'Company', lookups?.companies],
+    ['work_type_id', 'Work type', lookups?.workTypes],
+    ['shift_id', 'Shift', lookups?.shifts],
+    ['employee_type_id', 'Employee type', lookups?.employeeTypes],
+    ['job_role_id', 'Job role', lookups?.jobRoles.filter((r) => !filters.job_position_id || String(r.job_position_id) === filters.job_position_id)],
+  ];
+  const set = (k: keyof Filters, v: string) => setFilters((f) => ({ ...f, [k]: v || undefined }));
+
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return employees.filter((e) => (!q || e.name.toLowerCase().includes(q) || (e.badge_id ?? '').toLowerCase().includes(q))
+      && workFields.every(([k]) => !filters[k] || String(e[k] ?? '') === filters[k])
+      && (!filters.joined_from || (!!e.date_joining && e.date_joining >= filters.joined_from))
+      && (!filters.joined_to || (!!e.date_joining && e.date_joining <= filters.joined_to)));
+    // workFields only changes with lookups / filters, which are listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employees, search, filters]);
+
+  const allShown = shown.length > 0 && shown.every((e) => picked.has(e.id));
+  const toggle = (id: number) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleShown = () => setPicked((s) => {
+    const n = new Set(s);
+    shown.forEach((e) => (allShown ? n.delete(e.id) : n.add(e.id)));
+    return n;
+  });
+  const check = 'size-4 cursor-pointer rounded-sm accent-primary';
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[80] bg-backdrop" />
+        <DialogPrimitive.Content aria-describedby={undefined}
+          className="fixed top-1/2 left-1/2 z-[80] flex h-[640px] max-h-[calc(100vh-32px)] w-[700px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-card text-foreground shadow-pop sm:flex-row">
+          <aside className="flex min-h-0 flex-col border-border p-5 sm:w-[280px] sm:border-r max-sm:max-h-[40vh] max-sm:border-b">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Filters</h3>
+              <button type="button" onClick={() => { setSearch(''); setFilters({}); }} className="text-[13px] text-primary hover:underline">Reset filters</button>
+            </div>
+            <div className="relative mb-2">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input aria-label="Name or Badge ID" placeholder="Name or Badge ID" value={search} onChange={(e) => setSearch(e.target.value)} className="h-[38px] pl-9" />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <Section title="Work info" defaultOpen>
+                {workFields.map(([k, label, list]) => (
+                  <div key={k}>
+                    <label htmlFor={`picker-${k}`} className="mb-1 block text-xs font-medium text-text-soft">{label}</label>
+                    <Combobox id={`picker-${k}`} look="form" aria-label={label} value={filters[k] ?? ''} onChange={(v) => set(k, v)} options={options(list)} placeholder="" />
+                  </div>
+                ))}
+              </Section>
+              <Section title="Joining date">
+                {(['joined_from', 'joined_to'] as const).map((k) => (
+                  <div key={k}>
+                    <label htmlFor={`picker-${k}`} className="mb-1 block text-xs font-medium text-text-soft">{k === 'joined_from' ? 'From' : 'To'}</label>
+                    <Input id={`picker-${k}`} type="date" value={filters[k] ?? ''} onChange={(e) => set(k, e.target.value)} className="h-[38px]" />
+                  </div>
+                ))}
+              </Section>
+            </div>
+          </aside>
+
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col p-5">
+            <div className="mb-3 flex items-start justify-between">
+              <div>
+                <DialogPrimitive.Title className="text-[17px] font-bold">Employees</DialogPrimitive.Title>
+                <p className="text-[13px] text-muted-foreground">{shown.length} / {employees.length}</p>
+              </div>
+              <DialogPrimitive.Close aria-label="Close" className="grid size-7 place-items-center rounded-full text-text-label hover:bg-muted hover:text-foreground">
+                <X className="size-4" />
+              </DialogPrimitive.Close>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-border">
+              <table className="w-full text-[13px]">
+                <thead className="sticky top-0 z-[1] bg-muted">
+                  <tr>
+                    <th className="w-11 px-3 py-2.5"><input type="checkbox" aria-label="Select all shown" className={check} checked={allShown} onChange={toggleShown} /></th>
+                    <th className="py-2.5 text-left text-[11px] font-semibold tracking-wide text-text-soft uppercase">Employee</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((e) => (
+                    <tr key={e.id} onClick={() => toggle(e.id)} className={cn('cursor-pointer border-t border-border hover:bg-muted/60', picked.has(e.id) && 'bg-primary/5')}>
+                      <td className="px-3 py-2"><input type="checkbox" aria-label={`Select ${e.name}`} className={check} checked={picked.has(e.id)} onChange={() => toggle(e.id)} onClick={(ev) => ev.stopPropagation()} /></td>
+                      <td className="py-2"><span className="flex items-center gap-2.5"><Avatar size="xs" src={e.photo_url} alt="" />{employeeLabel(e)}</span></td>
+                    </tr>
+                  ))}
+                  {!shown.length && <tr><td colSpan={2} className="px-3 py-8 text-center text-muted-foreground">No employees match these filters</td></tr>}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-right text-[13px] text-muted-foreground"><b className="text-foreground">{picked.size}</b> selected</p>
+            <div className="mt-2 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button onClick={() => { onAdd([...picked]); onOpenChange(false); }}>Add</Button>
+            </div>
+          </section>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}

@@ -2,8 +2,8 @@ import type { LucideIcon } from 'lucide-react';
 import {
   LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText,
 } from 'lucide-react';
-
 import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
+import { POLICIES_DISCIPLINE_PERMISSION } from '@/modules/employee';
 
 export interface NavChild {
   label: string;
@@ -27,7 +27,7 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Organization Chart', to: '/employee/organisation-chart', permission: P.orgChart.view },
       { label: 'Requests', to: '/employee/requests' },
       { label: 'Work Schedules', to: '/employee/work-schedules' },
-      { label: 'Policies & Discipline', to: '/employee/policies-discipline' },
+      { label: 'Policies & Discipline', to: '/employee/policies-discipline', permission: POLICIES_DISCIPLINE_PERMISSION },
       { label: 'Configuration', to: '/employee/employee-settings-view', permission: P.configuration.view },
     ],
   },

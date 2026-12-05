@@ -12,10 +12,16 @@ export const buttonVariants = cva(
       variant: {
         /** Solid brand button ("Sign In", "Create", "Save") */
         primary: 'border-transparent bg-primary text-primary-foreground hover:bg-primary-active',
+        /** Pale brand button, the second action of a form ("Save And Add Another") */
+        soft: 'border-transparent bg-primary/45 text-primary-foreground hover:bg-primary/60',
+        /** Pale brand fill with brand text, solid on hover (card "View FAQs" / "View Policy") */
+        light: 'border-transparent bg-accent text-primary hover:bg-primary hover:text-primary-foreground',
         /** White button with pale brand outline ("Filter", "Actions") */
         outline: 'border-primary-line bg-secondary text-secondary-foreground hover:border-primary',
         /** Brand outline + brand text ("Select (27)") */
         outlinePrimary: 'border-primary bg-transparent text-primary hover:bg-accent',
+        /** Grey fill, no border ("Back") */
+        muted: 'border-transparent bg-muted text-foreground hover:bg-border',
         /** Neutral cancel button */
         secondary: 'border-border bg-secondary text-secondary-foreground hover:bg-muted',
         destructive: 'border-transparent bg-destructive text-destructive-foreground hover:opacity-90',
@@ -24,6 +30,8 @@ export const buttonVariants = cva(
       },
       size: {
         sm: 'h-8 px-3 text-xs',
+        /** Horilla tab toolbar (Search / Filter / Actions / Create): 34px tall. */
+        toolbar: 'h-[34px] px-4 text-xs',
         md: 'h-[38px] px-5 text-xs',
         lg: 'h-12 px-3 text-[16px] font-normal',
         icon: 'size-[38px] p-0',

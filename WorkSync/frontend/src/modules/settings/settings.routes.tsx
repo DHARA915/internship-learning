@@ -17,6 +17,7 @@ export const settingsRoutes: RouteObject = {
     org('job-positions', 'Job Positions'),
     org('job-roles', 'Job Roles'),
     { path: 'users', lazy: async () => ({ Component: (await import('./submodules/users/pages/UserListPage')).default }), handle: { crumb: 'Users & logins', permission: P.account.view } },
+    { path: 'faq-tags', lazy: async () => ({ Component: (await import('./submodules/faq/pages/FaqTagsPage')).default }), handle: { crumb: 'FAQ Tags', permission: P.faq.edit } },
     { path: 'roles', lazy: async () => ({ Component: (await import('./submodules/roles/pages/RolesPage')).default }), handle: { crumb: 'Roles & permissions', permission: P.role.view } },
   ],
 };

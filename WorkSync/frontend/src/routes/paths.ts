@@ -10,6 +10,7 @@ export const paths = {
     jobRoles: () => '/settings/job-roles',
     users: () => '/settings/users',
     roles: () => '/settings/roles',
+    faqTags: () => '/settings/faq-tags',
   },
   employee: {
     list: () => '/employee/employee-view',

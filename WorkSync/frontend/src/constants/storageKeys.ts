@@ -15,4 +15,6 @@ export const PREFERENCE_KEYS = {
   employeeProfileTabs: 'employee.profileTabs',
   /** + '.<list>' (e.g. '.shift-schedules'): columns shown and their order on Employee → Configuration. */
   configurationColumns: 'configuration.columns',
+  /** Employee → Policies & Discipline → Disciplinary Actions: columns shown and their order. */
+  disciplinaryColumns: 'employee.disciplinaryColumns',
 } as const;

@@ -1,0 +1,13 @@
+import { Construction } from 'lucide-react';
+import { EmptyState } from '@/components/common/EmptyState';
+import type { PolicyTabConfig } from '../constants/policiesDiscipline.tabs';
+import { TabPanel } from './TabPanel';
+
+/** A tab that is not built yet: the tab title, then a short note. Replaced tab by tab. */
+export function TabPlaceholder({ tab }: { tab: PolicyTabConfig }) {
+  return (
+    <TabPanel title={tab.title}>
+      <EmptyState icon={Construction} title={`${tab.label} is coming next.`} />
+    </TabPanel>
+  );
+}
