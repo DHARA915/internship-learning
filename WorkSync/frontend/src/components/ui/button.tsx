@@ -12,6 +12,8 @@ export const buttonVariants = cva(
       variant: {
         /** Solid brand button ("Sign In", "Create", "Save") */
         primary: 'border-transparent bg-primary text-primary-foreground hover:bg-primary-active',
+        /** Pale brand button, the second action of a form ("Save And Add Another") */
+        soft: 'border-transparent bg-primary/35 text-primary-foreground hover:bg-primary/50',
         /** White button with pale brand outline ("Filter", "Actions") */
         outline: 'border-primary-line bg-secondary text-secondary-foreground hover:border-primary',
         /** Brand outline + brand text ("Select (27)") */

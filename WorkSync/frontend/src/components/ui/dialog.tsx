@@ -12,13 +12,16 @@ const dialogVariants = cva(
 );
 
 /** Centered modal with a title bar (Horilla "Create Work Type" style). */
-export function DialogContent({ title, children, footer, headerActions, size, className, ...props }: ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
-  & VariantProps<typeof dialogVariants> & { title: ReactNode; footer?: ReactNode; /** Buttons next to ✕ (e.g. previous / next). */ headerActions?: ReactNode }) {
+export function DialogContent({ title, children, footer, headerActions, size, framed, className, ...props }: ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+  & VariantProps<typeof dialogVariants> & {
+    title: ReactNode; footer?: ReactNode; /** Buttons next to ✕ (e.g. previous / next). */ headerActions?: ReactNode;
+    /** Horilla form style: fields and footer buttons sit together inside a grey-bordered box. */ framed?: boolean;
+  }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-backdrop data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <DialogPrimitive.Content aria-describedby={undefined} className={cn(dialogVariants({ size }), className)} {...props}>
-        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+        <div className={cn('flex items-center justify-between px-5 py-4', !framed && 'border-b border-border')}>
           <DialogPrimitive.Title className="min-w-0 truncate text-[16.8px] font-bold">{title}</DialogPrimitive.Title>
           <div className="flex shrink-0 items-center gap-2 pl-3">
           {headerActions}
@@ -27,8 +30,17 @@ export function DialogContent({ title, children, footer, headerActions, size, cl
           </DialogPrimitive.Close>
           </div>
         </div>
-        <div className="overflow-y-auto p-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}
+        {framed ? (
+          <div className="mx-5 mb-5 flex min-h-0 flex-col rounded-md border border-border">
+            <div className="overflow-y-auto p-5">{children}</div>
+            {footer && <div className="flex justify-end gap-2 px-5 pt-2 pb-5">{footer}</div>}
+          </div>
+        ) : (
+          <>
+            <div className="overflow-y-auto p-5">{children}</div>
+            {footer && <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}
+          </>
+        )}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );
