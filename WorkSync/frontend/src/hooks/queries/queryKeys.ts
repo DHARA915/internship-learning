@@ -40,6 +40,12 @@ export const queryKeys = {
     detail: (id: number) => [...queryKeys.policies.all, 'detail', id] as const,
     audiencePreview: (audience: object) => [...queryKeys.policies.all, 'audience-preview', audience] as const,
   },
+  disciplinaryActions: {
+    all: ['disciplinary-actions'] as const,
+    list: (params: object) => [...queryKeys.disciplinaryActions.all, 'list', params] as const,
+    options: () => [...queryKeys.disciplinaryActions.all, 'options'] as const,
+    actionTypes: () => [...queryKeys.disciplinaryActions.all, 'action-types'] as const,
+  },
   faq: {
     all: ['faq'] as const,
     categories: (params: object) => [...queryKeys.faq.all, 'categories', params] as const,

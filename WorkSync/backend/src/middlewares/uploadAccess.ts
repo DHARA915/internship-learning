@@ -5,6 +5,7 @@ import { loadAccess } from './authorize.js';
 import { accessService } from '../services/access/access.service.js';
 import { uploadRepository } from '../repositories/access/access.upload.repository.js';
 import { policyService } from '../services/employee/employee.policy.service.js';
+import { disciplinaryService } from '../services/employee/employee.disciplinary.service.js';
 
 /** Private files → [who owns it, permission needed]. Photos stay visible to every signed-in user (like the org chart). */
 const PRIVATE: [prefix: string, owner: (url: string) => Promise<number | undefined>, key: string][] = [
@@ -17,6 +18,11 @@ export async function uploadAccess(req: Request, _res: Response, next: NextFunct
   // Policy files: only for users who may read that policy (its audience, or HR).
   if (req.path.startsWith('/policies/')) {
     await policyService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
+    return next();
+  }
+  // Disciplinary action files: only for users who can see that action.
+  if (req.path.startsWith('/disciplinary-actions/')) {
+    await disciplinaryService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
     return next();
   }
   const rule = PRIVATE.find(([prefix]) => req.path.startsWith(prefix));

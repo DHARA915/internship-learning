@@ -65,6 +65,10 @@ export const P = {
     view: 'employee.policy.view', create: 'employee.policy.create', edit: 'employee.policy.edit',
     publish: 'employee.policy.publish', delete: 'employee.policy.delete',
   },
+  disciplinaryAction: {
+    view: 'employee.disciplinary_action.view', create: 'employee.disciplinary_action.create', edit: 'employee.disciplinary_action.edit',
+    delete: 'employee.disciplinary_action.delete', loginBlock: 'employee.disciplinary_action.login_block',
+  },
   faq: { view: 'employee.faq.view', create: 'employee.faq.create', edit: 'employee.faq.edit', delete: 'employee.faq.delete' },
   configuration: {
     view: 'employee.configuration.view', create: 'employee.configuration.create',
@@ -129,7 +133,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
   },
   {
     key: 'reporting_manager', name: 'Reporting Manager', parent: 'employee', autoRule: 'has_direct_reports',
-    description: 'Anyone with direct reports. Sees the team and approves the team’s requests.',
+    description: 'Anyone with direct reports. Sees the team, approves the team’s requests and handles the team’s disciplinary actions.',
     grants: grant('direct_reports', [
       P.employee.view,
       'employee.shift_request.view', 'employee.shift_request.approve',
@@ -137,7 +141,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
       'employee.work_type_request.view', 'employee.work_type_request.approve',
       'employee.document_request.view',
       'employee.rotating_shift.view', 'employee.rotating_work_type.view', 'employee.shift_roster.view',
-      'employee.disciplinary_action.view', 'employee.disciplinary_action.create', 'employee.penalty.view',
+      ...all('employee.disciplinary_action'), 'employee.penalty.view',
     ]),
     fields: { personal: 'hidden', sensitive: 'hidden' },
   },
@@ -156,7 +160,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
         ...all('employee.rotating_work_type', ['view', 'create', 'edit']),
         ...all('employee.shift_roster', ['view', 'edit']),
         ...all('employee.policy', ['view', 'create', 'edit']), ...all('employee.faq'),
-        ...all('employee.disciplinary_action', ['view', 'create', 'edit']), ...all('employee.penalty', ['view', 'create']),
+        ...all('employee.disciplinary_action'), ...all('employee.penalty', ['view', 'create']),
         P.configuration.view, P.organization.view,
         ...all('payroll.contract', ['view', 'create', 'edit', 'export']),
         P.account.view, P.account.create, P.account.edit,

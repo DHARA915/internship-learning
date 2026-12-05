@@ -83,6 +83,14 @@ export const endpoints = {
     templates: '/faq/templates',
     loadTemplates: '/faq/templates/load',
   },
+  disciplinaryActions: {
+    list: '/disciplinary-actions',
+    options: '/disciplinary-actions/options',
+    actionTypes: '/disciplinary-actions/action-types',
+    bulkDelete: '/disciplinary-actions/bulk-delete',
+    byId: (id: number) => `/disciplinary-actions/${id}`,
+    employee: (id: number, employeeId: number) => `/disciplinary-actions/${id}/employees/${employeeId}`,
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,

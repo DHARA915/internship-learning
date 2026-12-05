@@ -6,6 +6,7 @@ import { POLICY_TABS, type PolicyTab } from '../constants/policiesDiscipline.tab
 import { TabPlaceholder } from '../components/TabPlaceholder';
 import { PoliciesTab } from '../components/policies/PoliciesTab';
 import { FaqTab } from '../components/faq/FaqTab';
+import { DisciplinaryActionsTab } from '../components/disciplinary/DisciplinaryActionsTab';
 
 /** Employee → Policies & Discipline: Policies, FAQ, Disciplinary Actions and Penalty tabs (each shown with its view permission). */
 export default function PoliciesDisciplinePage() {
@@ -19,6 +20,7 @@ export default function PoliciesDisciplinePage() {
         const config = POLICY_TABS.find((t) => t.value === tab)!;
         if (tab === 'policies') return <PoliciesTab tab={config} />;
         if (tab === 'faq') return <FaqTab tab={config} />;
+        if (tab === 'disciplinary-actions') return <DisciplinaryActionsTab tab={config} />;
         return <TabPlaceholder tab={config} />;
       }}
     </TabbedCard>

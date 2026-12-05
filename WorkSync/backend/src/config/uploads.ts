@@ -13,6 +13,7 @@ export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCUMENT_TYPES: Record<string, string> = { 'application/pdf': '.pdf', ...PHOTO_TYPES };
 export const EMPLOYEE_DOC_DIR = path.join(UPLOAD_ROOT, 'employee-documents');
 export const POLICY_DOC_DIR = path.join(UPLOAD_ROOT, 'policies');
+export const DISCIPLINARY_DOC_DIR = path.join(UPLOAD_ROOT, 'disciplinary-actions');
 export const POLICY_FILE_MAX_BYTES = 5 * 1024 * 1024;
 /** Files attached to one policy, at most. */
 export const POLICY_MAX_FILES = 5;

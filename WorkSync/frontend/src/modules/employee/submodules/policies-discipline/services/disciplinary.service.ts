@@ -1,0 +1,32 @@
+import { httpClient } from '@/services/http/httpClient';
+import { endpoints } from '@/services/http/endpoints';
+import { toQueryString } from '@/utils/url';
+import type { DisciplinaryAction, DisciplinaryKind, DisciplinaryInput, DisciplinaryListParams, DisciplinaryOptions } from '../types/disciplinary.types';
+
+const e = endpoints.disciplinaryActions;
+const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+
+/** Multipart body: the form as JSON in `data`, plus the optional attachment. */
+const form = (input: DisciplinaryInput, file?: File | null) => {
+  const body = new FormData();
+  body.append('data', JSON.stringify(input));
+  if (file) body.append('attachment', file);
+  return body;
+};
+
+/** /api/disciplinary-actions */
+export const disciplinaryService = {
+  list: async (params: DisciplinaryListParams) =>
+    (await httpClient.get<{ data: DisciplinaryAction[] }>(e.list + toQueryString({ ...params }))).data.data,
+  actionTypes: async () => (await httpClient.get<{ data: DisciplinaryKind[] }>(e.actionTypes)).data.data,
+  options: async () => (await httpClient.get<DisciplinaryOptions>(e.options)).data,
+  create: async (input: DisciplinaryInput, file?: File | null) => (await httpClient.post<DisciplinaryAction>(e.list, form(input, file), multipart)).data,
+  update: async (id: number, input: DisciplinaryInput, file?: File | null) => (await httpClient.put<DisciplinaryAction>(e.byId(id), form(input, file), multipart)).data,
+  removeEmployee: async (id: number, employeeId: number) => (await httpClient.delete<DisciplinaryAction>(e.employee(id, employeeId))).data,
+  remove: async (ids: number[]) => {
+    const { data } = ids.length === 1
+      ? await httpClient.delete<{ deleted: number }>(e.byId(ids[0]!))
+      : await httpClient.post<{ deleted: number }>(e.bulkDelete, { ids });
+    return data.deleted;
+  },
+};

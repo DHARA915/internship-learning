@@ -4,7 +4,7 @@ import multer from 'multer';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
 import {
-  POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+  DISCIPLINARY_DOC_DIR, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
 } from '../config/uploads.js';
 
 /** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
@@ -27,6 +27,10 @@ interface UploadOptions {
   field: string; dir: string; types: Record<string, string>; maxBytes: number; invalid: string; tooBig: string; missing: string;
   /** Text fields allowed next to the file (default none). */
   fields?: number;
+  /** Largest text field in bytes (default 1 KB). */
+  fieldSize?: number;
+  /** The file may be left out (a form that only sometimes carries one). */
+  optional?: boolean;
 }
 
 /** Single-file upload: random file name, allowed types only, size limit, content check. */
@@ -38,7 +42,7 @@ function singleUpload(o: UploadOptions): RequestHandler {
       destination: o.dir,
       filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
     }),
-    limits: { fileSize: o.maxBytes, files: 1, fields: o.fields ?? 0, fieldSize: 1024 },
+    limits: { fileSize: o.maxBytes, files: 1, fields: o.fields ?? 0, fieldSize: o.fieldSize ?? 1024 },
     fileFilter: (_req, file, cb) => (o.types[file.mimetype] ? cb(null, true) : cb(fail(o.invalid))),
   }).single(o.field);
 
@@ -46,7 +50,7 @@ function singleUpload(o: UploadOptions): RequestHandler {
     handler(req, res, (err: unknown) => {
       if (err instanceof multer.MulterError) return next(fail(err.code === 'LIMIT_FILE_SIZE' ? o.tooBig : 'Invalid upload'));
       if (err) return next(err);
-      if (!req.file) return next(fail(o.missing));
+      if (!req.file) return o.optional ? next() : next(fail(o.missing));
       if (!matchesType(req.file.path, req.file.mimetype)) {
         fs.rmSync(req.file.path, { force: true });
         return next(fail(o.invalid));
@@ -105,4 +109,10 @@ export const uploadPolicyFiles = multiUpload({
   field: 'files', dir: POLICY_DOC_DIR, types: POLICY_FILE_TYPES, maxBytes: POLICY_FILE_MAX_BYTES, maxFiles: POLICY_MAX_FILES,
   invalid: 'Upload PDF, Word, Excel, PNG or JPG files', tooBig: 'Each file must be 5 MB or smaller',
   tooMany: `Attach at most ${POLICY_MAX_FILES} files`, missing: 'Choose a file to upload',
+});
+
+/** Disciplinary Actions form: a `data` JSON field and an optional `attachment` file. */
+export const uploadDisciplinaryForm = singleUpload({
+  field: 'attachment', dir: DISCIPLINARY_DOC_DIR, types: POLICY_FILE_TYPES, maxBytes: POLICY_FILE_MAX_BYTES, fields: 1, fieldSize: 32 * 1024, optional: true,
+  invalid: 'Upload a PDF, Word, Excel, PNG or JPG file', tooBig: 'File must be 5 MB or smaller', missing: 'Choose a file to upload',
 });

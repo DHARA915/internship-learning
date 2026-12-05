@@ -1,0 +1,223 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { Filter } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { FieldWrapper, FormField } from '@/components/common/form-field';
+import { SettingsFormDialog, type SettingsValues } from '@/components/common/settings-list';
+import { ApiError } from '@/services/http/apiError';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
+import { useDisciplinaryMutations, useDisciplinaryOptions } from '@/hooks/queries/employee/useDisciplinaryActions';
+import { CONFIG, toBody, toFormValues } from '../../../configuration/constants/configuration.config';
+import type { DisciplinaryAction, DisciplinaryEmployee, DisciplinaryInput } from '../../types/disciplinary.types';
+import { AvatarStack } from './AvatarStack';
+import { AttachmentDrop } from './AttachmentDrop';
+import { EmployeePickerDialog } from './EmployeePickerDialog';
+import { employeeLabel } from './employeeLabel';
+
+/** What the form is doing: Take An Action, Duplicate (a copy of `row`) or Edit Action. */
+export type DisciplinaryFormTarget = { mode: 'create' } | { mode: 'duplicate' | 'edit'; row: DisciplinaryAction } | null;
+
+interface Values { employee_ids: string[]; action_type_id: string; description: string; start_date: string; unit_in: 'days' | 'hours'; days: string; hours: string }
+type Errors = Partial<Record<keyof Values | 'attachment', string>>;
+
+const DESCRIPTION_MAX = 255;
+const CREATE_ACTION = '__create__';
+const today = () => new Date().toLocaleDateString('en-CA');
+const empty = (): Values => ({ employee_ids: [], action_type_id: '', description: '', start_date: today(), unit_in: 'days', days: '1', hours: '00:00' });
+
+/** Horilla's Duplicate adds " (copy)" to the description (kept within the limit). */
+const copyOf = (text: string) => `${text.slice(0, DESCRIPTION_MAX - 7)} (copy)`;
+
+const fromRow = (r: DisciplinaryAction, duplicate: boolean): Values => ({
+  employee_ids: r.employees.map((e) => String(e.id)), action_type_id: String(r.action_type_id),
+  description: duplicate ? copyOf(r.description) : r.description, start_date: r.start_date,
+  unit_in: r.unit_in ?? 'days', days: r.days ? String(r.days) : '1', hours: r.hours ?? '00:00',
+});
+
+function validate(v: Values, suspension: boolean): Errors {
+  const e: Errors = {};
+  if (!v.employee_ids.length) e.employee_ids = 'Choose at least one employee';
+  if (!v.action_type_id) e.action_type_id = 'Action is required';
+  if (!v.description.trim()) e.description = 'Description is required';
+  if (!v.start_date) e.start_date = 'Start date is required';
+  if (suspension && v.unit_in === 'days' && !(Number(v.days) >= 1 && Number.isInteger(Number(v.days)))) e.days = 'Enter at least 1 day';
+  if (suspension && v.unit_in === 'hours') {
+    if (!/^\d{1,3}:[0-5]\d$/.test(v.hours.trim())) e.hours = 'Use HH:MM';
+    else if (/^0+:00$/.test(v.hours.trim())) e.hours = 'Enter more than 00:00';
+  }
+  return e;
+}
+
+interface Props { target: DisciplinaryFormTarget; onClose: () => void }
+
+/**
+ * Horilla "Take An Action" / "Duplicate" / "Edit Action": Employees (with the Filter picker), Action (with Create Action),
+ * Description, Unit in + Days or Hours for a suspension, Start date and one Attachment.
+ */
+export function DisciplinaryFormDialog({ target, onClose }: Props) {
+  const { can } = usePermission();
+  const qc = useQueryClient();
+  const { data: options } = useDisciplinaryOptions(!!target);
+  const { save } = useDisciplinaryMutations();
+  const createType = useConfigurationMutations('disciplinary-action-types').create;
+  const row = target && target.mode !== 'create' ? target.row : null;
+  const editing = target?.mode === 'edit';
+
+  const [values, setValues] = useState<Values>(empty);
+  const [file, setFile] = useState<File | null>(null);
+  const [keepSaved, setKeepSaved] = useState(true);
+  const [errors, setErrors] = useState<Errors>({});
+  const [picker, setPicker] = useState(false);
+  const [newType, setNewType] = useState(false);
+
+  // Fill once per opening; a background refresh never wipes typing.
+  const filledFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = target ? `${target.mode}-${row?.id ?? ''}` : null;
+    if (!key) filledFor.current = null;
+    if (!key || filledFor.current === key) return;
+    filledFor.current = key;
+    setValues(row ? fromRow(row, target!.mode === 'duplicate') : empty());
+    setFile(null);
+    setKeepSaved(true);
+    setErrors({});
+  }, [target, row]);
+
+  // Employees already on the action stay listed even when the picker data no longer offers them (e.g. moved team).
+  const people = useMemo(() => {
+    const map = new Map<number, DisciplinaryEmployee>((options?.employees ?? []).map((e) => [e.id, e]));
+    row?.employees.forEach((e) => { if (!map.has(e.id)) map.set(e.id, e); });
+    return [...map.values()];
+  }, [options, row]);
+  const employeeOptions = people.map((e) => ({ value: String(e.id), label: employeeLabel(e) }));
+  const chosen = people.filter((e) => values.employee_ids.includes(String(e.id)));
+
+  const types = useMemo(() => {
+    const list = options?.action_types ?? [];
+    // The action being edited keeps its type in the list, even one this user may not pick for new actions.
+    return row && !list.some((t) => t.id === row.action_type_id)
+      ? [...list, { id: row.action_type_id, name: row.action_name, action_type: row.action_type, block_login: row.block_login }]
+      : list;
+  }, [options, row]);
+  const type = types.find((t) => String(t.id) === values.action_type_id);
+  const suspension = type?.action_type === 'suspension';
+  const canCreateType = can(P.configuration.create);
+  const typeOptions = [
+    ...types.map((t) => ({ value: String(t.id), label: t.name })),
+    ...(canCreateType ? [{ value: CREATE_ACTION, label: 'Create Action' }] : []),
+  ];
+
+  const set = (patch: Partial<Values>) => {
+    setValues((v) => ({ ...v, ...patch }));
+    setErrors((e) => {
+      const next = { ...e };
+      for (const k of Object.keys(patch) as (keyof Values)[]) delete next[k];
+      return next;
+    });
+  };
+
+  // The saved file: kept on edit unless removed; on duplicate it is copied unless a new file replaces it.
+  const saved = row?.attachment_url && keepSaved ? { name: row.attachment_name ?? 'Attachment', url: row.attachment_url } : null;
+
+  const submit = async (another: boolean) => {
+    const found = validate(values, suspension);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    const input: DisciplinaryInput = {
+      employee_ids: values.employee_ids.map(Number), action_type_id: Number(values.action_type_id),
+      description: values.description.trim(), start_date: values.start_date,
+      unit_in: suspension ? values.unit_in : null,
+      days: suspension && values.unit_in === 'days' ? Number(values.days) : null,
+      hours: suspension && values.unit_in === 'hours' ? values.hours.trim() : null,
+      ...(target?.mode === 'duplicate' && row && keepSaved && !file && { copy_attachment_from: row.id }),
+      ...(editing && row?.attachment_url && !keepSaved && !file && { remove_attachment: true }),
+    };
+    try {
+      await save.mutateAsync({ id: editing ? row!.id : undefined, input, file });
+      toast.success(editing ? 'Disciplinary action updated successfully.' : 'Disciplinary action created successfully.');
+      if (another) { setValues(empty()); setFile(null); setErrors({}); } else onClose();
+    } catch (err) {
+      if (err instanceof ApiError && Object.keys(err.errors).length) setErrors(err.errors as Errors);
+      toast.error(err instanceof Error ? err.message : 'Could not save the disciplinary action');
+    }
+  };
+
+  const typeFields = CONFIG['disciplinary-action-types'].fields({ shifts: [], workTypes: [] }, false);
+  const createActionType = async (v: SettingsValues) => {
+    const created = await createType.mutateAsync(toBody(typeFields, v));
+    await qc.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
+    set({ action_type_id: String(created.id) });
+    toast.success('Action type created successfully.');
+  };
+
+  const busy = save.isPending;
+  const title = editing ? 'Edit Action' : target?.mode === 'duplicate' ? 'Duplicate' : 'Take An Action';
+  const footer = (
+    <>
+      {target?.mode === 'create' && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
+      <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
+    </>
+  );
+  return (
+    <>
+      <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+        {target && (
+          <DialogContent size="lg" className="sm:w-[700px]" title={title} footer={footer}>
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <FieldWrapper id="da-employees" label="Employees" required error={errors.employee_ids}>
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <FormField type="multiselect" name="employee_ids" id="da-employees" aria-label="Employees" placeholder="Search employees" showError={false}
+                      options={employeeOptions} value={values.employee_ids} onChange={(v) => set({ employee_ids: v })} error={errors.employee_ids} />
+                  </div>
+                  <Button type="button" variant="outlinePrimary" size="sm" className="h-9 shrink-0" onClick={() => setPicker(true)}>
+                    <Filter className="size-3.5" /> Filter
+                  </Button>
+                </div>
+                {chosen.length > 0 && <div className="mt-2"><AvatarStack people={chosen} max={5} /></div>}
+              </FieldWrapper>
+
+              <FormField type="select" name="action_type_id" id="da-action" label="Action" required placeholder="---Choose Action---"
+                options={typeOptions} value={values.action_type_id} error={errors.action_type_id}
+                onChange={(v) => (v === CREATE_ACTION ? setNewType(true) : set({ action_type_id: v }))} />
+
+              <FormField type="textarea" name="description" id="da-description" label="Description" required rows={3} maxLength={DESCRIPTION_MAX}
+                placeholder="Description" value={values.description} onChange={(v) => set({ description: v })} error={errors.description} />
+
+              {suspension && (
+                <FormField type="select" name="unit_in" id="da-unit" label="Unit in" required clearable={false}
+                  options={[{ value: 'days', label: 'Days' }, { value: 'hours', label: 'Hours' }]}
+                  value={values.unit_in} onChange={(v) => set({ unit_in: (v || 'days') as Values['unit_in'] })} />
+              )}
+              {suspension && values.unit_in === 'days' && (
+                <FormField type="number" name="days" id="da-days" label="Days" required min={1} step={1} value={values.days}
+                  onChange={(v) => set({ days: v })} error={errors.days} />
+              )}
+              {suspension && values.unit_in === 'hours' && (
+                <FormField type="text" name="hours" id="da-hours" label="Hours" required maxLength={6} placeholder="00:00" value={values.hours}
+                  onChange={(v) => set({ hours: v })} error={errors.hours} />
+              )}
+
+              <FormField type="date" name="start_date" id="da-start" label="Start date" required value={values.start_date}
+                onChange={(v) => set({ start_date: v })} error={errors.start_date} />
+
+              <FieldWrapper id="da-attachment" label="Attachment" error={errors.attachment}>
+                <AttachmentDrop id="da-attachment" file={file} onChange={setFile} saved={saved} onRemoveSaved={() => setKeepSaved(false)} invalid={!!errors.attachment} />
+              </FieldWrapper>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+
+      <EmployeePickerDialog open={picker} onOpenChange={setPicker} employees={options?.employees ?? []}
+        value={values.employee_ids.map(Number)} onAdd={(ids) => set({ employee_ids: ids.map(String) })} />
+
+      <SettingsFormDialog open={newType} onClose={() => setNewType(false)} resetKey="da-new-type" idPrefix="da-type" title="Create Disciplinary Action Type"
+        fields={typeFields} initialValues={toFormValues(typeFields)} onSubmit={createActionType} />
+    </>
+  );
+}
