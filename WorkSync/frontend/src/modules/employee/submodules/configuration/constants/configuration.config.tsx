@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
-import { emptyValue, type ConfigField, type ConfigStep, type ConfigValues } from '@/components/common/config-list';
+import { emptyValue, type ConfigField, type ConfigStep, type ConfigValues } from '../components/config-list';
 import type { Option } from '@/components/common/form-field/fields/Types';
 import type {
   AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, NamedRef, Rotation, Shift, ShiftSchedule,

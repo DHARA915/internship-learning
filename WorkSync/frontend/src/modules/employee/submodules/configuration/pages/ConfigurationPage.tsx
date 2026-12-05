@@ -7,7 +7,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useConfigurationList, useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
-import { ConfigFormDialog, ConfigListPanel, type ConfigValues } from '@/components/common/config-list';
+import { ConfigFormDialog, ConfigListPanel, type ConfigValues } from '../components/config-list';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CONFIG, CONFIG_TABS, toBody, toFormValues, type ConfigOptions } from '../constants/configuration.config';

@@ -84,7 +84,7 @@ export function ConfigListPanel<T extends ConfigRow>(p: ConfigListPanelProps<T>)
   const actions = p.can.edit || p.can.delete ? (r: T) => (
     <>
       {p.can.edit && <RowActionButton label={`Edit ${r.name}`} onClick={() => p.onEdit(r)}><SquarePen /></RowActionButton>}
-      {p.can.delete && <RowActionButton tone="danger" label={`Delete ${r.name}`} onClick={() => setConfirm({ ids: [r.id], label: `"${r.name}"` })}><Trash2 /></RowActionButton>}
+      {p.can.delete && <RowActionButton tone="danger" label={`Delete ${r.name}`} onClick={() => setConfirm({ ids: [r.id], label: `this ${p.noun.toLowerCase()}` })}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
   const empty = <EmptyState title={p.search ? `No ${plural} match "${p.search}"` : 'No records available at the moment'} />;
@@ -104,7 +104,7 @@ export function ConfigListPanel<T extends ConfigRow>(p: ConfigListPanelProps<T>)
         {selectable && p.rows.length > 0 && (
           <SelectionBar className="mx-1 mb-3" total={p.rows.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())}>
             <Button variant="destructive" size="sm" className="h-[34px] px-4"
-              onClick={() => setConfirm({ ids: picked, label: `${picked.length} selected ${picked.length === 1 ? p.noun.toLowerCase() : plural}` })}>
+              onClick={() => setConfirm({ ids: picked, label: picked.length === 1 ? `the selected ${p.noun.toLowerCase()}` : `these ${picked.length} ${plural}` })}>
               <Trash2 className="size-3.5" /> Delete
             </Button>
           </SelectionBar>
@@ -133,8 +133,8 @@ export function ConfigListPanel<T extends ConfigRow>(p: ConfigListPanelProps<T>)
       </div>
 
       {p.children}
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={p.deleting} confirmLabel="Delete"
-        message={confirm ? `Do you want to delete ${confirm.label}? This cannot be undone.` : ''} onConfirm={() => void runDelete()} />
+      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={p.deleting}
+        message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
     </section>
   );
 }
