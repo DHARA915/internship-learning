@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
-import { emptyValue, type SettingsField, type SettingsStep, type SettingsValues } from '@/components/common/settings-list';
+import { emptyValue, type SettingsDetails, type SettingsField, type SettingsStep, type SettingsValues } from '@/components/common/settings-list';
 import type { Option } from '@/components/common/form-field/fields/Types';
 import type {
   AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, NamedRef, Rotation, Shift, ShiftSchedule,
@@ -36,6 +36,8 @@ export interface TabConfig {
   chooseColumns?: boolean;
   /** Fields kept after "Save And Add Another" (e.g. the shift and hours, to add other days). */
   keepOnAddAnother?: string[];
+  /** Clicking a row opens Horilla's "Details" view. */
+  details?: SettingsDetails<AnyConfigRow>;
 }
 
 export const WEEK_DAYS: Option[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
@@ -54,16 +56,14 @@ const DAY_COLORS: Record<string, string> = {
   monday: 'bg-cyan-500 text-white', tuesday: 'bg-purple-600 text-white', wednesday: 'bg-red-500 text-white', thursday: 'bg-green-600 text-white',
   friday: 'bg-pink-100 text-pink-700', saturday: 'bg-amber-500 text-white', sunday: 'bg-blue-600 text-white',
 };
+const dayBadge = (day: string, size = 'size-6 text-[10px]') => (
+  <span aria-hidden className={`grid ${size} shrink-0 place-items-center rounded-full font-medium ${DAY_COLORS[day] ?? 'bg-muted'}`}>
+    {day.slice(0, 2).toUpperCase()}
+  </span>
+);
 const dayCell = (r: AnyConfigRow) => {
   const day = (r as ShiftSchedule).day;
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-medium ${DAY_COLORS[day] ?? 'bg-muted'}`}>
-        {day.slice(0, 2).toUpperCase()}
-      </span>
-      {labelOf(WEEK_DAYS, day)}
-    </span>
-  );
+  return <span className="inline-flex items-center gap-1.5">{dayBadge(day)}{labelOf(WEEK_DAYS, day)}</span>;
 };
 /** "18:00" → "18:00:00" (Horilla shows seconds). */
 const withSeconds = (t: string) => (t.length === 5 ? `${t}:00` : t);
@@ -125,6 +125,20 @@ export const CONFIG: Record<ConfigType, TabConfig> = {
       { key: 'auto_checkout', header: 'Auto Check Out', width: 120, text: (r) => yesNo((r as ShiftSchedule).auto_checkout) },
     ],
     groupBy: (r) => ({ key: String((r as ShiftSchedule).shift_id), label: (r as ShiftSchedule).shift_name }),
+    details: {
+      badge: (r) => dayBadge((r as ShiftSchedule).day, 'size-10 text-xs'),
+      title: (r) => labelOf(WEEK_DAYS, (r as ShiftSchedule).day),
+      subtitle: (r) => (r as ShiftSchedule).shift_name,
+      fields: (r) => {
+        const s = r as ShiftSchedule;
+        return [
+          ['Start Time', withSeconds(s.start_time)], ['End Time', withSeconds(s.end_time)],
+          ['Minimum Working Hours', s.minimum_working_hours], ['Night Shift', yesNo(s.is_night_shift)],
+          ['Auto Check Out', yesNo(s.auto_checkout)],
+          ...(s.auto_checkout && s.auto_checkout_time ? [['Automatic Check Out Time', withSeconds(s.auto_checkout_time)] as [string, string]] : []),
+        ];
+      },
+    },
   },
   'rotating-shifts': {
     tab: 'Rotating Shift', title: 'Rotating Shift', noun: 'Rotating Shift',

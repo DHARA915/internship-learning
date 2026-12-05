@@ -87,7 +87,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
       title={cfg.title} noun={cfg.noun} description={cfg.description}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
-      primaryColumn={primaryColumn} columns={cfg.columns} groupBy={cfg.groupBy}
+      primaryColumn={primaryColumn} columns={cfg.columns} groupBy={cfg.groupBy} details={cfg.details}
       columnsKey={cfg.chooseColumns ? `${STORAGE_KEYS.configurationColumns}.${type}` : undefined}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >

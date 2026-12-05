@@ -39,4 +39,24 @@ describe('SettingsListPanel', () => {
     expect(screen.getByRole('table', { name: 'Job Position list' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Select/ })).not.toBeInTheDocument();
   });
+
+  it('opens a row details, moves with ‹ ›, and hides Edit / Delete without permission', async () => {
+    const details = { title: (r: typeof rows[number]) => r.name, subtitle: (r: typeof rows[number]) => r.dept, fields: (r: typeof rows[number]) => [['Department', r.dept]] as [string, string][] };
+    const onEdit = vi.fn();
+    const { rerender } = render(<SettingsListPanel {...base} onEdit={onEdit} details={details} can={all} onDelete={vi.fn()} />);
+    await userEvent.click(screen.getByText('Engineer'));
+    const dialog = screen.getByRole('dialog', { name: 'Details' });
+    expect(dialog).toHaveTextContent('Department :Tech');
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Recruiter');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onEdit).toHaveBeenCalledWith(rows[1]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    rerender(<SettingsListPanel {...base} details={details} can={{ create: false, edit: false, delete: false }} onDelete={vi.fn()} />);
+    await userEvent.click(screen.getByText('Engineer'));
+    expect(screen.getByRole('dialog', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)$/ })).not.toBeInTheDocument();
+  });
 });

@@ -10,6 +10,7 @@ import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/cn';
+import { SettingsDetailDialog, type SettingsDetails } from './SettingsDetailDialog';
 
 export interface SettingsRow { id: number; name: string }
 
@@ -48,6 +49,8 @@ interface SettingsListPanelProps<T extends SettingsRow> {
   deleting: boolean;
   /** Shows the "Columns — show, hide, or reorder" chooser; the choice is kept in this browser under this key. */
   columnsKey?: string;
+  /** Clicking a row opens a "Details" view (‹ › between rows, Edit / Delete with permission). */
+  details?: SettingsDetails<T>;
   /** Extra content under the list (e.g. the form dialog). */
   children?: ReactNode;
 }
@@ -102,12 +105,26 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
 
   const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleAll = () => setSelected(picked.length === shownIds.length ? new Set() : new Set(shownIds));
-  const runDelete = () => confirm && p.onDelete(confirm.ids).then(() => setSelected(new Set())).finally(() => setConfirm(null));
+  const runDelete = () => confirm && p.onDelete(confirm.ids).then(() => {
+    setSelected(new Set());
+    if (viewing && confirm.ids.includes(viewing.id)) setViewing(null);
+  }).finally(() => setConfirm(null));
+
+  const [viewing, setViewing] = useState<T | null>(null);
+  // ‹ › follow the listed order (grouped rows sit under their group, groups in order of first appearance).
+  const listed = useMemo(() => {
+    if (!p.groupBy) return p.rows;
+    const keys = [...new Set(p.rows.map((r) => p.groupBy!(r).key))];
+    return keys.flatMap((k) => p.rows.filter((r) => p.groupBy!(r).key === k));
+  }, [p.rows, p.groupBy]);
+  // Keep the shown row fresh after an edit.
+  const shown = viewing ? (p.rows.find((r) => r.id === viewing.id) ?? viewing) : null;
+  const askDelete = (r: T) => setConfirm({ ids: [r.id], label: `this ${p.noun.toLowerCase()}` });
 
   const actions = p.can.edit || p.can.delete ? (r: T) => (
     <>
       {p.can.edit && <RowActionButton label={`Edit ${r.name}`} onClick={() => p.onEdit(r)}><SquarePen /></RowActionButton>}
-      {p.can.delete && <RowActionButton tone="danger" label={`Delete ${r.name}`} onClick={() => setConfirm({ ids: [r.id], label: `this ${p.noun.toLowerCase()}` })}><Trash2 /></RowActionButton>}
+      {p.can.delete && <RowActionButton tone="danger" label={`Delete ${r.name}`} onClick={() => askDelete(r)}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
   const empty = <EmptyState title={p.search ? `No ${plural} match "${p.search}"` : 'No records available at the moment'} />;
@@ -131,6 +148,7 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
       actionsWidth={actions ? 36 * ((p.can.edit ? 1 : 0) + (p.can.delete ? 1 : 0)) + (chooser ? 80 : 40) : chooser ? 120 : undefined}
       groupBy={p.groupBy}
       expandAll={!!p.search}
+      onRowClick={p.details ? setViewing : undefined}
       maxHeight={p.look === 'card' ? undefined : 'calc(100dvh - 330px)'}
     />
   );
@@ -161,6 +179,11 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
           : table}
       </div>
 
+      {p.details && (
+        <SettingsDetailDialog<T> row={shown} rows={listed} details={p.details} onNavigate={setViewing} onClose={() => setViewing(null)}
+          onEdit={p.can.edit ? (r) => { setViewing(null); p.onEdit(r); } : undefined}
+          onDelete={p.can.delete ? askDelete : undefined} />
+      )}
       {p.children}
       <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={p.deleting}
         message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
