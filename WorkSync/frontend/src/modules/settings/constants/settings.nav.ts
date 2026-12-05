@@ -9,10 +9,10 @@ export const SETTINGS_NAV: SettingsGroup[] = [
   {
     label: 'Organization',
     items: [
-      { label: 'Companies', to: paths.settings.companies(), permission: P.organization.view },
-      { label: 'Departments', to: paths.settings.departments(), permission: P.organization.view },
-      { label: 'Job Positions', to: paths.settings.jobPositions(), permission: P.organization.view },
-      { label: 'Job Roles', to: paths.settings.jobRoles(), permission: P.organization.view },
+      { label: 'Companies', to: paths.settings.companies(), permission: P.orgPage.companies.view },
+      { label: 'Departments', to: paths.settings.departments(), permission: P.orgPage.departments.view },
+      { label: 'Job Positions', to: paths.settings.jobPositions(), permission: P.orgPage['job-positions'].view },
+      { label: 'Job Roles', to: paths.settings.jobRoles(), permission: P.orgPage['job-roles'].view },
     ],
   },
   {

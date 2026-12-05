@@ -107,7 +107,7 @@ describe('/api/organization/:type', () => {
   it('lets a view-only role list but not change anything', async () => {
     access.expand.mockResolvedValue({
       roles: [{ id: 4, key: 'hr_executive', name: 'HR Executive', grants_all: false }],
-      grants: [{ role_id: 4, key: 'settings.organization.view', scope: 'all' }], fields: [],
+      grants: [{ role_id: 4, key: 'settings.company.view', scope: 'all' }], fields: [],
     });
     repo.list.mockResolvedValue([] as never);
     const agent = await signedIn();
@@ -116,5 +116,7 @@ describe('/api/organization/:type', () => {
     expect((await agent.delete('/api/organization/companies/1')).status).toBe(403);
     // "Create New" in the employee form follows the same permission.
     expect((await agent.post('/api/lookups/departments').send({ name: 'X' })).status).toBe(403);
+    // Each page has its own permission.
+    expect((await agent.get('/api/organization/departments')).status).toBe(403);
   });
 });

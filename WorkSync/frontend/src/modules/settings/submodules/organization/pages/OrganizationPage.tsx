@@ -25,7 +25,8 @@ function OrgList({ type }: { type: OrgType }) {
   const cfg = ORG_CONFIG[type];
   useDocumentTitle(cfg.title);
   const { can } = usePermission();
-  const allowed = { create: can(P.organization.create), edit: can(P.organization.edit), delete: can(P.organization.delete) };
+  const keys = P.orgPage[type];
+  const allowed = { create: can(keys.create), edit: can(keys.edit), delete: can(keys.delete) };
   const plural = cfg.title.toLowerCase();
 
   const [searchText, setSearchText] = useState('');

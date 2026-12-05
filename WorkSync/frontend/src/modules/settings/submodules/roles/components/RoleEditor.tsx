@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn';
 import {
   ACTION_LABEL, FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, MODULE_LABEL, SCOPE_LABEL, SCOPE_ORDER, scopeRank,
 } from '../constants/role.labels';
-import type { Role, RoleCatalog } from '../types/role.types';
+import type { FeatureDef, Role, RoleCatalog } from '../types/role.types';
 
 interface Inherited { grants: Record<string, Scope>; fields: Record<FieldGroup, FieldAccess> }
 
@@ -49,7 +49,15 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   const parent = roles.find((r) => r.id === role.parent_role_id);
 
   const actions = useMemo(() => Object.keys(ACTION_LABEL).filter((a) => catalog.features.some((f) => f.actions.includes(a))), [catalog]);
-  const modules = useMemo(() => [...new Set(catalog.features.map((f) => f.module))], [catalog]);
+  // Module → submodule (as in the sidebar) → one row per feature / tab.
+  const modules = useMemo(() => {
+    const out = new Map<string, Map<string, FeatureDef[]>>();
+    for (const f of catalog.features) {
+      const subs = out.get(f.module) ?? out.set(f.module, new Map()).get(f.module)!;
+      (subs.get(f.submodule) ?? subs.set(f.submodule, []).get(f.submodule)!).push(f);
+    }
+    return [...out].map(([module, subs]) => ({ module, subs: [...subs].map(([name, features]) => ({ name, features })) }));
+  }, [catalog]);
   const dirty = name !== role.name || description !== (role.description ?? '') || JSON.stringify(grants) !== JSON.stringify(role.grants)
     || JSON.stringify(fields) !== JSON.stringify(role.fields);
 
@@ -103,12 +111,21 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
                 {actions.map((a) => <th key={a} scope="col" className="px-2 py-2 font-semibold">{ACTION_LABEL[a]}</th>)}
               </tr>
             </thead>
-            {modules.map((mod) => (
+            {modules.map(({ module: mod, subs }) => (
               <tbody key={mod}>
                 <tr><th colSpan={actions.length + 1} scope="colgroup" className="bg-card px-3 pt-3 pb-1 text-left text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{MODULE_LABEL[mod] ?? mod}</th></tr>
-                {catalog.features.filter((f) => f.module === mod).map((f) => (
+                {subs.flatMap(({ name, features }) => {
+                  // A submodule that is a single page (Organization Chart) is one row, without its own heading.
+                  const single = features.length === 1 && features[0]!.label === name;
+                  return [
+                    !single && (
+                      <tr key={`sub-${name}`} className="border-t border-border bg-muted/40">
+                        <th colSpan={actions.length + 1} scope="colgroup" className="px-3 py-1.5 text-left text-[12px] font-semibold">{name}</th>
+                      </tr>
+                    ),
+                    ...features.map((f) => (
                   <tr key={f.feature} className="border-t border-border">
-                    <th scope="row" className="sticky left-0 z-[1] bg-card px-3 py-1.5 text-left font-medium whitespace-nowrap">{f.label}</th>
+                    <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', single ? 'pl-3' : 'pl-6')}>{f.label}</th>
                     {actions.map((a) => {
                       if (!f.actions.includes(a)) return <td key={a} className="px-2 py-1.5" />;
                       const key = `${f.module}.${f.feature}.${a}`;
@@ -128,7 +145,9 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
                       );
                     })}
                   </tr>
-                ))}
+                    )),
+                  ];
+                })}
               </tbody>
             ))}
           </table>

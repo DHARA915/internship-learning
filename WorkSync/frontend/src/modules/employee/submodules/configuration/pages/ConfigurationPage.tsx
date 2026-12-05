@@ -12,18 +12,19 @@ import { TabbedCard } from '@/components/common/TabbedCard';
 import { CONFIG, CONFIG_TABS, toBody, toFormValues, type ConfigOptions } from '../constants/configuration.config';
 import type { AnyConfigRow, ConfigType } from '../types/configuration.types';
 
-const TABS = CONFIG_TABS.map((t) => ({ value: t, label: CONFIG[t].tab }));
-
-/** Employee → Configuration: Horilla's 9 tabs, each a list HR can manage (the tab is kept in ?tab=). */
+/** Employee → Configuration: Horilla's 9 tabs, each a list HR can manage (the tab is kept in ?tab=). Each tab has its own permission. */
 export default function ConfigurationPage() {
   useDocumentTitle('Configuration');
-  return <TabbedCard tabs={TABS} label="Configuration lists">{(tab) => <ConfigTab type={tab} />}</TabbedCard>;
+  const { can } = usePermission();
+  const tabs = useMemo(() => CONFIG_TABS.filter((t) => can(P.configTab[t].view)).map((t) => ({ value: t, label: CONFIG[t].tab })), [can]);
+  return <TabbedCard tabs={tabs} label="Configuration lists">{(tab) => <ConfigTab type={tab} />}</TabbedCard>;
 }
 
 function ConfigTab({ type }: { type: ConfigType }) {
   const cfg = CONFIG[type];
   const { can } = usePermission();
-  const allowed = { create: can(P.configuration.create), edit: can(P.configuration.edit), delete: can(P.configuration.delete) };
+  const keys = P.configTab[type];
+  const allowed = { create: can(keys.create), edit: can(keys.edit), delete: can(keys.delete) };
 
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim());
