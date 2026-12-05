@@ -19,6 +19,7 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   departments_name_lower_unique: ['name', 'Department'],
   job_positions_name_lower_unique: ['name', 'This job position in the department'],
   job_roles_name_lower_unique: ['name', 'This job role for the job position'],
+  policies_title_lower_unique: ['title', 'A policy with this title'],
   shifts_name_unique: ['name', 'Shift'],
   shifts_name_lower_unique: ['name', 'Shift'],
   work_types_name_unique: ['name', 'Work type'],

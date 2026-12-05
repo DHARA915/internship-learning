@@ -61,6 +61,10 @@ export const P = {
   note: { view: 'employee.note.view', create: 'employee.note.create', delete: 'employee.note.delete' },
   document: { view: 'employee.document.view', create: 'employee.document.create', delete: 'employee.document.delete' },
   orgChart: { view: 'employee.org_chart.view' },
+  policy: {
+    view: 'employee.policy.view', create: 'employee.policy.create', edit: 'employee.policy.edit',
+    publish: 'employee.policy.publish', delete: 'employee.policy.delete',
+  },
   configuration: {
     view: 'employee.configuration.view', create: 'employee.configuration.create',
     edit: 'employee.configuration.edit', delete: 'employee.configuration.delete',

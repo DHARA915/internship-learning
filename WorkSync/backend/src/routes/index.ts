@@ -8,6 +8,7 @@ import { employeeRouter } from './employee/employee.employees.routes.js';
 import { configurationRouter } from './employee/employee.configuration.routes.js';
 import { lookupRouter } from './employee/employee.lookup.routes.js';
 import { orgChartRouter } from './employee/employee.orgChart.routes.js';
+import { policyRouter } from './employee/employee.policy.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
 import { organizationRouter } from './settings/settings.organization.routes.js';
 
@@ -20,6 +21,7 @@ apiRouter.use('/preferences', session, preferenceRouter);
 apiRouter.use('/employees', session, employeeRouter);
 apiRouter.use('/lookups', session, lookupRouter);
 apiRouter.use('/org-chart', session, orgChartRouter);
+apiRouter.use('/policies', session, policyRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

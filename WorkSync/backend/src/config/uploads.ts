@@ -12,3 +12,14 @@ export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 /** Contract documents: PDF or image. */
 export const DOCUMENT_TYPES: Record<string, string> = { 'application/pdf': '.pdf', ...PHOTO_TYPES };
 export const EMPLOYEE_DOC_DIR = path.join(UPLOAD_ROOT, 'employee-documents');
+export const POLICY_DOC_DIR = path.join(UPLOAD_ROOT, 'policies');
+export const POLICY_FILE_MAX_BYTES = 5 * 1024 * 1024;
+/** Files attached to one policy, at most. */
+export const POLICY_MAX_FILES = 5;
+/** Policy attachments: PDF, Word, Excel, PNG or JPG. */
+export const POLICY_FILE_TYPES: Record<string, string> = {
+  'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png',
+  'application/msword': '.doc', 'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+};
