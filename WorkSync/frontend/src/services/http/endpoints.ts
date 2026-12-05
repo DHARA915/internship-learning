@@ -9,6 +9,10 @@ export const endpoints = {
     changePassword: '/auth/change-password',
     revokeSessions: '/auth/sessions/revoke',
   },
+  preferences: {
+    root: '/preferences',
+    byKey: (key: string) => `/preferences/${key}`,
+  },
   accounts: {
     root: '/accounts',
     candidates: '/accounts/candidates',

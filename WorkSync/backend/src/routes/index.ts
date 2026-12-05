@@ -3,6 +3,7 @@ import { authenticate } from '../middlewares/authenticate.js';
 import { requirePasswordChanged } from '../middlewares/authorize.js';
 import { accountRouter, auditRouter, roleRouter } from './access/access.routes.js';
 import { authRouter } from './auth/auth.routes.js';
+import { preferenceRouter } from './auth/auth.preference.routes.js';
 import { employeeRouter } from './employee/employee.employees.routes.js';
 import { configurationRouter } from './employee/employee.configuration.routes.js';
 import { lookupRouter } from './employee/employee.lookup.routes.js';
@@ -15,6 +16,7 @@ export const apiRouter = Router();
 const session = [authenticate, requirePasswordChanged];
 
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/preferences', session, preferenceRouter);
 apiRouter.use('/employees', session, employeeRouter);
 apiRouter.use('/lookups', session, lookupRouter);
 apiRouter.use('/org-chart', session, orgChartRouter);

@@ -2,9 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { userKey } from '@/services/storage';
-import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
+import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
@@ -39,7 +37,6 @@ export default function ConfigurationPage() {
 function ConfigTab({ type }: { type: ConfigType }) {
   const cfg = CONFIG[type];
   const { can } = usePermission();
-  const userId = useCurrentUser().data?.user.id ?? 0;
   const allowed = { create: can(P.configuration.create), edit: can(P.configuration.edit), delete: can(P.configuration.delete) };
 
   const [searchText, setSearchText] = useState('');
@@ -91,7 +88,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={primaryColumn} columns={cfg.columns} groupBy={cfg.groupBy} details={cfg.details}
-      columnsKey={cfg.chooseColumns ? userKey(`${STORAGE_KEYS.configurationColumns}.${type}`, userId) : undefined}
+      columnsKey={cfg.chooseColumns ? `${PREFERENCE_KEYS.configurationColumns}.${type}` : undefined}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >
       <SettingsFormDialog

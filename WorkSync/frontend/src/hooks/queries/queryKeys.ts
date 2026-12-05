@@ -3,6 +3,7 @@ export const queryKeys = {
   auth: {
     all: ['auth'] as const,
     me: () => [...queryKeys.auth.all, 'me'] as const,
+    preferences: (userId: number) => [...queryKeys.auth.all, 'preferences', userId] as const,
   },
   employees: {
     all: ['employees'] as const,

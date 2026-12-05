@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { SettingsListPanel } from './SettingsListPanel';
+
+/** The panel reads the signed-in user's saved columns through React Query. */
+const wrap = (ui: ReactElement) => <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>;
+const render = (ui: ReactElement) => { const r = rtlRender(wrap(ui)); return { ...r, rerender: (next: ReactElement) => r.rerender(wrap(next)) }; };
 
 const rows = [{ id: 1, name: 'Engineer', dept: 'Tech' }, { id: 2, name: 'Recruiter', dept: 'HR' }];
 const base = {

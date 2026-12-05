@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { usePreference } from '@/hooks/queries/auth/usePreference';
 import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -47,7 +48,7 @@ interface SettingsListPanelProps<T extends SettingsRow> {
   /** Deletes the ids; resolves when done (the caller shows the toast). */
   onDelete: (ids: number[]) => Promise<unknown>;
   deleting: boolean;
-  /** Shows the "Columns — show, hide, or reorder" chooser; the choice is kept in this browser under this key. */
+  /** Shows the "Columns — show, hide, or reorder" chooser; the choice is saved for the signed-in user under this preference key. */
   columnsKey?: string;
   /** Clicking a row opens a "Details" view (‹ › between rows, Edit / Delete with permission). */
   details?: SettingsDetails<T>;
@@ -55,14 +56,12 @@ interface SettingsListPanelProps<T extends SettingsRow> {
   children?: ReactNode;
 }
 
-/** Saved column choice ({ visible, order }); empty when nothing is saved or storage is unavailable. */
-function readLayout(key?: string): { visible?: string[]; order: string[] } {
-  try {
-    const saved = key ? JSON.parse(localStorage.getItem(key) ?? 'null') : null;
-    if (saved && Array.isArray(saved.order)) return { visible: Array.isArray(saved.visible) ? saved.visible : undefined, order: saved.order };
-  } catch { /* storage unavailable or bad value */ }
-  return { order: [] };
-}
+type Layout = { visible?: string[]; order: string[] };
+/** A saved column choice ({ visible, order }); the default when nothing (or something malformed) is saved. */
+const asLayout = (saved: unknown): Layout => {
+  const s = saved as Partial<Layout> | undefined;
+  return s && Array.isArray(s.order) ? { visible: Array.isArray(s.visible) ? s.visible : undefined, order: s.order } : { order: [] };
+};
 
 const LOOK = {
   bar: {
@@ -89,13 +88,10 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
   const shownIds = p.rows.map((r) => r.id);
   const picked = shownIds.filter((id) => selected.has(id));
 
-  const [layout, setLayout] = useState<{ visible?: string[]; order: string[] }>(() => readLayout(p.columnsKey));
+  const [savedLayout, setSavedLayout] = usePreference<Layout>(p.columnsKey);
+  const layout = asLayout(savedLayout);
   // Updates build on the latest layout: a drag sends the new order and then the visible list, one after the other.
-  const saveLayout = (change: (l: typeof layout) => typeof layout) => setLayout((prev) => {
-    const next = change(prev);
-    try { if (p.columnsKey) localStorage.setItem(p.columnsKey, JSON.stringify(next)); } catch { /* storage unavailable */ }
-    return next;
-  });
+  const saveLayout = (change: (l: Layout) => Layout) => setSavedLayout((prev) => change(asLayout(prev)));
   const allColumns = useMemo(() => orderColumns(p.columns ?? [], layout.order), [p.columns, layout.order]);
   const visibleKeys = layout.visible ?? allColumns.map((c) => c.key);
   const columns = p.columnsKey ? allColumns.filter((c) => visibleKeys.includes(c.key)) : (p.columns ?? []);
