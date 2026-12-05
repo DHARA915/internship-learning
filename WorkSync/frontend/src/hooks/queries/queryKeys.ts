@@ -3,6 +3,7 @@ export const queryKeys = {
   auth: {
     all: ['auth'] as const,
     me: () => [...queryKeys.auth.all, 'me'] as const,
+    preferences: (userId: number) => [...queryKeys.auth.all, 'preferences', userId] as const,
   },
   employees: {
     all: ['employees'] as const,
@@ -24,6 +25,10 @@ export const queryKeys = {
   },
   roles: {
     all: ['roles'] as const,
+  },
+  configuration: {
+    all: ['configuration'] as const,
+    list: (type: string, params: object) => [...queryKeys.configuration.all, type, params] as const,
   },
   organization: {
     all: ['organization'] as const,

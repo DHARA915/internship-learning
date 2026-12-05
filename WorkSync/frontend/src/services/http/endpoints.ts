@@ -9,6 +9,10 @@ export const endpoints = {
     changePassword: '/auth/change-password',
     revokeSessions: '/auth/sessions/revoke',
   },
+  preferences: {
+    root: '/preferences',
+    byKey: (key: string) => `/preferences/${key}`,
+  },
   accounts: {
     root: '/accounts',
     candidates: '/accounts/candidates',
@@ -19,6 +23,11 @@ export const endpoints = {
     status: (id: number) => `/accounts/${id}/status`,
     unlock: (id: number) => `/accounts/${id}/unlock`,
     revokeSessions: (id: number) => `/accounts/${id}/revoke-sessions`,
+  },
+  configuration: {
+    list: (type: string) => `/configuration/${type}`,
+    byId: (type: string, id: number) => `/configuration/${type}/${id}`,
+    bulkDelete: (type: string) => `/configuration/${type}/bulk-delete`,
   },
   organization: {
     list: (type: string) => `/organization/${type}`,

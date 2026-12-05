@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, rectSwappingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 import { Equal, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -14,7 +14,7 @@ interface Props {
   columns: ColumnRef[];
   visible: string[];
   onChange: (visible: string[]) => void;
-  /** New full order of `columns` after a drag (mouse, touch, or Space + arrows). */
+  /** New full order of `columns` after a drag (mouse, touch, or Space + arrows): the two rows swap places. */
   onReorder?: (order: string[]) => void;
   /** Always-shown first column (e.g. Employee): listed with a lock, cannot be hidden or moved. */
   locked?: ColumnRef;
@@ -85,9 +85,12 @@ export function ColumnChooser({
     commit(set);
   };
 
+  /** Dropping a row on another swaps just those two; every other column keeps its place. */
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id || !onReorder) return;
-    const next = arrayMove(keys, keys.indexOf(String(active.id)), keys.indexOf(String(over.id)));
+    const from = keys.indexOf(String(active.id)), to = keys.indexOf(String(over.id));
+    const next = [...keys];
+    [next[from], next[to]] = [next[to]!, next[from]!];
     onReorder(next);
     onChange(next.filter((k) => visible.includes(k)));
   };
@@ -123,11 +126,11 @@ export function ColumnChooser({
           </div>
 
           <div className={cn(GUTTER, 'overflow-hidden pb-1')}>
-            <label className={cn(ROW, 'cursor-pointer bg-muted py-2.5 font-semibold')}>
+            <div className={cn(ROW, 'bg-muted py-2.5 font-semibold')}>
               <span className="flex-1">Select All</span>
-              <input type="checkbox" className="shrink-0" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
+              <input type="checkbox" aria-label="Select All" className="shrink-0 cursor-pointer" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
                 ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} />
-            </label>
+            </div>
           </div>
 
           <ul aria-label={`${cap(noun)} list`} className={cn(GUTTER, 'relative max-h-[280px] overflow-y-auto py-1')}>
@@ -139,7 +142,7 @@ export function ColumnChooser({
               </li>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
-              <SortableContext items={shown.map((c) => c.key)} strategy={verticalListSortingStrategy} disabled={!sortable}>
+              <SortableContext items={shown.map((c) => c.key)} strategy={rectSwappingStrategy} disabled={!sortable}>
                 {shown.map((c) => (
                   <SortableRow key={c.key} column={c} sortable={sortable} checked={visible.includes(c.key)} onToggle={() => toggle(c.key)} />
                 ))}
@@ -160,7 +163,7 @@ export function ColumnChooser({
 
 interface RowProps { column: ColumnRef; sortable: boolean; checked: boolean; onToggle: () => void }
 
-/** One draggable row: the whole row is the handle; the checkbox keeps its own click / Space. */
+/** One draggable row: the whole row is the handle; only the checkbox toggles (click / Space). */
 function SortableRow({ column, sortable, checked, onToggle }: RowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: column.key, disabled: !sortable });
   return (
@@ -170,11 +173,10 @@ function SortableRow({ column, sortable, checked, onToggle }: RowProps) {
         sortable && 'cursor-grab active:cursor-grabbing',
         isDragging && 'z-10 border-primary-line bg-accent shadow-pop')}>
       <Equal aria-hidden className={cn(ICON, !sortable && 'opacity-30')} />
-      <label className={cn('flex min-w-0 flex-1 items-center justify-between gap-3', sortable ? 'cursor-grab' : 'cursor-pointer')}>
-        <span className="truncate">{column.header}</span>
-        <input type="checkbox" className="shrink-0 cursor-pointer" checked={checked} onChange={onToggle}
-          onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} />
-      </label>
+      {/* Only the checkbox shows / hides; the rest of the row is the drag handle. */}
+      <span className="min-w-0 flex-1 truncate">{column.header}</span>
+      <input type="checkbox" aria-label={`Show ${column.header}`} className="shrink-0 cursor-pointer" checked={checked} onChange={onToggle}
+        onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} />
     </li>
   );
 }

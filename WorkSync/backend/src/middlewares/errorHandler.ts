@@ -19,6 +19,19 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   departments_name_lower_unique: ['name', 'Department'],
   job_positions_name_lower_unique: ['name', 'This job position in the department'],
   job_roles_name_lower_unique: ['name', 'This job role for the job position'],
+  shifts_name_unique: ['name', 'Shift'],
+  shifts_name_lower_unique: ['name', 'Shift'],
+  work_types_name_unique: ['name', 'Work type'],
+  work_types_name_lower_unique: ['name', 'Work type'],
+  employee_types_name_unique: ['name', 'Employee type'],
+  employee_types_name_lower_unique: ['name', 'Employee type'],
+  employee_tags_name_unique: ['name', 'Tag'],
+  employee_tags_name_lower_unique: ['name', 'Tag'],
+  rotating_shifts_name_lower_unique: ['name', 'Rotating shift'],
+  rotating_work_types_name_lower_unique: ['name', 'Rotating work type'],
+  disciplinary_action_types_name_lower_unique: ['name', 'Disciplinary action type'],
+  employee_additional_fields_name_lower_unique: ['name', 'Field'],
+  shift_schedules_shift_day_unique: ['day', 'A schedule for this shift and day'],
 };
 
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */

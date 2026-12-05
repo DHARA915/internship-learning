@@ -59,7 +59,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const [step, setStep] = useState(0);
   const { can } = usePermission();
   // "Create New …" in a dropdown needs the same permission as the Settings / Configuration page for that list.
-  const canCreateLookup = (type: LookupType) => can(ORG_LOOKUPS.includes(type) ? P.organization.create : P.configuration.edit);
+  const canCreateLookup = (type: LookupType) => can(ORG_LOOKUPS.includes(type) ? P.organization.create : P.configuration.create);
   const [formError, setFormError] = useState('');
   const [discardOpen, setDiscardOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>(null);

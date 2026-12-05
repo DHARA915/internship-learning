@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { ContractFilters, ContractSortKey } from '@/modules/payroll';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
+import type { ColumnLayout } from '@/utils/columnLayout';
 
 export const DEFAULT_CONTRACT_COLUMNS = ['employee', 'contract_start_date', 'contract_end_date', 'wage_type', 'wage', 'filing_status', 'salary_structure', 'contract_status'];
 /** Horilla opens Contracts showing Draft + Active. */
@@ -22,7 +23,9 @@ export interface ContractListState {
 
 const initialState: ContractListState = {
   search: '', filters: DEFAULT_CONTRACT_FILTERS, page: 1, perPage: DEFAULT_PAGE_SIZE, sort: 'contract_start_date', order: 'desc',
-  selectedIds: [], visibleColumns: DEFAULT_CONTRACT_COLUMNS, columnOrder: [],
+  selectedIds: [],
+  // The signed-in user's saved columns are loaded by useUserPreferences.
+  visibleColumns: DEFAULT_CONTRACT_COLUMNS, columnOrder: [],
 };
 
 const slice = createSlice({
@@ -51,6 +54,8 @@ const slice = createSlice({
     },
     setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
     setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },
+    /** The signed-in user's saved columns. */
+    loadColumns: (s, a: PayloadAction<ColumnLayout>) => { s.visibleColumns = a.payload.visibleColumns; s.columnOrder = a.payload.columnOrder; },
     resetColumns: (s) => { s.visibleColumns = DEFAULT_CONTRACT_COLUMNS; s.columnOrder = []; },
   },
 });

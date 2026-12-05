@@ -4,5 +4,15 @@ export const STORAGE_KEYS = {
   sidebarPinned: 'worksync.sidebarPinned',
   employeeSavedFilter: 'worksync.employee.savedFilter',
   contractSavedFilter: 'worksync.payroll.contractSavedFilter',
-  employeeProfileTabs: 'worksync.employee.profileTabs',
+  /** + '.<preference key>.user<id>': this browser's copy of a user's saved preference (shown before the server answers). */
+  preferenceCache: 'worksync.pref',
+} as const;
+
+/** Per-user preferences saved in the database (/api/preferences). */
+export const PREFERENCE_KEYS = {
+  employeeListColumns: 'employee.listColumns',
+  contractListColumns: 'payroll.contractListColumns',
+  employeeProfileTabs: 'employee.profileTabs',
+  /** + '.<list>' (e.g. '.shift-schedules'): columns shown and their order on Employee → Configuration. */
+  configurationColumns: 'configuration.columns',
 } as const;

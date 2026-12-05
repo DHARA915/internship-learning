@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Outlet, useMatches } from 'react-router';
 import { usePermission, type PermissionReq } from '@/hooks/auth/usePermission';
+import { useUserPreferences } from '@/hooks/store/useUserPreferences';
 import { NoAccess } from '@/components/common/can';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -18,6 +19,7 @@ function usePageAllowed() {
 /** Signed-in shell: sidebar + header; pages render in the Outlet. */
 export default function AppLayout() {
   const allowed = usePageAllowed();
+  useUserPreferences();
   return (
     <div className="min-h-dvh bg-background">
       <Sidebar />

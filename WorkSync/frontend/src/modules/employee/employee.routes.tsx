@@ -1,7 +1,8 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { employeesRoutes } from './submodules/employees/employees.routes';
 import { orgChartRoutes } from './submodules/org-chart/orgChart.routes';
-import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
+import { configurationRoutes } from './submodules/configuration/configuration.routes';
+import type { PermissionReq } from '@/hooks/auth/usePermission';
 
 const comingSoon = (path: string, crumb: string, permission?: PermissionReq): RouteObject => ({
   path, handle: { crumb, permission }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }),
@@ -19,6 +20,6 @@ export const employeeRoutes: RouteObject = {
     comingSoon('requests', 'Requests'),
     comingSoon('work-schedules', 'Work Schedules'),
     comingSoon('policies-discipline', 'Policies & Discipline'),
-    comingSoon('employee-settings-view', 'Configuration', P.configuration.view),
+    ...configurationRoutes,
   ],
 };

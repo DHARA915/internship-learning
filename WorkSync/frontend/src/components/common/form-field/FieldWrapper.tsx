@@ -24,7 +24,7 @@ interface FieldWrapperProps {
 /** Label (+ required star, help icon) above the control, error / helper text below. Shared by every field. */
 export function FieldWrapper({ id, label, required, error, helperText, help, showError = true, look = 'form', className, children }: FieldWrapperProps) {
   const star = required && <span className={cn('text-primary', look !== 'detail' && 'ml-0.5')}>*</span>;
-  const helpIcon = help && <span title={help} aria-label={help} className="text-muted-foreground"><Info className="size-3.5" /></span>;
+  const helpIcon = help && <span title={help} aria-label={help} className="ml-1 inline-flex align-[-2px] text-muted-foreground"><Info className="size-3.5" /></span>;
   return (
     <div className={cn(fieldLookVariants({ look }), className)}>
       {label && (look === 'auth'

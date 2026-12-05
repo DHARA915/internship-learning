@@ -8,5 +8,7 @@ export type {
   EmployeeDetail, EmployeeFilters, PhotoChange, EmployeeListItem, EmployeeListParams, EmployeeLookups, EmployeePage, EmployeeSortKey, LookupType,
 } from './submodules/employees/types/employee.types';
 export type { EmployeeFormValues } from './submodules/employees/schemas/employee.schema';
+export { configurationService } from './submodules/configuration/services/configuration.service';
+export type * from './submodules/configuration/types/configuration.types';
 export { orgChartService, buildOrgTree, findOrgPath } from './submodules/org-chart/services/orgChart.service';
 export type { OrgChart, OrgChartMember, OrgNode, OrgSearchPath } from './submodules/org-chart/types/orgChart.types';
