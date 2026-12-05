@@ -5,6 +5,7 @@ import { userRepository } from '../../../src/repositories/auth/auth.user.reposit
 import { accessRepository } from '../../../src/repositories/access/access.repository.js';
 import { policyRepository } from '../../../src/repositories/employee/employee.policy.repository.js';
 import { adminUser } from '../../fixtures/users.js';
+import { removeUpload } from '../../../src/utils/removeUpload.js';
 
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
@@ -158,6 +159,8 @@ describe('/api/policies', () => {
     expect(fake.status).toBe(422);
     repo.addAttachments.mockResolvedValueOnce([{ id: 1, file_name: 'a.pdf' }] as never);
     expect((await agent.post('/api/policies/7/attachments').attach('files', pdf, { filename: 'a.pdf', contentType: 'application/pdf' })).status).toBe(201);
+    // The saved file is real (the repository is mocked): remove it so tests leave nothing in uploads/.
+    repo.addAttachments.mock.calls[0]![0].forEach((f) => removeUpload(f.file_url));
   });
 
   it('previews the audience for HR', async () => {

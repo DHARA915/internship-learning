@@ -8,8 +8,7 @@ const POLICIES: [title: string, body: string][] = [
 
 /** Sample policies (development only), published to everyone. Added only while there are no policies. */
 export async function seed(knex: Knex): Promise<void> {
-  const [{ count }] = await knex('policies').count<{ count: string }[]>('id as count');
-  if (Number(count) > 0) return;
+  if (await knex('policies').first('id')) return;
   const admin = await knex('users').where({ username: 'admin' }).first('id');
   await knex('policies').insert(POLICIES.map(([title, body]) => ({
     title, body, is_visible_to_all: true, is_published: true, published_at: knex.fn.now(), created_by: admin?.id ?? null, updated_by: admin?.id ?? null,
