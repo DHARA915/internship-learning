@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
@@ -9,29 +8,16 @@ import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useConfigurationList, useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
 import { SettingsFormDialog, SettingsListPanel, type SettingsValues } from '@/components/common/settings-list';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TabbedCard } from '@/components/common/TabbedCard';
 import { CONFIG, CONFIG_TABS, toBody, toFormValues, type ConfigOptions } from '../constants/configuration.config';
 import type { AnyConfigRow, ConfigType } from '../types/configuration.types';
 
-const isTab = (t: string | null): t is ConfigType => !!t && (CONFIG_TABS as string[]).includes(t);
+const TABS = CONFIG_TABS.map((t) => ({ value: t, label: CONFIG[t].tab }));
 
 /** Employee → Configuration: Horilla's 9 tabs, each a list HR can manage (the tab is kept in ?tab=). */
 export default function ConfigurationPage() {
   useDocumentTitle('Configuration');
-  const [params, setParams] = useSearchParams();
-  const tab = isTab(params.get('tab')) ? (params.get('tab') as ConfigType) : 'shifts';
-
-  return (
-    <div className="rounded-xl bg-card p-3 shadow-card">
-      <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
-        <TabsList look="box" className="mb-3" aria-label="Configuration lists">
-          {CONFIG_TABS.map((t) => <TabsTrigger key={t} look="box" value={t}>{CONFIG[t].tab}</TabsTrigger>)}
-        </TabsList>
-      </Tabs>
-      {/* A new tab starts with a clean search, selection and dialogs. */}
-      <ConfigTab key={tab} type={tab} />
-    </div>
-  );
+  return <TabbedCard tabs={TABS} label="Configuration lists">{(tab) => <ConfigTab type={tab} />}</TabbedCard>;
 }
 
 function ConfigTab({ type }: { type: ConfigType }) {
