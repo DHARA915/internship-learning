@@ -37,7 +37,7 @@ export function FaqCategoryView({ categoryId, onBack }: { categoryId: number; on
   const removeChip = (key: string) => (key === 'search' ? setSearch('') : setTagIds([]));
   const clearAll = () => { setSearch(''); setTagIds([]); };
 
-  const back = <Button variant="outline" size="sm" onClick={onBack}><ArrowLeft className="size-4" /> Back</Button>;
+  const back = <Button variant="muted" size="sm" onClick={onBack}><ArrowLeft className="size-4" /> Back</Button>;
   if (categoryError) {
     return <TabPanel title="FAQs" top={back}><EmptyState icon={CircleHelp} title={categoryError.message} /></TabPanel>;
   }

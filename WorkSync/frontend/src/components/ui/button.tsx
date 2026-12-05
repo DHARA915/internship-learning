@@ -20,6 +20,8 @@ export const buttonVariants = cva(
         outline: 'border-primary-line bg-secondary text-secondary-foreground hover:border-primary',
         /** Brand outline + brand text ("Select (27)") */
         outlinePrimary: 'border-primary bg-transparent text-primary hover:bg-accent',
+        /** Grey fill, no border ("Back") */
+        muted: 'border-transparent bg-muted text-foreground hover:bg-border',
         /** Neutral cancel button */
         secondary: 'border-border bg-secondary text-secondary-foreground hover:bg-muted',
         destructive: 'border-transparent bg-destructive text-destructive-foreground hover:opacity-90',

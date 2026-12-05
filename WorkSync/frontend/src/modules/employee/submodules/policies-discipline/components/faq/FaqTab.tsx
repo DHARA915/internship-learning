@@ -78,7 +78,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
       <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder="Search in FAQs..." />
       {can(P.create) && (
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="toolbar" className="border-primary px-5"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="toolbar" className="px-5"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setLoading(true)}><Download className="size-4" /> Load FAQs</DropdownMenuItem>
           </DropdownMenuContent>
