@@ -21,7 +21,11 @@ describe('ColumnChooser', () => {
     expect(onChange).toHaveBeenLastCalledWith(['email', 'phone']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear column search' }));
+    // Clicking the name does nothing; only the checkbox shows / hides.
+    const calls = onChange.mock.calls.length;
     await userEvent.click(within(list).getByText('Shift'));
+    expect(onChange).toHaveBeenCalledTimes(calls);
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Show Shift' }));
     expect(onChange).toHaveBeenLastCalledWith(['email', 'shift']);
     expect(onReorder).not.toHaveBeenCalled();
     // Drag order (dnd-kit) needs real layout: covered by the browser e2e.

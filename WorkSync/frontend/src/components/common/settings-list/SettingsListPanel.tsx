@@ -90,17 +90,19 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
   const picked = shownIds.filter((id) => selected.has(id));
 
   const [layout, setLayout] = useState<{ visible?: string[]; order: string[] }>(() => readLayout(p.columnsKey));
-  const saveLayout = (next: typeof layout) => {
-    setLayout(next);
+  // Updates build on the latest layout: a drag sends the new order and then the visible list, one after the other.
+  const saveLayout = (change: (l: typeof layout) => typeof layout) => setLayout((prev) => {
+    const next = change(prev);
     try { if (p.columnsKey) localStorage.setItem(p.columnsKey, JSON.stringify(next)); } catch { /* storage unavailable */ }
-  };
+    return next;
+  });
   const allColumns = useMemo(() => orderColumns(p.columns ?? [], layout.order), [p.columns, layout.order]);
   const visibleKeys = layout.visible ?? allColumns.map((c) => c.key);
   const columns = p.columnsKey ? allColumns.filter((c) => visibleKeys.includes(c.key)) : (p.columns ?? []);
   const chooser = p.columnsKey && (
     <ColumnChooser columns={allColumns} visible={visibleKeys} locked={p.primaryColumn}
-      onChange={(visible) => saveLayout({ ...layout, visible })} onReorder={(order) => saveLayout({ ...layout, order })}
-      onReset={() => saveLayout({ order: [] })} />
+      onChange={(visible) => saveLayout((l) => ({ ...l, visible }))} onReorder={(order) => saveLayout((l) => ({ ...l, order }))}
+      onReset={() => saveLayout(() => ({ order: [] }))} />
   );
 
   const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
