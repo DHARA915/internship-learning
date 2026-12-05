@@ -34,6 +34,12 @@ export const queryKeys = {
     all: ['organization'] as const,
     list: (type: string, params: object) => [...queryKeys.organization.all, type, params] as const,
   },
+  policies: {
+    all: ['policies'] as const,
+    list: (params: object) => [...queryKeys.policies.all, 'list', params] as const,
+    detail: (id: number) => [...queryKeys.policies.all, 'detail', id] as const,
+    audiencePreview: (audience: object) => [...queryKeys.policies.all, 'audience-preview', audience] as const,
+  },
   contracts: {
     all: ['contracts'] as const,
     detail: (id: number) => [...queryKeys.contracts.all, 'detail', id] as const,

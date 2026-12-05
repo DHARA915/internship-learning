@@ -290,3 +290,23 @@
   to { opacity: 0; transform: translateY(-8px); }
 }
 .org-team-closing { animation: org-fold 180ms ease-in forwards; pointer-events: none; }
+
+/* Rich text (editor and saved policy text): lists, headings, tables and links inside the content. */
+.rich-text { line-height: 1.6; overflow-wrap: anywhere; }
+.rich-text > * + * { margin-top: 0.5em; }
+.rich-text h2 { font-size: 1.25em; font-weight: 600; }
+.rich-text h3 { font-size: 1.125em; font-weight: 600; }
+.rich-text h4 { font-weight: 600; }
+.rich-text ul { list-style: disc; padding-left: 1.5em; }
+.rich-text ol { list-style: decimal; padding-left: 1.5em; }
+.rich-text li > p { margin: 0; }
+.rich-text a { color: var(--primary); text-decoration: underline; }
+.rich-text blockquote { border-left: 3px solid var(--border); padding-left: 0.75em; color: var(--muted-foreground); }
+.rich-text code { border-radius: 4px; background: var(--muted); padding: 0 0.25em; font-size: 0.9em; }
+.rich-text pre { border-radius: 6px; background: var(--muted); padding: 0.5em 0.75em; overflow-x: auto; }
+.rich-text hr { border-color: var(--border); }
+.rich-text table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rich-text th, .rich-text td { border: 1px solid var(--border); padding: 0.35em 0.5em; vertical-align: top; }
+.rich-text th { background: var(--muted); font-weight: 600; text-align: left; }
+.rich-text .selectedCell { background: color-mix(in oklab, var(--primary) 12%, transparent); }
+.rich-text p:empty::before { content: '\200b'; }

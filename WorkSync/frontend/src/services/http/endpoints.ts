@@ -64,6 +64,14 @@ export const endpoints = {
     document: (id: number) => `/contracts/${id}/document`,
   },
   orgChart: '/org-chart',
+  policies: {
+    list: '/policies',
+    byId: (id: number) => `/policies/${id}`,
+    publish: (id: number) => `/policies/${id}/publish`,
+    attachments: (id: number) => `/policies/${id}/attachments`,
+    attachment: (id: number, attachmentId: number) => `/policies/${id}/attachments/${attachmentId}`,
+    audiencePreview: '/policies/audience-preview',
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,
