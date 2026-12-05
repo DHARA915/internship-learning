@@ -34,7 +34,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * Every row (Select All, locked, sortable) shares this box so the checkboxes line up in one column.
  * Both the Select All strip and the list reserve the same scrollbar gutter, so a scrolling list doesn't shift its ticks.
  */
-const ROW = 'flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[13px]';
+/** Horilla sizes: rows 12px (Select All 600, columns 400); title 13px/600; subtitle, count and footer 11px. */
+const ROW = 'flex items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-[12px]';
 const GUTTER = 'px-3 [scrollbar-gutter:stable] [scrollbar-width:thin]';
 const ICON = 'size-4 shrink-0 text-muted-foreground';
 
@@ -118,7 +119,7 @@ export function ColumnChooser({
             <div className="flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 focus-within:border-primary-hover">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(e) => setQuery(e.target.value)}
-                className="h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground" />
+                className="h-full min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground" />
               {query && (
                 <button type="button" aria-label="Clear column search" onClick={() => setQuery('')} className="grid place-items-center text-muted-foreground hover:text-primary">
                   <X className="size-3.5" />
@@ -150,7 +151,7 @@ export function ColumnChooser({
                 ))}
               </SortableContext>
             </DndContext>
-            {!shown.length && !lockedShown && <li className="px-3 py-4 text-center text-[13px] text-muted-foreground">No {noun} found</li>}
+            {!shown.length && !lockedShown && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No {noun} found</li>}
           </ul>
 
           <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
