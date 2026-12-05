@@ -41,7 +41,6 @@ export function FaqTab({ tab }: { tab: PolicyTabConfig }) {
 
 function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: number) => void }) {
   const { can } = usePermission();
-  const manage = can(P.create) || can(P.edit) || can(P.delete);
   const [search, setSearch] = useState('');
   const query = useDebounce(search.trim(), 300);
   const categories = useFaqCategories();
@@ -75,7 +74,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
   );
 
   return (
-    <TabPanel title="FAQ Categories" description={manage ? tab.description : 'Answers to common questions.'} actions={<>
+    <TabPanel title={tab.title} actions={<>
       <SearchInput value={search} onChange={setSearch} placeholder="Search in FAQs..." />
       {can(P.create) && (
         <DropdownMenu>

@@ -48,7 +48,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   });
 
   return (
-    <TabPanel title={tab.title} description={manage ? tab.description : 'Company policies shared with you.'} actions={<>
+    <TabPanel title={tab.title} actions={<>
       <SearchInput value={search} onChange={setSearch} />
       {allowed.create && <Button onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
