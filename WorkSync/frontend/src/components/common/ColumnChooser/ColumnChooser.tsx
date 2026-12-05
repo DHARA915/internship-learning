@@ -102,9 +102,11 @@ export function ColumnChooser({
         {triggerIcon}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} aria-label={cap(noun)}
-          className="z-[90] flex w-[280px] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-pop">
-          <div className="flex items-start justify-between gap-2 border-b border-border px-4 pt-3.5 pb-3">
+        {/* Always below the trigger (Horilla), never flipped above it where it can run off the top of the screen;
+            on a short screen it shrinks to the space left (8px margin) and the list scrolls. */}
+        <Popover.Content align="end" sideOffset={6} avoidCollisions={false} aria-label={cap(noun)}
+          className="z-[90] flex max-h-[calc(var(--radix-popover-content-available-height)-8px)] w-[280px] flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-pop">
+          <div className="flex shrink-0 items-start justify-between gap-2 border-b border-border px-4 pt-3.5 pb-3">
             <div>
               <p className="text-[13px] font-semibold text-foreground">Columns</p>
               <p className="text-[11px] text-muted-foreground">Show, hide, or reorder</p>
@@ -112,7 +114,7 @@ export function ColumnChooser({
             <span aria-label={`${count} of ${total} ${noun} shown`} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{count}/{total}</span>
           </div>
 
-          <div className="px-3 pt-3 pb-2">
+          <div className="shrink-0 px-3 pt-3 pb-2">
             <div className="flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 focus-within:border-primary-hover">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(e) => setQuery(e.target.value)}
@@ -125,7 +127,7 @@ export function ColumnChooser({
             </div>
           </div>
 
-          <div className={cn(GUTTER, 'overflow-hidden pb-1')}>
+          <div className={cn(GUTTER, 'shrink-0 overflow-hidden pb-1')}>
             <div className={cn(ROW, 'bg-muted py-2.5 font-semibold')}>
               <span className="flex-1">Select All</span>
               <input type="checkbox" aria-label="Select All" className="shrink-0 cursor-pointer" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
@@ -133,7 +135,7 @@ export function ColumnChooser({
             </div>
           </div>
 
-          <ul aria-label={`${cap(noun)} list`} className={cn(GUTTER, 'relative max-h-[280px] overflow-y-auto py-1')}>
+          <ul aria-label={`${cap(noun)} list`} className={cn(GUTTER, 'relative max-h-[280px] min-h-0 overflow-y-auto py-1')}>
             {lockedShown && locked && (
               <li className={ROW} title="Always shown">
                 <Lock aria-hidden className={ICON} />
@@ -151,7 +153,7 @@ export function ColumnChooser({
             {!shown.length && !lockedShown && <li className="px-3 py-4 text-center text-[13px] text-muted-foreground">No {noun} found</li>}
           </ul>
 
-          <div className="flex items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
             <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Move className="size-3.5" /> Drag rows to reorder {noun}</span>
             {onReset && <button type="button" onClick={onReset} className="text-[11px] font-medium text-primary hover:underline">Reset</button>}
           </div>
