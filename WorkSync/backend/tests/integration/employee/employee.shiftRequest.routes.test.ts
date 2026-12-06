@@ -15,7 +15,7 @@ vi.mock('../../../src/repositories/employee/employee.shiftRequest.repository.js'
   shiftRequestRepository: {
     transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), raw: vi.fn(), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
-    employee: vi.fn(), shiftExists: vi.fn(async () => true), overlapping: vi.fn(async () => false), create: vi.fn(async () => 7),
+    employee: vi.fn(), shiftExists: vi.fn(async () => true), conflict: vi.fn(async () => undefined), create: vi.fn(async () => 7),
     update: vi.fn(), remove: vi.fn(async () => 1), setShift: vi.fn(), currentShift: vi.fn(), due: vi.fn(async () => ({ apply: [], revert: [] })),
     comments: vi.fn(async () => []), addComment: vi.fn(), options: vi.fn(async () => ({ employees: [], partners: [], shifts: [] })),
   },
@@ -52,7 +52,8 @@ describe('/api/shift-requests', () => {
     access.expand.mockResolvedValue({ roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
     repo.findById.mockResolvedValue(ROW as never);
     repo.raw.mockResolvedValue({ id: 5, employee_id: 11, shift_id: 2, previous_shift_id: 1, applied: false, reverted: false } as never);
-    repo.employee.mockResolvedValue({ id: 9, is_active: true, shift_id: 1, reporting_manager_id: 2 });
+    repo.employee.mockResolvedValue({ id: 9, name: 'E', is_active: true, shift_id: 1, reporting_manager_id: 2 });
+    repo.conflict.mockResolvedValue(undefined);
     repo.inScope.mockImplementation(async (ids: number[]) => new Set(ids));
     inScope.mockResolvedValue(true);
   });
@@ -95,6 +96,27 @@ describe('/api/shift-requests', () => {
     repo.findById.mockResolvedValue({ ...ROW, reallocate: person(9), partner_response: 'pending' } as never);
     expect((await (await signedIn(EMPLOYEE)).post('/api/shift-requests/5/respond').send({ available: false })).status).toBe(200);
     expect(repo.update).toHaveBeenLastCalledWith(5, expect.objectContaining({ partner_response: 'not_available', status: 'canceled' }));
+  });
+
+  it("refuses days when the employee's or the swap partner's shift already changes (create, accept, approve)", async () => {
+    const CONFLICT = { id: 3, shift_name: 'Night Shift', requested_date: '2099-01-01', requested_till: '2099-01-05', is_permanent: false, own: false };
+    repo.employee.mockImplementation(async (id: number) => ({ id, name: id === 9 ? 'Hannah' : 'Priya', is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: 2 }));
+    repo.conflict.mockImplementation(async (id: number) => (id === 12 ? CONFLICT : undefined));
+    const res = await (await signedIn()).post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.reallocate_to).toBe('Priya already has an approved change to Night Shift for 1 Jan 2099 – 5 Jan 2099 (a shift swap). Choose other dates, or ask the manager to reject that request first.');
+    expect(res.body.errors.requested_date).toBeUndefined();
+
+    repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12), partner_response: 'available' } as never);
+    const approve = await (await signedIn()).post('/api/shift-requests/5/approve');
+    expect(approve.status).toBe(409);
+    expect(approve.body.message).toMatch(/^E12 already has an approved change/);
+
+    repo.findById.mockResolvedValue({ ...ROW, reallocate: person(9), partner_response: 'pending' } as never);
+    repo.conflict.mockResolvedValue({ ...CONFLICT, own: true, is_permanent: true, requested_till: null });
+    const accept = await (await signedIn(EMPLOYEE)).post('/api/shift-requests/5/respond').send({ available: true });
+    expect(accept.status).toBe(409);
+    expect(accept.body.message).toBe('You already have an approved change to Night Shift from 1 Jan 2099 (permanent). Choose other dates, or ask the manager to reject that request first.');
   });
 
   it('lets an employee delete (withdraw) only their own pending request', async () => {
@@ -156,13 +178,13 @@ describe('/api/shift-requests', () => {
 
   it('checks the swap partner works the requested shift and has the same reporting manager', async () => {
     const agent = await signedIn();
-    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 3, reporting_manager_id: 2 }));
+    repo.employee.mockImplementation(async (id: number) => ({ id, name: 'E', is_active: true, shift_id: id === 9 ? 1 : 3, reporting_manager_id: 2 }));
     expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).body.errors.reallocate_to).toMatch(/requested shift/);
-    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: id === 9 ? 2 : 5 }));
+    repo.employee.mockImplementation(async (id: number) => ({ id, name: 'E', is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: id === 9 ? 2 : 5 }));
     expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).body.errors.reallocate_to).toMatch(/same reporting manager/);
-    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: id === 9 ? null : 5 }));
+    repo.employee.mockImplementation(async (id: number) => ({ id, name: 'E', is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: id === 9 ? null : 5 }));
     expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).body.errors.reallocate_to).toMatch(/no reporting manager/);
-    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: 2 }));
+    repo.employee.mockImplementation(async (id: number) => ({ id, name: 'E', is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: 2 }));
     expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).status).toBe(201);
     expect(repo.create).toHaveBeenLastCalledWith(expect.objectContaining({ reallocate_to: 12, partner_previous_shift_id: 2, partner_response: 'pending' }));
   });

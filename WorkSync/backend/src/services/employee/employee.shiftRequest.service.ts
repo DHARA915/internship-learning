@@ -4,13 +4,23 @@ import { AppError } from '../../utils/AppError.js';
 import { toCsv } from '../../utils/csv.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
-import { shiftRequestRepository as repo } from '../../repositories/employee/employee.shiftRequest.repository.js';
+import { shiftRequestRepository as repo, type ShiftConflict } from '../../repositories/employee/employee.shiftRequest.repository.js';
 import { shiftRequestSchema, type ShiftRequestQuery } from '../../validators/employee/employee.shiftRequest.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { ShiftRequest } from '../../types/employee/employee.shiftRequest.types.js';
 
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
 type Raw = NonNullable<Awaited<ReturnType<typeof repo.raw>>>;
+
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const day = (d: string) => DAY.format(new Date(`${String(d).slice(0, 10)}T00:00:00Z`));
+/** "Priya Raman already has an approved change to Night Shift for 9 Dec 2026 – 13 Dec 2026 (a shift swap). …" */
+function conflictMessage(name: string, c: ShiftConflict) {
+  const when = c.is_permanent ? `from ${day(c.requested_date)} (permanent)`
+    : c.requested_till && c.requested_till !== c.requested_date ? `for ${day(c.requested_date)} – ${day(c.requested_till)}` : `on ${day(c.requested_date)}`;
+  return `${name} already has an approved change to ${c.shift_name ?? 'another shift'} ${when}${c.own ? '' : ' (a shift swap)'}. `
+    + 'Choose other dates, or ask the manager to reject that request first.';
+}
 
 const S = P.shiftRequest;
 const NOT_FOUND = 'Shift request not found';
@@ -83,8 +93,12 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
     else if (!emp?.reporting_manager_id) errors.reallocate_to = 'This employee has no reporting manager, so they can only make a shift request';
     else if (partner.reporting_manager_id !== emp.reporting_manager_id) errors.reallocate_to = 'Choose a colleague with the same reporting manager';
   }
-  if (!Object.keys(errors).length && (await repo.overlapping(input.employee_id, input.requested_date, till, exceptId))) {
-    errors.requested_date = 'An approved shift request already covers these dates';
+  // Nobody's shift may change twice on the same day: check the employee and (swap) the partner.
+  if (!Object.keys(errors).length) {
+    const mine = await repo.conflict(input.employee_id, input.requested_date, till, exceptId);
+    if (mine) errors.requested_date = conflictMessage(emp!.name, mine);
+    const theirs = input.reallocate_to ? await repo.conflict(input.reallocate_to, input.requested_date, till, exceptId) : undefined;
+    if (theirs) errors.reallocate_to = conflictMessage(partner!.name, theirs);
   }
   if (Object.keys(errors).length) throw invalid(errors);
   return {
@@ -100,9 +114,12 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
 
 /** Moves the employee (and swap partner) to the requested shifts. */
 async function apply(r: Raw, trx: Knex) {
+  // The shifts they actually work today (not the ones seen when the request was made), so a revert puts back exactly these.
+  const mine = (await repo.currentShift(r.employee_id, trx)) ?? r.previous_shift_id;
+  const theirs = r.reallocate_to ? ((await repo.currentShift(r.reallocate_to, trx)) ?? r.partner_previous_shift_id) : null;
   await repo.setShift(r.employee_id, r.shift_id, trx);
-  if (r.reallocate_to) await repo.setShift(r.reallocate_to, r.previous_shift_id, trx);
-  await repo.update(r.id, { applied: true }, trx);
+  if (r.reallocate_to) await repo.setShift(r.reallocate_to, mine, trx);
+  await repo.update(r.id, { applied: true, previous_shift_id: mine, ...(r.reallocate_to ? { partner_previous_shift_id: theirs } : {}) }, trx);
 }
 
 /** Puts them back, but only where nobody changed the shift since. */
@@ -156,8 +173,10 @@ export const shiftRequestService = {
       if (r.status === 'requested' && r.reallocate && !r.reallocate.is_active) throw AppError.forbidden('The swap partner is no longer active');
       throw AppError.forbidden(r.reallocate && r.partner_response !== 'available' ? 'The swap partner has not confirmed they are available' : "You can't approve this request");
     }
-    if (await repo.overlapping(r.employee.id, r.requested_date, r.requested_till, id)) {
-      throw AppError.conflict('An approved shift request already covers these dates');
+    // Several pending requests may cover the same days; only one of them can be approved.
+    for (const who of [r.employee, r.reallocate]) {
+      const c = who && (await repo.conflict(who.id, r.requested_date, r.requested_till, id));
+      if (who && c) throw AppError.conflict(conflictMessage(who.name, c));
     }
     await repo.transaction(async (trx) => {
       await repo.update(id, { status: 'approved', decided_by: actor.userId, decided_at: trx.fn.now(), updated_by: actor.userId }, trx);
@@ -198,6 +217,8 @@ export const shiftRequestService = {
   async respond(actor: Actor, id: number, available: boolean) {
     const r = await this.get(actor.access, id);
     if (!r.can.respond) throw AppError.forbidden("You can't answer this swap request");
+    const c = available && r.reallocate ? await repo.conflict(r.reallocate.id, r.requested_date, r.requested_till, id) : undefined;
+    if (c) throw AppError.conflict(conflictMessage('You', c).replace('You already has', 'You already have'));
     await repo.update(id, available ? { partner_response: 'available' } : { partner_response: 'not_available', status: 'canceled', decided_at: new Date() });
     await audit(actor, available ? 'partner_available' : 'partner_not_available', id);
     return this.get(actor.access, id);
@@ -242,13 +263,14 @@ export const shiftRequestService = {
   async runDue(date = today()) {
     const { apply: toApply, revert: toRevert } = await repo.due(date);
     const system: Actor = { userId: null, access: { employeeId: null, all: true, roles: [], grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } } };
-    for (const id of toApply) {
-      await repo.transaction(async (trx) => apply((await repo.raw(id, trx))!, trx));
-      await audit(system, 'applied', id);
-    }
+    // Finished changes go back first, so a change starting the next day starts from the employee's own shift.
     for (const id of toRevert) {
       await repo.transaction(async (trx) => revert((await repo.raw(id, trx))!, trx));
       await audit(system, 'reverted', id);
+    }
+    for (const id of toApply) {
+      await repo.transaction(async (trx) => apply((await repo.raw(id, trx))!, trx));
+      await audit(system, 'applied', id);
     }
     return { applied: toApply.length, reverted: toRevert.length };
   },

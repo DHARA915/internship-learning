@@ -2,6 +2,9 @@ import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
 import { applyEmployeeScope } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
+
+/** An approved request already changing an employee's shift on some of the asked days. */
+export interface ShiftConflict { id: number; shift_name: string | null; requested_date: string; requested_till: string | null; is_permanent: boolean; own: boolean }
 import type { ShiftRequest, ShiftRequestComment } from '../../types/employee/employee.shiftRequest.types.js';
 import type { ShiftRequestQuery } from '../../validators/employee/employee.shiftRequest.validator.js';
 
@@ -106,9 +109,9 @@ export const shiftRequestRepository = {
     return new Set((await applyEmployeeScope(db('employees as e').whereIn('e.id', [...new Set(ids)]), 'e.id', ctx).pluck('e.id')) as number[]);
   },
 
-  async employee(id: number): Promise<{ id: number; is_active: boolean; shift_id: number | null; reporting_manager_id: number | null } | undefined> {
+  async employee(id: number): Promise<{ id: number; name: string; is_active: boolean; shift_id: number | null; reporting_manager_id: number | null } | undefined> {
     return db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.id', id)
-      .first('e.id', 'e.is_active', 'w.shift_id', 'w.reporting_manager_id');
+      .first('e.id', db.raw(`${NAME('e')} as name`), 'e.is_active', 'w.shift_id', 'w.reporting_manager_id');
   },
 
   async shiftExists(id: number) {
@@ -116,14 +119,19 @@ export const shiftRequestRepository = {
   },
 
   /**
-   * Another approved request of the employee whose dates overlap [from, till] (till null = open-ended).
-   * A permanent request stops blocking once applied: from then on its shift is simply the employee's shift.
+   * An approved request that already changes the employee's shift on some day of [from, till] (till null =
+   * open-ended): one they asked for, or a swap they are the partner of. A permanent request stops counting once
+   * applied — from then on its shift is simply the employee's shift. Returns the first such request, or undefined.
    */
-  async overlapping(employeeId: number, from: string, till: string | null, exceptId?: number, trx: Knex = db) {
-    const q = trx('shift_requests').where({ employee_id: employeeId, status: 'approved' }).whereNot((w) => w.where({ is_permanent: true, applied: true }))
-      .whereRaw('daterange(requested_date, requested_till, \'[]\') && daterange(?::date, ?::date, \'[]\')', [from, till]);
-    if (exceptId) q.whereNot('id', exceptId);
-    return !!(await q.first('id'));
+  async conflict(employeeId: number, from: string, till: string | null, exceptId?: number, trx: Knex = db): Promise<ShiftConflict | undefined> {
+    const q = trx('shift_requests as r')
+      .joinRaw('left join shifts as s on s.id = case when r.employee_id = ? then r.shift_id else r.previous_shift_id end', [employeeId])
+      .where('r.status', 'approved').whereNot((w) => w.where({ 'r.is_permanent': true, 'r.applied': true }))
+      .where((w) => w.where('r.employee_id', employeeId).orWhere('r.reallocate_to', employeeId))
+      .whereRaw('daterange(r.requested_date, r.requested_till, \'[]\') && daterange(?::date, ?::date, \'[]\')', [from, till])
+      .orderBy('r.requested_date');
+    if (exceptId) q.whereNot('r.id', exceptId);
+    return q.first('r.id', 's.name as shift_name', 'r.requested_date', 'r.requested_till', 'r.is_permanent', trx.raw('r.employee_id = ? as own', [employeeId]));
   },
 
   async create(row: Record<string, unknown>): Promise<number> {
