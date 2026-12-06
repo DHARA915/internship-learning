@@ -4,8 +4,9 @@ import { cn } from '@/lib/cn';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
-import { PARTNER_RESPONSE, STATUS_STYLE } from '../constants/shiftRequest.status';
+import { PARTNER_RESPONSE, statusBadge } from '../constants/shiftRequest.status';
 import type { ShiftRequest } from '../types/shiftRequest.types';
 import { personLabel } from './personLabel';
 
@@ -33,7 +34,9 @@ export function ShiftRequestDetailDialog({ row, rows, onNavigate, onClose, onCom
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
   );
-  const fields = (r: Row): [string, ReactNode][] => [
+  const fields = (r: Row): [string, ReactNode][] => {
+    const status = statusBadge(r);
+    return [
     ...(r.reallocate ? [
       ['Reallocate to', personLabel(r.reallocate)],
       ['User availability', r.partner_response && (
@@ -46,10 +49,11 @@ export function ShiftRequestDetailDialog({ row, rows, onNavigate, onClose, onCom
     ['Previous shift', r.previous_shift_name ?? 'None'],
     ['Requested date', formatDate(r.requested_date)],
     ['Requested till', r.is_permanent ? 'Permanent' : formatDate(r.requested_till)],
-    ['Status', <span className="flex items-center gap-1.5"><span className={cn('size-2 rounded-full', STATUS_STYLE[r.status].dot)} />{STATUS_STYLE[r.status].label}</span>],
+    ['Status', <Badge className={status.className} title={status.hint}>{status.label}</Badge>],
     ['Permanent shift', r.is_permanent ? 'Yes' : 'No'],
     ['Description', r.description],
-  ];
+    ];
+  };
   const job = row && [row.employee.department, row.employee.job_position].filter(Boolean).join(' / ');
 
   return (

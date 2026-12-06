@@ -17,7 +17,7 @@ export const lookupRepository = {
 
   async employeeLookups() {
     const [companies, departments, workTypes, employeeTypes, shifts, tags, jobPositions, jobRoles, managers] = await Promise.all([
-      named('companies'), named('departments'), named('work_types'), named('employee_types'), named('shifts'), named('employee_tags'),
+      named('companies'), named('departments'), named('work_types'), named('employee_types'), named('shifts'), db('employee_tags').select('id', 'name', 'color').orderBy('name'),
       db('job_positions').select('id', 'name', 'department_id').orderBy('name'),
       db('job_roles').select('id', 'name', 'job_position_id').orderBy('name'),
       db('employees').where({ is_active: true })
