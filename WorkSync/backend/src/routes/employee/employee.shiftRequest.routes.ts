@@ -18,13 +18,13 @@ shiftRequestRouter.get('/export', authorize(S.export), validateQuery(shiftReques
 shiftRequestRouter.get('/options', authorize(S.create, S.edit), c.options);
 shiftRequestRouter.post('/', authorize(S.create), c.create);
 shiftRequestRouter.post('/bulk-approve', authorize(S.approve), validate(bulkIdsSchema), c.bulkApprove);
-shiftRequestRouter.post('/bulk-reject', authorize(S.approve, S.edit), validate(bulkIdsSchema), c.bulkReject);
+shiftRequestRouter.post('/bulk-reject', authorize(S.approve), validate(bulkIdsSchema), c.bulkReject);
 shiftRequestRouter.post('/bulk-delete', authorize(S.delete), validate(bulkIdsSchema), c.bulkRemove);
 shiftRequestRouter.get('/:id', authorize(S.view), c.get);
 shiftRequestRouter.put('/:id', authorize(S.edit), c.update);
 shiftRequestRouter.delete('/:id', authorize(S.delete), c.remove);
 shiftRequestRouter.post('/:id/approve', authorize(S.approve), c.approve);
-shiftRequestRouter.post('/:id/reject', authorize(S.approve, S.edit), c.reject);
+shiftRequestRouter.post('/:id/reject', authorize(S.approve), c.reject);
 shiftRequestRouter.post('/:id/respond', authorize(S.view), validate(respondSchema), c.respond);
 shiftRequestRouter.get('/:id/comments', authorize(S.view), c.comments);
 shiftRequestRouter.post('/:id/comments', authorize(S.view), validate(commentSchema), c.addComment);

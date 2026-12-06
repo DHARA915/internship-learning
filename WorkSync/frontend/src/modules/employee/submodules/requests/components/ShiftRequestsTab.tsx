@@ -153,14 +153,14 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
         </>
       )}
       {allowed.approve && <RowActionButton tone="success" label="Approve" disabled={!r.can.approve} className="disabled:opacity-50" onClick={() => void approve(r)}><Check /></RowActionButton>}
-      {(allowed.approve || allowed.edit) && <RowActionButton tone="danger" label="Reject" disabled={!r.can.reject} className="disabled:opacity-50" onClick={() => void reject(r)}><CircleX /></RowActionButton>}
+      {allowed.approve && <RowActionButton tone="danger" label="Reject" disabled={!r.can.reject} className="disabled:opacity-50" onClick={() => void reject(r)}><CircleX /></RowActionButton>}
       {allowed.create && <RowActionButton label="Duplicate" onClick={() => setForm({ mode: 'duplicate', row: r })}><Copy /></RowActionButton>}
       {allowed.edit && <RowActionButton label="Edit" disabled={!r.can.edit} className="disabled:opacity-40" onClick={() => setForm({ mode: 'edit', row: r })}><SquarePen /></RowActionButton>}
       {allowed.delete && <RowActionButton label="Delete" disabled={!r.can.delete} className="disabled:opacity-40" onClick={() => del(r)}><Trash2 /></RowActionButton>}
     </>
   );
   const respondCount = rows.some((r) => r.can.respond) ? 2 : 0;
-  const actionCount = respondCount + (allowed.approve ? 1 : 0) + (allowed.approve || allowed.edit ? 1 : 0) + (allowed.create ? 1 : 0) + (allowed.edit ? 1 : 0) + (allowed.delete ? 1 : 0);
+  const actionCount = respondCount + (allowed.approve ? 2 : 0) + (allowed.create ? 1 : 0) + (allowed.edit ? 1 : 0) + (allowed.delete ? 1 : 0);
 
   // Bulk (Actions menu): approve / reject skip rows the user may not decide; delete only the deletable ones.
   const deletablePicked = pickedRows.filter((r) => r.can.delete).map((r) => r.id);
@@ -204,7 +204,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
                     <SquareCheck className="size-4" /> Approve Requests
                   </DropdownMenuItem>
                 )}
-                {(allowed.approve || allowed.edit) && (
+                {allowed.approve && (
                   <DropdownMenuItem onSelect={() => (picked.length ? setConfirm({ kind: 'reject', ids: picked, message: `Reject the ${picked.length} selected shift request${picked.length === 1 ? '' : 's'}?` }) : needSelection())}>
                     <SquareX className="size-4" /> Reject Requests
                   </DropdownMenuItem>
@@ -257,7 +257,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
 
       <ShiftRequestDetailDialog row={shown} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)}
         onComments={setCommentsFor}
-        onApprove={allowed.approve ? approve : undefined} onReject={allowed.approve || allowed.edit ? reject : undefined}
+        onApprove={allowed.approve ? approve : undefined} onReject={allowed.approve ? reject : undefined}
         onDuplicate={allowed.create ? (r) => { setViewing(null); setForm({ mode: 'duplicate', row: r }); } : undefined}
         onEdit={allowed.edit ? (r) => { setViewing(null); setForm({ mode: 'edit', row: r }); } : undefined}
         onDelete={allowed.delete ? del : undefined} />

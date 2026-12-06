@@ -73,6 +73,14 @@ describe('/api/shift-requests', () => {
     expect((await (await signedIn()).post('/api/shift-requests/5/approve')).status).toBe(200);
   });
 
+  it("doesn't let an employee reject their own request (only the approver can)", async () => {
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(9) } as never);
+    const agent = await signedIn(EMPLOYEE);
+    expect((await agent.get('/api/shift-requests/5')).body.can).toMatchObject({ reject: false, approve: false, edit: true });
+    expect((await agent.post('/api/shift-requests/5/reject')).status).toBe(403);
+    expect((await (await signedIn(MANAGER)).post('/api/shift-requests/5/reject')).status).toBe(403);
+  });
+
   it('waits for the swap partner before approval; only the partner answers', async () => {
     repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12), partner_response: 'pending' } as never);
     const res = await (await signedIn()).post('/api/shift-requests/5/approve');

@@ -46,7 +46,7 @@ async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
       ...r,
       can: {
         approve: decider && pending && active && (!r.reallocate || r.partner_response === 'available'),
-        reject: (decider && r.status !== 'canceled') || (pending && edit.has(r.employee.id)),
+        reject: decider && r.status !== 'canceled',
         edit: pending && r.employee.is_active && edit.has(r.employee.id),
         delete: r.status !== 'approved' && del.has(r.employee.id),
         respond: pending && !!r.reallocate && r.reallocate.id === access.employeeId && r.partner_response === 'pending',
