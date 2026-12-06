@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { MessageSquare } from 'lucide-react';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -14,10 +14,12 @@ export function ShiftRequestComments({ row, onClose }: { row: ShiftRequest | nul
   const comments = useShiftRequestComments(row?.id ?? null);
   const { comment } = useShiftRequestMutations();
   const [text, setText] = useState('');
+  const input = useRef<HTMLInputElement>(null);
 
   const add = () => {
     const value = text.trim();
-    if (!row || !value) return;
+    if (!row) return;
+    if (!value) { toast.info('Write a comment first.'); input.current?.focus(); return; }
     comment.mutateAsync({ id: row.id, comment: value })
       .then(() => { setText(''); void comments.refetch(); toast.success('Comment added.'); })
       .catch((e: Error) => toast.error(e.message));
@@ -26,12 +28,12 @@ export function ShiftRequestComments({ row, onClose }: { row: ShiftRequest | nul
   return (
     <Sheet open={!!row} onOpenChange={(o) => { if (!o) { setText(''); onClose(); } }}>
       <SheetContent title="Comments" className="z-[75]">
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <input aria-label="Add Comments" placeholder="Add Comments" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
-            className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-xs outline-none focus:border-primary" />
-          <Button type="submit" disabled={!text.trim() || comment.isPending}>Add</Button>
+        <form className="flex gap-2 px-5" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <input ref={input} autoFocus aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
+            className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20" />
+          <Button type="submit" disabled={comment.isPending}>{comment.isPending ? 'Adding…' : 'Add'}</Button>
         </form>
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-4 flex flex-col gap-3 px-5 pb-5">
           {comments.data?.length
             ? comments.data.map((c) => (
               <div key={c.id} className="rounded-md border border-border p-3">
@@ -43,7 +45,9 @@ export function ShiftRequestComments({ row, onClose }: { row: ShiftRequest | nul
                 <p className="mt-2 text-xs break-words whitespace-pre-wrap text-text-soft">{c.comment}</p>
               </div>
             ))
-            : !comments.isLoading && <EmptyState icon={MessageSquare} title="No Comments have been added for this Shift request" />}
+            : !comments.isLoading && <EmptyState icon={MessageSquare} title="No Comments have been added for this Shift request">
+              <p className="text-xs text-muted-foreground">Type your comment in the box above and click Add.</p>
+            </EmptyState>}
         </div>
       </SheetContent>
     </Sheet>

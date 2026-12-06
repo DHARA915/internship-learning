@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
 import { Construction } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { usePermission } from '@/hooks/auth/usePermission';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { endpoints } from '@/services/http/endpoints';
 import { TabbedCard } from '@/components/common/TabbedCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { REQUEST_TABS, type RequestTab } from '../constants/requests.tabs';
@@ -12,6 +15,8 @@ export default function RequestsPage() {
   useDocumentTitle('Requests');
   const { can } = usePermission();
   const tabs = useMemo(() => REQUEST_TABS.filter((t) => can(t.permission)), [can]);
+  // Requests made, answered or decided by other users show up without a page reload.
+  useLiveRefresh(endpoints.shiftRequests.events, queryKeys.shiftRequests.all, can(PERMISSIONS.shiftRequest.view));
 
   return (
     <TabbedCard<RequestTab> title="Requests" tabs={tabs} label="Requests">

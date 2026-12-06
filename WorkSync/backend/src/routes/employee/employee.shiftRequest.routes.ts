@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { P } from '../../constants/permissions.js';
 import { authorize } from '../../middlewares/authorize.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
+import { LIVE_TOPICS, liveEvents } from '../../utils/liveEvents.js';
 import { shiftRequestController as c } from '../../controllers/employee/employee.shiftRequest.controller.js';
 import { bulkIdsSchema, commentSchema, respondSchema, shiftRequestQuerySchema } from '../../validators/employee/employee.shiftRequest.validator.js';
 
@@ -12,6 +13,10 @@ const S = P.shiftRequest;
  * Row-level rules (scope, own request, status, swap partner) run in the service; each row carries `can`.
  */
 export const shiftRequestRouter = Router();
+
+// Every successful change tells open Requests pages to refresh (live, no page reload).
+shiftRequestRouter.use(liveEvents.publishOnChange(LIVE_TOPICS.shiftRequests));
+shiftRequestRouter.get('/events', authorize(S.view), liveEvents.stream(LIVE_TOPICS.shiftRequests));
 
 shiftRequestRouter.get('/', authorize(S.view), validateQuery(shiftRequestQuerySchema), c.list);
 shiftRequestRouter.get('/export', authorize(S.export), validateQuery(shiftRequestQuerySchema), c.exportCsv);

@@ -57,6 +57,11 @@ describe('/api/shift-requests', () => {
     inScope.mockResolvedValue(true);
   });
 
+  it('live updates (/events) need a session and the view permission', async () => {
+    expect((await request(createApp()).get('/api/shift-requests/events')).status).toBe(401);
+    expect((await (await signedIn(grants('all', 'create'))).get('/api/shift-requests/events')).status).toBe(403);
+  });
+
   it('requires a session and the view permission; lists with the view scope and row flags', async () => {
     expect((await request(createApp()).get('/api/shift-requests')).status).toBe(401);
     expect((await (await signedIn(grants('all', 'create'))).get('/api/shift-requests')).status).toBe(403);
