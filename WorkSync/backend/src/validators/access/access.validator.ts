@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { FIELD_ACCESS, FIELD_GROUPS, SCOPES } from '../../constants/permissions.js';
 
 const id = z.coerce.number().int().positive();
-const roleIds = z.array(id).max(20).transform((a) => [...new Set(a)]);
+/** One hand-picked role at most (Employee / Reporting Manager are automatic); [] = Employee only. */
+const roleIds = z.array(id).transform((a) => [...new Set(a)]).refine((a) => a.length <= 1, 'A login can have only one role');
 
 export const accountQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
