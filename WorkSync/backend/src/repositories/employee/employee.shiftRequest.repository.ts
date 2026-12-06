@@ -10,7 +10,7 @@ const WORK_FILTERS = ['company_id', 'department_id', 'job_position_id', 'job_rol
 
 /** A person as JSON: name, badge, photo, department and job position. */
 const person = (e: string, d: string, j: string) =>
-  `json_build_object('id', ${e}.id, 'name', ${NAME(e)}, 'badge_id', ${e}.badge_id, 'photo_url', ${e}.photo_url, 'department', ${d}.name, 'job_position', ${j}.name)`;
+  `json_build_object('id', ${e}.id, 'name', ${NAME(e)}, 'badge_id', ${e}.badge_id, 'photo_url', ${e}.photo_url, 'is_active', ${e}.is_active, 'department', ${d}.name, 'job_position', ${j}.name)`;
 
 const base = () => db('shift_requests as r')
   .join('employees as e', 'e.id', 'r.employee_id')
@@ -139,8 +139,11 @@ export const shiftRequestRepository = {
   /** Approved requests due today (`applied` false) and temporary ones past their till date (to revert). */
   async due(today: string) {
     const [apply, revert] = await Promise.all([
-      db('shift_requests').where({ status: 'approved', applied: false }).where('requested_date', '<=', today)
-        .where((w) => w.where('is_permanent', true).orWhere('requested_till', '>=', today)).orderBy('requested_date').pluck('id'),
+      // Archived employees (or swap partners) are skipped: their shift is left as it is.
+      db('shift_requests as r').join('employees as e', 'e.id', 'r.employee_id').leftJoin('employees as pe', 'pe.id', 'r.reallocate_to')
+        .where({ 'r.status': 'approved', 'r.applied': false, 'e.is_active': true }).where((w) => w.whereNull('pe.id').orWhere('pe.is_active', true))
+        .where('r.requested_date', '<=', today).where((w) => w.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today))
+        .orderBy('r.requested_date').pluck('r.id'),
       db('shift_requests').where({ status: 'approved', applied: true, reverted: false, is_permanent: false }).where('requested_till', '<', today).pluck('id'),
     ]);
     return { apply: apply as number[], revert: revert as number[] };

@@ -40,12 +40,14 @@ async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
     const own = me !== null && (r.employee.id === me || r.reallocate?.id === me);
     const decider = approve.has(r.employee.id) && !own;
     const pending = r.status === 'requested';
+    // An archived employee (or swap partner) can't have a request approved; it can still be rejected.
+    const active = r.employee.is_active && (!r.reallocate || r.reallocate.is_active);
     return {
       ...r,
       can: {
-        approve: decider && pending && (!r.reallocate || r.partner_response === 'available'),
+        approve: decider && pending && active && (!r.reallocate || r.partner_response === 'available'),
         reject: (decider && r.status !== 'canceled') || (pending && edit.has(r.employee.id)),
-        edit: pending && edit.has(r.employee.id),
+        edit: pending && r.employee.is_active && edit.has(r.employee.id),
         delete: r.status !== 'approved' && del.has(r.employee.id),
         respond: pending && !!r.reallocate && r.reallocate.id === access.employeeId && r.partner_response === 'pending',
         comment: true,
@@ -145,8 +147,11 @@ export const shiftRequestService = {
 
   async approve(actor: Actor, id: number) {
     const r = await this.get(actor.access, id);
-    if (!r.can.approve) throw AppError.forbidden(r.reallocate && r.partner_response !== 'available'
-      ? 'The swap partner has not confirmed they are available' : "You can't approve this request");
+    if (!r.can.approve) {
+      if (r.status === 'requested' && !r.employee.is_active) throw AppError.forbidden('This employee is no longer active');
+      if (r.status === 'requested' && r.reallocate && !r.reallocate.is_active) throw AppError.forbidden('The swap partner is no longer active');
+      throw AppError.forbidden(r.reallocate && r.partner_response !== 'available' ? 'The swap partner has not confirmed they are available' : "You can't approve this request");
+    }
     if (await repo.overlapping(r.employee.id, r.requested_date, r.requested_till, id)) {
       throw AppError.conflict('An approved shift request already covers these dates');
     }

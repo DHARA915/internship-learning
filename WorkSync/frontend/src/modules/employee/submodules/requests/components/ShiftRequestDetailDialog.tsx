@@ -71,6 +71,7 @@ export function ShiftRequestDetailDialog({ row, rows, onNavigate, onClose, onCom
             <div className="min-w-0">
               <p className="truncate text-base font-semibold text-foreground">{personLabel(row.employee)}</p>
               {job && <p className="truncate text-xs text-text-soft">{job}</p>}
+              {!row.employee.is_active && <p className="text-xs font-medium text-destructive">Archived — this request can't be approved.</p>}
             </div>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">

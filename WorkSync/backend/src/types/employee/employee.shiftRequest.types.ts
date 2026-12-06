@@ -6,6 +6,7 @@ export interface ShiftRequestPerson {
   name: string;
   badge_id: string | null;
   photo_url: string | null;
+  is_active: boolean;
   department: string | null;
   job_position: string | null;
 }

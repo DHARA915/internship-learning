@@ -42,7 +42,7 @@ async function signedIn(g?: ReturnType<typeof grants>) {
   return agent;
 }
 
-const person = (id: number) => ({ id, name: `E${id}`, badge_id: null, photo_url: null, department: null, job_position: null });
+const person = (id: number, is_active = true) => ({ id, name: `E${id}`, badge_id: null, photo_url: null, is_active, department: null, job_position: null });
 const ROW = { id: 5, employee: person(11), shift_id: 2, requested_date: '2099-01-02', requested_till: '2099-01-03', reallocate: null, partner_response: null, status: 'requested' };
 const FORM = { employee_id: 9, shift_id: 2, requested_date: '2099-01-02', requested_till: '2099-01-03', description: 'Classes' };
 
@@ -93,6 +93,17 @@ describe('/api/shift-requests', () => {
     repo.currentShift.mockResolvedValue(2);
     expect((await (await signedIn()).post('/api/shift-requests/5/reject')).status).toBe(200);
     expect(repo.setShift).toHaveBeenLastCalledWith(11, 1, expect.anything());
+  });
+
+  it("won't approve a request of an archived employee or swap partner, but still rejects it", async () => {
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(11, false) } as never);
+    const agent = await signedIn();
+    const res = await agent.post('/api/shift-requests/5/approve');
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/no longer active/);
+    expect((await agent.post('/api/shift-requests/5/reject')).status).toBe(200);
+    repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12, false), partner_response: 'available' } as never);
+    expect((await agent.post('/api/shift-requests/5/approve')).body.message).toMatch(/partner is no longer active/);
   });
 
   it("refuses an approved request's delete and edit", async () => {

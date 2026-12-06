@@ -45,7 +45,7 @@ const history = (r: Row) => [
 ].filter(Boolean).join(' · ') || null;
 
 const personCell = (p: Row['employee'] | null) => p && (
-  <span className="flex items-center gap-2"><Avatar size="xs" src={p.photo_url} alt={p.name} /><span className="truncate">{p.name}</span></span>
+  <span className="flex items-center gap-2"><Avatar size="xs" src={p.photo_url} alt={p.name} /><span className={cn('truncate', !p.is_active && 'line-through opacity-60')} title={p.is_active ? undefined : 'Archived'}>{p.name}</span></span>
 );
 
 /** Columns hidden until chosen in the column chooser (Horilla's default columns leave them out). */
