@@ -14,9 +14,10 @@ const SAMPLES: Sample[] = [
   { who: 'report', shift: 'Flexible Shift', from: 9, till: null, description: 'Moving to a flexible schedule.', status: 'approved' },
   { who: 'EMP0014', shift: 'Evening Shift', from: 10, till: 14, description: 'Childcare in the mornings.', status: 'approved' },
   { who: 'EMP0006', shift: 'Flexible Shift', from: 5, till: null, description: 'Permanent move to flexible hours.' },
-  { who: 'EMP0012', shift: 'shift-of:hannah.kim@example.com', from: 6, till: 8, description: 'Swap for a family event.', partner: 'hannah.kim@example.com', response: 'pending' },
-  { who: 'hannah.kim@example.com', shift: 'shift-of:EMP0010', from: 12, till: 13, description: 'Swap to attend a training.', partner: 'EMP0010', response: 'available' },
-  { who: 'EMP0013', shift: 'shift-of:EMP0015', from: 4, till: 5, description: 'Swap for a weekend trip.', partner: 'EMP0015', response: 'not_available', status: 'canceled' },
+  // Swaps stay within one reporting manager: Priya and Hannah report to Daniel; Liam and Jacob to Emily.
+  { who: 'report', shift: 'shift-of:hannah.kim@example.com', from: 6, till: 8, description: 'Swap for a family event.', partner: 'hannah.kim@example.com', response: 'pending' },
+  { who: 'hannah.kim@example.com', shift: 'shift-of:report', from: 12, till: 13, description: 'Swap to attend a training.', partner: 'report', response: 'available' },
+  { who: 'EMP0012', shift: 'shift-of:EMP0010', from: 4, till: 5, description: 'Swap for a weekend trip.', partner: 'EMP0010', response: 'not_available', status: 'canceled' },
 ];
 
 const day = (offset: number) => {

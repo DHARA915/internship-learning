@@ -42,7 +42,7 @@ interface Props { target: ShiftRequestFormTarget; kind: ShiftRequestTabKind; onC
 
 /**
  * Horilla "Create Shift Request" (Employee, Requesting Shift, Requested Date / Till, Description, Permanent Request) and,
- * on Shift Allocations, "Shift Swap Request" with Reallocate Employee (only people who work the requested shift).
+ * on Shift Allocations, "Shift Swap Request" with Reallocate Employee (colleagues with the same reporting manager who work the requested shift).
  */
 export function ShiftRequestFormDialog({ target, kind, onClose }: Props) {
   const { employeeId: me, isSuperAdmin } = usePermission();
@@ -73,7 +73,9 @@ export function ShiftRequestFormDialog({ target, kind, onClose }: Props) {
   const current = employees.find((e) => String(e.id) === values.employee_id);
   const shiftOptions = (options?.shifts ?? []).filter((s) => s.id !== current?.shift_id).map((s) => ({ value: String(s.id), label: s.name }));
   const partnerOptions = (options?.partners ?? [])
-    .filter((p) => String(p.shift_id) === values.shift_id && String(p.id) !== values.employee_id)
+    // Same reporting manager (the server checks it too), on the requested shift.
+    .filter((p) => !!current?.reporting_manager_id && p.reporting_manager_id === current.reporting_manager_id
+      && String(p.shift_id) === values.shift_id && String(p.id) !== values.employee_id)
     .map((p) => ({ value: String(p.id), label: personLabel(p) }));
 
   const set = (patch: Partial<Values>) => {
@@ -126,7 +128,8 @@ export function ShiftRequestFormDialog({ target, kind, onClose }: Props) {
               onChange={(v) => set({ requested_date: v })} error={errors.requested_date} />
             {swap && (
               <FormField type="select" name="reallocate_to" id="sr-partner" label="Reallocate Employee" required
-                placeholder={values.shift_id ? '---Choose Employee---' : 'Choose the requesting shift first'}
+                placeholder={!values.shift_id ? 'Choose the requesting shift first'
+                  : partnerOptions.length ? '---Choose Employee---' : 'No colleague with the same manager works this shift'}
                 options={partnerOptions} value={values.reallocate_to} error={errors.reallocate_to} onChange={(v) => set({ reallocate_to: v })} />
             )}
             {!values.is_permanent && (

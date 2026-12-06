@@ -93,8 +93,9 @@ export const shiftRequestRepository = {
     return new Set((await applyEmployeeScope(db('employees as e').whereIn('e.id', [...new Set(ids)]), 'e.id', ctx).pluck('e.id')) as number[]);
   },
 
-  async employee(id: number): Promise<{ id: number; is_active: boolean; shift_id: number | null } | undefined> {
-    return db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.id', id).first('e.id', 'e.is_active', 'w.shift_id');
+  async employee(id: number): Promise<{ id: number; is_active: boolean; shift_id: number | null; reporting_manager_id: number | null } | undefined> {
+    return db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.id', id)
+      .first('e.id', 'e.is_active', 'w.shift_id', 'w.reporting_manager_id');
   },
 
   async shiftExists(id: number) {
@@ -154,14 +155,15 @@ export const shiftRequestRepository = {
     await db('shift_request_comments').insert({ request_id: requestId, user_id: userId, comment });
   },
 
-  /** Form data: employees the create scope reaches, every active employee with a shift (swap partners) and the shifts. */
+  /** Form data: employees the create scope reaches, active employees with a shift and a manager (swap partners: same manager) and the shifts. */
   async options(ctx: ScopeCtx) {
     const emp = () => db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true).orderByRaw(NAME('e'));
-    const cols = ['e.id', db.raw(`${NAME('e')} as name`), 'e.badge_id', 'e.photo_url', 'w.shift_id', 'w.department_id', 'w.job_position_id',
+    const cols = ['e.id', db.raw(`${NAME('e')} as name`), 'e.badge_id', 'e.photo_url', 'w.shift_id', 'w.reporting_manager_id', 'w.department_id', 'w.job_position_id',
       'w.company_id', 'w.work_type_id', 'w.employee_type_id', 'w.job_role_id', db.raw("to_char(w.date_joining, 'YYYY-MM-DD') as date_joining")];
     const [employees, partners, shifts] = await Promise.all([
       applyEmployeeScope(emp(), 'e.id', ctx).select(...cols),
-      emp().whereNotNull('w.shift_id').select('e.id', db.raw(`${NAME('e')} as name`), 'e.badge_id', 'e.photo_url', 'w.shift_id'),
+      emp().whereNotNull('w.shift_id').whereNotNull('w.reporting_manager_id')
+        .select('e.id', db.raw(`${NAME('e')} as name`), 'e.badge_id', 'e.photo_url', 'w.shift_id', 'w.reporting_manager_id'),
       db('shifts').orderBy('name').select('id', 'name'),
     ]);
     return { employees, partners, shifts };

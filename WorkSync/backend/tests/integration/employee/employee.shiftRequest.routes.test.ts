@@ -52,7 +52,7 @@ describe('/api/shift-requests', () => {
     access.expand.mockResolvedValue({ roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
     repo.findById.mockResolvedValue(ROW as never);
     repo.raw.mockResolvedValue({ id: 5, employee_id: 11, shift_id: 2, previous_shift_id: 1, applied: false, reverted: false } as never);
-    repo.employee.mockResolvedValue({ id: 9, is_active: true, shift_id: 1 });
+    repo.employee.mockResolvedValue({ id: 9, is_active: true, shift_id: 1, reporting_manager_id: 2 });
     repo.inScope.mockImplementation(async (ids: number[]) => new Set(ids));
     inScope.mockResolvedValue(true);
   });
@@ -114,10 +114,17 @@ describe('/api/shift-requests', () => {
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ employee_id: 9, previous_shift_id: 1, is_permanent: false }));
   });
 
-  it('checks the swap partner works the requested shift', async () => {
-    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 3 }));
-    const res = await (await signedIn()).post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 });
-    expect(res.body.errors.reallocate_to).toMatch(/requested shift/);
+  it('checks the swap partner works the requested shift and has the same reporting manager', async () => {
+    const agent = await signedIn();
+    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 3, reporting_manager_id: 2 }));
+    expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).body.errors.reallocate_to).toMatch(/requested shift/);
+    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: id === 9 ? 2 : 5 }));
+    expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).body.errors.reallocate_to).toMatch(/same reporting manager/);
+    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: id === 9 ? null : 5 }));
+    expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).body.errors.reallocate_to).toMatch(/no reporting manager/);
+    repo.employee.mockImplementation(async (id: number) => ({ id, is_active: true, shift_id: id === 9 ? 1 : 2, reporting_manager_id: 2 }));
+    expect((await agent.post('/api/shift-requests').send({ ...FORM, reallocate_to: 12 })).status).toBe(201);
+    expect(repo.create).toHaveBeenLastCalledWith(expect.objectContaining({ reallocate_to: 12, partner_previous_shift_id: 2, partner_response: 'pending' }));
   });
 
   it('exports only with the export permission', async () => {

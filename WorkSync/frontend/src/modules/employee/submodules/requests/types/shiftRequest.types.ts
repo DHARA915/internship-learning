@@ -62,11 +62,11 @@ export interface ShiftRequestInput {
   description: string;
 }
 
-export interface ShiftRequestOptionEmployee { id: number; name: string; badge_id: string | null; photo_url: string | null; shift_id: number | null }
+export interface ShiftRequestOptionEmployee { id: number; name: string; badge_id: string | null; photo_url: string | null; shift_id: number | null; reporting_manager_id?: number | null }
 export interface ShiftRequestOptions {
   /** Employees the user may create requests for. */
   employees: ShiftRequestOptionEmployee[];
-  /** Every active employee with a shift (swap partners). */
+  /** Active employees with a shift and a reporting manager (swap partners: same manager as the requester). */
   partners: ShiftRequestOptionEmployee[];
   shifts: { id: number; name: string }[];
 }

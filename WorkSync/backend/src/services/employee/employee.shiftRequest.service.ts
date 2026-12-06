@@ -73,6 +73,9 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
     if (input.reallocate_to === input.employee_id) errors.reallocate_to = "An employee can't swap with themselves";
     else if (!partner?.is_active) errors.reallocate_to = 'This employee is no longer active';
     else if (partner.shift_id !== input.shift_id) errors.reallocate_to = 'Choose an employee who works the requested shift';
+    // Swaps stay inside one team, so the one reporting manager decides both sides.
+    else if (!emp?.reporting_manager_id) errors.reallocate_to = 'This employee has no reporting manager, so they can only make a shift request';
+    else if (partner.reporting_manager_id !== emp.reporting_manager_id) errors.reallocate_to = 'Choose a colleague with the same reporting manager';
   }
   if (!Object.keys(errors).length && (await repo.overlapping(input.employee_id, input.requested_date, till, exceptId))) {
     errors.requested_date = 'An approved shift request already covers these dates';
