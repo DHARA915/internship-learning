@@ -15,6 +15,8 @@ export interface AccountListItem {
   created_at: string;
   /** Roles assigned by hand (automatic roles are not listed here). */
   roles: { id: number; key: string; name: string }[];
+  /** Holds the automatic Reporting Manager role (an active employee reports to them). */
+  is_reporting_manager: boolean;
 }
 
 export interface AccountQuery { search?: string; status?: 'active' | 'inactive' | 'locked'; page: number; per_page: number }
