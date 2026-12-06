@@ -53,6 +53,9 @@ export const shiftRequestRepository = {
   async list(f: ShiftRequestQuery, ctx: ScopeCtx): Promise<ShiftRequest[]> {
     const q = visible(base().select(...COLUMNS), ctx);
     q.where((w) => (f.tab === 'allocations' ? w.whereNotNull('r.reallocate_to') : w.whereNull('r.reallocate_to')));
+    const me = ctx.employeeId;
+    if (f.view === 'mine') q.where((w) => (me ? w.where('r.employee_id', me).orWhere('r.reallocate_to', me) : w.whereRaw('false')));
+    if (f.view === 'team' && me) q.whereNot('r.employee_id', me).where((w) => w.whereNull('r.reallocate_to').orWhereNot('r.reallocate_to', me));
     if (f.search) {
       const like = `%${f.search}%`;
       q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('s.name', like)

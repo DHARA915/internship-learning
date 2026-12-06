@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -22,7 +23,7 @@ import { shiftRequestService } from '../services/shiftRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
 import { PARTNER_RESPONSE, STATUS_ORDER, STATUS_STYLE } from '../constants/shiftRequest.status';
 import { GROUP_BY, shiftRequestFilterSections } from '../constants/shiftRequest.filters';
-import type { ShiftRequest, ShiftRequestListParams, ShiftRequestSortKey, ShiftRequestTabKind } from '../types/shiftRequest.types';
+import type { ShiftRequest, ShiftRequestListParams, ShiftRequestSortKey, ShiftRequestTabKind, ShiftRequestView } from '../types/shiftRequest.types';
 import { ShiftRequestDetailDialog } from './ShiftRequestDetailDialog';
 import { ShiftRequestFormDialog, type ShiftRequestFormTarget } from './ShiftRequestFormDialog';
 import { ShiftRequestComments } from './ShiftRequestComments';
@@ -31,7 +32,10 @@ import { personLabel } from './personLabel';
 const P = PERMISSIONS.shiftRequest;
 type Row = ShiftRequest;
 type Layout = { visible?: string[]; order: string[] };
-type Confirm = { kind: 'delete' | 'approve' | 'reject'; ids: number[]; message: string } | null;
+/** `row` = one request (row or detail approve / reject); otherwise the bulk action on `ids`. */
+type Confirm = { kind: 'delete' | 'approve' | 'reject'; ids: number[]; message: string; row?: Row } | null;
+
+const VIEWS: { value: ShiftRequestView; label: string }[] = [{ value: 'mine', label: 'My Requests' }, { value: 'team', label: 'Team Requests' }];
 
 const asLayout = (saved: unknown): Layout => {
   const s = saved as Partial<Layout> | undefined;
@@ -60,8 +64,16 @@ const HIDDEN_BY_DEFAULT: Record<ShiftRequestTabKind, string[]> = {
  * Group By and Approve / Reject / Duplicate / Edit / Delete per row. What each row allows comes from the server (`can`).
  */
 export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: ShiftRequestTabKind }) {
-  const { can } = usePermission();
-  const allowed = { create: can(P.create), edit: can(P.edit), delete: can(P.delete), approve: can(P.approve), export: can(P.export) };
+  const { can, scopeOf, employeeId } = usePermission();
+  // Approvers who are employees (managers, HR) get My Requests (manage their own, no approve / reject) and
+  // Team Requests (decide the others'). Everyone else sees one list.
+  const split = can(P.approve) && employeeId !== null;
+  const [view, setView] = useState<ShiftRequestView>('mine');
+  const mine = split && view === 'mine';
+  const team = split && view === 'team';
+  /** In Team Requests, only actions whose scope reaches other employees. */
+  const forView = (key: string) => (team ? !['own', null].includes(scopeOf(key)) : can(key));
+  const allowed = { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && !mine, export: can(P.export) };
   const { data: lookups } = useEmployeeLookups();
   const m = useShiftRequestMutations();
 
@@ -72,7 +84,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   const [filterOpen, setFilterOpen] = useState(false);
   const [sort, setSort] = useState<{ key: ShiftRequestSortKey; order: SortOrder }>({ key: 'created', order: 'desc' });
   const { group_by: groupBy, ...serverFilters } = filters;
-  const params: ShiftRequestListParams = { ...serverFilters, tab: kind, search: search || undefined, sort: sort.key, order: sort.order };
+  const params: ShiftRequestListParams = { ...serverFilters, tab: kind, view: split ? view : undefined, search: search || undefined, sort: sort.key, order: sort.order };
   const list = useShiftRequests(params);
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const toggleSort = (key: string) => setSort((s) => (s.key === key ? { key: s.key, order: s.order === 'asc' ? 'desc' : 'asc' } : { key: key as ShiftRequestSortKey, order: 'asc' }));
@@ -137,10 +149,13 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
       onReset={() => saveLayout(() => ({ order: [] }))} />
   );
 
-  // One request: approve / reject / respond straight away (Horilla), delete after a confirm.
+  // One request: respond straight away; approve / reject / delete after a confirm.
   const run = (p: Promise<unknown>, ok: string) => p.then(() => toast.success(ok)).catch((e: Error) => toast.error(e.message));
-  const approve = (r: Row) => run(m.approve.mutateAsync(r.id), 'Shift request approved.');
-  const reject = (r: Row) => run(m.reject.mutateAsync(r.id), r.status === 'approved' ? 'Shift request rejected and the shift was put back.' : 'Shift request rejected.');
+  const approve = (r: Row) => setConfirm({ kind: 'approve', ids: [r.id], row: r, message: `Approve ${r.employee.name}'s shift request?` });
+  const reject = (r: Row) => setConfirm({
+    kind: 'reject', ids: [r.id], row: r,
+    message: r.status === 'approved' ? `Reject ${r.employee.name}'s approved shift request? The previous shift will be put back.` : `Reject ${r.employee.name}'s shift request?`,
+  });
   const respond = (r: Row, available: boolean) => run(m.respond.mutateAsync({ id: r.id, available }), available ? 'You confirmed you are available.' : 'You declined the swap.');
   const del = (r: Row) => setConfirm({ kind: 'delete', ids: [r.id], message: 'Are you sure you want to delete this shift request?' });
 
@@ -166,15 +181,18 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   const deletablePicked = pickedRows.filter((r) => r.can.delete).map((r) => r.id);
   const runConfirm = () => {
     if (!confirm) return;
+    const one = confirm.row;
     const done = confirm.kind === 'delete'
       ? m.remove.mutateAsync(confirm.ids).then((n) => toast.success(n === 1 ? 'Shift request deleted.' : `${n} shift requests deleted.`))
+      : one && confirm.kind === 'approve' ? m.approve.mutateAsync(one.id).then(() => toast.success('Shift request approved.'))
+      : one ? m.reject.mutateAsync(one.id).then(() => toast.success(one.status === 'approved' ? 'Shift request rejected and the shift was put back.' : 'Shift request rejected.'))
       : m.bulk.mutateAsync({ action: confirm.kind, ids: confirm.ids }).then(({ done: n, skipped }) => {
         const verb = confirm.kind === 'approve' ? 'approved' : 'rejected';
         if (n) toast.success(`${n} shift request${n === 1 ? '' : 's'} ${verb}.`);
         if (skipped) toast.warning(`${skipped} request${skipped === 1 ? ' was' : 's were'} skipped (not allowed or already decided).`);
       });
     void done
-      .then(() => { setSelected(new Set()); if (viewing && confirm.ids.includes(viewing.id)) setViewing(null); })
+      .then(() => { if (one) return; setSelected(new Set()); if (viewing && confirm.ids.includes(viewing.id)) setViewing(null); })
       .catch((e: Error) => toast.error(e.message))
       .finally(() => setConfirm(null));
   };
@@ -226,7 +244,14 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
         </div>
       </div>
       <div className="p-2 sm:px-2.5">
-        <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{tab.description}</p>
+        {split && (
+          <Tabs value={view} onValueChange={(v) => { setView(v as ShiftRequestView); setSelected(new Set()); }} className="mx-1 mt-1 mb-2">
+            <TabsList look="sub" aria-label={`${tab.title} view`}>
+              {VIEWS.map((v) => <TabsTrigger key={v.value} value={v.value} look="sub">{v.label}</TabsTrigger>)}
+            </TabsList>
+          </Tabs>
+        )}
+        <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{team ? (kind === 'allocations' ? 'Swap requests from your team, waiting for your decision.' : 'Shift requests from your team, waiting for your decision.') : tab.description}</p>
         <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <SelectionBar total={ids.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())} />
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
@@ -265,8 +290,8 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={filters}
         onApply={(v) => { setFilters(v); setFilterOpen(false); }} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={m.remove.isPending || m.bulk.isPending}
-        message={confirm?.message ?? ''} onConfirm={runConfirm} />
+      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={m.remove.isPending || m.bulk.isPending || m.approve.isPending || m.reject.isPending}
+        message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'approve' ? 'Approve' : confirm?.kind === 'reject' ? 'Reject' : undefined} onConfirm={runConfirm} />
     </section>
   );
 }
