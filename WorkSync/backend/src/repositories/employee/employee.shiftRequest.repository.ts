@@ -34,7 +34,7 @@ const COLUMNS = [
   'ps.name as previous_shift_name', db.raw("to_char(r.requested_date, 'YYYY-MM-DD') as requested_date"),
   db.raw("to_char(r.requested_till, 'YYYY-MM-DD') as requested_till"), 'r.is_permanent',
   db.raw(`case when pe.id is null then null else ${person('pe', 'pd', 'pj')} end as reallocate`),
-  'r.partner_previous_shift_id', 'r.partner_response', 'r.description', 'r.status', 'r.applied', 'r.reverted',
+  'r.partner_previous_shift_id', 'r.partner_response', 'r.description', 'r.status', 'r.expired', 'r.applied', 'r.reverted',
   'du.full_name as decided_by_name', 'r.decided_at', 'cu.full_name as created_by_name', 'r.created_at',
   db.raw('(select c.comment from shift_request_comments c where c.request_id = r.id order by c.id desc limit 1) as latest_comment'),
   db.raw('(select count(*)::int from shift_request_comments c where c.request_id = r.id) as comment_count'),
@@ -180,6 +180,17 @@ export const shiftRequestRepository = {
       db('shift_requests').where({ status: 'approved', applied: true, reverted: false, is_permanent: false }).where('requested_till', '<', today).pluck('id'),
     ]);
     return { apply: apply as number[], revert: revert as number[] };
+  },
+
+  /**
+   * Closes pending requests that can no longer take effect: a temporary one past its till date, a permanent one past
+   * its start date. A request entered with a past date (allowed for Super Admin) gets until the end of the day it was made.
+   */
+  async expire(today: string): Promise<number[]> {
+    return db('shift_requests').where({ status: 'requested' })
+      .whereRaw("greatest(case when is_permanent then requested_date else requested_till end, created_at::date) < ?", [today])
+      .update({ status: 'canceled', expired: true, decided_by: null, decided_at: db.fn.now(), updated_at: db.fn.now() }).returning('id')
+      .then((rows: { id: number }[]) => rows.map((r) => r.id));
   },
 
   async comments(requestId: number, userId: number): Promise<ShiftRequestComment[]> {

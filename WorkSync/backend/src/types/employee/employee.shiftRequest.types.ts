@@ -29,6 +29,8 @@ export interface ShiftRequest {
   partner_response: PartnerResponse | null;
   description: string;
   status: ShiftRequestStatus;
+  /** Closed by the hourly job because nobody decided it in time. */
+  expired: boolean;
   applied: boolean;
   reverted: boolean;
   decided_by_name: string | null;

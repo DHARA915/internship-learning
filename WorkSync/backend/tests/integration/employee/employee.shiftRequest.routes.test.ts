@@ -6,6 +6,7 @@ import { accessRepository } from '../../../src/repositories/access/access.reposi
 import { shiftRequestRepository } from '../../../src/repositories/employee/employee.shiftRequest.repository.js';
 import { employeesInScope } from '../../../src/repositories/access/access.scope.js';
 import { adminUser } from '../../fixtures/users.js';
+import { shiftRequestService } from '../../../src/services/employee/employee.shiftRequest.service.js';
 
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
@@ -16,7 +17,7 @@ vi.mock('../../../src/repositories/employee/employee.shiftRequest.repository.js'
     transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), raw: vi.fn(), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
     employee: vi.fn(), shiftExists: vi.fn(async () => true), conflict: vi.fn(async () => undefined), create: vi.fn(async () => 7),
-    update: vi.fn(), remove: vi.fn(async () => 1), setShift: vi.fn(), currentShift: vi.fn(), myShift: vi.fn(async () => ({ shift_name: 'Night Shift', till: null, back_to: null })), due: vi.fn(async () => ({ apply: [], revert: [] })),
+    update: vi.fn(), remove: vi.fn(async () => 1), setShift: vi.fn(), currentShift: vi.fn(), myShift: vi.fn(async () => ({ shift_name: 'Night Shift', till: null, back_to: null })), due: vi.fn(async () => ({ apply: [], revert: [] })), expire: vi.fn(async () => []),
     comments: vi.fn(async () => []), addComment: vi.fn(), options: vi.fn(async () => ({ employees: [], partners: [], shifts: [] })),
   },
 }));
@@ -202,5 +203,16 @@ describe('/api/shift-requests', () => {
     const res = await (await signedIn()).get('/api/shift-requests/export?tab=allocations');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
+  });
+
+  it('expires undecided requests first in the hourly run; an expired request offers no approve, reject or answer', async () => {
+    repo.expire.mockResolvedValueOnce([3, 4]);
+    expect(await shiftRequestService.runDue('2099-02-01')).toEqual({ expired: 2, applied: 0, reverted: 0 });
+    expect(repo.expire).toHaveBeenCalledWith('2099-02-01');
+    expect(repo.expire.mock.invocationCallOrder[0]).toBeLessThan(repo.due.mock.invocationCallOrder[0]);
+    const expired = { ...ROW, status: 'canceled', expired: true, reallocate: person(9), partner_response: 'pending' };
+    repo.list.mockResolvedValueOnce([expired] as never);
+    const res = await (await signedIn(MANAGER)).get('/api/shift-requests');
+    expect(res.body.data[0].can).toMatchObject({ approve: false, reject: false, edit: false, respond: false });
   });
 });

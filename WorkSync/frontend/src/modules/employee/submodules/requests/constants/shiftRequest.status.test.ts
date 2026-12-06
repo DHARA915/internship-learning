@@ -21,3 +21,17 @@ describe('statusBadge', () => {
     expect(plain('canceled')).toBe('Canceled');
   });
 });
+
+describe('statusBadge tones', () => {
+  it('uses the shared Badge tones: Pending/Requested warning, Approved success, Rejected danger', () => {
+    expect(statusBadge({ status: 'requested', reallocate: null, partner_response: null }).tone).toBe('warning');
+    expect(statusBadge({ status: 'requested', reallocate: partner, partner_response: 'pending' }).tone).toBe('warning');
+    expect(statusBadge({ status: 'approved', reallocate: null, partner_response: null }).tone).toBe('success');
+    expect(statusBadge({ status: 'canceled', reallocate: partner, partner_response: 'available' }).tone).toBe('danger');
+  });
+
+  it('shows Expired (neutral) for a request closed by the hourly job, swap or not', () => {
+    expect(statusBadge({ status: 'canceled', expired: true, reallocate: null, partner_response: null })).toMatchObject({ label: 'Expired', tone: 'neutral' });
+    expect(statusBadge({ status: 'canceled', expired: true, reallocate: partner, partner_response: 'pending' }).label).toBe('Expired');
+  });
+});

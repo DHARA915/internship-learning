@@ -9,6 +9,7 @@ export const badgeVariants = cva('inline-flex items-center gap-1.5 rounded-full 
       primary: 'bg-primary text-primary-foreground',
       success: 'bg-success-soft text-success',
       danger: 'bg-danger-soft text-destructive',
+      warning: 'bg-warning-soft text-warning',
     },
     size: { sm: 'px-2.5 py-0.5 text-xs', dot: 'h-4 min-w-4 justify-center px-1 text-[10px] leading-none' },
   },

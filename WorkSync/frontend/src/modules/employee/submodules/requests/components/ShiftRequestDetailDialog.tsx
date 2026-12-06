@@ -49,7 +49,7 @@ export function ShiftRequestDetailDialog({ row, rows, onNavigate, onClose, onCom
     ['Previous shift', r.previous_shift_name ?? 'None'],
     ['Requested date', formatDate(r.requested_date)],
     ['Requested till', r.is_permanent ? 'Permanent' : formatDate(r.requested_till)],
-    ['Status', <Badge className={status.className} title={status.hint}>{status.label}</Badge>],
+    ['Status', <Badge tone={status.tone} className={status.className} title={status.hint}>{status.label}</Badge>],
     ['Permanent shift', r.is_permanent ? 'Yes' : 'No'],
     ['Description', r.description],
     ];

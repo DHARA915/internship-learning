@@ -58,6 +58,7 @@ const till = (r: Row) => (r.is_permanent ? 'Permanent' : r.requested_till);
 const history = (r: Row) => [
   r.created_by_name && `Created by ${r.created_by_name}`,
   r.decided_by_name && `${STATUS_STYLE[r.status].label} by ${r.decided_by_name}`,
+  r.expired && 'Expired automatically',
 ].filter(Boolean).join(' · ') || null;
 
 const personCell = (p: Row['employee'] | null) => p && (
@@ -67,7 +68,7 @@ const personCell = (p: Row['employee'] | null) => p && (
 /** Status as a badge (swaps: Pending → Accepted → Approved / Rejected, or Declined). */
 const statusColumn: DataTableColumn<Row> = {
   key: 'status', header: 'Status', width: 120, text: (r) => statusBadge(r).label,
-  cell: (r) => { const st = statusBadge(r); return <Badge className={cn('whitespace-nowrap', st.className)} title={st.hint}>{st.label}</Badge>; },
+  cell: (r) => { const st = statusBadge(r); return <Badge tone={st.tone} className={cn('whitespace-nowrap', st.className)} title={st.hint}>{st.label}</Badge>; },
 };
 
 /** Columns hidden until chosen in the column chooser (Horilla's default columns leave them out). */
@@ -199,7 +200,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
         </>
       )}
       {allowed.approve && <RowActionButton tone="success" label="Approve" disabled={!r.can.approve} className="disabled:opacity-50" onClick={() => void approve(r)}><Check /></RowActionButton>}
-      {allowed.approve && <RowActionButton tone="danger" label="Reject" disabled={!r.can.reject} className="disabled:opacity-50" onClick={() => void reject(r)}><CircleX /></RowActionButton>}
+      {allowed.approve && <RowActionButton tone="danger" label="Reject" disabled={!r.can.reject} title={r.can.reject && r.status === 'approved' ? 'Undo the approval: the previous shift is put back' : 'Reject'} className="disabled:opacity-50" onClick={() => void reject(r)}><CircleX /></RowActionButton>}
       {allowed.create && <RowActionButton label="Duplicate" onClick={() => setForm({ mode: 'duplicate', row: r })}><Copy /></RowActionButton>}
       {allowed.edit && <RowActionButton label="Edit" disabled={!r.can.edit} className="disabled:opacity-40" onClick={() => setForm({ mode: 'edit', row: r })}><SquarePen /></RowActionButton>}
       {allowed.delete && <RowActionButton label="Delete" disabled={!r.can.delete} className="disabled:opacity-40" onClick={() => del(r)}><Trash2 /></RowActionButton>}

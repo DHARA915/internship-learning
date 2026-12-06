@@ -266,8 +266,11 @@ export const shiftRequestService = {
 
   /** Hourly job: applies approved requests that reached their date and reverts temporary ones past their till date. */
   async runDue(date = today()) {
-    const { apply: toApply, revert: toRevert } = await repo.due(date);
     const system: Actor = { userId: null, access: { employeeId: null, all: true, roles: [], grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } } };
+    // Pending requests nobody decided in time are closed as Expired.
+    const expired = await repo.expire(date);
+    for (const id of expired) await audit(system, 'expired', id);
+    const { apply: toApply, revert: toRevert } = await repo.due(date);
     // Finished changes go back first, so a change starting the next day starts from the employee's own shift.
     for (const id of toRevert) {
       await repo.transaction(async (trx) => revert((await repo.raw(id, trx))!, trx));
@@ -277,6 +280,6 @@ export const shiftRequestService = {
       await repo.transaction(async (trx) => apply((await repo.raw(id, trx))!, trx));
       await audit(system, 'applied', id);
     }
-    return { applied: toApply.length, reverted: toRevert.length };
+    return { expired: expired.length, applied: toApply.length, reverted: toRevert.length };
   },
 };

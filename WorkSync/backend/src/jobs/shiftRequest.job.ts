@@ -4,12 +4,12 @@ import { shiftRequestService } from '../services/employee/employee.shiftRequest.
 
 const HOUR = 60 * 60 * 1000;
 
-/** Applies approved shift requests on their date and reverts temporary ones: at start-up, then every hour. */
+/** Expires undecided requests, applies approved ones on their date and reverts temporary ones: at start-up, then every hour. */
 export function startShiftRequestJob() {
   const run = () => shiftRequestService.runDue()
     .then((r) => {
-      if (!r.applied && !r.reverted) return;
-      logger.info(r, 'Shift requests applied / reverted');
+      if (!r.expired && !r.applied && !r.reverted) return;
+      logger.info(r, 'Shift requests expired / applied / reverted');
       liveEvents.publish(LIVE_TOPICS.shiftRequests);
     })
     .catch((err) => logger.error({ err }, 'Shift request job failed'));
