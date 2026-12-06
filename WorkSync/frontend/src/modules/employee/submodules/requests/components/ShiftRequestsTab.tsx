@@ -22,7 +22,7 @@ import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useShiftRequestMutations, useShiftRequests } from '@/hooks/queries/employee/useShiftRequests';
 import { shiftRequestService } from '../services/shiftRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
-import { PARTNER_RESPONSE, STATUS_ORDER, STATUS_STYLE } from '../constants/shiftRequest.status';
+import { PARTNER_RESPONSE, STATUS_ORDER, STATUS_STYLE, statusBadge } from '../constants/shiftRequest.status';
 import { GROUP_BY, shiftRequestFilterSections } from '../constants/shiftRequest.filters';
 import type { ShiftRequest, ShiftRequestListParams, ShiftRequestSortKey, ShiftRequestTabKind, ShiftRequestView } from '../types/shiftRequest.types';
 import { ShiftRequestDetailDialog } from './ShiftRequestDetailDialog';
@@ -34,14 +34,6 @@ import { MyShiftBadge } from './MyShiftBadge';
 const P = PERMISSIONS.shiftRequest;
 type Row = ShiftRequest;
 
-/** Received Requests: what became of a swap once the colleague answered (shown where the buttons were). */
-const outcome = (r: Row): { label: string; tone: 'success' | 'danger' | 'neutral' } | null => {
-  if (r.partner_response === 'not_available') return { label: 'Declined', tone: 'danger' };
-  if (r.status === 'approved') return { label: 'Accepted · Approved', tone: 'success' };
-  if (r.status === 'canceled') return { label: r.partner_response === 'available' ? 'Accepted · Rejected' : 'Canceled', tone: 'danger' };
-  if (r.partner_response === 'available') return { label: 'Accepted · Awaiting approval', tone: 'neutral' };
-  return null;
-};
 type Layout = { visible?: string[]; order: string[] };
 /** `row` = one request (row or detail approve / reject); otherwise the bulk action on `ids`. */
 type Confirm = { kind: 'delete' | 'approve' | 'reject' | 'available' | 'decline'; ids: number[]; message: string; row?: Row } | null;
@@ -72,10 +64,16 @@ const personCell = (p: Row['employee'] | null) => p && (
   <span className="flex items-center gap-2"><Avatar size="xs" src={p.photo_url} alt={p.name} /><span className={cn('truncate', !p.is_active && 'line-through opacity-60')} title={p.is_active ? undefined : 'Archived'}>{p.name}</span></span>
 );
 
+/** Status as a badge (swaps: Pending → Accepted → Approved / Rejected, or Declined). */
+const statusColumn: DataTableColumn<Row> = {
+  key: 'status', header: 'Status', width: 120, text: (r) => statusBadge(r).label,
+  cell: (r) => { const st = statusBadge(r); return <Badge className={cn('whitespace-nowrap', st.className)} title={st.hint}>{st.label}</Badge>; },
+};
+
 /** Columns hidden until chosen in the column chooser (Horilla's default columns leave them out). */
 const HIDDEN_BY_DEFAULT: Record<ShiftRequestTabKind, string[]> = {
   requests: ['description', 'comment', 'history'],
-  allocations: ['user_availability', 'status', 'description', 'comment', 'history'],
+  allocations: ['user_availability', 'description', 'comment', 'history'],
 };
 
 /**
@@ -138,6 +136,8 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   const allColumns: DataTableColumn<Row>[] = useMemo(() => [
     ...(kind === 'allocations' ? [
       { key: 'allocated', header: 'Allocated Employee', width: 190, cell: (r: Row) => personCell(r.reallocate), text: (r: Row) => r.reallocate && personLabel(r.reallocate) },
+      // Swaps: the status sits next to the colleague, so it never hides under the sticky Actions column.
+      statusColumn,
       {
         key: 'user_availability', header: 'User Availability', width: 160, text: (r: Row) => r.partner_response && PARTNER_RESPONSE[r.partner_response].label,
         cell: (r: Row) => r.partner_response && (
@@ -151,7 +151,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
     { key: 'previous_shift_name', header: 'Previous/Current Shift', width: 170 },
     { key: 'requested_date', header: 'Requested Date', sortKey: 'requested_date', width: 140 },
     { key: 'requested_till', header: 'Requested Till', sortKey: 'requested_till', width: 130, text: till },
-    { key: 'status', header: 'Status', width: 110, text: (r) => STATUS_STYLE[r.status].label },
+    ...(kind === 'allocations' ? [] : [statusColumn]),
     { key: 'description', header: 'Description', width: 200 },
     {
       key: 'comment', header: 'Comment', width: 180, text: (r) => r.latest_comment,
@@ -189,14 +189,13 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   const del = (r: Row) => setConfirm({ kind: 'delete', ids: [r.id], message: 'Are you sure you want to delete this shift request?' });
 
   const actions = (r: Row) => {
-    const done = view === 'received' && !r.can.respond ? outcome(r) : null;
-    if (done) return <Badge tone={done.tone} className="whitespace-nowrap">{done.label}</Badge>;
     return (
     <>
-      {r.can.respond && (
+      {/* Received Requests always show Accept / Decline; once answered (see Status) they stay, disabled. */}
+      {(r.can.respond || view === 'received') && (
         <>
-          <RowActionButton tone="success" label="Available" onClick={() => void respond(r, true)}><UserCheck /></RowActionButton>
-          <RowActionButton tone="danger" label="Not available" onClick={() => void respond(r, false)}><UserX /></RowActionButton>
+          <RowActionButton tone="success" label="Available" disabled={!r.can.respond} className="disabled:opacity-40" onClick={() => void respond(r, true)}><UserCheck /></RowActionButton>
+          <RowActionButton tone="danger" label="Not available" disabled={!r.can.respond} className="disabled:opacity-40" onClick={() => void respond(r, false)}><UserX /></RowActionButton>
         </>
       )}
       {allowed.approve && <RowActionButton tone="success" label="Approve" disabled={!r.can.approve} className="disabled:opacity-50" onClick={() => void approve(r)}><Check /></RowActionButton>}
@@ -207,7 +206,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
     </>
     );
   };
-  const respondCount = rows.some((r) => r.can.respond) ? 2 : 0;
+  const respondCount = view === 'received' || rows.some((r) => r.can.respond) ? 2 : 0;
   const actionCount = respondCount + (allowed.approve ? 2 : 0) + (allowed.create ? 1 : 0) + (allowed.edit ? 1 : 0) + (allowed.delete ? 1 : 0);
 
   // Bulk (Actions menu): approve / reject skip rows the user may not decide; delete only the deletable ones.
@@ -310,7 +309,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
               selection={{ selected, onToggle: toggle, onTogglePage: toggleAll, label: (r) => r.employee.name }}
               rowAccent={(r) => STATUS_STYLE[r.status].edge}
               groupBy={grouping && ((r) => ({ key: grouping.of(r), label: grouping.of(r) }))} expandAll={!!search}
-              rowActions={actions} actionsWidth={view === 'received' ? Math.max(32 * actionCount + 80, 230) : 32 * actionCount + 80}
+              rowActions={actions} actionsWidth={32 * actionCount + 80}
               onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
           )}
       </div>
