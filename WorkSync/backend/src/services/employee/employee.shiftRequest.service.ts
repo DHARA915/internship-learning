@@ -36,6 +36,8 @@ async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
   const ids = rows.map((r) => r.employee.id);
   const [approve, edit, del] = await Promise.all([reach(access, S.approve, ids), reach(access, S.edit, ids), reach(access, S.delete, ids)]);
   const me = access.all ? null : access.employeeId;
+  // Below "all" scope, a swap is decided only after the partner has answered.
+  const waitsForPartner = (r: ShiftRequest) => !!r.reallocate && r.partner_response === 'pending' && accessService.scopeOf(access, S.approve) !== 'all';
   return rows.map((r) => {
     const own = me !== null && (r.employee.id === me || r.reallocate?.id === me);
     const decider = approve.has(r.employee.id) && !own;
@@ -46,7 +48,7 @@ async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
       ...r,
       can: {
         approve: decider && pending && active && (!r.reallocate || r.partner_response === 'available'),
-        reject: decider && r.status !== 'canceled',
+        reject: decider && r.status !== 'canceled' && !waitsForPartner(r),
         edit: pending && r.employee.is_active && edit.has(r.employee.id),
         delete: r.status !== 'approved' && del.has(r.employee.id),
         respond: pending && !!r.reallocate && r.reallocate.id === access.employeeId && r.partner_response === 'pending',

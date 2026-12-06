@@ -92,6 +92,14 @@ describe('/api/shift-requests', () => {
     expect(repo.update).toHaveBeenLastCalledWith(5, expect.objectContaining({ partner_response: 'not_available', status: 'canceled' }));
   });
 
+  it("doesn't let a manager reject a swap before the partner answers (Super Admin / HR with all scope still can)", async () => {
+    repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12), partner_response: 'pending' } as never);
+    expect((await (await signedIn(MANAGER)).post('/api/shift-requests/5/reject')).status).toBe(403);
+    expect((await (await signedIn()).post('/api/shift-requests/5/reject')).status).toBe(200);
+    repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12), partner_response: 'available' } as never);
+    expect((await (await signedIn(MANAGER)).post('/api/shift-requests/5/reject')).status).toBe(200);
+  });
+
   it('applies on approval when the date has come, and puts the shift back on a later reject', async () => {
     repo.findById.mockResolvedValue({ ...ROW, requested_date: '2000-01-01' } as never);
     expect((await (await signedIn()).post('/api/shift-requests/5/approve')).status).toBe(200);
