@@ -96,6 +96,7 @@ export const endpoints = {
     export: '/shift-requests/export',
     options: '/shift-requests/options',
     events: '/shift-requests/events',
+    myShift: '/shift-requests/my-shift',
     bulk: (action: 'approve' | 'reject' | 'delete') => `/shift-requests/bulk-${action}`,
     byId: (id: number) => `/shift-requests/${id}`,
     action: (id: number, action: 'approve' | 'reject' | 'respond' | 'comments') => `/shift-requests/${id}/${action}`,

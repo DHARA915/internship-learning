@@ -1,7 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
-import type { ShiftRequest, ShiftRequestComment, ShiftRequestInput, ShiftRequestListParams, ShiftRequestOptions } from '../types/shiftRequest.types';
+import type { ShiftRequest, ShiftRequestComment, ShiftRequestInput, ShiftRequestListParams, ShiftRequestOptions, MyShift } from '../types/shiftRequest.types';
 
 const e = endpoints.shiftRequests;
 
@@ -9,6 +9,7 @@ const e = endpoints.shiftRequests;
 export const shiftRequestService = {
   list: async (params: ShiftRequestListParams) => (await httpClient.get<{ data: ShiftRequest[] }>(e.list + toQueryString({ ...params }))).data.data,
   options: async () => (await httpClient.get<ShiftRequestOptions>(e.options)).data,
+  myShift: async () => (await httpClient.get<MyShift>(e.myShift)).data,
   save: async (input: ShiftRequestInput, id?: number) =>
     (id ? await httpClient.put<ShiftRequest>(e.byId(id), input) : await httpClient.post<ShiftRequest>(e.list, input)).data,
   approve: async (id: number) => (await httpClient.post<ShiftRequest>(e.action(id, 'approve'))).data,

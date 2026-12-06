@@ -144,6 +144,11 @@ export const shiftRequestService = {
   },
 
   /** Form data: employees in the create / edit scope, swap partners and shifts. */
+  /** The signed-in employee's shift (Requests page badge); none for a login without an employee. */
+  async myShift(access: ResolvedAccess) {
+    return access.employeeId ? repo.myShift(access.employeeId, today()) : { shift_name: null, till: null, back_to: null };
+  },
+
   async options(access: ResolvedAccess) {
     return repo.options(accessService.require(access, accessService.can(access, S.create) ? S.create : S.edit));
   },

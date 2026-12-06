@@ -4,6 +4,7 @@ import { Check, CircleX, Copy, Download, Filter as FilterIcon, MessageSquare, Se
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -28,9 +29,19 @@ import { ShiftRequestDetailDialog } from './ShiftRequestDetailDialog';
 import { ShiftRequestFormDialog, type ShiftRequestFormTarget } from './ShiftRequestFormDialog';
 import { ShiftRequestComments } from './ShiftRequestComments';
 import { personLabel } from './personLabel';
+import { MyShiftBadge } from './MyShiftBadge';
 
 const P = PERMISSIONS.shiftRequest;
 type Row = ShiftRequest;
+
+/** Received Requests: what became of a swap once the colleague answered (shown where the buttons were). */
+const outcome = (r: Row): { label: string; tone: 'success' | 'danger' | 'neutral' } | null => {
+  if (r.partner_response === 'not_available') return { label: 'Declined', tone: 'danger' };
+  if (r.status === 'approved') return { label: 'Accepted · Approved', tone: 'success' };
+  if (r.status === 'canceled') return { label: r.partner_response === 'available' ? 'Accepted · Rejected' : 'Canceled', tone: 'danger' };
+  if (r.partner_response === 'available') return { label: 'Accepted · Awaiting approval', tone: 'neutral' };
+  return null;
+};
 type Layout = { visible?: string[]; order: string[] };
 /** `row` = one request (row or detail approve / reject); otherwise the bulk action on `ids`. */
 type Confirm = { kind: 'delete' | 'approve' | 'reject' | 'available' | 'decline'; ids: number[]; message: string; row?: Row } | null;
@@ -177,7 +188,10 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   });
   const del = (r: Row) => setConfirm({ kind: 'delete', ids: [r.id], message: 'Are you sure you want to delete this shift request?' });
 
-  const actions = (r: Row) => (
+  const actions = (r: Row) => {
+    const done = view === 'received' && !r.can.respond ? outcome(r) : null;
+    if (done) return <Badge tone={done.tone} className="whitespace-nowrap">{done.label}</Badge>;
+    return (
     <>
       {r.can.respond && (
         <>
@@ -191,7 +205,8 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
       {allowed.edit && <RowActionButton label="Edit" disabled={!r.can.edit} className="disabled:opacity-40" onClick={() => setForm({ mode: 'edit', row: r })}><SquarePen /></RowActionButton>}
       {allowed.delete && <RowActionButton label="Delete" disabled={!r.can.delete} className="disabled:opacity-40" onClick={() => del(r)}><Trash2 /></RowActionButton>}
     </>
-  );
+    );
+  };
   const respondCount = rows.some((r) => r.can.respond) ? 2 : 0;
   const actionCount = respondCount + (allowed.approve ? 2 : 0) + (allowed.create ? 1 : 0) + (allowed.edit ? 1 : 0) + (allowed.delete ? 1 : 0);
 
@@ -223,7 +238,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-muted px-3 py-3 sm:px-4">
-        <h2 className="text-[15px] font-semibold">{tab.title}</h2>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-[15px] font-semibold">{tab.title}</h2><MyShiftBadge /></div>
         <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={searchText} onChange={setSearchText} />
           <Button variant="outline" onClick={() => setFilterOpen(true)}>
@@ -295,7 +310,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
               selection={{ selected, onToggle: toggle, onTogglePage: toggleAll, label: (r) => r.employee.name }}
               rowAccent={(r) => STATUS_STYLE[r.status].edge}
               groupBy={grouping && ((r) => ({ key: grouping.of(r), label: grouping.of(r) }))} expandAll={!!search}
-              rowActions={actions} actionsWidth={32 * actionCount + 80}
+              rowActions={actions} actionsWidth={view === 'received' ? Math.max(32 * actionCount + 80, 230) : 32 * actionCount + 80}
               onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
           )}
       </div>

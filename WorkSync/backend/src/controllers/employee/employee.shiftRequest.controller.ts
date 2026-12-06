@@ -24,6 +24,10 @@ export const shiftRequestController = {
     res.setHeader('Content-Disposition', `attachment; filename="${q.tab === 'allocations' ? 'shift-allocations' : 'shift-requests'}.csv"`);
     res.send(await service.exportCsv(await loadAccess(req), q));
   },
+  async myShift(req: Request, res: Response) {
+    res.json(await service.myShift(await loadAccess(req)));
+  },
+
   async options(req: Request, res: Response) {
     res.json(await service.options(await loadAccess(req)));
   },

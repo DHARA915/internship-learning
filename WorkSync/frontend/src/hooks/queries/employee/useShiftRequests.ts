@@ -9,6 +9,10 @@ export const useShiftRequests = (params: ShiftRequestListParams) =>
 export const useShiftRequestOptions = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.shiftRequests.options(), queryFn: shiftRequestService.options, enabled, staleTime: 60_000 });
 
+/** The signed-in employee's shift (Requests badge); refreshed live with the lists. */
+export const useMyShift = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.shiftRequests.myShift(), queryFn: shiftRequestService.myShift, enabled });
+
 export const useShiftRequestComments = (id: number | null) =>
   useQuery({ queryKey: queryKeys.shiftRequests.comments(id ?? 0), queryFn: () => shiftRequestService.comments(id!), enabled: !!id });
 

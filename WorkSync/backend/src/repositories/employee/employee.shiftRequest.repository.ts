@@ -5,7 +5,7 @@ import type { ScopeCtx } from '../../types/access/access.types.js';
 
 /** An approved request already changing an employee's shift on some of the asked days. */
 export interface ShiftConflict { id: number; shift_name: string | null; requested_date: string; requested_till: string | null; is_permanent: boolean; own: boolean }
-import type { ShiftRequest, ShiftRequestComment } from '../../types/employee/employee.shiftRequest.types.js';
+import type { ShiftRequest, ShiftRequestComment, MyShift } from '../../types/employee/employee.shiftRequest.types.js';
 import type { ShiftRequestQuery } from '../../validators/employee/employee.shiftRequest.validator.js';
 
 const NAME = (a: string) => `trim(${a}.first_name || ' ' || coalesce(${a}.last_name, ''))`;
@@ -151,6 +151,18 @@ export const shiftRequestRepository = {
   async setShift(employeeId: number, shiftId: number | null, trx: Knex) {
     const n = await trx('employee_work_info').where({ employee_id: employeeId }).update({ shift_id: shiftId, updated_at: trx.fn.now() });
     if (!n) await trx('employee_work_info').insert({ employee_id: employeeId, shift_id: shiftId });
+  },
+
+  /** The employee's shift now, and the temporary change (theirs or a swap they are in) running today, if any. */
+  async myShift(employeeId: number, today: string): Promise<MyShift> {
+    const now = await db('employee_work_info as w').leftJoin('shifts as s', 's.id', 'w.shift_id').where('w.employee_id', employeeId).first('s.name');
+    const temp = await db('shift_requests as r')
+      .joinRaw('left join shifts as b on b.id = case when r.employee_id = ? then r.previous_shift_id else r.partner_previous_shift_id end', [employeeId])
+      .where({ 'r.status': 'approved', 'r.applied': true, 'r.reverted': false, 'r.is_permanent': false })
+      .where((w) => w.where('r.employee_id', employeeId).orWhere('r.reallocate_to', employeeId))
+      .where('r.requested_date', '<=', today).where('r.requested_till', '>=', today)
+      .orderBy('r.requested_till').first('r.requested_till', 'b.name as back_to');
+    return { shift_name: now?.name ?? null, till: temp?.requested_till ?? null, back_to: temp?.back_to ?? null };
   },
 
   async currentShift(employeeId: number, trx: Knex): Promise<number | null> {

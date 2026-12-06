@@ -21,6 +21,7 @@ shiftRequestRouter.get('/events', authorize(S.view), liveEvents.stream(LIVE_TOPI
 shiftRequestRouter.get('/', authorize(S.view), validateQuery(shiftRequestQuerySchema), c.list);
 shiftRequestRouter.get('/export', authorize(S.export), validateQuery(shiftRequestQuerySchema), c.exportCsv);
 shiftRequestRouter.get('/options', authorize(S.create, S.edit), c.options);
+shiftRequestRouter.get('/my-shift', authorize(S.view), c.myShift);
 shiftRequestRouter.post('/', authorize(S.create), c.create);
 shiftRequestRouter.post('/bulk-approve', authorize(S.approve), validate(bulkIdsSchema), c.bulkApprove);
 shiftRequestRouter.post('/bulk-reject', authorize(S.approve), validate(bulkIdsSchema), c.bulkReject);

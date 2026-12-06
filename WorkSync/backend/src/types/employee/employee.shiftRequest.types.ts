@@ -40,4 +40,7 @@ export interface ShiftRequest {
   can?: ShiftRequestCan;
 }
 
+/** The signed-in employee's shift today; `till` / `back_to` when a temporary change (or swap) is running. */
+export interface MyShift { shift_name: string | null; till: string | null; back_to: string | null }
+
 export interface ShiftRequestComment { id: number; comment: string; user_name: string | null; created_at: string; mine: boolean }

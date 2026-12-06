@@ -16,7 +16,7 @@ vi.mock('../../../src/repositories/employee/employee.shiftRequest.repository.js'
     transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), raw: vi.fn(), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
     employee: vi.fn(), shiftExists: vi.fn(async () => true), conflict: vi.fn(async () => undefined), create: vi.fn(async () => 7),
-    update: vi.fn(), remove: vi.fn(async () => 1), setShift: vi.fn(), currentShift: vi.fn(), due: vi.fn(async () => ({ apply: [], revert: [] })),
+    update: vi.fn(), remove: vi.fn(async () => 1), setShift: vi.fn(), currentShift: vi.fn(), myShift: vi.fn(async () => ({ shift_name: 'Night Shift', till: null, back_to: null })), due: vi.fn(async () => ({ apply: [], revert: [] })),
     comments: vi.fn(async () => []), addComment: vi.fn(), options: vi.fn(async () => ({ employees: [], partners: [], shifts: [] })),
   },
 }));
@@ -56,6 +56,14 @@ describe('/api/shift-requests', () => {
     repo.conflict.mockResolvedValue(undefined);
     repo.inScope.mockImplementation(async (ids: number[]) => new Set(ids));
     inScope.mockResolvedValue(true);
+  });
+
+  it("returns the signed-in employee's shift for the page badge", async () => {
+    expect((await request(createApp()).get('/api/shift-requests/my-shift')).status).toBe(401);
+    const res = await (await signedIn(EMPLOYEE)).get('/api/shift-requests/my-shift');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ shift_name: 'Night Shift', till: null, back_to: null });
+    expect(repo.myShift).toHaveBeenCalledWith(9, expect.any(String));
   });
 
   it('live updates (/events) need a session and the view permission', async () => {

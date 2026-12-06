@@ -50,6 +50,7 @@ export const queryKeys = {
     all: ['shift-requests'] as const,
     list: (params: object) => [...queryKeys.shiftRequests.all, 'list', params] as const,
     options: () => [...queryKeys.shiftRequests.all, 'options'] as const,
+    myShift: () => [...queryKeys.shiftRequests.all, 'my-shift'] as const,
     comments: (id: number) => [...queryKeys.shiftRequests.all, 'comments', id] as const,
   },
   faq: {
