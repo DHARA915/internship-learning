@@ -92,6 +92,14 @@ describe('/api/shift-requests', () => {
     expect(repo.update).toHaveBeenLastCalledWith(5, expect.objectContaining({ partner_response: 'not_available', status: 'canceled' }));
   });
 
+  it('lets an employee delete (withdraw) only their own pending request', async () => {
+    const OWN_DELETE = grants('own', 'view', 'delete');
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(9) } as never);
+    expect((await (await signedIn(OWN_DELETE)).delete('/api/shift-requests/5')).status).toBe(200);
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(9), status: 'rejected' } as never);
+    expect((await (await signedIn(OWN_DELETE)).delete('/api/shift-requests/5')).status).toBe(403);
+  });
+
   it("doesn't let a manager reject a swap before the partner answers (Super Admin / HR with all scope still can)", async () => {
     repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12), partner_response: 'pending' } as never);
     expect((await (await signedIn(MANAGER)).post('/api/shift-requests/5/reject')).status).toBe(403);

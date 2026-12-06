@@ -159,7 +159,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     grants: {
       ...grant('own', [
         P.employee.view, P.document.view, P.contract.view,
-        'employee.shift_request.view', 'employee.shift_request.create', 'employee.shift_request.edit',
+        'employee.shift_request.view', 'employee.shift_request.create', 'employee.shift_request.edit', 'employee.shift_request.delete',
         'employee.shift_allocation.view', 'employee.shift_allocation.create',
         'employee.work_type_request.view', 'employee.work_type_request.create', 'employee.work_type_request.edit',
         'employee.document_request.view',

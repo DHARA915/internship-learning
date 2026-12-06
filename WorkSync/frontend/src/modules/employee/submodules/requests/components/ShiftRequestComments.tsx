@@ -25,7 +25,7 @@ export function ShiftRequestComments({ row, onClose }: { row: ShiftRequest | nul
 
   return (
     <Sheet open={!!row} onOpenChange={(o) => { if (!o) { setText(''); onClose(); } }}>
-      <SheetContent title="Comments">
+      <SheetContent title="Comments" className="z-[75]">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
           <input aria-label="Add Comments" placeholder="Add Comments" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
             className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-xs outline-none focus:border-primary" />

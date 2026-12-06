@@ -45,11 +45,11 @@ export interface ShiftRequest {
 
 export interface ShiftRequestComment { id: number; comment: string; user_name: string | null; created_at: string; mine: boolean }
 
-export type ShiftRequestView = 'mine' | 'team';
+export type ShiftRequestView = 'mine' | 'received' | 'team';
 
 export interface ShiftRequestListParams {
   tab: ShiftRequestTabKind;
-  /** Approvers: their own requests or their team's. */
+  /** Own requests, swaps received (allocations) or the team's (approvers). */
   view?: ShiftRequestView;
   search?: string;
   status?: string;

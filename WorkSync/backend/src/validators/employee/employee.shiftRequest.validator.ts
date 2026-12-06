@@ -22,8 +22,8 @@ export const STATUSES = ['requested', 'approved', 'canceled'] as const;
 /** List: tab, search, filters (Horilla's Work Info + Shift Request groups) and sort. */
 export const shiftRequestQuerySchema = z.object({
   tab: z.enum(['requests', 'allocations']).default('requests'),
-  /** mine = the viewer's own requests and swaps they are the partner of; team = everyone else's (to decide). */
-  view: z.enum(['mine', 'team']).optional(),
+  /** mine = the viewer's own requests; received = swaps asking the viewer; team = everyone else's (to decide). */
+  view: z.enum(['mine', 'received', 'team']).optional(),
   search: z.string().trim().max(100).optional(),
   name_or_badge: z.string().trim().max(100).optional(),
   employee_id: optionalId,
