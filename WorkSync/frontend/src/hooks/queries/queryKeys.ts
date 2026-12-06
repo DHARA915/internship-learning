@@ -46,6 +46,12 @@ export const queryKeys = {
     options: () => [...queryKeys.disciplinaryActions.all, 'options'] as const,
     actionTypes: () => [...queryKeys.disciplinaryActions.all, 'action-types'] as const,
   },
+  shiftRequests: {
+    all: ['shift-requests'] as const,
+    list: (params: object) => [...queryKeys.shiftRequests.all, 'list', params] as const,
+    options: () => [...queryKeys.shiftRequests.all, 'options'] as const,
+    comments: (id: number) => [...queryKeys.shiftRequests.all, 'comments', id] as const,
+  },
   faq: {
     all: ['faq'] as const,
     categories: (params: object) => [...queryKeys.faq.all, 'categories', params] as const,

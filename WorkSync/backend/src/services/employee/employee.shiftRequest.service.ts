@@ -1,0 +1,243 @@
+import type { Knex } from 'knex';
+import { P } from '../../constants/permissions.js';
+import { AppError } from '../../utils/AppError.js';
+import { toCsv } from '../../utils/csv.js';
+import { accessService } from '../access/access.service.js';
+import { auditService } from '../audit/audit.log.service.js';
+import { shiftRequestRepository as repo } from '../../repositories/employee/employee.shiftRequest.repository.js';
+import { shiftRequestSchema, type ShiftRequestQuery } from '../../validators/employee/employee.shiftRequest.validator.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { ShiftRequest } from '../../types/employee/employee.shiftRequest.types.js';
+
+type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
+type Raw = NonNullable<Awaited<ReturnType<typeof repo.raw>>>;
+
+const S = P.shiftRequest;
+const NOT_FOUND = 'Shift request not found';
+const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
+
+const audit = (actor: Actor, what: string, id: number | null, details: Record<string, unknown> = {}) =>
+  auditService.record({ actorId: actor.userId, action: `employee.shift_request.${what}`, targetType: 'shift_request', targetId: id, ip: actor.ip ?? null, details });
+
+/** Today as YYYY-MM-DD in the server's time zone. */
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Ids of `employeeIds` within the permission's scope (empty when not granted). */
+async function reach(access: ResolvedAccess, key: string, employeeIds: number[]) {
+  const scope = accessService.scopeOf(access, key);
+  return scope ? repo.inScope(employeeIds, { scope, employeeId: access.employeeId }) : new Set<number>();
+}
+
+/** Adds what the viewer may do with each row. Nobody (but Super Admin) approves or rejects their own request or swap. */
+async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
+  const ids = rows.map((r) => r.employee.id);
+  const [approve, edit, del] = await Promise.all([reach(access, S.approve, ids), reach(access, S.edit, ids), reach(access, S.delete, ids)]);
+  const me = access.all ? null : access.employeeId;
+  return rows.map((r) => {
+    const own = me !== null && (r.employee.id === me || r.reallocate?.id === me);
+    const decider = approve.has(r.employee.id) && !own;
+    const pending = r.status === 'requested';
+    return {
+      ...r,
+      can: {
+        approve: decider && pending && (!r.reallocate || r.partner_response === 'available'),
+        reject: (decider && r.status !== 'canceled') || (pending && edit.has(r.employee.id)),
+        edit: pending && edit.has(r.employee.id),
+        delete: r.status !== 'approved' && del.has(r.employee.id),
+        respond: pending && !!r.reallocate && r.reallocate.id === access.employeeId && r.partner_response === 'pending',
+        comment: true,
+      },
+    };
+  });
+}
+
+/** Validates the form: dates, shift, overlap and (swap) the partner. Returns the row to store. */
+async function parse(actor: Actor, body: unknown, key: string, alsoReach: number[] = [], exceptId?: number) {
+  const input = shiftRequestSchema.parse(body);
+  await accessService.requireReach(actor.access, key, [...alsoReach, input.employee_id]);
+  const errors: Record<string, string> = {};
+  const emp = await repo.employee(input.employee_id);
+  if (!emp?.is_active) errors.employee_id = 'This employee is no longer active';
+  if (!(await repo.shiftExists(input.shift_id))) errors.shift_id = 'This shift no longer exists';
+  else if (emp && emp.shift_id === input.shift_id) errors.shift_id = 'The employee is already on this shift';
+  if (!actor.access.all && input.requested_date < today()) errors.requested_date = "The requested date can't be in the past";
+  const till = input.is_permanent ? null : (input.requested_till ?? null);
+  if (!input.is_permanent && !till) errors.requested_till = 'Requested till is required for a temporary request';
+  if (till && till < input.requested_date) errors.requested_till = 'Requested till must be on or after the requested date';
+  let partner: Awaited<ReturnType<typeof repo.employee>>;
+  if (input.reallocate_to) {
+    partner = await repo.employee(input.reallocate_to);
+    if (input.reallocate_to === input.employee_id) errors.reallocate_to = "An employee can't swap with themselves";
+    else if (!partner?.is_active) errors.reallocate_to = 'This employee is no longer active';
+    else if (partner.shift_id !== input.shift_id) errors.reallocate_to = 'Choose an employee who works the requested shift';
+  }
+  if (!Object.keys(errors).length && (await repo.overlapping(input.employee_id, input.requested_date, till, exceptId))) {
+    errors.requested_date = 'An approved shift request already covers these dates';
+  }
+  if (Object.keys(errors).length) throw invalid(errors);
+  return {
+    input,
+    row: {
+      employee_id: input.employee_id, shift_id: input.shift_id, previous_shift_id: emp!.shift_id, requested_date: input.requested_date,
+      requested_till: till, is_permanent: input.is_permanent, description: input.description,
+      reallocate_to: input.reallocate_to ?? null, partner_previous_shift_id: partner?.shift_id ?? null,
+      partner_response: input.reallocate_to ? 'pending' : null,
+    },
+  };
+}
+
+/** Moves the employee (and swap partner) to the requested shifts. */
+async function apply(r: Raw, trx: Knex) {
+  await repo.setShift(r.employee_id, r.shift_id, trx);
+  if (r.reallocate_to) await repo.setShift(r.reallocate_to, r.previous_shift_id, trx);
+  await repo.update(r.id, { applied: true }, trx);
+}
+
+/** Puts them back, but only where nobody changed the shift since. */
+async function revert(r: Raw, trx: Knex) {
+  if ((await repo.currentShift(r.employee_id, trx)) === r.shift_id) await repo.setShift(r.employee_id, r.previous_shift_id, trx);
+  if (r.reallocate_to && (await repo.currentShift(r.reallocate_to, trx)) === r.previous_shift_id) {
+    await repo.setShift(r.reallocate_to, r.partner_previous_shift_id, trx);
+  }
+  await repo.update(r.id, { reverted: true }, trx);
+}
+
+/** Employee → Requests → Shift Requests / Shift Allocations. */
+export const shiftRequestService = {
+  async list(access: ResolvedAccess, q: ShiftRequestQuery) {
+    return withCan(access, await repo.list(q, accessService.require(access, S.view)));
+  },
+
+  async get(access: ResolvedAccess, id: number) {
+    const row = await repo.findById(id, accessService.require(access, S.view));
+    if (!row) throw AppError.notFound(NOT_FOUND);
+    return (await withCan(access, [row]))[0]!;
+  },
+
+  /** Form data: employees in the create / edit scope, swap partners and shifts. */
+  async options(access: ResolvedAccess) {
+    return repo.options(accessService.require(access, accessService.can(access, S.create) ? S.create : S.edit));
+  },
+
+  async create(actor: Actor, body: unknown) {
+    const { input, row } = await parse(actor, body, S.create);
+    const id = await repo.create({ ...row, created_by: actor.userId, updated_by: actor.userId });
+    await audit(actor, 'created', id, { employee_id: input.employee_id, shift_id: input.shift_id, reallocate_to: row.reallocate_to });
+    return this.get(actor.access, id);
+  },
+
+  async update(actor: Actor, id: number, body: unknown) {
+    const before = await this.get(actor.access, id);
+    if (!before.can.edit) throw AppError.forbidden('Only a pending request you can edit may be changed');
+    const { input, row } = await parse(actor, body, S.edit, [before.employee.id], id);
+    // Same partner keeps their answer; a new partner is asked again.
+    const keep = before.reallocate && before.reallocate.id === row.reallocate_to;
+    await repo.update(id, { ...row, partner_response: keep ? before.partner_response : row.partner_response, updated_by: actor.userId });
+    await audit(actor, 'updated', id, { employee_id: input.employee_id, shift_id: input.shift_id });
+    return this.get(actor.access, id);
+  },
+
+  async approve(actor: Actor, id: number) {
+    const r = await this.get(actor.access, id);
+    if (!r.can.approve) throw AppError.forbidden(r.reallocate && r.partner_response !== 'available'
+      ? 'The swap partner has not confirmed they are available' : "You can't approve this request");
+    if (await repo.overlapping(r.employee.id, r.requested_date, r.requested_till, id)) {
+      throw AppError.conflict('An approved shift request already covers these dates');
+    }
+    await repo.transaction(async (trx) => {
+      await repo.update(id, { status: 'approved', decided_by: actor.userId, decided_at: trx.fn.now(), updated_by: actor.userId }, trx);
+      if (r.requested_date <= today()) await apply((await repo.raw(id, trx))!, trx);
+    });
+    await audit(actor, 'approved', id);
+    return this.get(actor.access, id);
+  },
+
+  /** Reject (manager / HR, also after approval: an applied shift is put back) or cancel (the owner, while pending). */
+  async reject(actor: Actor, id: number) {
+    const r = await this.get(actor.access, id);
+    if (!r.can.reject) throw AppError.forbidden("You can't reject this request");
+    await repo.transaction(async (trx) => {
+      const raw = (await repo.raw(id, trx))!;
+      if (raw.applied && !raw.reverted) await revert(raw, trx);
+      await repo.update(id, { status: 'canceled', decided_by: actor.userId, decided_at: trx.fn.now(), updated_by: actor.userId }, trx);
+    });
+    await audit(actor, 'rejected', id, { was: r.status });
+    return this.get(actor.access, id);
+  },
+
+  /** Approve / Reject Requests (Actions menu): each allowed row is done, others are skipped. */
+  async bulk(actor: Actor, action: 'approve' | 'reject', ids: number[]) {
+    let done = 0;
+    for (const id of ids) {
+      try {
+        await this[action](actor, id);
+        done += 1;
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+      }
+    }
+    return { done, skipped: ids.length - done };
+  },
+
+  /** Swap partner: available (the request can now be approved) or not available (the request is canceled). */
+  async respond(actor: Actor, id: number, available: boolean) {
+    const r = await this.get(actor.access, id);
+    if (!r.can.respond) throw AppError.forbidden("You can't answer this swap request");
+    await repo.update(id, available ? { partner_response: 'available' } : { partner_response: 'not_available', status: 'canceled', decided_at: new Date() });
+    await audit(actor, available ? 'partner_available' : 'partner_not_available', id);
+    return this.get(actor.access, id);
+  },
+
+  /** Deletes requests; an approved request can't be deleted (reject it first). */
+  async remove(actor: Actor, ids: number[]) {
+    for (const id of ids) {
+      const r = await this.get(actor.access, id);
+      if (!r.can.delete) throw AppError.forbidden(r.status === 'approved' ? "An approved request can't be deleted" : "You can't delete this request");
+    }
+    await repo.remove(ids);
+    await audit(actor, 'deleted', null, { ids });
+    return { deleted: ids.length };
+  },
+
+  async comments(actor: Actor, id: number) {
+    await this.get(actor.access, id);
+    return repo.comments(id, actor.userId ?? 0);
+  },
+
+  async addComment(actor: Actor, id: number, comment: string) {
+    await this.get(actor.access, id);
+    await repo.addComment(id, actor.userId!, comment);
+    return repo.comments(id, actor.userId ?? 0);
+  },
+
+  async exportCsv(access: ResolvedAccess, q: ShiftRequestQuery) {
+    accessService.require(access, S.export);
+    const rows = await repo.list(q, accessService.require(access, S.view));
+    const swap = q.tab === 'allocations';
+    return toCsv<ShiftRequest>([
+      ['Employee', (r) => r.employee.name], ['Badge ID', (r) => r.employee.badge_id],
+      ...(swap ? [['Allocated Employee', (r: ShiftRequest) => r.reallocate?.name], ['User Availability', (r: ShiftRequest) => r.partner_response]] as [string, (r: ShiftRequest) => unknown][] : []),
+      ['Requested Shift', (r) => r.shift_name], ['Previous/Current Shift', (r) => r.previous_shift_name],
+      ['Requested Date', (r) => r.requested_date], ['Requested Till', (r) => (r.is_permanent ? 'Permanent' : r.requested_till)],
+      ['Status', (r) => r.status], ['Description', (r) => r.description],
+    ], rows);
+  },
+
+  /** Hourly job: applies approved requests that reached their date and reverts temporary ones past their till date. */
+  async runDue(date = today()) {
+    const { apply: toApply, revert: toRevert } = await repo.due(date);
+    const system: Actor = { userId: null, access: { employeeId: null, all: true, roles: [], grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } } };
+    for (const id of toApply) {
+      await repo.transaction(async (trx) => apply((await repo.raw(id, trx))!, trx));
+      await audit(system, 'applied', id);
+    }
+    for (const id of toRevert) {
+      await repo.transaction(async (trx) => revert((await repo.raw(id, trx))!, trx));
+      await audit(system, 'reverted', id);
+    }
+    return { applied: toApply.length, reverted: toRevert.length };
+  },
+};

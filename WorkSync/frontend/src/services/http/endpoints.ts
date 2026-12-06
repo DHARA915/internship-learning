@@ -91,6 +91,14 @@ export const endpoints = {
     byId: (id: number) => `/disciplinary-actions/${id}`,
     employee: (id: number, employeeId: number) => `/disciplinary-actions/${id}/employees/${employeeId}`,
   },
+  shiftRequests: {
+    list: '/shift-requests',
+    export: '/shift-requests/export',
+    options: '/shift-requests/options',
+    bulk: (action: 'approve' | 'reject' | 'delete') => `/shift-requests/bulk-${action}`,
+    byId: (id: number) => `/shift-requests/${id}`,
+    action: (id: number, action: 'approve' | 'reject' | 'respond' | 'comments') => `/shift-requests/${id}/${action}`,
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,
