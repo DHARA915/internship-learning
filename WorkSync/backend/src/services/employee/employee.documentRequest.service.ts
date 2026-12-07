@@ -64,6 +64,8 @@ async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]
         approve: decider && pending && i.employee.is_active,
         // Also after approval (takes it back out of the profile).
         reject: decider && i.status !== 'rejected',
+        // A rejected document can be asked for again: the employee uploads a new file for the same request.
+        request_again: approve.has(i.employee.id) && i.employee.id !== me && i.status === 'rejected' && i.employee.is_active,
         delete: del.has(i.employee.id) && delScope !== 'own',
       },
     };
@@ -255,6 +257,24 @@ export const documentRequestService = {
     if (!result) concurrency.check('document', await this.item(actor.access, id), -1);
     else removeUpload(result.profileFile);
     await audit(actor, 'rejected', item.document_request_id, { item_id: id, employee_id: item.employee.id, was: item.status });
+    return this.item(actor.access, id);
+  },
+
+  /**
+   * Asks again for a rejected document: back to pending with no file (the rejected one is deleted), so the employee
+   * can upload a new one. The reject reason stays, so they know what to fix.
+   */
+  async requestAgain(actor: Actor, id: number, version?: number) {
+    const item = await this.item(actor.access, id);
+    if (!item.can.request_again) throw AppError.forbidden(item.status !== 'rejected' ? 'Only a rejected document can be requested again' : "You can't request this document again");
+    concurrency.check('document', item, version);
+    const row = {
+      status: 'requested', file_url: null, file_name: null, mime_type: null, size_bytes: null, issue_date: null, expiry_date: null,
+      uploaded_by: null, uploaded_at: null, decided_by: null, decided_at: null, updated_by: actor.userId,
+    };
+    if (!(await repo.updateItem(id, version ?? item.version, row))) concurrency.check('document', await this.item(actor.access, id), -1);
+    removeUpload(item.file_url);
+    await audit(actor, 'requested_again', item.document_request_id, { item_id: id, employee_id: item.employee.id });
     return this.item(actor.access, id);
   },
 

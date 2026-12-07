@@ -23,7 +23,7 @@ export function documentStatusBadge(i: Pick<DocumentRequestItem, 'status' | 'fil
   if (st === 'approved') return { label, tone: 'success', hint: 'Approved; also listed in the employee profile (Documents)' };
   if (st === 'rejected') return { label, tone: 'danger', hint: i.reject_reason ?? 'Rejected' };
   if (st === 'submitted') return { label, tone: 'warning', hint: 'Uploaded, waiting for review' };
-  return { label, tone: 'neutral', hint: 'Waiting for the employee to upload' };
+  return { label, tone: 'neutral', hint: i.reject_reason ? `Requested again (previously rejected: ${i.reject_reason})` : 'Waiting for the employee to upload' };
 }
 
 /** Horilla format choices; `accept` / `types` drive the file picker (the server checks again). */

@@ -109,6 +109,10 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
       run: () => m.approve.mutateAsync({ id: i.id, version: i.version }).then(() => 'Document approved.'),
     }) : undefined,
     onReject: allowed.approve ? (i) => setRejecting([i]) : undefined,
+    onRequestAgain: allowed.approve ? (i) => setConfirm({
+      message: `Ask ${i.employee.name} to upload this document again? The rejected file will be removed; the reject reason stays so they know what to fix.`, label: 'Request Again',
+      run: () => m.requestAgain.mutateAsync({ id: i.id, version: i.version }).then(() => `${i.employee.name} can now upload the document again.`),
+    }) : undefined,
     onDelete: allowed.delete ? (i) => setConfirm({
       message: `Remove ${i.employee.name} from this document request?${i.status === 'approved' ? ' The approved copy stays in their profile.' : ''}`, label: 'Delete',
       run: () => m.removeItems.mutateAsync([i.id]).then(() => { if (viewing?.id === i.id) setViewing(null); return 'Document deleted.'; }),

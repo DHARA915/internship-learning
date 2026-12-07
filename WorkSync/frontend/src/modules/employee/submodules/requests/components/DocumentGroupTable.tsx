@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleX, CloudUpload, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleX, CloudUpload, RotateCcw, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,8 @@ export interface DocumentItemHandlers {
   onUpload?: (item: Item) => void;
   onApprove?: (item: Item) => void;
   onReject?: (item: Item) => void;
+  /** Ask again for a rejected document. */
+  onRequestAgain?: (item: Item) => void;
   onDelete?: (item: Item) => void;
 }
 
@@ -117,6 +119,7 @@ export function DocumentGroupTable({
                           {h.onUpload && h.isOwn(i) && <RowActionButton label={i.file_url ? 'Change document' : 'Upload document'} title={i.can.upload ? (i.file_url ? 'Change document' : 'Upload document') : `This document is already ${i.status}`} disabled={!i.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(i)}><CloudUpload /></RowActionButton>}
                           {h.onApprove && <RowActionButton tone="success" label="Approve" disabled={!i.can.approve} className="disabled:opacity-50" onClick={() => h.onApprove!(i)}><Check /></RowActionButton>}
                           {h.onReject && <RowActionButton tone="danger" label="Reject" disabled={!i.can.reject} className="disabled:opacity-50" onClick={() => h.onReject!(i)}><CircleX /></RowActionButton>}
+                          {h.onRequestAgain && <RowActionButton label="Request again" title={i.can.request_again ? 'Request again: the employee uploads a new file' : 'Only a rejected document can be requested again'} disabled={!i.can.request_again} className="disabled:opacity-40" onClick={() => h.onRequestAgain!(i)}><RotateCcw /></RowActionButton>}
                           {h.onDelete && <RowActionButton label="Delete" disabled={!i.can.delete} className="disabled:opacity-40" onClick={() => h.onDelete!(i)}><Trash2 /></RowActionButton>}
                         </span>
                       </div>

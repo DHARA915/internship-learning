@@ -52,6 +52,9 @@ export const documentRequestController = {
   async reject(req: Request, res: Response) {
     res.json(await service.reject(await actor(req), idParam(req), body(req).reason, body(req).version));
   },
+  async requestAgain(req: Request, res: Response) {
+    res.json(await service.requestAgain(await actor(req), idParam(req), body(req).version));
+  },
   async bulkApprove(req: Request, res: Response) {
     res.json(await service.bulk(await actor(req), 'approve', body(req).ids));
   },

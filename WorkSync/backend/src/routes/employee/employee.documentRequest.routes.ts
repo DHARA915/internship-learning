@@ -34,6 +34,7 @@ documentRequestRouter.put('/items/:id', authorize(D.upload), uploadDocumentReque
 documentRequestRouter.delete('/items/:id/file', authorize(D.upload), c.removeFile);
 documentRequestRouter.post('/items/:id/approve', authorize(D.approve), validate(versionSchema), c.approve);
 documentRequestRouter.post('/items/:id/reject', authorize(D.approve), validate(rejectSchema), c.reject);
+documentRequestRouter.post('/items/:id/request-again', authorize(D.approve), validate(versionSchema), c.requestAgain);
 documentRequestRouter.delete('/items/:id', authorize(D.delete), c.removeItem);
 
 documentRequestRouter.get('/:id', authorize(D.view), c.get);

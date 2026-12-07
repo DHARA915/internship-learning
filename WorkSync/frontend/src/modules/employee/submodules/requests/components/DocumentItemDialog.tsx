@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronLeft, ChevronRight, CircleX, CloudUpload, Download, FileX, Trash2 } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, CircleX, CloudUpload, Download, FileX, RotateCcw, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -62,7 +62,7 @@ function Preview({ item }: { item: DocumentRequestItem }) {
  * show only on the viewer's own document: HR and Admin view others' documents, they never change them. Below: the employee,
  * the document's details and a preview.
  */
-export function DocumentItemDialog({ item, request, items, onNavigate, onClose, isOwn, onUpload, onRemoveFile, onApprove, onReject, onDelete }: Props) {
+export function DocumentItemDialog({ item, request, items, onNavigate, onClose, isOwn, onUpload, onRemoveFile, onApprove, onReject, onRequestAgain, onDelete }: Props) {
   const own = !!item && isOwn(item);
   const at = item ? items.findIndex((i) => i.id === item.id) : -1;
   const nav = (target: DocumentRequestItem | undefined, text: string, icon: ReactNode) => (
@@ -76,7 +76,7 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
     ['Expiry date', item.expiry_date ? formatDate(item.expiry_date) : '—'],
     ['Uploaded', when(item.uploaded_at, item.uploaded_by_name)],
     ['Reviewed', item.status === 'requested' ? '—' : when(item.decided_at, item.decided_by_name)],
-    ...(item.reject_reason ? [['Reject reason', item.reject_reason] as [string, ReactNode]] : []),
+    ...(item.reject_reason ? [[item.status === 'rejected' ? 'Reject reason' : 'Previous reject reason', item.reject_reason] as [string, ReactNode]] : []),
     ...(request.description ? [['Description', request.description] as [string, ReactNode]] : []),
   ] : [];
   const job = item && [item.employee.department, item.employee.job_position].filter(Boolean).join(' / ');
@@ -91,6 +91,7 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
             {onRemoveFile && own && item.file_url && <Button size="sm" variant="outline" disabled={!item.can.remove_file} onClick={() => onRemoveFile(item)}><FileX className="size-3.5" /> Remove File</Button>}
             {onApprove && <Button size="sm" className="bg-success hover:bg-success/90" disabled={!item.can.approve} onClick={() => onApprove(item)}><Check className="size-3.5" /> {item.status === 'approved' ? 'Approved' : 'Approve'}</Button>}
             {onReject && <Button size="sm" variant="destructive" disabled={!item.can.reject} onClick={() => onReject(item)}><CircleX className="size-3.5" /> {item.status === 'rejected' ? 'Rejected' : 'Reject'}</Button>}
+            {onRequestAgain && item.status === 'rejected' && <Button size="sm" variant="outlinePrimary" disabled={!item.can.request_again} onClick={() => onRequestAgain(item)}><RotateCcw className="size-3.5" /> Request Again</Button>}
             {item.file_url && <Button size="sm" variant="outlinePrimary" asChild><a href={item.file_url} download={item.file_name ?? undefined}><Download className="size-3.5" /> Download</a></Button>}
             {onDelete && <Button size="sm" variant="destructive" disabled={!item.can.delete} onClick={() => onDelete(item)}><Trash2 className="size-3.5" /> Delete</Button>}
           </div>
@@ -103,7 +104,7 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
             {fields.map(([k, v]) => (
-              <div key={k} className={k === 'Description' || k === 'Reject reason' ? 'col-span-2 min-w-0 text-xs sm:col-span-3' : 'min-w-0 text-xs'}>
+              <div key={k} className={k === 'Description' || k.endsWith('eject reason') ? 'col-span-2 min-w-0 text-xs sm:col-span-3' : 'min-w-0 text-xs'}>
                 <dt className="text-muted-foreground">{k}</dt>
                 <dd className="mt-1 font-medium break-words text-foreground">{v}</dd>
               </div>

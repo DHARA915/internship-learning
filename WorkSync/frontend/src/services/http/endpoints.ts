@@ -120,7 +120,7 @@ export const endpoints = {
     byId: (id: number) => `/document-requests/${id}`,
     item: (id: number) => `/document-requests/items/${id}`,
     itemFile: (id: number) => `/document-requests/items/${id}/file`,
-    itemAction: (id: number, action: 'approve' | 'reject') => `/document-requests/items/${id}/${action}`,
+    itemAction: (id: number, action: 'approve' | 'reject' | 'request-again') => `/document-requests/items/${id}/${action}`,
     itemBulk: (action: 'approve' | 'reject' | 'delete') => `/document-requests/items/bulk-${action}`,
   },
   lookups: {

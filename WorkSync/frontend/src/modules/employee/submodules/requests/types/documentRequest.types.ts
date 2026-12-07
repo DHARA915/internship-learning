@@ -24,7 +24,7 @@ export interface DocumentRequestItem {
   decided_at: string | null;
   updated_by_name: string | null;
   version: number;
-  can: { upload: boolean; remove_file: boolean; approve: boolean; reject: boolean; delete: boolean };
+  can: { upload: boolean; remove_file: boolean; approve: boolean; reject: boolean; request_again: boolean; delete: boolean };
 }
 
 /** A document asked from employees (one accordion). */

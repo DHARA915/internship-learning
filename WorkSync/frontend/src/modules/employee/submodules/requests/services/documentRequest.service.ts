@@ -31,6 +31,8 @@ export const documentRequestService = {
   removeFile: async (id: number, version: number) => (await httpClient.delete<DocumentRequestItem>(`${e.itemFile(id)}?version=${version}`)).data,
   approve: async (id: number, version: number) => (await httpClient.post<DocumentRequestItem>(e.itemAction(id, 'approve'), { version })).data,
   reject: async (id: number, reason: string, version: number) => (await httpClient.post<DocumentRequestItem>(e.itemAction(id, 'reject'), { reason, version })).data,
+  /** Asks again for a rejected document (back to pending, the rejected file removed). */
+  requestAgain: async (id: number, version: number) => (await httpClient.post<DocumentRequestItem>(e.itemAction(id, 'request-again'), { version })).data,
   bulkApprove: async (ids: number[]) => (await httpClient.post<Bulk>(e.itemBulk('approve'), { ids })).data,
   bulkReject: async (ids: number[], reason: string) => (await httpClient.post<Bulk>(e.itemBulk('reject'), { ids, reason })).data,
   removeItems: async (ids: number[]) => (ids.length === 1

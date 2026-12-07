@@ -127,6 +127,19 @@ describe('/api/document-requests', () => {
     expect(repo.updateItem).not.toHaveBeenCalled();
   });
 
+  it('request again: only a rejected document, by an approver; back to pending without the file, reason kept', async () => {
+    const rejected = { ...ITEM, employee: person(11), status: 'rejected', file_url: '/uploads/document-requests/x.pdf', reject_reason: 'Blurry' };
+    repo.item.mockResolvedValue(rejected as never);
+    expect((await (await signedIn(HR_EXEC)).post('/api/document-requests/items/7/request-again').send({})).status).toBe(403);
+    const admin = await signedIn();
+    expect((await admin.get('/api/document-requests/items/7')).body.can.request_again).toBe(true);
+    expect((await admin.post('/api/document-requests/items/7/request-again').send({ version: 1 })).status).toBe(200);
+    expect(repo.updateItem).toHaveBeenCalledWith(7, 1, expect.objectContaining({ status: 'requested', file_url: null, decided_by: null }));
+    expect(repo.updateItem.mock.calls[0]![2]).not.toHaveProperty('reject_reason');
+    repo.item.mockResolvedValue({ ...rejected, status: 'approved' } as never);
+    expect((await admin.post('/api/document-requests/items/7/request-again').send({})).status).toBe(403);
+  });
+
   it('reject needs a reason and takes an approved document back out of the profile', async () => {
     repo.item.mockResolvedValue({ ...ITEM, employee: person(11), status: 'approved', file_url: '/uploads/document-requests/x.pdf' } as never);
     const admin = await signedIn();

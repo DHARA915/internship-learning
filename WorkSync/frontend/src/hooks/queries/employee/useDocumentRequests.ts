@@ -24,6 +24,7 @@ export function useDocumentRequestMutations() {
     removeFile: useMutation({ mutationFn: ({ id, version }: { id: number; version: number }) => documentRequestService.removeFile(id, version), onSuccess: refresh, onError }),
     approve: useMutation({ mutationFn: ({ id, version }: { id: number; version: number }) => documentRequestService.approve(id, version), onSuccess: refreshProfile, onError }),
     reject: useMutation({ mutationFn: ({ id, reason, version }: { id: number; reason: string; version: number }) => documentRequestService.reject(id, reason, version), onSuccess: refreshProfile, onError }),
+    requestAgain: useMutation({ mutationFn: ({ id, version }: { id: number; version: number }) => documentRequestService.requestAgain(id, version), onSuccess: refresh, onError }),
     bulkApprove: useMutation({ mutationFn: (ids: number[]) => documentRequestService.bulkApprove(ids), onSuccess: refreshProfile }),
     bulkReject: useMutation({ mutationFn: ({ ids, reason }: { ids: number[]; reason: string }) => documentRequestService.bulkReject(ids, reason), onSuccess: refreshProfile }),
     removeItems: useMutation({ mutationFn: (ids: number[]) => documentRequestService.removeItems(ids), onSuccess: refresh }),
