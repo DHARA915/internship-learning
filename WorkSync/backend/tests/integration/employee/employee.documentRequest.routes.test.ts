@@ -67,6 +67,19 @@ describe('/api/document-requests', () => {
     expect(res.body.data[0].items[0].can).toMatchObject({ upload: true, remove_file: false, approve: false, reject: false, delete: false });
   });
 
+  it("filters like Horilla's Document Requests: name or badge, work info, status and requests", async () => {
+    const admin = await signedIn();
+    const qs = 'name_or_badge=han&department_id=2&job_role_id=3&shift_id=1&work_type_id=4&reporting_manager_id=5&company_id=1&is_active=true&gender=Female&status=approved&request_ids=3,4';
+    expect((await admin.get(`/api/document-requests?${qs}`)).status).toBe(200);
+    expect(repo.listItems).toHaveBeenLastCalledWith(expect.objectContaining({
+      name_or_badge: 'han', department_id: 2, job_role_id: 3, shift_id: 1, work_type_id: 4, reporting_manager_id: 5, company_id: 1, is_active: 'true', gender: 'Female', status: 'approved', request_ids: '3,4',
+    }), expect.anything());
+    // Narrowed: only requests that still have a matching document; unfiltered: every request.
+    expect(repo.listGroups).toHaveBeenLastCalledWith([3], undefined);
+    await admin.get('/api/document-requests');
+    expect(repo.listGroups).toHaveBeenLastCalledWith('all', undefined);
+  });
+
   it('an employee cannot create requests; HR executive can create and edit but not delete', async () => {
     expect((await (await signedIn(EMPLOYEE)).post('/api/document-requests').send(FORM)).status).toBe(403);
     const hr = await signedIn(HR_EXEC);

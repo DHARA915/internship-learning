@@ -11,6 +11,8 @@ export interface RequestBulkActions {
   onApprove?: () => void;
   onReject?: () => void;
   onDelete?: () => void;
+  /** Menu entry names, when a tab words them differently (e.g. Horilla's "Bulk Approve Requests"). */
+  labels?: { approve?: string; reject?: string; delete?: string };
 }
 
 interface Props {
@@ -42,12 +44,12 @@ export function RequestToolbar({ title, titleExtra, search, onSearch, filterCoun
             <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
             <DropdownMenuContent>
               {bulk.onExport && <DropdownMenuItem onSelect={bulk.onExport}><Download className="size-4" /> {bulk.selectedCount ? `Export (${bulk.selectedCount})` : 'Export'}</DropdownMenuItem>}
-              {bulk.onApprove && <DropdownMenuItem onSelect={bulk.onApprove}><SquareCheck className="size-4" /> Approve Requests</DropdownMenuItem>}
-              {bulk.onReject && <DropdownMenuItem onSelect={bulk.onReject}><SquareX className="size-4" /> Reject Requests</DropdownMenuItem>}
+              {bulk.onApprove && <DropdownMenuItem onSelect={bulk.onApprove}><SquareCheck className="size-4" /> {bulk.labels?.approve ?? 'Approve Requests'}</DropdownMenuItem>}
+              {bulk.onReject && <DropdownMenuItem onSelect={bulk.onReject}><SquareX className="size-4" /> {bulk.labels?.reject ?? 'Reject Requests'}</DropdownMenuItem>}
               {bulk.onDelete && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem tone="danger" onSelect={bulk.onDelete}><Trash2 className="size-4" /> Delete</DropdownMenuItem>
+                  <DropdownMenuItem tone="danger" onSelect={bulk.onDelete}><Trash2 className="size-4" /> {bulk.labels?.delete ?? 'Delete'}</DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>

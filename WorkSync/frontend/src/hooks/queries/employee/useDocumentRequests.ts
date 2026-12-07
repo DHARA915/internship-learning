@@ -3,8 +3,8 @@ import { documentRequestService, type DocumentRequestInput, type DocumentRequest
 import { ApiError } from '@/services/http/apiError';
 import { queryKeys } from '../queryKeys';
 
-export const useDocumentRequests = (params: DocumentRequestListParams) =>
-  useQuery({ queryKey: queryKeys.documentRequests.list(params), queryFn: () => documentRequestService.list(params), placeholderData: keepPreviousData });
+export const useDocumentRequests = (params: DocumentRequestListParams, enabled = true) =>
+  useQuery({ queryKey: queryKeys.documentRequests.list(params), queryFn: () => documentRequestService.list(params), placeholderData: keepPreviousData, enabled });
 
 /** Employees that can be asked for a document; fetched only while the form is open. */
 export const useDocumentRequestOptions = (enabled: boolean) =>

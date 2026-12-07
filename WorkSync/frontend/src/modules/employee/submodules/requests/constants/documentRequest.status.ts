@@ -1,5 +1,5 @@
 import type { StatusBadgeInfo } from '../components/requestColumns';
-import type { DocumentDisplayStatus, DocumentFormat, DocumentRequestItem } from '../types/documentRequest.types';
+import type { DocumentDisplayStatus, DocumentFormat, DocumentRequestItem, DocumentRequestListParams } from '../types/documentRequest.types';
 
 /** Horilla document statuses: No Document (grey), Submitted (amber), Approved (green), Rejected (red). */
 export const DOCUMENT_STATUS_STYLE: Record<DocumentDisplayStatus, { label: string; edge: string; dot: string }> = {
@@ -14,8 +14,9 @@ export const documentStatus = (i: Pick<DocumentRequestItem, 'status' | 'file_url
   (i.status === 'requested' ? (i.file_url ? 'submitted' : 'none') : i.status);
 
 /** List filter for a shown status. */
-export const statusParams = (s: DocumentDisplayStatus | undefined) =>
-  !s ? {} : s === 'none' ? { status: 'requested' as const, submitted: 'false' as const } : s === 'submitted' ? { status: 'requested' as const, submitted: 'true' as const } : { status: s };
+export const statusParams = (s: string | undefined): Pick<DocumentRequestListParams, 'status' | 'submitted'> =>
+  s === 'none' ? { status: 'requested', submitted: 'false' } : s === 'submitted' ? { status: 'requested', submitted: 'true' }
+    : s === 'requested' || s === 'approved' || s === 'rejected' ? { status: s } : {};
 
 export function documentStatusBadge(i: Pick<DocumentRequestItem, 'status' | 'file_url' | 'reject_reason'>): StatusBadgeInfo {
   const st = documentStatus(i);

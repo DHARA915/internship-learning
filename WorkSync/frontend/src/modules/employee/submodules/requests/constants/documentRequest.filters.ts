@@ -1,23 +1,23 @@
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { EmployeeLookups } from '@/modules/employee';
-import { DOCUMENT_FORMATS, DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE } from './documentRequest.status';
+import { shiftRequestFilterSections } from './shiftRequest.filters';
+import { DOCUMENT_STATUS_STYLE } from './documentRequest.status';
 
-const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((x) => ({ value: String(x.id), label: x.name }));
-
-/** Document request filter: the document (status, format) and the employee's work info. */
-export function documentRequestFilterSections(lookups: EmployeeLookups | undefined): FilterSection[] {
+/** Horilla document request filter: Name or Badge ID, Work Info (as for shift requests) and Document Request (Status, Document Request). */
+export function documentRequestFilterSections(lookups: EmployeeLookups | undefined, requests: { id: number; title: string }[]): FilterSection[] {
+  const [nameOrBadge, workInfo] = shiftRequestFilterSections(lookups);
   return [
+    nameOrBadge!, workInfo!,
     {
-      title: 'Document Request', fields: [
-        { key: 'status', label: 'Status', type: 'select', options: DOCUMENT_STATUS_ORDER.map((s) => ({ value: s, label: DOCUMENT_STATUS_STYLE[s].label })) },
-        { key: 'format', label: 'Format', type: 'select', options: DOCUMENT_FORMATS.map((f) => ({ value: f.value, label: f.label })) },
-      ],
-    },
-    {
-      title: 'Work Info', fields: [
-        { key: 'company_id', label: 'Company', type: 'select', options: opts(lookups?.companies) },
-        { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
-        { key: 'job_position_id', label: 'Job Position', type: 'select', options: opts(lookups?.jobPositions) },
+      title: 'Document Request', defaultOpen: true, fields: [
+        {
+          key: 'status', label: 'Status', type: 'select', half: true, options: [
+            { value: 'requested', label: 'Requested' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' },
+            // Refine "Requested"; the status legend sets these too.
+            { value: 'submitted', label: DOCUMENT_STATUS_STYLE.submitted.label }, { value: 'none', label: DOCUMENT_STATUS_STYLE.none.label },
+          ],
+        },
+        { key: 'request_ids', label: 'Document Request', type: 'multiselect', half: true, options: requests.map((r) => ({ value: String(r.id), label: r.title })) },
       ],
     },
   ];

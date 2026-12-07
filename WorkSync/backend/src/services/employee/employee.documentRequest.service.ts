@@ -94,7 +94,8 @@ export const documentRequestService = {
   async list(access: ResolvedAccess, q: DocumentRequestQuery) {
     const ctx = accessService.require(access, D.view);
     const items = await itemsWithCan(access, await repo.listItems(q, ctx));
-    const filtered = q.status || q.submitted || q.employee_id || q.department_id || q.job_position_id || q.company_id;
+    // HR also sees requests with no documents left, but only while nothing narrows the list.
+    const filtered = Object.entries(q).some(([k, v]) => k !== 'format' && v !== undefined);
     const groups = await repo.listGroups(ctx.scope === 'all' && !filtered ? 'all' : [...new Set(items.map((i) => i.document_request_id))], q.format);
     return (await groupsWithCan(access, groups)).map((g) => ({ ...g, items: items.filter((i) => i.document_request_id === g.id) }));
   },

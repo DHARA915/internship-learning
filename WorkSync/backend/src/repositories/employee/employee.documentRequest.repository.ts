@@ -8,6 +8,7 @@ import type { DocumentRequestQuery } from '../../validators/employee/employee.do
 const NAME = (a: string) => `trim(${a}.first_name || ' ' || coalesce(${a}.last_name, ''))`;
 const PERSON = `json_build_object('id', e.id, 'name', ${NAME('e')}, 'badge_id', e.badge_id, 'photo_url', e.photo_url, 'is_active', e.is_active, 'department', d.name, 'job_position', j.name)`;
 const BUMP = () => db.raw('version + 1');
+const WORK_FILTERS = ['company_id', 'department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id', 'reporting_manager_id'] as const;
 
 const GROUP_COLS = [
   'g.id', 'g.title', 'g.format', 'g.max_size_mb', 'g.description', 'g.version', 'cu.full_name as created_by_name',
@@ -50,7 +51,14 @@ export const documentRequestRepository = {
     if (f.status) q.where('i.status', f.status);
     if (f.submitted) q.where('i.status', 'requested')[f.submitted === 'true' ? 'whereNotNull' : 'whereNull']('i.file_url');
     if (f.employee_id) q.where('i.employee_id', f.employee_id);
-    for (const k of ['department_id', 'job_position_id', 'company_id'] as const) if (f[k]) q.where(`w.${k}`, f[k]!);
+    if (f.name_or_badge) {
+      const like = `%${f.name_or_badge}%`;
+      q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
+    }
+    for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
+    if (f.gender) q.where('e.gender', f.gender);
+    if (f.is_active) q.where('e.is_active', f.is_active === 'true');
+    if (f.request_ids) q.whereIn('i.document_request_id', f.request_ids.split(',').map(Number));
     if (f.format) q.whereIn('i.document_request_id', db('document_requests').where('format', f.format).select('id'));
     return q.orderByRaw(`i.document_request_id desc, ${NAME('e')}, i.id`);
   },

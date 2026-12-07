@@ -104,12 +104,12 @@ export function DocumentGroupTable({
                     {!g.items.length && <p className="p-3 text-center text-xs text-muted-foreground">No documents in this request.</p>}
                     {g.items.map((i) => (
                       <div key={i.id} role="row" tabIndex={0} onClick={() => onRowClick(i)} onKeyDown={(e) => { if (e.key === 'Enter') onRowClick(i); }}
-                        className={cn(GRID, 'cursor-pointer border-b border-l-4 border-border text-[13px] last:border-b-0 hover:bg-muted/50', DOCUMENT_STATUS_STYLE[documentStatus(i)].edge)}>
+                        className={cn(GRID, 'min-h-11 cursor-pointer border-b border-l-4 border-border py-1 text-[13px] last:border-b-0 hover:bg-muted/50', DOCUMENT_STATUS_STYLE[documentStatus(i)].edge)}>
                         <span role="cell" className="grid place-items-center py-2" onClick={(e) => e.stopPropagation()}>
                           <input type="checkbox" className={box} aria-label={`Select ${i.employee.name}`} checked={selected.has(i.id)} onChange={() => onToggleItem(i.id)} />
                         </span>
                         <span role="cell" className="flex min-w-0 items-center gap-2 px-2">
-                          <Avatar size="sm" src={i.employee.photo_url} alt={i.employee.name} name={i.employee.name} />
+                          <Avatar size="xs" src={i.employee.photo_url} alt={i.employee.name} />
                           <span className="truncate" title={`Upload ${g.title} -- ${i.employee.name}`}>Upload {g.title} -- {i.employee.name}</span>
                         </span>
                         <span role="cell" className="px-2"><StatusCell status={documentStatusBadge(i)} /></span>

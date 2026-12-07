@@ -43,8 +43,18 @@ export const documentRequestQuerySchema = z.object({
   submitted: z.enum(['true', 'false']).optional().catch(undefined),
   format: z.enum(DOCUMENT_FORMATS).optional().catch(undefined),
   employee_id: optionalId,
+  name_or_badge: z.string().trim().max(100).optional().catch(undefined),
+  /** Work Info (Horilla's filter). */
   department_id: optionalId,
   job_position_id: optionalId,
+  job_role_id: optionalId,
+  shift_id: optionalId,
+  work_type_id: optionalId,
+  reporting_manager_id: optionalId,
   company_id: optionalId,
+  is_active: z.enum(['true', 'false']).optional().catch(undefined),
+  gender: z.enum(['Male', 'Female', 'Other']).optional().catch(undefined),
+  /** Document Request: comma-separated request ids. */
+  request_ids: z.string().regex(/^\d+(,\d+)*$/).optional().catch(undefined),
 });
 export type DocumentRequestQuery = z.infer<typeof documentRequestQuerySchema>;

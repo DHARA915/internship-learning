@@ -11,7 +11,7 @@ import { useDocumentRequestMutations, useDocumentRequests } from '@/hooks/querie
 import type { RequestTabConfig } from '../constants/requests.tabs';
 import { DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE, statusParams } from '../constants/documentRequest.status';
 import { documentRequestFilterSections } from '../constants/documentRequest.filters';
-import type { DocumentDisplayStatus, DocumentFormat, DocumentRequest, DocumentRequestItem, DocumentRequestListParams } from '../types/documentRequest.types';
+import type { DocumentRequest, DocumentRequestItem, DocumentRequestListParams } from '../types/documentRequest.types';
 import { useRequestList } from '../hooks/useRequestList';
 import { RequestToolbar } from './RequestToolbar';
 import { StatusLegend } from './StatusLegend';
@@ -40,11 +40,13 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const m = useDocumentRequestMutations();
 
   const list = useRequestList<'created'>('created');
-  const { status, format, ...work } = list.serverFilters;
-  const params: DocumentRequestListParams = { ...work, ...statusParams(status as DocumentDisplayStatus | undefined), format: (format as DocumentFormat) || undefined };
+  const { status, request_ids: requestIds, ...work } = list.serverFilters;
+  const params: DocumentRequestListParams = { ...work, ...statusParams(status), request_ids: requestIds || undefined };
   const query = useDocumentRequests(params);
   const groups = useMemo(() => query.data ?? [], [query.data]);
-  const sections = useMemo(() => documentRequestFilterSections(lookups), [lookups]);
+  // Every request the user can see (not narrowed by the filters), for the Document Request filter.
+  const { data: allRequests } = useDocumentRequests({}, list.filterOpen);
+  const sections = useMemo(() => documentRequestFilterSections(lookups, allRequests ?? []), [lookups, allRequests]);
   const chips = describeFilters(sections, list.filters);
 
   // Open accordions: the first one starts open (Horilla).
@@ -135,6 +137,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
         onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: picked.length,
+          labels: { approve: 'Bulk Approve Requests', reject: 'Bulk Reject Requests', delete: 'Bulk Delete Requests' },
           onApprove: allowed.approve ? () => (picked.length ? setConfirm({
             message: `Approve ${plural(picked.length, 'selected document')}?`, label: 'Approve',
             run: () => m.bulkApprove.mutateAsync(picked.map((i) => i.id)).then(bulkDone('approved')),

@@ -44,12 +44,21 @@ export interface DocumentRequest {
 
 export interface DocumentRequestListParams {
   status?: DocumentItemStatus;
+  /** Pending documents: with ('true') or without ('false') a file. */
   submitted?: 'true' | 'false';
-  format?: DocumentFormat;
+  name_or_badge?: string;
   employee_id?: string;
   department_id?: string;
   job_position_id?: string;
+  job_role_id?: string;
+  shift_id?: string;
+  work_type_id?: string;
+  reporting_manager_id?: string;
   company_id?: string;
+  is_active?: string;
+  gender?: string;
+  /** Comma-separated document request ids. */
+  request_ids?: string;
 }
 
 export interface DocumentRequestInput {
