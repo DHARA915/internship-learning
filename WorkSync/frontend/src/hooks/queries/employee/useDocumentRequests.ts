@@ -1,0 +1,31 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { documentRequestService, type DocumentRequestInput, type DocumentRequestListParams, type DocumentUploadInput } from '@/modules/employee';
+import { ApiError } from '@/services/http/apiError';
+import { queryKeys } from '../queryKeys';
+
+export const useDocumentRequests = (params: DocumentRequestListParams) =>
+  useQuery({ queryKey: queryKeys.documentRequests.list(params), queryFn: () => documentRequestService.list(params), placeholderData: keepPreviousData });
+
+/** Employees that can be asked for a document; fetched only while the form is open. */
+export const useDocumentRequestOptions = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.documentRequests.options(), queryFn: documentRequestService.options, enabled, staleTime: 60_000 });
+
+export function useDocumentRequestMutations() {
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.documentRequests.all });
+  // Approve / reject also change the employee's profile Documents tab.
+  const refreshProfile = () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: [...queryKeys.employees.all, 'documents'] })]);
+  // Someone else changed it first (409): load the latest so the user sees what changed.
+  const onError = (e: Error) => { if (e instanceof ApiError && e.status === 409) void refresh(); };
+  return {
+    save: useMutation({ mutationFn: ({ id, input }: { id?: number; input: DocumentRequestInput }) => documentRequestService.save(input, id), onSuccess: refresh, onError }),
+    remove: useMutation({ mutationFn: (ids: number[]) => documentRequestService.remove(ids), onSuccess: refresh }),
+    upload: useMutation({ mutationFn: ({ id, input }: { id: number; input: DocumentUploadInput }) => documentRequestService.upload(id, input), onSuccess: refresh, onError }),
+    removeFile: useMutation({ mutationFn: ({ id, version }: { id: number; version: number }) => documentRequestService.removeFile(id, version), onSuccess: refresh, onError }),
+    approve: useMutation({ mutationFn: ({ id, version }: { id: number; version: number }) => documentRequestService.approve(id, version), onSuccess: refreshProfile, onError }),
+    reject: useMutation({ mutationFn: ({ id, reason, version }: { id: number; reason: string; version: number }) => documentRequestService.reject(id, reason, version), onSuccess: refreshProfile, onError }),
+    bulkApprove: useMutation({ mutationFn: (ids: number[]) => documentRequestService.bulkApprove(ids), onSuccess: refreshProfile }),
+    bulkReject: useMutation({ mutationFn: ({ ids, reason }: { ids: number[]; reason: string }) => documentRequestService.bulkReject(ids, reason), onSuccess: refreshProfile }),
+    removeItems: useMutation({ mutationFn: (ids: number[]) => documentRequestService.removeItems(ids), onSuccess: refresh }),
+  };
+}

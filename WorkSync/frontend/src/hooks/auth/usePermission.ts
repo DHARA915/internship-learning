@@ -58,7 +58,10 @@ export const PERMISSIONS = {
     view: 'employee.work_type_request.view', create: 'employee.work_type_request.create', edit: 'employee.work_type_request.edit',
     delete: 'employee.work_type_request.delete', approve: 'employee.work_type_request.approve', export: 'employee.work_type_request.export',
   },
-  documentRequest: { view: 'employee.document_request.view' },
+  documentRequest: {
+    view: 'employee.document_request.view', create: 'employee.document_request.create', edit: 'employee.document_request.edit',
+    delete: 'employee.document_request.delete', approve: 'employee.document_request.approve', upload: 'employee.document_request.upload',
+  },
   penalty: { view: 'employee.penalty.view', create: 'employee.penalty.create', edit: 'employee.penalty.edit', delete: 'employee.penalty.delete' },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',

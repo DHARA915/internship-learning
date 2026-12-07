@@ -25,3 +25,5 @@ export { shiftRequestService } from './submodules/requests/services/shiftRequest
 export type * from './submodules/requests/types/shiftRequest.types';
 export { workTypeRequestService } from './submodules/requests/services/workTypeRequest.service';
 export type * from './submodules/requests/types/workTypeRequest.types';
+export { documentRequestService } from './submodules/requests/services/documentRequest.service';
+export type * from './submodules/requests/types/documentRequest.types';

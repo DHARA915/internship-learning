@@ -60,6 +60,11 @@ export const queryKeys = {
     myWorkType: () => [...queryKeys.workTypeRequests.all, 'my-work-type'] as const,
     comments: (id: number) => [...queryKeys.workTypeRequests.all, 'comments', id] as const,
   },
+  documentRequests: {
+    all: ['document-requests'] as const,
+    list: (params: object) => [...queryKeys.documentRequests.all, 'list', params] as const,
+    options: () => [...queryKeys.documentRequests.all, 'options'] as const,
+  },
   faq: {
     all: ['faq'] as const,
     categories: (params: object) => [...queryKeys.faq.all, 'categories', params] as const,

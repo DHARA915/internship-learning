@@ -4,15 +4,17 @@ import multer from 'multer';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
 import {
-  DISCIPLINARY_DOC_DIR, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+  DISCIPLINARY_DOC_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
 } from '../config/uploads.js';
 
 /** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
 function matchesType(file: string, mime: string): boolean {
   const fd = fs.openSync(file, 'r');
   const b = Buffer.alloc(12);
-  fs.readSync(fd, b, 0, 12, 0);
+  const n = fs.readSync(fd, b, 0, 12, 0);
   fs.closeSync(fd);
+  // Plain text has no signature: accept a non-empty file without NUL bytes at the start.
+  if (mime === 'text/plain') return n > 0 && !b.subarray(0, n).includes(0);
   if (mime === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
   if (mime === 'image/png') return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   if (mime === 'image/webp') return b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP';
@@ -115,4 +117,10 @@ export const uploadPolicyFiles = multiUpload({
 export const uploadDisciplinaryForm = singleUpload({
   field: 'attachment', dir: DISCIPLINARY_DOC_DIR, types: POLICY_FILE_TYPES, maxBytes: POLICY_FILE_MAX_BYTES, fields: 1, fieldSize: 32 * 1024, optional: true,
   invalid: 'Upload a PDF, Word, Excel, PNG or JPG file', tooBig: 'File must be 5 MB or smaller', missing: 'Choose a file to upload',
+});
+
+/** Document request upload: an optional `file` (an edit may change only the dates) plus issue / expiry dates and version. */
+export const uploadDocumentRequestFile = singleUpload({
+  field: 'file', dir: DOCUMENT_REQUEST_DIR, types: DOCUMENT_REQUEST_TYPES, maxBytes: DOCUMENT_MAX_BYTES, fields: 3, optional: true,
+  invalid: 'Upload a PDF, TXT, Word, Excel, PNG or JPG file', tooBig: 'File must be 10 MB or smaller', missing: 'Choose a file to upload',
 });

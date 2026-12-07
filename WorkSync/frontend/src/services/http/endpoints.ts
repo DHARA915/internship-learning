@@ -112,6 +112,17 @@ export const endpoints = {
     byId: (id: number) => `/work-type-requests/${id}`,
     action: (id: number, action: 'approve' | 'reject' | 'comments') => `/work-type-requests/${id}/${action}`,
   },
+  documentRequests: {
+    list: '/document-requests',
+    options: '/document-requests/options',
+    events: '/document-requests/events',
+    bulkDelete: '/document-requests/bulk-delete',
+    byId: (id: number) => `/document-requests/${id}`,
+    item: (id: number) => `/document-requests/items/${id}`,
+    itemFile: (id: number) => `/document-requests/items/${id}/file`,
+    itemAction: (id: number, action: 'approve' | 'reject') => `/document-requests/items/${id}/${action}`,
+    itemBulk: (action: 'approve' | 'reject' | 'delete') => `/document-requests/items/bulk-${action}`,
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,
