@@ -209,7 +209,7 @@ describe('/api/shift-requests', () => {
     repo.expire.mockResolvedValueOnce([3, 4]);
     expect(await shiftRequestService.runDue('2099-02-01')).toEqual({ expired: 2, applied: 0, reverted: 0 });
     expect(repo.expire).toHaveBeenCalledWith('2099-02-01');
-    expect(repo.expire.mock.invocationCallOrder[0]).toBeLessThan(repo.due.mock.invocationCallOrder[0]);
+    expect(repo.expire.mock.invocationCallOrder[0]).toBeLessThan(repo.due.mock.invocationCallOrder[0]!);
     const expired = { ...ROW, status: 'canceled', expired: true, reallocate: person(9), partner_response: 'pending' };
     repo.list.mockResolvedValueOnce([expired] as never);
     const res = await (await signedIn(MANAGER)).get('/api/shift-requests');

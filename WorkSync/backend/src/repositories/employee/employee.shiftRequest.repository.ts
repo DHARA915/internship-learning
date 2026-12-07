@@ -42,15 +42,16 @@ const COLUMNS = [
 
 /**
  * Rows the viewer sees: the employee is within the view scope, or (swap) the viewer is the partner.
- * Below "all" scope (e.g. a reporting manager), someone else's swap shows only once the partner has said
- * Available or it has been decided — until then it stays between the requester and the partner.
+ * Below "all" scope (e.g. a reporting manager), someone else's swap shows only once it reaches an approver: the
+ * partner said Available, or an approver (e.g. HR) already decided it. Swaps the partner declined, or that expired
+ * while waiting for the partner, never reached the manager and stay between the requester and the partner.
  */
 function visible(q: Knex.QueryBuilder, ctx: ScopeCtx) {
   return q.where((w) => {
     if (ctx.scope === 'all') w.whereRaw('true');
     else {
       w.whereIn('r.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)).where((x) => {
-        x.whereNull('r.reallocate_to').orWhere('r.partner_response', 'available').orWhereIn('r.status', ['approved', 'rejected']);
+        x.whereNull('r.reallocate_to').orWhere('r.partner_response', 'available').orWhereNotNull('r.decided_by');
         if (ctx.employeeId) x.orWhere('r.employee_id', ctx.employeeId);
       });
     }
