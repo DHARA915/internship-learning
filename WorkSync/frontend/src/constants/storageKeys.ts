@@ -20,6 +20,9 @@ export const PREFERENCE_KEYS = {
   /** Employee → Requests → Shift Requests / Shift Allocations: columns shown and their order. */
   shiftRequestColumns: 'employee.shiftRequestColumns',
   shiftAllocationColumns: 'employee.shiftAllocationColumns',
+  /** Employee → Work Schedules: Rotating Shift / Work Type Assign columns. */
+  rotatingShiftColumns: 'employee.rotatingShiftColumns',
+  rotatingWorkTypeColumns: 'employee.rotatingWorkTypeColumns',
   /** Employee → Requests → Work Type Requests: columns shown and their order. */
   workTypeRequestColumns: 'employee.workTypeRequestColumns',
 } as const;

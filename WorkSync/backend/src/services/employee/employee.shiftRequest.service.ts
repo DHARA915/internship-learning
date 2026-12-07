@@ -7,6 +7,8 @@ import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { shiftRequestRepository as repo, type ShiftConflict } from '../../repositories/employee/employee.shiftRequest.repository.js';
 import { shiftRequestSchema, type ShiftRequestQuery } from '../../validators/employee/employee.shiftRequest.validator.js';
+import { rotationAssignRepository as rotationRepo } from '../../repositories/employee/employee.rotationAssign.repository.js';
+import { rotationBlockMessage } from './employee.rotationAssign.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { ShiftRequest } from '../../types/employee/employee.shiftRequest.types.js';
 
@@ -74,6 +76,11 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
   const errors: Record<string, string> = {};
   const emp = await repo.employee(input.employee_id);
   if (!emp?.is_active) errors.employee_id = 'This employee is no longer active';
+  else {
+    // A rotation moves the employee's shift by itself, so a request would fight it.
+    const rotation = await rotationRepo.activeFor('shift', emp.id);
+    if (rotation) errors.employee_id = rotationBlockMessage('shift', emp.name, rotation);
+  }
   if (!(await repo.shiftExists(input.shift_id))) errors.shift_id = 'This shift no longer exists';
   else if (emp && emp.shift_id === input.shift_id) errors.shift_id = 'The employee is already on this shift';
   if (!actor.access.all && input.requested_date < today()) errors.requested_date = "The requested date can't be in the past";
@@ -89,6 +96,10 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
     // Swaps stay inside one team, so the one reporting manager decides both sides.
     else if (!emp?.reporting_manager_id) errors.reallocate_to = 'This employee has no reporting manager, so they can only make a shift request';
     else if (partner.reporting_manager_id !== emp.reporting_manager_id) errors.reallocate_to = 'Choose a colleague with the same reporting manager';
+    else {
+      const rotation = await rotationRepo.activeFor('shift', partner.id);
+      if (rotation) errors.reallocate_to = rotationBlockMessage('shift', partner.name, rotation);
+    }
   }
   // Nobody's shift may change twice on the same day: check the employee and (swap) the partner.
   if (!Object.keys(errors).length) {
@@ -175,6 +186,11 @@ export const shiftRequestService = {
       if (r.status === 'requested' && r.reallocate && !r.reallocate.is_active) throw AppError.forbidden('The swap partner is no longer active');
       throw AppError.forbidden(r.reallocate && r.partner_response !== 'available' ? 'The swap partner has not confirmed they are available' : "You can't approve this request");
     }
+    // A rotation assigned after the request was made would be overridden by it.
+    for (const who of [r.employee, r.reallocate]) {
+      const rotation = who && (await rotationRepo.activeFor('shift', who.id));
+      if (who && rotation) throw AppError.conflict(rotationBlockMessage('shift', who.name, rotation));
+    }
     // Several pending requests may cover the same days; only one of them can be approved.
     for (const who of [r.employee, r.reallocate]) {
       const c = who && (await repo.conflict(who.id, r.requested_date, r.requested_till, id));
@@ -219,6 +235,8 @@ export const shiftRequestService = {
   async respond(actor: Actor, id: number, available: boolean) {
     const r = await this.get(actor.access, id);
     if (!r.can.respond) throw AppError.forbidden("You can't answer this swap request");
+    const rotation = available && r.reallocate ? await rotationRepo.activeFor('shift', r.reallocate.id) : undefined;
+    if (rotation) throw AppError.conflict(rotationBlockMessage('shift', 'You', rotation, 'are'));
     const c = available && r.reallocate ? await repo.conflict(r.reallocate.id, r.requested_date, r.requested_till, id) : undefined;
     if (c) throw AppError.conflict(conflictMessage('You', c).replace('You already has', 'You already have'));
     await repo.update(id, available ? { partner_response: 'available' } : { partner_response: 'not_available', status: 'canceled', decided_at: new Date() });

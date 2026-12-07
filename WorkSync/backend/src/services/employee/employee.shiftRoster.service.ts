@@ -1,0 +1,139 @@
+import { P } from '../../constants/permissions.js';
+import { AppError } from '../../utils/AppError.js';
+import { toCsv } from '../../utils/csv.js';
+import { formatDay, today } from '../../utils/date.js';
+import { addDays, stepIndexOn, weekdayOf } from '../../utils/rotation.js';
+import { accessService } from '../access/access.service.js';
+import { auditService } from '../audit/audit.log.service.js';
+import { shiftRosterRepository as repo, type RosterEmployee } from '../../repositories/employee/employee.shiftRoster.repository.js';
+import { MAX_ROSTER_DAYS, shiftRosterEntrySchema, type ShiftRosterQuery } from '../../validators/employee/employee.shiftRoster.validator.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+
+type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
+const R = P.shiftRoster;
+const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
+
+export type RosterSource = 'roster' | 'request' | 'rotation' | 'regular';
+export interface RosterCell {
+  date: string;
+  shift_id: number | null;
+  shift_name: string | null;
+  off: boolean;
+  source: RosterSource;
+  start_time: string | null;
+  end_time: string | null;
+}
+export interface RosterRow { employee: Omit<RosterEmployee, 'shift_id'>; cells: RosterCell[] }
+
+/** Monday to Sunday of the week `date` is in. */
+function weekOf(date: string): [string, string] {
+  const back = (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const).indexOf(weekdayOf(date) as 'monday');
+  const monday = addDays(date, -back);
+  return [monday, addDays(monday, 6)];
+}
+
+/** Every day from `from` to `to`, inclusive. */
+function daysBetween(from: string, to: string) {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+function range(q: { date_from?: string; date_to?: string }) {
+  const [monday, sunday] = weekOf(today());
+  const from = q.date_from ?? monday;
+  const to = q.date_to ?? (q.date_from ? addDays(q.date_from, 6) : sunday);
+  const errors: Record<string, string> = {};
+  if (to < from) errors.date_to = 'To date must be on or after the from date';
+  else if (daysBetween(from, to).length > MAX_ROSTER_DAYS) errors.date_to = `Choose at most ${MAX_ROSTER_DAYS} days`;
+  if (Object.keys(errors).length) throw invalid(errors);
+  return { from, to, days: daysBetween(from, to) };
+}
+
+/** Employee → Work Schedules → Shift Roster. Per day: a roster change, else an approved request, else the rotation, else the employee's shift. */
+export const shiftRosterService = {
+  async list(access: ResolvedAccess, q: ShiftRosterQuery) {
+    const ctx = accessService.require(access, R.view);
+    const { from, to, days } = range(q);
+    const { rows: employees, total } = await repo.employees(q, ctx);
+    const ids = employees.map((e) => e.id);
+    const [requests, rotations, overrides, shifts, schedules, editCtxScope] = await Promise.all([
+      repo.requests(ids, from, to), repo.rotations(ids, from), repo.overrides(ids, from, to), repo.shifts(), repo.schedules(),
+      Promise.resolve(accessService.scopeOf(access, R.edit)),
+    ]);
+    const shiftName = new Map(shifts.map((s) => [s.id, s.name]));
+    const times = new Map(schedules.map((s) => [`${s.shift_id}:${s.day}`, s]));
+    const scheduled = new Set(schedules.map((s) => s.shift_id));
+    const override = new Map(overrides.map((o) => [`${o.employee_id}:${o.roster_date}`, o]));
+    const editable = editCtxScope ? await repo.inScope(ids, { scope: editCtxScope, employeeId: access.employeeId }) : new Set<number>();
+    const date0 = today();
+
+    const rows: RosterRow[] = employees.map((e) => {
+      const { shift_id: regular, ...person } = e;
+      const myRequests = requests.filter((r) => r.employee_id === e.id || r.reallocate_to === e.id);
+      const myRotations = rotations.filter((r) => r.employee_id === e.id);
+      const cells = days.map((date): RosterCell => {
+        let shiftId: number | null = regular;
+        let source: RosterSource = 'regular';
+        const own = override.get(`${e.id}:${date}`);
+        if (own) { shiftId = own.shift_id; source = 'roster'; } else {
+          const req = myRequests.find((r) => r.requested_date <= date && (r.is_permanent || (r.requested_till ?? '') >= date));
+          const rot = myRotations.find((r) => date >= r.start_date && (!r.archived_on || date < r.archived_on) && r.steps.length);
+          if (req) { shiftId = req.employee_id === e.id ? req.shift_id : req.previous_shift_id; source = 'request'; } else if (rot) {
+            shiftId = rot.steps[stepIndexOn(rot, date, rot.steps.length)] ?? regular; source = 'rotation';
+          }
+        }
+        const sched = shiftId ? times.get(`${shiftId}:${weekdayOf(date)}`) : undefined;
+        // A shift with a weekly schedule is off on the days it has none; no shift (or no schedule at all) never shows OFF by itself.
+        const off = own ? shiftId === null : !!shiftId && scheduled.has(shiftId) && !sched;
+        return {
+          date, shift_id: off ? null : shiftId, shift_name: off ? null : (shiftId ? (shiftName.get(shiftId) ?? null) : null), off, source,
+          start_time: sched?.start_time ?? null, end_time: sched?.end_time ?? null,
+        };
+      });
+      return { employee: person, cells };
+    });
+    return {
+      date_from: from, date_to: to, days, rows, total, page: q.page, per_page: q.per_page, shifts,
+      /** Which rows the viewer may change, and from which day (past days are history). */
+      editable_ids: [...editable], editable_from: date0,
+    };
+  },
+
+  /** Sets (or clears) the roster for one employee on a day or range. Past days can't be changed. */
+  async edit(actor: Actor, body: unknown) {
+    const input = shiftRosterEntrySchema.parse(body);
+    await accessService.requireReach(actor.access, R.edit, [input.employee_id]);
+    const errors: Record<string, string> = {};
+    const to = input.date_to ?? input.date_from;
+    const emp = await repo.employee(input.employee_id);
+    if (!emp) errors.employee_id = 'This employee no longer exists';
+    else if (!emp.is_active) errors.employee_id = `${emp.name} is no longer active`;
+    if (to < input.date_from) errors.date_to = 'To date must be on or after the from date';
+    else if (daysBetween(input.date_from, to).length > MAX_ROSTER_DAYS) errors.date_to = `Choose at most ${MAX_ROSTER_DAYS} days`;
+    if (input.date_from < today()) errors.date_from = `${formatDay(input.date_from)} has passed. Only today and later days can be changed`;
+    if (!input.clear && input.shift_id && !(await repo.shiftExists(input.shift_id))) errors.shift_id = 'This shift no longer exists';
+    if (Object.keys(errors).length) throw invalid(errors);
+    const dates = daysBetween(input.date_from, to);
+    if (input.clear) await repo.clearEntries(input.employee_id, dates);
+    else await repo.setEntries(input.employee_id, dates, input.shift_id, actor.userId);
+    await auditService.record({ actorId: actor.userId, action: `employee.shift_roster.${input.clear ? 'cleared' : 'updated'}`, targetType: 'shift_roster',
+      targetId: input.employee_id, ip: actor.ip ?? null, details: { from: input.date_from, to, shift_id: input.clear ? undefined : input.shift_id } });
+    return { updated: dates.length };
+  },
+
+  async options(access: ResolvedAccess) {
+    const ctx = accessService.require(access, R.edit);
+    return { employees: await repo.editable(ctx), shifts: await repo.shifts() };
+  },
+
+  async exportCsv(access: ResolvedAccess, q: ShiftRosterQuery) {
+    accessService.require(access, R.export);
+    const data = await this.list(access, { ...q, page: 1, per_page: 200 });
+    const cols: [string, (r: RosterRow) => unknown][] = [
+      ['Employee', (r) => r.employee.name], ['Badge ID', (r) => r.employee.badge_id], ['Department', (r) => r.employee.department],
+      ...data.days.map((d, i): [string, (r: RosterRow) => unknown] => [d, (r) => (r.cells[i]!.off ? 'OFF' : r.cells[i]!.shift_name)]),
+    ];
+    return toCsv<RosterRow>(cols, data.rows);
+  },
+};

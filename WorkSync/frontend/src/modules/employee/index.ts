@@ -27,3 +27,8 @@ export { workTypeRequestService } from './submodules/requests/services/workTypeR
 export type * from './submodules/requests/types/workTypeRequest.types';
 export { documentRequestService } from './submodules/requests/services/documentRequest.service';
 export type * from './submodules/requests/types/documentRequest.types';
+export { WORK_SCHEDULES_PERMISSION } from './submodules/work-schedules/constants/workSchedules.tabs';
+export { rotationAssignService } from './submodules/work-schedules/services/rotationAssign.service';
+export type * from './submodules/work-schedules/types/rotationAssign.types';
+export { shiftRosterService } from './submodules/work-schedules/services/shiftRoster.service';
+export type * from './submodules/work-schedules/types/shiftRoster.types';

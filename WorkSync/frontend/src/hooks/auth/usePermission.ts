@@ -58,6 +58,11 @@ export const PERMISSIONS = {
     view: 'employee.work_type_request.view', create: 'employee.work_type_request.create', edit: 'employee.work_type_request.edit',
     delete: 'employee.work_type_request.delete', approve: 'employee.work_type_request.approve', export: 'employee.work_type_request.export',
   },
+  rotatingShift: { view: 'employee.rotating_shift.view', create: 'employee.rotating_shift.create', edit: 'employee.rotating_shift.edit', delete: 'employee.rotating_shift.delete' },
+  rotatingWorkType: {
+    view: 'employee.rotating_work_type.view', create: 'employee.rotating_work_type.create', edit: 'employee.rotating_work_type.edit', delete: 'employee.rotating_work_type.delete',
+  },
+  shiftRoster: { view: 'employee.shift_roster.view', edit: 'employee.shift_roster.edit', export: 'employee.shift_roster.export' },
   documentRequest: {
     view: 'employee.document_request.view', create: 'employee.document_request.create', edit: 'employee.document_request.edit',
     delete: 'employee.document_request.delete', approve: 'employee.document_request.approve', upload: 'employee.document_request.upload',

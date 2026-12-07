@@ -7,6 +7,8 @@ import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { workTypeRequestRepository as repo, type WorkTypeConflict } from '../../repositories/employee/employee.workTypeRequest.repository.js';
 import { workTypeRequestSchema, type WorkTypeRequestQuery } from '../../validators/employee/employee.workTypeRequest.validator.js';
+import { rotationAssignRepository as rotationRepo } from '../../repositories/employee/employee.rotationAssign.repository.js';
+import { rotationBlockMessage } from './employee.rotationAssign.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { WorkTypeRequest } from '../../types/employee/employee.workTypeRequest.types.js';
 
@@ -70,6 +72,11 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
   const errors: Record<string, string> = {};
   const emp = await repo.employee(input.employee_id);
   if (!emp?.is_active) errors.employee_id = 'This employee is no longer active';
+  else {
+    // A rotation moves the employee's work type by itself, so a request would fight it.
+    const rotation = await rotationRepo.activeFor('work_type', emp.id);
+    if (rotation) errors.employee_id = rotationBlockMessage('work_type', emp.name, rotation);
+  }
   if (!(await repo.workTypeExists(input.work_type_id))) errors.work_type_id = 'This work type no longer exists';
   else if (emp && emp.work_type_id === input.work_type_id) errors.work_type_id = 'The employee already has this work type';
   if (!actor.access.all && input.requested_date < today()) errors.requested_date = "The requested date can't be in the past";
@@ -146,6 +153,9 @@ export const workTypeRequestService = {
     if (!r.can.approve) {
       throw AppError.forbidden(r.status === 'requested' && !r.employee.is_active ? 'This employee is no longer active' : "You can't approve this request");
     }
+    // A rotation assigned after the request was made would be overridden by it.
+    const rotation = await rotationRepo.activeFor('work_type', r.employee.id);
+    if (rotation) throw AppError.conflict(rotationBlockMessage('work_type', r.employee.name, rotation));
     // Several pending requests may cover the same days; only one of them can be approved.
     const c = await repo.conflict(r.employee.id, r.requested_date, r.requested_till, id);
     if (c) throw AppError.conflict(conflictMessage(r.employee.name, c));

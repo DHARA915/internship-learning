@@ -5,18 +5,21 @@ import { db } from './config/database.js';
 import { APP_NAME } from './constants/app.js';
 import { startShiftRequestJob } from './jobs/shiftRequest.job.js';
 import { startWorkTypeRequestJob } from './jobs/workTypeRequest.job.js';
+import { startRotationAssignJob } from './jobs/rotationAssign.job.js';
 
 const server = createApp().listen(env.PORT, () => {
   logger.info(`${APP_NAME} API listening on http://localhost:${env.PORT}`);
 });
 const shiftRequestJob = startShiftRequestJob();
 const workTypeRequestJob = startWorkTypeRequestJob();
+const rotationAssignJob = startRotationAssignJob();
 
 /** Graceful shutdown: stop accepting requests, then close the DB pool. */
 function shutdown(signal: string) {
   logger.info(`${signal} received, shutting down…`);
   clearInterval(shiftRequestJob);
   clearInterval(workTypeRequestJob);
+  clearInterval(rotationAssignJob);
   server.close(async () => {
     await db.destroy();
     process.exit(0);

@@ -3,6 +3,7 @@ import { employeesRoutes } from './submodules/employees/employees.routes';
 import { orgChartRoutes } from './submodules/org-chart/orgChart.routes';
 import { configurationRoutes } from './submodules/configuration/configuration.routes';
 import { requestsRoutes } from './submodules/requests/requests.routes';
+import { workSchedulesRoutes } from './submodules/work-schedules/work-schedules.routes';
 import { policiesDisciplineRoutes } from './submodules/policies-discipline/policiesDiscipline.routes';
 import type { PermissionReq } from '@/hooks/auth/usePermission';
 
@@ -20,7 +21,7 @@ export const employeeRoutes: RouteObject = {
     comingSoon('dashboard', 'Dashboard'),
     ...orgChartRoutes,
     ...requestsRoutes,
-    comingSoon('work-schedules', 'Work Schedules'),
+    ...workSchedulesRoutes,
     ...policiesDisciplineRoutes,
     ...configurationRoutes,
   ],

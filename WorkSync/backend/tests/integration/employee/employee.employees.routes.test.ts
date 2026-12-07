@@ -14,6 +14,9 @@ vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (
 vi.mock('../../../src/repositories/employee/employee.employees.repository.js', () => ({
   employeeRepository: { list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), findById: vi.fn(), exists: vi.fn(), managerChain: vi.fn(), orgParents: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), getPhoto: vi.fn(), setPhoto: vi.fn(), nextBadgeId: vi.fn() },
 }));
+vi.mock('../../../src/repositories/employee/employee.rotationAssign.repository.js', async (orig) => ({
+  ...(await orig<object>()), rotationAssignRepository: { activeFor: vi.fn(async () => ({ rotation: { id: 1, name: 'Day / Evening Rotation', steps: [] }, based_on: 'after', rotate_after_days: 7, rotate_every: null })) },
+}));
 vi.mock('../../../src/repositories/access/access.account.repository.js', () => ({ accountRepository: { deactivateForEmployees: vi.fn(async () => []) } }));
 const users = vi.mocked(userRepository);
 
@@ -104,6 +107,15 @@ describe('employee routes', () => {
     repo.exists.mockResolvedValue({ id: 5 } as never);
     const res = await (await signedIn()).put('/api/employees/5').send({ personal: PERSONAL, work: { reporting_manager_id: 5 } });
     expect(res.status).toBe(422);
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('a shift or work type moved by a rotation cannot also be set by hand (message under the field)', async () => {
+    repo.findById.mockResolvedValue({ employee: {}, work: { shift_id: 1, work_type_id: 1 }, bank: {}, tag_ids: [], summary: { full_name: 'Dhruv Patel' } } as never);
+    const res = await (await signedIn()).put('/api/employees/5').send({ personal: PERSONAL, work: { shift_id: 2, work_type_id: 1 } });
+    expect(res.status).toBe(422);
+    expect(res.body.errors['work.shift_id']).toMatch(/Dhruv Patel is on the shift rotation "Day \/ Evening Rotation"/);
+    expect(res.body.errors['work.work_type_id']).toBeUndefined();
     expect(repo.update).not.toHaveBeenCalled();
   });
 

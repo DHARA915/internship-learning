@@ -53,6 +53,16 @@ export const queryKeys = {
     myShift: () => [...queryKeys.shiftRequests.all, 'my-shift'] as const,
     comments: (id: number) => [...queryKeys.shiftRequests.all, 'comments', id] as const,
   },
+  rotationAssigns: {
+    all: ['rotation-assigns'] as const,
+    list: (kind: string, params: object) => [...queryKeys.rotationAssigns.all, kind, 'list', params] as const,
+    options: (kind: string) => [...queryKeys.rotationAssigns.all, kind, 'options'] as const,
+  },
+  shiftRoster: {
+    all: ['shift-roster'] as const,
+    list: (params: object) => [...queryKeys.shiftRoster.all, 'list', params] as const,
+    options: () => [...queryKeys.shiftRoster.all, 'options'] as const,
+  },
   workTypeRequests: {
     all: ['work-type-requests'] as const,
     list: (params: object) => [...queryKeys.workTypeRequests.all, 'list', params] as const,

@@ -116,6 +116,28 @@ How it works:
 Files are stored in `backend/uploads/employees/` (git-ignored) and served at `/uploads/...` to signed-in users only;
 changing, removing or deleting the employee deletes the old file.
 
+### Work Schedules (`/employee/work-schedules`)
+
+Three tabs, each shown for its own view permission (Roles & permissions → Employee → Work Schedules):
+
+- **Rotating Shift Assign / Rotating Work Type Assign** — an employee follows a rotation from Configuration (an ordered list of shifts or
+  work types) and moves to the next step *after N days*, on a *weekday* (Weekend) or on a *day of the month* (Monthly). Current shift,
+  next switch and next shift are worked out from the start date and the rule (`backend/src/utils/rotation.ts`), and an hourly job copies
+  today's step into the employee's work info. **Archive** (Active tab → Archived tab, **Un-Archive** brings it back), edit and delete work
+  one by one or from the Actions menu on the selected rows. Admin and HR Manager manage everyone, a reporting manager the team, an
+  employee only sees their own. The Create form can add a new rotation inline ("Create Rotating Shift").
+  A rotation and a shift (or work type) request never run together: assigning is refused while the employee has an open request, and a
+  request, an approval or a manual shift / work type change on the employee is refused while a rotation is active. Each message names the
+  cause and appears under its field.
+- **Shift Roster** — a day-by-day grid (one row per employee, one column per day, scrolls sideways). Each cell is worked out as:
+  roster change, else approved shift request / swap, else rotation, else the employee's own shift; days a shift has no schedule for show OFF.
+  Employees see only their own row; HR Executive sees everyone; people with the *Shift Roster → Edit* permission (HR, reporting managers for
+  their team) click a day from **today on** to set a shift or a day off for one day or a range, or remove the change. Past days are history.
+  Export to CSV needs *Shift Roster → Export*.
+
+API: `/api/rotating-shift-assigns` and `/api/rotating-work-type-assigns` (list, options, create, update, `bulk-active`, `bulk-delete`),
+`/api/shift-roster` (grid, `entries` to edit, `export`, `options`).
+
 Hovering **Employee** in the sidebar opens its submenu (Dashboard, Employees, Organization Chart, Requests, Work Schedules,
 Policies & Discipline, Configuration); items other than Employees show a placeholder until those modules are built.
 

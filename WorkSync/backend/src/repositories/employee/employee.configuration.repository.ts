@@ -39,6 +39,8 @@ const DEFS: Record<ConfigType, Def> = {
       { table: 'employee_contracts', column: 'shift_id', one: 'contract', many: 'contracts' },
       { table: 'shift_schedules', column: 'shift_id', one: 'shift schedule', many: 'shift schedules' },
       { table: 'rotating_shift_steps', column: 'shift_id', one: 'rotating shift', many: 'rotating shifts' },
+      { table: 'shift_requests', column: 'shift_id', one: 'shift request', many: 'shift requests' },
+      { table: 'shift_roster_entries', column: 'shift_id', one: 'shift roster change', many: 'shift roster changes' },
     ],
   },
   'shift-schedules': {
@@ -55,7 +57,7 @@ const DEFS: Record<ConfigType, Def> = {
   'rotating-shifts': {
     table: 'rotating_shifts', label: 'Rotating shift', sortCol: 'x.name', searchCols: ['x.name'], steps: SHIFT_STEPS,
     list: () => db('rotating_shifts as x').select('x.id', 'x.name', stepsJson(SHIFT_STEPS)),
-    usage: [],
+    usage: [{ table: 'rotating_shift_assigns', column: 'rotation_id', one: 'Rotating Shift Assign', many: 'Rotating Shift Assigns' }],
   },
   'work-types': {
     table: 'work_types', label: 'Work type', sortCol: 'x.name', searchCols: ['x.name'],
@@ -64,12 +66,13 @@ const DEFS: Record<ConfigType, Def> = {
       employees('employee_work_info', 'work_type_id'),
       { table: 'employee_contracts', column: 'work_type_id', one: 'contract', many: 'contracts' },
       { table: 'rotating_work_type_steps', column: 'work_type_id', one: 'rotating work type', many: 'rotating work types' },
+      { table: 'work_type_requests', column: 'work_type_id', one: 'work type request', many: 'work type requests' },
     ],
   },
   'rotating-work-types': {
     table: 'rotating_work_types', label: 'Rotating work type', sortCol: 'x.name', searchCols: ['x.name'], steps: WORK_TYPE_STEPS,
     list: () => db('rotating_work_types as x').select('x.id', 'x.name', stepsJson(WORK_TYPE_STEPS)),
-    usage: [],
+    usage: [{ table: 'rotating_work_type_assigns', column: 'rotation_id', one: 'Rotating Work Type Assign', many: 'Rotating Work Type Assigns' }],
   },
   'employee-types': {
     table: 'employee_types', label: 'Employee type', sortCol: 'x.name', searchCols: ['x.name'],

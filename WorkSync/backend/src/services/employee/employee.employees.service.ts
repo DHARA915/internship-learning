@@ -9,6 +9,8 @@ import type { Actor } from '../../types/employee/employee.profile.types.js';
 import { employeeProfileService } from './employee.profile.service.js';
 import { P, type FieldAccess, type FieldGroup } from '../../constants/permissions.js';
 import { accessService } from '../access/access.service.js';
+import { rotationAssignRepository as rotationRepo } from '../../repositories/employee/employee.rotationAssign.repository.js';
+import { rotationBlockMessage } from './employee.rotationAssign.service.js';
 import { accountRepository } from '../../repositories/access/access.account.repository.js';
 import { PERSONAL_GROUP } from '../../repositories/employee/employee.employees.repository.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -88,10 +90,26 @@ export const employeeService = {
     if (!input.personal.badge_id) throw AppError.unprocessable('Please correct the highlighted fields', { 'personal.badge_id': 'This field is required' });
     await this.checkManager(id, input.work.reporting_manager_id);
     input = { ...input, work: { ...input.work, ...(await this.checkOrg(input.work)) } };
+    await this.checkRotation(id, before, input.work);
     await employeeRepository.update(id, input, groups);
     const after = await this.load(id);
     if (by) await employeeProfileService.record(id, before, after, by);
     return filterFields(after, fields);
+  },
+
+  /** A shift or work type that a rotation moves by itself can't also be set by hand: the rotation would undo it at the next switch. */
+  async checkRotation(id: number, before: Found, work: { shift_id?: number | null; work_type_id?: number | null }) {
+    const changed = {
+      shift: (work.shift_id ?? null) !== (before.work?.shift_id ?? null),
+      work_type: (work.work_type_id ?? null) !== (before.work?.work_type_id ?? null),
+    };
+    const errors: Record<string, string> = {};
+    for (const kind of ['shift', 'work_type'] as const) {
+      if (!changed[kind]) continue;
+      const rotation = await rotationRepo.activeFor(kind, id);
+      if (rotation) errors[`work.${kind}_id`] = rotationBlockMessage(kind, (before.summary?.full_name ?? 'This employee'), rotation);
+    }
+    if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
   },
 
   /**

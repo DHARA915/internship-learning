@@ -1,4 +1,10 @@
 /** Every API path in one place. Module services import from here. */
+/** Rotating Shift Assign / Rotating Work Type Assign share one API shape. */
+const rotationEndpoints = (base: string) => ({
+  list: base, options: `${base}/options`, events: `${base}/events`, bulkActive: `${base}/bulk-active`, bulkDelete: `${base}/bulk-delete`,
+  byId: (id: number) => `${base}/${id}`, action: (id: number, action: 'archive' | 'unarchive') => `${base}/${id}/${action}`,
+});
+
 export const endpoints = {
   health: '/health',
   meta: '/meta',
@@ -102,6 +108,9 @@ export const endpoints = {
     byId: (id: number) => `/shift-requests/${id}`,
     action: (id: number, action: 'approve' | 'reject' | 'respond' | 'comments') => `/shift-requests/${id}/${action}`,
   },
+  rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
+  rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
+  shiftRoster: { list: '/shift-roster', export: '/shift-roster/export', options: '/shift-roster/options', events: '/shift-roster/events', entries: '/shift-roster/entries' },
   workTypeRequests: {
     list: '/work-type-requests',
     export: '/work-type-requests/export',

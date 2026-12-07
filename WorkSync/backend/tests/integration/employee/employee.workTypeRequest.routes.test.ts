@@ -1,3 +1,4 @@
+import { rotationAssignRepository } from '../../../src/repositories/employee/employee.rotationAssign.repository.js';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../../src/app.js';
@@ -12,6 +13,9 @@ vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (a
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q) => q) }));
+vi.mock('../../../src/repositories/employee/employee.rotationAssign.repository.js', async (orig) => ({
+  ...(await orig<object>()), rotationAssignRepository: { activeFor: vi.fn(async () => undefined) },
+}));
 vi.mock('../../../src/repositories/employee/employee.workTypeRequest.repository.js', () => ({
   workTypeRequestRepository: {
     transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
@@ -27,6 +31,7 @@ const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const repo = vi.mocked(workTypeRequestRepository);
 const inScope = vi.mocked(employeesInScope);
+const rotation = vi.mocked(rotationAssignRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const grants = (scope: string, ...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.work_type_request.${a}`, scope }));
@@ -48,9 +53,12 @@ const person = (id: number, is_active = true) => ({ id, name: `E${id}`, badge_id
 const ROW = { id: 5, employee: person(11), work_type_id: 2, requested_date: '2099-01-02', requested_till: '2099-01-03', status: 'requested' };
 const FORM = { employee_id: 9, work_type_id: 2, requested_date: '2099-01-02', requested_till: '2099-01-03', description: 'Renovation' };
 
+const ROTATION = { rotation: { id: 1, name: 'Morning / Night Rotation', steps: [] }, based_on: 'after', rotate_after_days: 7, rotate_every: null };
+
 describe('/api/work-type-requests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rotation.activeFor.mockResolvedValue(undefined);
     access.expand.mockResolvedValue({ roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
     repo.findById.mockResolvedValue(ROW as never);
     repo.raw.mockResolvedValue({ id: 5, employee_id: 11, work_type_id: 2, previous_work_type_id: 1, applied: false, reverted: false } as never);
@@ -58,6 +66,18 @@ describe('/api/work-type-requests', () => {
     repo.conflict.mockResolvedValue(undefined);
     repo.inScope.mockImplementation(async (ids: number[]) => new Set(ids));
     inScope.mockResolvedValue(true);
+  });
+
+  it('a rotation on the employee blocks a new request (message under Employee) and its approval', async () => {
+    rotation.activeFor.mockResolvedValue(ROTATION as never);
+    const agent = await signedIn();
+    const res = await agent.post('/api/work-type-requests').send(FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.employee_id).toMatch(/Morning \/ Night Rotation.*rotate after 7 days.*Archive or delete/);
+    expect(repo.create).not.toHaveBeenCalled();
+    const approve = await agent.post('/api/work-type-requests/5/approve');
+    expect(approve.status).toBe(409);
+    expect(approve.body.message).toMatch(/Morning \/ Night Rotation/);
   });
 
   it('comments: open requests take comments; rejected ones are view only', async () => {

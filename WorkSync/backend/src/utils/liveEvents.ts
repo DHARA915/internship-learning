@@ -7,7 +7,8 @@ import type { RequestHandler } from 'express';
  * just what their permissions allow when they refetch. One process; enough for a single API server.
  */
 /** Topics, one per module that streams live changes. */
-export const LIVE_TOPICS = { shiftRequests: 'shift_requests', policies: 'policies', workTypeRequests: 'work_type_requests', documentRequests: 'document_requests' } as const;
+export const LIVE_TOPICS = { shiftRequests: 'shift_requests', policies: 'policies', workTypeRequests: 'work_type_requests', documentRequests: 'document_requests',
+  rotatingShifts: 'rotating_shifts', rotatingWorkTypes: 'rotating_work_types', shiftRoster: 'shift_roster' } as const;
 
 const bus = new EventEmitter();
 bus.setMaxListeners(0);
