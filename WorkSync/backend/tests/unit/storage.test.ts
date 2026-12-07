@@ -20,7 +20,7 @@ vi.mock('../../src/config/env.js', () => ({
   env: { STORAGE_DRIVER: 's3', S3_ENDPOINT: 'https://s3.example.test', S3_REGION: 'auto', S3_BUCKET: 'bkt', S3_ACCESS_KEY_ID: 'k', S3_SECRET_ACCESS_KEY: 's', NODE_ENV: 'test' },
 }));
 
-const { UPLOAD_ROOT } = await import('../../src/config/uploads.js');
+const { UPLOAD_ROOT, STAGING_ROOT } = await import('../../src/config/uploads.js');
 const storage = await import('../../src/utils/storage.js');
 
 describe('cloud storage', () => {
@@ -30,6 +30,7 @@ describe('cloud storage', () => {
   it('maps URLs and paths to bucket keys and rejects anything outside uploads', () => {
     expect(storage.keyOf('/uploads/employees/a.jpg')).toBe('employees/a.jpg');
     expect(storage.keyOf(path.join(UPLOAD_ROOT, 'policies', 'b.pdf'))).toBe('policies/b.pdf');
+    expect(storage.keyOf(path.join(STAGING_ROOT, 'policies', 'b.pdf'))).toBe('policies/b.pdf');
     expect(storage.keyOf('/uploads/../secret')).toBeNull();
     expect(storage.keyOf(path.join(os.tmpdir(), 'x.pdf'))).toBeNull();
   });

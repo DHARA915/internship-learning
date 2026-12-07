@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
-import { UPLOAD_ROOT } from '../../src/config/uploads.js';
+import { STAGING_ROOT, UPLOAD_ROOT } from '../../src/config/uploads.js';
 import { userRepository } from '../../src/repositories/auth/auth.user.repository.js';
 import { employeeRepository } from '../../src/repositories/employee/employee.employees.repository.js';
 import { employeeProfileRepository } from '../../src/repositories/employee/employee.profile.repository.js';
@@ -69,6 +69,9 @@ describe('cloud storage (STORAGE_DRIVER=s3)', () => {
     const key = url.replace('/uploads/', '');
     expect(bucket.get(key)?.equals(PDF)).toBe(true);
     expect(fs.existsSync(path.join(UPLOAD_ROOT, ...key.split('/')))).toBe(false);
+    // The temp staging folder is empty again once the file is in the bucket.
+    const staged = path.join(STAGING_ROOT, key.split('/')[0]!);
+    expect(fs.existsSync(staged) ? fs.readdirSync(staged) : []).toEqual([]);
 
     vi.mocked(uploadRepository.documentOwner).mockResolvedValue(3);
     const got = await agent.get(url);

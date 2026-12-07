@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
-import { UPLOAD_ROOT } from '../config/uploads.js';
+import { STAGING_ROOT, UPLOAD_ROOT } from '../config/uploads.js';
 
 /**
  * File storage. Uploads are checked and staged on disk (backend/uploads); with STORAGE_DRIVER=s3 they are then moved to a
@@ -31,7 +31,8 @@ export const contentTypeOf = (name: string) => TYPES[path.extname(name).toLowerC
 
 /** '/uploads/employees/a.jpg' (or an absolute path under UPLOAD_ROOT) → 'employees/a.jpg'; null when outside the uploads folder. */
 export function keyOf(urlOrPath: string): string | null {
-  const rel = urlOrPath.startsWith('/uploads/') ? urlOrPath.slice('/uploads/'.length) : path.relative(UPLOAD_ROOT, urlOrPath);
+  const inside = (root: string) => { const r = path.relative(root, urlOrPath); return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : null; };
+  const rel = urlOrPath.startsWith('/uploads/') ? urlOrPath.slice('/uploads/'.length) : (inside(STAGING_ROOT) ?? path.relative(UPLOAD_ROOT, urlOrPath));
   const key = rel.split(path.sep).join('/');
   return !key || key.startsWith('..') || key.includes('/../') || path.isAbsolute(key) ? null : key;
 }

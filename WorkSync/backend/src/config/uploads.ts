@@ -1,8 +1,11 @@
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** backend/uploads — served at /uploads (signed-in users only). */
 export const UPLOAD_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'uploads');
+/** Cloud storage (STORAGE_DRIVER=s3): uploads wait here, in the OS temp folder, only while they are checked and sent to the bucket. */
+export const STAGING_ROOT = path.join(os.tmpdir(), 'worksync-uploads');
 export const EMPLOYEE_PHOTO_DIR = path.join(UPLOAD_ROOT, 'employees');
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 /** Allowed photo types → file extension. SVG is excluded on purpose (it can carry scripts). */

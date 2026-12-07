@@ -1,12 +1,20 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
-import { deleteStored, storeFile } from '../utils/storage.js';
+import { deleteStored, isCloud, storeFile } from '../utils/storage.js';
 import {
-  DISCIPLINARY_DOC_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+  STAGING_ROOT, DISCIPLINARY_DOC_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
 } from '../config/uploads.js';
+
+/** Where a new upload lands: the uploads folder, or (cloud storage) a temp folder that never holds files for long. */
+const stageDir = (dir: string) => (isCloud() ? path.join(STAGING_ROOT, path.basename(dir)) : dir);
+const destination = (dir: string) => (_req: Request, _file: Express.Multer.File, cb: (e: Error | null, d: string) => void) => {
+  const d = stageDir(dir);
+  fs.mkdir(d, { recursive: true }, (err) => cb(err, d));
+};
 
 const STORE_FAILED = 'The file could not be saved. Please try again';
 
@@ -40,11 +48,10 @@ interface UploadOptions {
 
 /** Single-file upload: random file name, allowed types only, size limit, content check. */
 function singleUpload(o: UploadOptions): RequestHandler {
-  fs.mkdirSync(o.dir, { recursive: true });
   const fail = (msg: string) => AppError.unprocessable(msg, { [o.field]: msg });
   const handler = multer({
     storage: multer.diskStorage({
-      destination: o.dir,
+      destination: destination(o.dir),
       filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
     }),
     limits: { fileSize: o.maxBytes, files: 1, fields: o.fields ?? 0, fieldSize: o.fieldSize ?? 1024 },
@@ -84,11 +91,10 @@ export const uploadEmployeeDocument = singleUpload({
 
 /** Several files in one field (all checked like a single upload); stops at the first bad file and removes them all. */
 function multiUpload(o: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooMany: string }): RequestHandler {
-  fs.mkdirSync(o.dir, { recursive: true });
   const fail = (msg: string) => AppError.unprocessable(msg, { [o.field]: msg });
   const handler = multer({
     storage: multer.diskStorage({
-      destination: o.dir,
+      destination: destination(o.dir),
       filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
     }),
     limits: { fileSize: o.maxBytes, files: o.maxFiles, fields: 0 },
