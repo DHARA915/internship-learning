@@ -42,8 +42,9 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
 }
 
 /**
- * What the viewer may do with each document. Uploading (send / replace / remove the file, change its dates) is open
- * while the document is pending; approve / reject need a file and never apply to the viewer's own (Super Admin excepted).
+ * What the viewer may do with each document. Only the employee themselves uploads (send / replace / remove the file,
+ * change its dates), while it is pending — never HR or Admin on their behalf. Approve / reject need a file and never
+ * apply to the viewer's own (Super Admin excepted).
  */
 async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]) {
   const ids = items.map((i) => i.employee.id);
@@ -53,7 +54,8 @@ async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]
   return items.map((i) => {
     const pending = i.status === 'requested';
     const decider = approve.has(i.employee.id) && i.employee.id !== me && !!i.file_url;
-    const uploader = pending && i.employee.is_active && upload.has(i.employee.id);
+    const owner = access.employeeId !== null && i.employee.id === access.employeeId;
+    const uploader = pending && owner && i.employee.is_active && upload.has(i.employee.id);
     return {
       ...i,
       can: {
@@ -166,7 +168,8 @@ export const documentRequestService = {
     try {
       const item = await this.item(actor.access, id);
       if (!item.can.upload) {
-        throw AppError.forbidden(item.status === 'requested' ? "You can't upload this document" : `This document is already ${item.status}`);
+        throw AppError.forbidden(item.status !== 'requested' ? `This document is already ${item.status}`
+          : item.employee.id !== actor.access.employeeId ? 'Only the employee can upload or change their own document' : "You can't upload this document");
       }
       const input = documentUploadSchema.parse(body ?? {});
       concurrency.check('document', item, input.version);
@@ -196,7 +199,10 @@ export const documentRequestService = {
   /** Removes the file of a pending document (back to "No document"). */
   async removeFile(actor: Actor, id: number, version?: number) {
     const item = await this.item(actor.access, id);
-    if (!item.can.remove_file) throw AppError.forbidden(item.file_url ? "You can't remove this file" : 'There is no file to remove');
+    if (!item.can.remove_file) {
+      throw AppError.forbidden(!item.file_url ? 'There is no file to remove'
+        : item.employee.id !== actor.access.employeeId ? 'Only the employee can remove their own document' : "You can't remove this file");
+    }
     concurrency.check('document', item, version);
     const row = { file_url: null, file_name: null, mime_type: null, size_bytes: null, uploaded_by: null, uploaded_at: null, issue_date: null, expiry_date: null, updated_by: actor.userId };
     if (!(await repo.updateItem(id, version ?? item.version, row))) concurrency.check('document', await this.item(actor.access, id), -1);

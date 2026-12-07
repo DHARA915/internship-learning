@@ -13,6 +13,8 @@ import { StatusCell } from './requestCells';
 type Item = DocumentRequestItem;
 /** The handlers the user's role allows (a missing one hides its button); each row's `can` enables it. */
 export interface DocumentItemHandlers {
+  /** The viewer's own document: only they upload, change or remove its file (others only view it). */
+  isOwn: (item: Item) => boolean;
   onUpload?: (item: Item) => void;
   onApprove?: (item: Item) => void;
   onReject?: (item: Item) => void;
@@ -112,7 +114,7 @@ export function DocumentGroupTable({
                         <span role="cell" className="px-2"><StatusCell status={documentStatusBadge(i)} /></span>
                         <span role="cell" className="px-2 whitespace-nowrap">{formatDate((i.uploaded_at ?? g.created_at).slice(0, 10))}</span>
                         <span role="cell" className="flex justify-center gap-1 px-2" onClick={(e) => e.stopPropagation()}>
-                          {h.onUpload && <RowActionButton label={i.file_url ? 'Change document' : 'Upload document'} disabled={!i.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(i)}><CloudUpload /></RowActionButton>}
+                          {h.onUpload && h.isOwn(i) && <RowActionButton label={i.file_url ? 'Change document' : 'Upload document'} title={i.can.upload ? (i.file_url ? 'Change document' : 'Upload document') : `This document is already ${i.status}`} disabled={!i.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(i)}><CloudUpload /></RowActionButton>}
                           {h.onApprove && <RowActionButton tone="success" label="Approve" disabled={!i.can.approve} className="disabled:opacity-50" onClick={() => h.onApprove!(i)}><Check /></RowActionButton>}
                           {h.onReject && <RowActionButton tone="danger" label="Reject" disabled={!i.can.reject} className="disabled:opacity-50" onClick={() => h.onReject!(i)}><CircleX /></RowActionButton>}
                           {h.onDelete && <RowActionButton label="Delete" disabled={!i.can.delete} className="disabled:opacity-40" onClick={() => h.onDelete!(i)}><Trash2 /></RowActionButton>}

@@ -58,10 +58,12 @@ function Preview({ item }: { item: DocumentRequestItem }) {
 
 /**
  * Horilla document window (the same for every role): Upload File, Approve, Reject, Download (plus Remove File and
- * Delete); each button shows only with the permission and is enabled by the document's `can`. Below: the employee,
+ * Delete); each button shows only with the permission and is enabled by the document's `can`. Upload / Remove File
+ * show only on the viewer's own document: HR and Admin view others' documents, they never change them. Below: the employee,
  * the document's details and a preview.
  */
-export function DocumentItemDialog({ item, request, items, onNavigate, onClose, onUpload, onRemoveFile, onApprove, onReject, onDelete }: Props) {
+export function DocumentItemDialog({ item, request, items, onNavigate, onClose, isOwn, onUpload, onRemoveFile, onApprove, onReject, onDelete }: Props) {
+  const own = !!item && isOwn(item);
   const at = item ? items.findIndex((i) => i.id === item.id) : -1;
   const nav = (target: DocumentRequestItem | undefined, text: string, icon: ReactNode) => (
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
@@ -85,8 +87,8 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
         <DialogContent title={`Upload ${request.title}`} size="lg"
           headerActions={<>{nav(items[at - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(at >= 0 ? items[at + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}>
           <div className="flex flex-wrap justify-end gap-2">
-            {onUpload && <Button size="sm" className="bg-warning text-white hover:bg-warning/90" disabled={!item.can.upload} onClick={() => onUpload(item)}><CloudUpload className="size-3.5" /> {item.file_url ? 'Change File' : 'Upload File'}</Button>}
-            {onRemoveFile && item.file_url && <Button size="sm" variant="outline" disabled={!item.can.remove_file} onClick={() => onRemoveFile(item)}><FileX className="size-3.5" /> Remove File</Button>}
+            {onUpload && own && <Button size="sm" className="bg-warning text-white hover:bg-warning/90" disabled={!item.can.upload} title={item.can.upload ? undefined : `This document is already ${item.status}`} onClick={() => onUpload(item)}><CloudUpload className="size-3.5" /> {item.file_url ? 'Change File' : 'Upload File'}</Button>}
+            {onRemoveFile && own && item.file_url && <Button size="sm" variant="outline" disabled={!item.can.remove_file} onClick={() => onRemoveFile(item)}><FileX className="size-3.5" /> Remove File</Button>}
             {onApprove && <Button size="sm" className="bg-success hover:bg-success/90" disabled={!item.can.approve} onClick={() => onApprove(item)}><Check className="size-3.5" /> {item.status === 'approved' ? 'Approved' : 'Approve'}</Button>}
             {onReject && <Button size="sm" variant="destructive" disabled={!item.can.reject} onClick={() => onReject(item)}><CircleX className="size-3.5" /> {item.status === 'rejected' ? 'Rejected' : 'Reject'}</Button>}
             {item.file_url && <Button size="sm" variant="outlinePrimary" asChild><a href={item.file_url} download={item.file_name ?? undefined}><Download className="size-3.5" /> Download</a></Button>}

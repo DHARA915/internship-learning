@@ -115,6 +115,18 @@ describe('/api/document-requests', () => {
     expect((await manager.post('/api/document-requests/items/7/approve').send({})).status).toBe(403);
   });
 
+  it('only the employee uploads, changes or removes their own document: never Admin or HR on their behalf', async () => {
+    repo.item.mockResolvedValue({ ...ITEM, employee: person(11), file_url: '/uploads/document-requests/x.pdf' } as never);
+    for (const agent of [await signedIn(), await signedIn([...EMPLOYEE, ...grants('all', 'upload', 'approve', 'delete')])]) {
+      expect((await agent.get('/api/document-requests/items/7')).body.can).toMatchObject({ upload: false, remove_file: false, approve: true, reject: true });
+      const res = await agent.put('/api/document-requests/items/7').field('issue_date', '2026-01-01');
+      expect(res.status).toBe(403);
+      expect(res.body.message).toMatch(/Only the employee/);
+      expect((await agent.delete('/api/document-requests/items/7/file')).status).toBe(403);
+    }
+    expect(repo.updateItem).not.toHaveBeenCalled();
+  });
+
   it('reject needs a reason and takes an approved document back out of the profile', async () => {
     repo.item.mockResolvedValue({ ...ITEM, employee: person(11), status: 'approved', file_url: '/uploads/document-requests/x.pdf' } as never);
     const admin = await signedIn();

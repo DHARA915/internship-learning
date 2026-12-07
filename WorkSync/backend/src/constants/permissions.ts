@@ -220,7 +220,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     grants: grant('all', [
       ...all('employee.employee'), ...all('employee.note'), ...all('employee.document'),
       ...all('employee.shift_request'), ...all('employee.shift_allocation'), ...all('employee.work_type_request'),
-      ...all('employee.document_request'), ...all('employee.rotating_shift'), ...all('employee.rotating_work_type'),
+      ...all('employee.document_request', ['view', 'create', 'edit', 'delete', 'approve']), ...all('employee.rotating_shift'), ...all('employee.rotating_work_type'),
       ...all('employee.shift_roster'), ...all('employee.policy'), ...all('employee.disciplinary_action'), ...all('employee.penalty'),
       ...CONFIG_AND_ORG.flatMap((f) => all(f)), ...all('payroll.contract'),
       P.role.view, P.role.edit, P.audit.view,

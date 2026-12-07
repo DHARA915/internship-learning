@@ -34,7 +34,7 @@ const has = (text: string, q: string) => text.toLowerCase().includes(q.toLowerCa
  * employees inside the open accordions. What each row allows comes from the server (`can`).
  */
 export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
-  const { can, scopeOf } = usePermission();
+  const { can, scopeOf, employeeId } = usePermission();
   const allowed = { create: can(P.create), upload: can(P.upload), approve: can(P.approve), delete: can(P.delete) && scopeOf(P.delete) !== 'own' };
   const { data: lookups } = useEmployeeLookups();
   const m = useDocumentRequestMutations();
@@ -98,6 +98,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   };
 
   const handlers: DocumentItemHandlers & { onRemoveFile?: (i: Item) => void } = {
+    isOwn: (i) => employeeId !== null && i.employee.id === employeeId,
     onUpload: allowed.upload ? setUploading : undefined,
     onRemoveFile: allowed.upload ? (i) => setConfirm({
       message: `Remove the uploaded file of ${i.employee.name}?`, label: 'Remove',
