@@ -66,6 +66,7 @@ export const endpoints = {
   orgChart: '/org-chart',
   policies: {
     list: '/policies',
+    events: '/policies/events',
     byId: (id: number) => `/policies/${id}`,
     publish: (id: number) => `/policies/${id}/publish`,
     attachments: (id: number) => `/policies/${id}/attachments`,
