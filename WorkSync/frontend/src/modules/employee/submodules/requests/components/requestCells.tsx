@@ -17,11 +17,12 @@ export function StatusCell({ status }: { status: StatusBadgeInfo }) {
   return <Badge tone={status.tone} className={cn('whitespace-nowrap', status.className)} title={status.hint}>{status.label}</Badge>;
 }
 
-/** The latest comment (or "Add comment"); opens the comments drawer without opening the row. */
-export function CommentCell({ comment, onOpen }: { comment: string | null; onOpen: () => void }) {
+/** The latest comment; with none, "Add comment" (or "No comments" on a closed request, whose comments are view only);
+ * opens the comments drawer without opening the row. */
+export function CommentCell({ comment, closed = false, onOpen }: { comment: string | null; closed?: boolean; onOpen: () => void }) {
   return (
     <button type="button" className="flex max-w-full items-center gap-1.5 text-primary hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
-      <MessageSquare className="size-3.5 shrink-0" /><span className="truncate">{comment ?? 'Add comment'}</span>
+      <MessageSquare className="size-3.5 shrink-0" /><span className="truncate">{comment ?? (closed ? 'No comments' : 'Add comment')}</span>
     </button>
   );
 }

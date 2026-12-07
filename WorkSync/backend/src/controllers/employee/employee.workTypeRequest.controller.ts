@@ -23,6 +23,9 @@ export const workTypeRequestController = {
     res.setHeader('Content-Disposition', 'attachment; filename="work-type-requests.csv"');
     res.send(await service.exportCsv(await loadAccess(req), res.locals.query as WorkTypeRequestQuery));
   },
+  async myWorkType(req: Request, res: Response) {
+    res.json(await service.myWorkType(await loadAccess(req)));
+  },
   async options(req: Request, res: Response) {
     res.json(await service.options(await loadAccess(req)));
   },

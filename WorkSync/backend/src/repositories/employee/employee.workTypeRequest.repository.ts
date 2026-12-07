@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
 import { applyEmployeeScope } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
-import type { WorkTypeRequest, WorkTypeRequestComment } from '../../types/employee/employee.workTypeRequest.types.js';
+import type { MyWorkType, WorkTypeRequest, WorkTypeRequestComment } from '../../types/employee/employee.workTypeRequest.types.js';
 import type { WorkTypeRequestQuery } from '../../validators/employee/employee.workTypeRequest.validator.js';
 
 /** An approved request already changing an employee's work type on some of the asked days. */
@@ -118,6 +118,16 @@ export const workTypeRequestRepository = {
 
   async remove(ids: number[]) {
     return db('work_type_requests').whereIn('id', ids).del();
+  },
+
+  /** "Your work type" badge: the current work type and, while a temporary change runs, its till date and the work type after it. */
+  async myWorkType(employeeId: number, today: string): Promise<MyWorkType> {
+    const now = await db('employee_work_info as w').leftJoin('work_types as t', 't.id', 'w.work_type_id').where('w.employee_id', employeeId).first('t.name');
+    const temp = await db('work_type_requests as r').leftJoin('work_types as b', 'b.id', 'r.previous_work_type_id')
+      .where({ 'r.employee_id': employeeId, 'r.status': 'approved', 'r.applied': true, 'r.reverted': false, 'r.is_permanent': false })
+      .where('r.requested_date', '<=', today).where('r.requested_till', '>=', today)
+      .orderBy('r.requested_till').first(db.raw("to_char(r.requested_till, 'YYYY-MM-DD') as requested_till"), 'b.name as back_to');
+    return { work_type_name: now?.name ?? null, till: temp?.requested_till ?? null, back_to: temp?.back_to ?? null };
   },
 
   /** The employee's work type right now (employee_work_info is the source of truth). */

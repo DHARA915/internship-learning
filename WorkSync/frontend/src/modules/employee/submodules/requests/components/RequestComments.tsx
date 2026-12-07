@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { MessageSquare } from 'lucide-react';
+import { Lock, MessageSquare } from 'lucide-react';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
@@ -18,11 +18,16 @@ interface Props {
   adding: boolean;
   /** Saves the comment; resolves once saved. */
   onAdd: (comment: string) => Promise<unknown>;
+  /** Closed request (rejected): the comments can be read, not added to. */
+  readOnly?: boolean;
   onClose: () => void;
 }
 
-/** Horilla request "Comments" drawer (shift and work type requests): Add Comments, then the comments newest first. */
-export function RequestComments({ open, emptyTitle, comments, loading, adding, onAdd, onClose }: Props) {
+/**
+ * Horilla request "Comments" drawer (shift and work type requests): Add Comments, then the comments newest first.
+ * A rejected request's comments are view only.
+ */
+export function RequestComments({ open, emptyTitle, comments, loading, adding, onAdd, readOnly = false, onClose }: Props) {
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement>(null);
 
@@ -36,11 +41,17 @@ export function RequestComments({ open, emptyTitle, comments, loading, adding, o
     <Sheet open={open} onOpenChange={(o) => { if (!o) { setText(''); onClose(); } }}>
       {/* Above the details dialog, so it can be written in while the details stay open. */}
       <SheetContent title="Comments" className="z-[75]">
-        <form className="flex gap-2 px-5" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <input ref={input} autoFocus aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
-            className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20" />
-          <Button type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add'}</Button>
-        </form>
+        {readOnly ? (
+          <p className="mx-5 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-text-soft">
+            <Lock className="size-3.5 shrink-0" /> This request is closed (rejected). Its comments can be viewed but no new comments can be added.
+          </p>
+        ) : (
+          <form className="flex gap-2 px-5" onSubmit={(e) => { e.preventDefault(); add(); }}>
+            <input ref={input} autoFocus aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
+              className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20" />
+            <Button type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add'}</Button>
+          </form>
+        )}
         <div className="mt-4 flex flex-col gap-3 px-5 pb-5">
           {comments?.length
             ? comments.map((c) => (
@@ -54,7 +65,7 @@ export function RequestComments({ open, emptyTitle, comments, loading, adding, o
               </div>
             ))
             : !loading && <EmptyState icon={MessageSquare} title={emptyTitle}>
-              <p className="text-xs text-muted-foreground">Type your comment in the box above and click Add.</p>
+              {!readOnly && <p className="text-xs text-muted-foreground">Type your comment in the box above and click Add.</p>}
             </EmptyState>}
         </div>
       </SheetContent>

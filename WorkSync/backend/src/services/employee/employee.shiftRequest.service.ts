@@ -60,7 +60,8 @@ async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
         // Own-scope delete (employees) only withdraws a pending request.
         delete: r.status !== 'approved' && del.has(r.employee.id) && (pending || delScope !== 'own'),
         respond: pending && !!r.reallocate && r.reallocate.id === access.employeeId && r.partner_response === 'pending',
-        comment: true,
+        // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
+        comment: r.status !== 'canceled',
       },
     };
   });
@@ -242,7 +243,8 @@ export const shiftRequestService = {
   },
 
   async addComment(actor: Actor, id: number, comment: string) {
-    await this.get(actor.access, id);
+    const r = await this.get(actor.access, id);
+    if (!r.can.comment) throw AppError.forbidden('This request is closed (rejected): its comments can be viewed but not added to');
     await repo.addComment(id, actor.userId!, comment);
     return repo.comments(id, actor.userId ?? 0);
   },

@@ -23,8 +23,8 @@ export const statusColumn = <Row,>(of: (r: Row) => StatusBadgeInfo): DataTableCo
 });
 
 /** Comment column: the latest comment (or "Add comment"), opening the comments drawer. */
-export const commentColumn = <Row extends { latest_comment: string | null }>(open: (r: Row) => void): DataTableColumn<Row> => ({
-  key: 'comment', header: 'Comment', width: 180, text: (r) => r.latest_comment, cell: (r) => <CommentCell comment={r.latest_comment} onOpen={() => open(r)} />,
+export const commentColumn = <Row extends { latest_comment: string | null; can: { comment: boolean } }>(open: (r: Row) => void): DataTableColumn<Row> => ({
+  key: 'comment', header: 'Comment', width: 180, text: (r) => r.latest_comment, cell: (r) => <CommentCell comment={r.latest_comment} closed={!r.can.comment} onOpen={() => open(r)} />,
 });
 
 /** Width of the Actions column for the row buttons the handlers allow (plus `extra` buttons). */

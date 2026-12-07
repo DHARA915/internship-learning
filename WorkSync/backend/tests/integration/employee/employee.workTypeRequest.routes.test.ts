@@ -19,7 +19,7 @@ vi.mock('../../../src/repositories/employee/employee.workTypeRequest.repository.
     employee: vi.fn(), workTypeExists: vi.fn(async () => true), conflict: vi.fn(async () => undefined), create: vi.fn(async () => 7),
     update: vi.fn(), remove: vi.fn(async () => 1), setWorkType: vi.fn(), currentWorkType: vi.fn(),
     due: vi.fn(async () => ({ apply: [], revert: [] })), expire: vi.fn(async () => []),
-    comments: vi.fn(async () => []), addComment: vi.fn(), options: vi.fn(async () => ({ employees: [], workTypes: [] })),
+    comments: vi.fn(async () => []), addComment: vi.fn(), myWorkType: vi.fn(async () => ({ work_type_name: 'Remote', till: '2099-01-03', back_to: 'Hybrid' })), options: vi.fn(async () => ({ employees: [], workTypes: [] })),
   },
 }));
 
@@ -58,6 +58,32 @@ describe('/api/work-type-requests', () => {
     repo.conflict.mockResolvedValue(undefined);
     repo.inScope.mockImplementation(async (ids: number[]) => new Set(ids));
     inScope.mockResolvedValue(true);
+  });
+
+  it('comments: open requests take comments; rejected ones are view only', async () => {
+    const agent = await signedIn();
+    expect((await agent.post('/api/work-type-requests/5/comments').send({ comment: 'Looks fine' })).status).toBe(201);
+    expect(repo.addComment).toHaveBeenCalledTimes(1);
+    repo.findById.mockResolvedValue({ ...ROW, status: 'canceled' } as never);
+    expect((await agent.get('/api/work-type-requests/5')).body.can.comment).toBe(false);
+    expect((await agent.get('/api/work-type-requests/5/comments')).status).toBe(200);
+    const res = await agent.post('/api/work-type-requests/5/comments').send({ comment: 'Too late' });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/viewed but not added/);
+    expect(repo.addComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('my-work-type: the signed-in employee\'s current work type (and the temporary end)', async () => {
+    const agent = await signedIn(EMPLOYEE);
+    const res = await agent.get('/api/work-type-requests/my-work-type');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ work_type_name: 'Remote', till: '2099-01-03', back_to: 'Hybrid' });
+    expect(repo.myWorkType).toHaveBeenCalledWith(9, expect.any(String));
+  });
+
+  it('my-work-type: needs the view permission', async () => {
+    const agent = await signedIn(grants('own', 'create'));
+    expect((await agent.get('/api/work-type-requests/my-work-type')).status).toBe(403);
   });
 
   it('requires a session and the view permission; lists with the view scope, My / Team views and row flags', async () => {

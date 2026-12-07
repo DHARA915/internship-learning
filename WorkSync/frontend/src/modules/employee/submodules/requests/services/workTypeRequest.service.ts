@@ -1,13 +1,14 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
-import type { WorkTypeRequest, WorkTypeRequestComment, WorkTypeRequestInput, WorkTypeRequestListParams, WorkTypeRequestOptions } from '../types/workTypeRequest.types';
+import type { MyWorkType, WorkTypeRequest, WorkTypeRequestComment, WorkTypeRequestInput, WorkTypeRequestListParams, WorkTypeRequestOptions } from '../types/workTypeRequest.types';
 
 const e = endpoints.workTypeRequests;
 
 /** /api/work-type-requests */
 export const workTypeRequestService = {
   list: async (params: WorkTypeRequestListParams) => (await httpClient.get<{ data: WorkTypeRequest[] }>(e.list + toQueryString({ ...params }))).data.data,
+  myWorkType: async () => (await httpClient.get<MyWorkType>(e.myWorkType)).data,
   options: async () => (await httpClient.get<WorkTypeRequestOptions>(e.options)).data,
   save: async (input: WorkTypeRequestInput, id?: number) =>
     (id ? await httpClient.put<WorkTypeRequest>(e.byId(id), input) : await httpClient.post<WorkTypeRequest>(e.list, input)).data,

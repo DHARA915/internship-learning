@@ -59,6 +59,19 @@ describe('/api/shift-requests', () => {
     inScope.mockResolvedValue(true);
   });
 
+  it('comments: open requests take comments; rejected ones are view only', async () => {
+    const agent = await signedIn();
+    expect((await agent.post('/api/shift-requests/5/comments').send({ comment: 'Looks fine' })).status).toBe(201);
+    expect(repo.addComment).toHaveBeenCalledTimes(1);
+    repo.findById.mockResolvedValue({ ...ROW, status: 'canceled' } as never);
+    expect((await agent.get('/api/shift-requests/5')).body.can.comment).toBe(false);
+    expect((await agent.get('/api/shift-requests/5/comments')).status).toBe(200);
+    const res = await agent.post('/api/shift-requests/5/comments').send({ comment: 'Too late' });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/viewed but not added/);
+    expect(repo.addComment).toHaveBeenCalledTimes(1);
+  });
+
   it("returns the signed-in employee's shift for the page badge", async () => {
     expect((await request(createApp()).get('/api/shift-requests/my-shift')).status).toBe(401);
     const res = await (await signedIn(EMPLOYEE)).get('/api/shift-requests/my-shift');

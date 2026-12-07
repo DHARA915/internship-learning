@@ -5,6 +5,10 @@ import { queryKeys } from '../queryKeys';
 export const useWorkTypeRequests = (params: WorkTypeRequestListParams) =>
   useQuery({ queryKey: queryKeys.workTypeRequests.list(params), queryFn: () => workTypeRequestService.list(params), placeholderData: keepPreviousData });
 
+/** The signed-in employee's work type ("Your work type" badge). */
+export const useMyWorkType = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.workTypeRequests.myWorkType(), queryFn: workTypeRequestService.myWorkType, enabled });
+
 /** Form data (employees with their work type, work types); fetched only while the form is open. */
 export const useWorkTypeRequestOptions = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.workTypeRequests.options(), queryFn: workTypeRequestService.options, enabled, staleTime: 60_000 });

@@ -8,7 +8,7 @@ export function ShiftRequestComments({ row, onClose }: { row: ShiftRequest | nul
   const { comment } = useShiftRequestMutations();
   return (
     <RequestComments open={!!row} emptyTitle="No Comments have been added for this Shift request" comments={comments.data} loading={comments.isLoading}
-      adding={comment.isPending} onClose={onClose}
+      adding={comment.isPending} readOnly={!!row && !row.can.comment} onClose={onClose}
       onAdd={(text) => comment.mutateAsync({ id: row!.id, comment: text }).then(() => comments.refetch())} />
   );
 }

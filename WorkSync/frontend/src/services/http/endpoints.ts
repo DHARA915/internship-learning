@@ -106,6 +106,7 @@ export const endpoints = {
     list: '/work-type-requests',
     export: '/work-type-requests/export',
     options: '/work-type-requests/options',
+    myWorkType: '/work-type-requests/my-work-type',
     events: '/work-type-requests/events',
     bulk: (action: 'approve' | 'reject' | 'delete') => `/work-type-requests/bulk-${action}`,
     byId: (id: number) => `/work-type-requests/${id}`,

@@ -33,6 +33,9 @@ export interface WorkTypeRequest {
   can: WorkTypeRequestCan;
 }
 
+/** The signed-in employee's work type; during a temporary change, its end date and the work type after it. */
+export interface MyWorkType { work_type_name: string | null; till: string | null; back_to: string | null }
+
 export interface WorkTypeRequestComment { id: number; comment: string; user_name: string | null; created_at: string; mine: boolean }
 
 export interface WorkTypeRequestListParams {

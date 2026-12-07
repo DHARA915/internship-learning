@@ -27,6 +27,7 @@ import { StatusLegend } from './StatusLegend';
 import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
 import { WorkTypeRequestFormDialog, type WorkTypeRequestFormTarget } from './WorkTypeRequestFormDialog';
 import { WorkTypeRequestComments } from './WorkTypeRequestComments';
+import { MyWorkTypeBadge } from './MyWorkTypeBadge';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn, tillText } from './requestColumns';
 import { personLabel } from './personLabel';
@@ -118,7 +119,7 @@ export function WorkTypeRequestsTab({ tab }: { tab: RequestTabConfig }) {
 
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
+      <RequestToolbar title={tab.title} titleExtra={<MyWorkTypeBadge />} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
         onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,

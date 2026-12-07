@@ -56,7 +56,8 @@ async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
         edit: pending && r.employee.is_active && edit.has(r.employee.id),
         // Own-scope delete (employees) only withdraws a pending request.
         delete: r.status !== 'approved' && del.has(r.employee.id) && (pending || delScope !== 'own'),
-        comment: true,
+        // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
+        comment: r.status !== 'canceled',
       },
     };
   });
@@ -116,6 +117,10 @@ export const workTypeRequestService = {
   },
 
   /** Form data: employees in the create / edit scope and the work types. */
+  async myWorkType(access: ResolvedAccess) {
+    return access.employeeId ? repo.myWorkType(access.employeeId, today()) : { work_type_name: null, till: null, back_to: null };
+  },
+
   async options(access: ResolvedAccess) {
     return repo.options(accessService.require(access, accessService.can(access, W.create) ? W.create : W.edit));
   },
@@ -196,7 +201,8 @@ export const workTypeRequestService = {
   },
 
   async addComment(actor: Actor, id: number, comment: string) {
-    await this.get(actor.access, id);
+    const r = await this.get(actor.access, id);
+    if (!r.can.comment) throw AppError.forbidden('This request is closed (rejected): its comments can be viewed but not added to');
     await repo.addComment(id, actor.userId!, comment);
     return repo.comments(id, actor.userId ?? 0);
   },

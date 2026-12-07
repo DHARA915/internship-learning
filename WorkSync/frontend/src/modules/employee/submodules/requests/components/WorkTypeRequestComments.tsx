@@ -8,7 +8,7 @@ export function WorkTypeRequestComments({ row, onClose }: { row: WorkTypeRequest
   const { comment } = useWorkTypeRequestMutations();
   return (
     <RequestComments open={!!row} emptyTitle="No Comments have been added for this Work type request" comments={comments.data} loading={comments.isLoading}
-      adding={comment.isPending} onClose={onClose}
+      adding={comment.isPending} readOnly={!!row && !row.can.comment} onClose={onClose}
       onAdd={(text) => comment.mutateAsync({ id: row!.id, comment: text }).then(() => comments.refetch())} />
   );
 }

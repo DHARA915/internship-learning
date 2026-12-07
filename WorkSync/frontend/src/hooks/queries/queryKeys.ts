@@ -57,6 +57,7 @@ export const queryKeys = {
     all: ['work-type-requests'] as const,
     list: (params: object) => [...queryKeys.workTypeRequests.all, 'list', params] as const,
     options: () => [...queryKeys.workTypeRequests.all, 'options'] as const,
+    myWorkType: () => [...queryKeys.workTypeRequests.all, 'my-work-type'] as const,
     comments: (id: number) => [...queryKeys.workTypeRequests.all, 'comments', id] as const,
   },
   faq: {

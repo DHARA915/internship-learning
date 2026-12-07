@@ -20,6 +20,7 @@ workTypeRequestRouter.get('/events', authorize(W.view), liveEvents.stream(LIVE_T
 
 workTypeRequestRouter.get('/', authorize(W.view), validateQuery(workTypeRequestQuerySchema), c.list);
 workTypeRequestRouter.get('/export', authorize(W.export), validateQuery(workTypeRequestQuerySchema), c.exportCsv);
+workTypeRequestRouter.get('/my-work-type', authorize(W.view), c.myWorkType);
 workTypeRequestRouter.get('/options', authorize(W.create, W.edit), c.options);
 workTypeRequestRouter.post('/', authorize(W.create), c.create);
 workTypeRequestRouter.post('/bulk-approve', authorize(W.approve), validate(bulkIdsSchema), c.bulkApprove);
