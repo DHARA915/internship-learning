@@ -3,9 +3,12 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
+import { deleteStored, storeFile } from '../utils/storage.js';
 import {
   DISCIPLINARY_DOC_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
 } from '../config/uploads.js';
+
+const STORE_FAILED = 'The file could not be saved. Please try again';
 
 /** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
 function matchesType(file: string, mime: string): boolean {
@@ -53,11 +56,13 @@ function singleUpload(o: UploadOptions): RequestHandler {
       if (err instanceof multer.MulterError) return next(fail(err.code === 'LIMIT_FILE_SIZE' ? o.tooBig : 'Invalid upload'));
       if (err) return next(err);
       if (!req.file) return o.optional ? next() : next(fail(o.missing));
-      if (!matchesType(req.file.path, req.file.mimetype)) {
-        fs.rmSync(req.file.path, { force: true });
+      const file = req.file.path;
+      if (!matchesType(file, req.file.mimetype)) {
+        fs.rmSync(file, { force: true });
         return next(fail(o.invalid));
       }
-      return next();
+      // Valid: move it to cloud storage (a no-op on the local driver).
+      storeFile(file).then(() => next(), () => { fs.rmSync(file, { force: true }); next(AppError.unprocessable(STORE_FAILED, { [o.field]: STORE_FAILED })); });
     });
   };
 }
@@ -102,7 +107,10 @@ function multiUpload(o: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooM
       if (err) { drop(); return next(err); }
       if (!files.length) return next(fail(o.missing));
       if (files.some((f) => !matchesType(f.path, f.mimetype))) { drop(); return next(fail(o.invalid)); }
-      return next();
+      Promise.all(files.map((f) => storeFile(f.path))).then(() => next(), () => {
+        files.forEach((f) => void deleteStored(f.path));
+        next(AppError.unprocessable(STORE_FAILED, { [o.field]: STORE_FAILED }));
+      });
     });
   };
 }

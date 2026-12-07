@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../../utils/AppError.js';
-import { removeUpload } from '../../utils/removeUpload.js';
+import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { contractRepository } from '../../repositories/payroll/payroll.contract.repository.js';
 import { employeeRepository } from '../../repositories/employee/employee.employees.repository.js';
 import { toCsv } from '../../utils/csv.js';
@@ -104,12 +103,12 @@ export const contractService = {
     try {
       await guard(access, P.contract.edit, await employeesOf([id]), true);
     } catch (err) {
-      fs.rm(file.path, { force: true }, () => {});
+      discardUpload(file);
       throw err;
     }
     const old = await contractRepository.getDocument(id);
     if (old === undefined) {
-      fs.rm(file.path, { force: true }, () => {});
+      discardUpload(file);
       throw AppError.notFound(NOT_FOUND);
     }
     const url = `/uploads/contracts/${path.basename(file.path)}`;

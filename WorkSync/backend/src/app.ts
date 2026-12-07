@@ -14,6 +14,7 @@ import { authenticate } from './middlewares/authenticate.js';
 import { requirePasswordChanged } from './middlewares/authorize.js';
 import { uploadAccess } from './middlewares/uploadAccess.js';
 import { UPLOAD_ROOT } from './config/uploads.js';
+import { serveFromBucket } from './middlewares/serveFromBucket.js';
 
 /** Builds the Express app (no listening) so tests can use it with supertest. */
 export function createApp() {
@@ -36,7 +37,7 @@ export function createApp() {
   app.use('/uploads', authenticate, requirePasswordChanged, uploadAccess, express.static(UPLOAD_ROOT, {
     index: false, dotfiles: 'deny', maxAge: '7d',
     setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'"),
-  }));
+  }), serveFromBucket);
 
   app.use(notFound);
   app.use(errorHandler);

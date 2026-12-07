@@ -1,10 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { UPLOAD_ROOT } from '../config/uploads.js';
+import { deleteStored } from './storage.js';
 
-/** Deletes '/uploads/…' files (never anything outside UPLOAD_ROOT). Fire-and-forget. */
+/** Deletes '/uploads/…' files from disk and the bucket (never anything outside the uploads folder). Fire-and-forget. */
 export function removeUpload(url: string | null | undefined) {
   if (!url?.startsWith('/uploads/')) return;
-  const file = path.resolve(UPLOAD_ROOT, url.slice('/uploads/'.length));
-  if (file.startsWith(UPLOAD_ROOT + path.sep)) fs.rm(file, { force: true }, () => {});
+  void deleteStored(url);
+}
+
+/** Drops a file that was just uploaded but isn't used (a rejected form). Takes the multer file. */
+export function discardUpload(file?: { path: string } | null) {
+  if (file) void deleteStored(file.path);
 }

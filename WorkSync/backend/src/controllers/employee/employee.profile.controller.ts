@@ -1,4 +1,4 @@
-import fs from 'node:fs';
+import { discardUpload } from '../../utils/removeUpload.js';
 import type { Request, Response } from 'express';
 import { AppError } from '../../utils/AppError.js';
 import { employeeProfileService as service } from '../../services/employee/employee.profile.service.js';
@@ -29,10 +29,10 @@ export const employeeProfileController = {
   },
   /** Multipart: `document` file + `title` text (validated after the upload middleware). */
   async addDocument(req: Request, res: Response) {
-    const access = await acc(req).catch((err: unknown) => { fs.rm(req.file!.path, { force: true }, () => {}); throw err; });
+    const access = await acc(req).catch((err: unknown) => { discardUpload(req.file!); throw err; });
     const parsed = documentTitleSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      fs.rm(req.file!.path, { force: true }, () => {});
+      discardUpload(req.file!);
       throw AppError.unprocessable('Please correct the highlighted fields', { title: parsed.error.issues[0]?.message ?? 'Invalid title' });
     }
     res.status(201).json(await service.addDocument(access, idParam(req), parsed.data.title, req.file!, actor(req)));

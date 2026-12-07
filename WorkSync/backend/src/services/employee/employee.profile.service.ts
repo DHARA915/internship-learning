@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../../utils/AppError.js';
-import { removeUpload } from '../../utils/removeUpload.js';
+import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { employeeRepository } from '../../repositories/employee/employee.employees.repository.js';
 import { employeeProfileRepository as repo } from '../../repositories/employee/employee.profile.repository.js';
 import type { Actor, FieldChange } from '../../types/employee/employee.profile.types.js';
@@ -79,7 +78,7 @@ export const employeeProfileService = {
     try {
       await ensureEmployee(access, id, P.document.create);
     } catch (err) {
-      fs.rm(file.path, { force: true }, () => {});
+      discardUpload(file);
       throw err;
     }
     return repo.createDocument({

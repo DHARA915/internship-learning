@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { P } from '../../constants/permissions.js';
-import { EMPLOYEE_DOC_DIR, UPLOAD_ROOT } from '../../config/uploads.js';
 import { AppError } from '../../utils/AppError.js';
 import { concurrency } from '../../utils/concurrency.js';
-import { removeUpload } from '../../utils/removeUpload.js';
+import { copyStored } from '../../utils/storage.js';
+import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { documentRequestRepository as repo } from '../../repositories/employee/employee.documentRequest.repository.js';
@@ -85,7 +84,7 @@ async function groupsWithCan(access: ResolvedAccess, groups: DocumentRequest[]) 
 }
 
 /** Deletes an uploaded temp file when the request fails. */
-const discard = (file?: Express.Multer.File) => file && fs.rm(file.path, { force: true }, () => {});
+const discard = (file?: Express.Multer.File) => file && discardUpload(file);
 const urlOf = (file: Express.Multer.File) => `/uploads/document-requests/${path.basename(file.path)}`;
 
 /** Employee → Requests → Document Requests. */
@@ -220,8 +219,7 @@ export const documentRequestService = {
     if (!item.can.approve) throw AppError.forbidden(!item.file_url ? 'No document has been uploaded yet' : "You can't approve this document");
     concurrency.check('document', item, version);
     const copy = `${crypto.randomUUID()}${path.extname(item.file_url!)}`;
-    fs.mkdirSync(EMPLOYEE_DOC_DIR, { recursive: true });
-    fs.copyFileSync(path.join(UPLOAD_ROOT, item.file_url!.slice('/uploads/'.length)), path.join(EMPLOYEE_DOC_DIR, copy));
+    if (!(await copyStored(item.file_url!, `/uploads/employee-documents/${copy}`))) throw AppError.notFound('The uploaded file could not be found');
     const raw = (await repo.itemRaw(id))!;
     try {
       const ok = await repo.transaction(async (trx) => {

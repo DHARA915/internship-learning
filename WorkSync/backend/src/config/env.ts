@@ -13,6 +13,19 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').default(DEV_SECRET),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(24),
   AUTH_COOKIE_NAME: z.string().default('ws_session'),
+  // File storage: 'local' keeps uploads in backend/uploads; 's3' keeps them in a private S3-compatible bucket
+  // (Backblaze B2, Cloudflare R2, AWS S3...). Secrets live in .env only.
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default('auto'),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+}).superRefine((v, ctx) => {
+  if (v.STORAGE_DRIVER !== 's3') return;
+  for (const k of ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const) {
+    if (!v[k]) ctx.addIssue({ code: 'custom', path: [k], message: `${k} is required when STORAGE_DRIVER=s3` });
+  }
 });
 
 const parsed = schema.safeParse(process.env);

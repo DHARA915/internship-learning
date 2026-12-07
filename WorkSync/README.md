@@ -147,3 +147,27 @@ employee-specific pieces; `EmployeeListPage` wires them into the shared componen
 | Tests | `npm test` | `npm test` |
 | Build | `npm run build` | `npm run build` → `npm start` |
 | Database | — | `db:migrate`, `db:rollback`, `db:make-migration <name>`, `db:seed`, `db:make-seed <name>` |
+| File storage | — | `storage:check`, `storage:migrate` (see below) |
+
+## File storage (photos and documents)
+
+By default uploads stay in `backend/uploads`. To keep them in a private cloud bucket instead (Backblaze B2, Cloudflare R2 or any
+S3-compatible service), set these in `backend/.env` (never commit it):
+
+```
+STORAGE_DRIVER=s3
+S3_ENDPOINT=https://s3.<region>.backblazeb2.com
+S3_REGION=<region>
+S3_BUCKET=<bucket name>
+S3_ACCESS_KEY_ID=<key id>
+S3_SECRET_ACCESS_KEY=<application key>
+```
+
+Backblaze B2 setup: create a free account, then a **private** bucket, then an Application Key limited to that bucket (read and write).
+The endpoint and region are shown on the bucket page. Then, from `backend`:
+
+1. `npm run storage:check` writes, reads and deletes a test file to prove the settings work.
+2. `npm run storage:migrate` uploads the existing files (add `-- --delete-local` to remove the local copies afterwards).
+
+Uploads are still validated by the server, then moved to the bucket; the database keeps the same `/uploads/…` URLs. Files are only
+served through the API after the usual sign-in and permission checks, so the bucket never needs to be public.

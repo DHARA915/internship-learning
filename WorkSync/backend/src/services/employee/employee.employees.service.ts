@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '../../utils/AppError.js';
-import { removeUpload } from '../../utils/removeUpload.js';
+import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { csvCell } from '../../utils/csv.js';
 import { employeeRepository } from '../../repositories/employee/employee.employees.repository.js';
 import type { EmployeeListQuery, Paged, EmployeeListItem } from '../../types/employee/employee.employees.types.js';
@@ -164,12 +163,12 @@ export const employeeService = {
     try {
       await accessService.requireReach(access, P.employee.edit, [id]);
     } catch (err) {
-      fs.rm(file.path, { force: true }, () => {});
+      discardUpload(file);
       throw err;
     }
     const old = await employeeRepository.getPhoto(id);
     if (old === undefined) {
-      fs.rm(file.path, { force: true }, () => {});
+      discardUpload(file);
       throw AppError.notFound('Employee not found');
     }
     const url = `/uploads/employees/${path.basename(file.path)}`;

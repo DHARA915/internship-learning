@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { P } from '../../constants/permissions.js';
-import { DISCIPLINARY_DOC_DIR, UPLOAD_ROOT } from '../../config/uploads.js';
 import { AppError } from '../../utils/AppError.js';
-import { removeUpload } from '../../utils/removeUpload.js';
+import { copyStored } from '../../utils/storage.js';
+import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { disciplinaryRepository as repo } from '../../repositories/employee/employee.disciplinary.repository.js';
@@ -23,15 +22,13 @@ const audit = (actor: Actor, what: string, id: number | null, details: Record<st
   auditService.record({ actorId: actor.userId, action: `employee.disciplinary_action.${what}`, targetType: 'disciplinary_action', targetId: id, ip: actor.ip ?? null, details });
 
 const fileUrl = (f: Express.Multer.File) => `/uploads/disciplinary-actions/${path.basename(f.path)}`;
-const dropFile = (f?: Express.Multer.File) => f && fs.rm(f.path, { force: true }, () => {});
+const dropFile = (f?: Express.Multer.File) => f && discardUpload(f);
 
 /** Copies an action's attachment for a duplicate (a new file, so deleting one never breaks the other). */
-function copyFile(url: string): string | null {
-  const src = path.resolve(UPLOAD_ROOT, url.slice('/uploads/'.length));
-  if (!src.startsWith(DISCIPLINARY_DOC_DIR + path.sep) || !fs.existsSync(src)) return null;
-  const name = `${crypto.randomUUID()}${path.extname(src)}`;
-  fs.copyFileSync(src, path.join(DISCIPLINARY_DOC_DIR, name));
-  return `/uploads/disciplinary-actions/${name}`;
+async function copyFile(url: string): Promise<string | null> {
+  if (!url.startsWith('/uploads/disciplinary-actions/')) return null;
+  const to = `/uploads/disciplinary-actions/${crypto.randomUUID()}${path.extname(url)}`;
+  return (await copyStored(url, to)) ? to : null;
 }
 
 /** Validates the form against the chosen action type: Unit in / Days / Hours only for a suspension. */
@@ -98,7 +95,7 @@ export const disciplinaryService = {
       let attachment: Record<string, string | null> = file ? { attachment_url: fileUrl(file), attachment_name: file.originalname.slice(0, 255) } : {};
       if (!file && input.copy_attachment_from) {
         const source = await this.get(actor.access, input.copy_attachment_from);
-        const url = source.attachment_url && copyFile(source.attachment_url);
+        const url = source.attachment_url && (await copyFile(source.attachment_url));
         if (url) attachment = { attachment_url: url, attachment_name: source.attachment_name };
       }
       const id = await repo.transaction((trx) => repo.create({ ...row, ...attachment, created_by: actor.userId, updated_by: actor.userId }, input.employee_ids, trx));

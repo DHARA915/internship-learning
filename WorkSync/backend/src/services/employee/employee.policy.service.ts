@@ -1,9 +1,8 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { P } from '../../constants/permissions.js';
 import { POLICY_MAX_FILES } from '../../config/uploads.js';
 import { AppError } from '../../utils/AppError.js';
-import { removeUpload } from '../../utils/removeUpload.js';
+import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { richTextToPlain, sanitizeRichText } from '../../utils/sanitizeHtml.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
@@ -126,7 +125,7 @@ export const policyService = {
   },
 
   async addAttachments(actor: Actor, id: number, files: Express.Multer.File[]) {
-    const drop = () => files.forEach((f) => fs.rm(f.path, { force: true }, () => {}));
+    const drop = () => files.forEach((f) => discardUpload(f));
     try {
       accessService.require(actor.access, P.policy.edit);
       await findOr404(id);
