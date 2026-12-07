@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleX, CloudUpload, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleX, CloudUpload, Eye, RotateCcw, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -42,7 +42,7 @@ interface Props {
   handlers: DocumentItemHandlers;
 }
 
-const GRID = 'grid grid-cols-[40px_minmax(220px,1fr)_130px_120px_150px] items-center';
+const GRID = 'grid grid-cols-[40px_minmax(220px,1fr)_130px_120px_200px] items-center';
 const box = 'size-4 accent-primary';
 
 /**
@@ -55,7 +55,6 @@ export function DocumentGroupTable({
 }: Props) {
   const allIds = groups.flatMap((g) => g.items.map((i) => i.id));
   const allOn = allIds.length > 0 && allIds.every((id) => selected.has(id));
-  const anyActions = h.onUpload || h.onApprove || h.onReject || h.onDelete;
 
   return (
     <div className="overflow-x-auto rounded-md border border-border">
@@ -69,7 +68,7 @@ export function DocumentGroupTable({
           <span role="columnheader" className="px-2">Document</span>
           <span role="columnheader" className="px-2">Status</span>
           <span role="columnheader" className="px-2">Date</span>
-          <span role="columnheader" className="px-2 text-center">{anyActions ? 'Actions' : ''}</span>
+          <span role="columnheader" className="px-2 text-center">Actions</span>
         </div>
 
         {loading && !groups.length && <p className="p-6 text-center text-sm text-muted-foreground">Loading…</p>}
@@ -116,6 +115,7 @@ export function DocumentGroupTable({
                         <span role="cell" className="px-2"><StatusCell status={documentStatusBadge(i)} /></span>
                         <span role="cell" className="px-2 whitespace-nowrap">{formatDate((i.uploaded_at ?? g.created_at).slice(0, 10))}</span>
                         <span role="cell" className="flex justify-center gap-1 px-2" onClick={(e) => e.stopPropagation()}>
+                          <RowActionButton label="View details" title="View details" onClick={() => onRowClick(i)}><Eye /></RowActionButton>
                           {h.onUpload && h.isOwn(i) && <RowActionButton label={i.file_url ? 'Change document' : 'Upload document'} title={i.can.upload ? (i.file_url ? 'Change document' : 'Upload document') : `This document is already ${i.status}`} disabled={!i.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(i)}><CloudUpload /></RowActionButton>}
                           {h.onApprove && <RowActionButton tone="success" label="Approve" disabled={!i.can.approve} className="disabled:opacity-50" onClick={() => h.onApprove!(i)}><Check /></RowActionButton>}
                           {h.onReject && <RowActionButton tone="danger" label="Reject" disabled={!i.can.reject} className="disabled:opacity-50" onClick={() => h.onReject!(i)}><CircleX /></RowActionButton>}
