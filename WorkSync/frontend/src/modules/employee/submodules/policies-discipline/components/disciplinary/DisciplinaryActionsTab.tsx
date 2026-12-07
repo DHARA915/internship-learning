@@ -7,12 +7,13 @@ import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from
 import { SearchInput } from '@/components/common/SearchInput';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
-import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
+import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection, type FilterValues } from '@/components/common/FilterDrawer';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { usePreference } from '@/hooks/queries/auth/usePreference';
+import { useColumnLayout } from '@/hooks/common/useColumnLayout';
+import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useDisciplinaryActionTypes, useDisciplinaryActions, useDisciplinaryMutations } from '@/hooks/queries/employee/useDisciplinaryActions';
 import { formatDate } from '@/utils/date';
@@ -25,7 +26,6 @@ import { DisciplinaryFormDialog, type DisciplinaryFormTarget } from './Disciplin
 
 const P = PERMISSIONS.disciplinaryAction;
 type Row = DisciplinaryAction;
-type Layout = { visible?: string[]; order: string[] };
 
 /** Every employee on the action is within the user's scope (the server refuses edit / delete otherwise). */
 const whole = (r: Row) => r.employees.length === r.employee_count;
@@ -35,10 +35,6 @@ const attachment = (r: Row) => (r.attachment_url
   ? <a href={r.attachment_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
       className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"><Paperclip className="size-3.5 shrink-0" /><span className="truncate">{r.attachment_name}</span></a>
   : 'No file has been uploaded.');
-const asLayout = (saved: unknown): Layout => {
-  const s = saved as Partial<Layout> | undefined;
-  return s && Array.isArray(s.order) ? { visible: Array.isArray(s.visible) ? s.visible : undefined, order: s.order } : { order: [] };
-};
 
 /** Horilla list filter: Disciplinary Action, then Work Information. */
 function filterSections(lookups: ReturnType<typeof useEmployeeLookups>['data'], actionTypes: { value: string; label: string }[]): FilterSection[] {
@@ -104,13 +100,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const [removing, setRemoving] = useState<{ row: Row; employeeId: number; name: string } | null>(null);
 
   // Selection: only actions the user may delete.
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const deletable = rows.filter(canDelete).map((r) => r.id);
-  const picked = deletable.filter((id) => selected.has(id));
-  const toggle = (id: number) => {
-    if (deletable.includes(id)) setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  };
-  const toggleAll = () => setSelected(picked.length === deletable.length ? new Set() : new Set(deletable));
+  const sel = useRowSelection(rows, canDelete);
 
   // Columns: Employee is fixed; the others can be hidden or reordered (saved per user).
   const employeesCell = (r: Row) => (
@@ -124,16 +114,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
     { key: 'attachment', header: 'Attachments', width: 180, cell: attachment, text: (r) => r.attachment_name ?? 'No file has been uploaded.' },
     { key: 'description', header: 'Description', width: 200, text: (r) => r.description },
   ], []);
-  const [savedLayout, setSavedLayout] = usePreference<Layout>(PREFERENCE_KEYS.disciplinaryColumns);
-  const layout = asLayout(savedLayout);
-  const saveLayout = (change: (l: Layout) => Layout) => setSavedLayout((prev) => change(asLayout(prev)));
-  const ordered = useMemo(() => orderColumns(allColumns, layout.order), [allColumns, layout.order]);
-  const visibleKeys = layout.visible ?? ordered.map((c) => c.key);
-  const chooser = (
-    <ColumnChooser columns={ordered} visible={visibleKeys} locked={primaryColumn}
-      onChange={(visible) => saveLayout((l) => ({ ...l, visible }))} onReorder={(order) => saveLayout((l) => ({ ...l, order }))}
-      onReset={() => saveLayout(() => ({ order: [] }))} />
-  );
+  const layout = useColumnLayout(allColumns, PREFERENCE_KEYS.disciplinaryColumns);
 
   const actions = (r: Row) => (
     <>
@@ -147,7 +128,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const runDelete = () => confirm && remove.mutateAsync(confirm.ids)
     .then((n) => {
       toast.success(n === 1 ? 'Disciplinary action deleted.' : `${n} disciplinary actions deleted.`);
-      setSelected(new Set());
+      sel.clear();
       if (viewing && confirm.ids.includes(viewing.id)) setViewing(null);
     })
     .catch((e: Error) => toast.error(e.message))
@@ -178,10 +159,10 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
       </div>
       <div className="p-2 sm:px-2.5">
         <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">Record and track disciplinary incidents for employees.</p>
-        {allowed.delete && deletable.length > 0 && (
-          <SelectionBar className="mx-1 mb-3" total={deletable.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())}>
+        {allowed.delete && sel.ids.length > 0 && (
+          <SelectionBar className="mx-1 mb-3" total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
             <Button variant="destructive" size="sm" className="h-[34px] px-4"
-              onClick={() => setConfirm({ ids: picked, label: picked.length === 1 ? 'the selected disciplinary action' : `these ${picked.length} disciplinary actions` })}>
+              onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? 'the selected disciplinary action' : `these ${sel.picked.length} disciplinary actions` })}>
               <Trash2 className="size-3.5" /> Delete
             </Button>
           </SelectionBar>
@@ -193,9 +174,9 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
             <DataTable<Row>
               rows={rows} loading={list.isLoading}
               empty={<EmptyState title={search || chips.length ? 'No disciplinary actions match' : 'No records available at the moment'} />}
-              primaryColumn={primaryColumn} columns={ordered.filter((c) => visibleKeys.includes(c.key))}
-              actionsHeader={chooser} sort={sort} onSort={toggleSort}
-              selection={allowed.delete ? { selected, onToggle: toggle, onTogglePage: toggleAll, label: (r) => r.action_name } : undefined}
+              primaryColumn={primaryColumn} columns={layout.columns}
+              actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={sort} onSort={toggleSort}
+              selection={allowed.delete ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.action_name } : undefined}
               rowActions={actions} actionsWidth={36 * actionCount + 80}
               onRowClick={setViewing} maxHeight="calc(100dvh - 330px)" />
           )}

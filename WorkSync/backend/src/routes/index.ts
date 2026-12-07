@@ -12,6 +12,7 @@ import { policyRouter } from './employee/employee.policy.routes.js';
 import { faqRouter } from './employee/employee.faq.routes.js';
 import { disciplinaryRouter } from './employee/employee.disciplinary.routes.js';
 import { shiftRequestRouter } from './employee/employee.shiftRequest.routes.js';
+import { workTypeRequestRouter } from './employee/employee.workTypeRequest.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
 import { organizationRouter } from './settings/settings.organization.routes.js';
 
@@ -28,6 +29,7 @@ apiRouter.use('/policies', session, policyRouter);
 apiRouter.use('/faq', session, faqRouter);
 apiRouter.use('/disciplinary-actions', session, disciplinaryRouter);
 apiRouter.use('/shift-requests', session, shiftRequestRouter);
+apiRouter.use('/work-type-requests', session, workTypeRequestRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

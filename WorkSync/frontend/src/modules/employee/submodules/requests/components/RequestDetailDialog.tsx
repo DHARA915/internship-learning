@@ -4,18 +4,23 @@ import { cn } from '@/lib/cn';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { formatDate } from '@/utils/date';
-import { PARTNER_RESPONSE, statusBadge } from '../constants/shiftRequest.status';
-import type { ShiftRequest } from '../types/shiftRequest.types';
 import { personLabel } from './personLabel';
 
-type Row = ShiftRequest;
-interface Props {
+/** What every request row brings to the details window. */
+export interface RequestDetailRow {
+  id: number;
+  employee: { name: string; badge_id: string | null; photo_url: string | null; is_active: boolean; department: string | null; job_position: string | null };
+  comment_count: number;
+  can: { approve: boolean; reject: boolean; edit: boolean; delete: boolean };
+}
+
+interface Props<Row extends RequestDetailRow> {
   /** The request shown; null closes the dialog. */
   row: Row | null;
   /** Requests in list order, for ‹ ›. */
   rows: Row[];
+  /** The request's fields, label → value ("Description" spans both columns). */
+  fields: (row: Row) => [string, ReactNode][];
   onNavigate: (row: Row) => void;
   onClose: () => void;
   onComments: (row: Row) => void;
@@ -27,33 +32,16 @@ interface Props {
   onDelete?: (row: Row) => void;
 }
 
-/** Horilla shift request "Details": the employee (badge, department / job position), the request, then the actions. */
-export function ShiftRequestDetailDialog({ row, rows, onNavigate, onClose, onComments, onApprove, onReject, onDuplicate, onEdit, onDelete }: Props) {
+/**
+ * Horilla request "Details" (shift and work type requests): ‹ › between rows, the employee (badge, department / job
+ * position), the request's fields, Comments, then Approve / Reject / Duplicate / Edit / Delete as the row allows.
+ */
+export function RequestDetailDialog<Row extends RequestDetailRow>({ row, rows, fields, onNavigate, onClose, onComments, onApprove, onReject, onDuplicate, onEdit, onDelete }: Props<Row>) {
   const at = row ? rows.findIndex((r) => r.id === row.id) : -1;
   const nav = (target: Row | undefined, text: string, icon: ReactNode) => (
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
   );
-  const fields = (r: Row): [string, ReactNode][] => {
-    const status = statusBadge(r);
-    return [
-    ...(r.reallocate ? [
-      ['Reallocate to', personLabel(r.reallocate)],
-      ['User availability', r.partner_response && (
-        <span className={cn('flex items-center gap-1.5', PARTNER_RESPONSE[r.partner_response].text)}>
-          <span className={cn('size-2 rounded-full', PARTNER_RESPONSE[r.partner_response].dot)} />{PARTNER_RESPONSE[r.partner_response].label}
-        </span>
-      )],
-    ] as [string, ReactNode][] : []),
-    ['Requested shift', r.shift_name],
-    ['Previous shift', r.previous_shift_name ?? 'None'],
-    ['Requested date', formatDate(r.requested_date)],
-    ['Requested till', r.is_permanent ? 'Permanent' : formatDate(r.requested_till)],
-    ['Status', <Badge tone={status.tone} className={status.className} title={status.hint}>{status.label}</Badge>],
-    ['Permanent shift', r.is_permanent ? 'Yes' : 'No'],
-    ['Description', r.description],
-    ];
-  };
   const job = row && [row.employee.department, row.employee.job_position].filter(Boolean).join(' / ');
 
   return (

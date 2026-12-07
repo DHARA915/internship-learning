@@ -14,7 +14,7 @@ export interface RequestTabConfig {
   permission: string;
 }
 
-/** Horilla Employee → Requests, in Horilla's order. Work Type and Document Requests come next. */
+/** Horilla Employee → Requests, in Horilla's order. Document Requests come next. */
 export const REQUEST_TABS: RequestTabConfig[] = [
   { value: 'shift-request', label: 'Shift Requests', title: 'Shift Requests', description: 'Submit and manage your shift change requests for approval.', permission: P.shiftRequest.view },
   { value: 'shift-inbox', label: 'Shift Allocations', title: 'Shift Allocations', description: 'Requests from colleagues asking you to cover or take over their shifts.', permission: P.shiftRequest.view },

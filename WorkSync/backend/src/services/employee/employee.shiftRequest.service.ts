@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { P } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { toCsv } from '../../utils/csv.js';
+import { formatDay, today } from '../../utils/date.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { shiftRequestRepository as repo, type ShiftConflict } from '../../repositories/employee/employee.shiftRequest.repository.js';
@@ -12,8 +13,7 @@ import type { ShiftRequest } from '../../types/employee/employee.shiftRequest.ty
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
 type Raw = NonNullable<Awaited<ReturnType<typeof repo.raw>>>;
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const day = (d: string) => DAY.format(new Date(`${String(d).slice(0, 10)}T00:00:00Z`));
+const day = formatDay;
 /** "Priya Raman already has an approved change to Night Shift for 9 Dec 2026 – 13 Dec 2026 (a shift swap). …" */
 function conflictMessage(name: string, c: ShiftConflict) {
   const when = c.is_permanent ? `from ${day(c.requested_date)} (permanent)`
@@ -29,11 +29,7 @@ const invalid = (errors: Record<string, string>) => AppError.unprocessable('Plea
 const audit = (actor: Actor, what: string, id: number | null, details: Record<string, unknown> = {}) =>
   auditService.record({ actorId: actor.userId, action: `employee.shift_request.${what}`, targetType: 'shift_request', targetId: id, ip: actor.ip ?? null, details });
 
-/** Today as YYYY-MM-DD in the server's time zone. */
-export const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+export { today };
 
 /** Ids of `employeeIds` within the permission's scope (empty when not granted). */
 async function reach(access: ResolvedAccess, key: string, employeeIds: number[]) {

@@ -102,6 +102,15 @@ export const endpoints = {
     byId: (id: number) => `/shift-requests/${id}`,
     action: (id: number, action: 'approve' | 'reject' | 'respond' | 'comments') => `/shift-requests/${id}/${action}`,
   },
+  workTypeRequests: {
+    list: '/work-type-requests',
+    export: '/work-type-requests/export',
+    options: '/work-type-requests/options',
+    events: '/work-type-requests/events',
+    bulk: (action: 'approve' | 'reject' | 'delete') => `/work-type-requests/bulk-${action}`,
+    byId: (id: number) => `/work-type-requests/${id}`,
+    action: (id: number, action: 'approve' | 'reject' | 'comments') => `/work-type-requests/${id}/${action}`,
+  },
   lookups: {
     employee: '/lookups/employee',
     create: (type: string) => `/lookups/${type}`,

@@ -110,6 +110,10 @@ export const P = {
     view: 'employee.shift_request.view', create: 'employee.shift_request.create', edit: 'employee.shift_request.edit',
     delete: 'employee.shift_request.delete', approve: 'employee.shift_request.approve', export: 'employee.shift_request.export',
   },
+  workTypeRequest: {
+    view: 'employee.work_type_request.view', create: 'employee.work_type_request.create', edit: 'employee.work_type_request.edit',
+    delete: 'employee.work_type_request.delete', approve: 'employee.work_type_request.approve', export: 'employee.work_type_request.export',
+  },
   faq: { view: 'employee.faq.view', create: 'employee.faq.create', edit: 'employee.faq.edit', delete: 'employee.faq.delete' },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
@@ -161,7 +165,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
         P.employee.view, P.document.view, P.contract.view,
         'employee.shift_request.view', 'employee.shift_request.create', 'employee.shift_request.edit', 'employee.shift_request.delete',
         'employee.shift_allocation.view', 'employee.shift_allocation.create',
-        'employee.work_type_request.view', 'employee.work_type_request.create', 'employee.work_type_request.edit',
+        'employee.work_type_request.view', 'employee.work_type_request.create', 'employee.work_type_request.edit', 'employee.work_type_request.delete',
         'employee.document_request.view',
         'employee.rotating_shift.view', 'employee.rotating_work_type.view', 'employee.shift_roster.view',
         'employee.disciplinary_action.view', 'employee.penalty.view',

@@ -1,0 +1,56 @@
+import { useMemo } from 'react';
+import { FormField } from '@/components/common/form-field';
+import { usePermission } from '@/hooks/auth/usePermission';
+import { useWorkTypeRequestMutations, useWorkTypeRequestOptions } from '@/hooks/queries/employee/useWorkTypeRequests';
+import type { WorkTypeRequest } from '../types/workTypeRequest.types';
+import { duplicateDates, todayIso, useRequestForm, validateRequest, type RequestFormTarget, type RequestFormValues } from '../hooks/useRequestForm';
+import { RequestFormDialog, RequestPeriodFields } from './RequestFormDialog';
+import { personLabel } from './personLabel';
+
+export type WorkTypeRequestFormTarget = RequestFormTarget<WorkTypeRequest>;
+type Values = RequestFormValues & { work_type_id: string };
+
+/** Horilla "Work Type Request": Employee, Requesting Work Type, Requested Date / Till, Description and Permanent Request. */
+export function WorkTypeRequestFormDialog({ target, onClose }: { target: WorkTypeRequestFormTarget; onClose: () => void }) {
+  const { employeeId: me, isSuperAdmin } = usePermission();
+  const { data: options } = useWorkTypeRequestOptions(!!target);
+  const { save } = useWorkTypeRequestMutations();
+  const { values, errors, set, submit, busy, row, editing } = useRequestForm<Values, WorkTypeRequest>({
+    target, onClose, noun: 'work type request',
+    empty: () => ({ employee_id: me ? String(me) : '', work_type_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, description: '' }),
+    fromRow: (r, mode) => ({
+      employee_id: String(r.employee.id), work_type_id: String(r.work_type_id), requested_date: r.requested_date,
+      requested_till: r.requested_till ?? r.requested_date, is_permanent: r.is_permanent, description: r.description,
+      ...(mode === 'duplicate' && duplicateDates(r)),
+    }),
+    validate: (v, isEdit) => ({ ...validateRequest(v, isSuperAdmin, isEdit), ...(!v.work_type_id && { work_type_id: 'Requesting work type is required' }) }),
+    save: (v, id) => save.mutateAsync({
+      id,
+      input: {
+        employee_id: Number(v.employee_id), work_type_id: Number(v.work_type_id), requested_date: v.requested_date,
+        requested_till: v.is_permanent ? null : v.requested_till, is_permanent: v.is_permanent, description: v.description.trim(),
+      },
+    }),
+  });
+
+  // The employee being edited stays listed even when the picker no longer offers them.
+  const employees = useMemo(() => {
+    const list = options?.employees ?? [];
+    return row && !list.some((e) => e.id === row.employee.id) ? [...list, { ...row.employee, work_type_id: row.previous_work_type_id }] : list;
+  }, [options, row]);
+  const employeeOptions = employees.map((e) => ({ value: String(e.id), label: personLabel(e) }));
+  const current = employees.find((e) => String(e.id) === values.employee_id);
+  // The employee's current work type isn't offered (the server refuses it too).
+  const workTypeOptions = (options?.workTypes ?? []).filter((t) => t.id !== current?.work_type_id).map((t) => ({ value: String(t.id), label: t.name }));
+
+  const title = editing ? 'Edit Work Type Request' : target?.mode === 'duplicate' ? 'Duplicate Work Type Request' : 'Work Type Request';
+  return (
+    <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(a) => void submit(a)} onClose={onClose}>
+      <FormField type="select" name="employee_id" id="wtr-employee" label="Employee" required placeholder="---Choose Employee---"
+        options={employeeOptions} value={values.employee_id} error={errors.employee_id} onChange={(v) => set({ employee_id: v, work_type_id: '' })} />
+      <FormField type="select" name="work_type_id" id="wtr-work-type" label="Requesting Work Type" required placeholder="Select option"
+        options={workTypeOptions} value={values.work_type_id} error={errors.work_type_id} onChange={(v) => set({ work_type_id: v })} />
+      <RequestPeriodFields idPrefix="wtr" values={values} errors={errors} set={set} />
+    </RequestFormDialog>
+  );
+}
