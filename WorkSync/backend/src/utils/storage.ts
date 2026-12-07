@@ -51,7 +51,8 @@ export async function storeFile(file: string): Promise<void> {
 export async function deleteStored(url: string | null | undefined): Promise<void> {
   const key = url ? keyOf(url) : null;
   if (!key) return;
-  fs.rmSync(localPath(key), { force: true });
+  // A staged upload is deleted by its own path; an '/uploads/…' URL by its place in the uploads folder.
+  fs.rmSync(url!.startsWith('/uploads/') ? localPath(key) : url!, { force: true });
   if (isCloud()) await s3().send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key })).catch((err: unknown) => logger.warn({ err, key }, 'Could not delete a file from the bucket (it stays there as an orphan)'));
 }
 

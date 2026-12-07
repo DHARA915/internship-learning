@@ -5,6 +5,8 @@ import { userRepository } from '../../../src/repositories/auth/auth.user.reposit
 import { employeeRepository } from '../../../src/repositories/employee/employee.employees.repository.js';
 import { adminUser } from '../../fixtures/users.js';
 import { accountRepository } from '../../../src/repositories/access/access.account.repository.js';
+import path from 'node:path';
+import { UPLOAD_ROOT } from '../../../src/config/uploads.js';
 
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
@@ -171,7 +173,7 @@ describe('employee photo upload', () => {
     expect(res.status).toBe(200);
     expect(res.body.photo_url).toMatch(/^\/uploads\/employees\/[0-9a-f-]+\.png$/);
     expect(repo.setPhoto).toHaveBeenCalledWith(3, res.body.photo_url);
-    (await import('node:fs')).rmSync(new URL(`../../uploads/employees/${res.body.photo_url.split('/').pop()}`, import.meta.url), { force: true });
+    (await import('node:fs')).rmSync(path.join(UPLOAD_ROOT, 'employees', res.body.photo_url.split('/').pop()), { force: true });
   });
 
   it('rejects a file whose content is not an image even if it claims to be', async () => {

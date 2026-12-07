@@ -35,6 +35,15 @@ describe('cloud storage', () => {
     expect(storage.keyOf(path.join(os.tmpdir(), 'x.pdf'))).toBeNull();
   });
 
+  it('deletes a discarded staged upload from the temp folder', async () => {
+    const staged = path.join(STAGING_ROOT, '_storage-test');
+    fs.mkdirSync(staged, { recursive: true });
+    const file = path.join(staged, 'd.pdf'); fs.writeFileSync(file, '%PDF-1.4 test');
+    await storage.deleteStored(file);
+    expect(fs.existsSync(file)).toBe(false);
+    fs.rmSync(staged, { recursive: true, force: true });
+  });
+
   it('moves a staged file to the bucket and removes the local copy', async () => {
     const file = path.join(dir, 'a.pdf'); fs.writeFileSync(file, '%PDF-1.4 test');
     await storage.storeFile(file);
