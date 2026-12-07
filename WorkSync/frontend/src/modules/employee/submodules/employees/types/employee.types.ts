@@ -64,7 +64,8 @@ export interface EmployeeLookups {
   workTypes: Named[];
   employeeTypes: Named[];
   shifts: Named[];
-  tags: Named[];
+  /** Employee tags with their colour (Configuration → Employee Tags). */
+  tags: (Named & { color: string | null })[];
   jobPositions: (Named & { department_id: number | null })[];
   jobRoles: (Named & { job_position_id: number | null })[];
   managers: Named[];

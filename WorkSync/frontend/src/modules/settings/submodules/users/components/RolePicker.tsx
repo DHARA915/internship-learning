@@ -3,27 +3,32 @@ import type { AssignableRole } from '../types/account.types';
 
 interface Props {
   roles: AssignableRole[];
+  /** The chosen role as [id], or [] for none (Employee only). */
   value: number[];
   onChange: (ids: number[]) => void;
   disabled?: boolean;
 }
 
+const NONE = '';
+
 /**
- * Checkbox list of hand-assigned roles. A role the viewer couldn't grant is shown but disabled,
- * with the reason, so nobody can hand out more access than they have.
+ * One hand-picked role per login (radio buttons). Employee and Reporting Manager are added automatically on top.
+ * A role the viewer couldn't grant is shown but disabled, so nobody can hand out more access than they have.
  */
 export function RolePicker({ roles, value, onChange, disabled }: Props) {
-  const toggle = (id: number, on: boolean) => onChange(on ? [...value, id] : value.filter((v) => v !== id));
+  const current = value[0] ? String(value[0]) : NONE;
+  const chosen = roles.find((r) => String(r.id) === current);
+  const blocked = roles.filter((r) => !r.assignable);
   return (
-    <fieldset className="space-y-2.5">
-      <legend className="mb-2 text-xs font-semibold">Roles</legend>
-      <p className="text-xs text-muted-foreground">Everyone gets <b>Employee</b>; anyone with direct reports also gets <b>Reporting Manager</b>. Pick extra roles here.</p>
-      {roles.map((r) => (
-        <FormField key={r.id} type="checkbox" name={`role-${r.key}`} value={value.includes(r.id)} disabled={disabled || !r.assignable}
-          onChange={(on) => toggle(r.id, on)}
-          label={<span className="font-medium">{r.name}</span>}
-          helperText={r.assignable ? r.description ?? undefined : `You can't assign ${r.name}: it has permissions you don't have.`} />
-      ))}
-    </fieldset>
+    <div className="space-y-2.5">
+      <p className="text-xs text-muted-foreground">Everyone gets <b>Employee</b>; anyone with direct reports also gets <b>Reporting Manager</b>. Pick one extra role here.</p>
+      <FormField type="radio" name="role" id="account-role" label="Role" disabled={disabled} value={current}
+        onChange={(v) => onChange(v ? [Number(v)] : [])}
+        options={[{ value: NONE, label: 'None (Employee only)' }, ...roles.map((r) => ({ value: String(r.id), label: r.name, disabled: !r.assignable }))]}
+        helperText={chosen?.description ?? undefined} />
+      {blocked.length > 0 && (
+        <p className="text-xs text-muted-foreground">You can't assign {blocked.map((r) => r.name).join(', ')}: {blocked.length === 1 ? 'it has' : 'they have'} permissions you don't have.</p>
+      )}
+    </div>
   );
 }

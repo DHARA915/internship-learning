@@ -21,6 +21,6 @@ export const FIELD_ACCESS_LABEL: Record<FieldAccess, string> = { hidden: 'Hidden
 
 export const ACTION_LABEL: Record<string, string> = {
   view: 'View', create: 'Create', edit: 'Edit', archive: 'Archive', delete: 'Delete', export: 'Export',
-  approve: 'Approve', publish: 'Publish', login_block: 'Block login',
+  approve: 'Approve / Reject', publish: 'Publish', upload: 'Upload', login_block: 'Block login',
 };
 export const MODULE_LABEL: Record<string, string> = { employee: 'Employee', payroll: 'Payroll', settings: 'Settings', access: 'Access control' };

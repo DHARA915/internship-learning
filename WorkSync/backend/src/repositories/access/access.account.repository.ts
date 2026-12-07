@@ -10,6 +10,9 @@ const COLUMNS = [
   'u.is_active', 'u.must_change_password', db.raw('coalesce(u.locked_until > now(), false) as locked'), 'u.last_login_at', 'u.created_at',
   db.raw(`coalesce((select json_agg(json_build_object('id', r.id, 'key', r.key, 'name', r.name) order by r.id)
     from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = u.id), '[]') as roles`),
+  // The automatic Reporting Manager role (same rule as access.repository baseRoleIds): an active employee reports to them.
+  db.raw(`(u.employee_id is not null and exists (select 1 from employee_work_info rw join employees re on re.id = rw.employee_id
+    where rw.reporting_manager_id = u.employee_id and re.is_active)) as is_reporting_manager`),
 ];
 
 function base(ctx: ScopeCtx) {

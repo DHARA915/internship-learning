@@ -5,6 +5,7 @@ import { ColorTagList } from '@/components/common/ColorTagList';
 import { ActionsMenu, type MenuAction } from '@/components/common/ActionsMenu';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { Faq } from '../../types/faq.types';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   faqs: Faq[];
@@ -44,7 +45,7 @@ function FaqItem({ faq, open, onToggle, showCategory, actions }: { faq: Faq; ope
           {faq.question}
         </button>
         <span className="flex items-center gap-1.5">
-          {showCategory && <span className="rounded-full bg-card px-2 py-px text-[11px] text-text-soft">{faq.category_title}</span>}
+          {showCategory && <Badge className="bg-card py-px text-[11px] font-normal">{faq.category_title}</Badge>}
           <ColorTagList tags={faq.tags} />
           <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-primary transition-transform', open && 'rotate-180')} />
           <span onClick={(e) => e.stopPropagation()}><ActionsMenu label={`Actions for ${faq.question}`} actions={actions} /></span>

@@ -15,6 +15,8 @@ export interface Account {
   created_at: string;
   /** Roles assigned by hand; automatic roles (Employee, Reporting Manager) are not listed. */
   roles: { id: number; key: string; name: string }[];
+  /** Holds the automatic Reporting Manager role (an active employee reports to them). */
+  is_reporting_manager: boolean;
 }
 
 export type AccountStatus = 'active' | 'inactive' | 'locked';

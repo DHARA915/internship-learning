@@ -24,3 +24,6 @@ export const POLICY_FILE_TYPES: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
 };
+export const DOCUMENT_REQUEST_DIR = path.join(UPLOAD_ROOT, 'document-requests');
+/** Document request uploads: the policy types plus plain text (each request may narrow the format and size). */
+export const DOCUMENT_REQUEST_TYPES: Record<string, string> = { ...POLICY_FILE_TYPES, 'text/plain': '.txt' };

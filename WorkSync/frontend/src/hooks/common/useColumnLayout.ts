@@ -1,0 +1,34 @@
+import { useMemo } from 'react';
+import type { DataTableColumn } from '@/components/common/DataTable';
+import { orderColumns } from '@/components/common/ColumnChooser';
+import { usePreference } from '@/hooks/queries/auth/usePreference';
+
+type Layout = { visible?: string[]; order: string[] };
+
+const asLayout = (saved: unknown): Layout => {
+  const s = saved as Partial<Layout> | undefined;
+  return s && Array.isArray(s.order) ? { visible: Array.isArray(s.visible) ? s.visible : undefined, order: s.order } : { order: [] };
+};
+
+/**
+ * Table columns the user can hide or reorder with the ColumnChooser, saved per user under `preferenceKey`.
+ * `hiddenByDefault` stay out until chosen. Returns the visible columns and the ColumnChooser props
+ * (`<ColumnChooser {...layout.chooser} locked={primaryColumn} />`).
+ */
+export function useColumnLayout<Row>(allColumns: DataTableColumn<Row>[], preferenceKey: string | undefined, hiddenByDefault: string[] = []) {
+  const [saved, setSaved] = usePreference<Layout>(preferenceKey);
+  const layout = asLayout(saved);
+  // Updates build on the latest layout: a drag sends the new order and then the visible list, one after the other.
+  const save = (change: (l: Layout) => Layout) => setSaved((prev) => change(asLayout(prev)));
+  const ordered = useMemo(() => orderColumns(allColumns, layout.order), [allColumns, layout.order]);
+  const visible = layout.visible ?? ordered.map((c) => c.key).filter((k) => !hiddenByDefault.includes(k));
+  return {
+    columns: ordered.filter((c) => visible.includes(c.key)),
+    chooser: {
+      columns: ordered, visible,
+      onChange: (v: string[]) => save((l) => ({ ...l, visible: v })),
+      onReorder: (order: string[]) => save((l) => ({ ...l, order })),
+      onReset: () => save(() => ({ order: [] })),
+    },
+  };
+}

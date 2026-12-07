@@ -1,0 +1,49 @@
+import type { FilterSection } from '@/components/common/FilterDrawer';
+import type { EmployeeLookups } from '@/modules/employee';
+import type { ShiftRequest } from '../types/shiftRequest.types';
+import { STATUS_ORDER, STATUS_STYLE } from './shiftRequest.status';
+
+const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((x) => ({ value: String(x.id), label: x.name }));
+
+/** Horilla shift request filter: Name or Badge ID, Work Info, Shift Request, Advanced and Group By. */
+export function shiftRequestFilterSections(lookups: EmployeeLookups | undefined): FilterSection[] {
+  return [
+    { fields: [{ key: 'name_or_badge', label: 'Name or Badge ID', type: 'text', placeholder: 'Name or Badge ID' }] },
+    {
+      title: 'Work Info', defaultOpen: true, fields: [
+        { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.managers) },
+        { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
+        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((j) => !d.department_id || String(j.department_id) === d.department_id)) },
+        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((r) => !d.job_position_id || String(r.job_position_id) === d.job_position_id)) },
+        { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
+        { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
+        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
+        { key: 'company_id', label: 'Company', type: 'select', options: opts(lookups?.companies) },
+        { key: 'is_active', label: 'Active?', type: 'segmented', options: [{ value: '', label: 'Any' }, { value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }] },
+        { key: 'gender', label: 'Gender', type: 'select', options: ['Male', 'Female', 'Other'].map((g) => ({ value: g, label: g })) },
+      ],
+    },
+    {
+      title: 'Shift Request', fields: [
+        { key: 'requested_shift_id', label: 'Requested Shift', type: 'select', options: opts(lookups?.shifts) },
+        { key: 'previous_shift_id', label: 'Previous Shift', type: 'select', options: opts(lookups?.shifts) },
+        { key: 'status', label: 'Status', type: 'select', options: STATUS_ORDER.map((s) => ({ value: s, label: STATUS_STYLE[s].label })) },
+      ],
+    },
+    { title: 'Advanced', fields: [{ key: 'date_from', toKey: 'date_to', label: 'Requested Date', type: 'dateRange' }] },
+    {
+      title: 'Group By', fields: [{
+        key: 'group_by', label: 'Group By', type: 'select',
+        options: Object.entries(GROUP_BY).map(([value, g]) => ({ value, label: g.label })),
+      }],
+    },
+  ];
+}
+
+/** Group By (applied in the browser, like Horilla's list grouping). */
+export const GROUP_BY: Record<string, { label: string; of: (r: ShiftRequest) => string }> = {
+  employee: { label: 'Employee', of: (r) => r.employee.name },
+  requested_shift: { label: 'Requested Shift', of: (r) => r.shift_name },
+  previous_shift: { label: 'Current Shift', of: (r) => r.previous_shift_name ?? 'None' },
+  requested_date: { label: 'Requested Date', of: (r) => r.requested_date },
+};

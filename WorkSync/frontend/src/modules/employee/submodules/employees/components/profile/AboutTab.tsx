@@ -8,6 +8,10 @@ import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
 import { Avatar } from '@/components/ui/avatar';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import type { EmployeeDetail } from '../../types/employee.types';
+import { ColorTag } from '@/components/common/ColorTag';
+
+/** Tag colour when none is set (Horilla blue). */
+const DEFAULT_TAG_COLOR = '#2f6fed';
 
 type Value = ReactNode | string | number | null | undefined;
 const empty = (v: Value) => v === null || v === undefined || v === '';
@@ -103,7 +107,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Joining Date" value={formatDate(w?.date_joining)} />
             <Row label="End Date" value={formatDate(w?.contract_end_date)} />
             <Row label="Tags" value={tags.length ? (
-              <span className="flex flex-wrap justify-end gap-1">{tags.map((t) => <span key={t.id} className="rounded-full bg-[#2f6fed] px-2 py-0.5 text-[11px] font-semibold text-white">{t.name}</span>)}</span>
+              <span className="flex flex-wrap justify-end gap-1">{tags.map((t) => <ColorTag key={t.id} name={t.name} color={t.color ?? DEFAULT_TAG_COLOR} />)}</span>
             ) : null} />
           </Group>
         </Card>

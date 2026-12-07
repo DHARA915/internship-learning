@@ -128,6 +128,16 @@ describe('role-based access', () => {
     expect(accounts.create).not.toHaveBeenCalled();
   });
 
+  it('allows one hand-picked role per login', async () => {
+    const grants = [{ role_id: 4, key: 'access.account.create', scope: 'all' }, { role_id: 4, key: 'access.account.edit', scope: 'all' }];
+    const agent = await signedInAs({ roles: [HR_EXEC_ROLE], grants });
+    const res = await agent.post('/api/accounts').send({ employee_id: 3, role_ids: [4, 6] });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.role_ids).toMatch(/only one role/);
+    expect((await agent.put('/api/accounts/5/roles').send({ role_ids: [4, 6] })).status).toBe(422);
+    expect(accounts.create).not.toHaveBeenCalled();
+  });
+
   it('creates a login with a one-time temporary password', async () => {
     const grants = [{ role_id: 4, key: 'access.account.create', scope: 'all' }];
     const agent = await signedInAs({ roles: [HR_EXEC_ROLE], grants });

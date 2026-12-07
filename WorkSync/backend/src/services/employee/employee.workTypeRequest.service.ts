@@ -1,0 +1,238 @@
+import type { Knex } from 'knex';
+import { P } from '../../constants/permissions.js';
+import { AppError } from '../../utils/AppError.js';
+import { toCsv } from '../../utils/csv.js';
+import { formatDay, today } from '../../utils/date.js';
+import { accessService } from '../access/access.service.js';
+import { auditService } from '../audit/audit.log.service.js';
+import { workTypeRequestRepository as repo, type WorkTypeConflict } from '../../repositories/employee/employee.workTypeRequest.repository.js';
+import { workTypeRequestSchema, type WorkTypeRequestQuery } from '../../validators/employee/employee.workTypeRequest.validator.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { WorkTypeRequest } from '../../types/employee/employee.workTypeRequest.types.js';
+
+type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
+type Raw = NonNullable<Awaited<ReturnType<typeof repo.raw>>>;
+
+const W = P.workTypeRequest;
+const NOT_FOUND = 'Work type request not found';
+const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
+
+/** "Hannah Kim already has an approved change to Work From Home for 9 Dec 2026 – 13 Dec 2026. …" */
+function conflictMessage(name: string, c: WorkTypeConflict) {
+  const when = c.is_permanent ? `from ${formatDay(c.requested_date)} (permanent)`
+    : c.requested_till && c.requested_till !== c.requested_date ? `for ${formatDay(c.requested_date)} – ${formatDay(c.requested_till)}` : `on ${formatDay(c.requested_date)}`;
+  return `${name} already has an approved change to ${c.work_type_name ?? 'another work type'} ${when}. `
+    + 'Choose other dates, or ask the manager to reject that request first.';
+}
+
+const audit = (actor: Actor, what: string, id: number | null, details: Record<string, unknown> = {}) =>
+  auditService.record({ actorId: actor.userId, action: `employee.work_type_request.${what}`, targetType: 'work_type_request', targetId: id, ip: actor.ip ?? null, details });
+
+/** Ids of `employeeIds` within the permission's scope (empty when not granted). */
+async function reach(access: ResolvedAccess, key: string, employeeIds: number[]) {
+  const scope = accessService.scopeOf(access, key);
+  return scope ? repo.inScope(employeeIds, { scope, employeeId: access.employeeId }) : new Set<number>();
+}
+
+/**
+ * Adds what the viewer may do with each row. Approve / reject need the approve scope to reach the employee (a
+ * reporting manager: their direct reports) and never apply to the viewer's own request (Super Admin excepted).
+ */
+async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
+  const ids = rows.map((r) => r.employee.id);
+  const [approve, edit, del] = await Promise.all([reach(access, W.approve, ids), reach(access, W.edit, ids), reach(access, W.delete, ids)]);
+  const me = access.all ? null : access.employeeId;
+  const delScope = accessService.scopeOf(access, W.delete);
+  return rows.map((r) => {
+    const decider = approve.has(r.employee.id) && r.employee.id !== me;
+    const pending = r.status === 'requested';
+    return {
+      ...r,
+      can: {
+        // An archived employee's request can't be approved; it can still be rejected.
+        approve: decider && pending && r.employee.is_active,
+        // Also after approval: an applied work type is put back.
+        reject: decider && r.status !== 'canceled',
+        edit: pending && r.employee.is_active && edit.has(r.employee.id),
+        // Own-scope delete (employees) only withdraws a pending request.
+        delete: r.status !== 'approved' && del.has(r.employee.id) && (pending || delScope !== 'own'),
+        // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
+        comment: r.status !== 'canceled',
+      },
+    };
+  });
+}
+
+/** Validates the form: employee, work type, dates and overlap. Returns the row to store. */
+async function parse(actor: Actor, body: unknown, key: string, alsoReach: number[] = [], exceptId?: number) {
+  const input = workTypeRequestSchema.parse(body);
+  await accessService.requireReach(actor.access, key, [...alsoReach, input.employee_id]);
+  const errors: Record<string, string> = {};
+  const emp = await repo.employee(input.employee_id);
+  if (!emp?.is_active) errors.employee_id = 'This employee is no longer active';
+  if (!(await repo.workTypeExists(input.work_type_id))) errors.work_type_id = 'This work type no longer exists';
+  else if (emp && emp.work_type_id === input.work_type_id) errors.work_type_id = 'The employee already has this work type';
+  if (!actor.access.all && input.requested_date < today()) errors.requested_date = "The requested date can't be in the past";
+  const till = input.is_permanent ? null : (input.requested_till ?? null);
+  if (!input.is_permanent && !till) errors.requested_till = 'Requested till is required for a temporary request';
+  if (till && till < input.requested_date) errors.requested_till = 'Requested till must be on or after the requested date';
+  // An employee's work type may change only once on any day.
+  if (!Object.keys(errors).length) {
+    const c = await repo.conflict(input.employee_id, input.requested_date, till, exceptId);
+    if (c) errors.requested_date = conflictMessage(emp!.name, c);
+  }
+  if (Object.keys(errors).length) throw invalid(errors);
+  return {
+    input,
+    row: {
+      employee_id: input.employee_id, work_type_id: input.work_type_id, previous_work_type_id: emp!.work_type_id,
+      requested_date: input.requested_date, requested_till: till, is_permanent: input.is_permanent, description: input.description,
+    },
+  };
+}
+
+/** Moves the employee to the requested work type, remembering the one they actually have now. */
+async function apply(r: Raw, trx: Knex) {
+  const now = (await repo.currentWorkType(r.employee_id, trx)) ?? r.previous_work_type_id;
+  await repo.setWorkType(r.employee_id, r.work_type_id, trx);
+  await repo.update(r.id, { applied: true, previous_work_type_id: now }, trx);
+}
+
+/** Puts the previous work type back, but only if nobody changed it since. */
+async function revert(r: Raw, trx: Knex) {
+  if ((await repo.currentWorkType(r.employee_id, trx)) === r.work_type_id) await repo.setWorkType(r.employee_id, r.previous_work_type_id, trx);
+  await repo.update(r.id, { reverted: true }, trx);
+}
+
+/** Employee → Requests → Work Type Requests. */
+export const workTypeRequestService = {
+  async list(access: ResolvedAccess, q: WorkTypeRequestQuery) {
+    return withCan(access, await repo.list(q, accessService.require(access, W.view)));
+  },
+
+  async get(access: ResolvedAccess, id: number) {
+    const row = await repo.findById(id, accessService.require(access, W.view));
+    if (!row) throw AppError.notFound(NOT_FOUND);
+    return (await withCan(access, [row]))[0]!;
+  },
+
+  /** Form data: employees in the create / edit scope and the work types. */
+  async myWorkType(access: ResolvedAccess) {
+    return access.employeeId ? repo.myWorkType(access.employeeId, today()) : { work_type_name: null, till: null, back_to: null };
+  },
+
+  async options(access: ResolvedAccess) {
+    return repo.options(accessService.require(access, accessService.can(access, W.create) ? W.create : W.edit));
+  },
+
+  async create(actor: Actor, body: unknown) {
+    const { input, row } = await parse(actor, body, W.create);
+    const id = await repo.create({ ...row, created_by: actor.userId, updated_by: actor.userId });
+    await audit(actor, 'created', id, { employee_id: input.employee_id, work_type_id: input.work_type_id });
+    return this.get(actor.access, id);
+  },
+
+  async update(actor: Actor, id: number, body: unknown) {
+    const before = await this.get(actor.access, id);
+    if (!before.can.edit) throw AppError.forbidden('Only a pending request you can edit may be changed');
+    const { input, row } = await parse(actor, body, W.edit, [before.employee.id], id);
+    await repo.update(id, { ...row, updated_by: actor.userId });
+    await audit(actor, 'updated', id, { employee_id: input.employee_id, work_type_id: input.work_type_id });
+    return this.get(actor.access, id);
+  },
+
+  async approve(actor: Actor, id: number) {
+    const r = await this.get(actor.access, id);
+    if (!r.can.approve) {
+      throw AppError.forbidden(r.status === 'requested' && !r.employee.is_active ? 'This employee is no longer active' : "You can't approve this request");
+    }
+    // Several pending requests may cover the same days; only one of them can be approved.
+    const c = await repo.conflict(r.employee.id, r.requested_date, r.requested_till, id);
+    if (c) throw AppError.conflict(conflictMessage(r.employee.name, c));
+    await repo.transaction(async (trx) => {
+      await repo.update(id, { status: 'approved', decided_by: actor.userId, decided_at: trx.fn.now(), updated_by: actor.userId }, trx);
+      if (r.requested_date <= today()) await apply((await repo.raw(id, trx))!, trx);
+    });
+    await audit(actor, 'approved', id);
+    return this.get(actor.access, id);
+  },
+
+  /** Reject (manager / HR); after approval an applied work type is put back. */
+  async reject(actor: Actor, id: number) {
+    const r = await this.get(actor.access, id);
+    if (!r.can.reject) throw AppError.forbidden("You can't reject this request");
+    await repo.transaction(async (trx) => {
+      const raw = (await repo.raw(id, trx))!;
+      if (raw.applied && !raw.reverted) await revert(raw, trx);
+      await repo.update(id, { status: 'canceled', decided_by: actor.userId, decided_at: trx.fn.now(), updated_by: actor.userId }, trx);
+    });
+    await audit(actor, 'rejected', id, { was: r.status });
+    return this.get(actor.access, id);
+  },
+
+  /** Approve / Reject Requests (Actions menu): each allowed row is done, others are skipped. */
+  async bulk(actor: Actor, action: 'approve' | 'reject', ids: number[]) {
+    let done = 0;
+    for (const id of ids) {
+      try {
+        await this[action](actor, id);
+        done += 1;
+      } catch (err) {
+        if (!(err instanceof AppError)) throw err;
+      }
+    }
+    return { done, skipped: ids.length - done };
+  },
+
+  /** Deletes requests; an approved request can't be deleted (reject it first). */
+  async remove(actor: Actor, ids: number[]) {
+    for (const id of ids) {
+      const r = await this.get(actor.access, id);
+      if (!r.can.delete) throw AppError.forbidden(r.status === 'approved' ? "An approved request can't be deleted" : "You can't delete this request");
+    }
+    await repo.remove(ids);
+    await audit(actor, 'deleted', null, { ids });
+    return { deleted: ids.length };
+  },
+
+  async comments(actor: Actor, id: number) {
+    await this.get(actor.access, id);
+    return repo.comments(id, actor.userId ?? 0);
+  },
+
+  async addComment(actor: Actor, id: number, comment: string) {
+    const r = await this.get(actor.access, id);
+    if (!r.can.comment) throw AppError.forbidden('This request is closed (rejected): its comments can be viewed but not added to');
+    await repo.addComment(id, actor.userId!, comment);
+    return repo.comments(id, actor.userId ?? 0);
+  },
+
+  async exportCsv(access: ResolvedAccess, q: WorkTypeRequestQuery) {
+    accessService.require(access, W.export);
+    const rows = await repo.list(q, accessService.require(access, W.view));
+    return toCsv<WorkTypeRequest>([
+      ['Employee', (r) => r.employee.name], ['Badge ID', (r) => r.employee.badge_id],
+      ['Requested Work Type', (r) => r.work_type_name], ['Previous/Current Work Type', (r) => r.previous_work_type_name],
+      ['Requested Date', (r) => r.requested_date], ['Requested Till', (r) => (r.is_permanent ? 'Permanent' : r.requested_till)],
+      ['Status', (r) => (r.expired ? 'expired' : r.status)], ['Description', (r) => r.description],
+    ], rows);
+  },
+
+  /** Hourly job: expires undecided requests, reverts finished temporary ones, then applies those that reached their date. */
+  async runDue(date = today()) {
+    const system: Actor = { userId: null, access: { employeeId: null, all: true, roles: [], grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } } };
+    const expired = await repo.expire(date);
+    for (const id of expired) await audit(system, 'expired', id);
+    const { apply: toApply, revert: toRevert } = await repo.due(date);
+    // Finished changes go back first, so a change starting the next day starts from the employee's own work type.
+    for (const id of toRevert) {
+      await repo.transaction(async (trx) => revert((await repo.raw(id, trx))!, trx));
+      await audit(system, 'reverted', id);
+    }
+    for (const id of toApply) {
+      await repo.transaction(async (trx) => apply((await repo.raw(id, trx))!, trx));
+      await audit(system, 'applied', id);
+    }
+    return { expired: expired.length, applied: toApply.length, reverted: toRevert.length };
+  },
+};

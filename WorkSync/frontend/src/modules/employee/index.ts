@@ -20,3 +20,10 @@ export { FaqTagFormDialog } from './submodules/policies-discipline/components/fa
 export type * from './submodules/policies-discipline/types/faq.types';
 export { disciplinaryService } from './submodules/policies-discipline/services/disciplinary.service';
 export type * from './submodules/policies-discipline/types/disciplinary.types';
+export { REQUESTS_PERMISSION } from './submodules/requests/constants/requests.tabs';
+export { shiftRequestService } from './submodules/requests/services/shiftRequest.service';
+export type * from './submodules/requests/types/shiftRequest.types';
+export { workTypeRequestService } from './submodules/requests/services/workTypeRequest.service';
+export type * from './submodules/requests/types/workTypeRequest.types';
+export { documentRequestService } from './submodules/requests/services/documentRequest.service';
+export type * from './submodules/requests/types/documentRequest.types';

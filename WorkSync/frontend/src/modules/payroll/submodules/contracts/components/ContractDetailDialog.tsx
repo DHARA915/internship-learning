@@ -9,6 +9,7 @@ import { useContract } from '@/hooks/queries/payroll/useContracts';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/PageLoader';
 import { LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS, WAGE_TYPE_OPTIONS } from '../constants/contract.options';
 import { STATUS_STYLE, formatWage } from '../constants/contract.status';
@@ -91,7 +92,7 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
                 {(['terms', 'components'] as const).map((t) => (
                   <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
                     className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === t ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
-                    {t === 'terms' ? 'Terms' : <>Components <span className="ml-1 rounded-full bg-muted px-1.5 text-[10px]">0</span></>}
+                    {t === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
                   </button>
                 ))}
               </div>

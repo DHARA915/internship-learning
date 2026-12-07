@@ -17,4 +17,9 @@ export const PREFERENCE_KEYS = {
   configurationColumns: 'configuration.columns',
   /** Employee → Policies & Discipline → Disciplinary Actions: columns shown and their order. */
   disciplinaryColumns: 'employee.disciplinaryColumns',
+  /** Employee → Requests → Shift Requests / Shift Allocations: columns shown and their order. */
+  shiftRequestColumns: 'employee.shiftRequestColumns',
+  shiftAllocationColumns: 'employee.shiftAllocationColumns',
+  /** Employee → Requests → Work Type Requests: columns shown and their order. */
+  workTypeRequestColumns: 'employee.workTypeRequestColumns',
 } as const;

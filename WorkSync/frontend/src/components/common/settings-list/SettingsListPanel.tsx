@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { usePreference } from '@/hooks/queries/auth/usePreference';
+import { useColumnLayout } from '@/hooks/common/useColumnLayout';
+import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -7,7 +8,7 @@ import { GroupedList, type ListGroup } from '@/components/common/GroupedList';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
+import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/cn';
@@ -58,13 +59,6 @@ interface SettingsListPanelProps<T extends SettingsRow> {
   children?: ReactNode;
 }
 
-type Layout = { visible?: string[]; order: string[] };
-/** A saved column choice ({ visible, order }); the default when nothing (or something malformed) is saved. */
-const asLayout = (saved: unknown): Layout => {
-  const s = saved as Partial<Layout> | undefined;
-  return s && Array.isArray(s.order) ? { visible: Array.isArray(s.visible) ? s.visible : undefined, order: s.order } : { order: [] };
-};
-
 const LOOK = {
   bar: {
     root: 'overflow-hidden rounded-md border border-border', head: 'bg-muted px-3 py-3 sm:px-4', title: 'text-[15px]',
@@ -83,30 +77,18 @@ const LOOK = {
  */
 export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelProps<T>) {
   const [confirm, setConfirm] = useState<{ ids: number[]; label: string } | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
   const plural = p.plural ?? `${p.noun.toLowerCase()}s`;
   const look = LOOK[p.look ?? 'bar'];
   const selectable = p.can.delete && !p.groupBy && p.bulkSelect !== false;
-  const shownIds = p.rows.map((r) => r.id);
-  const picked = shownIds.filter((id) => selected.has(id));
+  const sel = useRowSelection(p.rows);
 
-  const [savedLayout, setSavedLayout] = usePreference<Layout>(p.columnsKey);
-  const layout = asLayout(savedLayout);
-  // Updates build on the latest layout: a drag sends the new order and then the visible list, one after the other.
-  const saveLayout = (change: (l: Layout) => Layout) => setSavedLayout((prev) => change(asLayout(prev)));
-  const allColumns = useMemo(() => orderColumns(p.columns ?? [], layout.order), [p.columns, layout.order]);
-  const visibleKeys = layout.visible ?? allColumns.map((c) => c.key);
-  const columns = p.columnsKey ? allColumns.filter((c) => visibleKeys.includes(c.key)) : (p.columns ?? []);
-  const chooser = p.columnsKey && (
-    <ColumnChooser columns={allColumns} visible={visibleKeys} locked={p.primaryColumn}
-      onChange={(visible) => saveLayout((l) => ({ ...l, visible }))} onReorder={(order) => saveLayout((l) => ({ ...l, order }))}
-      onReset={() => saveLayout(() => ({ order: [] }))} />
-  );
+  const layout = useColumnLayout(p.columns ?? [], p.columnsKey);
+  const columns = p.columnsKey ? layout.columns : (p.columns ?? []);
+  const chooser = p.columnsKey && <ColumnChooser {...layout.chooser} locked={p.primaryColumn} />;
 
-  const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const toggleAll = () => setSelected(picked.length === shownIds.length ? new Set() : new Set(shownIds));
+
   const runDelete = () => confirm && p.onDelete(confirm.ids).then(() => {
-    setSelected(new Set());
+    sel.clear();
     if (viewing && confirm.ids.includes(viewing.id)) setViewing(null);
   }).finally(() => setConfirm(null));
 
@@ -143,7 +125,7 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
       actionsHeader={chooser || undefined}
       sort={{ key: p.primaryColumn.sortKey ?? 'name', order: p.order }}
       onSort={p.onToggleOrder}
-      selection={selectable ? { selected, onToggle: toggle, onTogglePage: toggleAll, label: (r) => r.name } : undefined}
+      selection={selectable ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.name } : undefined}
       rowActions={actions ?? (chooser ? () => null : undefined)}
       actionsWidth={actions ? 36 * ((p.can.edit ? 1 : 0) + (p.can.delete ? 1 : 0)) + (chooser ? 80 : 40) : chooser ? 120 : undefined}
       groupBy={p.groupBy}
@@ -166,9 +148,9 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
         <p className={cn('text-xs', look.description)}>{p.description}</p>
 
         {selectable && p.rows.length > 0 && (
-          <SelectionBar className={look.selection} total={p.rows.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())}>
+          <SelectionBar className={look.selection} total={p.rows.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
             <Button variant="destructive" size="sm" className="h-[34px] px-4"
-              onClick={() => setConfirm({ ids: picked, label: picked.length === 1 ? `the selected ${p.noun.toLowerCase()}` : `these ${picked.length} ${plural}` })}>
+              onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? `the selected ${p.noun.toLowerCase()}` : `these ${sel.picked.length} ${plural}` })}>
               <Trash2 className="size-3.5" /> Delete
             </Button>
           </SelectionBar>

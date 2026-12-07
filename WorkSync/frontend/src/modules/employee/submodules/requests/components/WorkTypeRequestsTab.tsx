@@ -1,0 +1,164 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
+import { SelectionBar } from '@/components/common/SelectionBar';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ColumnChooser } from '@/components/common/ColumnChooser';
+import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { PREFERENCE_KEYS } from '@/constants/storageKeys';
+import { formatDate } from '@/utils/date';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
+import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useWorkTypeRequestMutations, useWorkTypeRequests } from '@/hooks/queries/employee/useWorkTypeRequests';
+import { workTypeRequestService } from '../services/workTypeRequest.service';
+import type { RequestTabConfig } from '../constants/requests.tabs';
+import { WORK_TYPE_STATUS_ORDER, WORK_TYPE_STATUS_STYLE, workTypeStatusBadge } from '../constants/workTypeRequest.status';
+import { WORK_TYPE_GROUP_BY, workTypeRequestFilterSections } from '../constants/workTypeRequest.filters';
+import type { WorkTypeRequest, WorkTypeRequestListParams, WorkTypeRequestSortKey, WorkTypeRequestView } from '../types/workTypeRequest.types';
+import { useRequestList } from '../hooks/useRequestList';
+import { useRowSelection } from '@/hooks/common/useRowSelection';
+import { useColumnLayout } from '@/hooks/common/useColumnLayout';
+import { useRequestConfirm } from '../hooks/useRequestConfirm';
+import { RequestDetailDialog } from './RequestDetailDialog';
+import { RequestToolbar } from './RequestToolbar';
+import { RequestViewTabs } from './RequestViewTabs';
+import { StatusLegend } from './StatusLegend';
+import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
+import { WorkTypeRequestFormDialog, type WorkTypeRequestFormTarget } from './WorkTypeRequestFormDialog';
+import { WorkTypeRequestComments } from './WorkTypeRequestComments';
+import { MyWorkTypeBadge } from './MyWorkTypeBadge';
+import { PersonCell, StatusCell } from './requestCells';
+import { commentColumn, historyText, requestActionsWidth, statusColumn, tillText } from './requestColumns';
+import { personLabel } from './personLabel';
+
+const P = PERMISSIONS.workTypeRequest;
+type Row = WorkTypeRequest;
+
+/** Horilla work type request "Details" fields. */
+const detailFields = (r: Row): [string, ReactNode][] => [
+  ['Requested work type', r.work_type_name],
+  ['Previous work type', r.previous_work_type_name ?? 'None'],
+  ['Requested date', formatDate(r.requested_date)],
+  ['Requested till', r.is_permanent ? 'Permanent' : formatDate(r.requested_till)],
+  ['Status', <StatusCell status={workTypeStatusBadge(r)} />],
+  ['Permanent request', r.is_permanent ? 'Yes' : 'No'],
+  ['Description', r.description],
+];
+
+const VIEW_LABEL: Record<WorkTypeRequestView, string> = { mine: 'My Requests', team: 'Team Requests' };
+const VIEW_NOTE: Record<WorkTypeRequestView, string> = {
+  mine: 'Your own work type requests. Your reporting manager approves or rejects them.',
+  team: 'Work type requests from your team, waiting for your decision.',
+};
+/** Columns hidden until chosen in the column chooser (Horilla's default columns leave them out). */
+const HIDDEN_BY_DEFAULT = ['description', 'comment', 'history'];
+
+/**
+ * Employee → Requests → Work Type Requests (Horilla): Search, Filter, Actions, Create; "Select (N)"; the status legend;
+ * status-coloured rows; the column chooser; Group By; Approve / Reject / Duplicate / Edit / Delete per row and in the
+ * details window. Employees see their own requests; approvers get My Requests / Team Requests. What each row allows
+ * comes from the server (`can`).
+ */
+export function WorkTypeRequestsTab({ tab }: { tab: RequestTabConfig }) {
+  const { can, scopeOf, employeeId } = usePermission();
+  // Approvers linked to an employee: My Requests (manage their own, never decide them) and Team Requests (decide the others').
+  const views: WorkTypeRequestView[] = employeeId !== null && can(P.approve) ? ['mine', 'team'] : [];
+  const split = views.length > 0;
+  const [chosenView, setView] = useState<WorkTypeRequestView>('mine');
+  const view = split ? chosenView : undefined;
+  const team = view === 'team';
+  /** Team Requests: only actions whose scope reaches other employees. */
+  const forView = (key: string) => (team ? !['own', null].includes(scopeOf(key)) : can(key));
+  const allowed = { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+  const { data: lookups } = useEmployeeLookups();
+  const m = useWorkTypeRequestMutations();
+
+  const list = useRequestList<WorkTypeRequestSortKey>('created');
+  const params: WorkTypeRequestListParams = { ...list.serverFilters, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
+  const query = useWorkTypeRequests(params);
+  const rows = useMemo(() => query.data ?? [], [query.data]);
+  const sections = useMemo(() => workTypeRequestFilterSections(lookups), [lookups]);
+  const chips = describeFilters(sections, list.filters);
+  const sel = useRowSelection(rows);
+
+  // Dialogs.
+  const [form, setForm] = useState<WorkTypeRequestFormTarget>(null);
+  const [viewing, setViewing] = useState<Row | null>(null);
+  const shown = viewing ? (rows.find((r) => r.id === viewing.id) ?? viewing) : null;
+  const [commentsFor, setCommentsFor] = useState<Row | null>(null);
+  const confirm = useRequestConfirm<Row>({
+    noun: 'work type request', putBack: 'work type',
+    remove: m.remove.mutateAsync, approve: m.approve.mutateAsync, reject: m.reject.mutateAsync,
+    bulk: (action, ids) => m.bulk.mutateAsync({ action, ids }),
+    onBulkDone: (ids) => { sel.clear(); if (viewing && ids.includes(viewing.id)) setViewing(null); },
+  });
+
+  // Columns (Horilla): Employee is fixed; the others can be hidden or reordered (saved per user).
+  const primaryColumn: DataTableColumn<Row> = { key: 'employee', header: 'Employee', sortKey: 'employee', width: 200, cell: (r) => <PersonCell person={r.employee} />, text: (r) => personLabel(r.employee) };
+  const allColumns: DataTableColumn<Row>[] = useMemo(() => [
+    { key: 'work_type_name', header: 'Requested Work Type', width: 170 },
+    { key: 'previous_work_type_name', header: 'Previous/Current Work Type', width: 200 },
+    { key: 'requested_date', header: 'Requested Date', sortKey: 'requested_date', width: 140 },
+    { key: 'requested_till', header: 'Requested Till', sortKey: 'requested_till', width: 130, text: tillText },
+    statusColumn<Row>(workTypeStatusBadge),
+    { key: 'description', header: 'Description', width: 200 },
+    commentColumn<Row>(setCommentsFor),
+    { key: 'history', header: 'History', width: 220, text: (r: Row) => historyText(r, WORK_TYPE_STATUS_STYLE[r.status].label) },
+  ], []);
+  const layout = useColumnLayout(allColumns, PREFERENCE_KEYS.workTypeRequestColumns, HIDDEN_BY_DEFAULT);
+
+  const handlers: RequestRowHandlers<Row> = {
+    onApprove: allowed.approve ? confirm.approve : undefined,
+    onReject: allowed.approve ? confirm.reject : undefined,
+    onDuplicate: allowed.create ? (r) => { setViewing(null); setForm({ mode: 'duplicate', row: r }); } : undefined,
+    onEdit: allowed.edit ? (r) => { setViewing(null); setForm({ mode: 'edit', row: r }); } : undefined,
+    onDelete: allowed.delete ? confirm.del : undefined,
+  };
+  const grouping = list.groupBy ? WORK_TYPE_GROUP_BY[list.groupBy] : undefined;
+
+  return (
+    <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
+      <RequestToolbar title={tab.title} titleExtra={<MyWorkTypeBadge />} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
+        onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+        bulk={{
+          selectedCount: sel.picked.length,
+          onExport: allowed.export ? () => workTypeRequestService.exportCsv(params, sel.picked) : undefined,
+          onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
+          onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
+          onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (r) => r.can.delete) : undefined,
+        }} />
+      <div className="p-2 sm:px-2.5">
+        <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(v) => { setView(v); sel.clear(); }} />
+        <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{view ? VIEW_NOTE[view] : tab.description}</p>
+        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
+          <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />
+          <StatusLegend order={WORK_TYPE_STATUS_ORDER} styles={WORK_TYPE_STATUS_STYLE} active={list.filters.status} onToggle={list.toggleStatus} />
+        </div>
+        <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
+        {query.error
+          ? <EmptyState title={query.error.message}><Button variant="link" onClick={() => void query.refetch()}>Retry</Button></EmptyState>
+          : (
+            <DataTable<Row>
+              rows={rows} loading={query.isLoading}
+              empty={<EmptyState title={list.search || chips.length ? 'No work type requests match' : 'No records available at the moment'} />}
+              primaryColumn={primaryColumn} columns={layout.columns}
+              actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={list.sort} onSort={list.toggleSort}
+              selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.employee.name }}
+              rowAccent={(r) => WORK_TYPE_STATUS_STYLE[r.status].edge}
+              groupBy={grouping && ((r) => ({ key: grouping.of(r), label: grouping.of(r) }))} expandAll={!!list.search}
+              rowActions={(r) => <RequestRowActions row={r} handlers={handlers} undoTitle="Undo the approval: the previous work type is put back" />}
+              actionsWidth={requestActionsWidth(handlers)}
+              onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
+          )}
+      </div>
+
+      <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...handlers} />
+      <WorkTypeRequestFormDialog target={form} onClose={() => setForm(null)} />
+      <WorkTypeRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
+      <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
+        onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />
+      <ConfirmDialog {...confirm.dialog} />
+    </section>
+  );
+}

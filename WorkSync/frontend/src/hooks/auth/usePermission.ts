@@ -50,6 +50,18 @@ export const PERMISSIONS = {
     view: 'employee.disciplinary_action.view', create: 'employee.disciplinary_action.create', edit: 'employee.disciplinary_action.edit',
     delete: 'employee.disciplinary_action.delete', loginBlock: 'employee.disciplinary_action.login_block',
   },
+  shiftRequest: {
+    view: 'employee.shift_request.view', create: 'employee.shift_request.create', edit: 'employee.shift_request.edit',
+    delete: 'employee.shift_request.delete', approve: 'employee.shift_request.approve', export: 'employee.shift_request.export',
+  },
+  workTypeRequest: {
+    view: 'employee.work_type_request.view', create: 'employee.work_type_request.create', edit: 'employee.work_type_request.edit',
+    delete: 'employee.work_type_request.delete', approve: 'employee.work_type_request.approve', export: 'employee.work_type_request.export',
+  },
+  documentRequest: {
+    view: 'employee.document_request.view', create: 'employee.document_request.create', edit: 'employee.document_request.edit',
+    delete: 'employee.document_request.delete', approve: 'employee.document_request.approve', upload: 'employee.document_request.upload',
+  },
   penalty: { view: 'employee.penalty.view', create: 'employee.penalty.create', edit: 'employee.penalty.edit', delete: 'employee.penalty.delete' },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',

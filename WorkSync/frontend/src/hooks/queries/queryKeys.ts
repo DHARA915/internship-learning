@@ -46,6 +46,25 @@ export const queryKeys = {
     options: () => [...queryKeys.disciplinaryActions.all, 'options'] as const,
     actionTypes: () => [...queryKeys.disciplinaryActions.all, 'action-types'] as const,
   },
+  shiftRequests: {
+    all: ['shift-requests'] as const,
+    list: (params: object) => [...queryKeys.shiftRequests.all, 'list', params] as const,
+    options: () => [...queryKeys.shiftRequests.all, 'options'] as const,
+    myShift: () => [...queryKeys.shiftRequests.all, 'my-shift'] as const,
+    comments: (id: number) => [...queryKeys.shiftRequests.all, 'comments', id] as const,
+  },
+  workTypeRequests: {
+    all: ['work-type-requests'] as const,
+    list: (params: object) => [...queryKeys.workTypeRequests.all, 'list', params] as const,
+    options: () => [...queryKeys.workTypeRequests.all, 'options'] as const,
+    myWorkType: () => [...queryKeys.workTypeRequests.all, 'my-work-type'] as const,
+    comments: (id: number) => [...queryKeys.workTypeRequests.all, 'comments', id] as const,
+  },
+  documentRequests: {
+    all: ['document-requests'] as const,
+    list: (params: object) => [...queryKeys.documentRequests.all, 'list', params] as const,
+    options: () => [...queryKeys.documentRequests.all, 'options'] as const,
+  },
   faq: {
     all: ['faq'] as const,
     categories: (params: object) => [...queryKeys.faq.all, 'categories', params] as const,

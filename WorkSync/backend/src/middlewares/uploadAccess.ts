@@ -4,6 +4,7 @@ import { AppError } from '../utils/AppError.js';
 import { loadAccess } from './authorize.js';
 import { accessService } from '../services/access/access.service.js';
 import { uploadRepository } from '../repositories/access/access.upload.repository.js';
+import { documentRequestRepository } from '../repositories/employee/employee.documentRequest.repository.js';
 import { policyService } from '../services/employee/employee.policy.service.js';
 import { disciplinaryService } from '../services/employee/employee.disciplinary.service.js';
 
@@ -11,6 +12,7 @@ import { disciplinaryService } from '../services/employee/employee.disciplinary.
 const PRIVATE: [prefix: string, owner: (url: string) => Promise<number | undefined>, key: string][] = [
   ['/contracts/', uploadRepository.contractOwner, P.contract.view],
   ['/employee-documents/', uploadRepository.documentOwner, P.document.view],
+  ['/document-requests/', documentRequestRepository.fileOwner, P.documentRequest.view],
 ];
 
 /** Serves contract and employee documents only to users whose permission scope reaches that employee. */
