@@ -5,6 +5,7 @@ import {
   CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client,
 } from '@aws-sdk/client-s3';
 import { env } from '../config/env.js';
+import { logger } from '../config/logger.js';
 import { UPLOAD_ROOT } from '../config/uploads.js';
 
 /**
@@ -50,7 +51,7 @@ export async function deleteStored(url: string | null | undefined): Promise<void
   const key = url ? keyOf(url) : null;
   if (!key) return;
   fs.rmSync(localPath(key), { force: true });
-  if (isCloud()) await s3().send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key })).catch(() => undefined);
+  if (isCloud()) await s3().send(new DeleteObjectCommand({ Bucket: env.S3_BUCKET, Key: key })).catch((err: unknown) => logger.warn({ err, key }, 'Could not delete a file from the bucket (it stays there as an orphan)'));
 }
 
 /** Copies one stored file to a new URL (a duplicate / approved copy), wherever the source lives. */

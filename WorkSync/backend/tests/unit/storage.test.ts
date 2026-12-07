@@ -15,6 +15,7 @@ vi.mock('@aws-sdk/client-s3', () => {
     GetObjectCommand: cmd('GetObjectCommand'), HeadObjectCommand: cmd('HeadObjectCommand'),
   };
 });
+vi.mock('../../src/config/logger.js', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('../../src/config/env.js', () => ({
   env: { STORAGE_DRIVER: 's3', S3_ENDPOINT: 'https://s3.example.test', S3_REGION: 'auto', S3_BUCKET: 'bkt', S3_ACCESS_KEY_ID: 'k', S3_SECRET_ACCESS_KEY: 's', NODE_ENV: 'test' },
 }));
