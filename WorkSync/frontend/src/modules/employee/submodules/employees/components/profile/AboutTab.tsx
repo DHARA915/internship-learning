@@ -97,7 +97,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Work Type" value={chip(s.work_type)} />
             <Row label="Employee Type" value={chip(s.employee_type)} />
             <Row label="Reporting Manager" value={w?.reporting_manager_id && s.reporting_manager
-              ? <Chip to={paths.employee.view(w.reporting_manager_id)}><Avatar size="xs" />{s.reporting_manager}</Chip> : null} />
+              ? <Chip to={reaches(PERMISSIONS.employee.view, w.reporting_manager_id) ? paths.employee.view(w.reporting_manager_id) : undefined}><Avatar size="xs" />{s.reporting_manager}</Chip> : null} />
             <Row label="Salary" value={contract
               ? <Chip to={editContract ? paths.payroll.updateContract(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
             <Row label="Company" value={chip(s.company)} />
