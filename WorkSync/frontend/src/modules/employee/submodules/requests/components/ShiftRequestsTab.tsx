@@ -167,6 +167,8 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
     onEdit: allowed.edit ? (r) => { setViewing(null); setForm({ mode: 'edit', row: r }); } : undefined,
     onDelete: allowed.delete ? confirm.del : undefined,
   };
+  // A swap asked of you (you are the partner) is answered, never duplicated: only your own requests can be copied.
+  const handlersFor = (r: Row): RequestRowHandlers<Row> => (r.employee.id === employeeId ? handlers : { ...handlers, onDuplicate: undefined });
   // Received Requests always show Accept / Decline; once answered (see Status) they stay, disabled.
   const showRespond = (r: Row) => r.can.respond || view === 'received';
   const actions = (r: Row) => (
@@ -177,7 +179,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
           <RowActionButton tone="danger" label="Not available" disabled={!r.can.respond} className="disabled:opacity-40" onClick={() => respond(r, false)}><UserX /></RowActionButton>
         </>
       )}
-      <RequestRowActions row={r} handlers={handlers} undoTitle="Undo the approval: the previous shift is put back" />
+      <RequestRowActions row={r} handlers={handlersFor(r)} undoTitle="Undo the approval: the previous shift is put back" />
     </>
   );
   const grouping = list.groupBy ? GROUP_BY[list.groupBy] : undefined;
@@ -217,7 +219,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
           )}
       </div>
 
-      <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...handlers} />
+      <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...(shown ? handlersFor(shown) : handlers)} />
       <ShiftRequestFormDialog target={form} kind={kind} lockedEmployee={pinned} onClose={() => setForm(null)} />
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}

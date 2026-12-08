@@ -79,7 +79,8 @@ export const shiftRequestRepository = {
       const like = `%${f.name_or_badge}%`;
       q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
     }
-    if (f.employee_id) q.where('r.employee_id', f.employee_id);
+    // Swaps involve two people: the employee's own profile lists the ones they asked for and the ones asked of them.
+    if (f.employee_id) q.where((w) => (f.tab === 'allocations' ? w.where('r.employee_id', f.employee_id!).orWhere('r.reallocate_to', f.employee_id!) : w.where('r.employee_id', f.employee_id!)));
     for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
     if (f.gender) q.where('e.gender', f.gender);
     if (f.is_active) q.where('e.is_active', f.is_active === 'true');
