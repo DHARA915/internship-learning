@@ -3,13 +3,10 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
-import { SettingsFormDialog, type SettingsValues } from '@/components/common/settings-list';
 import { ApiError } from '@/services/http/apiError';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
-import { useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
 import { useRotationAssignMutations, useRotationOptions } from '@/hooks/queries/employee/useRotationAssigns';
-import { CONFIG, toBody, toFormValues, type ConfigOptions } from '../../configuration/constants/configuration.config';
+import { CreateConfigItemDialog } from '../../configuration/components/CreateConfigItemDialog';
 import { personLabel } from '../../requests/components/personLabel';
 import { BASED_ON, CREATE_ROTATION, MONTH_DAYS, ROTATION_CONFIG, WEEKDAYS } from '../constants/rotationAssign.config';
 import type { BasedOn, RotationAssign, RotationKind } from '../types/rotationAssign.types';
@@ -112,23 +109,6 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
     }
   };
 
-  // "Create Rotating Shift": the Configuration window, then the new one is picked.
-  const cfg = CONFIG[c.configTab];
-  const { data: lookups } = useEmployeeLookups();
-  const configMutations = useConfigurationMutations(c.configTab);
-  const configFields = useMemo(() => {
-    const o: ConfigOptions = {
-      shifts: (lookups?.shifts ?? []).map((s) => ({ value: String(s.id), label: s.name })),
-      workTypes: (lookups?.workTypes ?? []).map((w) => ({ value: String(w.id), label: w.name })),
-    };
-    return cfg.fields(o, false);
-  }, [cfg, lookups]);
-  const createRotation = async (v: SettingsValues) => {
-    const made = (await configMutations.create.mutateAsync(toBody(configFields, v))) as { id?: number } | undefined;
-    toast.success(`${cfg.noun} created successfully.`);
-    if (made?.id) set({ rotation_id: String(made.id) });
-  };
-
   const footer = (
     <>
       {!editing && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
@@ -169,9 +149,7 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
           </DialogContent>
         )}
       </Dialog>
-      <SettingsFormDialog
-        open={creating} onClose={() => setCreating(false)} resetKey="ra-create" title={`Create ${cfg.formNoun ?? cfg.noun}`}
-        fields={configFields} steps={cfg.steps} idPrefix="ra-cfg" initialValues={toFormValues(configFields)} onSubmit={createRotation} />
+      <CreateConfigItemDialog type={c.configTab} open={creating} onClose={() => setCreating(false)} onCreated={(id) => id && set({ rotation_id: String(id) })} />
     </>
   );
 }

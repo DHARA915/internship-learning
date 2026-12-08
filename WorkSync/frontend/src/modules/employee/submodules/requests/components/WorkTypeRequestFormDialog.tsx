@@ -1,18 +1,23 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FormField } from '@/components/common/form-field';
-import { usePermission } from '@/hooks/auth/usePermission';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useWorkTypeRequestMutations, useWorkTypeRequestOptions } from '@/hooks/queries/employee/useWorkTypeRequests';
 import type { WorkTypeRequest } from '../types/workTypeRequest.types';
 import { duplicateDates, todayIso, useRequestForm, validateRequest, type RequestFormTarget, type RequestFormValues } from '../hooks/useRequestForm';
 import { RequestFormDialog, RequestPeriodFields } from './RequestFormDialog';
 import { personLabel } from './personLabel';
+import { CreateConfigItemDialog } from '../../configuration/components/CreateConfigItemDialog';
+
+/** Last option of the Requesting Work Type list: opens the Configuration "Create Work Type" window. */
+const CREATE_WORK_TYPE = '__create__';
 
 export type WorkTypeRequestFormTarget = RequestFormTarget<WorkTypeRequest>;
 type Values = RequestFormValues & { work_type_id: string };
 
 /** Horilla "Work Type Request": Employee, Requesting Work Type, Requested Date / Till, Description and Permanent Request. */
 export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: { target: WorkTypeRequestFormTarget; /** A new request is for this employee (their profile). */ lockedEmployee?: number; onClose: () => void }) {
-  const { employeeId: me, isSuperAdmin } = usePermission();
+  const { employeeId: me, isSuperAdmin, can } = usePermission();
+  const [creatingWorkType, setCreatingWorkType] = useState(false);
   const { data: options } = useWorkTypeRequestOptions(!!target);
   const { save } = useWorkTypeRequestMutations();
   const { values, errors, set, submit, busy, row, editing } = useRequestForm<Values, WorkTypeRequest>({
@@ -41,7 +46,10 @@ export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: {
   const employeeOptions = employees.map((e) => ({ value: String(e.id), label: personLabel(e) }));
   const current = employees.find((e) => String(e.id) === values.employee_id);
   // The employee's current work type isn't offered (the server refuses it too).
-  const workTypeOptions = (options?.workTypes ?? []).filter((t) => t.id !== current?.work_type_id).map((t) => ({ value: String(t.id), label: t.name }));
+  const workTypeOptions = [
+    ...(options?.workTypes ?? []).filter((t) => t.id !== current?.work_type_id).map((t) => ({ value: String(t.id), label: t.name })),
+    ...(can(PERMISSIONS.configTab['work-types'].create) ? [{ value: CREATE_WORK_TYPE, label: 'Create Work Type' }] : []),
+  ];
 
   const title = editing ? 'Edit Work Type Request' : target?.mode === 'duplicate' ? 'Duplicate Work Type Request' : 'Work Type Request';
   return (
@@ -49,8 +57,10 @@ export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: {
       <FormField type="select" name="employee_id" id="wtr-employee" label="Employee" required placeholder="---Choose Employee---"
         options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee} onChange={(v) => set({ employee_id: v, work_type_id: '' })} />
       <FormField type="select" name="work_type_id" id="wtr-work-type" label="Requesting Work Type" required placeholder="Select option"
-        options={workTypeOptions} value={values.work_type_id} error={errors.work_type_id} onChange={(v) => set({ work_type_id: v })} />
+        options={workTypeOptions} value={values.work_type_id} error={errors.work_type_id}
+        onChange={(v) => (v === CREATE_WORK_TYPE ? setCreatingWorkType(true) : set({ work_type_id: v }))} />
       <RequestPeriodFields idPrefix="wtr" values={values} errors={errors} set={set} />
+      <CreateConfigItemDialog type="work-types" open={creatingWorkType} onClose={() => setCreatingWorkType(false)} onCreated={(id) => id && set({ work_type_id: String(id) })} />
     </RequestFormDialog>
   );
 }
