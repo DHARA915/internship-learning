@@ -12,7 +12,7 @@ vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (
 vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder: unknown) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.dashboard.repository.js', () => ({
   employeeDashboardRepository: {
-    distribution: vi.fn(), perManager: vi.fn(), jobPositions: vi.fn(), movement: vi.fn(), headcount: vi.fn(), newEmployees: vi.fn(), expiringDocuments: vi.fn(), pending: vi.fn(),
+    distribution: vi.fn(), departmentStatus: vi.fn(), perManager: vi.fn(), jobPositions: vi.fn(), movement: vi.fn(), headcount: vi.fn(), newEmployees: vi.fn(), expiringDocuments: vi.fn(), pending: vi.fn(),
   },
 }));
 vi.mock('../../../src/repositories/employee/employee.shiftRoster.repository.js', () => ({
@@ -47,6 +47,7 @@ describe('/api/employee-dashboard', () => {
     vi.clearAllMocks();
     repo.pending.mockResolvedValue({ documents: 4, workTypes: 3, shifts: 1, swaps: 2, swapsToAnswer: 5 });
     repo.distribution.mockResolvedValue([{ name: 'Office', value: 7 }, { name: 'Remote', value: 3 }]);
+    repo.departmentStatus.mockResolvedValue([{ name: 'Sales (Active)', value: 4 }, { name: 'Sales (Inactive)', value: 1 }]);
     repo.perManager.mockResolvedValue([{ name: 'Emily', value: 4 }]);
     repo.jobPositions.mockResolvedValue([{ department: 'Eng', position: 'Dev', value: 3 }, { department: 'Eng', position: 'QA', value: 1 }, { department: 'HR', position: 'Exec', value: 2 }]);
     repo.movement.mockResolvedValue([]);
@@ -74,6 +75,7 @@ describe('/api/employee-dashboard', () => {
     const res = await (await signedIn(grants('direct_reports', 'employee.dashboard.view'))).get('/api/employee-dashboard');
     expect(res.body.view).toBe('team');
     expect(res.body.cards).toEqual([]); // no request permissions → no request cards
+    expect(res.body.charts.departments).toEqual([{ name: 'Sales (Active)', value: 4 }, { name: 'Sales (Inactive)', value: 1 }]);
     expect(repo.headcount).toHaveBeenCalledWith(expect.objectContaining({ scope: 'direct_reports' }));
   });
 

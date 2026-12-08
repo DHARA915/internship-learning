@@ -76,7 +76,7 @@ export const employeeDashboardService = {
 
     const sixMonths = lastMonths(date, 6);
     const [workTypes, shifts, departments, perManager, jobs, movement, headcount, joined] = await Promise.all([
-      repo.distribution(ctx, 'work_types', 'work_type_id'), repo.distribution(ctx, 'shifts', 'shift_id'), repo.distribution(ctx, 'departments', 'department_id'),
+      repo.distribution(ctx, 'work_types', 'work_type_id'), repo.distribution(ctx, 'shifts', 'shift_id'), view === 'team' ? repo.departmentStatus(ctx) : repo.distribution(ctx, 'departments', 'department_id'),
       repo.perManager(ctx), repo.jobPositions(ctx), repo.movement(ctx, `${sixMonths[0]}-01`), repo.headcount(ctx), repo.newEmployees(ctx, addDays(date, -30), 6),
     ]);
 

@@ -19,6 +19,16 @@ export const employeeDashboardRepository = {
     return rows as Slice[];
   },
 
+  /** Employees per department split by status: one slice per department and status ("Engineering (Active)", "Engineering (Inactive)"). */
+  async departmentStatus(ctx: ScopeCtx): Promise<Slice[]> {
+    const rows = await applyEmployeeScope(
+      db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').leftJoin('departments as d', 'd.id', 'w.department_id'), 'e.id', ctx)
+      .groupByRaw("coalesce(d.name, 'Not set'), e.is_active")
+      .select(db.raw("coalesce(d.name, 'Not set') || case when e.is_active then ' (Active)' else ' (Inactive)' end as name"), db.raw('count(*)::int as value'))
+      .orderBy('value', 'desc').orderBy('name');
+    return rows as Slice[];
+  },
+
   /** Active direct reports per reporting manager (managers of anyone in scope), the 10 largest teams. */
   async perManager(ctx: ScopeCtx): Promise<Slice[]> {
     const rows = await active(ctx).join('employees as m', 'm.id', 'w.reporting_manager_id').groupBy('m.id', 'm.first_name', 'm.last_name')

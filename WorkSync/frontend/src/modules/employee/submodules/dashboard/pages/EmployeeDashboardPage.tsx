@@ -48,7 +48,7 @@ export default function EmployeeDashboardPage() {
   const body = (key: string) => {
     if (key === 'my_week') return <MyWeek week={data.me?.week ?? []} today={data.date} />;
     if (key === 'my_rotations') return <MyRotations shift={data.me?.shift_rotation ?? null} workType={data.me?.work_type_rotation ?? null} />;
-    return data.charts ? <DashboardChart widgetKey={key} charts={data.charts} /> : null;
+    return data.charts ? <DashboardChart widgetKey={key} charts={data.charts} view={data.view} /> : null;
   };
 
   return (
