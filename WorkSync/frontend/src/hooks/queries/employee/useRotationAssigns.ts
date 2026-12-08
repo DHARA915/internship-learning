@@ -15,6 +15,9 @@ export function useRotationAssignMutations(kind: RotationKind) {
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all }),
     qc.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }),
+    // Assigning a rotation closes the employee's pending requests, so those lists change too (profile tab and Requests pages).
+    qc.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }),
+    qc.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all }),
   ]);
   return {
     create: useMutation({ mutationFn: (input: RotationAssignInput) => rotationAssignService.create(kind, input), onSuccess: refresh }),

@@ -7,7 +7,7 @@ import { DataTable, RowActionButton, type DataTableColumn } from '@/components/c
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
-import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection } from '@/components/common/FilterDrawer';
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
@@ -32,6 +32,10 @@ const VIEW_LABEL: Record<RotationKind, Record<RotationAssignView, string>> = {
   shift: { team: 'Assign Rotating Shift', mine: 'My Rotating Shift' },
   work_type: { team: 'Assign Rotating Work Type', mine: 'My Rotating Work Type' },
 };
+
+/** Inside one employee's profile the list is already theirs: drop the Employee / name filters. */
+const PINNED_HIDDEN = ['employee_id', 'name_or_badge'];
+const forProfile = (sections: FilterSection[]) => sections.map((s) => ({ ...s, fields: s.fields.filter((f) => !PINNED_HIDDEN.includes(f.key)) })).filter((s) => s.fields.length);
 
 /** Legend / quick filter, like the Requests status pills: the dot and the row's left edge. */
 const STATUS_STYLE: Record<RotationAssignStatus, { label: string; dot: string; edge: string }> = {
@@ -71,7 +75,7 @@ export function RotationAssignTab({ kind, employeeId: pinned }: { kind: Rotation
   const params: RotationAssignListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), status: list.filters.status as RotationAssignStatus | undefined, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useRotationAssigns(kind, params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
-  const sections = useMemo(() => rotationFilterSections(kind, lookups, options), [kind, lookups, options]);
+  const sections = useMemo(() => (pinned === undefined ? (x: FilterSection[]) => x : forProfile)(rotationFilterSections(kind, lookups, options)), [kind, lookups, options, pinned]);
   const chips = describeFilters(sections, list.filters);
   const sel = useRowSelection(rows);
 

@@ -64,7 +64,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const [photo, setPhoto] = useState<PhotoChange>(null);
   const [creating, setCreating] = useState<{ field: Path; target: LookupTarget; name: string } | null>(null);
   const form = useForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' });
-  const { control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, formState: { errors, isDirty } } = form;
+  const { control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, formState: { errors, isDirty, dirtyFields } } = form;
   useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
 
   const personalCountry = watch('personal.country');
@@ -83,10 +83,22 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     const jobRole = lookups.jobRoles.find((r) => String(r.id) === role);
     if (role && pos && jobRole && String(jobRole.job_position_id) !== pos) setValue('work.job_role_id', '', clear);
   }, [dept, pos, role, lookups, setValue]);
+  // Changing the department drops a reporting manager who is not in the new one (a saved manager is kept until the department is changed).
+  const manager = watch('work.reporting_manager_id');
+  const deptChanged = !!dirtyFields.work?.department_id;
+  useEffect(() => {
+    if (!lookups || !deptChanged || !dept || !manager) return;
+    const chosen = lookups.managers.find((x) => String(x.id) === manager);
+    if (chosen && String(chosen.department_id) !== dept) setValue('work.reporting_manager_id', '', { shouldDirty: true });
+  }, [dept, manager, deptChanged, lookups, setValue]);
   const sections = useMemo<SectionDef[][]>(() => {
     const positions = (lookups?.jobPositions ?? []).filter((p) => !dept || String(p.department_id) === dept);
     const roles = (lookups?.jobRoles ?? []).filter((r) => !pos || String(r.job_position_id) === pos);
-    const managers = (lookups?.managers ?? []).filter((x) => x.id !== employeeId);
+    // Reporting Manager: people of the chosen department (everyone until a department is chosen). The saved manager stays listed, so a
+    // department head who reports to someone in another department keeps that manager when the form opens.
+    const chosenManager = watch('work.reporting_manager_id');
+    const managers = (lookups?.managers ?? []).filter((x) => x.id !== employeeId
+      && (!dept || String(x.department_id) === dept || String(x.id) === chosenManager));
     const countries = opt(COUNTRIES);
     const departments = named(lookups?.departments);
     /** State options for a country; keeps a saved value that is not in the list (e.g. older free text). */

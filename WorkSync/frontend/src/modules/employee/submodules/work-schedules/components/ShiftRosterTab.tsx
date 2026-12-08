@@ -28,7 +28,9 @@ const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
 const dayHead = (d: string) => ({ weekday: WEEKDAY.format(new Date(`${d}T00:00:00`)), label: DAY_MONTH.format(new Date(`${d}T00:00:00`)) });
 
-const CHIP = 'inline-flex max-w-full items-center rounded-md border px-2.5 py-1 text-xs font-medium';
+const CHIP = 'inline-flex w-[92px] max-w-full items-center justify-center rounded-md border px-2 py-1 text-xs font-medium';
+/** Table cell box: a thin border round every cell with a small gap between them (Horilla's roster grid). */
+const BOX = 'border border-border rounded-[3px]';
 
 /** One day: the shift as a blue chip, OFF as an amber one; days that were changed (roster, request, rotation) carry a small dot. */
 function CellBody({ cell }: { cell: RosterCell }) {
@@ -36,7 +38,7 @@ function CellBody({ cell }: { cell: RosterCell }) {
   const dot = cell.source !== 'regular' && <span aria-hidden className="mr-1.5 size-1.5 shrink-0 rounded-full bg-primary" />;
   if (cell.off) return <span title={tip} className={cn(CHIP, 'border-amber-200 bg-amber-50 text-amber-700')}>{dot}OFF</span>;
   if (!cell.shift_name) return <span className="text-xs text-text-soft" title="No shift">-</span>;
-  return <span title={`${cell.shift_name} · ${tip}`} className={cn(CHIP, 'border-blue-200 bg-blue-50 text-blue-700')}>{dot}<span className="truncate">{cell.shift_name}</span></span>;
+  return <span title={`${cell.shift_name} · ${tip}`} className={cn(CHIP, 'border-indigo-200 bg-indigo-50 text-indigo-700')}>{dot}<span className="truncate">{cell.shift_name}</span></span>;
 }
 
 /**
@@ -46,7 +48,7 @@ function CellBody({ cell }: { cell: RosterCell }) {
  * rotation or the regular shift) is worked out by the server. Actions → Export takes the selected employees, or all.
  */
 export function ShiftRosterTab() {
-  const { can } = usePermission();
+  const { can, employeeId: me } = usePermission();
   const { data: lookups } = useEmployeeLookups();
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim());
@@ -108,18 +110,18 @@ export function ShiftRosterTab() {
           : !data?.rows.length ? <EmptyState title={search || chips.length ? 'No employees match' : 'No records available at the moment'} />
           : (
             <div className="max-h-[calc(100dvh-380px)] overflow-auto rounded-md border border-border">
-              <table className="w-full min-w-max border-separate border-spacing-0 text-sm">
+              <table className="w-full min-w-max border-separate text-sm [border-spacing:3px]">
                 <thead>
                   <tr>
-                    <th scope="col" className="sticky top-0 left-0 z-30 w-11 min-w-11 border-b border-border bg-muted px-3 py-2.5">
+                    <th scope="col" className={cn('sticky top-0 left-0 z-30 w-11 min-w-11 bg-card px-3 py-2.5', BOX)}>
                       <input type="checkbox" aria-label="Select all employees" checked={picked.length === rowIds.length && rowIds.length > 0} onChange={toggleAll} />
                     </th>
-                    <th scope="col" className="sticky top-0 left-11 z-30 min-w-[210px] border-b border-border bg-muted px-3 py-2.5 text-left font-semibold">Employee</th>
-                    <th scope="col" className="sticky top-0 z-20 min-w-[130px] border-b border-border bg-muted px-3 py-2.5 text-left font-semibold">Department</th>
+                    <th scope="col" className={cn('sticky top-0 left-11 z-30 min-w-[210px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Employee</th>
+                    <th scope="col" className={cn('sticky top-0 z-20 min-w-[130px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Department</th>
                     {data.days.map((d) => {
                       const h = dayHead(d);
                       return (
-                        <th key={d} scope="col" className="sticky top-0 z-20 min-w-[120px] border-b border-border bg-muted px-2 py-2 text-center font-medium">
+                        <th key={d} scope="col" className={cn('sticky top-0 z-20 min-w-[120px] bg-card px-2 py-2 text-center font-medium', BOX)}>
                           <span className={cn('inline-block rounded-md px-2.5 py-0.5 leading-tight', d === todayIso ? 'bg-primary text-white' : 'text-text-soft')}>
                             <span className="block text-sm font-semibold">{h.weekday}</span><span className="block text-xs">{h.label}</span>
                           </span>
@@ -129,18 +131,25 @@ export function ShiftRosterTab() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.map((row) => (
-                    <tr key={row.employee.id} className="hover:bg-muted/40">
-                      <td className="sticky left-0 z-10 w-11 border-b border-border bg-surface px-3 py-2">
+                  {data.rows.map((row) => {
+                    // The signed-in person's own row: first in the list, and in a dull tint.
+                    const mine = row.employee.id === me;
+                    const tint = mine ? 'bg-accent' : 'bg-card';
+                    return (
+                    <tr key={row.employee.id} aria-current={mine || undefined}>
+                      <td className={cn('sticky left-0 z-10 w-11 px-3 py-2', BOX, tint)}>
                         <input type="checkbox" aria-label={`Select ${row.employee.name}`} checked={selected.has(row.employee.id)} onChange={() => toggle(row.employee.id)} />
                       </td>
-                      <th scope="row" className="sticky left-11 z-10 border-b border-border bg-surface px-3 py-2 text-left font-normal"><PersonCell person={row.employee} /></th>
-                      <td className="border-b border-border px-3 py-2 text-text-soft"><span className="block max-w-[150px] truncate" title={row.employee.department ?? undefined}>{row.employee.department ?? '-'}</span></td>
+                      <th scope="row" className={cn('sticky left-11 z-10 px-3 py-2 text-left font-normal', BOX, tint)}>
+                        <span className="flex items-center gap-2"><PersonCell person={row.employee} />{mine && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">You</span>}</span>
+                      </th>
+                      <td className={cn('px-3 py-2 text-text-soft', BOX, tint)}><span className="block max-w-[150px] truncate" title={row.employee.department ?? undefined}>{row.employee.department ?? '-'}</span></td>
                       {row.cells.map((cell) => (
-                        <td key={cell.date} className={cn('border-b border-border px-2 py-2 text-center align-middle', cell.date === todayIso && 'bg-accent/40')}>{cellFor(row, cell)}</td>
+                        <td key={cell.date} className={cn('px-2 py-2 text-center align-middle', BOX, mine ? 'bg-accent' : cell.date === todayIso ? 'bg-accent/40' : 'bg-card')}>{cellFor(row, cell)}</td>
                       ))}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

@@ -18,7 +18,7 @@ export const useWorkTypeRequestComments = (id: number | null) =>
 
 export function useWorkTypeRequestMutations() {
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all });
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all }), qc.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all })]);
   return {
     save: useMutation({ mutationFn: ({ id, input }: { id?: number; input: WorkTypeRequestInput }) => workTypeRequestService.save(input, id), onSuccess: refresh }),
     approve: useMutation({ mutationFn: (id: number) => workTypeRequestService.approve(id), onSuccess: refresh }),

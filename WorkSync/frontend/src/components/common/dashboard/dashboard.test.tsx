@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { FileText } from 'lucide-react';
-import { DonutChart, ListCard, StatCard, applyLayout } from '.';
+import { DonutChart, GroupedStackChart, ListCard, StatCard, applyLayout } from '.';
 
 describe('dashboard building blocks', () => {
   it('StatCard shows label, number and hint, and links when given a target', () => {
@@ -45,5 +45,19 @@ describe('dashboard building blocks', () => {
     expect(applyLayout(widgets, undefined).visible.map((w) => w.key)).toEqual(['a', 'b', 'c']);
     expect(applyLayout(widgets, { order: ['c', 'a'], hidden: ['a'] }).visible.map((w) => w.key)).toEqual(['c', 'b']);
     expect(applyLayout(widgets, { order: ['c', 'a'], hidden: [] }).ordered.map((w) => w.key)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('GroupedStackChart names each group in a legend and opens the rest from "+N Departments"', async () => {
+    const groups = ['Engineering', 'Sales', 'Finance', 'Operations'].map((name) => ({ name, segments: [{ name: 'Lead', value: 2 }, { name: 'Analyst', value: 1 }] }));
+    render(<GroupedStackChart groups={groups} legendLimit={2} moreLabel={(n) => `+${n} Departments`} />);
+    expect(screen.getByText('Engineering')).toBeInTheDocument();
+    expect(screen.queryByText('Finance')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '+2 Departments' }));
+    expect(screen.getByText('Finance')).toBeInTheDocument();
+  });
+
+  it('GroupedStackChart ignores groups with nothing in them, and says so when all are empty', () => {
+    render(<GroupedStackChart groups={[{ name: 'Empty', segments: [{ name: 'Lead', value: 0 }] }]} emptyText="No employees to show" />);
+    expect(screen.getByText('No employees to show')).toBeInTheDocument();
   });
 });

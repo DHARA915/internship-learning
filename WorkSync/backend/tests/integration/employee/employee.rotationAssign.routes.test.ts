@@ -15,7 +15,7 @@ vi.mock('../../../src/repositories/employee/employee.rotationAssign.repository.j
   rotationAssignRepository: {
     transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), started: vi.fn(async () => []), raw: vi.fn(), forApply: vi.fn(), activeFor: vi.fn(async () => undefined),
-    openRequest: vi.fn(async () => undefined), employee: vi.fn(), rotation: vi.fn(), create: vi.fn(async () => 7), update: vi.fn(), remove: vi.fn(async () => 1),
+    openRequest: vi.fn(async () => undefined), pendingRequestIds: vi.fn(async () => []), closeRequests: vi.fn(), employee: vi.fn(), rotation: vi.fn(), create: vi.fn(async () => 7), update: vi.fn(), remove: vi.fn(async () => 1),
     setWork: vi.fn(async () => true), options: vi.fn(async () => ({ employees: [], rotations: [] })), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
   },
 }));
@@ -97,8 +97,8 @@ describe('/api/rotating-shift-assigns', () => {
     repo.activeFor.mockResolvedValue(ROW as never);
     expect((await agent.post(URL).send(FORM)).body.errors.employee_ids).toMatch(/Priya already has an active Rotating Shift Assign on "Morning \/ Night Rotation".*Archive or delete/);
     repo.activeFor.mockResolvedValue(undefined);
-    repo.openRequest.mockResolvedValue({ id: 2, status: 'requested', requested_date: '2099-01-02' });
-    expect((await agent.post(URL).send(FORM)).body.errors.employee_ids).toMatch(/pending shift request from 2 Jan 2099.*Reject or delete/);
+    repo.openRequest.mockResolvedValue({ id: 2, status: 'approved', requested_date: '2099-01-02' });
+    expect((await agent.post(URL).send(FORM)).body.errors.employee_ids).toMatch(/approved shift request from 2 Jan 2099.*Reject it/);
     repo.openRequest.mockResolvedValue(undefined);
     repo.employee.mockResolvedValue({ id: 11, name: 'Priya', is_active: false });
     expect((await agent.post(URL).send(FORM)).body.errors.employee_ids).toBe('Priya is no longer active');
@@ -106,6 +106,21 @@ describe('/api/rotating-shift-assigns', () => {
     repo.rotation.mockResolvedValue({ id: 3, name: 'X', steps: 0 });
     expect((await agent.post(URL).send(FORM)).body.errors.rotation_id).toMatch(/no shifts yet/);
     expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('a pending request does not block an assignment: it is closed with a note; an approved one still blocks', async () => {
+    const agent = await signedIn();
+    repo.pendingRequestIds.mockResolvedValue([41, 42]);
+    const ok = await agent.post(URL).send(FORM);
+    expect(ok.status).toBe(201);
+    expect(ok.body.closed_requests).toBe(2);
+    expect(repo.closeRequests).toHaveBeenCalledWith('shift', [41, 42], 5, expect.stringContaining('Morning / Night Rotation'), expect.anything());
+    repo.closeRequests.mockClear(); repo.create.mockClear();
+    repo.openRequest.mockResolvedValue({ id: 9, status: 'approved', requested_date: '2099-01-02' });
+    const blocked = await agent.post(URL).send(FORM);
+    expect(blocked.status).toBe(422);
+    expect(repo.create).not.toHaveBeenCalled();
+    expect(repo.closeRequests).not.toHaveBeenCalled();
   });
 
   it('start date in the past is refused (except for Super Admin)', async () => {

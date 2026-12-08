@@ -102,11 +102,11 @@ export const rotationAssignService = {
       return `${emp.name} already has an active ${KINDS[kind].title} Assign on "${other.rotation.name}" (${describeRule(other).toLowerCase()}). `
         + 'Archive or delete that assignment first.';
     }
+    // An approved request is committed (it changes the shift), so it blocks; a pending one doesn't: assigning closes it.
     const open = await repo.openRequest(kind, employeeId, today());
     if (open) {
-      const t = KINDS[kind].requestTitle;
-      return `${emp.name} has a ${open.status === 'requested' ? 'pending' : 'approved'} ${t} from ${formatDay(open.requested_date)} that would clash with a rotation. `
-        + `Reject or delete it (Employee → Requests), then assign the rotation.`;
+      return `${emp.name} has an approved ${KINDS[kind].requestTitle} from ${formatDay(open.requested_date)} that would clash with a rotation. `
+        + 'Reject it (Employee → Requests), then assign the rotation.';
     }
     return null;
   },
@@ -130,6 +130,7 @@ export const rotationAssignService = {
     }
     if (problems.length) errors.employee_ids = problems.join(' ');
     if (Object.keys(errors).length) throw invalid(errors);
+    let closed = 0;
     const ids = await repo.transaction(async (trx) => {
       const created: number[] = [];
       for (const employeeId of input.employee_ids) {
@@ -139,14 +140,22 @@ export const rotationAssignService = {
         }, trx);
         created.push(id);
         await this.applyRow(kind, id, trx);
+        closed += await this.closePending(kind, employeeId, rotation!.name, actor, trx);
       }
       return created;
     });
     await audit(kind, actor, 'created', ids.length === 1 ? ids[0]! : null, { employee_ids: input.employee_ids, rotation_id: input.rotation_id });
-    return { created: ids.length, ids };
+    return { created: ids.length, ids, closed_requests: closed };
   },
 
   /** Applies today's step of a stored assignment to its employee's work info (inside the caller's transaction). True when it changed. */
+  /** Closes the employee's pending requests (a rotation replaces them) with a note on each. Returns how many. */
+  async closePending(kind: RotationKind, employeeId: number, rotationName: string, actor: Actor, trx: Knex | Knex.Transaction) {
+    const ids = await repo.pendingRequestIds(kind, employeeId, today(), trx);
+    await repo.closeRequests(kind, ids, actor.userId, `Closed automatically: the employee was put on the ${KINDS[kind].noun} rotation "${rotationName}".`, trx);
+    return ids.length;
+  },
+
   async applyRow(kind: RotationKind, id: number, trx: Knex | Knex.Transaction) {
     const row = await repo.forApply(kind, id, trx);
     const date = today();
@@ -194,7 +203,10 @@ export const rotationAssignService = {
       }
       await repo.transaction(async (trx) => {
         await repo.update(kind, id, { is_active: active, archived_on: active ? null : today(), updated_by: actor.userId }, trx);
-        if (active) await this.applyRow(kind, id, trx);
+        if (active) {
+          await this.applyRow(kind, id, trx);
+          await this.closePending(kind, row.employee.id, row.rotation.name, actor, trx);
+        }
       });
       await audit(kind, actor, active ? 'unarchived' : 'archived', id, { employee_id: row.employee.id });
       done += 1;

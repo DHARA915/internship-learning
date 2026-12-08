@@ -30,7 +30,8 @@ export const shiftRosterRepository = {
     if (f.ids) q.whereIn('e.id', f.ids.split(',').map(Number));
     for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
     const [counted] = await q.clone().count<{ count: string }[]>('e.id as count');
-    const rows = await q.orderByRaw(NAME('e')).orderBy('e.id').limit(f.per_page).offset((f.page - 1) * f.per_page)
+    // The viewer's own row first (a manager or HR sees themselves at the top), then everyone by name.
+    const rows = await q.orderByRaw('(e.id = ?) desc', [ctx.employeeId ?? 0]).orderByRaw(NAME('e')).orderBy('e.id').limit(f.per_page).offset((f.page - 1) * f.per_page)
       .select('e.id', db.raw(`${NAME('e')} as name`), 'e.badge_id', 'e.photo_url', 'e.is_active', 'd.name as department', 'j.name as job_position', 'w.shift_id');
     return { rows, total: Number(counted?.count ?? 0) };
   },

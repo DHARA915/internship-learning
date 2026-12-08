@@ -97,7 +97,7 @@ export const employeeDashboardService = {
     // Job positions per department: the biggest departments, their biggest positions, the rest as "Other".
     const deptTotals = new Map<string, number>();
     for (const r of jobs) deptTotals.set(r.department, (deptTotals.get(r.department) ?? 0) + r.value);
-    const topDepts = [...deptTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([d]) => d);
+    const topDepts = [...deptTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([d]) => d);
     const posTotals = new Map<string, number>();
     for (const r of jobs.filter((x) => topDepts.includes(x.department))) posTotals.set(r.position, (posTotals.get(r.position) ?? 0) + r.value);
     const topPositions = [...posTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p]) => p);

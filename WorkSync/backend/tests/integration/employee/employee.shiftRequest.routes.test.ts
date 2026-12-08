@@ -206,6 +206,17 @@ describe('/api/shift-requests', () => {
     expect((await agent.put('/api/shift-requests/5').send(FORM)).status).toBe(403);
   });
 
+  it('only the employee makes their own request: nobody raises one for someone else, not even Super Admin', async () => {
+    const admin = await signedIn();
+    const other = await admin.post('/api/shift-requests').send({ ...FORM, employee_id: 3 });
+    expect(other.status).toBe(422);
+    expect(other.body.errors.employee_id).toBe('Only the employee can make this request for themselves');
+    expect((await admin.post('/api/shift-requests').send(FORM)).status).toBe(201);
+    // An employee's form lists only themselves.
+    await (await signedIn(EMPLOYEE)).get('/api/shift-requests/options');
+    expect(repo.options).toHaveBeenLastCalledWith({ scope: 'own', employeeId: 9 });
+  });
+
   it('validates the form: past date, till and other employees', async () => {
     const agent = await signedIn(EMPLOYEE);
     const past = await agent.post('/api/shift-requests').send({ ...FORM, requested_date: '2000-01-01' });

@@ -3,6 +3,8 @@ export { ChartCard } from './ChartCard';
 export { DonutChart } from './DonutChart';
 export { HorizontalBarChart } from './HorizontalBarChart';
 export { SeriesChart, type Series } from './SeriesChart';
+export { GroupedStackChart, type StackGroup } from './GroupedStackChart';
+export { ChartLegend, type LegendItem } from './ChartLegend';
 export { ListCard } from './ListCard';
 export { NoData } from './NoData';
 export { DashboardHeader } from './DashboardHeader';

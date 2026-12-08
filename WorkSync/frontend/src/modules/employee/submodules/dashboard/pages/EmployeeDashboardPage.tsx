@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import {
-  ChartCard, CustomizeDashboard, DashboardHeader, DonutChart, HorizontalBarChart, ListCard, SeriesChart, StatCard, applyLayout,
+  ChartCard, CustomizeDashboard, DashboardHeader, DonutChart, GroupedStackChart, HorizontalBarChart, ListCard, SeriesChart, StatCard, applyLayout,
   type DashboardLayout, type DashboardWidget, type StatTone,
 } from '@/components/common/dashboard';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
@@ -71,8 +71,12 @@ function chartFor(key: string, charts: DashboardCharts): ReactNode {
     case 'per_manager': return <ChartCard title="Employees Per Reporting Manager" subtitle="Active direct reports, top 10 managers"><HorizontalBarChart data={charts.per_manager} labelWidth={120} /></ChartCard>;
     case 'turnover': return <Turnover t={charts.turnover} />;
     case 'job_positions': return (
-      <ChartCard title="Job Position Headcount by Department" subtitle="Active employees by department and job position">
-        <SeriesChart data={charts.job_positions.rows} xKey="department" stacked series={charts.job_positions.positions.map((p) => ({ key: p, label: p }))} emptyText="No employees to show" />
+      <ChartCard title="Job Position Headcount by Department" subtitle="Active employees per department, stacked by job position">
+        <GroupedStackChart moreLabel={(n) => `+${n} Departments`} emptyText="No employees to show"
+          groups={charts.job_positions.rows.map((r) => ({
+            name: String(r.department),
+            segments: charts.job_positions.positions.filter((p) => Number(r[p] ?? 0) > 0).map((p) => ({ name: p, value: Number(r[p]) })),
+          }))} />
       </ChartCard>
     );
     default: return null;

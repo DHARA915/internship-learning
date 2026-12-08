@@ -98,6 +98,7 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
       else {
         const made = await create.mutateAsync({ ...input, employee_ids: values.employee_ids.map(Number) });
         toast.success(made.created > 1 ? `${made.created} ${c.noun.toLowerCase()}s created successfully.` : `${c.noun} created successfully.`);
+        if (made.closed_requests) toast.info(`${made.closed_requests} pending ${c.item} request${made.closed_requests === 1 ? ' was' : 's were'} closed, because the rotation replaces ${made.closed_requests === 1 ? 'it' : 'them'}.`, { duration: 8000 });
       }
       if (row) toast.success(`${c.noun} updated successfully.`);
       if (another) { setValues(blank()); setErrors({}); } else onClose();

@@ -7,7 +7,7 @@ import { DataTable, RowActionButton, type DataTableColumn } from '@/components/c
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
-import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection } from '@/components/common/FilterDrawer';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
@@ -48,6 +48,10 @@ const VIEW_NOTE: Record<ShiftRequestTabKind, Partial<Record<ShiftRequestView, st
 };
 
 const personCell = (p: Row['employee'] | null) => <PersonCell person={p} />;
+/** Inside one employee's profile the list is already theirs: drop the Employee / name filters. */
+const PINNED_HIDDEN = ['employee_id', 'name_or_badge'];
+const forProfile = (sections: FilterSection[]) => sections.map((s) => ({ ...s, fields: s.fields.filter((f) => !PINNED_HIDDEN.includes(f.key)) })).filter((s) => s.fields.length);
+
 /** The colleague's answer to a swap (dot + label). */
 const partnerAnswer = (r: Row) => r.partner_response && (
   <span className={cn('flex items-center gap-1.5', PARTNER_RESPONSE[r.partner_response].text)}>
@@ -83,7 +87,7 @@ const HIDDEN_BY_DEFAULT: Record<ShiftRequestTabKind, string[]> = {
  */
 export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: RequestTabConfig; kind: ShiftRequestTabKind; employeeId?: number }) {
   // `pinned`: shown inside one employee's profile: only that employee's requests, and new ones are for them.
-  const { can, scopeOf, employeeId, reaches } = usePermission();
+  const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
   // Sub tabs for employees: My Requests (manage their own, never approve / reject them), Received Requests (swaps
   // asking them: accept or decline) and, for approvers, Team Requests (decide the others'). Admin (no employee) sees one list.
   const views: ShiftRequestView[] = employeeId === null || pinned !== undefined ? [] : [
@@ -97,9 +101,11 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
   const team = view === 'team';
   /** Team Requests: only actions whose scope reaches other employees; Received Requests: only accept / decline. */
   const forView = (key: string) => (view === 'received' ? false : team ? !['own', null].includes(scopeOf(key)) : can(key));
+  // Requests are made and edited only by the employee themselves; approvers decide the team's, they never raise or rewrite them.
+  const mineOnly = (key: string) => employeeId !== null && !team && forView(key);
   const allowed = pinned !== undefined
-    ? { create: reaches(P.create, pinned), edit: reaches(P.edit, pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
-    : { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+    ? { create: reaches(P.create, pinned) && isSelf(pinned), edit: reaches(P.edit, pinned) && isSelf(pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
+    : { create: mineOnly(P.create), edit: mineOnly(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
   const { data: lookups } = useEmployeeLookups();
   const m = useShiftRequestMutations();
 
@@ -107,7 +113,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
   const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
-  const sections = useMemo(() => shiftRequestFilterSections(lookups), [lookups]);
+  const sections = useMemo(() => (pinned === undefined ? (x: FilterSection[]) => x : forProfile)(shiftRequestFilterSections(lookups)), [lookups, pinned]);
   const chips = describeFilters(sections, list.filters);
   const sel = useRowSelection(rows);
 

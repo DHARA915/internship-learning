@@ -68,7 +68,8 @@ export interface EmployeeLookups {
   tags: (Named & { color: string | null })[];
   jobPositions: (Named & { department_id: number | null })[];
   jobRoles: (Named & { job_position_id: number | null })[];
-  managers: Named[];
+  /** With their department: the Reporting Manager list follows the chosen department. */
+  managers: (Named & { department_id: number | null })[];
 }
 
 type Nullable<T> = { [K in keyof T]: T[K] | null };

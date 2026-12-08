@@ -55,7 +55,8 @@ async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
         approve: decider && pending && r.employee.is_active,
         // Also after approval: an applied work type is put back.
         reject: decider && r.status !== 'canceled',
-        edit: pending && r.employee.is_active && edit.has(r.employee.id),
+        // Only the employee edits their own request (an approver decides it, never rewrites it).
+        edit: pending && r.employee.is_active && edit.has(r.employee.id) && access.employeeId === r.employee.id,
         // Own-scope delete (employees) only withdraws a pending request.
         delete: r.status !== 'approved' && del.has(r.employee.id) && (pending || delScope !== 'own'),
         // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
@@ -70,6 +71,8 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
   const input = workTypeRequestSchema.parse(body);
   await accessService.requireReach(actor.access, key, [...alsoReach, input.employee_id]);
   const errors: Record<string, string> = {};
+  // Requests come from the employee: nobody (an admin, HR or a manager included) raises one on someone else's behalf.
+  const notSelf = actor.access.employeeId !== input.employee_id;
   const emp = await repo.employee(input.employee_id);
   if (!emp?.is_active) errors.employee_id = 'This employee is no longer active';
   else {
@@ -88,6 +91,7 @@ async function parse(actor: Actor, body: unknown, key: string, alsoReach: number
     const c = await repo.conflict(input.employee_id, input.requested_date, till, exceptId);
     if (c) errors.requested_date = conflictMessage(emp!.name, c);
   }
+  if (notSelf) errors.employee_id = 'Only the employee can make this request for themselves';
   if (Object.keys(errors).length) throw invalid(errors);
   return {
     input,
@@ -129,7 +133,9 @@ export const workTypeRequestService = {
   },
 
   async options(access: ResolvedAccess) {
-    return repo.options(accessService.require(access, accessService.can(access, W.create) ? W.create : W.edit));
+    accessService.require(access, accessService.can(access, W.create) ? W.create : W.edit);
+    // Requests are only made for oneself, so the form lists just the signed-in employee.
+    return repo.options({ scope: 'own', employeeId: access.employeeId });
   },
 
   async create(actor: Actor, body: unknown) {

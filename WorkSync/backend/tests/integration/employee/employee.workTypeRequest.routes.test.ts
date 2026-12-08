@@ -194,6 +194,17 @@ describe('/api/work-type-requests', () => {
     expect((await agent.post('/api/work-type-requests/5/reject')).status).toBe(200);
   });
 
+  it('only the employee makes their own request: nobody raises one for someone else, not even Super Admin', async () => {
+    const admin = await signedIn();
+    const other = await admin.post('/api/work-type-requests').send({ ...FORM, employee_id: 3 });
+    expect(other.status).toBe(422);
+    expect(other.body.errors.employee_id).toBe('Only the employee can make this request for themselves');
+    expect((await admin.post('/api/work-type-requests').send(FORM)).status).toBe(201);
+    // An employee's form lists only themselves.
+    await (await signedIn(EMPLOYEE)).get('/api/work-type-requests/options');
+    expect(repo.options).toHaveBeenLastCalledWith({ scope: 'own', employeeId: 9 });
+  });
+
   it('validates the form: current work type, past date, till and other employees', async () => {
     const agent = await signedIn(EMPLOYEE);
     expect((await agent.post('/api/work-type-requests').send({ ...FORM, work_type_id: 1 })).body.errors.work_type_id).toMatch(/already has this work type/);

@@ -62,7 +62,7 @@ const HIDDEN_BY_DEFAULT = ['description', 'comment', 'history'];
  */
 export function WorkTypeRequestsTab({ tab, employeeId: pinned }: { tab: RequestTabConfig; employeeId?: number }) {
   // `pinned`: shown inside one employee's profile: only that employee's requests, and new ones are for them.
-  const { can, scopeOf, employeeId, reaches } = usePermission();
+  const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
   // Approvers linked to an employee: My Requests (manage their own, never decide them) and Team Requests (decide the others').
   const views: WorkTypeRequestView[] = employeeId !== null && pinned === undefined && can(P.approve) ? ['mine', 'team'] : [];
   const split = views.length > 0;
@@ -71,9 +71,11 @@ export function WorkTypeRequestsTab({ tab, employeeId: pinned }: { tab: RequestT
   const team = view === 'team';
   /** Team Requests: only actions whose scope reaches other employees. */
   const forView = (key: string) => (team ? !['own', null].includes(scopeOf(key)) : can(key));
+  // Requests are made and edited only by the employee themselves; approvers decide the team's, they never raise or rewrite them.
+  const mineOnly = (key: string) => employeeId !== null && !team && forView(key);
   const allowed = pinned !== undefined
-    ? { create: reaches(P.create, pinned), edit: reaches(P.edit, pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
-    : { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+    ? { create: reaches(P.create, pinned) && isSelf(pinned), edit: reaches(P.edit, pinned) && isSelf(pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
+    : { create: mineOnly(P.create), edit: mineOnly(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
   const { data: lookups } = useEmployeeLookups();
   const m = useWorkTypeRequestMutations();
 

@@ -10,11 +10,11 @@ import type { RotationAssignQuery } from '../../validators/employee/employee.rot
 export const KINDS = {
   shift: {
     table: 'rotating_shift_assigns', rotation: 'rotating_shifts', steps: 'rotating_shift_steps', parent: 'rotating_shift_id',
-    ref: 'shift_id', refTable: 'shifts', requests: 'shift_requests', noun: 'shift', title: 'Rotating Shift', requestTitle: 'shift request',
+    ref: 'shift_id', refTable: 'shifts', requests: 'shift_requests', comments: 'shift_request_comments', noun: 'shift', title: 'Rotating Shift', requestTitle: 'shift request',
   },
   work_type: {
     table: 'rotating_work_type_assigns', rotation: 'rotating_work_types', steps: 'rotating_work_type_steps', parent: 'rotating_work_type_id',
-    ref: 'work_type_id', refTable: 'work_types', requests: 'work_type_requests', noun: 'work type', title: 'Rotating Work Type', requestTitle: 'work type request',
+    ref: 'work_type_id', refTable: 'work_types', requests: 'work_type_requests', comments: 'work_type_request_comments', noun: 'work type', title: 'Rotating Work Type', requestTitle: 'work type request',
   },
 } as const;
 export type KindConfig = (typeof KINDS)[RotationKind];
@@ -100,19 +100,37 @@ export const rotationAssignRepository = {
   },
 
   /**
-   * A shift / work type request of the employee (or, for shifts, a swap they are in) that is still waiting or still
-   * changing their shift: pending, or approved and not finished (a permanent one stops counting once applied).
+   * An approved shift / work type request of the employee (or, for shifts, a swap they are in) that has not finished: it is
+   * committed, so a rotation would clash with it. A permanent one stops counting once applied. (Pending ones don't block:
+   * assigning the rotation closes them, see closePending.)
    */
   async openRequest(kind: RotationKind, employeeId: number, today: string): Promise<{ id: number; status: string; requested_date: string } | undefined> {
     const k = KINDS[kind];
     const q = db(`${k.requests} as r`).where((w) => {
       w.where('r.employee_id', employeeId);
       if (kind === 'shift') w.orWhere('r.reallocate_to', employeeId);
-    }).where((w) => w.where('r.status', 'requested').orWhere((x) => x.where('r.status', 'approved').where('r.reverted', false)
-      .whereNot((y) => y.where({ 'r.is_permanent': true, 'r.applied': true }))))
+    }).where('r.status', 'approved').where('r.reverted', false).whereNot((y) => y.where({ 'r.is_permanent': true, 'r.applied': true }))
       .where((w) => w.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today))
       .orderBy('r.requested_date');
     return q.first('r.id', 'r.status', db.raw("to_char(r.requested_date, 'YYYY-MM-DD') as requested_date"));
+  },
+
+  /** Pending requests the employee (or swap partner) has that are still waiting for a decision. */
+  async pendingRequestIds(kind: RotationKind, employeeId: number, today: string, trx: Knex | Knex.Transaction = db): Promise<number[]> {
+    const k = KINDS[kind];
+    return trx(`${k.requests} as r`).where((w) => {
+      w.where('r.employee_id', employeeId);
+      if (kind === 'shift') w.orWhere('r.reallocate_to', employeeId);
+    }).where('r.status', 'requested').where((w) => w.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today)).pluck('r.id') as Promise<number[]>;
+  },
+
+  /** Closes pending requests (status canceled) and leaves a comment saying why. */
+  async closeRequests(kind: RotationKind, ids: number[], userId: number | null, note: string, trx: Knex | Knex.Transaction) {
+    if (!ids.length) return;
+    const k = KINDS[kind];
+    await trx(k.requests).whereIn('id', ids).where('status', 'requested')
+      .update({ status: 'canceled', decided_by: userId, decided_at: trx.fn.now(), updated_at: trx.fn.now() });
+    await trx(k.comments).insert(ids.map((request_id) => ({ request_id, user_id: userId, comment: note })));
   },
 
   async employee(id: number): Promise<{ id: number; name: string; is_active: boolean } | undefined> {
