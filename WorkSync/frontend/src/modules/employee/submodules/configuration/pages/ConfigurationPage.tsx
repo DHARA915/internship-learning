@@ -16,7 +16,7 @@ import type { AnyConfigRow, ConfigType } from '../types/configuration.types';
 export default function ConfigurationPage() {
   useDocumentTitle('Configuration');
   const { can } = usePermission();
-  const tabs = useMemo(() => CONFIG_TABS.filter((t) => can(P.configTab[t].view)).map((t) => ({ value: t, label: CONFIG[t].tab })), [can]);
+  const tabs = useMemo(() => CONFIG_TABS.filter((tab) => can(P.configTab[tab].view)).map((tab) => ({ value: tab, label: CONFIG[tab].tab })), [can]);
   return <TabbedCard tabs={tabs} label="Configuration lists">{(tab) => <ConfigTab type={tab} />}</TabbedCard>;
 }
 
@@ -36,8 +36,8 @@ function ConfigTab({ type }: { type: ConfigType }) {
   const { data: lookups } = useEmployeeLookups();
   const fieldSets = useMemo(() => {
     const opts: ConfigOptions = {
-      shifts: (lookups?.shifts ?? []).map((s) => ({ value: String(s.id), label: s.name })),
-      workTypes: (lookups?.workTypes ?? []).map((w) => ({ value: String(w.id), label: w.name })),
+      shifts: (lookups?.shifts ?? []).map((value) => ({ value: String(value.id), label: value.name })),
+      workTypes: (lookups?.workTypes ?? []).map((item) => ({ value: String(item.id), label: item.name })),
     };
     return { create: cfg.fields(opts, false), edit: cfg.fields(opts, true) };
   }, [cfg, lookups]);

@@ -62,7 +62,7 @@ export default function EmployeeListPage() {
   const total = list.data?.total ?? 0;
   const selected = useMemo(() => new Set(s.selectedIds), [s.selectedIds]);
   const orderedColumns = useMemo(() => orderColumns(EMPLOYEE_COLUMNS, s.columnOrder), [s.columnOrder]);
-  const columns = orderedColumns.filter((c) => s.visibleColumns.includes(c.key));
+  const columns = orderedColumns.filter((orderedColumn) => s.visibleColumns.includes(orderedColumn.key));
 
   // Filter drawer + chips share one config; 'search' is the Name or Badge ID field.
   const sections = useMemo(() => employeeFilterSections(lookups), [lookups]);
@@ -102,7 +102,7 @@ export default function EmployeeListPage() {
   }), [navigate, canEdit, canExport, canArchive, canDelete]);
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
   const onTogglePage = () => {
-    const ids = rows.map((r) => r.id);
+    const ids = rows.map((row) => row.id);
     const all = ids.every((id) => selected.has(id));
     dispatch(A.setSelected(all ? s.selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...s.selectedIds, ...ids])]));
   };
@@ -191,9 +191,9 @@ export default function EmployeeListPage() {
           {selectable && <SelectionBar total={total} selected={s.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
         </div>
         <div className="flex gap-2">
-          {([['false', 'Inactive', 'bg-offline'], ['true', 'Active', 'bg-online']] as const).map(([v, text, dot]) => (
-            <Button key={v} variant="outline" size="sm" aria-pressed={status === v} onClick={() => setStatus(v)}
-              className={cn('h-[34px] px-4', status === v && 'border-primary text-primary')}>
+          {([['false', 'Inactive', 'bg-offline'], ['true', 'Active', 'bg-online']] as const).map(([value, text, dot]) => (
+            <Button key={value} variant="outline" size="sm" aria-pressed={status === value} onClick={() => setStatus(value)}
+              className={cn('h-[34px] px-4', status === value && 'border-primary text-primary')}>
               <span className={cn('size-3 rounded-full', dot)} /> {text}
             </Button>
           ))}

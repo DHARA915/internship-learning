@@ -63,11 +63,11 @@ export const organizationService = {
     if (rows.length !== ids.length) throw AppError.notFound(`${orgLabel(type)} not found`);
     const used = await repo.usage(type, ids);
     if (used.size) {
-      const lines = rows.filter((r) => used.has(r.id)).map((r) => `"${r.name}" is used by ${list(used.get(r.id)!)}`);
+      const lines = rows.filter((row) => used.has(row.id)).map((row) => `"${row.name}" is used by ${list(used.get(row.id)!)}`);
       throw AppError.conflict(`${lines.join('. ')}. Move or remove them first, then delete.`);
     }
     const deleted = await repo.remove(type, ids);
-    await audit(actor, type, 'deleted', ids.length === 1 ? ids[0]! : null, { names: rows.map((r) => r.name) });
+    await audit(actor, type, 'deleted', ids.length === 1 ? ids[0]! : null, { names: rows.map((row) => row.name) });
     return { deleted };
   },
 };

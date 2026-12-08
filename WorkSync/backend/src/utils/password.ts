@@ -22,8 +22,8 @@ export function passwordProblem(password: string, personal: (string | null | und
   if (new Set(lower).size <= 3) return 'Avoid repeating the same few characters';
   if (SEQUENCES.some((seq) => seq.includes(lower) || seq.split('').reverse().join('').includes(lower))) return 'Avoid simple sequences';
   if (BLOCKLIST.has(core(password)) || BLOCKLIST.has(core(password).replace(/\d+$/, ''))) return 'This password is too common. Choose another';
-  const words = personal.flatMap((p) => (p ?? '').toLowerCase().split(/[\s@._-]+/)).filter((w) => w.length >= 4);
-  if (words.some((w) => lower.includes(w))) return "Don't include your name, username or email";
+  const words = personal.flatMap((part) => (part ?? '').toLowerCase().split(/[\s@._-]+/)).filter((item) => item.length >= 4);
+  if (words.some((word) => lower.includes(word))) return "Don't include your name, username or email";
   return null;
 }
 

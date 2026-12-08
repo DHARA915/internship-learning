@@ -30,11 +30,11 @@ export function AvatarStack({ people, title = 'Employees', max = 3, onRemove }: 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" aria-label={`${title}: ${people.map((p) => p.name).join(', ')}`}
+        <button type="button" aria-label={`${title}: ${people.map((stackPerson) => stackPerson.name).join(', ')}`}
           onClick={(e) => e.stopPropagation()} onMouseEnter={show} onMouseLeave={hide}
           className="flex items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-          {people.slice(0, max).map((p, i) => (
-            <Avatar key={p.id} size="xs" src={p.photo_url} alt={p.name} className={i ? '-ml-2 rounded-full ring-2 ring-card' : 'rounded-full ring-2 ring-card'} />
+          {people.slice(0, max).map((stackPerson, index) => (
+            <Avatar key={stackPerson.id} size="xs" src={stackPerson.photo_url} alt={stackPerson.name} className={index ? '-ml-2 rounded-full ring-2 ring-card' : 'rounded-full ring-2 ring-card'} />
           ))}
           {extra > 0 && <span className="-ml-2 grid size-6 place-items-center rounded-full bg-muted text-[10px] font-semibold ring-2 ring-card">+{extra}</span>}
         </button>
@@ -45,12 +45,12 @@ export function AvatarStack({ people, title = 'Employees', max = 3, onRemove }: 
           className="z-50 max-h-64 min-w-[200px] overflow-y-auto rounded-md border border-border bg-card p-2 text-xs shadow-lg">
           <p className="mb-1.5 px-1 font-semibold text-foreground">{title}</p>
           <ul className="space-y-0.5">
-            {people.map((p) => (
-              <li key={p.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-muted">
-                <Avatar size="xs" src={p.photo_url} alt="" />
-                <span className="min-w-0 flex-1 truncate text-foreground">{p.name}</span>
+            {people.map((stackPerson) => (
+              <li key={stackPerson.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-muted">
+                <Avatar size="xs" src={stackPerson.photo_url} alt="" />
+                <span className="min-w-0 flex-1 truncate text-foreground">{stackPerson.name}</span>
                 {onRemove && (
-                  <button type="button" aria-label={`Remove ${p.name}`} title="Remove" onClick={() => onRemove(p)}
+                  <button type="button" aria-label={`Remove ${stackPerson.name}`} title="Remove" onClick={() => onRemove(stackPerson)}
                     className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                     <X className="size-3.5" />
                   </button>

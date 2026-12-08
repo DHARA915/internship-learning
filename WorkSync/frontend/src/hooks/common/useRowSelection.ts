@@ -6,11 +6,11 @@ import { useState } from 'react';
  */
 export function useRowSelection<Row extends { id: number }>(rows: Row[], selectable?: (row: Row) => boolean) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const ids = (selectable ? rows.filter(selectable) : rows).map((r) => r.id);
+  const ids = (selectable ? rows.filter(selectable) : rows).map((row) => row.id);
   const picked = ids.filter((id) => selected.has(id));
   return {
     selected, ids, picked,
-    pickedRows: rows.filter((r) => picked.includes(r.id)),
+    pickedRows: rows.filter((row) => picked.includes(row.id)),
     toggle: (id: number) => {
       if (ids.includes(id)) setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
     },

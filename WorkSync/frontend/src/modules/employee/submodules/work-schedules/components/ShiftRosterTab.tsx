@@ -70,7 +70,7 @@ export function ShiftRosterTab() {
   const editable = useMemo(() => new Set(data?.editable_ids ?? []), [data]);
   const canEdit = can(P.edit);
   const todayIso = today();
-  const rowIds = useMemo(() => (data?.rows ?? []).map((r) => r.employee.id), [data]);
+  const rowIds = useMemo(() => (data?.rows ?? []).map((rosterRow) => rosterRow.employee.id), [data]);
   const picked = rowIds.filter((id) => selected.has(id));
   const toggleAll = () => setSelected(picked.length === rowIds.length ? new Set() : new Set(rowIds));
   const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -118,11 +118,11 @@ export function ShiftRosterTab() {
                     </th>
                     <th scope="col" className={cn('sticky top-0 left-11 z-30 min-w-[210px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Employee</th>
                     <th scope="col" className={cn('sticky top-0 z-20 min-w-[130px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Department</th>
-                    {data.days.map((d) => {
-                      const h = dayHead(d);
+                    {data.days.map((day) => {
+                      const h = dayHead(day);
                       return (
-                        <th key={d} scope="col" className={cn('sticky top-0 z-20 min-w-[120px] bg-card px-2 py-2 text-center font-medium', BOX)}>
-                          <span className={cn('inline-block rounded-md px-2.5 py-0.5 leading-tight', d === todayIso ? 'bg-primary text-white' : 'text-text-soft')}>
+                        <th key={day} scope="col" className={cn('sticky top-0 z-20 min-w-[120px] bg-card px-2 py-2 text-center font-medium', BOX)}>
+                          <span className={cn('inline-block rounded-md px-2.5 py-0.5 leading-tight', day === todayIso ? 'bg-primary text-white' : 'text-text-soft')}>
                             <span className="block text-sm font-semibold">{h.weekday}</span><span className="block text-xs">{h.label}</span>
                           </span>
                         </th>

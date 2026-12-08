@@ -37,24 +37,24 @@ export function CustomizeDashboard({ title = 'Customize Dashboard', group = 'Cha
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const { ordered } = applyLayout(widgets, layout);
   const hidden = layout?.hidden ?? [];
-  const keys = ordered.map((w) => w.key);
+  const keys = ordered.map((dashboardWidget) => dashboardWidget.key);
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     onChange({ order: arrayMove(keys, keys.indexOf(String(active.id)), keys.indexOf(String(over.id))), hidden });
   };
-  const toggle = (key: string, on: boolean) => onChange({ order: keys, hidden: on ? hidden.filter((k) => k !== key) : [...new Set([...hidden, key])] });
+  const toggle = (key: string, on: boolean) => onChange({ order: keys, hidden: on ? hidden.filter((currentHidden) => currentHidden !== key) : [...new Set([...hidden, key])] });
 
   return (
     <>
       <Button onClick={() => setOpen(true)}><SlidersHorizontal className="size-4" /> Customize</Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent title={title} footer={<><Button variant="ghost" onClick={() => onChange({ order: widgets.map((w) => w.key), hidden: [] })}>Reset</Button><Button onClick={() => setOpen(false)}>Save</Button></>}>
+        <SheetContent title={title} footer={<><Button variant="ghost" onClick={() => onChange({ order: widgets.map((widget) => widget.key), hidden: [] })}>Reset</Button><Button onClick={() => setOpen(false)}>Save</Button></>}>
           <div className="px-5 pb-5">
             <p className="mt-2 mb-3 text-[11px] font-semibold tracking-wider text-text-soft uppercase">{group}</p>
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
               <SortableContext items={keys} strategy={verticalListSortingStrategy}>
-                <ul className="flex flex-col gap-2">{ordered.map((w) => <Row key={w.key} widget={w} shown={!hidden.includes(w.key)} onToggle={(on) => toggle(w.key, on)} />)}</ul>
+                <ul className="flex flex-col gap-2">{ordered.map((dashboardWidget) => <Row key={dashboardWidget.key} widget={dashboardWidget} shown={!hidden.includes(dashboardWidget.key)} onToggle={(on) => toggle(dashboardWidget.key, on)} />)}</ul>
               </SortableContext>
             </DndContext>
           </div>

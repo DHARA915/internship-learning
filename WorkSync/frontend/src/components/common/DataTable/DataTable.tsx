@@ -50,8 +50,8 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
   if (!p.rows.length && p.empty) return <>{p.empty}</>;
 
   const sel = p.selection;
-  const allOnPage = !!sel && p.rows.length > 0 && p.rows.every((r) => sel.selected.has(r.id));
-  const someOnPage = !!sel && !allOnPage && p.rows.some((r) => sel.selected.has(r.id));
+  const allOnPage = !!sel && p.rows.length > 0 && p.rows.every((row) => sel.selected.has(row.id));
+  const someOnPage = !!sel && !allOnPage && p.rows.some((row) => sel.selected.has(row.id));
   const primaryLeft = sel ? 'left-9' : 'left-0';
   const actionsWidth = p.actionsWidth ?? 120;
 
@@ -79,7 +79,7 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
         </td>
       )}
       {p.primaryColumn && cell(p.primaryColumn, row, cn('sticky z-[1]', primaryLeft))}
-      {p.columns.map((c) => cell(c, row))}
+      {p.columns.map((column) => cell(column, row))}
       {p.rowActions && (
         <td className={cn(td, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-center gap-1">{p.rowActions(row)}</div>
@@ -89,10 +89,10 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
   );
 
   const groupBy = p.groupBy;
-  const groups = groupBy ? [...p.rows.reduce((m, row) => {
+  const groups = groupBy ? [...p.rows.reduce((accumulator, row) => {
     const g = groupBy(row);
-    m.set(g.key, { label: g.label, rows: [...(m.get(g.key)?.rows ?? []), row] });
-    return m;
+    accumulator.set(g.key, { label: g.label, rows: [...(accumulator.get(g.key)?.rows ?? []), row] });
+    return accumulator;
   }, new Map<string, { label: string; rows: T[] }>())] : [];
   const open = openGroups ?? (groups[0] ? { [groups[0][0]]: true } : {});
   const colCount = (sel ? 1 : 0) + (p.primaryColumn ? 1 : 0) + p.columns.length + (p.rowActions ? 1 : 0);
@@ -109,7 +109,7 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
               </th>
             )}
             {p.primaryColumn && header(p.primaryColumn, cn(primaryLeft, 'z-[3]'))}
-            {p.columns.map((c) => header(c))}
+            {p.columns.map((column) => header(column))}
             {p.rowActions && (
               <th className={cn(th, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
                 <div className="flex items-center justify-between pl-2"><span className="flex-1 text-center">Actions</span>{p.actionsHeader}</div>
@@ -118,7 +118,7 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
           </tr>
         </thead>
         <tbody>
-          {groupBy ? groups.map(([key, g]) => {
+          {groupBy ? groups.map(([key, group]) => {
             const isOpen = p.expandAll || !!open[key];
             return (
               <Fragment key={key}>
@@ -126,13 +126,13 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
                   <td colSpan={colCount} className="p-0 pt-2">
                     <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroups({ ...open, [key]: !isOpen })}
                       className="flex w-full items-center gap-3 rounded-sm border border-line-cell bg-accent px-3 py-3 text-left text-sm font-semibold hover:bg-accent/70">
-                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{g.rows.length}</span>
-                      <span className="min-w-0 flex-1 truncate">{g.label}</span>
+                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{group.rows.length}</span>
+                      <span className="min-w-0 flex-1 truncate">{group.label}</span>
                       <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
                     </button>
                   </td>
                 </tr>
-                {isOpen && g.rows.map(renderRow)}
+                {isOpen && group.rows.map(renderRow)}
               </Fragment>
             );
           }) : p.rows.map(renderRow)}

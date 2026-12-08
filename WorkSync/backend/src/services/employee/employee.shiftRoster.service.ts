@@ -56,32 +56,32 @@ export const shiftRosterService = {
     const ctx = accessService.require(access, R.view);
     const { from, to, days } = range(q);
     const { rows: employees, total } = await repo.employees(q, ctx);
-    const ids = employees.map((e) => e.id);
+    const ids = employees.map((employee) => employee.id);
     const [requests, rotations, overrides, shifts, schedules, editCtxScope] = await Promise.all([
       repo.requests(ids, from, to), repo.rotations(ids, from), repo.overrides(ids, from, to), repo.shifts(), repo.schedules(),
       Promise.resolve(accessService.scopeOf(access, R.edit)),
     ]);
-    const shiftName = new Map(shifts.map((s) => [s.id, s.name]));
-    const times = new Map(schedules.map((s) => [`${s.shift_id}:${s.day}`, s]));
-    const scheduled = new Set(schedules.map((s) => s.shift_id));
-    const override = new Map(overrides.map((o) => [`${o.employee_id}:${o.roster_date}`, o]));
+    const shiftName = new Map(shifts.map((shift) => [shift.id, shift.name]));
+    const times = new Map(schedules.map((schedule) => [`${schedule.shift_id}:${schedule.day}`, schedule]));
+    const scheduled = new Set(schedules.map((schedule) => schedule.shift_id));
+    const override = new Map(overrides.map((currentOverride) => [`${currentOverride.employee_id}:${currentOverride.roster_date}`, currentOverride]));
     const editable = editCtxScope ? await repo.inScope(ids, { scope: editCtxScope, employeeId: access.employeeId }) : new Set<number>();
     // Your own days are set by someone above you (Super Admin aside).
     if (!access.all && access.employeeId) editable.delete(access.employeeId);
     const date0 = today();
 
-    const rows: RosterRow[] = employees.map((e) => {
-      const { shift_id: regular, ...person } = e;
-      const myRequests = requests.filter((r) => r.employee_id === e.id || r.reallocate_to === e.id);
-      const myRotations = rotations.filter((r) => r.employee_id === e.id);
+    const rows: RosterRow[] = employees.map((employee) => {
+      const { shift_id: regular, ...person } = employee;
+      const myRequests = requests.filter((request) => request.employee_id === employee.id || request.reallocate_to === employee.id);
+      const myRotations = rotations.filter((rotation) => rotation.employee_id === employee.id);
       const cells = days.map((date): RosterCell => {
         let shiftId: number | null = regular;
         let source: RosterSource = 'regular';
-        const own = override.get(`${e.id}:${date}`);
+        const own = override.get(`${employee.id}:${date}`);
         if (own) { shiftId = own.shift_id; source = 'roster'; } else {
-          const req = myRequests.find((r) => r.requested_date <= date && (r.is_permanent || (r.requested_till ?? '') >= date));
-          const rot = myRotations.find((r) => date >= r.start_date && (!r.archived_on || date < r.archived_on) && r.steps.length);
-          if (req) { shiftId = req.employee_id === e.id ? req.shift_id : req.previous_shift_id; source = 'request'; } else if (rot) {
+          const req = myRequests.find((myRequest) => myRequest.requested_date <= date && (myRequest.is_permanent || (myRequest.requested_till ?? '') >= date));
+          const rot = myRotations.find((myRotation) => date >= myRotation.start_date && (!myRotation.archived_on || date < myRotation.archived_on) && myRotation.steps.length);
+          if (req) { shiftId = req.employee_id === employee.id ? req.shift_id : req.previous_shift_id; source = 'request'; } else if (rot) {
             shiftId = rot.steps[stepIndexOn(rot, date, rot.steps.length)] ?? regular; source = 'rotation';
           }
         }
@@ -135,7 +135,7 @@ export const shiftRosterService = {
     const data = await this.list(access, { ...q, page: 1, per_page: 200 });
     const cols: [string, (r: RosterRow) => unknown][] = [
       ['Employee', (r) => r.employee.name], ['Badge ID', (r) => r.employee.badge_id], ['Department', (r) => r.employee.department],
-      ...data.days.map((d, i): [string, (r: RosterRow) => unknown] => [d, (r) => (r.cells[i]!.off ? 'OFF' : r.cells[i]!.shift_name)]),
+      ...data.days.map((day, index): [string, (r: RosterRow) => unknown] => [day, (r) => (r.cells[index]!.off ? 'OFF' : r.cells[index]!.shift_name)]),
     ];
     return toCsv<RosterRow>(cols, data.rows);
   },

@@ -104,7 +104,7 @@ function multiUpload(o: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooM
   return (req: Request, res: Response, next: NextFunction) => {
     handler(req, res, (err: unknown) => {
       const files = (req.files as Express.Multer.File[] | undefined) ?? [];
-      const drop = () => files.forEach((f) => fs.rmSync(f.path, { force: true }));
+      const drop = () => files.forEach((file) => fs.rmSync(file.path, { force: true }));
       if (err instanceof multer.MulterError) {
         drop();
         const msg = err.code === 'LIMIT_FILE_SIZE' ? o.tooBig : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' ? o.tooMany : 'Invalid upload';
@@ -112,9 +112,9 @@ function multiUpload(o: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooM
       }
       if (err) { drop(); return next(err); }
       if (!files.length) return next(fail(o.missing));
-      if (files.some((f) => !matchesType(f.path, f.mimetype))) { drop(); return next(fail(o.invalid)); }
-      Promise.all(files.map((f) => storeFile(f.path))).then(() => next(), () => {
-        files.forEach((f) => void deleteStored(f.path));
+      if (files.some((file) => !matchesType(file.path, file.mimetype))) { drop(); return next(fail(o.invalid)); }
+      Promise.all(files.map((file) => storeFile(file.path))).then(() => next(), () => {
+        files.forEach((file) => void deleteStored(file.path));
         next(AppError.unprocessable(STORE_FAILED, { [o.field]: STORE_FAILED }));
       });
     });

@@ -38,7 +38,7 @@ const attachment = (r: Row) => (r.attachment_url
 
 /** Horilla list filter: Disciplinary Action, then Work Information. */
 function filterSections(lookups: ReturnType<typeof useEmployeeLookups>['data'], actionTypes: { value: string; label: string }[]): FilterSection[] {
-  const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((x) => ({ value: String(x.id), label: x.name }));
+  const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
   return [
     {
       title: 'Disciplinary Action', defaultOpen: true, fields: [
@@ -52,8 +52,8 @@ function filterSections(lookups: ReturnType<typeof useEmployeeLookups>['data'], 
       title: 'Work Information', fields: [
         { key: 'company_id', label: 'Company', type: 'select', options: opts(lookups?.companies) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
-        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((j) => !d.department_id || String(j.department_id) === d.department_id)) },
-        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((r) => !d.job_position_id || String(r.job_position_id) === d.job_position_id)) },
+        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
+        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
         { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
@@ -89,13 +89,13 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const toggleSort = (key: string) => setSort((s) => (s.key === key ? { key: s.key, order: s.order === 'asc' ? 'desc' : 'asc' } : { key: key as DisciplinarySortKey, order: 'asc' }));
 
   const { data: types } = useDisciplinaryActionTypes();
-  const sections = useMemo(() => filterSections(lookups, (types ?? []).map((t) => ({ value: String(t.id), label: t.name }))), [lookups, types]);
+  const sections = useMemo(() => filterSections(lookups, (types ?? []).map((disciplinaryKind) => ({ value: String(disciplinaryKind.id), label: disciplinaryKind.name }))), [lookups, types]);
   const chips = describeFilters(sections, filters);
 
   // Dialogs.
   const [form, setForm] = useState<DisciplinaryFormTarget>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
-  const shown = viewing ? (rows.find((r) => r.id === viewing.id) ?? viewing) : null;
+  const shown = viewing ? (rows.find((row) => row.id === viewing.id) ?? viewing) : null;
   const [confirm, setConfirm] = useState<{ ids: number[]; label: string } | null>(null);
   const [removing, setRemoving] = useState<{ row: Row; employeeId: number; name: string } | null>(null);
 
@@ -106,7 +106,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const employeesCell = (r: Row) => (
     <AvatarStack people={r.employees} onRemove={canEdit(r) && r.employees.length > 1 ? (p) => setRemoving({ row: r, employeeId: p.id, name: p.name }) : undefined} />
   );
-  const primaryColumn: DataTableColumn<Row> = { key: 'employees', header: 'Employee', width: 220, cell: employeesCell, text: (r) => r.employees.map((e) => e.name).join(', ') };
+  const primaryColumn: DataTableColumn<Row> = { key: 'employees', header: 'Employee', width: 220, cell: employeesCell, text: (r) => r.employees.map((employee) => employee.name).join(', ') };
   const allColumns: DataTableColumn<Row>[] = useMemo(() => [
     { key: 'action_name', header: 'Action Taken', sortKey: 'action', width: 160 },
     { key: 'block_login', header: 'Login Block', width: 110, text: (r) => yesNo(r.block_login) },
@@ -139,7 +139,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
     .finally(() => setRemoving(null));
 
   const detailFields = (r: Row): [string, ReactNode][] => [
-    ['Employees', <span className="flex flex-col">{r.employees.map((e) => <span key={e.id}>{employeeLabel(e)}</span>)}</span>],
+    ['Employees', <span className="flex flex-col">{r.employees.map((employee) => <span key={employee.id}>{employeeLabel(employee)}</span>)}</span>],
     ['Login Block', yesNo(r.block_login)],
     ['Action Date', formatDate(r.start_date)],
     ['Attachments', attachment(r)],

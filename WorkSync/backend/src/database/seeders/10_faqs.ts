@@ -29,12 +29,12 @@ export async function seed(knex: Knex): Promise<void> {
   for (const [name, color] of TAGS) {
     if (!(await knex('faq_tags').whereRaw('lower(name) = lower(?)', [name]).first('id'))) await knex('faq_tags').insert({ name, color });
   }
-  const tagIds = Object.fromEntries(((await knex('faq_tags').select('id', 'name')) as { id: number; name: string }[]).map((t) => [t.name, t.id]));
+  const tagIds = Object.fromEntries(((await knex('faq_tags').select('id', 'name')) as { id: number; name: string }[]).map((tag) => [tag.name, tag.id]));
   for (const [title, description, faqs] of CATEGORIES) {
     const [{ id: categoryId }] = await knex('faq_categories').insert({ title, description, created_by: by }).returning('id');
     for (const [question, answer, tags] of faqs) {
       const [{ id: faqId }] = await knex('faqs').insert({ category_id: categoryId, question, answer, created_by: by, updated_by: by }).returning('id');
-      await knex('faq_tag_links').insert(tags.map((t) => ({ faq_id: faqId, tag_id: tagIds[t] })));
+      await knex('faq_tag_links').insert(tags.map((tag) => ({ faq_id: faqId, tag_id: tagIds[tag] })));
     }
   }
 }

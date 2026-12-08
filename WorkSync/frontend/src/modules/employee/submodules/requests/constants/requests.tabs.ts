@@ -23,4 +23,4 @@ export const REQUEST_TABS: RequestTabConfig[] = [
 ];
 
 /** Any of the tabs opens the page. */
-export const REQUESTS_PERMISSION = [...new Set(REQUEST_TABS.map((t) => t.permission))];
+export const REQUESTS_PERMISSION = [...new Set(REQUEST_TABS.map((tab) => tab.permission))];

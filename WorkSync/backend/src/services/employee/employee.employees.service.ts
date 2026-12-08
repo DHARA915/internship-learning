@@ -21,7 +21,7 @@ type Found = NonNullable<Awaited<ReturnType<typeof employeeRepository.findById>>
 export function filterFields(found: Found, fields: Record<FieldGroup, FieldAccess>) {
   const employee = { ...found.employee };
   if (fields.personal === 'hidden') for (const k of PERSONAL_GROUP) employee[k] = null;
-  const restricted = (Object.keys(fields) as FieldGroup[]).filter((g) => fields[g] === 'hidden');
+  const restricted = (Object.keys(fields) as FieldGroup[]).filter((fieldGroup) => fields[fieldGroup] === 'hidden');
   return { ...found, employee, bank: fields.sensitive === 'hidden' ? null : found.bank, field_access: fields, restricted };
 }
 
@@ -206,7 +206,7 @@ export const employeeService = {
 
   async exportCsv(access: ResolvedAccess, q: Partial<EmployeeListQuery>, ids?: number[]) {
     const rows = await employeeRepository.exportRows(q, accessService.require(access, P.employee.export), ids);
-    const lines = [EXPORT_COLUMNS.map((c) => c[0]).join(','), ...rows.map((r) => EXPORT_COLUMNS.map((c) => csvCell(r[c[1]])).join(','))];
+    const lines = [EXPORT_COLUMNS.map((column) => column[0]).join(','), ...rows.map((row) => EXPORT_COLUMNS.map((column) => csvCell(row[column[1]])).join(','))];
     return '﻿' + lines.join('\r\n');
   },
 };

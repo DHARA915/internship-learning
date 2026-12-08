@@ -35,7 +35,7 @@ export const employeeProfileRepository = {
   async tagNames(ids: number[]): Promise<Map<number, string>> {
     if (!ids.length) return new Map();
     const rows: { id: number; name: string }[] = await db('employee_tags').whereIn('id', ids).select('id', 'name');
-    return new Map(rows.map((r) => [r.id, r.name]));
+    return new Map(rows.map((row) => [row.id, row.name]));
   },
   async addHistory(employeeId: number, model: string, changes: FieldChange[], by: Actor): Promise<void> {
     await db('employee_history').insert({ employee_id: employeeId, model, changes: JSON.stringify(changes), changed_by: by.id, changed_by_name: by.name });

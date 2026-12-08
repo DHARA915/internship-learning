@@ -7,7 +7,7 @@ import type { FilterSection, FilterValues } from './types';
  */
 export function describeFilters(sections: FilterSection[], values: FilterValues): AppliedFilter[] {
   const out: AppliedFilter[] = [];
-  for (const f of sections.flatMap((s) => s.fields)) {
+  for (const f of sections.flatMap((section) => section.fields)) {
     if (f.type === 'dateRange') {
       const from = values[f.key];
       const to = values[f.toKey];
@@ -18,11 +18,11 @@ export function describeFilters(sections: FilterSection[], values: FilterValues)
     const v = values[f.key];
     if (!v) continue;
     if (f.type === 'multiselect') {
-      const labels = v.split(',').filter(Boolean).map((x) => f.options.find((o) => String(o.value) === x)?.label ?? x);
+      const labels = v.split(',').filter(Boolean).map((item) => f.options.find((option) => String(option.value) === item)?.label ?? item);
       out.push({ key: f.key, label: f.label, value: labels.join(', ') });
     } else if (f.type === 'select' || f.type === 'segmented') {
       const options = typeof f.options === 'function' ? f.options(values) : f.options;
-      out.push({ key: f.key, label: f.label, value: options.find((o) => String(o.value) === v)?.label ?? v });
+      out.push({ key: f.key, label: f.label, value: options.find((option) => String(option.value) === v)?.label ?? v });
     } else {
       out.push({ key: f.key, label: f.label, value: v });
     }

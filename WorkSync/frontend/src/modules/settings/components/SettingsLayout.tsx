@@ -19,8 +19,8 @@ export default function SettingsLayout() {
   if (pathname.replace(/\/$/, '') === '/settings') return <Navigate to={groups[0]!.items[0]!.to} replace />;
 
   const q = search.trim().toLowerCase();
-  const shown = groups.map((g) => ({ ...g, items: g.items.filter((i) => !q || i.label.toLowerCase().includes(q) || g.label.toLowerCase().includes(q)) }))
-    .filter((g) => g.items.length);
+  const shown = groups.map((group) => ({ ...group, items: group.items.filter((settingsItem) => !q || settingsItem.label.toLowerCase().includes(q) || group.label.toLowerCase().includes(q)) }))
+    .filter((group) => group.items.length);
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -28,21 +28,21 @@ export default function SettingsLayout() {
         <h1 className="mb-3 text-lg font-semibold">Settings</h1>
         <SearchInput value={search} onChange={setSearch} placeholder="Search settings..." className="mb-3 w-full sm:w-full" />
         <nav className="space-y-1">
-          {shown.map((g) => {
-            const open = !!q || !closed[g.label];
+          {shown.map((currentShown) => {
+            const open = !!q || !closed[currentShown.label];
             return (
-              <div key={g.label}>
-                <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [g.label]: open }))}
+              <div key={currentShown.label}>
+                <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [currentShown.label]: open }))}
                   className="flex w-full items-center justify-between rounded-md px-2 py-2 text-[13px] font-medium text-primary hover:bg-accent">
-                  {g.label}<ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
+                  {currentShown.label}<ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
                 </button>
                 {open && (
                   <ul className="mb-1 space-y-0.5 pl-3">
-                    {g.items.map((i) => (
-                      <li key={i.to}>
-                        <NavLink to={i.to} className={({ isActive }) => cn('block rounded-md px-2 py-1.5 text-[13px] transition-colors',
+                    {currentShown.items.map((settingsItem) => (
+                      <li key={settingsItem.to}>
+                        <NavLink to={settingsItem.to} className={({ isActive }) => cn('block rounded-md px-2 py-1.5 text-[13px] transition-colors',
                           isActive ? 'font-medium text-primary' : 'text-foreground/80 hover:text-primary')}>
-                          {i.label}
+                          {settingsItem.label}
                         </NavLink>
                       </li>
                     ))}

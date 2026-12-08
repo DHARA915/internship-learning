@@ -42,9 +42,9 @@ describe('dashboard building blocks', () => {
 
   it('applyLayout orders widgets, appends new ones and hides the chosen', () => {
     const widgets = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
-    expect(applyLayout(widgets, undefined).visible.map((w) => w.key)).toEqual(['a', 'b', 'c']);
-    expect(applyLayout(widgets, { order: ['c', 'a'], hidden: ['a'] }).visible.map((w) => w.key)).toEqual(['c', 'b']);
-    expect(applyLayout(widgets, { order: ['c', 'a'], hidden: [] }).ordered.map((w) => w.key)).toEqual(['c', 'a', 'b']);
+    expect(applyLayout(widgets, undefined).visible.map((visible) => visible.key)).toEqual(['a', 'b', 'c']);
+    expect(applyLayout(widgets, { order: ['c', 'a'], hidden: ['a'] }).visible.map((visible) => visible.key)).toEqual(['c', 'b']);
+    expect(applyLayout(widgets, { order: ['c', 'a'], hidden: [] }).ordered.map((ordered) => ordered.key)).toEqual(['c', 'a', 'b']);
   });
 
   it('GroupedStackChart names each group in a legend and opens the rest from "+N Departments"', async () => {

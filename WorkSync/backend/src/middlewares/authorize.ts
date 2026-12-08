@@ -13,7 +13,7 @@ export async function loadAccess(req: Request): Promise<ResolvedAccess> {
 /** Route guard: 403 unless the user holds at least one of the permissions. Record scope is checked in services. */
 export const authorize = (...keys: string[]) => async (req: Request, _res: Response, next: NextFunction) => {
   const access = await loadAccess(req);
-  if (!keys.some((k) => accessService.can(access, k))) throw AppError.forbidden();
+  if (!keys.some((currentKeys) => accessService.can(access, currentKeys))) throw AppError.forbidden();
   next();
 };
 

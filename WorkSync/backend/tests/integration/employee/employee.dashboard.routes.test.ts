@@ -31,7 +31,7 @@ const access = vi.mocked(accessRepository);
 const repo = vi.mocked(employeeDashboardRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (scope: string, ...keys: string[]) => keys.map((k) => ({ role_id: 4, key: k, scope }));
+const grants = (scope: string, ...keys: string[]) => keys.map((currentKeys) => ({ role_id: 4, key: currentKeys, scope }));
 async function signedIn(g?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
@@ -59,7 +59,7 @@ describe('/api/employee-dashboard', () => {
     const res = await (await signedIn(grants('all', 'employee.dashboard.view', 'employee.document_request.view', 'employee.work_type_request.view', 'employee.shift_request.view'))).get('/api/employee-dashboard');
     expect(res.status).toBe(200);
     expect(res.body.view).toBe('company');
-    expect(res.body.cards.map((c: { label: string; value: number }) => [c.label, c.value])).toEqual([
+    expect(res.body.cards.map((card: { label: string; value: number }) => [card.label, card.value])).toEqual([
       ['Document Requests', 4], ['Work Type Requests', 3], ['Shift Requests', 1], ['Shift Allocation Requests', 2],
     ]);
     expect(res.body.total_employees).toBe(10);
@@ -82,7 +82,7 @@ describe('/api/employee-dashboard', () => {
     expect(res.body.view).toBe('personal');
     expect(res.body.charts).toBeUndefined();
     expect(res.body.me.week).toHaveLength(7);
-    expect(res.body.cards.find((c: { key: string }) => c.key === 'shift_allocations')).toMatchObject({ label: 'Swaps Waiting for You', value: 5 });
+    expect(res.body.cards.find((card: { key: string }) => card.key === 'shift_allocations')).toMatchObject({ label: 'Swaps Waiting for You', value: 5 });
     expect(repo.distribution).not.toHaveBeenCalled();
   });
 

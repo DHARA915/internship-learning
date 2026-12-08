@@ -34,10 +34,10 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Row }
     <div className="rounded-lg border border-border bg-card px-4 py-3 text-sm shadow-lg">
       <p className="mb-2 font-medium text-text-soft">{row._group.name}</p>
       <ul className="space-y-1.5">
-        {row._group.segments.map((s, i) => (
-          <li key={s.name} className="flex items-center gap-2.5">
-            <span className="size-3 rounded-[3px]" style={{ background: withAlpha(chartColor(row._index), tintOf(i)) }} />
-            <span>{s.name}:</span><strong>{s.value}</strong>
+        {row._group.segments.map((segment, index) => (
+          <li key={segment.name} className="flex items-center gap-2.5">
+            <span className="size-3 rounded-[3px]" style={{ background: withAlpha(chartColor(row._index), tintOf(index)) }} />
+            <span>{segment.name}:</span><strong>{segment.value}</strong>
           </li>
         ))}
       </ul>
@@ -51,11 +51,11 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Row }
  */
 export function GroupedStackChart({ groups, height = 300, legendLimit = 7, moreLabel, emptyText }: Props) {
   const [hover, setHover] = useState<number | null>(null);
-  const live = groups.filter((g) => g.segments.some((s) => s.value > 0));
+  const live = groups.filter((group) => group.segments.some((segment) => segment.value > 0));
   if (!live.length) return <NoData text={emptyText} height={height} />;
-  const depth = Math.max(...live.map((g) => g.segments.length));
-  const rows: Row[] = live.map((g, i) => ({
-    name: g.name, _index: i, _group: g, ...Object.fromEntries(g.segments.map((s, k) => [`s${k}`, s.value])),
+  const depth = Math.max(...live.map((stackGroup) => stackGroup.segments.length));
+  const rows: Row[] = live.map((stackGroup, index) => ({
+    name: stackGroup.name, _index: index, _group: stackGroup, ...Object.fromEntries(stackGroup.segments.map((segment, currentIndex) => [`s${currentIndex}`, segment.value])),
   }));
 
   return (
@@ -75,7 +75,7 @@ export function GroupedStackChart({ groups, height = 300, legendLimit = 7, moreL
                   if (!p.height || !p.payload) return <g />;
                   // Only the top segment of a bar has rounded corners.
                   const payload = p.payload;
-                  const top = !Array.from({ length: depth - k - 1 }, (_, j) => payload[`s${k + 1 + j}`]).some((v) => Number(v ?? 0) > 0);
+                  const top = !Array.from({ length: depth - k - 1 }, (_, j) => payload[`s${k + 1 + j}`]).some((value) => Number(value ?? 0) > 0);
                   const index = p.index ?? 0;
                   const fade = hover === null || hover === index ? 1 : 0.3;
                   return <Rectangle x={p.x} y={p.y} width={p.width} height={p.height} radius={top ? [7, 7, 0, 0] : 0} stroke="#fff" strokeWidth={2}
@@ -85,7 +85,7 @@ export function GroupedStackChart({ groups, height = 300, legendLimit = 7, moreL
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <ChartLegend items={live.map((g, i) => ({ name: g.name, color: chartColor(i) }))} limit={legendLimit} moreLabel={moreLabel} />
+      <ChartLegend items={live.map((stackGroup, index) => ({ name: stackGroup.name, color: chartColor(index) }))} limit={legendLimit} moreLabel={moreLabel} />
     </div>
   );
 }

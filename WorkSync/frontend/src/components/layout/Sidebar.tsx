@@ -38,7 +38,7 @@ export function Sidebar() {
   };
   const hide = () => { closeTimer.current = setTimeout(() => setFlyout(null), 150); };
   const close = () => { setFlyout(null); dispatch(setSidebarOpen(false)); };
-  const current = NAVIGATION.find((n) => n.label === flyout?.label);
+  const current = NAVIGATION.find((currentNavItem) => currentNavItem.label === flyout?.label);
 
   return (
     <>
@@ -54,29 +54,29 @@ export function Sidebar() {
           </div>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-4 pb-4">
-          {NAVIGATION.map((n) => {
-            const Icon = n.icon;
-            const state = itemActive(n, pathname) ? 'active' : 'idle';
-            if (n.children) {
-              const first = n.children.find((c) => c.label === 'Employees') ?? n.children.find((c) => c.permission) ?? n.children[0]!;
+          {NAVIGATION.map((currentNavItem) => {
+            const Icon = currentNavItem.icon;
+            const state = itemActive(currentNavItem, pathname) ? 'active' : 'idle';
+            if (currentNavItem.children) {
+              const first = currentNavItem.children.find((navChild) => navChild.label === 'Employees') ?? currentNavItem.children.find((navChild) => navChild.permission) ?? currentNavItem.children[0]!;
               return (
-                <Link key={n.label} to={first.to} className={navItem({ state })} aria-haspopup="menu" aria-expanded={flyout?.label === n.label}
-                  onMouseEnter={(e) => show(n.label, e.currentTarget)} onMouseLeave={hide}
-                  onFocus={(e) => show(n.label, e.currentTarget)} onBlur={hide} onClick={close}>
-                  <Icon className="size-[18px]" /> {n.label}
+                <Link key={currentNavItem.label} to={first.to} className={navItem({ state })} aria-haspopup="menu" aria-expanded={flyout?.label === currentNavItem.label}
+                  onMouseEnter={(e) => show(currentNavItem.label, e.currentTarget)} onMouseLeave={hide}
+                  onFocus={(e) => show(currentNavItem.label, e.currentTarget)} onBlur={hide} onClick={close}>
+                  <Icon className="size-[18px]" /> {currentNavItem.label}
                 </Link>
               );
             }
-            if (n.to) {
+            if (currentNavItem.to) {
               return (
-                <NavLink key={n.label} to={n.to} className={navItem({ state })} onClick={close}>
-                  <Icon className="size-[18px]" /> {n.label}
+                <NavLink key={currentNavItem.label} to={currentNavItem.to} className={navItem({ state })} onClick={close}>
+                  <Icon className="size-[18px]" /> {currentNavItem.label}
                 </NavLink>
               );
             }
             return (
-              <span key={n.label} className={cn(navItem({ state: 'idle' }), 'cursor-default')} title="Coming soon" aria-disabled="true">
-                <Icon className="size-[18px]" /> {n.label}
+              <span key={currentNavItem.label} className={cn(navItem({ state: 'idle' }), 'cursor-default')} title="Coming soon" aria-disabled="true">
+                <Icon className="size-[18px]" /> {currentNavItem.label}
               </span>
             );
           })}
@@ -89,12 +89,12 @@ export function Sidebar() {
           style={{ top: Math.min(flyout.top, window.innerHeight - 260) }}
           className="fixed left-[214px] z-50 w-max min-w-[200px] rounded-[10px] border border-border bg-popover p-1.5 shadow-[0_8px_24px_-4px_rgb(15_23_42/0.12)] animate-in fade-in-0">
           <ul className="space-y-0.5">
-            {current.children.map((c) => (
-              <li key={c.to}>
-                <Link to={c.to} role="menuitem" onClick={close} onFocus={() => clearTimeout(closeTimer.current)} onBlur={hide}
+            {current.children.map((navChild) => (
+              <li key={navChild.to}>
+                <Link to={navChild.to} role="menuitem" onClick={close} onFocus={() => clearTimeout(closeTimer.current)} onBlur={hide}
                   className={cn('block truncate rounded-md px-3 py-1.5 text-[13px] transition-colors',
-                    childActive(c, pathname) ? 'bg-primary font-semibold text-white shadow-[0_4px_14px_-4px_rgb(20_20_30/0.25)]' : 'text-text-soft outline-none hover:bg-accent hover:text-primary focus-visible:bg-accent focus-visible:text-primary')}>
-                  {c.label}
+                    childActive(navChild, pathname) ? 'bg-primary font-semibold text-white shadow-[0_4px_14px_-4px_rgb(20_20_30/0.25)]' : 'text-text-soft outline-none hover:bg-accent hover:text-primary focus-visible:bg-accent focus-visible:text-primary')}>
+                  {navChild.label}
                 </Link>
               </li>
             ))}

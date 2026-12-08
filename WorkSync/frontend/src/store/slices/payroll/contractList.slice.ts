@@ -38,7 +38,7 @@ const slice = createSlice({
     /** Quick status buttons (Terminated / Expired / Draft / Active) add or remove one status. */
     toggleStatus: (s, a: PayloadAction<string>) => {
       const list = (s.filters.contract_status ?? '').split(',').filter(Boolean);
-      const next = list.includes(a.payload) ? list.filter((x) => x !== a.payload) : [...list, a.payload];
+      const next = list.includes(a.payload) ? list.filter((currentList) => currentList !== a.payload) : [...list, a.payload];
       if (next.length) s.filters.contract_status = next.join(','); else delete s.filters.contract_status;
       s.page = 1; s.selectedIds = [];
     },
@@ -50,7 +50,7 @@ const slice = createSlice({
     },
     setSelected: (s, a: PayloadAction<number[]>) => { s.selectedIds = a.payload; },
     toggleSelected: (s, a: PayloadAction<number>) => {
-      s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((x) => x !== a.payload) : [...s.selectedIds, a.payload];
+      s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((selectedId) => selectedId !== a.payload) : [...s.selectedIds, a.payload];
     },
     setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
     setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },

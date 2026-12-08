@@ -12,10 +12,10 @@ interface Props<Status extends string> {
 export function StatusLegend<Status extends string>({ order, styles, active, onToggle }: Props<Status>) {
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-      {order.map((st) => (
-        <Button key={st} variant="outline" size="sm" aria-pressed={active === st} onClick={() => onToggle(st)}
-          className={cn('h-[34px] px-4', active === st && 'border-primary text-primary')}>
-          <span className={cn('size-3 rounded-full', styles[st].dot)} /> {styles[st].label}
+      {order.map((status) => (
+        <Button key={status} variant="outline" size="sm" aria-pressed={active === status} onClick={() => onToggle(status)}
+          className={cn('h-[34px] px-4', active === status && 'border-primary text-primary')}>
+          <span className={cn('size-3 rounded-full', styles[status].dot)} /> {styles[status].label}
         </Button>
       ))}
     </div>

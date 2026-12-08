@@ -85,7 +85,7 @@ export const shiftRosterRepository = {
   },
 
   async setEntries(employeeId: number, dates: string[], shiftId: number | null, userId: number | null) {
-    await db('shift_roster_entries').insert(dates.map((d) => ({ employee_id: employeeId, roster_date: d, shift_id: shiftId, created_by: userId, updated_by: userId })))
+    await db('shift_roster_entries').insert(dates.map((date) => ({ employee_id: employeeId, roster_date: date, shift_id: shiftId, created_by: userId, updated_by: userId })))
       .onConflict(['employee_id', 'roster_date']).merge({ shift_id: shiftId, updated_by: userId, updated_at: db.fn.now() });
   },
 

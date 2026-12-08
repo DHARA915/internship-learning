@@ -16,10 +16,10 @@ export function AppliedFilters({ items, onRemove, onClearAll, onSave }: Props) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
       <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-[13px] font-bold text-white">Filters:</span>
-      {items.map((f) => (
-        <span key={f.key} className="inline-flex h-8 items-center gap-2 rounded-full border border-primary bg-card pr-1.5 pl-3 text-[13px] font-semibold text-foreground">
-          {f.label}:&nbsp;{f.value}
-          <button type="button" aria-label={`Remove ${f.label} filter`} onClick={() => onRemove(f.key)} className="grid place-items-center text-primary hover:text-primary-active">
+      {items.map((appliedFilter) => (
+        <span key={appliedFilter.key} className="inline-flex h-8 items-center gap-2 rounded-full border border-primary bg-card pr-1.5 pl-3 text-[13px] font-semibold text-foreground">
+          {appliedFilter.label}:&nbsp;{appliedFilter.value}
+          <button type="button" aria-label={`Remove ${appliedFilter.label} filter`} onClick={() => onRemove(appliedFilter.key)} className="grid place-items-center text-primary hover:text-primary-active">
             <CircleX className="size-[18px]" />
           </button>
         </span>

@@ -32,7 +32,7 @@ export async function up(knex: Knex): Promise<void> {
       const created: { id: number }[] = await knex('permissions').insert(rows).onConflict('key').merge(['label']).returning('id');
       if (!old) continue;
       const grants: { role_id: number; scope: string }[] = await knex('role_permissions').where({ permission_id: old.id }).select('role_id', 'scope');
-      const copies = grants.flatMap((g) => created.map((p) => ({ role_id: g.role_id, permission_id: p.id, scope: g.scope })));
+      const copies = grants.flatMap((grant) => created.map((part) => ({ role_id: grant.role_id, permission_id: part.id, scope: grant.scope })));
       if (copies.length) await knex('role_permissions').insert(copies).onConflict(['role_id', 'permission_id']).ignore();
     }
     await knex('permissions').where('key', 'like', `${s.from}.%`).del();
@@ -47,7 +47,7 @@ export async function down(knex: Knex): Promise<void> {
     for (const action of ACTIONS) {
       const [old] = await knex('permissions').insert({ key: `${s.from}.${action}`, module, feature, action, label: feature })
         .onConflict('key').merge(['label']).returning('id');
-      const keys = s.to.map(([f]) => `${s.module}.${f}.${action}`);
+      const keys = s.to.map(([currentFeature]) => `${s.module}.${currentFeature}.${action}`);
       const grants: { role_id: number; scope: string }[] = await knex('role_permissions as rp').join('permissions as p', 'p.id', 'rp.permission_id')
         .whereIn('p.key', keys).select('rp.role_id', 'rp.scope');
       const widest = new Map<number, string>();

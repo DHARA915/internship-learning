@@ -112,7 +112,7 @@ export const accountRepository = {
     if (!employeeIds.length) return [];
     const rows = await trx('users').whereIn('employee_id', employeeIds).where('is_active', true)
       .update({ is_active: false, session_version: trx.raw('session_version + 1'), updated_at: trx.fn.now() }).returning('id');
-    return rows.map((r: { id: number }) => r.id);
+    return rows.map((row: { id: number }) => row.id);
   },
 
   /** Active Super Admins other than `exceptUserId`. */

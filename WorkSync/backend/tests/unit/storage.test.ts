@@ -56,7 +56,7 @@ describe('cloud storage', () => {
     const file = path.join(dir, 'b.jpg'); fs.writeFileSync(file, 'x');
     await storage.deleteStored('/uploads/_storage-test/b.jpg');
     expect(fs.existsSync(file)).toBe(false);
-    expect(sent.map((s) => s.name)).toEqual(['DeleteObjectCommand']);
+    expect(sent.map((value) => value.name)).toEqual(['DeleteObjectCommand']);
   });
 
   it('copies a file that only lives in the bucket with a server-side copy', async () => {

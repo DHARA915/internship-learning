@@ -29,7 +29,7 @@ function lastMonths(date: string, n: number) {
 
 /** Keeps the biggest slices; the rest are added up as "Other" so a donut stays readable. */
 const topSlices = (rows: { name: string; value: number }[]) => (rows.length <= TOP_SLICES ? rows
-  : [...rows.slice(0, TOP_SLICES - 1), { name: 'Other', value: rows.slice(TOP_SLICES - 1).reduce((n, r) => n + r.value, 0) }]);
+  : [...rows.slice(0, TOP_SLICES - 1), { name: 'Other', value: rows.slice(TOP_SLICES - 1).reduce((accumulator, row) => accumulator + row.value, 0) }]);
 
 /** Employee → Dashboard. Company (everyone), Team (the viewer's reports) or Personal (the viewer only), each with the cards the viewer may open. */
 export const employeeDashboardService = {
@@ -52,7 +52,7 @@ export const employeeDashboardService = {
     const expiring = await repo.expiringDocuments(ctx, date, addDays(date, 60), 8);
     const expiringDocuments = {
       total: expiring.total,
-      rows: expiring.rows.map((r) => ({ ...r, days_left: Math.round((new Date(`${r.expiry_date}T00:00:00Z`).getTime() - new Date(`${date}T00:00:00Z`).getTime()) / 86_400_000) })),
+      rows: expiring.rows.map((row) => ({ ...row, days_left: Math.round((new Date(`${row.expiry_date}T00:00:00Z`).getTime() - new Date(`${date}T00:00:00Z`).getTime()) / 86_400_000) })),
     };
 
     if (mine) {
@@ -63,13 +63,13 @@ export const employeeDashboardService = {
         can(P.rotatingShift.view) ? rotationAssignService.list('shift', access, { status: 'active', sort: 'created', order: 'desc' }) : [],
         can(P.rotatingWorkType.view) ? rotationAssignService.list('work_type', access, { status: 'active', sort: 'created', order: 'desc' }) : [],
       ]);
-      const row = week?.rows.find((r) => r.employee.id === access.employeeId) ?? week?.rows[0];
+      const row = week?.rows.find((currentRow) => currentRow.employee.id === access.employeeId) ?? week?.rows[0];
       return {
         view, date, cards, expiring_documents: expiringDocuments,
         me: {
-          week: row ? row.cells.map((c) => ({ date: c.date, shift_name: c.shift_name, off: c.off, source: c.source, start_time: c.start_time, end_time: c.end_time })) : [],
-          shift_rotation: shiftRot.find((r) => r.employee.id === access.employeeId) ?? null,
-          work_type_rotation: workRot.find((r) => r.employee.id === access.employeeId) ?? null,
+          week: row ? row.cells.map((cell) => ({ date: cell.date, shift_name: cell.shift_name, off: cell.off, source: cell.source, start_time: cell.start_time, end_time: cell.end_time })) : [],
+          shift_rotation: shiftRot.find((rotationAssign) => rotationAssign.employee.id === access.employeeId) ?? null,
+          work_type_rotation: workRot.find((rotationAssign) => rotationAssign.employee.id === access.employeeId) ?? null,
         },
       };
     }
@@ -81,32 +81,32 @@ export const employeeDashboardService = {
     ]);
 
     // Hire vs Turnover: overall by month, and per department over the six months.
-    const monthly = sixMonths.map((m) => ({
-      month: m, label: monthLabel(m),
-      hires: movement.filter((r) => monthKey(r.month) === m).reduce((n, r) => n + r.hires, 0),
-      leavers: movement.filter((r) => monthKey(r.month) === m).reduce((n, r) => n + r.leavers, 0),
+    const monthly = sixMonths.map((sixMonth) => ({
+      month: sixMonth, label: monthLabel(sixMonth),
+      hires: movement.filter((row) => monthKey(row.month) === sixMonth).reduce((accumulator, row) => accumulator + row.hires, 0),
+      leavers: movement.filter((row) => monthKey(row.month) === sixMonth).reduce((accumulator, row) => accumulator + row.leavers, 0),
     }));
-    const byDepartment = [...new Set(movement.map((r) => r.department))].map((department) => ({
-      department, hires: movement.filter((r) => r.department === department).reduce((n, r) => n + r.hires, 0),
-      leavers: movement.filter((r) => r.department === department).reduce((n, r) => n + r.leavers, 0),
-    })).sort((a, b) => b.hires + b.leavers - (a.hires + a.leavers)).slice(0, 8);
-    const leavers = monthly.reduce((n, m) => n + m.leavers, 0);
+    const byDepartment = [...new Set(movement.map((row) => row.department))].map((department) => ({
+      department, hires: movement.filter((row) => row.department === department).reduce((accumulator, row) => accumulator + row.hires, 0),
+      leavers: movement.filter((row) => row.department === department).reduce((accumulator, row) => accumulator + row.leavers, 0),
+    })).sort((firstItem, secondItem) => secondItem.hires + secondItem.leavers - (firstItem.hires + firstItem.leavers)).slice(0, 8);
+    const leavers = monthly.reduce((accumulator, match) => accumulator + match.leavers, 0);
     // Leavers as a share of everyone who worked here during the period.
     const rate = headcount + leavers ? Math.round((leavers / (headcount + leavers)) * 1000) / 10 : 0;
 
     // Job positions per department: the biggest departments, their biggest positions, the rest as "Other".
     const deptTotals = new Map<string, number>();
     for (const r of jobs) deptTotals.set(r.department, (deptTotals.get(r.department) ?? 0) + r.value);
-    const topDepts = [...deptTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([d]) => d);
+    const topDepts = [...deptTotals.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).slice(0, 12).map(([department]) => department);
     const posTotals = new Map<string, number>();
-    for (const r of jobs.filter((x) => topDepts.includes(x.department))) posTotals.set(r.position, (posTotals.get(r.position) ?? 0) + r.value);
-    const topPositions = [...posTotals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p]) => p);
-    const hasOther = [...posTotals.keys()].some((p) => !topPositions.includes(p));
+    for (const r of jobs.filter((job) => topDepts.includes(job.department))) posTotals.set(r.position, (posTotals.get(r.position) ?? 0) + r.value);
+    const topPositions = [...posTotals.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).slice(0, 6).map(([position]) => position);
+    const hasOther = [...posTotals.keys()].some((position) => !topPositions.includes(position));
     const jobPositions = {
       positions: [...topPositions, ...(hasOther ? ['Other'] : [])],
       rows: topDepts.map((department) => {
         const rec: Record<string, string | number> = { department };
-        for (const r of jobs.filter((x) => x.department === department)) {
+        for (const r of jobs.filter((job) => job.department === department)) {
           const key = topPositions.includes(r.position) ? r.position : 'Other';
           rec[key] = ((rec[key] as number | undefined) ?? 0) + r.value;
         }
@@ -117,12 +117,12 @@ export const employeeDashboardService = {
     // Headcount by job position, each bar stacked by department (the team dashboard's chart; `jobs` is already limited to the viewer's scope).
     const posAll = new Map<string, number>();
     for (const r of jobs) posAll.set(r.position, (posAll.get(r.position) ?? 0) + r.value);
-    const topPos = [...posAll.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([p]) => p);
+    const topPos = [...posAll.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).slice(0, 12).map(([position]) => position);
     const positionHeadcount = {
-      departments: [...deptTotals.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => d),
+      departments: [...deptTotals.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).map(([department]) => department),
       rows: topPos.map((position) => {
         const rec: Record<string, string | number> = { position };
-        for (const r of jobs.filter((x) => x.position === position)) rec[r.department] = ((rec[r.department] as number | undefined) ?? 0) + r.value;
+        for (const r of jobs.filter((job) => job.position === position)) rec[r.department] = ((rec[r.department] as number | undefined) ?? 0) + r.value;
         return rec;
       }),
     };

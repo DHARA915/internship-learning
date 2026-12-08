@@ -52,19 +52,19 @@ export function ShiftRequestFormDialog({ target, kind, lockedEmployee, onClose }
 
   const employees = useMemo(() => {
     const list = options?.employees ?? [];
-    return row && !list.some((e) => e.id === row.employee.id) ? [...list, { ...row.employee, shift_id: row.previous_shift_id }] : list;
+    return row && !list.some((currentList) => currentList.id === row.employee.id) ? [...list, { ...row.employee, shift_id: row.previous_shift_id }] : list;
   }, [options, row]);
-  const employeeOptions = employees.map((e) => ({ value: String(e.id), label: personLabel(e) }));
-  const current = employees.find((e) => String(e.id) === values.employee_id);
+  const employeeOptions = employees.map((employee) => ({ value: String(employee.id), label: personLabel(employee) }));
+  const current = employees.find((employee) => String(employee.id) === values.employee_id);
   const shiftOptions = [
-    ...(options?.shifts ?? []).filter((s) => s.id !== current?.shift_id).map((s) => ({ value: String(s.id), label: s.name })),
+    ...(options?.shifts ?? []).filter((value) => value.id !== current?.shift_id).map((value) => ({ value: String(value.id), label: value.name })),
     ...(can(PERMISSIONS.configTab.shifts.create) ? [{ value: CREATE_SHIFT, label: 'Create Shift' }] : []),
   ];
   const partnerOptions = (options?.partners ?? [])
     // Same reporting manager (the server checks it too), on the requested shift.
-    .filter((p) => !!current?.reporting_manager_id && p.reporting_manager_id === current.reporting_manager_id
-      && String(p.shift_id) === values.shift_id && String(p.id) !== values.employee_id)
-    .map((p) => ({ value: String(p.id), label: personLabel(p) }));
+    .filter((part) => !!current?.reporting_manager_id && part.reporting_manager_id === current.reporting_manager_id
+      && String(part.shift_id) === values.shift_id && String(part.id) !== values.employee_id)
+    .map((part) => ({ value: String(part.id), label: personLabel(part) }));
 
   const title = editing ? (swap ? 'Edit Shift Swap Request' : 'Edit Shift Request') : target?.mode === 'duplicate' ? 'Duplicate Shift Request' : swap ? 'Shift Swap Request' : 'Create Shift Request';
   return (

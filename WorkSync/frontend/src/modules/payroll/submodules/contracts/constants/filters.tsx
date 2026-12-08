@@ -4,7 +4,7 @@ import type { Option } from '@/types/common.types';
 import type { EmployeeLookups } from '@/modules/employee';
 import { CONTRACT_STATUS_OPTIONS, FILING_STATUS_OPTIONS, PAY_FREQUENCY_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
 
-const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((o) => ({ value: String(o.id), label: o.name }));
+const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
 /** "Filter Contracts" drawer (Horilla): Name or Badge ID, Contract, Work Info, Advanced. */
 export function contractFilterSections(l: EmployeeLookups | undefined): FilterSection[] {
@@ -26,9 +26,9 @@ export function contractFilterSections(l: EmployeeLookups | undefined): FilterSe
         { key: 'company_id', label: 'Company', type: 'select', options: opts(l?.companies) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(l?.departments) },
         { key: 'job_position_id', label: 'Job Position', type: 'select',
-          options: (d) => opts(l?.jobPositions.filter((p) => !d.department_id || String(p.department_id) === d.department_id)) },
+          options: (d) => opts(l?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
         { key: 'job_role_id', label: 'Job Role', type: 'select',
-          options: (d) => opts(l?.jobRoles.filter((r) => !d.job_position_id || String(r.job_position_id) === d.job_position_id)) },
+          options: (d) => opts(l?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(l?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(l?.workTypes) },
       ],

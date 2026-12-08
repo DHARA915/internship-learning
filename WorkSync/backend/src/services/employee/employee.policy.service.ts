@@ -19,7 +19,7 @@ const audit = (actor: Actor, what: string, id: number | null, details: Record<st
 
 /** HR: may see drafts and every policy (anyone who can create, edit, publish or delete policies). */
 const manages = (access: ResolvedAccess) =>
-  [P.policy.create, P.policy.edit, P.policy.publish, P.policy.delete].some((k) => accessService.can(access, k));
+  [P.policy.create, P.policy.edit, P.policy.publish, P.policy.delete].some((permissionKey) => accessService.can(access, permissionKey));
 
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
 const sameIds = (a: number[], b: number[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
@@ -125,7 +125,7 @@ export const policyService = {
   },
 
   async addAttachments(actor: Actor, id: number, files: Express.Multer.File[]) {
-    const drop = () => files.forEach((f) => discardUpload(f));
+    const drop = () => files.forEach((file) => discardUpload(file));
     try {
       accessService.require(actor.access, P.policy.edit);
       await findOr404(id);
@@ -136,11 +136,11 @@ export const policyService = {
       drop();
       throw err;
     }
-    const saved = await repo.addAttachments(files.map((f) => ({
-      policy_id: id, file_url: `/uploads/policies/${path.basename(f.path)}`,
-      file_name: f.originalname.slice(0, 255), mime_type: f.mimetype, size_bytes: f.size,
+    const saved = await repo.addAttachments(files.map((file) => ({
+      policy_id: id, file_url: `/uploads/policies/${path.basename(file.path)}`,
+      file_name: file.originalname.slice(0, 255), mime_type: file.mimetype, size_bytes: file.size,
     })));
-    await audit(actor, 'attachments_added', id, { files: saved.map((f) => f.file_name) });
+    await audit(actor, 'attachments_added', id, { files: saved.map((policyAttachment) => policyAttachment.file_name) });
     return saved;
   },
 

@@ -20,12 +20,12 @@ describe('liveEvents.streamMany (one stream, several topics)', () => {
     liveEvents.publish('shift_requests');
     liveEvents.publish('policies');
     liveEvents.publish('document_requests'); // not asked for
-    expect(written.filter((w) => w.startsWith('event: change'))).toEqual([
+    expect(written.filter((item) => item.startsWith('event: change'))).toEqual([
       'event: change\ndata: {"topic":"shift_requests"}\n\n', 'event: change\ndata: {"topic":"policies"}\n\n',
     ]);
     req.emit('close');
     liveEvents.publish('shift_requests');
-    expect(written.filter((w) => w.startsWith('event: change'))).toHaveLength(2); // nothing after the page closed it
+    expect(written.filter((item) => item.startsWith('event: change'))).toHaveLength(2); // nothing after the page closed it
   });
 
   it('opens nothing when the page was closed while permissions were checked, and passes errors on', async () => {

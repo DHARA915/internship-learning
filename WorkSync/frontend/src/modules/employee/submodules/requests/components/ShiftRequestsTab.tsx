@@ -50,7 +50,7 @@ const VIEW_NOTE: Record<ShiftRequestTabKind, Partial<Record<ShiftRequestView, st
 const personCell = (p: Row['employee'] | null) => <PersonCell person={p} />;
 /** Inside one employee's profile the list is already theirs: drop the Employee / name filters. */
 const PINNED_HIDDEN = ['employee_id', 'name_or_badge'];
-const forProfile = (sections: FilterSection[]) => sections.map((s) => ({ ...s, fields: s.fields.filter((f) => !PINNED_HIDDEN.includes(f.key)) })).filter((s) => s.fields.length);
+const forProfile = (sections: FilterSection[]) => sections.map((section) => ({ ...section, fields: section.fields.filter((field) => !PINNED_HIDDEN.includes(field.key)) })).filter((value) => value.fields.length);
 
 /** The colleague's answer to a swap (dot + label). */
 const partnerAnswer = (r: Row) => r.partner_response && (
@@ -123,7 +123,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   // Dialogs.
   const [form, setForm] = useState<ShiftRequestFormTarget>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
-  const shown = viewing ? (rows.find((r) => r.id === viewing.id) ?? viewing) : null;
+  const shown = viewing ? (rows.find((row) => row.id === viewing.id) ?? viewing) : null;
   const [commentsFor, setCommentsFor] = useState<Row | null>(null);
   const confirm = useRequestConfirm<Row>({
     noun: 'shift request', putBack: 'shift',
@@ -217,7 +217,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
               selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.employee.name }}
               rowAccent={(r) => STATUS_STYLE[r.status].edge}
               groupBy={grouping && ((r) => ({ key: grouping.of(r), label: grouping.of(r) }))} expandAll={!!list.search}
-              rowActions={actions} actionsWidth={requestActionsWidth(handlers, view === 'received' || rows.some((r) => r.can.respond) ? 2 : 0)}
+              rowActions={actions} actionsWidth={requestActionsWidth(handlers, view === 'received' || rows.some((row) => row.can.respond) ? 2 : 0)}
               onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
           )}
       </div>

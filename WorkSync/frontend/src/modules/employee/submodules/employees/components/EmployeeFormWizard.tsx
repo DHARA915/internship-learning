@@ -31,8 +31,8 @@ interface Field {
 interface SectionDef { title: string; fields: Field[] }
 
 const STEPS = ['Personal Information', 'Work Information', 'Bank Information'] as const;
-const opt = (list: string[]) => list.map((v) => ({ value: v, label: v }));
-const named = (list?: { id: number; name: string }[]) => (list ?? []).map((o) => ({ value: String(o.id), label: o.name }));
+const opt = (list: string[]) => list.map((currentList) => ({ value: currentList, label: currentList }));
+const named = (list?: { id: number; name: string }[]) => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
 const stepPill = cva('flex items-center gap-2 rounded-full text-xs font-medium whitespace-nowrap transition-colors', {
   variants: { state: { active: 'bg-primary px-4 py-1.5 text-white', done: 'px-2 py-1.5 text-primary hover:bg-accent', idle: 'px-2 py-1.5 text-muted-foreground hover:text-foreground' } },
@@ -78,9 +78,9 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   useEffect(() => {
     if (!lookups) return;
     const clear = { shouldDirty: true } as const;
-    const position = lookups.jobPositions.find((p) => String(p.id) === pos);
+    const position = lookups.jobPositions.find((jobPosition) => String(jobPosition.id) === pos);
     if (pos && dept && position && String(position.department_id) !== dept) { setValue('work.job_position_id', '', clear); setValue('work.job_role_id', '', clear); return; }
-    const jobRole = lookups.jobRoles.find((r) => String(r.id) === role);
+    const jobRole = lookups.jobRoles.find((currentJobRole) => String(currentJobRole.id) === role);
     if (role && pos && jobRole && String(jobRole.job_position_id) !== pos) setValue('work.job_role_id', '', clear);
   }, [dept, pos, role, lookups, setValue]);
   // Changing the department drops a reporting manager who is not in the new one (a saved manager is kept until the department is changed).
@@ -88,17 +88,17 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const deptChanged = !!dirtyFields.work?.department_id;
   useEffect(() => {
     if (!lookups || !deptChanged || !dept || !manager) return;
-    const chosen = lookups.managers.find((x) => String(x.id) === manager);
+    const chosen = lookups.managers.find((currentManager) => String(currentManager.id) === manager);
     if (chosen && String(chosen.department_id) !== dept) setValue('work.reporting_manager_id', '', { shouldDirty: true });
   }, [dept, manager, deptChanged, lookups, setValue]);
   const sections = useMemo<SectionDef[][]>(() => {
-    const positions = (lookups?.jobPositions ?? []).filter((p) => !dept || String(p.department_id) === dept);
-    const roles = (lookups?.jobRoles ?? []).filter((r) => !pos || String(r.job_position_id) === pos);
+    const positions = (lookups?.jobPositions ?? []).filter((part) => !dept || String(part.department_id) === dept);
+    const roles = (lookups?.jobRoles ?? []).filter((row) => !pos || String(row.job_position_id) === pos);
     // Reporting Manager: people of the chosen department (everyone until a department is chosen). The saved manager stays listed, so a
     // department head who reports to someone in another department keeps that manager when the form opens.
     const chosenManager = watch('work.reporting_manager_id');
-    const managers = (lookups?.managers ?? []).filter((x) => x.id !== employeeId
-      && (!dept || String(x.department_id) === dept || String(x.id) === chosenManager));
+    const managers = (lookups?.managers ?? []).filter((item) => item.id !== employeeId
+      && (!dept || String(item.department_id) === dept || String(item.id) === chosenManager));
     const countries = opt(COUNTRIES);
     const departments = named(lookups?.departments);
     /** State options for a country; keeps a saved value that is not in the list (e.g. older free text). */
@@ -186,7 +186,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     ];
   }, [lookups, dept, pos, employeeId, personalCountry, bankCountry, personalStates.data, personalStates.isFetching, bankStates.data, bankStates.isFetching, watch]);
 
-  const errorOf = (name: Path) => name.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], errors) as { message?: string } | undefined;
+  const errorOf = (name: Path) => name.split('.').reduce<unknown>((accumulator, key) => (accumulator as Record<string, unknown> | undefined)?.[key], errors) as { message?: string } | undefined;
 
   /** State is required only when the chosen country has a state list (zod cannot know that). */
   const stateMissing = () => {
@@ -223,7 +223,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
       setFormError(apiErr.message);
     }
   }, (errs) => {
-    const firstStep = STEP_FIELDS.findIndex((k) => errs[k]);
+    const firstStep = STEP_FIELDS.findIndex((field) => errs[field]);
     if (firstStep >= 0) setStep(firstStep);
     setFormError('Please correct the highlighted fields');
   });
@@ -276,13 +276,13 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
           </div>
         </div>
         <ol className="flex flex-wrap items-center gap-2" aria-label="Steps">
-          {STEPS.map((t, i) => {
-            const state = i === step ? 'active' : i < step ? 'done' : 'idle';
+          {STEPS.map((currentStep, index) => {
+            const state = index === step ? 'active' : index < step ? 'done' : 'idle';
             return (
-              <li key={t} className="flex items-center gap-2">
-                {i > 0 && <span aria-hidden className="hidden h-px w-10 bg-primary-line sm:block" />}
-                <button type="button" className={stepPill({ state })} aria-current={i === step ? 'step' : undefined} onClick={() => void goTo(i)}>
-                  <span className={stepNum({ state })}>{i < step ? <Check className="size-3" /> : i + 1}</span>{t}
+              <li key={currentStep} className="flex items-center gap-2">
+                {index > 0 && <span aria-hidden className="hidden h-px w-10 bg-primary-line sm:block" />}
+                <button type="button" className={stepPill({ state })} aria-current={index === step ? 'step' : undefined} onClick={() => void goTo(index)}>
+                  <span className={stepNum({ state })}>{index < step ? <Check className="size-3" /> : index + 1}</span>{currentStep}
                 </button>
               </li>
             );

@@ -16,7 +16,7 @@ interface Props {
 
 /** Donut with the total in the middle and a legend of pills (the first few, then "+N more" that opens the rest). */
 export function DonutChart({ data, totalLabel = 'Total', legendLimit = 3, height = 280, emptyText }: Props) {
-  const total = data.reduce((n, d) => n + d.value, 0);
+  const total = data.reduce((accumulator, chartDatum) => accumulator + chartDatum.value, 0);
   if (!total) return <NoData text={emptyText} height={height} />;
   return (
     <div>
@@ -24,7 +24,7 @@ export function DonutChart({ data, totalLabel = 'Total', legendLimit = 3, height
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="96%" paddingAngle={1} stroke="#fff" strokeWidth={2} isAnimationActive={false}>
-              {data.map((d, i) => <Cell key={d.name} fill={chartColor(i)} />)}
+              {data.map((chartDatum, index) => <Cell key={chartDatum.name} fill={chartColor(index)} />)}
             </Pie>
             <Tooltip formatter={(v, n) => [`${v} (${Math.round((Number(v) / total) * 100)}%)`, n]} />
           </PieChart>
@@ -33,7 +33,7 @@ export function DonutChart({ data, totalLabel = 'Total', legendLimit = 3, height
           <div><p className="text-sm text-text-soft">{totalLabel}</p><p className="text-3xl font-semibold text-text-soft">{total}</p></div>
         </div>
       </div>
-      <ChartLegend items={data.map((d, i) => ({ name: d.name, color: chartColor(i), value: d.value }))} limit={legendLimit} />
+      <ChartLegend items={data.map((chartDatum, index) => ({ name: chartDatum.name, color: chartColor(index), value: chartDatum.value }))} limit={legendLimit} />
     </div>
   );
 }

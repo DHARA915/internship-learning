@@ -39,13 +39,13 @@ function OrgList({ type }: { type: OrgType }) {
   // Dropdowns of the form (managers, departments, job positions "Name (Department)").
   const { data: lookups } = useEmployeeLookups();
   const fields = useMemo<SettingsField[]>(() => {
-    const depts = new Map((lookups?.departments ?? []).map((d) => [d.id, d.name]));
+    const depts = new Map((lookups?.departments ?? []).map((data) => [data.id, data.name]));
     const options: Record<OptionSource, { value: string; label: string }[]> = {
-      managers: (lookups?.managers ?? []).map((m) => ({ value: String(m.id), label: m.name })),
-      departments: (lookups?.departments ?? []).map((d) => ({ value: String(d.id), label: d.name })),
-      jobPositions: (lookups?.jobPositions ?? []).map((p) => ({ value: String(p.id), label: `${p.name} (${depts.get(p.department_id ?? 0) ?? '—'})` })),
+      managers: (lookups?.managers ?? []).map((match) => ({ value: String(match.id), label: match.name })),
+      departments: (lookups?.departments ?? []).map((data) => ({ value: String(data.id), label: data.name })),
+      jobPositions: (lookups?.jobPositions ?? []).map((part) => ({ value: String(part.id), label: `${part.name} (${depts.get(part.department_id ?? 0) ?? '—'})` })),
     };
-    return cfg.fields.map((f) => ({ ...f, options: f.options ? options[f.options] : undefined }));
+    return cfg.fields.map((field) => ({ ...field, options: field.options ? options[field.options] : undefined }));
   }, [cfg, lookups]);
 
   const [target, setTarget] = useState<'new' | OrgRow | null>(null);

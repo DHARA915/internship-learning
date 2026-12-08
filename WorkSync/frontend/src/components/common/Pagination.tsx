@@ -19,7 +19,7 @@ export function Pagination({ page, perPage, total, onPage, onPerPage }: Paginati
       <label className="flex items-center gap-2">
         Show
         <Combobox look="compact" className="w-20" clearable={false} aria-label="Rows per page" value={String(perPage)}
-          onChange={(v) => v && onPerPage(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} />
+          onChange={(v) => v && onPerPage(Number(v))} options={PAGE_SIZES.map((siz) => ({ value: String(siz), label: String(siz) }))} />
         entries
       </label>
       <div className="flex items-center gap-1.5">

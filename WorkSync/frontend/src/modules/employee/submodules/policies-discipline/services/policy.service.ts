@@ -15,7 +15,7 @@ export const policyService = {
   remove: async (id: number) => { await httpClient.delete(e.byId(id)); },
   uploadAttachments: async (id: number, files: File[]) => {
     const form = new FormData();
-    files.forEach((f) => form.append('files', f));
+    files.forEach((file) => form.append('files', file));
     return (await httpClient.post<PolicyAttachment[]>(e.attachments(id), form, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
   },
   removeAttachment: async (id: number, attachmentId: number) => { await httpClient.delete(e.attachment(id, attachmentId)); },

@@ -12,4 +12,4 @@ export const WORK_SCHEDULE_TABS: WorkScheduleTabConfig[] = [
 ];
 
 /** Any of the tabs opens the page. */
-export const WORK_SCHEDULES_PERMISSION = [...new Set(WORK_SCHEDULE_TABS.map((t) => t.permission))];
+export const WORK_SCHEDULES_PERMISSION = [...new Set(WORK_SCHEDULE_TABS.map((tab) => tab.permission))];

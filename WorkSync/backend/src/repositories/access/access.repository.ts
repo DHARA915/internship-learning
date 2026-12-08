@@ -15,7 +15,7 @@ export const accessRepository = {
         select 1 from employee_work_info w join employees e on e.id = w.employee_id
         where w.reporting_manager_id = :employeeId::int and e.is_active)
     `, { userId, employeeId }).then((r: { rows: { id: number }[] }) => r.rows);
-    return rows.map((r) => r.id);
+    return rows.map((row) => row.id);
   },
 
   /** The roles plus every ancestor (inheritance), with their grants and field access. */
@@ -28,7 +28,7 @@ export const accessRepository = {
         select p.id, p.key, p.name, p.grants_all, p.parent_role_id from roles p join tree t on t.parent_role_id = p.id
       ) select distinct id, key, name, grants_all from tree order by id
     `, [roleIds]).then((r: { rows: AccessRole[] }) => r.rows);
-    const ids = roles.map((r) => r.id);
+    const ids = roles.map((role) => role.id);
     const [grants, fields] = await Promise.all([
       db('role_permissions as rp').join('permissions as p', 'p.id', 'rp.permission_id').whereIn('rp.role_id', ids)
         .select('rp.role_id', 'p.key', 'rp.scope') as Promise<GrantRow[]>,

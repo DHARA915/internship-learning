@@ -14,7 +14,7 @@ describe('GroupedList', () => {
   it('groups items by label with counts and opens only the first group', () => {
     render(<GroupedList {...props} />);
     const groups = screen.getAllByRole('button', { expanded: true }).concat(screen.getAllByRole('button', { expanded: false }));
-    expect(groups.map((g) => g.textContent)).toEqual(['2Engineering', '1Human Resources']);
+    expect(groups.map((group) => group.textContent)).toEqual(['2Engineering', '1Human Resources']);
     expect(screen.getByText('Backend Engineer')).toBeInTheDocument();
     expect(screen.queryByText('Recruiter')).not.toBeInTheDocument();
   });

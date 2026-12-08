@@ -26,7 +26,7 @@ const access = vi.mocked(accessRepository);
 const repo = vi.mocked(documentRequestRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (scope: string, ...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.document_request.${a}`, scope }));
+const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.document_request.${action}`, scope }));
 const EMPLOYEE = grants('own', 'view', 'upload');
 const HR_EXEC = grants('all', 'view', 'create', 'edit');
 

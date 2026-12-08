@@ -14,7 +14,7 @@ describe('rotation maths', () => {
 
   it('cycles through the steps and starts on the first one', () => {
     const rule = after(7);
-    expect([0, 7, 14, 21].map((d) => stepIndexOn(rule, `2026-12-${String(4 + d).padStart(2, '0')}`, 2))).toEqual([0, 1, 0, 1]);
+    expect([0, 7, 14, 21].map((data) => stepIndexOn(rule, `2026-12-${String(4 + data).padStart(2, '0')}`, 2))).toEqual([0, 1, 0, 1]);
     expect(stepIndexOn(rule, '2026-11-01', 2)).toBe(0); // before the start date
     expect(stepIndexOn(rule, '2026-12-30', 0)).toBe(0); // no steps
   });

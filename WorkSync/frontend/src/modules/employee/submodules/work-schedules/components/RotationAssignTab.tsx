@@ -35,7 +35,7 @@ const VIEW_LABEL: Record<RotationKind, Record<RotationAssignView, string>> = {
 
 /** Inside one employee's profile the list is already theirs: drop the Employee / name filters. */
 const PINNED_HIDDEN = ['employee_id', 'name_or_badge'];
-const forProfile = (sections: FilterSection[]) => sections.map((s) => ({ ...s, fields: s.fields.filter((f) => !PINNED_HIDDEN.includes(f.key)) })).filter((s) => s.fields.length);
+const forProfile = (sections: FilterSection[]) => sections.map((section) => ({ ...section, fields: section.fields.filter((field) => !PINNED_HIDDEN.includes(field.key)) })).filter((value) => value.fields.length);
 
 /** Legend / quick filter, like the Requests status pills: the dot and the row's left edge. */
 const STATUS_STYLE: Record<RotationAssignStatus, { label: string; dot: string; edge: string }> = {
@@ -94,10 +94,10 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
   });
   /** The Actions menu works on the selected rows: only the ones the user may change in the open tab. */
   const bulk = (what: 'archive' | 'unarchive' | 'delete') => {
-    const picked = sel.pickedRows.filter((r) => (what === 'delete' ? r.can.delete : r.can.archive));
+    const picked = sel.pickedRows.filter((pickedRow) => (what === 'delete' ? pickedRow.can.delete : pickedRow.can.archive));
     if (!sel.picked.length) return void toast.info('Select at least one assignment first.');
     if (!picked.length) return void toast.info(`You can't ${what} the selected assignments.`);
-    if (what === 'delete') askDelete(picked.map((r) => r.id)); else askActive(picked.map((r) => r.id), what === 'archive');
+    if (what === 'delete') askDelete(picked.map((rotationAssign) => rotationAssign.id)); else askActive(picked.map((rotationAssign) => rotationAssign.id), what === 'archive');
   };
 
   const run = () => {

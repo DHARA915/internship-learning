@@ -73,7 +73,7 @@ function Toolbar({ editor }: { editor: Editor }) {
     selector: ({ editor: e }) => ({
       bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'),
       bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), link: e.isActive('link'), table: e.isActive('table'),
-      align: (['left', 'center', 'right', 'justify'] as const).find((a) => e.isActive({ textAlign: a })) ?? 'left',
+      align: (['left', 'center', 'right', 'justify'] as const).find((value) => e.isActive({ textAlign: value })) ?? 'left',
       color: (e.getAttributes('textStyle').color as string | undefined) ?? '#000000',
       undo: e.can().undo(), redo: e.can().redo(),
     }),

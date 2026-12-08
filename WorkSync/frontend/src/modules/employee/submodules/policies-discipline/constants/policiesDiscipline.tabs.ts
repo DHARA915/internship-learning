@@ -24,4 +24,4 @@ export const POLICY_TABS: PolicyTabConfig[] = [
 ];
 
 /** Any of the tabs opens the page. */
-export const POLICIES_DISCIPLINE_PERMISSION = POLICY_TABS.map((t) => t.permission);
+export const POLICIES_DISCIPLINE_PERMISSION = POLICY_TABS.map((tab) => tab.permission);

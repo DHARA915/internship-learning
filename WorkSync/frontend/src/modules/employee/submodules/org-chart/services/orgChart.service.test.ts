@@ -7,7 +7,7 @@ const members = [m(1, 'Adam Admin', null), m(2, 'Emily Carter', 1), m(3, 'Ethan 
 describe('org chart tree', () => {
   it('builds the hierarchy under the chosen manager', () => {
     const t = buildOrgTree(members, 1)!;
-    expect(t.children.map((c) => c.member.name)).toEqual(['Emily Carter', 'Zoe Anderson']);
+    expect(t.children.map((orgNode) => orgNode.member.name)).toEqual(['Emily Carter', 'Zoe Anderson']);
     expect(t.children[0]!.children[0]!.member.name).toBe('Ethan Park');
     expect(buildOrgTree(members, 2)!.children).toHaveLength(1);
   });

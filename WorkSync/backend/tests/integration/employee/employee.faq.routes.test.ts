@@ -24,7 +24,7 @@ const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const repo = vi.mocked(faqRepository);
 
-const grants = (...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.faq.${a}`, scope: 'all' }));
+const grants = (...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.faq.${action}`, scope: 'all' }));
 const EMPLOYEE = grants('view');
 const HR = grants('view', 'create', 'edit', 'delete');
 

@@ -41,7 +41,7 @@ export const PERMISSIONS = {
   /** Per tab, e.g. PERMISSIONS.configTab['work-types'].create */
   configTab: CONFIG_TAB,
   /** Any Configuration tab opens the page. */
-  configurationAny: Object.values(CONFIG_TAB).map((t) => t.view),
+  configurationAny: Object.values(CONFIG_TAB).map((value) => value.view),
   policy: {
     view: 'employee.policy.view', create: 'employee.policy.create', edit: 'employee.policy.edit',
     publish: 'employee.policy.publish', delete: 'employee.policy.delete',
@@ -96,7 +96,7 @@ export function usePermission() {
   const employeeId = data?.user.employeeId ?? null;
 
   const scopeOf = useCallback((key: string): Scope | null => (access?.all ? 'all' : (access?.permissions[key] ?? null)), [access]);
-  const can = useCallback((req: PermissionReq) => (typeof req === 'string' ? [req] : req).some((k) => scopeOf(k) !== null), [scopeOf]);
+  const can = useCallback((req: PermissionReq) => (typeof req === 'string' ? [req] : req).some((key) => scopeOf(key) !== null), [scopeOf]);
   const isSelf = useCallback((id: number | null | undefined) => employeeId !== null && id === employeeId, [employeeId]);
   const reaches = useCallback((key: string, id: number | null | undefined) => {
     const scope = scopeOf(key);

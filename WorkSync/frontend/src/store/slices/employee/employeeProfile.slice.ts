@@ -2,7 +2,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { LOCKED_PROFILE_TAB, PROFILE_TABS } from '@/modules/employee';
 
 /** Tabs the user can hide / move (all but the locked "About"). */
-export const OPTIONAL_PROFILE_TABS = PROFILE_TABS.map((t) => t.id).filter((id) => id !== LOCKED_PROFILE_TAB);
+export const OPTIONAL_PROFILE_TABS = PROFILE_TABS.map((tab) => tab.id).filter((id) => id !== LOCKED_PROFILE_TAB);
 
 /**
  * Employee profile tab chooser (⋮). Hidden tabs are stored (not shown ones) so tabs added later appear by default.

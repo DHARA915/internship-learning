@@ -134,8 +134,8 @@ async function sampleEmployeeIds(knex: Knex): Promise<Record<string, number>> {
   const ids: Record<string, number> = {};
   for (const badge of Object.keys(SAMPLE_ASSIGNMENTS)) {
     const want = slug(SAMPLE_EMAILS[badge]);
-    const hit = rows.find((r) => slug(`${r.first_name}.${r.last_name ?? ''}`) === want)
-      ?? rows.find((r) => slug(r.email) === want) ?? rows.find((r) => r.badge_id === badge);
+    const hit = rows.find((row) => slug(`${row.first_name}.${row.last_name ?? ''}`) === want)
+      ?? rows.find((row) => slug(row.email) === want) ?? rows.find((row) => row.badge_id === badge);
     if (hit) ids[badge] = hit.id;
   }
   return ids;
@@ -190,7 +190,7 @@ export async function applySampleOrg(knex: Knex): Promise<void> {
     }
 
     const idOf = await sampleEmployeeIds(trx);
-    const missing = Object.keys(SAMPLE_ASSIGNMENTS).filter((b) => !idOf[b]);
+    const missing = Object.keys(SAMPLE_ASSIGNMENTS).filter((badge) => !idOf[badge]);
     // eslint-disable-next-line no-console -- seeder output
     if (missing.length) console.warn(`Sample organization: no employee found for ${missing.join(', ')} (matched by name, email, then badge).`);
     // A missing sample manager is skipped: the person reports to the next one up who exists.

@@ -8,9 +8,9 @@ export function HireVsTurnover({ t }: { t: DashboardCharts['turnover'] }) {
   const [mode, setMode] = useState<'overall' | 'department'>('overall');
   const toggle = (
     <div role="group" aria-label="Group" className="flex gap-1 rounded-md bg-muted p-0.5 text-xs">
-      {(['overall', 'department'] as const).map((m) => (
-        <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}
-          className={cn('rounded px-2.5 py-1 font-medium', mode === m ? 'bg-card text-primary shadow-sm' : 'text-text-soft')}>{m === 'overall' ? 'Overall' : 'By Department'}</button>
+      {(['overall', 'department'] as const).map((currentMode) => (
+        <button key={currentMode} type="button" aria-pressed={mode === currentMode} onClick={() => setMode(currentMode)}
+          className={cn('rounded px-2.5 py-1 font-medium', mode === currentMode ? 'bg-card text-primary shadow-sm' : 'text-text-soft')}>{currentMode === 'overall' ? 'Overall' : 'By Department'}</button>
       ))}
     </div>
   );

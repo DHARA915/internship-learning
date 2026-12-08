@@ -19,7 +19,7 @@ import type { Contract, ContractDetail, DocumentChange } from '../types/contract
 import { DocumentDrop } from './DocumentDrop';
 
 type Path = FieldPath<ContractFormValues>;
-const named = (list?: { id: number; name: string }[]) => (list ?? []).map((o) => ({ value: String(o.id), label: o.name }));
+const named = (list?: { id: number; name: string }[]) => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
@@ -67,8 +67,8 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
     departments: named(lookups?.departments),
-    positions: named((lookups?.jobPositions ?? []).filter((p) => !dept || String(p.department_id) === dept)),
-    roles: named((lookups?.jobRoles ?? []).filter((r) => !pos || String(r.job_position_id) === pos)),
+    positions: named((lookups?.jobPositions ?? []).filter((part) => !dept || String(part.department_id) === dept)),
+    roles: named((lookups?.jobRoles ?? []).filter((row) => !pos || String(row.job_position_id) === pos)),
     shifts: named(lookups?.shifts),
     workTypes: named(lookups?.workTypes),
   }), [lookups, dept, pos]);
@@ -98,7 +98,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       <FormField type="select" look="detail" id={`c-${name}`} name={name} label={text} required={extra.required} help={extra.help}
         clearable={!extra.required} options={opts} placeholder={`---Choose ${text}---`} error={err(name)}
         value={(f.value as string) ?? ''} onBlur={f.onBlur} inputRef={f.ref}
-        onChange={(value) => { if (value !== f.value) extra.clears?.forEach((c) => setValue(c, '', { shouldDirty: true })); f.onChange(value); }} />
+        onChange={(value) => { if (value !== f.value) extra.clears?.forEach((clear) => setValue(clear, '', { shouldDirty: true })); f.onChange(value); }} />
     )} />
   );
   const text = (name: Path, t: string, extra: { required?: boolean; help?: string; type?: 'text' | 'date' | 'number'; placeholder?: string } = {}) => {

@@ -126,7 +126,7 @@ export const documentRequestRepository = {
         await trx('document_request_items').insert(add.map((employee_id) => ({ document_request_id: id, employee_id, updated_by: row.updated_by })))
           .onConflict(['document_request_id', 'employee_id']).ignore();
       }
-      return (gone as { file_url: string | null }[]).map((g) => g.file_url).filter((u): u is string => !!u);
+      return (gone as { file_url: string | null }[]).map((group) => group.file_url).filter((url): url is string => !!url);
     });
   },
 
@@ -148,7 +148,7 @@ export const documentRequestRepository = {
 
   async removeItems(ids: number[]): Promise<string[]> {
     const rows = await db('document_request_items').whereIn('id', ids).del().returning('file_url');
-    return (rows as { file_url: string | null }[]).map((r) => r.file_url).filter((u): u is string => !!u);
+    return (rows as { file_url: string | null }[]).map((row) => row.file_url).filter((url): url is string => !!url);
   },
 
   async userName(id: number | null): Promise<string | null> {

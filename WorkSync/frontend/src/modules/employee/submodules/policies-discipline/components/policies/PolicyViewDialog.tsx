@@ -22,9 +22,9 @@ export function PolicyViewDialog({ id, onClose }: { id: number | null; onClose: 
                   <span className="font-semibold">Visible to: </span>
                   {p.is_visible_to_all ? 'All employees' : (
                     [
-                      ...a.departments.map((d) => `${d.name} (department)`),
-                      ...a.job_positions.map((j) => `${j.name}${j.department ? ` – ${j.department}` : ''} (job position)`),
-                      ...a.employees.map((e) => e.name),
+                      ...a.departments.map((department) => `${department.name} (department)`),
+                      ...a.job_positions.map((job_position) => `${job_position.name}${job_position.department ? ` – ${job_position.department}` : ''} (job position)`),
+                      ...a.employees.map((employee) => employee.name),
                     ].join(', ') || 'Nobody yet'
                   )}
                   {!p.is_published && <Badge className="ml-2">Draft</Badge>}
@@ -35,12 +35,12 @@ export function PolicyViewDialog({ id, onClose }: { id: number | null; onClose: 
                 <div className="mt-5 border-t border-border pt-3">
                   <h3 className="mb-2 text-xs font-semibold text-text-label">Attachments</h3>
                   <ul className="space-y-1.5">
-                    {p.attachments.map((f) => (
-                      <li key={f.id} className="flex items-center gap-2 text-xs">
+                    {p.attachments.map((attachment) => (
+                      <li key={attachment.id} className="flex items-center gap-2 text-xs">
                         <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                        <a href={f.file_url} target="_blank" rel="noreferrer" download={f.file_name} className="min-w-0 truncate text-primary hover:underline">{f.file_name}</a>
-                        <span className="text-muted-foreground">{size(f.size_bytes)}</span>
-                        <a href={f.file_url} download={f.file_name} aria-label={`Download ${f.file_name}`} className="ml-auto text-muted-foreground hover:text-foreground">
+                        <a href={attachment.file_url} target="_blank" rel="noreferrer" download={attachment.file_name} className="min-w-0 truncate text-primary hover:underline">{attachment.file_name}</a>
+                        <span className="text-muted-foreground">{size(attachment.size_bytes)}</span>
+                        <a href={attachment.file_url} download={attachment.file_name} aria-label={`Download ${attachment.file_name}`} className="ml-auto text-muted-foreground hover:text-foreground">
                           <Download className="size-3.5" />
                         </a>
                       </li>

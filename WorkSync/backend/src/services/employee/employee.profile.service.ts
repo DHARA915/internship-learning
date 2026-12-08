@@ -45,7 +45,7 @@ const text = (v: unknown): string | null => (v === null || v === undefined || v 
 export function diffEmployee(before: Found, after: Found, tags: Map<number, string> = new Map()): [string, FieldChange[]][] {
   return TRACKED.map(([model, fields]): [string, FieldChange[]] => [model, fields
     .map(([field, get]) => ({ field, old: text(get(before, tags)), new: text(get(after, tags)) }))
-    .filter((c) => c.old !== c.new)]).filter(([, changes]) => changes.length > 0);
+    .filter((change) => change.old !== change.new)]).filter(([, changes]) => changes.length > 0);
 }
 
 /** 404 when the employee doesn't exist, 403 when the permission or its scope doesn't reach them. */
@@ -99,7 +99,7 @@ export const employeeProfileService = {
     await ensureEmployee(access, id, P.employee.view);
     const fields = accessService.fieldAccess(access, id);
     const rows = await repo.listHistory(id, q);
-    return rows.filter((r) => !MODEL_GROUP[r.model] || fields[MODEL_GROUP[r.model]!] !== 'hidden');
+    return rows.filter((row) => !MODEL_GROUP[row.model] || fields[MODEL_GROUP[row.model]!] !== 'hidden');
   },
   /** Saves one History entry per changed section. */
   async record(id: number, before: Found, after: Found, by: Actor) {

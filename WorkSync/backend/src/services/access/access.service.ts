@@ -10,7 +10,7 @@ const higher = (a: FieldAccess, b: FieldAccess) => (FIELD_ACCESS.indexOf(a) >= F
 /** Union of the given roles and their ancestors: wider scope / higher field access wins. */
 async function rolesAccess(roleIds: number[]): Promise<RolesAccess> {
   const { roles, grants, fields } = await accessRepository.expand(roleIds);
-  const out: RolesAccess = { grantsAll: roles.some((r) => r.grants_all), grants: {}, fields: NO_FIELDS(), roles };
+  const out: RolesAccess = { grantsAll: roles.some((role) => role.grants_all), grants: {}, fields: NO_FIELDS(), roles };
   for (const g of grants) out.grants[g.key] = out.grants[g.key] ? widerScope(out.grants[g.key]!, g.scope as Scope) : (g.scope as Scope);
   for (const f of fields) out.fields[f.field_group as FieldGroup] = higher(out.fields[f.field_group as FieldGroup], f.access as FieldAccess);
   if (out.grantsAll) out.fields = { personal: 'edit', sensitive: 'edit' };
@@ -52,7 +52,7 @@ export const accessService = {
   /** Field access on one employee's record: your own record is always readable. */
   fieldAccess(access: ResolvedAccess, employeeId: number): Record<FieldGroup, FieldAccess> {
     if (access.employeeId !== null && access.employeeId === employeeId) {
-      return Object.fromEntries(FIELD_GROUPS.map((g) => [g, higher(access.fields[g], 'view')])) as Record<FieldGroup, FieldAccess>;
+      return Object.fromEntries(FIELD_GROUPS.map((group) => [group, higher(access.fields[group], 'view')])) as Record<FieldGroup, FieldAccess>;
     }
     return access.fields;
   },
@@ -73,7 +73,7 @@ export const accessService = {
       const mine = actor.grants[key];
       return !!mine && scopeRank(mine) >= scopeRank(scope);
     });
-    const fieldsOk = FIELD_GROUPS.every((g) => FIELD_ACCESS.indexOf(actor.fields[g]) >= FIELD_ACCESS.indexOf(target.fields[g]));
+    const fieldsOk = FIELD_GROUPS.every((group) => FIELD_ACCESS.indexOf(actor.fields[group]) >= FIELD_ACCESS.indexOf(target.fields[group]));
     return scopesOk && fieldsOk;
   },
 };

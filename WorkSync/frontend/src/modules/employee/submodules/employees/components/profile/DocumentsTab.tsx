@@ -94,18 +94,18 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
         <EmptyState icon={FolderOpen} title="No documents have been uploaded for this employee" />
       ) : (
         <ul aria-label="Documents" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {docs.map((d) => {
-            const Icon = d.mime_type === 'application/pdf' ? FileText : ImageIcon;
+          {docs.map((doc) => {
+            const Icon = doc.mime_type === 'application/pdf' ? FileText : ImageIcon;
             return (
-              <li key={d.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+              <li key={doc.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-primary"><Icon className="size-5" /></span>
                 <div className="min-w-0 flex-1">
-                  <a href={d.file_url} target="_blank" rel="noopener" className="block truncate text-[13px] font-semibold hover:text-primary">{d.title}</a>
-                  <p className="truncate text-[11px] text-muted-foreground">{d.file_name} · {size(d.size_bytes)}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{formatDateTime(d.created_at)}{d.uploaded_by_name && ` · ${d.uploaded_by_name}`}</p>
+                  <a href={doc.file_url} target="_blank" rel="noopener" className="block truncate text-[13px] font-semibold hover:text-primary">{doc.title}</a>
+                  <p className="truncate text-[11px] text-muted-foreground">{doc.file_name} · {size(doc.size_bytes)}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{formatDateTime(doc.created_at)}{doc.uploaded_by_name && ` · ${doc.uploaded_by_name}`}</p>
                 </div>
-                <a href={d.file_url} download={d.file_name} aria-label={`Download ${d.title}`} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary"><Download className="size-3.5" /></a>
-                {canDelete && <button type="button" aria-label={`Delete ${d.title}`} onClick={() => setConfirm({ id: d.id, title: d.title })}
+                <a href={doc.file_url} download={doc.file_name} aria-label={`Download ${doc.title}`} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary"><Download className="size-3.5" /></a>
+                {canDelete && <button type="button" aria-label={`Delete ${doc.title}`} onClick={() => setConfirm({ id: doc.id, title: doc.title })}
                   className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-3.5" /></button>}
               </li>
             );

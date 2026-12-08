@@ -8,6 +8,6 @@ export const csvCell = (v: unknown) => {
 
 /** Header + rows → CSV text with a BOM (so Excel reads UTF-8). */
 export function toCsv<T>(columns: [string, (row: T) => unknown][], rows: T[]): string {
-  const lines = [columns.map((c) => c[0]).join(','), ...rows.map((r) => columns.map((c) => csvCell(c[1](r))).join(','))];
+  const lines = [columns.map((column) => column[0]).join(','), ...rows.map((row) => columns.map((column) => csvCell(column[1](row))).join(','))];
   return '﻿' + lines.join('\r\n');
 }

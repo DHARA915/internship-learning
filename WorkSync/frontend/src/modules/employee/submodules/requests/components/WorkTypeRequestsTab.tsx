@@ -93,7 +93,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   // Dialogs.
   const [form, setForm] = useState<WorkTypeRequestFormTarget>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
-  const shown = viewing ? (rows.find((r) => r.id === viewing.id) ?? viewing) : null;
+  const shown = viewing ? (rows.find((row) => row.id === viewing.id) ?? viewing) : null;
   const [commentsFor, setCommentsFor] = useState<Row | null>(null);
   const confirm = useRequestConfirm<Row>({
     noun: 'work type request', putBack: 'work type',

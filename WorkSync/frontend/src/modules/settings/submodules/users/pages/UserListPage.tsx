@@ -50,8 +50,8 @@ export default function UserListPage() {
   const [temp, setTemp] = useState<(TemporaryPassword & { username: string; name: string }) | null>(null);
 
   // Same rules as the server: never your own login, and never one holding roles you couldn't grant.
-  const assignable = new Set(roles.filter((r) => r.assignable).map((r) => r.id));
-  const manageable = (a: Account) => canEdit && a.id !== session?.user.id && a.roles.every((r) => assignable.has(r.id));
+  const assignable = new Set(roles.filter((role) => role.assignable).map((role) => role.id));
+  const manageable = (a: Account) => canEdit && a.id !== session?.user.id && a.roles.every((role) => assignable.has(role.id));
 
   const done = (msg: string) => ({ onSuccess: () => { toast.success(msg); setConfirm(null); }, onError: (e: Error) => { toast.error(e.message); setConfirm(null); } });
   const runConfirm = () => {

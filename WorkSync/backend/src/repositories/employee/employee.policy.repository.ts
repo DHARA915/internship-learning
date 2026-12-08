@@ -108,7 +108,7 @@ export const policyRepository = {
   /** Ids of the audience as saved, to compare with an edit. */
   async audienceIds(policyId: number): Promise<AudienceInput> {
     const rows = await db('policy_audiences').where({ policy_id: policyId }).select('employee_id', 'department_id', 'job_position_id');
-    const pick = (k: 'employee_id' | 'department_id' | 'job_position_id') => rows.map((r) => r[k] as number | null).filter((v): v is number => v !== null);
+    const pick = (k: 'employee_id' | 'department_id' | 'job_position_id') => rows.map((row) => row[k] as number | null).filter((value): value is number => value !== null);
     return { employee_ids: pick('employee_id'), department_ids: pick('department_id'), job_position_ids: pick('job_position_id') };
   },
 

@@ -20,7 +20,7 @@ describe('configuration form values', () => {
     });
     // Hidden fields are sent empty (auto check-out time without auto check-out).
     expect(body).toMatchObject({ shift_id: 2, days: ['monday', 'friday'], is_night_shift: true, auto_checkout: false, auto_checkout_time: '' });
-    expect(CONFIG['shift-schedules'].fields(OPTS, true).map((f) => f.name)).toContain('day');
+    expect(CONFIG['shift-schedules'].fields(OPTS, true).map((settingsField) => settingsField.name)).toContain('day');
   });
 
   it('keeps dropdown options only for dropdown fields, and new fields start active', () => {

@@ -73,13 +73,13 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
   };
 
   const employeeOptions = useMemo(() => {
-    const list = (options?.employees ?? []).map((e) => ({ value: String(e.id), label: personLabel(e) }));
+    const list = (options?.employees ?? []).map((event) => ({ value: String(event.id), label: personLabel(event) }));
     // The employee being edited stays listed even if they fell out of the options.
-    return row && !list.some((o) => o.value === String(row.employee.id)) ? [...list, { value: String(row.employee.id), label: personLabel(row.employee) }] : list;
+    return row && !list.some((currentList) => currentList.value === String(row.employee.id)) ? [...list, { value: String(row.employee.id), label: personLabel(row.employee) }] : list;
   }, [options, row]);
   const canCreateRotation = can(PERMISSIONS.configTab[c.configTab].create);
   const rotationOptions = [
-    ...(options?.rotations ?? []).map((r) => ({ value: String(r.id), label: r.name })),
+    ...(options?.rotations ?? []).map((currentRow) => ({ value: String(currentRow.id), label: currentRow.name })),
     ...(canCreateRotation ? [{ value: CREATE_ROTATION, label: `Create ${c.rotationLabel}` }] : []),
   ];
 

@@ -12,8 +12,8 @@ import { PageLoader } from '@/components/common/PageLoader';
 function usePageAllowed() {
   const { can } = usePermission();
   return useMatches()
-    .map((m) => (m.handle as { permission?: PermissionReq } | undefined)?.permission)
-    .every((p) => !p || can(p));
+    .map((uiMatch) => (uiMatch.handle as { permission?: PermissionReq } | undefined)?.permission)
+    .every((permissionReq) => !permissionReq || can(permissionReq));
 }
 
 /** Signed-in shell: sidebar + header; pages render in the Outlet. */

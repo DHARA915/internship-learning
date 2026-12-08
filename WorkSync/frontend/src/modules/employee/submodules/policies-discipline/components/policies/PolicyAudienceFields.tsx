@@ -25,13 +25,13 @@ const toIds = (v: string[]) => v.map(Number);
 export function PolicyAudienceFields({ value, onChange, errors, locked }: Props) {
   const { data: lookups } = useEmployeeLookups();
   const options = useMemo(() => {
-    const departments = new Map((lookups?.departments ?? []).map((d) => [d.id, d.name]));
+    const departments = new Map((lookups?.departments ?? []).map((data) => [data.id, data.name]));
     return {
-      employees: (lookups?.managers ?? []).map((e) => ({ value: String(e.id), label: e.name })),
-      departments: (lookups?.departments ?? []).map((d) => ({ value: String(d.id), label: d.name })),
+      employees: (lookups?.managers ?? []).map((event) => ({ value: String(event.id), label: event.name })),
+      departments: (lookups?.departments ?? []).map((data) => ({ value: String(data.id), label: data.name })),
       // Names repeat across departments ("Manager"), so the department is part of the label.
-      jobPositions: (lookups?.jobPositions ?? []).map((j) => ({
-        value: String(j.id), label: j.department_id && departments.has(j.department_id) ? `${j.name} (${departments.get(j.department_id)})` : j.name,
+      jobPositions: (lookups?.jobPositions ?? []).map((item) => ({
+        value: String(item.id), label: item.department_id && departments.has(item.department_id) ? `${item.name} (${departments.get(item.department_id)})` : item.name,
       })),
     };
   }, [lookups]);

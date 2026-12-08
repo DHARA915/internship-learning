@@ -57,12 +57,12 @@ export default function EmployeeDashboardPage() {
         action={<CustomizeDashboard widgets={widgets} layout={layout} onChange={(next) => saveLayouts((all) => ({ ...all, [view]: next }))} />} />
       {!!data.cards.length && (
         <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {data.cards.map((c) => <StatCard key={c.key} label={c.label} value={c.value} hint={c.hint} to={c.to} icon={CARD_STYLE[c.key]?.icon ?? FileText} tone={CARD_STYLE[c.key]?.tone} />)}
+          {data.cards.map((card) => <StatCard key={card.key} label={card.label} value={card.value} hint={card.hint} to={card.to} icon={CARD_STYLE[card.key]?.icon ?? FileText} tone={CARD_STYLE[card.key]?.tone} />)}
         </div>
       )}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-5 self-start lg:grid-cols-2">
-          {visible.map((w) => <div key={w.key} className={cn('min-w-0', fullRow.has(w.key) && 'lg:col-span-2')}>{body(w.key)}</div>)}
+          {visible.map((dashboardWidget) => <div key={dashboardWidget.key} className={cn('min-w-0', fullRow.has(dashboardWidget.key) && 'lg:col-span-2')}>{body(dashboardWidget.key)}</div>)}
           {!visible.length && <p className="text-sm text-text-soft">All widgets are hidden. Use Customize to show them again.</p>}
         </div>
         <DashboardSide data={data} />

@@ -64,7 +64,7 @@ function Preview({ item }: { item: DocumentRequestItem }) {
  */
 export function DocumentItemDialog({ item, request, items, onNavigate, onClose, isOwn, onUpload, onRemoveFile, onApprove, onReject, onRequestAgain, onDelete }: Props) {
   const own = !!item && isOwn(item);
-  const at = item ? items.findIndex((i) => i.id === item.id) : -1;
+  const at = item ? items.findIndex((documentRequestItem) => documentRequestItem.id === item.id) : -1;
   const nav = (target: DocumentRequestItem | undefined, text: string, icon: ReactNode) => (
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
@@ -103,10 +103,10 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
             </div>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-            {fields.map(([k, v]) => (
-              <div key={k} className={k === 'Description' || k.endsWith('eject reason') ? 'col-span-2 min-w-0 text-xs sm:col-span-3' : 'min-w-0 text-xs'}>
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="mt-1 font-medium break-words text-foreground">{v}</dd>
+            {fields.map(([key, value]) => (
+              <div key={key} className={key === 'Description' || key.endsWith('eject reason') ? 'col-span-2 min-w-0 text-xs sm:col-span-3' : 'min-w-0 text-xs'}>
+                <dt className="text-muted-foreground">{key}</dt>
+                <dd className="mt-1 font-medium break-words text-foreground">{value}</dd>
               </div>
             ))}
           </dl>

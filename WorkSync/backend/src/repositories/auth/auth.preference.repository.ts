@@ -4,7 +4,7 @@ import { db } from '../../config/database.js';
 export const preferenceRepository = {
   async list(userId: number): Promise<Record<string, unknown>> {
     const rows = await db('user_preferences').where({ user_id: userId }).select('key', 'value');
-    return Object.fromEntries(rows.map((r: { key: string; value: unknown }) => [r.key, r.value]));
+    return Object.fromEntries(rows.map((row: { key: string; value: unknown }) => [row.key, row.value]));
   },
 
   count(userId: number): Promise<number> {

@@ -51,7 +51,7 @@ export const rotationAssignService = {
   /** What the viewer may do with each row (below "all" scope it depends on the employee). */
   async withCan(kind: RotationKind, access: ResolvedAccess, rows: RotationAssignRow[]): Promise<RotationAssign[]> {
     const k = KEYS[kind];
-    const ids = rows.map((r) => r.employee.id);
+    const ids = rows.map((row) => row.employee.id);
     const reach = async (key: string) => {
       const scope = accessService.scopeOf(access, key);
       return scope ? repo.inScope(ids, { scope, employeeId: access.employeeId }) : new Set<number>();
@@ -60,14 +60,14 @@ export const rotationAssignService = {
     const date = today();
     // Nobody (but Super Admin) changes their own rotation: it is set by someone above them.
     const mine = (id: number) => !access.all && id === access.employeeId;
-    return rows.map((r) => ({
-      ...r,
-      rotate: describeRule(r),
-      ...derive(r, date),
+    return rows.map((row) => ({
+      ...row,
+      rotate: describeRule(row),
+      ...derive(row, date),
       can: {
-        edit: r.is_active && edit.has(r.employee.id) && !mine(r.employee.id),
-        archive: edit.has(r.employee.id) && !mine(r.employee.id),
-        delete: del.has(r.employee.id) && !mine(r.employee.id),
+        edit: row.is_active && edit.has(row.employee.id) && !mine(row.employee.id),
+        archive: edit.has(row.employee.id) && !mine(row.employee.id),
+        delete: del.has(row.employee.id) && !mine(row.employee.id),
       },
     }));
   },
@@ -76,7 +76,7 @@ export const rotationAssignService = {
     const rows = await this.withCan(kind, access, await repo.list(kind, q, accessService.require(access, KEYS[kind].view)));
     // Current / next shift and the next switch are worked out, so these filters run here.
     const has = (list: number[] | undefined, id: number | undefined) => !list?.length || (id !== undefined && list.includes(id));
-    return rows.filter((r) => has(q.current_item_id, r.current_item?.id) && has(q.next_item_id, r.next_item?.id) && (!q.next_switch_from || (!!r.next_switch && r.next_switch >= q.next_switch_from)) && (!q.next_switch_to || (!!r.next_switch && r.next_switch <= q.next_switch_to)));
+    return rows.filter((row) => has(q.current_item_id, row.current_item?.id) && has(q.next_item_id, row.next_item?.id) && (!q.next_switch_from || (!!row.next_switch && row.next_switch >= q.next_switch_from)) && (!q.next_switch_to || (!!row.next_switch && row.next_switch <= q.next_switch_to)));
   },
 
   async get(kind: RotationKind, access: ResolvedAccess, id: number) {
@@ -88,10 +88,10 @@ export const rotationAssignService = {
   async options(kind: RotationKind, access: ResolvedAccess) {
     const k = KEYS[kind];
     // The form's employees follow the create (else edit, else view) scope; the rotations are the same for everyone.
-    const key = [k.create, k.edit].find((x) => accessService.can(access, x)) ?? k.view;
+    const key = [k.create, k.edit].find((item) => accessService.can(access, item)) ?? k.view;
     const options = await repo.options(kind, accessService.require(access, key));
     // You can't assign yourself a rotation (Super Admin aside), so you aren't offered in the list.
-    return access.all || !access.employeeId ? options : { ...options, employees: options.employees.filter((e) => e.id !== access.employeeId) };
+    return access.all || !access.employeeId ? options : { ...options, employees: options.employees.filter((employee) => employee.id !== access.employeeId) };
   },
 
   /**
@@ -130,7 +130,7 @@ export const rotationAssignService = {
     if (!actor.access.all && actor.access.employeeId && input.employee_ids.includes(actor.access.employeeId)) {
       problems.push(SELF_MESSAGE);
     }
-    for (const id of input.employee_ids.filter((x) => x !== actor.access.employeeId || actor.access.all)) {
+    for (const id of input.employee_ids.filter((employee_id) => employee_id !== actor.access.employeeId || actor.access.all)) {
       const p = await this.problem(kind, id, undefined, input.start_date);
       if (p) problems.push(p);
     }

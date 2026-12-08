@@ -26,7 +26,7 @@ function sync() {
   next.addEventListener('change', (e) => {
     try {
       const { topic } = JSON.parse((e as MessageEvent<string>).data) as { topic: LiveTopic };
-      listeners.get(topic)?.forEach((fn) => fn());
+      listeners.get(topic)?.forEach((listener) => listener());
     } catch { /* a malformed event is ignored */ }
   });
   source = next;

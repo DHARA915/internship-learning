@@ -31,7 +31,7 @@ const FIELDS: [string, 'text' | 'number' | 'date' | 'select', string[], boolean]
 ];
 
 const ids = async (knex: Knex, table: string) =>
-  Object.fromEntries(((await knex(table).select('id', 'name')) as { id: number; name: string }[]).map((r) => [r.name, r.id]));
+  Object.fromEntries(((await knex(table).select('id', 'name')) as { id: number; name: string }[]).map((row) => [row.name, row.id]));
 
 /**
  * Sample Employee → Configuration data (development only). Each list is filled only while it is
@@ -51,8 +51,8 @@ export async function seed(knex: Knex): Promise<void> {
   }
 
   if (!(await knex('shift_schedules').first('id'))) {
-    const rows = Object.entries(SCHEDULES).filter(([s]) => shift[s]).flatMap(([s, [start, end, min, night]]) =>
-      WEEKDAYS.map((day) => ({ shift_id: shift[s], day, start_time: start, end_time: end, minimum_working_minutes: min, is_night_shift: night,
+    const rows = Object.entries(SCHEDULES).filter(([key]) => shift[key]).flatMap(([shiftName, [start, end, min, night]]) =>
+      WEEKDAYS.map((day) => ({ shift_id: shift[shiftName], day, start_time: start, end_time: end, minimum_working_minutes: min, is_night_shift: night,
         auto_checkout: night, auto_checkout_time: night ? '07:00' : null })));
     if (rows.length) await knex('shift_schedules').insert(rows);
   }
@@ -63,9 +63,9 @@ export async function seed(knex: Knex): Promise<void> {
   ] as const) {
     if (await knex(table).first('id')) continue;
     for (const [name, steps] of Object.entries(data)) {
-      if (!steps.every((s) => refIds[s])) continue;
+      if (!steps.every((step) => refIds[step])) continue;
       const [row] = await knex(table).insert({ name }).returning('id');
-      await knex(stepTable).insert(steps.map((s, i) => ({ [parent]: row.id, position: i + 1, [ref]: refIds[s] })));
+      await knex(stepTable).insert(steps.map((step, index) => ({ [parent]: row.id, position: index + 1, [ref]: refIds[step] })));
     }
   }
 
@@ -73,7 +73,7 @@ export async function seed(knex: Knex): Promise<void> {
     await knex('disciplinary_action_types').insert(ACTION_TYPES.map(([name, action_type, block_login]) => ({ name, action_type, block_login })));
   }
   if (!(await knex('employee_additional_fields').first('id'))) {
-    await knex('employee_additional_fields').insert(FIELDS.map(([name, field_type, options, is_required], i) =>
-      ({ name, field_type, options: JSON.stringify(options), is_required, sort_order: i + 1 })));
+    await knex('employee_additional_fields').insert(FIELDS.map(([name, field_type, options, is_required], index) =>
+      ({ name, field_type, options: JSON.stringify(options), is_required, sort_order: index + 1 })));
   }
 }

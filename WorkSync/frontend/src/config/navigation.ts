@@ -60,12 +60,12 @@ export const NAVIGATION: NavItem[] = [
 
 /** The navigation the user may see: submodules they lack permission for are dropped, and so are emptied modules. */
 export const visibleNavigation = (can: (req: PermissionReq) => boolean): NavItem[] => NAVIGATION
-  .map((n) => (n.children ? { ...n, children: n.children.filter((c) => !c.permission || can(c.permission)) } : n))
-  .filter((n) => !n.children || n.children.length > 0);
+  .map((navItem) => (navItem.children ? { ...navItem, children: navItem.children.filter((navChild) => !navChild.permission || can(navChild.permission)) } : navItem))
+  .filter((navItem) => !navItem.children || navItem.children.length > 0);
 
 /** True when `path` is this submodule's page (or one of its `match` prefixes). */
-export const isChildActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((p) => path === p || path.startsWith(p + '/'));
+export const isChildActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((part) => path === part || path.startsWith(part + '/'));
 /** True when `path` belongs to this module. */
-export const isModuleActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((c) => isChildActive(c, path)));
+export const isModuleActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((navChild) => isChildActive(navChild, path)));
 /** The module (with submodules) the user is in, e.g. Employee on /employee/employee-view. */
-export const moduleForPath = (path: string, nav: NavItem[] = NAVIGATION) => nav.find((n) => n.children && isModuleActive(n, path));
+export const moduleForPath = (path: string, nav: NavItem[] = NAVIGATION) => nav.find((navItem) => navItem.children && isModuleActive(navItem, path));

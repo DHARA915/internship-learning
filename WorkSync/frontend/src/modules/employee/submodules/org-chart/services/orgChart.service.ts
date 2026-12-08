@@ -13,13 +13,13 @@ export function buildOrgTree(members: OrgChartMember[], rootId: number): OrgNode
     if (m.reporting_manager_id === null) continue;
     byManager.set(m.reporting_manager_id, [...(byManager.get(m.reporting_manager_id) ?? []), m]);
   }
-  const root = members.find((m) => m.id === rootId);
+  const root = members.find((member) => member.id === rootId);
   if (!root) return null;
   const seen = new Set<number>();
   const grow = (member: OrgChartMember): OrgNode => {
     seen.add(member.id);
-    const kids = (byManager.get(member.id) ?? []).filter((k) => !seen.has(k.id));
-    kids.forEach((k) => seen.add(k.id));
+    const kids = (byManager.get(member.id) ?? []).filter((orgChartMember) => !seen.has(orgChartMember.id));
+    kids.forEach((kid) => seen.add(kid.id));
     return { member, children: kids.map(grow) };
   };
   return grow(root);
@@ -33,7 +33,7 @@ export function findOrgPath(root: OrgNode, query: string): OrgSearchPath | null 
   while (queue.length) {
     const { node, ids } = queue.shift()!;
     if (node.member.name.toLowerCase().includes(q)) return { ids, matchId: node.member.id };
-    node.children.forEach((c) => queue.push({ node: c, ids: [...ids, c.member.id] }));
+    node.children.forEach((orgNode) => queue.push({ node: orgNode, ids: [...ids, orgNode.member.id] }));
   }
   return null;
 }

@@ -37,7 +37,7 @@ interface Props<Row extends RequestDetailRow> {
  * position), the request's fields, Comments, then Approve / Reject / Duplicate / Edit / Delete as the row allows.
  */
 export function RequestDetailDialog<Row extends RequestDetailRow>({ row, rows, fields, onNavigate, onClose, onComments, onApprove, onReject, onDuplicate, onEdit, onDelete }: Props<Row>) {
-  const at = row ? rows.findIndex((r) => r.id === row.id) : -1;
+  const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: Row | undefined, text: string, icon: ReactNode) => (
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
@@ -67,10 +67,10 @@ export function RequestDetailDialog<Row extends RequestDetailRow>({ row, rows, f
             </div>
           </div>
           <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3">
-            {fields(row).map(([k, v]) => (
-              <div key={k} className={cn('min-w-0 text-xs', k === 'Description' && 'col-span-2')}>
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className="mt-1 font-medium break-words text-foreground">{v}</dd>
+            {fields(row).map(([key, value]) => (
+              <div key={key} className={cn('min-w-0 text-xs', key === 'Description' && 'col-span-2')}>
+                <dt className="text-muted-foreground">{key}</dt>
+                <dd className="mt-1 font-medium break-words text-foreground">{value}</dd>
               </div>
             ))}
           </dl>

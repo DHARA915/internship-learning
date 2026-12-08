@@ -5,7 +5,7 @@ import type { ContractListItem, ContractStatus } from '../types/contract.types';
 import { CONTRACT_STATUS_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
 import { formatWage } from './contract.status';
 
-const label = (list: readonly ComboboxOption[], v: string | null) => list.find((o) => o.value === v)?.label ?? v;
+const label = (list: readonly ComboboxOption[], v: string | null) => list.find((comboboxOption) => comboboxOption.value === v)?.label ?? v;
 const employee = (r: ContractListItem) => `${r.employee_name}${r.employee_badge_id ? ` (${r.employee_badge_id})` : ''}`;
 
 export const CONTRACT_PRIMARY_COLUMN: DataTableColumn<ContractListItem> = {

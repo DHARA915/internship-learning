@@ -7,7 +7,7 @@ import type { EmployeeDetail, EmployeeFilters, EmployeeListParams, EmployeeLooku
 
 /** Form strings → API payload ('' → null, ids/numbers → numbers). */
 export function toPayload(v: EmployeeFormValues) {
-  const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, x === '' ? null : x]));
+  const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([key, value]) => [key, value === '' ? null : value]));
   const num = (x: string) => (x === '' ? null : Number(x));
   const { tag_ids, ...work } = v.work;
   const workOut = clean(work);
@@ -24,7 +24,7 @@ export function toFormValues(d: EmployeeDetail): EmployeeFormValues {
   const base = emptyEmployeeForm();
   const str = (x: unknown) => (x === null || x === undefined ? '' : String(x));
   const fill = <T extends Record<string, string>>(target: T, src: Record<string, unknown> | null) =>
-    Object.fromEntries(Object.keys(target).map((k) => [k, str(src?.[k])])) as T;
+    Object.fromEntries(Object.keys(target).map((key) => [key, str(src?.[key])])) as T;
   return {
     personal: fill(base.personal, d.employee),
     work: { ...fill(base.work as unknown as Record<string, string>, d.work), tag_ids: d.tag_ids.map(String) } as EmployeeFormValues['work'],

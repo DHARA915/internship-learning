@@ -7,7 +7,7 @@ const row = { employee: { name: 'Priya', department: 'HR', job_position: null },
 
 describe('rotation assign filters', () => {
   it('uses the shift wording for shifts and the work type wording for work types', () => {
-    const fields = (k: 'shift' | 'work_type') => rotationFilterSections(k, undefined, undefined).flatMap((s) => s.fields).map((f) => f.label);
+    const fields = (k: 'shift' | 'work_type') => rotationFilterSections(k, undefined, undefined).flatMap((filterSection) => filterSection.fields).map((filterField) => filterField.label);
     expect(fields('shift')).toEqual(expect.arrayContaining(['Rotating Shift', 'Current Shift', 'Next Shift', 'Based On', 'Next Switch']));
     expect(fields('work_type')).toEqual(expect.arrayContaining(['Rotating Work Type', 'Current Work Type', 'Next Work Type']));
     expect(ROTATION_CONFIG.work_type.perms.view).toBe('employee.rotating_work_type.view');

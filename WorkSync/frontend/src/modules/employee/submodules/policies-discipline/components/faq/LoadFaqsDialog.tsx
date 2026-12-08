@@ -31,11 +31,11 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
     return [...map];
   }, [templates]);
   const colorOf = useMemo(() => {
-    const byName = new Map(tags.map((t) => [t.name.toLowerCase(), t.color]));
+    const byName = new Map(tags.map((tag) => [tag.name.toLowerCase(), tag.color]));
     return (name: string) => byName.get(name.toLowerCase()) ?? DEFAULT_TAG_COLOR;
   }, [tags]);
 
-  const available = (list: FaqTemplate[]) => list.filter((t) => !t.loaded).map((t) => t.id);
+  const available = (list: FaqTemplate[]) => list.filter((faqTemplate) => !faqTemplate.loaded).map((faqTemplate) => faqTemplate.id);
   const setMany = (ids: number[], on: boolean) => setSelected((s) => {
     const next = new Set(s);
     ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
@@ -89,19 +89,19 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
                           </label>
                         ) : <p className="mb-2 text-right text-xs text-text-soft">All FAQs of {category} are added</p>}
                         <div className="grid max-h-[340px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                          {list.map((t) => (
-                            <label key={t.id} className={cn('flex flex-col gap-2 rounded-md border p-3 text-sm',
-                              t.loaded ? 'border-border opacity-60' : 'cursor-pointer border-border hover:border-primary-line',
-                              selected.has(t.id) && 'border-primary bg-accent/50')}>
+                          {list.map((faqTemplate) => (
+                            <label key={faqTemplate.id} className={cn('flex flex-col gap-2 rounded-md border p-3 text-sm',
+                              faqTemplate.loaded ? 'border-border opacity-60' : 'cursor-pointer border-border hover:border-primary-line',
+                              selected.has(faqTemplate.id) && 'border-primary bg-accent/50')}>
                               <span className="flex items-start gap-2">
-                                <span className="flex-1 font-medium text-foreground">{t.question}</span>
-                                {t.loaded ? <Badge tone="neutral">Added</Badge> : (
-                                  <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" aria-label={t.question}
-                                    checked={selected.has(t.id)} onChange={(e) => setMany([t.id], e.target.checked)} />
+                                <span className="flex-1 font-medium text-foreground">{faqTemplate.question}</span>
+                                {faqTemplate.loaded ? <Badge tone="neutral">Added</Badge> : (
+                                  <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" aria-label={faqTemplate.question}
+                                    checked={selected.has(faqTemplate.id)} onChange={(e) => setMany([faqTemplate.id], e.target.checked)} />
                                 )}
                               </span>
-                              <span className="line-clamp-3 text-xs text-text-soft">{t.answer}</span>
-                              <ColorTagList tags={t.tags.map((name) => ({ name, color: colorOf(name) }))} />
+                              <span className="line-clamp-3 text-xs text-text-soft">{faqTemplate.answer}</span>
+                              <ColorTagList tags={faqTemplate.tags.map((name) => ({ name, color: colorOf(name) }))} />
                             </label>
                           ))}
                         </div>

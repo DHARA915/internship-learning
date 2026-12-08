@@ -59,7 +59,7 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
       <div className="flex flex-wrap items-end gap-3">
         <label className="w-48"><span className={label}>Model</span>
           <Select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="">All</option>{MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
+            <option value="">All</option>{MODELS.map((currentModel) => <option key={currentModel} value={currentModel}>{currentModel}</option>)}
           </Select>
         </label>
         <label className="w-40"><span className={label}>From</span><Input type="date" aria-label="From" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
@@ -83,26 +83,26 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
         <EmptyState icon={History} title={model || from || to || search ? 'No changes match these filters' : 'No changes have been recorded yet'} />
       ) : (
         <ol aria-label="Activity history" className="space-y-5">
-          {days.map((g) => (
-            <li key={g.key}>
-              <p className="mb-2 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{g.label}</p>
+          {days.map((day) => (
+            <li key={day.key}>
+              <p className="mb-2 text-[10.5px] font-semibold tracking-wide text-muted-foreground uppercase">{day.label}</p>
               <ol className="space-y-3 border-l-2 border-primary-line pl-4">
-                {g.items.map((h) => (
-                  <li key={h.id} className="relative rounded-lg border border-border p-3">
+                {day.items.map((historyEntry) => (
+                  <li key={historyEntry.id} className="relative rounded-lg border border-border p-3">
                     <span aria-hidden className="absolute top-4 -left-[23px] size-2.5 rounded-full bg-primary ring-4 ring-card" />
                     <div className="flex flex-wrap items-start gap-3">
-                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-success-soft text-[10px] font-bold text-success">{initials(h.changed_by_name ?? '')}</span>
+                      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-success-soft text-[10px] font-bold text-success">{initials(historyEntry.changed_by_name ?? '')}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13px]"><span className="font-semibold">{h.changed_by_name ?? 'Unknown'}</span> <span className="text-muted-foreground">{summary(h)}</span></p>
-                        <span className="mt-1 inline-block rounded bg-accent px-1.5 py-0.5 text-[11px] text-primary">{h.model} · {name}</span>
+                        <p className="text-[13px]"><span className="font-semibold">{historyEntry.changed_by_name ?? 'Unknown'}</span> <span className="text-muted-foreground">{summary(historyEntry)}</span></p>
+                        <span className="mt-1 inline-block rounded bg-accent px-1.5 py-0.5 text-[11px] text-primary">{historyEntry.model} · {name}</span>
                       </div>
-                      <time dateTime={h.created_at} className="text-[11px] text-muted-foreground">{formatDateTime(h.created_at)}</time>
+                      <time dateTime={historyEntry.created_at} className="text-[11px] text-muted-foreground">{formatDateTime(historyEntry.created_at)}</time>
                     </div>
                     <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 pl-10 md:grid-cols-2">
-                      {h.changes.map((c) => (
-                        <div key={c.field} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-                          <dt className="w-36 shrink-0 text-foreground/80">{c.field}</dt>
-                          <dd className="flex min-w-0 flex-wrap items-center gap-1.5"><Value v={c.old} /><ArrowRight className="size-3 text-muted-foreground" /><Value v={c.new} next /></dd>
+                      {historyEntry.changes.map((change) => (
+                        <div key={change.field} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                          <dt className="w-36 shrink-0 text-foreground/80">{change.field}</dt>
+                          <dd className="flex min-w-0 flex-wrap items-center gap-1.5"><Value v={change.old} /><ArrowRight className="size-3 text-muted-foreground" /><Value v={change.new} next /></dd>
                         </div>
                       ))}
                     </dl>

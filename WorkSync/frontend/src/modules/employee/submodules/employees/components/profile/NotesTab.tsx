@@ -51,17 +51,17 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
         <EmptyState icon={NotebookPen} title="No notes have been added for this employee" />
       ) : (
         <ul aria-label="Notes" className="space-y-3">
-          {notes.map((n) => (
-            <li key={n.id} className="group flex gap-3 rounded-lg border border-border p-3">
-              <Avatar size="sm" alt={n.created_by_name ?? ''} />
+          {notes.map((note) => (
+            <li key={note.id} className="group flex gap-3 rounded-lg border border-border p-3">
+              <Avatar size="sm" alt={note.created_by_name ?? ''} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 text-xs">
-                  <span className="font-semibold">{n.created_by_name ?? 'Unknown'}</span>
-                  <span className="text-muted-foreground">{formatDateTime(n.created_at)}</span>
+                  <span className="font-semibold">{note.created_by_name ?? 'Unknown'}</span>
+                  <span className="text-muted-foreground">{formatDateTime(note.created_at)}</span>
                 </div>
-                <p className="mt-1 text-[13px] break-words whitespace-pre-wrap">{n.description}</p>
+                <p className="mt-1 text-[13px] break-words whitespace-pre-wrap">{note.description}</p>
               </div>
-              {canDelete && <button type="button" aria-label="Delete note" onClick={() => setConfirmId(n.id)}
+              {canDelete && <button type="button" aria-label="Delete note" onClick={() => setConfirmId(note.id)}
                 className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-60 hover:bg-danger-soft hover:text-destructive group-hover:opacity-100">
                 <Trash2 className="size-3.5" />
               </button>}

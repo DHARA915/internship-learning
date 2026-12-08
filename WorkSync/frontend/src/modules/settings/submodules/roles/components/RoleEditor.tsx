@@ -22,7 +22,7 @@ interface Inherited { grants: Record<string, Scope>; fields: Record<FieldGroup, 
 function inheritedOf(role: Role, roles: Role[]): Inherited {
   const out: Inherited = { grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } };
   const seen = new Set<number>();
-  for (let p = roles.find((r) => r.id === role.parent_role_id); p && !seen.has(p.id); p = roles.find((r) => r.id === p!.parent_role_id)) {
+  for (let p = roles.find((currentRole) => currentRole.id === role.parent_role_id); p && !seen.has(p.id); p = roles.find((currentRole) => currentRole.id === p!.parent_role_id)) {
     seen.add(p.id);
     for (const [k, s] of Object.entries(p.grants)) if (scopeRank(s) > scopeRank(out.grants[k])) out.grants[k] = s;
     for (const g of Object.keys(out.fields) as FieldGroup[]) {
@@ -46,9 +46,9 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const readOnly = !!role.edit_block;
   const inherited = useMemo(() => inheritedOf(role, roles), [role, roles]);
-  const parent = roles.find((r) => r.id === role.parent_role_id);
+  const parent = roles.find((currentRole) => currentRole.id === role.parent_role_id);
 
-  const actions = useMemo(() => Object.keys(ACTION_LABEL).filter((a) => catalog.features.some((f) => f.actions.includes(a))), [catalog]);
+  const actions = useMemo(() => Object.keys(ACTION_LABEL).filter((value) => catalog.features.some((feature) => feature.actions.includes(value))), [catalog]);
   // Module → submodule (as in the sidebar) → one row per feature / tab.
   const modules = useMemo(() => {
     const out = new Map<string, Map<string, FeatureDef[]>>();
@@ -70,31 +70,31 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   });
 
   // Modules / submodules expanded in the grid (modules start open, submodules closed).
-  const allGroups = useMemo(() => modules.flatMap((m) => [m.module, ...m.subs.map((s) => `${m.module}/${s.name}`)]), [modules]);
-  const [open, setOpen] = useState<Set<string>>(() => new Set(modules.map((m) => m.module)));
+  const allGroups = useMemo(() => modules.flatMap((module) => [module.module, ...module.subs.map((sub) => `${module.module}/${sub.name}`)]), [modules]);
+  const [open, setOpen] = useState<Set<string>>(() => new Set(modules.map((module) => module.module)));
   const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   /** Actions granted (here or inherited) out of all actions of these features. */
   const countOf = (features: FeatureDef[]) => {
-    const keys = features.flatMap((f) => f.actions.map((a) => `${f.module}.${f.feature}.${a}`));
-    return { granted: keys.filter((k) => grants[k] || inherited.grants[k]).length, total: keys.length };
+    const keys = features.flatMap((feature) => feature.actions.map((action) => `${feature.module}.${feature.feature}.${action}`));
+    return { granted: keys.filter((currentKeys) => grants[currentKeys] || inherited.grants[currentKeys]).length, total: keys.length };
   };
 
   const featureRow = (f: FeatureDef, indent: boolean) => (
     <tr key={f.feature} className="border-t border-border">
       <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', indent ? 'pl-10' : 'pl-7')}>{f.label}</th>
-      {actions.map((a) => {
-        if (!f.actions.includes(a)) return <td key={a} className="px-2 py-1.5" />;
-        const key = `${f.module}.${f.feature}.${a}`;
+      {actions.map((action) => {
+        if (!f.actions.includes(action)) return <td key={action} className="px-2 py-1.5" />;
+        const key = `${f.module}.${f.feature}.${action}`;
         const from = inherited.grants[key];
         const mine = maxScope(key);
         return (
-          <td key={a} className="px-2 py-1.5">
-            <Select size="sm" aria-label={`${f.label}: ${ACTION_LABEL[a]}`} value={grants[key] ?? ''} disabled={readOnly}
+          <td key={action} className="px-2 py-1.5">
+            <Select size="sm" aria-label={`${f.label}: ${ACTION_LABEL[action]}`} value={grants[key] ?? ''} disabled={readOnly}
               onChange={(e) => setGrant(key, e.target.value)}
               className={cn('min-w-[118px]', !grants[key] && 'text-muted-foreground', grants[key] && 'border-primary-line text-primary')}>
               <option value="">{from ? `${SCOPE_LABEL[from]} (inherited)` : '—'}</option>
-              {SCOPE_ORDER.map((s) => (
-                <option key={s} value={s} disabled={scopeRank(s) > scopeRank(mine) || scopeRank(s) <= scopeRank(from)}>{SCOPE_LABEL[s]}</option>
+              {SCOPE_ORDER.map((scope) => (
+                <option key={scope} value={scope} disabled={scopeRank(scope) > scopeRank(mine) || scopeRank(scope) <= scopeRank(from)}>{SCOPE_LABEL[scope]}</option>
               ))}
             </Select>
           </td>
@@ -148,7 +148,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
             <thead className="bg-muted text-left">
               <tr>
                 <th scope="col" className="sticky left-0 z-[1] bg-muted px-3 py-2 font-semibold">Feature</th>
-                {actions.map((a) => <th key={a} scope="col" className="px-2 py-2 font-semibold">{ACTION_LABEL[a]}</th>)}
+                {actions.map((action) => <th key={action} scope="col" className="px-2 py-2 font-semibold">{ACTION_LABEL[action]}</th>)}
               </tr>
             </thead>
             {modules.map(({ module: mod, subs }) => {
@@ -156,7 +156,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
               return (
                 <tbody key={mod}>
                   <GroupRow level="module" label={MODULE_LABEL[mod] ?? mod} open={modOpen} onToggle={() => toggle(mod)} span={actions.length + 1}
-                    count={countOf(subs.flatMap((s) => s.features))} />
+                    count={countOf(subs.flatMap((sub) => sub.features))} />
                   {modOpen && subs.flatMap(({ name, features }) => {
                     // A submodule that is a single page (Organization Chart) is one row, without its own heading.
                     if (features.length === 1 && features[0]!.label === name) return [featureRow(features[0]!, false)];
@@ -164,7 +164,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
                     return [
                       <GroupRow key={`sub-${id}`} level="submodule" label={name} open={open.has(id)} onToggle={() => toggle(id)} span={actions.length + 1}
                         count={countOf(features)} />,
-                      ...(open.has(id) ? features.map((f) => featureRow(f, true)) : []),
+                      ...(open.has(id) ? features.map((feature) => featureRow(feature, true)) : []),
                     ];
                   })}
                 </tbody>
@@ -178,17 +178,17 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
         <h3 id="fields-heading" className="text-[14px] font-semibold">Employee fields</h3>
         <p className="text-xs text-muted-foreground">Applies to other people's records. Everyone can always view their own details.</p>
         <div className="grid gap-4 md:grid-cols-2">
-          {catalog.field_groups.map((g) => (
-            <label key={g} className="block space-y-1">
-              <span className="text-xs font-semibold">{FIELD_GROUP_LABEL[g].label}</span>
-              <Select value={fields[g]} disabled={readOnly} onChange={(e) => setFields((v) => ({ ...v, [g]: e.target.value as FieldAccess }))}>
-                {FIELD_ACCESS_ORDER.map((x) => (
-                  <option key={x} value={x} disabled={!isSuperAdmin && FIELD_ACCESS_ORDER.indexOf(x) > FIELD_ACCESS_ORDER.indexOf(myFields[g])}>
-                    {FIELD_ACCESS_LABEL[x]}{x === 'hidden' && inherited.fields[g] !== 'hidden' ? ` (inherits ${FIELD_ACCESS_LABEL[inherited.fields[g]]})` : ''}
+          {catalog.field_groups.map((field_group) => (
+            <label key={field_group} className="block space-y-1">
+              <span className="text-xs font-semibold">{FIELD_GROUP_LABEL[field_group].label}</span>
+              <Select value={fields[field_group]} disabled={readOnly} onChange={(e) => setFields((v) => ({ ...v, [field_group]: e.target.value as FieldAccess }))}>
+                {FIELD_ACCESS_ORDER.map((fieldAccess) => (
+                  <option key={fieldAccess} value={fieldAccess} disabled={!isSuperAdmin && FIELD_ACCESS_ORDER.indexOf(fieldAccess) > FIELD_ACCESS_ORDER.indexOf(myFields[field_group])}>
+                    {FIELD_ACCESS_LABEL[fieldAccess]}{fieldAccess === 'hidden' && inherited.fields[field_group] !== 'hidden' ? ` (inherits ${FIELD_ACCESS_LABEL[inherited.fields[field_group]]})` : ''}
                   </option>
                 ))}
               </Select>
-              <span className="block text-[11px] text-muted-foreground">{FIELD_GROUP_LABEL[g].help}</span>
+              <span className="block text-[11px] text-muted-foreground">{FIELD_GROUP_LABEL[field_group].help}</span>
             </label>
           ))}
         </div>

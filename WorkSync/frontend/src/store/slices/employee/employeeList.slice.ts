@@ -46,7 +46,7 @@ const slice = createSlice({
     setViewMode: (s, a: PayloadAction<EmployeeViewMode>) => { s.viewMode = a.payload; },
     setSelected: (s, a: PayloadAction<number[]>) => { s.selectedIds = a.payload; },
     toggleSelected: (s, a: PayloadAction<number>) => {
-      s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((x) => x !== a.payload) : [...s.selectedIds, a.payload];
+      s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((selectedId) => selectedId !== a.payload) : [...s.selectedIds, a.payload];
     },
     setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
     setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },

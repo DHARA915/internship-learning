@@ -26,7 +26,7 @@ const access = vi.mocked(accessRepository);
 const repo = vi.mocked(policyRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.policy.${a}`, scope: 'all' }));
+const grants = (...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.policy.${action}`, scope: 'all' }));
 const EMPLOYEE = grants('view');
 const HR_EXECUTIVE = grants('view', 'create', 'edit');
 const HR_MANAGER = grants('view', 'create', 'edit', 'publish', 'delete');
@@ -160,7 +160,7 @@ describe('/api/policies', () => {
     repo.addAttachments.mockResolvedValueOnce([{ id: 1, file_name: 'a.pdf' }] as never);
     expect((await agent.post('/api/policies/7/attachments').attach('files', pdf, { filename: 'a.pdf', contentType: 'application/pdf' })).status).toBe(201);
     // The saved file is real (the repository is mocked): remove it so tests leave nothing in uploads/.
-    repo.addAttachments.mock.calls[0]![0].forEach((f) => removeUpload(f.file_url));
+    repo.addAttachments.mock.calls[0]![0].forEach((call) => removeUpload(call.file_url));
   });
 
   it('previews the audience for HR', async () => {

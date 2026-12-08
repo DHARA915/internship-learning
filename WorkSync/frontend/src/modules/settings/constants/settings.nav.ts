@@ -32,4 +32,4 @@ export const SETTINGS_NAV: SettingsGroup[] = [
 
 /** Groups with only the items this user may open (empty groups removed). */
 export const visibleSettings = (can: (key: string) => boolean) =>
-  SETTINGS_NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.permission)) })).filter((g) => g.items.length);
+  SETTINGS_NAV.map((settingsGroup) => ({ ...settingsGroup, items: settingsGroup.items.filter((settingsItem) => can(settingsItem.permission)) })).filter((group) => group.items.length);

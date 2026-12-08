@@ -11,10 +11,10 @@ const SAMPLES: Sample[] = [
 
 export async function seed(knex: Knex): Promise<void> {
   if (await knex('disciplinary_actions').first('id')) return;
-  const types = new Map<string, number>((await knex('disciplinary_action_types').select('id', 'name')).map((t) => [t.name, t.id]));
-  const employees = new Map<string, number>((await knex('employees').select('id', 'badge_id')).map((e) => [e.badge_id, e.id]));
+  const types = new Map<string, number>((await knex('disciplinary_action_types').select('id', 'name')).map((type) => [type.name, type.id]));
+  const employees = new Map<string, number>((await knex('employees').select('id', 'badge_id')).map((employee) => [employee.badge_id, employee.id]));
   for (const [type, badges, description, start_date, length] of SAMPLES) {
-    const ids = badges.map((b) => employees.get(b)).filter((id): id is number => !!id);
+    const ids = badges.map((badge) => employees.get(badge)).filter((id): id is number => !!id);
     if (!types.has(type) || !ids.length) continue;
     const [row] = await knex('disciplinary_actions').insert({ action_type_id: types.get(type), description, start_date, ...length }).returning('id');
     await knex('disciplinary_action_employees').insert(ids.map((employee_id) => ({ action_id: (row as { id: number }).id, employee_id })));

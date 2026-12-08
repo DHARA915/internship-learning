@@ -1,7 +1,7 @@
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { EmployeeLookups } from '@/modules/employee';
 
-const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((x) => ({ value: String(x.id), label: x.name }));
+const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
 
 /** Horilla "Filter Roster Planner": Name or Badge ID, Work Info and the Date Range. */
 export function shiftRosterFilterSections(lookups: EmployeeLookups | undefined): FilterSection[] {
@@ -11,8 +11,8 @@ export function shiftRosterFilterSections(lookups: EmployeeLookups | undefined):
       title: 'Work Info', defaultOpen: true, fields: [
         { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.managers) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
-        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((j) => !d.department_id || String(j.department_id) === d.department_id)) },
-        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((r) => !d.job_position_id || String(r.job_position_id) === d.job_position_id)) },
+        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
+        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
         { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },

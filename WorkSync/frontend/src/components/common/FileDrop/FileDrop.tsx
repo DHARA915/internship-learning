@@ -36,8 +36,8 @@ export function FileDrop({ id, files, onChange, saved = [], onRemoveSaved, types
   const add = (list: FileList | null) => {
     const picked = [...(list ?? [])];
     if (!picked.length) return;
-    if (picked.some((f) => !types[f.type])) return setError(`Upload ${typeList} files only`);
-    if (picked.some((f) => f.size > maxBytes)) return setError(`Each file must be ${size(maxBytes)} or smaller`);
+    if (picked.some((file) => !types[file.type])) return setError(`Upload ${typeList} files only`);
+    if (picked.some((file) => file.size > maxBytes)) return setError(`Each file must be ${size(maxBytes)} or smaller`);
     if (picked.length > room) return setError(`You can attach at most ${maxFiles} files`);
     setError('');
     onChange([...files, ...picked]);
@@ -72,8 +72,8 @@ export function FileDrop({ id, files, onChange, saved = [], onRemoveSaved, types
       <p className="mt-1 text-xs text-muted-foreground">{typeList}; up to {maxFiles} files, {size(maxBytes)} each.</p>
       {(saved.length > 0 || files.length > 0) && (
         <ul className="mt-2 space-y-1">
-          {saved.map((f) => row(`s${f.id}`, f.name, onRemoveSaved && (() => onRemoveSaved(f)), f.url))}
-          {files.map((f, i) => row(`n${i}`, f.name, () => onChange(files.filter((_, j) => j !== i)), undefined, `${size(f.size)} · uploads on save`))}
+          {saved.map((savedFile) => row(`s${savedFile.id}`, savedFile.name, onRemoveSaved && (() => onRemoveSaved(savedFile)), savedFile.url))}
+          {files.map((file, index) => row(`n${index}`, file.name, () => onChange(files.filter((_, currentIndex) => currentIndex !== index)), undefined, `${size(file.size)} · uploads on save`))}
         </ul>
       )}
       {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}

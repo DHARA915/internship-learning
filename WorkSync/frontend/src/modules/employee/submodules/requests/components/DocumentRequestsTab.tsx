@@ -61,21 +61,21 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const q = list.search;
   const shown = useMemo(() => {
     if (!q) return groups;
-    if (!groups.some((g) => open.has(g.id))) return groups.filter((g) => has(g.title, q));
-    return groups.map((g) => (open.has(g.id) ? { ...g, items: g.items.filter((i) => has(i.employee.name, q) || has(i.employee.badge_id ?? '', q)) } : g));
+    if (!groups.some((group) => open.has(group.id))) return groups.filter((group) => has(group.title, q));
+    return groups.map((group) => (open.has(group.id) ? { ...group, items: group.items.filter((documentRequestItem) => has(documentRequestItem.employee.name, q) || has(documentRequestItem.employee.badge_id ?? '', q)) } : group));
   }, [groups, open, q]);
-  const openItems = useMemo(() => shown.filter((g) => open.has(g.id)).flatMap((g) => g.items), [shown, open]);
-  const allItems = useMemo(() => shown.flatMap((g) => g.items), [shown]);
-  const requestOf = (i: Item | null) => (i ? groups.find((g) => g.id === i.document_request_id) : undefined);
-  const latest = (i: Item | null) => (i ? (requestOf(i)?.items.find((x) => x.id === i.id) ?? null) : null);
+  const openItems = useMemo(() => shown.filter((documentRequest) => open.has(documentRequest.id)).flatMap((documentRequest) => documentRequest.items), [shown, open]);
+  const allItems = useMemo(() => shown.flatMap((documentRequest) => documentRequest.items), [shown]);
+  const requestOf = (i: Item | null) => (i ? groups.find((group) => group.id === i.document_request_id) : undefined);
+  const latest = (i: Item | null) => (i ? (requestOf(i)?.items.find((documentRequestItem) => documentRequestItem.id === i.id) ?? null) : null);
 
   // Selection (documents), kept to those still listed.
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const picked = allItems.filter((i) => selected.has(i.id));
+  const picked = allItems.filter((allItem) => selected.has(allItem.id));
   const toggleItem = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const setMany = (ids: number[], on: boolean) => setSelected((s) => { const n = new Set(s); ids.forEach((id) => (on ? n.add(id) : n.delete(id))); return n; });
-  const toggleGroup = (g: DocumentRequest) => { const ids = g.items.map((i) => i.id); setMany(ids, !ids.every((id) => selected.has(id))); };
-  const toggleAll = () => setMany(allItems.map((i) => i.id), !allItems.every((i) => selected.has(i.id)));
+  const toggleGroup = (g: DocumentRequest) => { const ids = g.items.map((documentRequestItem) => documentRequestItem.id); setMany(ids, !ids.every((id) => selected.has(id))); };
+  const toggleAll = () => setMany(allItems.map((allItem) => allItem.id), !allItems.every((allItem) => selected.has(allItem.id)));
   const clear = () => setSelected(new Set());
 
   // Dialogs.
@@ -140,13 +140,13 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
           labels: { approve: 'Bulk Approve Requests', reject: 'Bulk Reject Requests', delete: 'Bulk Delete Requests' },
           onApprove: allowed.approve ? () => (picked.length ? setConfirm({
             message: `Approve ${plural(picked.length, 'selected document')}?`, label: 'Approve',
-            run: () => m.bulkApprove.mutateAsync(picked.map((i) => i.id)).then(bulkDone('approved')),
+            run: () => m.bulkApprove.mutateAsync(picked.map((documentRequestItem) => documentRequestItem.id)).then(bulkDone('approved')),
           }) : needSelection()) : undefined,
           onReject: allowed.approve ? () => (picked.length ? setRejecting(picked) : needSelection()) : undefined,
           onDelete: allowed.delete ? () => {
-            const ok = picked.filter((i) => i.can.delete);
+            const ok = picked.filter((documentRequestItem) => documentRequestItem.can.delete);
             if (!ok.length) return needSelection();
-            setConfirm({ message: `Delete ${plural(ok.length, 'selected document')}?`, label: 'Delete', run: () => m.removeItems.mutateAsync(ok.map((i) => i.id)).then((n) => { clear(); return `${plural(n, 'document')} deleted.`; }) });
+            setConfirm({ message: `Delete ${plural(ok.length, 'selected document')}?`, label: 'Delete', run: () => m.removeItems.mutateAsync(ok.map((documentRequestItem) => documentRequestItem.id)).then((n) => { clear(); return `${plural(n, 'document')} deleted.`; }) });
           } : undefined,
         }} />
       <div className="p-2 sm:px-2.5">
@@ -163,7 +163,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
           : (
             <DocumentGroupTable groups={shown} loading={query.isLoading}
               empty={<EmptyState title={q || chips.length ? 'No document requests match' : 'No records available at the moment'} />}
-              open={open} onToggleOpen={toggleOpen} onExpandAll={() => setOpen(new Set(shown.map((g) => g.id)))} onCollapseAll={() => setOpen(new Set())}
+              open={open} onToggleOpen={toggleOpen} onExpandAll={() => setOpen(new Set(shown.map((documentRequest) => documentRequest.id)))} onCollapseAll={() => setOpen(new Set())}
               selected={selected} onToggleItem={toggleItem} onToggleGroup={toggleGroup} onToggleAll={toggleAll}
               onRowClick={setViewing} groupActions={groupActions} handlers={handlers} />
           )}
@@ -180,7 +180,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
           const one = list.length === 1 ? list[0]! : null;
           run(() => (one
             ? m.reject.mutateAsync({ id: one.id, reason, version: one.version }).then(() => (one.status === 'approved' ? 'Document rejected and removed from the profile.' : 'Document rejected.'))
-            : m.bulkReject.mutateAsync({ ids: list.map((i) => i.id), reason }).then(bulkDone('rejected'))), () => setRejecting(null));
+            : m.bulkReject.mutateAsync({ ids: list.map((documentRequestItem) => documentRequestItem.id), reason }).then(bulkDone('rejected'))), () => setRejecting(null));
         }} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />

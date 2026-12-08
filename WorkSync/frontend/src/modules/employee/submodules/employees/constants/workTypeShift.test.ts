@@ -3,8 +3,8 @@ import { SUBS, WORK_TYPE_SHIFT_PERMISSIONS } from './workTypeShift';
 
 describe('Work Type & Shift profile tab', () => {
   it('has Horilla\'s five sections, each behind its own view permission', () => {
-    expect(SUBS.map((s) => s.label)).toEqual(['Work Type Request', 'Rotating Work Type', 'Shift Request', 'Shift Allocation', 'Rotating Shift']);
-    expect(Object.fromEntries(SUBS.map((s) => [s.id, s.permission]))).toMatchObject({
+    expect(SUBS.map((sub) => sub.label)).toEqual(['Work Type Request', 'Rotating Work Type', 'Shift Request', 'Shift Allocation', 'Rotating Shift']);
+    expect(Object.fromEntries(SUBS.map((sub) => [sub.id, sub.permission]))).toMatchObject({
       'work-type-request': 'employee.work_type_request.view', 'shift-request': 'employee.shift_request.view', 'shift-allocation': 'employee.shift_request.view',
       'rotating-shift': 'employee.rotating_shift.view', 'rotating-work-type': 'employee.rotating_work_type.view',
     });

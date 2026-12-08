@@ -26,7 +26,7 @@ export function HorizontalBarChart({ data, labelWidth = 120, color = chartColor(
           <YAxis type="category" dataKey="name" width={labelWidth} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: 'var(--text-soft, #6b7280)' }} interval={0} />
           <Tooltip cursor={{ fill: 'rgba(0,0,0,0.04)' }} />
           <Bar dataKey="value" radius={[4, 4, 4, 4]} isAnimationActive={false}>
-            {data.map((d) => <Cell key={d.name} fill={color} />)}
+            {data.map((chartDatum) => <Cell key={chartDatum.name} fill={color} />)}
             <LabelList dataKey="value" position="insideRight" fill="#fff" fontSize={12} fontWeight={600} />
           </Bar>
         </BarChart>

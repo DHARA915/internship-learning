@@ -162,7 +162,7 @@ export const workTypeRequestRepository = {
     return db('work_type_requests').where({ status: 'requested' })
       .whereRaw('greatest(case when is_permanent then requested_date else requested_till end, created_at::date) < ?', [today])
       .update({ status: 'canceled', expired: true, decided_by: null, decided_at: db.fn.now(), updated_at: db.fn.now() }).returning('id')
-      .then((rows: { id: number }[]) => rows.map((r) => r.id));
+      .then((rows: { id: number }[]) => rows.map((row) => row.id));
   },
 
   async comments(requestId: number, userId: number): Promise<WorkTypeRequestComment[]> {

@@ -15,7 +15,7 @@ import { LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS, WAGE_
 import { STATUS_STYLE, formatWage } from '../constants/contract.status';
 import type { ContractDetail } from '../types/contract.types';
 
-const label = (list: readonly { value: string; label: string }[], v: string | null) => list.find((o) => o.value === v)?.label ?? v;
+const label = (list: readonly { value: string; label: string }[], v: string | null) => list.find((currentList) => currentList.value === v)?.label ?? v;
 const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
 
 interface Props {
@@ -89,19 +89,19 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
                 <span>Tax <span className="text-foreground">{c.filing_status ?? 'None'}</span></span>
               </div>
               <div role="tablist" className="mt-4 flex gap-6 border-b border-border text-sm">
-                {(['terms', 'components'] as const).map((t) => (
-                  <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                    className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === t ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
-                    {t === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
+                {(['terms', 'components'] as const).map((value) => (
+                  <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
+                    className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === value ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
+                    {value === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
                   </button>
                 ))}
               </div>
               {tab === 'terms' ? (
                 <dl className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                  {terms.map(([k, v]) => (
-                    <div key={k} className={cn('grid grid-cols-[120px_1fr] gap-2 border-b border-border py-2 text-xs', k === 'Note' && 'sm:col-span-2')}>
-                      <dt className="text-muted-foreground">{k}</dt>
-                      <dd className="font-medium break-words text-foreground">{v === null || v === undefined || v === '' ? '—' : v}</dd>
+                  {terms.map(([key, value]) => (
+                    <div key={key} className={cn('grid grid-cols-[120px_1fr] gap-2 border-b border-border py-2 text-xs', key === 'Note' && 'sm:col-span-2')}>
+                      <dt className="text-muted-foreground">{key}</dt>
+                      <dd className="font-medium break-words text-foreground">{value === null || value === undefined || value === '' ? '—' : value}</dd>
                     </div>
                   ))}
                 </dl>

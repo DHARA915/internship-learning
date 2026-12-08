@@ -50,7 +50,7 @@ export const liveEvents = {
     return (req, res, next) => {
       let closed = false;
       const cleanups: (() => void)[] = [];
-      req.on('close', () => { closed = true; cleanups.forEach((fn) => fn()); });
+      req.on('close', () => { closed = true; cleanups.forEach((cleanup) => cleanup()); });
       resolve(req).then((topics) => {
         if (closed) return;
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });

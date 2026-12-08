@@ -18,7 +18,7 @@ export function FaqTagFilter({ value, onChange }: { value: number[]; onChange: (
       <Popover.Portal>
         <Popover.Content align="end" sideOffset={6} className="z-[80] w-[280px] rounded-lg border border-border bg-popover p-4 shadow-pop">
           <FormField type="multiselect" name="filter-tags" label="Tags" placeholder="Choose tags" value={draft} onChange={setDraft}
-            options={tags.map((t) => ({ value: String(t.id), label: t.name }))} />
+            options={tags.map((tag) => ({ value: String(tag.id), label: tag.name }))} />
           <Button fullWidth className="mt-3" onClick={() => { onChange(draft.map(Number)); setOpen(false); }}>Apply</Button>
         </Popover.Content>
       </Popover.Portal>

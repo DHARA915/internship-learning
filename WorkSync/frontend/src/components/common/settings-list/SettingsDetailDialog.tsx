@@ -28,7 +28,7 @@ const empty = (v: ReactNode) => v === null || v === undefined || v === '';
 
 /** Horilla row "Details" modal: ‹ › between rows, a heading, a two-column label : value grid, Edit / Delete. */
 export function SettingsDetailDialog<T extends { id: number }>({ row, rows, details, onNavigate, onClose, onEdit, onDelete }: Props<T>) {
-  const at = row ? rows.findIndex((r) => r.id === row.id) : -1;
+  const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: T | undefined, text: string, icon: ReactNode) => (
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
@@ -53,10 +53,10 @@ export function SettingsDetailDialog<T extends { id: number }>({ row, rows, deta
             </div>
           </div>
           <dl className="mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-            {details.fields(row).map(([k, v]) => (
-              <div key={k} className="flex gap-1.5 border-b border-border py-2 text-xs">
-                <dt className="text-muted-foreground">{k} :</dt>
-                <dd className="font-medium break-words text-foreground">{empty(v) ? 'None' : v}</dd>
+            {details.fields(row).map(([key, value]) => (
+              <div key={key} className="flex gap-1.5 border-b border-border py-2 text-xs">
+                <dt className="text-muted-foreground">{key} :</dt>
+                <dd className="font-medium break-words text-foreground">{empty(value) ? 'None' : value}</dd>
               </div>
             ))}
           </dl>

@@ -10,7 +10,7 @@ export async function serveFromBucket(req: Request, res: Response, next: NextFun
   if (!isCloud() || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
   let key: string | null = null;
   try { key = keyOf(`/uploads${decodeURIComponent(req.path)}`); } catch { /* bad escape → not found */ }
-  if (!key || key.split('/').some((p) => p.startsWith('.'))) return next();
+  if (!key || key.split('/').some((segment) => segment.startsWith('.'))) return next();
   const file = await readStored(key);
   if (!file) return next();
   res.setHeader('Content-Type', file.contentType);

@@ -14,7 +14,7 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').re
 async function editBlock(actor: ResolvedAccess, role: RoleRow): Promise<string | null> {
   if (!accessService.can(actor, P.role.edit)) return "You don't have permission to edit roles";
   if (role.grants_all) return 'Super Admin always has every permission';
-  if (!actor.all && actor.roles.some((r) => r.id === role.id)) return "You can't change a role you hold (including roles yours inherit from)";
+  if (!actor.all && actor.roles.some((currentRole) => currentRole.id === role.id)) return "You can't change a role you hold (including roles yours inherit from)";
   return null;
 }
 
@@ -27,11 +27,11 @@ export const roleService = {
   async list(access: ResolvedAccess) {
     accessService.require(access, P.role.view);
     const [roles, { grants, fields }] = await Promise.all([roleRepository.list(), roleRepository.grantsByRole()]);
-    return Promise.all(roles.map(async (r) => ({
-      ...r,
-      grants: Object.fromEntries(grants.filter((g) => g.role_id === r.id).map((g) => [g.key, g.scope])) as Record<string, Scope>,
-      fields: Object.fromEntries(FIELD_GROUPS.map((g) => [g, fields.find((f) => f.role_id === r.id && f.field_group === g)?.access ?? 'hidden'])) as Record<FieldGroup, FieldAccess>,
-      edit_block: await editBlock(access, r),
+    return Promise.all(roles.map(async (role) => ({
+      ...role,
+      grants: Object.fromEntries(grants.filter((grant) => grant.role_id === role.id).map((grant) => [grant.key, grant.scope])) as Record<string, Scope>,
+      fields: Object.fromEntries(FIELD_GROUPS.map((group) => [group, fields.find((field) => field.role_id === role.id && field.field_group === group)?.access ?? 'hidden'])) as Record<FieldGroup, FieldAccess>,
+      edit_block: await editBlock(access, role),
     })));
   },
 
@@ -45,11 +45,11 @@ export const roleService = {
       }
     }
     let key = slug(input.name);
-    const existing = new Set((await roleRepository.list()).map((r) => r.key));
+    const existing = new Set((await roleRepository.list()).map((roleRow) => roleRow.key));
     for (let i = 2; existing.has(key); i++) key = `${slug(input.name)}_${i}`;
     const id = await roleRepository.create({ key, name: input.name, description: input.description, parent_role_id: input.parent_role_id });
     await auditService.record({ actorId: actor.userId, action: 'role.created', targetType: 'role', targetId: id, ip: actor.ip, details: { name: input.name } });
-    return (await this.list(actor.access)).find((r) => r.id === id)!;
+    return (await this.list(actor.access)).find((row) => row.id === id)!;
   },
 
   /** Replaces a role's own grants and field access. The result must not exceed what the actor holds. */
@@ -62,10 +62,10 @@ export const roleService = {
       throw AppError.unprocessable('Please correct the highlighted fields', { name: 'System roles keep their name' });
     }
 
-    const keys = [...new Set(input.grants.map((g) => g.key))];
+    const keys = [...new Set(input.grants.map((grant) => grant.key))];
     const perms = await roleRepository.permissionIds(keys);
     if (perms.length !== keys.length) throw AppError.unprocessable('Unknown permission in the list');
-    const permId = Object.fromEntries(perms.map((p) => [p.key, p.id]));
+    const permId = Object.fromEntries(perms.map((perm) => [perm.key, perm.id]));
 
     // Effective result = inherited (parent chain) + the new own grants.
     const inherited = role.parent_role_id ? await accessService.rolesAccess([role.parent_role_id]) : null;
@@ -75,11 +75,11 @@ export const roleService = {
     if (!accessService.covers(actor.access, after)) throw AppError.forbidden("You can't give a role permissions or scopes you don't have yourself");
 
     await roleRepository.update(id, { name: input.name, description: input.description },
-      input.grants.map((g) => ({ permission_id: permId[g.key]!, scope: g.scope })),
-      FIELD_GROUPS.map((g) => ({ field_group: g, access: input.fields[g] })));
+      input.grants.map((grant) => ({ permission_id: permId[grant.key]!, scope: grant.scope })),
+      FIELD_GROUPS.map((group) => ({ field_group: group, access: input.fields[group] })));
     await auditService.record({ actorId: actor.userId, action: 'role.updated', targetType: 'role', targetId: id, ip: actor.ip,
       details: { grants: input.grants.length, fields: input.fields } });
-    return (await this.list(actor.access)).find((r) => r.id === id)!;
+    return (await this.list(actor.access)).find((row) => row.id === id)!;
   },
 
   async remove(actor: Actor, id: number) {

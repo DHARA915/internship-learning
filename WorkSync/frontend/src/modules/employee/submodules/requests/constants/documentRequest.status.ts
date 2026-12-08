@@ -40,4 +40,4 @@ export const DOCUMENT_FORMATS: { value: DocumentFormat; label: string; accept: s
   { value: 'jpg', label: 'JPG', accept: '.jpg,.jpeg', types: { 'image/jpeg': 'JPG' } },
   { value: 'png', label: 'PNG', accept: '.png', types: { 'image/png': 'PNG' } },
 ];
-export const formatOf = (f: DocumentFormat) => DOCUMENT_FORMATS.find((x) => x.value === f) ?? DOCUMENT_FORMATS[0]!;
+export const formatOf = (f: DocumentFormat) => DOCUMENT_FORMATS.find((format) => format.value === f) ?? DOCUMENT_FORMATS[0]!;

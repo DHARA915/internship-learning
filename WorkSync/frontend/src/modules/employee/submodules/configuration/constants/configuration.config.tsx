@@ -41,16 +41,16 @@ export interface TabConfig {
 }
 
 export const WEEK_DAYS: Option[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-  .map((d) => ({ value: d, label: d[0]!.toUpperCase() + d.slice(1) }));
+  .map((day) => ({ value: day, label: day[0]!.toUpperCase() + day.slice(1) }));
 const ACTION_TYPES: Option[] = [{ value: 'warning', label: 'Warning' }, { value: 'suspension', label: 'Suspension' }, { value: 'dismissal', label: 'Dismissal' }];
 const FIELD_TYPES: Option[] = [{ value: 'text', label: 'Text' }, { value: 'number', label: 'Number' }, { value: 'date', label: 'Date' }, { value: 'select', label: 'Dropdown' }];
-const labelOf = (list: Option[], v: string) => list.find((o) => o.value === v)?.label ?? v;
+const labelOf = (list: Option[], v: string) => list.find((option) => option.value === v)?.label ?? v;
 const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
 
 /** 15 → "00:15:00 - Hours" (Horilla grace time). */
 export const graceLabel = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00 - Hours`;
-const GRACE_TIMES: Option[] = Array.from({ length: 24 }, (_, i) => (i + 1) * 5).map((m) => ({ value: String(m), label: graceLabel(m) }));
+const GRACE_TIMES: Option[] = Array.from({ length: 24 }, (_, i) => (i + 1) * 5).map((match) => ({ value: String(match), label: graceLabel(match) }));
 /** Each weekday's badge colour (Horilla shift schedule: MO, TU, WE … in their own colour). */
 const DAY_COLORS: Record<string, string> = {
   monday: 'bg-cyan-500 text-white', tuesday: 'bg-purple-600 text-white', wednesday: 'bg-red-500 text-white', thursday: 'bg-green-600 text-white',
@@ -80,7 +80,7 @@ const rotation = (item: string, plural: string, options: (o: ConfigOptions) => O
   columns: [
     { key: 'step1', header: `${item} 1`, width: 160, text: (r) => (r as Rotation).steps[0]?.name },
     { key: 'step2', header: `${item} 2`, width: 160, text: (r) => (r as Rotation).steps[1]?.name },
-    { key: 'more', header: `Additional ${plural}`, width: 200, text: (r) => (r as Rotation).steps.slice(2).map((s) => s.name).join(', ') },
+    { key: 'more', header: `Additional ${plural}`, width: 200, text: (r) => (r as Rotation).steps.slice(2).map((step) => step.name).join(', ') },
   ],
 });
 
@@ -214,7 +214,7 @@ export function toFormValues(fields: SettingsField[], row?: AnyConfigRow): Setti
   for (const f of fields) {
     const v = row?.[f.name as keyof AnyConfigRow] as unknown;
     if (v === null || v === undefined) out[f.name] = row ? emptyValue(f) : (f.defaultValue ?? emptyValue(f));
-    else if (f.type === 'multiselect' || f.type === 'selects') out[f.name] = (v as NamedRef[]).map((s) => String(s.id));
+    else if (f.type === 'multiselect' || f.type === 'selects') out[f.name] = (v as NamedRef[]).map((namedRef) => String(namedRef.id));
     else if (f.type === 'lines') out[f.name] = v as string[];
     else if (f.type === 'checkbox' || f.type === 'switch') out[f.name] = Boolean(v);
     else out[f.name] = String(v);
@@ -234,7 +234,7 @@ export function toBody(fields: SettingsField[], values: SettingsValues): Record<
     if (f.type === 'checkbox' || f.type === 'switch') out[f.name] = Boolean(v) && !f.disabledIf?.(values);
     else if (f.name === 'days') out[f.name] = v as string[];
     else if (f.type === 'multiselect' || f.type === 'selects') out[f.name] = (v as string[]).filter(Boolean).map(Number);
-    else if (f.type === 'lines') out[f.name] = (v as string[]).map((s) => s.trim()).filter(Boolean);
+    else if (f.type === 'lines') out[f.name] = (v as string[]).map((text) => text.trim()).filter(Boolean);
     else if (f.type === 'number') out[f.name] = String(v).trim() === '' ? null : Number(v);
     else if (ID_FIELDS.has(f.name)) out[f.name] = v ? Number(v) : null;
     else out[f.name] = String(v ?? '').trim();

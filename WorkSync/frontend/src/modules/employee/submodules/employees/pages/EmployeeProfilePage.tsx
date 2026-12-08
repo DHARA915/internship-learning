@@ -74,8 +74,8 @@ export default function EmployeeProfilePage() {
   // Notes / Documents tabs need their own view permission.
   // Work Type & Shift opens when any of its lists (requests, swaps, rotations) may be viewed for this employee.
   const tabNeeds: Record<string, string[]> = { note: [PERMISSIONS.note.view], documents: [PERMISSIONS.document.view], 'work-type-shift': WORK_TYPE_SHIFT_PERMISSIONS };
-  const tabs = allTabs.filter((t) => !t.live || !tabNeeds[t.live] || tabNeeds[t.live]!.some((k) => reaches(k, id)));
-  const tabId = tabs.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
+  const tabs = allTabs.filter((allTab) => !allTab.live || !tabNeeds[allTab.live] || tabNeeds[allTab.live]!.some((tabNeed) => reaches(tabNeed, id)));
+  const tabId = tabs.some((tab) => tab.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   usePrefetchEmployees([prevId, nextId], tabId);
   const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });
 
@@ -122,14 +122,14 @@ export default function EmployeeProfilePage() {
       <Tabs value={tabId} onValueChange={selectTab} className="space-y-4">
         <div className="flex items-start gap-3 rounded-xl bg-card px-5 py-4 shadow-card">
           <TabsList aria-label="Employee sections" className="flex-1">
-            {tabs.map((t) => <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>)}
+            {tabs.map((tab) => <TabsTrigger key={tab.id} value={tab.id}>{tab.label}</TabsTrigger>)}
           </TabsList>
           <ColumnChooser {...chooser} noun="tabs" triggerLabel="Show, hide, or reorder tabs" triggerIcon={<EllipsisVertical className="size-4" />}
             triggerClassName="grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card hover:border-primary-line hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary" />
         </div>
-        {tabs.map((t) => (
-          <TabsContent key={t.id} value={t.id} className="rounded-xl bg-card p-5 shadow-card">
-            <TabBody tab={t} detail={data} name={name!} />
+        {tabs.map((tab) => (
+          <TabsContent key={tab.id} value={tab.id} className="rounded-xl bg-card p-5 shadow-card">
+            <TabBody tab={tab} detail={data} name={name!} />
           </TabsContent>
         ))}
       </Tabs>

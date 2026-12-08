@@ -17,7 +17,7 @@ export function CreateRoleDialog({ open, roles, onClose, onCreated }: Props) {
   const [description, setDescription] = useState('');
   const [parent, setParent] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const parents = roles.filter((r) => !r.grants_all).map((r) => ({ value: String(r.id), label: r.name }));
+  const parents = roles.filter((role) => !role.grants_all).map((role) => ({ value: String(role.id), label: role.name }));
 
   const close = () => { setName(''); setDescription(''); setParent(''); setErrors({}); onClose(); };
   const submit = () => {

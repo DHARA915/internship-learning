@@ -44,7 +44,7 @@ async function manageable(actor: Actor, id: number, opts: { allowSelf?: boolean 
   if (!opts.allowSelf && account.id === actor.userId) throw AppError.forbidden("You can't change your own account here");
   if (account.employee_id) await accessService.requireReach(actor.access, P.account.edit, [account.employee_id]);
   else if (accessService.scopeOf(actor.access, P.account.edit) !== 'all') throw AppError.forbidden();
-  if (!accessService.covers(actor.access, await accessService.rolesAccess(account.roles.map((r) => r.id)))) {
+  if (!accessService.covers(actor.access, await accessService.rolesAccess(account.roles.map((role) => role.id)))) {
     throw AppError.forbidden('This account has permissions you don\'t have, so you can\'t manage it');
   }
   return account;
@@ -52,7 +52,7 @@ async function manageable(actor: Actor, id: number, opts: { allowSelf?: boolean 
 
 /** Keeps at least one active Super Admin. */
 async function keepOneSuperAdmin(account: AccountListItem, removing: boolean) {
-  const isSuper = account.is_active && account.roles.some((r) => r.key === 'super_admin');
+  const isSuper = account.is_active && account.roles.some((role) => role.key === 'super_admin');
   if (isSuper && removing && (await accountRepository.otherActiveSuperAdmins(account.id)) === 0) {
     throw AppError.unprocessable('At least one active Super Admin is required');
   }
@@ -108,11 +108,11 @@ export const accountService = {
   async setRoles(actor: Actor, id: number, roleIds: number[]) {
     const account = await manageable(actor, id);
     await checkAssignable(actor.access, roleIds);
-    const superRole = account.roles.find((r) => r.key === 'super_admin');
+    const superRole = account.roles.find((role) => role.key === 'super_admin');
     await keepOneSuperAdmin(account, !!superRole && !roleIds.includes(superRole.id));
     await accountRepository.setRoles(id, roleIds, actor.userId);
     await auditService.record({ actorId: actor.userId, action: 'account.roles_changed', targetType: 'user', targetId: id, ip: actor.ip,
-      details: { before: account.roles.map((r) => r.key), after_ids: roleIds } });
+      details: { before: account.roles.map((role) => role.key), after_ids: roleIds } });
     return (await accountRepository.findById(id))!;
   },
 

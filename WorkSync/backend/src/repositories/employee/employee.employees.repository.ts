@@ -65,7 +65,7 @@ export const PERSONAL_COLS = ['badge_id', 'first_name', 'last_name', 'email', 'p
   'dob', 'qualification', 'experience', 'marital_status', 'children', 'emergency_contact', 'emergency_contact_name', 'emergency_contact_relation'] as const;
 
 /** Personal fields (the "personal" field group); badge and names are public. */
-export const PERSONAL_GROUP = PERSONAL_COLS.filter((c) => !['badge_id', 'first_name', 'last_name'].includes(c));
+export const PERSONAL_GROUP = PERSONAL_COLS.filter((col) => !['badge_id', 'first_name', 'last_name'].includes(col));
 
 /** Which field groups a save may write. */
 export interface SaveGroups { personal: boolean; bank: boolean }
@@ -98,7 +98,7 @@ export const employeeRepository = {
 
   async listIds(f: Partial<EmployeeListQuery>, ctx: ScopeCtx): Promise<number[]> {
     const rows = await applyFilters(baseQuery(), f, ctx).select('e.id').orderBy('e.id');
-    return rows.map((r: { id: number }) => r.id);
+    return rows.map((row: { id: number }) => row.id);
   },
 
   async exportRows(f: Partial<EmployeeListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<EmployeeListItem[]> {
@@ -140,7 +140,7 @@ export const employeeRepository = {
         where w.reporting_manager_id is not null and up.depth < 100
       ) cycle id set looped using path
       select id from up where not looped`, [managerId]);
-    return rows.map((r) => r.id);
+    return rows.map((row) => row.id);
   },
 
   /** Which department a position belongs to, and which position a role belongs to. */
@@ -154,7 +154,7 @@ export const employeeRepository = {
 
   async create(input: EmployeeInput): Promise<number> {
     return db.transaction(async (trx) => {
-      const row = Object.fromEntries(PERSONAL_COLS.map((k) => [k, input.personal[k]]));
+      const row = Object.fromEntries(PERSONAL_COLS.map((col) => [col, input.personal[col]]));
       const [{ id }] = await trx('employees').insert(row).returning('id');
       await saveRelated(trx, id, input, { personal: true, bank: true });
       return id as number;
@@ -164,8 +164,8 @@ export const employeeRepository = {
   /** Saves an employee; field groups the caller may not edit are left as they are. */
   async update(id: number, input: EmployeeInput, groups: SaveGroups = { personal: true, bank: true }): Promise<void> {
     await db.transaction(async (trx) => {
-      const cols = PERSONAL_COLS.filter((k) => groups.personal || !PERSONAL_GROUP.includes(k));
-      const row = Object.fromEntries(cols.map((k) => [k, input.personal[k]]));
+      const cols = PERSONAL_COLS.filter((col) => groups.personal || !PERSONAL_GROUP.includes(col));
+      const row = Object.fromEntries(cols.map((col) => [col, input.personal[col]]));
       await trx('employees').where({ id }).update({ ...row, updated_at: trx.fn.now() });
       await saveRelated(trx, id, input, groups);
     });

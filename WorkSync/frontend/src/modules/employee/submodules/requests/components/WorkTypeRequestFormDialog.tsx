@@ -41,13 +41,13 @@ export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: {
   // The employee being edited stays listed even when the picker no longer offers them.
   const employees = useMemo(() => {
     const list = options?.employees ?? [];
-    return row && !list.some((e) => e.id === row.employee.id) ? [...list, { ...row.employee, work_type_id: row.previous_work_type_id }] : list;
+    return row && !list.some((currentList) => currentList.id === row.employee.id) ? [...list, { ...row.employee, work_type_id: row.previous_work_type_id }] : list;
   }, [options, row]);
-  const employeeOptions = employees.map((e) => ({ value: String(e.id), label: personLabel(e) }));
-  const current = employees.find((e) => String(e.id) === values.employee_id);
+  const employeeOptions = employees.map((employee) => ({ value: String(employee.id), label: personLabel(employee) }));
+  const current = employees.find((employee) => String(employee.id) === values.employee_id);
   // The employee's current work type isn't offered (the server refuses it too).
   const workTypeOptions = [
-    ...(options?.workTypes ?? []).filter((t) => t.id !== current?.work_type_id).map((t) => ({ value: String(t.id), label: t.name })),
+    ...(options?.workTypes ?? []).filter((value) => value.id !== current?.work_type_id).map((value) => ({ value: String(value.id), label: value.name })),
     ...(can(PERMISSIONS.configTab['work-types'].create) ? [{ value: CREATE_WORK_TYPE, label: 'Create Work Type' }] : []),
   ];
 

@@ -9,8 +9,8 @@ export function PasswordStrength({ value }: { value: string }) {
   return (
     <div className="mt-1.5" aria-live="polite">
       <div className="flex gap-1" aria-hidden>
-        {[1, 2, 3].map((i) => (
-          <span key={i} className={cn('h-1 flex-1 rounded-full bg-muted', level >= i && (level === 1 ? 'bg-destructive' : level === 2 ? 'bg-warning' : 'bg-success'))} />
+        {[1, 2, 3].map((index) => (
+          <span key={index} className={cn('h-1 flex-1 rounded-full bg-muted', level >= index && (level === 1 ? 'bg-destructive' : level === 2 ? 'bg-warning' : 'bg-success'))} />
         ))}
       </div>
       <p className="mt-1 text-[12px] text-text-soft">

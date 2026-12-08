@@ -33,7 +33,7 @@ export const updateRoleSchema = z.object({
   name: z.string().trim().min(2, 'Enter a role name').max(100),
   description: z.string().trim().max(255).nullable().optional().transform((v) => v || null),
   grants: z.array(z.object({ key: z.string().max(100), scope: z.enum(SCOPES) })).max(500),
-  fields: z.object(Object.fromEntries(FIELD_GROUPS.map((g) => [g, z.enum(FIELD_ACCESS)])) as Record<(typeof FIELD_GROUPS)[number], z.ZodEnum<{ hidden: 'hidden'; view: 'view'; edit: 'edit' }>>),
+  fields: z.object(Object.fromEntries(FIELD_GROUPS.map((group) => [group, z.enum(FIELD_ACCESS)])) as Record<(typeof FIELD_GROUPS)[number], z.ZodEnum<{ hidden: 'hidden'; view: 'view'; edit: 'edit' }>>),
 });
 
 export const auditQuerySchema = z.object({

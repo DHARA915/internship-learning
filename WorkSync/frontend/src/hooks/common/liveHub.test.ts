@@ -7,10 +7,10 @@ class FakeEventSource {
   constructor(public url: string) { FakeEventSource.all.push(this); }
   addEventListener(type: string, fn: (e: MessageEvent<string>) => void) { (this.handlers[type] ??= []).push(fn); }
   close() { this.closed = true; }
-  emit(topic: string) { this.handlers.change?.forEach((fn) => fn({ data: JSON.stringify({ topic }) } as MessageEvent<string>)); }
+  emit(topic: string) { this.handlers.change?.forEach((callback) => callback({ data: JSON.stringify({ topic }) } as MessageEvent<string>)); }
 }
 const flush = () => vi.advanceTimersByTimeAsync(5);
-const open = () => FakeEventSource.all.filter((s) => !s.closed);
+const open = () => FakeEventSource.all.filter((fakeEventSource) => !fakeEventSource.closed);
 
 describe('live hub', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('EventSource', FakeEventSource); vi.resetModules(); FakeEventSource.all = []; });

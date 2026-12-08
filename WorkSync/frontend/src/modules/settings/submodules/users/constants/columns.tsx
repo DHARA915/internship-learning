@@ -24,10 +24,10 @@ export const ACCOUNT_COLUMNS: DataTableColumn<Account>[] = [
     // Hand-picked role, then the automatic Reporting Manager (while someone reports to them). Everyone also has
     // Employee: its badge shows only when there is nothing else (the tooltip lists all). Badges stack so none is cut off.
     key: 'roles', header: 'Roles', width: 200,
-    text: (a) => [...a.roles.map((r) => r.name), ...(a.is_reporting_manager ? ['Reporting Manager'] : []), 'Employee'].join(', '),
+    text: (a) => [...a.roles.map((role) => role.name), ...(a.is_reporting_manager ? ['Reporting Manager'] : []), 'Employee'].join(', '),
     cell: (a) => (
       <span className="flex flex-col items-start gap-1 py-1">
-        {a.roles.map((r) => <Badge key={r.id} tone="primary">{r.name}</Badge>)}
+        {a.roles.map((role) => <Badge key={role.id} tone="primary">{role.name}</Badge>)}
         {a.is_reporting_manager && <Badge title="Automatic: employees report to them">Reporting Manager</Badge>}
         {!a.roles.length && !a.is_reporting_manager && <Badge title="Automatic: every account">Employee</Badge>}
       </span>

@@ -33,7 +33,7 @@ const empty = (): Values => ({ employee_ids: [], action_type_id: '', description
 const copyOf = (text: string) => `${text.slice(0, DESCRIPTION_MAX - 7)} (copy)`;
 
 const fromRow = (r: DisciplinaryAction, duplicate: boolean): Values => ({
-  employee_ids: r.employees.map((e) => String(e.id)), action_type_id: String(r.action_type_id),
+  employee_ids: r.employees.map((employee) => String(employee.id)), action_type_id: String(r.action_type_id),
   description: duplicate ? copyOf(r.description) : r.description, start_date: r.start_date,
   unit_in: r.unit_in ?? 'days', days: r.days ? String(r.days) : '1', hours: r.hours ?? '00:00',
 });
@@ -89,25 +89,25 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
 
   // Employees already on the action stay listed even when the picker data no longer offers them (e.g. moved team).
   const people = useMemo(() => {
-    const map = new Map<number, DisciplinaryEmployee>((options?.employees ?? []).map((e) => [e.id, e]));
-    row?.employees.forEach((e) => { if (!map.has(e.id)) map.set(e.id, e); });
+    const map = new Map<number, DisciplinaryEmployee>((options?.employees ?? []).map((pickableEmployee) => [pickableEmployee.id, pickableEmployee]));
+    row?.employees.forEach((employee) => { if (!map.has(employee.id)) map.set(employee.id, employee); });
     return [...map.values()];
   }, [options, row]);
-  const employeeOptions = people.map((e) => ({ value: String(e.id), label: employeeLabel(e) }));
-  const chosen = people.filter((e) => values.employee_ids.includes(String(e.id)));
+  const employeeOptions = people.map((disciplinaryEmployee) => ({ value: String(disciplinaryEmployee.id), label: employeeLabel(disciplinaryEmployee) }));
+  const chosen = people.filter((disciplinaryEmployee) => values.employee_ids.includes(String(disciplinaryEmployee.id)));
 
   const types = useMemo(() => {
     const list = options?.action_types ?? [];
     // The action being edited keeps its type in the list, even one this user may not pick for new actions.
-    return row && !list.some((t) => t.id === row.action_type_id)
+    return row && !list.some((disciplinaryKind) => disciplinaryKind.id === row.action_type_id)
       ? [...list, { id: row.action_type_id, name: row.action_name, action_type: row.action_type, block_login: row.block_login }]
       : list;
   }, [options, row]);
-  const type = types.find((t) => String(t.id) === values.action_type_id);
+  const type = types.find((currentType) => String(currentType.id) === values.action_type_id);
   const suspension = type?.action_type === 'suspension';
   const canCreateType = can(P.configTab['disciplinary-action-types'].create);
   const typeOptions = [
-    ...types.map((t) => ({ value: String(t.id), label: t.name })),
+    ...types.map((currentType) => ({ value: String(currentType.id), label: currentType.name })),
     ...(canCreateType ? [{ value: CREATE_ACTION, label: 'Create Action' }] : []),
   ];
 

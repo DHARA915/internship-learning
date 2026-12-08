@@ -18,7 +18,7 @@ export const contractController = {
     res.json({ ids: await contractService.listIds(await acc(req), res.locals.query as ContractListQuery) });
   },
   async exportCsv(req: Request, res: Response) {
-    const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0) : undefined;
+    const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',').map(Number).filter((count) => Number.isInteger(count) && count > 0) : undefined;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="contracts.csv"');
     res.send(await contractService.exportCsv(await acc(req), res.locals.query as ContractListQuery, ids));

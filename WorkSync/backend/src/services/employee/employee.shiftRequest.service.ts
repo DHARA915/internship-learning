@@ -41,30 +41,30 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
 
 /** Adds what the viewer may do with each row. Nobody (but Super Admin) approves or rejects their own request or swap. */
 async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
-  const ids = rows.map((r) => r.employee.id);
+  const ids = rows.map((row) => row.employee.id);
   const [approve, edit, del] = await Promise.all([reach(access, S.approve, ids), reach(access, S.edit, ids), reach(access, S.delete, ids)]);
   const me = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, S.delete);
   // Below "all" scope, a swap is decided only after the partner has answered.
   const waitsForPartner = (r: ShiftRequest) => !!r.reallocate && r.partner_response === 'pending' && accessService.scopeOf(access, S.approve) !== 'all';
-  return rows.map((r) => {
-    const own = me !== null && (r.employee.id === me || r.reallocate?.id === me);
-    const decider = approve.has(r.employee.id) && !own;
-    const pending = r.status === 'requested';
+  return rows.map((row) => {
+    const own = me !== null && (row.employee.id === me || row.reallocate?.id === me);
+    const decider = approve.has(row.employee.id) && !own;
+    const pending = row.status === 'requested';
     // An archived employee (or swap partner) can't have a request approved; it can still be rejected.
-    const active = r.employee.is_active && (!r.reallocate || r.reallocate.is_active);
+    const active = row.employee.is_active && (!row.reallocate || row.reallocate.is_active);
     return {
-      ...r,
+      ...row,
       can: {
-        approve: decider && pending && active && (!r.reallocate || r.partner_response === 'available'),
-        reject: decider && r.status !== 'canceled' && !waitsForPartner(r),
+        approve: decider && pending && active && (!row.reallocate || row.partner_response === 'available'),
+        reject: decider && row.status !== 'canceled' && !waitsForPartner(row),
         // Only the employee edits their own request (an approver decides it, never rewrites it).
-        edit: pending && r.employee.is_active && edit.has(r.employee.id) && access.employeeId === r.employee.id,
+        edit: pending && row.employee.is_active && edit.has(row.employee.id) && access.employeeId === row.employee.id,
         // Own-scope delete (employees) only withdraws a pending request.
-        delete: r.status !== 'approved' && del.has(r.employee.id) && (pending || delScope !== 'own'),
-        respond: pending && !!r.reallocate && r.reallocate.id === access.employeeId && r.partner_response === 'pending',
+        delete: row.status !== 'approved' && del.has(row.employee.id) && (pending || delScope !== 'own'),
+        respond: pending && !!row.reallocate && row.reallocate.id === access.employeeId && row.partner_response === 'pending',
         // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
-        comment: r.status !== 'canceled',
+        comment: row.status !== 'canceled',
       },
     };
   });

@@ -26,7 +26,7 @@ export const toAuthUser = (u: UserRecord): AuthUser => ({
 });
 
 export const toAuthAccess = (a: ResolvedAccess): AuthAccess => ({
-  roles: a.roles.map((r) => ({ key: r.key, name: r.name })),
+  roles: a.roles.map((role) => ({ key: role.key, name: role.name })),
   all: a.all,
   permissions: a.grants,
   fields: a.fields,

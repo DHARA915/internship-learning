@@ -23,11 +23,11 @@ export function FaqList({ faqs, showCategory, empty, onEdit, onDelete }: Props) 
   const toggle = (id: number) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <ul className="space-y-2 p-1">
-      {faqs.map((f) => (
-        <FaqItem key={f.id} faq={f} open={open.has(f.id)} onToggle={() => toggle(f.id)} showCategory={showCategory}
+      {faqs.map((faq) => (
+        <FaqItem key={faq.id} faq={faq} open={open.has(faq.id)} onToggle={() => toggle(faq.id)} showCategory={showCategory}
           actions={[
-            ...(onEdit ? [{ label: 'Edit', onSelect: () => onEdit(f) }] : []),
-            ...(onDelete ? [{ label: 'Delete', onSelect: () => onDelete(f), tone: 'danger' as const }] : []),
+            ...(onEdit ? [{ label: 'Edit', onSelect: () => onEdit(faq) }] : []),
+            ...(onDelete ? [{ label: 'Delete', onSelect: () => onDelete(faq), tone: 'danger' as const }] : []),
           ]} />
       ))}
     </ul>

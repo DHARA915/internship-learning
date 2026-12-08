@@ -66,8 +66,8 @@ export const disciplinaryRepository = {
       linked((s) => s.where((x) => x.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like)));
     }
     if (f.employee_id) linked((s) => s.where('e.id', f.employee_id!));
-    const work = WORK_FILTERS.filter((k) => f[k]);
-    if (work.length) linked((s) => work.forEach((k) => s.where(`w.${k}`, f[k]!)));
+    const work = WORK_FILTERS.filter((filter) => f[filter]);
+    if (work.length) linked((s) => work.forEach((key) => s.where(`w.${key}`, f[key]!)));
     if (f.action_type_id) q.where('a.action_type_id', f.action_type_id);
     if (f.date_from) q.where('a.start_date', '>=', f.date_from);
     if (f.date_to) q.where('a.start_date', '<=', f.date_to);
@@ -92,7 +92,7 @@ export const disciplinaryRepository = {
   /** Ids among `ids` that are not active employees. */
   async missingEmployees(ids: number[]): Promise<number[]> {
     const found = new Set<number>(await db('employees').whereIn('id', ids).where('is_active', true).pluck('id'));
-    return ids.filter((i) => !found.has(i));
+    return ids.filter((index) => !found.has(index));
   },
 
   async create(row: Record<string, unknown>, employeeIds: number[], trx: Knex): Promise<number> {
@@ -117,7 +117,7 @@ export const disciplinaryRepository = {
   /** Deletes the actions; returns their attachment urls so the files can be removed. */
   async remove(ids: number[]): Promise<string[]> {
     const rows = await db('disciplinary_actions').whereIn('id', ids).del().returning('attachment_url');
-    return (rows as { attachment_url: string | null }[]).map((r) => r.attachment_url).filter((u): u is string => !!u);
+    return (rows as { attachment_url: string | null }[]).map((row) => row.attachment_url).filter((url): url is string => !!url);
   },
 
   async attachmentAction(url: string): Promise<number | undefined> {

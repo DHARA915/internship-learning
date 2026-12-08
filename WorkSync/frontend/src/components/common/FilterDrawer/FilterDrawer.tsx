@@ -31,7 +31,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
   const [find, setFind] = useState('');
   const set = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v || undefined }));
   const match = (f: FilterField) => !find || f.label.toLowerCase().includes(find.toLowerCase());
-  const clean = (v: FilterValues) => Object.fromEntries(Object.entries(v).filter(([, x]) => x)) as FilterValues;
+  const clean = (v: FilterValues) => Object.fromEntries(Object.entries(v).filter(([, value]) => value)) as FilterValues;
 
   const renderField = (f: FilterField): ReactNode => {
     if (!match(f)) return null;
@@ -47,7 +47,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         return wrap(<>
           <label htmlFor={id} className={labelCls}>{f.label}</label>
           <MultiCombobox id={id} aria-label={f.label} value={(draft[f.key] ?? '').split(',').filter(Boolean)} onChange={(v) => set(f.key, v.join(','))}
-            options={f.options.map((o) => ({ value: String(o.value), label: o.label }))} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
+            options={f.options.map((option) => ({ value: String(option.value), label: option.label }))} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
         </>);
       case 'text':
         return wrap(
@@ -61,7 +61,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         return wrap(
           <div>
             <label htmlFor={id} className={labelCls}>{f.label}</label>
-            <Combobox id={id} value={draft[f.key] ?? ''} onChange={(v) => set(f.key, v)} options={options.map((o) => ({ value: String(o.value), label: o.label }))}
+            <Combobox id={id} value={draft[f.key] ?? ''} onChange={(v) => set(f.key, v)} options={options.map((option) => ({ value: String(option.value), label: option.label }))}
               placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
           </div>
         );
@@ -71,12 +71,12 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
           <div>
             <span className={labelCls}>{f.label}</span>
             <div role="radiogroup" aria-label={f.label} className="flex overflow-hidden rounded-lg border border-line-filter">
-              {f.options.map((o, i) => {
-                const on = (draft[f.key] ?? '') === String(o.value);
+              {f.options.map((option, index) => {
+                const on = (draft[f.key] ?? '') === String(option.value);
                 return (
-                  <button key={o.label} type="button" role="radio" aria-checked={on} onClick={() => set(f.key, String(o.value))}
-                    className={cn('h-[34px] flex-1 text-xs font-medium', i > 0 && 'border-l border-line-filter',
-                      on ? 'bg-primary/[0.08] text-primary' : 'text-text-label hover:text-foreground')}>{o.label}</button>
+                  <button key={option.label} type="button" role="radio" aria-checked={on} onClick={() => set(f.key, String(option.value))}
+                    className={cn('h-[34px] flex-1 text-xs font-medium', index > 0 && 'border-l border-line-filter',
+                      on ? 'bg-primary/[0.08] text-primary' : 'text-text-label hover:text-foreground')}>{option.label}</button>
                 );
               })}
             </div>
@@ -112,9 +112,9 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
             className="h-9 w-full rounded-lg border border-line-filter bg-surface-find px-3 text-[12.5px] outline-none focus:border-primary" />
         </div>
         <div className="space-y-4 px-5 py-4">
-          {sections.map((s, i) => (s.title
-            ? <Accordion key={s.title} title={s.title} icon={s.icon} defaultOpen={s.defaultOpen}>{s.fields.map(renderField)}</Accordion>
-            : <div key={i} className="grid grid-cols-2 gap-x-3 gap-y-3.5">{s.fields.map(renderField)}</div>))}
+          {sections.map((section, index) => (section.title
+            ? <Accordion key={section.title} title={section.title} icon={section.icon} defaultOpen={section.defaultOpen}>{section.fields.map(renderField)}</Accordion>
+            : <div key={index} className="grid grid-cols-2 gap-x-3 gap-y-3.5">{section.fields.map(renderField)}</div>))}
         </div>
       </SheetContent>
     </Sheet>

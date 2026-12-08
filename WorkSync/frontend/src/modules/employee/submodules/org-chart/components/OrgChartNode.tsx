@@ -39,7 +39,7 @@ interface Props {
 export function OrgChartNode({ node, depth, expanded, search, onToggle }: Props) {
   const { member, children } = node;
   const open = search ? search.ids[depth] === member.id && search.matchId !== member.id : expanded[depth] === member.id;
-  const shown = !open ? [] : search ? children.filter((c) => c.member.id === search.ids[depth + 1]) : children;
+  const shown = !open ? [] : search ? children.filter((orgNode) => orgNode.member.id === search.ids[depth + 1]) : children;
   const tone = search?.matchId === member.id ? 'match' : depth === 0 || open ? 'active' : 'idle';
   const count = children.length;
   const canToggle = count > 0 && !search;
@@ -71,9 +71,9 @@ export function OrgChartNode({ node, depth, expanded, search, onToggle }: Props)
       </div>
       {shown.length > 0 && (
         <ul className="relative flex animate-[org-reveal_260ms_ease-out] pt-[36px] before:absolute before:top-[13px] before:left-1/2 before:h-[23px] before:border-l before:border-chart-link before:content-['']">
-          {shown.map((c) => (
-            <li key={c.member.id} className={branch}>
-              <OrgChartNode node={c} depth={depth + 1} expanded={expanded} search={search} onToggle={onToggle} />
+          {shown.map((orgNode) => (
+            <li key={orgNode.member.id} className={branch}>
+              <OrgChartNode node={orgNode} depth={depth + 1} expanded={expanded} search={search} onToggle={onToggle} />
             </li>
           ))}
         </ul>

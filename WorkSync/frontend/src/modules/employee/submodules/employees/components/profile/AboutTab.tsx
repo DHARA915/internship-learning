@@ -61,7 +61,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   // Salary comes from the contract; only ask for it when the viewer may see this employee's contract.
   const { data: contract } = useCurrentContract(reaches(PERMISSIONS.contract.view, e.id) ? e.id : undefined);
   const editContract = reaches(PERMISSIONS.contract.edit, e.id) && !isSelf(e.id);
-  const tags = (lookups?.tags ?? []).filter((t) => detail.tag_ids.includes(t.id));
+  const tags = (lookups?.tags ?? []).filter((value) => detail.tag_ids.includes(value.id));
   const chip = (v: string | null | undefined) => (v ? <Chip>{v}</Chip> : null);
   const hidden = (g: 'personal' | 'sensitive') => detail.restricted?.includes(g);
 
@@ -107,7 +107,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Joining Date" value={formatDate(w?.date_joining)} />
             <Row label="End Date" value={formatDate(w?.contract_end_date)} />
             <Row label="Tags" value={tags.length ? (
-              <span className="flex flex-wrap justify-end gap-1">{tags.map((t) => <ColorTag key={t.id} name={t.name} color={t.color ?? DEFAULT_TAG_COLOR} />)}</span>
+              <span className="flex flex-wrap justify-end gap-1">{tags.map((tag) => <ColorTag key={tag.id} name={tag.name} color={tag.color ?? DEFAULT_TAG_COLOR} />)}</span>
             ) : null} />
           </Group>
         </Card>

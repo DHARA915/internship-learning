@@ -79,7 +79,7 @@ export function RosterEditDialog({ target, shifts, onClose }: { target: RosterEd
             <FormField type="date" name="date_from" id="re-from" label="From Date" required value={values.date_from} error={errors.date_from} onChange={(v) => set({ date_from: v })} />
             <FormField type="date" name="date_to" id="re-to" label="To Date" value={values.date_to} error={errors.date_to} onChange={(v) => set({ date_to: v })} />
             <FormField type="select" name="shift" id="re-shift" label="Shift" required placeholder="Select option" clearable={false} className="sm:col-span-2"
-              options={[...shifts.map((s) => ({ value: String(s.id), label: s.name })), { value: OFF, label: 'Day off' }]} value={values.shift} error={errors.shift ?? errors.employee}
+              options={[...shifts.map((shift) => ({ value: String(shift.id), label: shift.name })), { value: OFF, label: 'Day off' }]} value={values.shift} error={errors.shift ?? errors.employee}
               onChange={(v) => set({ shift: v })} />
           </div>
         </DialogContent>

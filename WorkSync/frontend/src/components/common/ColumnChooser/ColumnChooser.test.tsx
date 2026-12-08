@@ -32,7 +32,7 @@ describe('ColumnChooser', () => {
   });
 
   it('orderColumns applies a saved order and keeps unknown keys at the end', () => {
-    expect(orderColumns(columns, ['shift', 'email']).map((c) => c.key)).toEqual(['shift', 'email', 'phone']);
+    expect(orderColumns(columns, ['shift', 'email']).map((item) => item.key)).toEqual(['shift', 'email', 'phone']);
     expect(orderColumns(columns, [])).toBe(columns);
   });
 });

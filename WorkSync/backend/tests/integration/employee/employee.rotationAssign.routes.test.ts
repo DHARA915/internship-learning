@@ -25,7 +25,7 @@ const access = vi.mocked(accessRepository);
 const repo = vi.mocked(rotationAssignRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (scope: string, ...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.rotating_shift.${a}`, scope }));
+const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.rotating_shift.${action}`, scope }));
 async function signedIn(g?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
@@ -176,8 +176,8 @@ describe('/api/rotating-shift-assigns', () => {
     repo.list.mockResolvedValue([own, ROW] as never);
     repo.findById.mockResolvedValue(own as never);
     const rows = (await manager.get(URL)).body.data;
-    expect(rows.find((r: { employee: { id: number } }) => r.employee.id === 9).can).toEqual({ edit: false, archive: false, delete: false });
-    expect(rows.find((r: { employee: { id: number } }) => r.employee.id === 11).can).toEqual({ edit: true, archive: true, delete: true });
+    expect(rows.find((row: { employee: { id: number } }) => row.employee.id === 9).can).toEqual({ edit: false, archive: false, delete: false });
+    expect(rows.find((row: { employee: { id: number } }) => row.employee.id === 11).can).toEqual({ edit: true, archive: true, delete: true });
     const res = await manager.post(URL).send({ ...FORM, employee_ids: [9] });
     expect(res.status).toBe(422);
     expect(res.body.errors.employee_ids).toBe("You can't assign your own rotation. Your reporting manager or HR does that.");

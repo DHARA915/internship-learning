@@ -18,20 +18,20 @@ const chip = 'grid size-12 place-items-center rounded-full bg-accent text-accent
 /** Crumbs come from route `handle: { crumb, to? }`. */
 function Breadcrumbs() {
   const crumbs = useMatches()
-    .map((m) => m.handle as { crumb?: string; to?: string } | undefined)
-    .filter((h): h is { crumb: string; to?: string } => !!h?.crumb);
+    .map((uiMatch) => uiMatch.handle as { crumb?: string; to?: string } | undefined)
+    .filter((crumb): crumb is { crumb: string; to?: string } => !!crumb?.crumb);
   const pageCrumb = useAppSelector((s) => s.ui.pageCrumb);
   if (pageCrumb && crumbs.length) crumbs[crumbs.length - 1] = { crumb: pageCrumb };
   return (
     // Wraps on small screens (Horilla): each "› crumb" stays together; the last one may move to its own line.
     <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.8px] font-medium">
       <Link to={paths.root()} className="whitespace-nowrap text-foreground/80 hover:text-primary">{APP_NAME}</Link>
-      {crumbs.map((c, i) => (
-        <span key={c.crumb + i} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+      {crumbs.map((crumb, index) => (
+        <span key={crumb.crumb + index} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
           <ChevronRight className="size-3 shrink-0" />
-          {c.to && i < crumbs.length - 1
-            ? <Link to={c.to} className="whitespace-nowrap text-foreground/80 hover:text-primary">{c.crumb}</Link>
-            : <span className={cn('truncate', i === crumbs.length - 1 ? 'text-primary' : 'text-foreground/80')}>{c.crumb}</span>}
+          {crumb.to && index < crumbs.length - 1
+            ? <Link to={crumb.to} className="whitespace-nowrap text-foreground/80 hover:text-primary">{crumb.crumb}</Link>
+            : <span className={cn('truncate', index === crumbs.length - 1 ? 'text-primary' : 'text-foreground/80')}>{crumb.crumb}</span>}
         </span>
       ))}
     </nav>
@@ -44,7 +44,7 @@ export function Header() {
   const user = session?.user;
   const { can, roles } = usePermission();
   const settingsTo = visibleSettings(can).length ? '/settings' : null;
-  const roleLabel = roles.filter((r) => r.key !== 'employee').map((r) => r.name).at(-1) ?? 'Employee';
+  const roleLabel = roles.filter((role) => role.key !== 'employee').map((role) => role.name).at(-1) ?? 'Employee';
   const logout = useLogout();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();

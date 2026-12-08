@@ -12,12 +12,12 @@ import { DisciplinaryActionsTab } from '../components/disciplinary/DisciplinaryA
 export default function PoliciesDisciplinePage() {
   useDocumentTitle('Policies & Discipline');
   const { can } = usePermission();
-  const tabs = useMemo(() => POLICY_TABS.filter((t) => can(t.permission)), [can]);
+  const tabs = useMemo(() => POLICY_TABS.filter((tab) => can(tab.permission)), [can]);
 
   return (
     <TabbedCard<PolicyTab> title="Policies & Discipline" tabs={tabs} label="Policies and discipline">
       {(tab) => {
-        const config = POLICY_TABS.find((t) => t.value === tab)!;
+        const config = POLICY_TABS.find((currentTab) => currentTab.value === tab)!;
         if (tab === 'policies') return <PoliciesTab tab={config} />;
         if (tab === 'faq') return <FaqTab tab={config} />;
         if (tab === 'disciplinary-actions') return <DisciplinaryActionsTab tab={config} />;

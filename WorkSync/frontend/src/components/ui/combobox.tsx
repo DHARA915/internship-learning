@@ -56,15 +56,15 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   const list = useRef<HTMLUListElement>(null);
   useImperativeHandle(ref, () => input.current as HTMLInputElement);
 
-  const selected = options.find((o) => o.value === value);
+  const selected = options.find((option) => option.value === value);
   const filtered = useMemo(
-    () => (query ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase())) : options),
+    () => (query ? options.filter((option) => option.label.toLowerCase().includes(query.toLowerCase())) : options),
     [options, query],
   );
 
   const openList = () => {
     setQuery('');
-    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setActive(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   };
   const choose = (o: ComboboxOption) => {
@@ -132,19 +132,19 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
         >
           <ul ref={list} id={listId} role="listbox" className="max-h-[200px] overflow-y-auto py-0.5">
             {filtered.length === 0 && <li className="px-2 py-2 text-[13px] text-muted-foreground">{emptyText}</li>}
-            {filtered.map((o, i) => (
+            {filtered.map((comboboxOption, index) => (
               <li
-                key={o.value}
-                id={`${listId}-${i}`}
+                key={comboboxOption.value}
+                id={`${listId}-${index}`}
                 role="option"
-                aria-selected={o.value === value}
-                onMouseEnter={() => setActive(i)}
+                aria-selected={comboboxOption.value === value}
+                onMouseEnter={() => setActive(index)}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => choose(o)}
+                onClick={() => choose(comboboxOption)}
                 className={cn('cursor-pointer truncate px-2 py-1.5 text-[13px]',
-                  i === active ? 'bg-accent text-primary' : 'text-foreground', o.value === value && 'font-semibold')}
+                  index === active ? 'bg-accent text-primary' : 'text-foreground', comboboxOption.value === value && 'font-semibold')}
               >
-                {o.label}
+                {comboboxOption.label}
               </li>
             ))}
             {onCreate && (

@@ -14,7 +14,7 @@ import { DocumentRequestsTab } from '../components/DocumentRequestsTab';
 export default function RequestsPage() {
   useDocumentTitle('Requests');
   const { can } = usePermission();
-  const tabs = useMemo(() => REQUEST_TABS.filter((t) => can(t.permission)), [can]);
+  const tabs = useMemo(() => REQUEST_TABS.filter((tab) => can(tab.permission)), [can]);
   // Requests made, answered or decided by other users show up without a page reload.
   useLiveRefresh(LIVE_TOPICS.shiftRequests, queryKeys.shiftRequests.all, can(PERMISSIONS.shiftRequest.view));
   useLiveRefresh(LIVE_TOPICS.workTypeRequests, queryKeys.workTypeRequests.all, can(PERMISSIONS.workTypeRequest.view));
@@ -23,7 +23,7 @@ export default function RequestsPage() {
   return (
     <TabbedCard<RequestTab> title="Requests" tabs={tabs} label="Requests">
       {(tab) => {
-        const config = REQUEST_TABS.find((t) => t.value === tab)!;
+        const config = REQUEST_TABS.find((currentTab) => currentTab.value === tab)!;
         if (tab === 'shift-request') return <ShiftRequestsTab key={tab} tab={config} kind="requests" />;
         if (tab === 'shift-inbox') return <ShiftRequestsTab key={tab} tab={config} kind="allocations" />;
         if (tab === 'work-type') return <WorkTypeRequestsTab key={tab} tab={config} />;

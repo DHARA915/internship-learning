@@ -25,10 +25,10 @@ export function AudiencePreview({ audience }: { audience: AudienceIds }) {
               <Popover.Portal>
                 <Popover.Content align="start" sideOffset={6} className="z-[90] max-h-72 w-80 overflow-y-auto rounded-md border border-border bg-card p-2 text-xs shadow-pop">
                   <ul>
-                    {data.employees.map((e) => (
-                      <li key={e.id} className="flex justify-between gap-3 rounded px-2 py-1.5 hover:bg-muted">
-                        <span className="truncate font-medium">{e.name}</span>
-                        <span className="shrink-0 truncate text-muted-foreground">{[e.department, e.job_position].filter(Boolean).join(' · ')}</span>
+                    {data.employees.map((employee) => (
+                      <li key={employee.id} className="flex justify-between gap-3 rounded px-2 py-1.5 hover:bg-muted">
+                        <span className="truncate font-medium">{employee.name}</span>
+                        <span className="shrink-0 truncate text-muted-foreground">{[employee.department, employee.job_position].filter(Boolean).join(' · ')}</span>
                       </li>
                     ))}
                   </ul>

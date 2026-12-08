@@ -22,7 +22,7 @@ interface Props<T extends string> {
 export function TabbedCard<T extends string>({ tabs, label, title, children }: Props<T>) {
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
-  const tab = tabs.find((t) => t.value === asked)?.value ?? tabs[0]?.value;
+  const tab = tabs.find((currentTab) => currentTab.value === asked)?.value ?? tabs[0]?.value;
   if (!tab) return null;
 
   return (
@@ -31,7 +31,7 @@ export function TabbedCard<T extends string>({ tabs, label, title, children }: P
       <div className="rounded-xl bg-card p-3 shadow-card">
         <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
           <TabsList look="box" className="mb-3" aria-label={label}>
-            {tabs.map((t) => <TabsTrigger key={t.value} look="box" value={t.value}>{t.label}</TabsTrigger>)}
+            {tabs.map((currentTab) => <TabsTrigger key={currentTab.value} look="box" value={currentTab.value}>{currentTab.label}</TabsTrigger>)}
           </TabsList>
         </Tabs>
         <div key={tab}>{children(tab)}</div>

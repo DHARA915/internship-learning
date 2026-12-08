@@ -13,7 +13,7 @@ import { ShiftRosterTab } from '../components/ShiftRosterTab';
 export default function WorkSchedulesPage() {
   useDocumentTitle('Work Schedules');
   const { can } = usePermission();
-  const tabs = useMemo(() => WORK_SCHEDULE_TABS.filter((t) => can(t.permission)).map((t) => ({ value: t.value, label: t.label })), [can]);
+  const tabs = useMemo(() => WORK_SCHEDULE_TABS.filter((tab) => can(tab.permission)).map((tab) => ({ value: tab.value, label: tab.label })), [can]);
   // Assignments, rotations and roster changes made by other users show up without a page reload.
   useLiveRefresh(LIVE_TOPICS.rotatingShifts, queryKeys.rotationAssigns.all, can(PERMISSIONS.rotatingShift.view));
   useLiveRefresh(LIVE_TOPICS.rotatingWorkTypes, queryKeys.rotationAssigns.all, can(PERMISSIONS.rotatingWorkType.view));

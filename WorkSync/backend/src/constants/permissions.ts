@@ -87,8 +87,8 @@ export const FEATURES: FeatureDef[] = [
 
 export interface PermissionDef { key: string; module: string; feature: string; action: string; label: string }
 
-export const PERMISSIONS: PermissionDef[] = FEATURES.flatMap((f) =>
-  f.actions.map((action) => ({ key: `${f.module}.${f.feature}.${action}`, module: f.module, feature: f.feature, action, label: f.label })));
+export const PERMISSIONS: PermissionDef[] = FEATURES.flatMap((feature) =>
+  feature.actions.map((action) => ({ key: `${feature.module}.${feature.feature}.${action}`, module: feature.module, feature: feature.feature, action, label: feature.label })));
 
 /** Typed keys used by routes, e.g. P.employee.view → 'employee.employee.view'. */
 export const P = {
@@ -138,16 +138,16 @@ export const P = {
 // ---------------------------------------------------------------- default roles
 
 type Grants = Record<string, Scope>;
-const grant = (scope: Scope, keys: string[]): Grants => Object.fromEntries(keys.map((k) => [k, scope]));
+const grant = (scope: Scope, keys: string[]): Grants => Object.fromEntries(keys.map((currentKeys) => [currentKeys, scope]));
 const all = (feature: string, actions?: string[]) => {
-  const f = FEATURES.find((x) => `${x.module}.${x.feature}` === feature)!;
-  return (actions ?? f.actions).map((a) => `${feature}.${a}`);
+  const f = FEATURES.find((currentFeature) => `${currentFeature.module}.${currentFeature.feature}` === feature)!;
+  return (actions ?? f.actions).map((action) => `${feature}.${action}`);
 };
 
 /** Every Configuration tab and Organization page (`module.feature`). */
 const CONFIG_AND_ORG = [
-  ...Object.values(CONFIG_FEATURES).map(([f]) => `employee.${f}`),
-  ...Object.values(ORG_FEATURES).map(([f]) => `settings.${f}`),
+  ...Object.values(CONFIG_FEATURES).map(([featureKey]) => `employee.${featureKey}`),
+  ...Object.values(ORG_FEATURES).map(([featureKey]) => `settings.${featureKey}`),
 ];
 
 export interface RoleDef {
@@ -214,7 +214,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
         ...all('employee.shift_roster', ['view', 'edit', 'export']),
         ...all('employee.policy', ['view', 'create', 'edit']), ...all('employee.faq'),
         ...all('employee.disciplinary_action'), ...all('employee.penalty', ['view', 'create']),
-        ...CONFIG_AND_ORG.map((f) => `${f}.view`),
+        ...CONFIG_AND_ORG.map((field) => `${field}.view`),
         ...all('payroll.contract', ['view', 'create', 'edit', 'export']),
         P.account.view, P.account.create, P.account.edit,
       ]),
@@ -229,7 +229,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
       ...all('employee.shift_request'), ...all('employee.shift_allocation'), ...all('employee.work_type_request'),
       ...all('employee.document_request', ['view', 'create', 'edit', 'delete', 'approve']), ...all('employee.rotating_shift'), ...all('employee.rotating_work_type'),
       ...all('employee.shift_roster'), ...all('employee.policy'), ...all('employee.disciplinary_action'), ...all('employee.penalty'),
-      ...CONFIG_AND_ORG.flatMap((f) => all(f)), ...all('payroll.contract'),
+      ...CONFIG_AND_ORG.flatMap((field) => all(field)), ...all('payroll.contract'),
       P.role.view, P.role.edit, P.audit.view,
     ]),
     fields: { personal: 'edit', sensitive: 'edit' },

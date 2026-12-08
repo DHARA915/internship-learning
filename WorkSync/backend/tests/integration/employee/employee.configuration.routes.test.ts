@@ -103,7 +103,7 @@ describe('/api/configuration/:type', () => {
     const ok = await agent.post('/api/configuration/shift-schedules').send({ ...hours, days: ['tuesday', 'wednesday'] });
     expect(ok.status).toBe(201);
     expect(ok.body.created).toBe(2);
-    expect(repo.create.mock.calls.map((c) => (c[1] as { day: string }).day)).toEqual(['tuesday', 'wednesday']);
+    expect(repo.create.mock.calls.map((call) => (call[1] as { day: string }).day)).toEqual(['tuesday', 'wednesday']);
   });
 
   it('saves a rotation with its steps in order', async () => {

@@ -19,7 +19,7 @@ export default function RolesPage() {
   const [creating, setCreating] = useState(false);
 
   const roles = data?.data ?? [];
-  const selected = roles.find((r) => r.id === selectedId) ?? roles[0];
+  const selected = roles.find((role) => role.id === selectedId) ?? roles[0];
 
   return (
     <div>
@@ -37,14 +37,14 @@ export default function RolesPage() {
         <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
           <nav aria-label="Roles" className="rounded-xl bg-card p-2 shadow-card">
             <ul className="space-y-1">
-              {roles.map((r) => (
-                <li key={r.id}>
-                  <button type="button" onClick={() => setSelectedId(r.id)} aria-current={selected?.id === r.id ? 'true' : undefined}
+              {roles.map((role) => (
+                <li key={role.id}>
+                  <button type="button" onClick={() => setSelectedId(role.id)} aria-current={selected?.id === role.id ? 'true' : undefined}
                     className={cn('flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors',
-                      selected?.id === r.id ? 'bg-accent font-semibold text-primary' : 'hover:bg-muted')}>
-                    <span className="min-w-0 truncate">{r.name}</span>
-                    <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={r.auto_rule ? 'Given automatically' : `${r.user_count} active logins`}>
-                      {r.auto_rule ? 'Auto' : <><Users className="size-3" />{r.user_count}</>}
+                      selected?.id === role.id ? 'bg-accent font-semibold text-primary' : 'hover:bg-muted')}>
+                    <span className="min-w-0 truncate">{role.name}</span>
+                    <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={role.auto_rule ? 'Given automatically' : `${role.user_count} active logins`}>
+                      {role.auto_rule ? 'Auto' : <><Users className="size-3" />{role.user_count}</>}
                     </span>
                   </button>
                 </li>

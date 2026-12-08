@@ -36,7 +36,7 @@ function Panel({ title, cfg }: { title?: string; cfg: StaticTabConfig }) {
       {cfg.columns ? (
         <div className="overflow-x-auto rounded-md border border-border">
           <table className="w-full min-w-[640px] text-left text-[13px]">
-            <thead className="bg-muted"><tr>{cfg.columns.map((c) => <th key={c} scope="col" className="border-b border-border px-3 py-2.5 font-semibold">{c}</th>)}</tr></thead>
+            <thead className="bg-muted"><tr>{cfg.columns.map((column) => <th key={column} scope="col" className="border-b border-border px-3 py-2.5 font-semibold">{column}</th>)}</tr></thead>
             <tbody><tr><td colSpan={cfg.columns.length}><EmptyState icon={Inbox} title={cfg.empty ?? 'No records available at the moment'}>{cfg.hint && <p className="text-xs text-muted-foreground">{cfg.hint}</p>}</EmptyState></td></tr></tbody>
           </table>
         </div>
@@ -53,9 +53,9 @@ export function StaticTab({ cfg }: { cfg: StaticTabConfig }) {
   return (
     <Tabs value={sub} onValueChange={setSub} className="space-y-4">
       <TabsList look="sub" aria-label="Sections">
-        {cfg.subTabs.map((t) => <TabsTrigger key={t} value={t} look="sub"><TabCount value={0} />{t}</TabsTrigger>)}
+        {cfg.subTabs.map((subTab) => <TabsTrigger key={subTab} value={subTab} look="sub"><TabCount value={0} />{subTab}</TabsTrigger>)}
       </TabsList>
-      {cfg.subTabs.map((t) => <TabsContent key={t} value={t}><Panel title={t} cfg={cfg} /></TabsContent>)}
+      {cfg.subTabs.map((subTab) => <TabsContent key={subTab} value={subTab}><Panel title={subTab} cfg={cfg} /></TabsContent>)}
     </Tabs>
   );
 }

@@ -19,6 +19,6 @@ export const TOPIC_PERMISSION: Record<string, string> = {
 export const liveRouter = Router();
 liveRouter.get('/', liveEvents.streamMany(async (req) => {
   const access = await loadAccess(req);
-  const asked = String(req.query.topics ?? '').split(',').map((t) => t.trim()).filter((t) => t in TOPIC_PERMISSION);
-  return asked.filter((t) => accessService.can(access, TOPIC_PERMISSION[t]!));
+  const asked = String(req.query.topics ?? '').split(',').map((topic) => topic.trim()).filter((topic) => topic in TOPIC_PERMISSION);
+  return asked.filter((text) => accessService.can(access, TOPIC_PERMISSION[text]!));
 }));

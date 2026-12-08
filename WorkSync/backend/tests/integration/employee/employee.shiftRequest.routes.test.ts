@@ -33,7 +33,7 @@ const inScope = vi.mocked(employeesInScope);
 const rotation = vi.mocked(rotationAssignRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (scope: string, ...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.shift_request.${a}`, scope }));
+const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.shift_request.${action}`, scope }));
 const EMPLOYEE = grants('own', 'view', 'create', 'edit');
 const MANAGER = grants('direct_reports', 'view', 'approve');
 

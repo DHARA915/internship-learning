@@ -7,7 +7,7 @@ const named = (table: string) => db<NamedItem>(table).select('id', 'name').order
 export const lookupRepository = {
   /** Inserts a lookup row; returns { id, name } (and the parent column if any). */
   async create(table: string, row: Record<string, unknown>) {
-    const [created] = await db(table).insert(row).returning(['id', 'name', ...Object.keys(row).filter((k) => k.endsWith('_id'))]);
+    const [created] = await db(table).insert(row).returning(['id', 'name', ...Object.keys(row).filter((key) => key.endsWith('_id'))]);
     return created as NamedItem & Record<string, unknown>;
   },
 

@@ -63,12 +63,12 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
           <EmptyState icon={FileText} title={query ? `No policies match "${query}"` : 'No policies available at the moment'} />
         ) : (
           <CardGrid>
-            {policies.map((p) => (
-              <PolicyCard key={p.id} policy={p} manage={manage} onView={() => setViewing(p.id)}
-                onEdit={allowed.edit ? () => setForm(p.id) : undefined}
-                onDelete={allowed.delete ? () => setDeleting(p) : undefined}
-                onTogglePublish={allowed.publish ? () => togglePublish(p) : undefined}
-                publishing={publish.isPending && publish.variables?.id === p.id} />
+            {policies.map((policy) => (
+              <PolicyCard key={policy.id} policy={policy} manage={manage} onView={() => setViewing(policy.id)}
+                onEdit={allowed.edit ? () => setForm(policy.id) : undefined}
+                onDelete={allowed.delete ? () => setDeleting(policy) : undefined}
+                onTogglePublish={allowed.publish ? () => togglePublish(policy) : undefined}
+                publishing={publish.isPending && publish.variables?.id === policy.id} />
             ))}
           </CardGrid>
         )}

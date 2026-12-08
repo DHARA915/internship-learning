@@ -33,7 +33,7 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
     if (!target) return;
     setQuestion(editing?.question ?? '');
     setAnswer(editing?.answer ?? '');
-    setTagIds(editing?.tags.map((t) => String(t.id)) ?? []);
+    setTagIds(editing?.tags.map((tag) => String(tag.id)) ?? []);
     setErrors({});
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -75,7 +75,7 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
             <FormField type="textarea" name="answer" label="Answer" placeholder="Answer" required rows={5} maxLength={5000}
               value={answer} onChange={(v) => { setAnswer(v); setErrors((e) => ({ ...e, answer: undefined })); }} error={errors.answer} />
             <FormField type="multiselect" name="tag_ids" label="Tags" placeholder="Choose tags" value={tagIds} onChange={setTagIds} error={errors.tag_ids}
-              options={tags.map((t) => ({ value: String(t.id), label: t.name }))}
+              options={tags.map((tag) => ({ value: String(tag.id), label: tag.name }))}
               onCreate={canAddTags ? addTag : undefined} createLabel="Create Tags" />
           </form>
           <FaqTagFormDialog target={newTag !== null ? 'new' : null} initialName={newTag ?? ''} onClose={() => setNewTag(null)}

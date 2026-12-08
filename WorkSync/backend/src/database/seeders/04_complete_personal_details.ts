@@ -24,7 +24,7 @@ export async function seed(knex: Knex): Promise<void> {
       emergency_contact_relation: RELATIONS[i % RELATIONS.length],
       last_name: 'Employee',
     };
-    const patch = Object.fromEntries(Object.entries(fill).filter(([k]) => e[k] === null || e[k] === ''));
+    const patch = Object.fromEntries(Object.entries(fill).filter(([key]) => e[key] === null || e[key] === ''));
     // Keep country/state/city together: only fill the location if the country itself is empty.
     if (e.country) { delete patch.country; delete patch.state; delete patch.city; }
     if (Object.keys(patch).length) await knex('employees').where({ id: e.id }).update(patch);

@@ -20,8 +20,8 @@ export default function OrgChartPage() {
 
   // Start at the top of the company: a manager who reports to nobody (falls back to the first manager).
   const topId = useMemo(() => {
-    const noManager = new Set(data?.members.filter((m) => m.reporting_manager_id === null).map((m) => m.id));
-    return data?.managers.find((m) => noManager.has(m.id))?.id ?? data?.managers[0]?.id;
+    const noManager = new Set(data?.members.filter((member) => member.reporting_manager_id === null).map((member) => member.id));
+    return data?.managers.find((manager) => noManager.has(manager.id))?.id ?? data?.managers[0]?.id;
   }, [data]);
   const managerId = picked || String(topId ?? '');
   const pickedRoot = useMemo(() => (data && managerId ? buildOrgTree(data.members, Number(managerId)) : null), [data, managerId]);
@@ -33,7 +33,7 @@ export default function OrgChartPage() {
     const inTop = findOrgPath(top, query);
     return inTop ? { root: top, search: inTop } : { root: pickedRoot, search: null };
   }, [pickedRoot, top, query]);
-  const options = useMemo(() => (data?.managers ?? []).map((m) => ({ value: String(m.id), label: m.name })), [data]);
+  const options = useMemo(() => (data?.managers ?? []).map((match) => ({ value: String(match.id), label: match.name })), [data]);
 
   let body;
   if (isLoading) body = <PageLoader />;

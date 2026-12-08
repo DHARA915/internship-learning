@@ -96,11 +96,11 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
   // ‹ › follow the listed order (grouped rows sit under their group, groups in order of first appearance).
   const listed = useMemo(() => {
     if (!p.groupBy) return p.rows;
-    const keys = [...new Set(p.rows.map((r) => p.groupBy!(r).key))];
-    return keys.flatMap((k) => p.rows.filter((r) => p.groupBy!(r).key === k));
+    const keys = [...new Set(p.rows.map((row) => p.groupBy!(row).key))];
+    return keys.flatMap((currentKeys) => p.rows.filter((row) => p.groupBy!(row).key === currentKeys));
   }, [p.rows, p.groupBy]);
   // Keep the shown row fresh after an edit.
-  const shown = viewing ? (p.rows.find((r) => r.id === viewing.id) ?? viewing) : null;
+  const shown = viewing ? (p.rows.find((row) => row.id === viewing.id) ?? viewing) : null;
   const askDelete = (r: T) => setConfirm({ ids: [r.id], label: `this ${p.noun.toLowerCase()}` });
 
   const actions = p.can.edit || p.can.delete ? (r: T) => (

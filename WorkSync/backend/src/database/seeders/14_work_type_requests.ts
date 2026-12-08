@@ -26,7 +26,7 @@ const day = (offset: number) => {
 /** A few work type requests in every status, for the employee, the manager's team and HR to work with. */
 export async function seed(knex: Knex): Promise<void> {
   if (await knex('work_type_requests').first('id')) return;
-  const types = new Map<string, number>((await knex('work_types').select('id', 'name')).map((t) => [t.name, t.id]));
+  const types = new Map<string, number>((await knex('work_types').select('id', 'name')).map((type) => [type.name, type.id]));
   const base = () => knex('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true).first<Emp>('e.id', 'w.work_type_id');
   const daniel = await base().where('e.email', 'daniel.nguyen@example.com');
   const find = async (key: string): Promise<Emp | undefined> => {
@@ -35,7 +35,7 @@ export async function seed(knex: Knex): Promise<void> {
   };
   for (const s of SAMPLES) {
     const emp = await find(s.who);
-    const typeId = s.workTypes.map((n) => types.get(n)).find((id) => id && id !== emp?.work_type_id);
+    const typeId = s.workTypes.map((workType) => types.get(workType)).find((id) => id && id !== emp?.work_type_id);
     if (!emp || !typeId) continue;
     const status = s.status ?? 'requested';
     await knex('work_type_requests').insert({

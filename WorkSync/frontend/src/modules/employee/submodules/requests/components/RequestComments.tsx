@@ -54,14 +54,14 @@ export function RequestComments({ open, emptyTitle, comments, loading, adding, o
         )}
         <div className="mt-4 flex flex-col gap-3 px-5 pb-5">
           {comments?.length
-            ? comments.map((c) => (
-              <div key={c.id} className="rounded-md border border-border p-3">
+            ? comments.map((comment) => (
+              <div key={comment.id} className="rounded-md border border-border p-3">
                 <div className="flex items-center gap-2">
-                  <Avatar size="xs" alt={c.user_name ?? 'User'} name={c.user_name ?? '?'} />
-                  <span className="text-xs font-semibold">{c.user_name ?? 'Deleted user'}</span>
-                  <span className="ml-auto text-[11px] text-muted-foreground">{formatDateTime(c.created_at)}</span>
+                  <Avatar size="xs" alt={comment.user_name ?? 'User'} name={comment.user_name ?? '?'} />
+                  <span className="text-xs font-semibold">{comment.user_name ?? 'Deleted user'}</span>
+                  <span className="ml-auto text-[11px] text-muted-foreground">{formatDateTime(comment.created_at)}</span>
                 </div>
-                <p className="mt-2 text-xs break-words whitespace-pre-wrap text-text-soft">{c.comment}</p>
+                <p className="mt-2 text-xs break-words whitespace-pre-wrap text-text-soft">{comment.comment}</p>
               </div>
             ))
             : !loading && <EmptyState icon={MessageSquare} title={emptyTitle}>

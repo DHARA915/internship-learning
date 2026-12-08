@@ -8,8 +8,8 @@ export const orgChartService = {
   /** Members plus the "Reporting Managers" list: active employees that at least one active employee reports to. */
   async get(access: ResolvedAccess): Promise<OrgChart> {
     const members = await orgChartRepository.members(accessService.require(access, P.orgChart.view));
-    const withReports = new Set(members.map((m) => m.reporting_manager_id).filter((id) => id !== null));
-    const managers = members.filter((m) => withReports.has(m.id)).map(({ id, name }) => ({ id, name }));
+    const withReports = new Set(members.map((member) => member.reporting_manager_id).filter((id) => id !== null));
+    const managers = members.filter((member) => withReports.has(member.id)).map(({ id, name }) => ({ id, name }));
     return { managers, members };
   },
 };

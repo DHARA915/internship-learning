@@ -42,8 +42,8 @@ const ICON = 'size-4 shrink-0 text-muted-foreground';
 /** Puts `columns` in the saved `order`; keys missing from it keep their configured position at the end. */
 export function orderColumns<T extends { key: string }>(columns: T[], order: string[]): T[] {
   if (!order.length) return columns;
-  const rank = new Map(order.map((k, i) => [k, i]));
-  return [...columns].sort((a, b) => (rank.get(a.key) ?? order.length + columns.indexOf(a)) - (rank.get(b.key) ?? order.length + columns.indexOf(b)));
+  const rank = new Map(order.map((key, index) => [key, index]));
+  return [...columns].sort((firstItem, secondItem) => (rank.get(firstItem.key) ?? order.length + columns.indexOf(firstItem)) - (rank.get(secondItem.key) ?? order.length + columns.indexOf(secondItem)));
 }
 
 /**
@@ -61,20 +61,20 @@ export function ColumnChooser({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const keys = columns.map((c) => c.key);
+  const keys = columns.map((column) => column.key);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? columns.filter((c) => c.header.toLowerCase().includes(q)) : columns;
+    return q ? columns.filter((column) => column.header.toLowerCase().includes(q)) : columns;
   }, [columns, query]);
   const lockedShown = locked && (!query.trim() || locked.header.toLowerCase().includes(query.trim().toLowerCase()));
 
   const total = columns.length + (locked ? 1 : 0);
-  const count = keys.filter((k) => visible.includes(k)).length + (locked ? 1 : 0);
-  const allChecked = shown.length > 0 && shown.every((c) => visible.includes(c.key));
-  const someChecked = shown.some((c) => visible.includes(c.key));
+  const count = keys.filter((currentKeys) => visible.includes(currentKeys)).length + (locked ? 1 : 0);
+  const allChecked = shown.length > 0 && shown.every((columnRef) => visible.includes(columnRef.key));
+  const someChecked = shown.some((columnRef) => visible.includes(columnRef.key));
 
   /** Visible keys always follow the display order. */
-  const commit = (set: Set<string>) => onChange(keys.filter((k) => set.has(k)));
+  const commit = (set: Set<string>) => onChange(keys.filter((currentKeys) => set.has(currentKeys)));
   const toggle = (key: string) => {
     const set = new Set(visible);
     if (set.has(key)) set.delete(key); else set.add(key);
@@ -82,7 +82,7 @@ export function ColumnChooser({
   };
   const toggleAll = () => {
     const set = new Set(visible);
-    shown.forEach((c) => (allChecked ? set.delete(c.key) : set.add(c.key)));
+    shown.forEach((columnRef) => (allChecked ? set.delete(columnRef.key) : set.add(columnRef.key)));
     commit(set);
   };
 
@@ -93,7 +93,7 @@ export function ColumnChooser({
     const next = [...keys];
     [next[from], next[to]] = [next[to]!, next[from]!];
     onReorder(next);
-    onChange(next.filter((k) => visible.includes(k)));
+    onChange(next.filter((key) => visible.includes(key)));
   };
   const sortable = !!onReorder && !query.trim();
 
@@ -145,9 +145,9 @@ export function ColumnChooser({
               </li>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
-              <SortableContext items={shown.map((c) => c.key)} strategy={rectSwappingStrategy} disabled={!sortable}>
-                {shown.map((c) => (
-                  <SortableRow key={c.key} column={c} sortable={sortable} checked={visible.includes(c.key)} onToggle={() => toggle(c.key)} />
+              <SortableContext items={shown.map((columnRef) => columnRef.key)} strategy={rectSwappingStrategy} disabled={!sortable}>
+                {shown.map((columnRef) => (
+                  <SortableRow key={columnRef.key} column={columnRef} sortable={sortable} checked={visible.includes(columnRef.key)} onToggle={() => toggle(columnRef.key)} />
                 ))}
               </SortableContext>
             </DndContext>

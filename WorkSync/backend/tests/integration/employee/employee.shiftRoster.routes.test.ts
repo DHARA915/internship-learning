@@ -23,7 +23,7 @@ const access = vi.mocked(accessRepository);
 const repo = vi.mocked(shiftRosterRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (scope: string, ...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.shift_roster.${a}`, scope }));
+const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.shift_roster.${action}`, scope }));
 async function signedIn(g?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
@@ -64,7 +64,7 @@ describe('/api/shift-roster', () => {
   it('a roster change beats an approved request, which beats the rotation, which beats the regular shift', async () => {
     repo.rotations.mockResolvedValue([{ employee_id: 11, start_date: '2026-12-07', based_on: 'after', rotate_after_days: 1, rotate_every: null, archived_on: null, steps: [2, 1] }]);
     let c = await cells(await signedIn());
-    expect(c.slice(0, 3).map((x: { source: string }) => x.source)).toEqual(['rotation', 'rotation', 'rotation']);
+    expect(c.slice(0, 3).map((item: { source: string }) => item.source)).toEqual(['rotation', 'rotation', 'rotation']);
     expect([c[0].shift_name, c[1].shift_name]).toEqual(['Night Shift', 'Regular Shift']); // step 0 on the start day, then the next
     repo.requests.mockResolvedValue([{ employee_id: 11, reallocate_to: null, shift_id: 2, previous_shift_id: 1, requested_date: '2026-12-08', requested_till: '2026-12-08', is_permanent: false }]);
     c = await cells(await signedIn());

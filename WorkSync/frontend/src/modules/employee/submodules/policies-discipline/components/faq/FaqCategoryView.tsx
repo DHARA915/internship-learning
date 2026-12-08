@@ -28,7 +28,7 @@ export function FaqCategoryView({ categoryId, onBack }: { categoryId: number; on
   const { data: faqs = [], isLoading, error } = useFaqs({ categoryId, search: query || undefined, tagIds });
 
   const chips = useMemo<AppliedFilter[]>(() => {
-    const names = tags.filter((t) => tagIds.includes(t.id)).map((t) => t.name);
+    const names = tags.filter((tag) => tagIds.includes(tag.id)).map((tag) => tag.name);
     return [
       ...(query ? [{ key: 'search', label: 'Search', value: query }] : []),
       ...(names.length ? [{ key: 'tags', label: 'Tags', value: names.join(', ') }] : []),

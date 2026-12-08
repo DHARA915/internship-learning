@@ -20,9 +20,9 @@ const EMPTY: Values = { title: '', body: '', is_visible_to_all: true, employee_i
 
 const fromPolicy = (p: PolicyDetail): Values => ({
   title: p.title, body: p.body, is_visible_to_all: p.is_visible_to_all, publish: p.is_published,
-  employee_ids: p.audience?.employees.map((e) => e.id) ?? [],
-  department_ids: p.audience?.departments.map((d) => d.id) ?? [],
-  job_position_ids: p.audience?.job_positions.map((j) => j.id) ?? [],
+  employee_ids: p.audience?.employees.map((employee) => employee.id) ?? [],
+  department_ids: p.audience?.departments.map((department) => department.id) ?? [],
+  job_position_ids: p.audience?.job_positions.map((job_position) => job_position.id) ?? [],
 });
 
 function validate(v: Values): Errors {
@@ -80,7 +80,7 @@ export function PolicyFormDialog({ target, onClose }: Props) {
 
   // HR Executive may fix the wording of a published policy, but not who sees it.
   const audienceLocked = !!policy?.is_published && !canPublish;
-  const saved: SavedFile[] = (policy?.attachments ?? []).filter((f) => !removed.includes(f.id)).map((f) => ({ id: f.id, name: f.file_name, url: f.file_url }));
+  const saved: SavedFile[] = (policy?.attachments ?? []).filter((policyAttachment) => !removed.includes(policyAttachment.id)).map((policyAttachment) => ({ id: policyAttachment.id, name: policyAttachment.file_name, url: policyAttachment.file_url }));
 
   const submit = async (another: boolean) => {
     const found = validate(values);

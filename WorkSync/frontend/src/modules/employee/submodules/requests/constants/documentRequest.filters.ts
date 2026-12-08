@@ -17,7 +17,7 @@ export function documentRequestFilterSections(lookups: EmployeeLookups | undefin
             { value: 'submitted', label: DOCUMENT_STATUS_STYLE.submitted.label }, { value: 'none', label: DOCUMENT_STATUS_STYLE.none.label },
           ],
         },
-        { key: 'request_ids', label: 'Document Request', type: 'multiselect', half: true, options: requests.map((r) => ({ value: String(r.id), label: r.title })) },
+        { key: 'request_ids', label: 'Document Request', type: 'multiselect', half: true, options: requests.map((request) => ({ value: String(request.id), label: request.title })) },
       ],
     },
   ];

@@ -41,26 +41,26 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
  * reporting manager: their direct reports) and never apply to the viewer's own request (Super Admin excepted).
  */
 async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
-  const ids = rows.map((r) => r.employee.id);
+  const ids = rows.map((row) => row.employee.id);
   const [approve, edit, del] = await Promise.all([reach(access, W.approve, ids), reach(access, W.edit, ids), reach(access, W.delete, ids)]);
   const me = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, W.delete);
-  return rows.map((r) => {
-    const decider = approve.has(r.employee.id) && r.employee.id !== me;
-    const pending = r.status === 'requested';
+  return rows.map((row) => {
+    const decider = approve.has(row.employee.id) && row.employee.id !== me;
+    const pending = row.status === 'requested';
     return {
-      ...r,
+      ...row,
       can: {
         // An archived employee's request can't be approved; it can still be rejected.
-        approve: decider && pending && r.employee.is_active,
+        approve: decider && pending && row.employee.is_active,
         // Also after approval: an applied work type is put back.
-        reject: decider && r.status !== 'canceled',
+        reject: decider && row.status !== 'canceled',
         // Only the employee edits their own request (an approver decides it, never rewrites it).
-        edit: pending && r.employee.is_active && edit.has(r.employee.id) && access.employeeId === r.employee.id,
+        edit: pending && row.employee.is_active && edit.has(row.employee.id) && access.employeeId === row.employee.id,
         // Own-scope delete (employees) only withdraws a pending request.
-        delete: r.status !== 'approved' && del.has(r.employee.id) && (pending || delScope !== 'own'),
+        delete: row.status !== 'approved' && del.has(row.employee.id) && (pending || delScope !== 'own'),
         // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
-        comment: r.status !== 'canceled',
+        comment: row.status !== 'canceled',
       },
     };
   });

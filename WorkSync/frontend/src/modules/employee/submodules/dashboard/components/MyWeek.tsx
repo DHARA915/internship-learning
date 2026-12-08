@@ -11,13 +11,13 @@ export function MyWeek({ week, today }: { week: DashboardWeekDay[]; today: strin
     <ChartCard title="My Week" subtitle="Your shift for the next 7 days">
       {!week.length ? <NoData text="No shift on record" height={120} /> : (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          {week.map((d) => {
-            const at = new Date(`${d.date}T00:00:00`);
+          {week.map((dashboardWeekDay) => {
+            const at = new Date(`${dashboardWeekDay.date}T00:00:00`);
             return (
-              <li key={d.date} className={cn('rounded-lg border px-3 py-3 text-center', d.date === today ? 'border-primary bg-accent' : 'border-border')}>
+              <li key={dashboardWeekDay.date} className={cn('rounded-lg border px-3 py-3 text-center', dashboardWeekDay.date === today ? 'border-primary bg-accent' : 'border-border')}>
                 <p className="text-xs text-text-soft">{DAY.format(at)} · {DATE.format(at)}</p>
-                <p className={cn('mt-1 text-sm font-semibold', d.off ? 'text-text-soft' : 'text-foreground')}>{d.off ? 'OFF' : (d.shift_name ?? '-')}</p>
-                {!d.off && d.start_time && <p className="text-[11px] text-text-soft">{d.start_time} – {d.end_time}</p>}
+                <p className={cn('mt-1 text-sm font-semibold', dashboardWeekDay.off ? 'text-text-soft' : 'text-foreground')}>{dashboardWeekDay.off ? 'OFF' : (dashboardWeekDay.shift_name ?? '-')}</p>
+                {!dashboardWeekDay.off && dashboardWeekDay.start_time && <p className="text-[11px] text-text-soft">{dashboardWeekDay.start_time} – {dashboardWeekDay.end_time}</p>}
               </li>
             );
           })}

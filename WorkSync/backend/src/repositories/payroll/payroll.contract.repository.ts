@@ -62,7 +62,7 @@ export const contractRepository = {
   },
 
   async listIds(f: Partial<ContractListQuery>, ctx: ScopeCtx): Promise<number[]> {
-    return (await applyFilters(baseQuery(), f, ctx).select('c.id').orderBy('c.id')).map((r: { id: number }) => r.id);
+    return (await applyFilters(baseQuery(), f, ctx).select('c.id').orderBy('c.id')).map((row: { id: number }) => row.id);
   },
 
   async exportRows(f: Partial<ContractListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<ContractListItem[]> {
@@ -114,7 +114,7 @@ export const contractRepository = {
   /** Deletes and returns the documents of the deleted contracts (to remove the files). */
   async remove(ids: number[]): Promise<{ deleted: number; documents: string[] }> {
     const rows = await db('employee_contracts').whereIn('id', ids).delete().returning('contract_document');
-    return { deleted: rows.length, documents: rows.map((r: { contract_document: string | null }) => r.contract_document).filter(Boolean) as string[] };
+    return { deleted: rows.length, documents: rows.map((row: { contract_document: string | null }) => row.contract_document).filter(Boolean) as string[] };
   },
 
   /** undefined = no such contract; null = no document. */

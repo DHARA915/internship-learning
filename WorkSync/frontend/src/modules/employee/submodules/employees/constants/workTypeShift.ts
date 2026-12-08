@@ -11,5 +11,5 @@ export const SUBS: { id: Sub; label: string; permission: string }[] = [
   { id: 'rotating-shift', label: 'Rotating Shift', permission: P.rotatingShift.view },
 ];
 /** Any of these opens the tab. */
-export const WORK_TYPE_SHIFT_PERMISSIONS = [...new Set(SUBS.map((s) => s.permission))];
+export const WORK_TYPE_SHIFT_PERMISSIONS = [...new Set(SUBS.map((sub) => sub.permission))];
 

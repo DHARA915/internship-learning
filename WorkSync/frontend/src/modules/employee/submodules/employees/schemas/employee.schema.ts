@@ -69,7 +69,7 @@ export type EmployeeFormValues = z.infer<typeof employeeFormSchema>;
 
 export const STEP_FIELDS = ['personal', 'work', 'bank'] as const;
 
-const blank = <T extends Record<string, unknown>>(shape: T) => Object.fromEntries(Object.keys(shape).map((k) => [k, ''])) as Record<keyof T, string>;
+const blank = <T extends Record<string, unknown>>(shape: T) => Object.fromEntries(Object.keys(shape).map((key) => [key, ''])) as Record<keyof T, string>;
 export const emptyEmployeeForm = (): EmployeeFormValues => ({
   personal: blank(personalSchema.shape),
   work: { ...blank(workSchema.shape), tag_ids: [] },

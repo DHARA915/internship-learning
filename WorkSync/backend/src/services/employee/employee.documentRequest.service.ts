@@ -46,26 +46,26 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
  * apply to the viewer's own (Super Admin excepted).
  */
 async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]) {
-  const ids = items.map((i) => i.employee.id);
+  const ids = items.map((documentRequestItem) => documentRequestItem.employee.id);
   const [upload, approve, del] = await Promise.all([reach(access, D.upload, ids), reach(access, D.approve, ids), reach(access, D.delete, ids)]);
   const me = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, D.delete);
-  return items.map((i) => {
-    const pending = i.status === 'requested';
-    const decider = approve.has(i.employee.id) && i.employee.id !== me && !!i.file_url;
-    const owner = access.employeeId !== null && i.employee.id === access.employeeId;
-    const uploader = pending && owner && i.employee.is_active && upload.has(i.employee.id);
+  return items.map((documentRequestItem) => {
+    const pending = documentRequestItem.status === 'requested';
+    const decider = approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== me && !!documentRequestItem.file_url;
+    const owner = access.employeeId !== null && documentRequestItem.employee.id === access.employeeId;
+    const uploader = pending && owner && documentRequestItem.employee.is_active && upload.has(documentRequestItem.employee.id);
     return {
-      ...i,
+      ...documentRequestItem,
       can: {
         upload: uploader,
-        remove_file: uploader && !!i.file_url,
-        approve: decider && pending && i.employee.is_active,
+        remove_file: uploader && !!documentRequestItem.file_url,
+        approve: decider && pending && documentRequestItem.employee.is_active,
         // Also after approval (takes it back out of the profile).
-        reject: decider && i.status !== 'rejected',
+        reject: decider && documentRequestItem.status !== 'rejected',
         // A rejected document can be asked for again: the employee uploads a new file for the same request.
-        request_again: approve.has(i.employee.id) && i.employee.id !== me && i.status === 'rejected' && i.employee.is_active,
-        delete: del.has(i.employee.id) && delScope !== 'own',
+        request_again: approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== me && documentRequestItem.status === 'rejected' && documentRequestItem.employee.is_active,
+        delete: del.has(documentRequestItem.employee.id) && delScope !== 'own',
       },
     };
   });
@@ -75,12 +75,12 @@ export type DocumentItemWithCan = Awaited<ReturnType<typeof itemsWithCan>>[numbe
 /** Request-level actions: edit / delete must reach every employee of the request (not only those the viewer sees). */
 async function groupsWithCan(access: ResolvedAccess, groups: DocumentRequest[]) {
   const scopes = { edit: accessService.scopeOf(access, D.edit), delete: accessService.scopeOf(access, D.delete) };
-  const limited = Object.values(scopes).some((s) => s && s !== 'all');
-  const pairs = limited ? await repo.groupEmployees(groups.map((g) => g.id)) : [];
-  const [edit, del] = await Promise.all([reach(access, D.edit, pairs.map((p) => p.employee_id)), reach(access, D.delete, pairs.map((p) => p.employee_id))]);
+  const limited = Object.values(scopes).some((scope) => scope && scope !== 'all');
+  const pairs = limited ? await repo.groupEmployees(groups.map((group) => group.id)) : [];
+  const [edit, del] = await Promise.all([reach(access, D.edit, pairs.map((pair) => pair.employee_id)), reach(access, D.delete, pairs.map((pair) => pair.employee_id))]);
   const all = (set: Set<number>, scope: string | null, id: number) =>
-    !!scope && (scope === 'all' || pairs.filter((p) => p.document_request_id === id).every((p) => set.has(p.employee_id)));
-  return groups.map((g) => ({ ...g, can: { edit: all(edit, scopes.edit, g.id), delete: all(del, scopes.delete, g.id) && scopes.delete !== 'own' } }));
+    !!scope && (scope === 'all' || pairs.filter((pair) => pair.document_request_id === id).every((pair) => set.has(pair.employee_id)));
+  return groups.map((group) => ({ ...group, can: { edit: all(edit, scopes.edit, group.id), delete: all(del, scopes.delete, group.id) && scopes.delete !== 'own' } }));
 }
 
 /** Deletes an uploaded temp file when the request fails. */
@@ -94,9 +94,9 @@ export const documentRequestService = {
     const ctx = accessService.require(access, D.view);
     const items = await itemsWithCan(access, await repo.listItems(q, ctx));
     // HR also sees requests with no documents left, but only while nothing narrows the list.
-    const filtered = Object.entries(q).some(([k, v]) => k !== 'format' && v !== undefined);
-    const groups = await repo.listGroups(ctx.scope === 'all' && !filtered ? 'all' : [...new Set(items.map((i) => i.document_request_id))], q.format);
-    return (await groupsWithCan(access, groups)).map((g) => ({ ...g, items: items.filter((i) => i.document_request_id === g.id) }));
+    const filtered = Object.entries(q).some(([key, value]) => key !== 'format' && value !== undefined);
+    const groups = await repo.listGroups(ctx.scope === 'all' && !filtered ? 'all' : [...new Set(items.map((item) => item.document_request_id))], q.format);
+    return (await groupsWithCan(access, groups)).map((group) => ({ ...group, items: items.filter((item) => item.document_request_id === group.id) }));
   },
 
   async get(access: ResolvedAccess, id: number) {
@@ -140,16 +140,16 @@ export const documentRequestService = {
     concurrency.check('document request', before, input.version);
     const wanted = new Set(input.employee_ids);
     const current = await repo.groupItems(id);
-    const removed = current.filter((i) => !wanted.has(i.employee_id));
-    if (removed.some((i) => i.status !== 'requested')) {
+    const removed = current.filter((itemRaw) => !wanted.has(itemRaw.employee_id));
+    if (removed.some((itemRaw) => itemRaw.status !== 'requested')) {
       throw invalid({ employee_ids: 'An employee whose document is already approved or rejected cannot be removed' });
     }
-    const added = [...wanted].filter((e) => !current.some((i) => i.employee_id === e));
-    await accessService.requireReach(actor.access, D.edit, [...added, ...removed.map((i) => i.employee_id)]);
+    const added = [...wanted].filter((employeeId) => !current.some((itemRaw) => itemRaw.employee_id === employeeId));
+    await accessService.requireReach(actor.access, D.edit, [...added, ...removed.map((itemRaw) => itemRaw.employee_id)]);
     if (added.length && (await repo.activeEmployees(added)).size !== added.length) throw invalid({ employee_ids: 'Some selected employees are no longer active' });
     const files = await repo.updateGroup(id, input.version ?? before.version, {
       title: input.title, format: input.format, max_size_mb: input.max_size_mb, description: input.description, updated_by: actor.userId,
-    }, added, removed.map((i) => i.id));
+    }, added, removed.map((itemRaw) => itemRaw.id));
     if (files === false) concurrency.check('document request', await repo.group(id) ?? before, -1);
     (files || []).forEach(removeUpload);
     await audit(actor, 'updated', id, { title: input.title, added: added.length, removed: removed.length });

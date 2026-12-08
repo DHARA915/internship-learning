@@ -53,7 +53,7 @@ const box = 'size-4 accent-primary';
 export function DocumentGroupTable({
   groups, loading, empty, open, onToggleOpen, onExpandAll, onCollapseAll, selected, onToggleItem, onToggleGroup, onToggleAll, onRowClick, groupActions, handlers: h,
 }: Props) {
-  const allIds = groups.flatMap((g) => g.items.map((i) => i.id));
+  const allIds = groups.flatMap((group) => group.items.map((documentRequestItem) => documentRequestItem.id));
   const allOn = allIds.length > 0 && allIds.every((id) => selected.has(id));
 
   return (
@@ -75,52 +75,52 @@ export function DocumentGroupTable({
         {!loading && !groups.length && empty}
 
         <div className="space-y-2 p-2">
-          {groups.map((g) => {
-            const isOpen = open.has(g.id);
-            const ids = g.items.map((i) => i.id);
+          {groups.map((group) => {
+            const isOpen = open.has(group.id);
+            const ids = group.items.map((documentRequestItem) => documentRequestItem.id);
             const on = ids.length > 0 && ids.every((id) => selected.has(id));
             const some = !on && ids.some((id) => selected.has(id));
             return (
-              <div key={g.id} role="rowgroup" className="overflow-hidden rounded-md border border-border">
+              <div key={group.id} role="rowgroup" className="overflow-hidden rounded-md border border-border">
                 <div role="row" className={cn('flex items-center gap-2 bg-primary/5 px-2 py-2', isOpen && 'border-b border-border')}>
                   <span className="grid w-6 place-items-center">
-                    <input type="checkbox" className={box} aria-label={`Select ${g.title}`} checked={on} disabled={!ids.length}
-                      ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => onToggleGroup(g)} />
+                    <input type="checkbox" className={box} aria-label={`Select ${group.title}`} checked={on} disabled={!ids.length}
+                      ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => onToggleGroup(group)} />
                   </span>
-                  <button type="button" aria-expanded={isOpen} onClick={() => onToggleOpen(g.id)}
+                  <button type="button" aria-expanded={isOpen} onClick={() => onToggleOpen(group.id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-foreground">
                     <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-white" aria-label={`${ids.length} documents`}>{ids.length}</span>
-                    <span className="truncate">{g.title}</span>
-                    {g.description && <span className="hidden truncate text-xs font-normal text-muted-foreground md:inline">— {g.description}</span>}
+                    <span className="truncate">{group.title}</span>
+                    {group.description && <span className="hidden truncate text-xs font-normal text-muted-foreground md:inline">— {group.description}</span>}
                   </button>
-                  <ActionsMenu label={`Actions for ${g.title}`} actions={groupActions(g)} />
-                  <button type="button" aria-label={isOpen ? `Collapse ${g.title}` : `Expand ${g.title}`} onClick={() => onToggleOpen(g.id)}
+                  <ActionsMenu label={`Actions for ${group.title}`} actions={groupActions(group)} />
+                  <button type="button" aria-label={isOpen ? `Collapse ${group.title}` : `Expand ${group.title}`} onClick={() => onToggleOpen(group.id)}
                     className="grid size-7 place-items-center rounded-full hover:bg-muted">
                     <ChevronDown className={cn('size-4 transition-transform', isOpen && 'rotate-180')} />
                   </button>
                 </div>
                 {isOpen && (
                   <div role="rowgroup">
-                    {!g.items.length && <p className="p-3 text-center text-xs text-muted-foreground">No documents in this request.</p>}
-                    {g.items.map((i) => (
-                      <div key={i.id} role="row" tabIndex={0} onClick={() => onRowClick(i)} onKeyDown={(e) => { if (e.key === 'Enter') onRowClick(i); }}
-                        className={cn(GRID, 'min-h-11 cursor-pointer border-b border-l-4 border-border py-1 text-[13px] last:border-b-0 hover:bg-muted/50', DOCUMENT_STATUS_STYLE[documentStatus(i)].edge)}>
+                    {!group.items.length && <p className="p-3 text-center text-xs text-muted-foreground">No documents in this request.</p>}
+                    {group.items.map((documentRequestItem) => (
+                      <div key={documentRequestItem.id} role="row" tabIndex={0} onClick={() => onRowClick(documentRequestItem)} onKeyDown={(e) => { if (e.key === 'Enter') onRowClick(documentRequestItem); }}
+                        className={cn(GRID, 'min-h-11 cursor-pointer border-b border-l-4 border-border py-1 text-[13px] last:border-b-0 hover:bg-muted/50', DOCUMENT_STATUS_STYLE[documentStatus(documentRequestItem)].edge)}>
                         <span role="cell" className="grid place-items-center py-2" onClick={(e) => e.stopPropagation()}>
-                          <input type="checkbox" className={box} aria-label={`Select ${i.employee.name}`} checked={selected.has(i.id)} onChange={() => onToggleItem(i.id)} />
+                          <input type="checkbox" className={box} aria-label={`Select ${documentRequestItem.employee.name}`} checked={selected.has(documentRequestItem.id)} onChange={() => onToggleItem(documentRequestItem.id)} />
                         </span>
                         <span role="cell" className="flex min-w-0 items-center gap-2 px-2">
-                          <Avatar size="xs" src={i.employee.photo_url} alt={i.employee.name} />
-                          <span className="truncate" title={`Upload ${g.title} -- ${i.employee.name}`}>Upload {g.title} -- {i.employee.name}</span>
+                          <Avatar size="xs" src={documentRequestItem.employee.photo_url} alt={documentRequestItem.employee.name} />
+                          <span className="truncate" title={`Upload ${group.title} -- ${documentRequestItem.employee.name}`}>Upload {group.title} -- {documentRequestItem.employee.name}</span>
                         </span>
-                        <span role="cell" className="px-2"><StatusCell status={documentStatusBadge(i)} /></span>
-                        <span role="cell" className="px-2 whitespace-nowrap">{formatDate((i.uploaded_at ?? g.created_at).slice(0, 10))}</span>
+                        <span role="cell" className="px-2"><StatusCell status={documentStatusBadge(documentRequestItem)} /></span>
+                        <span role="cell" className="px-2 whitespace-nowrap">{formatDate((documentRequestItem.uploaded_at ?? group.created_at).slice(0, 10))}</span>
                         <span role="cell" className="flex justify-center gap-1 px-2" onClick={(e) => e.stopPropagation()}>
-                          <RowActionButton label="View details" title="View details" onClick={() => onRowClick(i)}><Eye /></RowActionButton>
-                          {h.onUpload && h.isOwn(i) && <RowActionButton label={i.file_url ? 'Change document' : 'Upload document'} title={i.can.upload ? (i.file_url ? 'Change document' : 'Upload document') : `This document is already ${i.status}`} disabled={!i.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(i)}><CloudUpload /></RowActionButton>}
-                          {h.onApprove && <RowActionButton tone="success" label="Approve" disabled={!i.can.approve} className="disabled:opacity-50" onClick={() => h.onApprove!(i)}><Check /></RowActionButton>}
-                          {h.onReject && <RowActionButton tone="danger" label="Reject" disabled={!i.can.reject} className="disabled:opacity-50" onClick={() => h.onReject!(i)}><CircleX /></RowActionButton>}
-                          {h.onRequestAgain && <RowActionButton label="Request again" title={i.can.request_again ? 'Request again: the employee uploads a new file' : 'Only a rejected document can be requested again'} disabled={!i.can.request_again} className="disabled:opacity-40" onClick={() => h.onRequestAgain!(i)}><RotateCcw /></RowActionButton>}
-                          {h.onDelete && <RowActionButton label="Delete" disabled={!i.can.delete} className="disabled:opacity-40" onClick={() => h.onDelete!(i)}><Trash2 /></RowActionButton>}
+                          <RowActionButton label="View details" title="View details" onClick={() => onRowClick(documentRequestItem)}><Eye /></RowActionButton>
+                          {h.onUpload && h.isOwn(documentRequestItem) && <RowActionButton label={documentRequestItem.file_url ? 'Change document' : 'Upload document'} title={documentRequestItem.can.upload ? (documentRequestItem.file_url ? 'Change document' : 'Upload document') : `This document is already ${documentRequestItem.status}`} disabled={!documentRequestItem.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(documentRequestItem)}><CloudUpload /></RowActionButton>}
+                          {h.onApprove && <RowActionButton tone="success" label="Approve" disabled={!documentRequestItem.can.approve} className="disabled:opacity-50" onClick={() => h.onApprove!(documentRequestItem)}><Check /></RowActionButton>}
+                          {h.onReject && <RowActionButton tone="danger" label="Reject" disabled={!documentRequestItem.can.reject} className="disabled:opacity-50" onClick={() => h.onReject!(documentRequestItem)}><CircleX /></RowActionButton>}
+                          {h.onRequestAgain && <RowActionButton label="Request again" title={documentRequestItem.can.request_again ? 'Request again: the employee uploads a new file' : 'Only a rejected document can be requested again'} disabled={!documentRequestItem.can.request_again} className="disabled:opacity-40" onClick={() => h.onRequestAgain!(documentRequestItem)}><RotateCcw /></RowActionButton>}
+                          {h.onDelete && <RowActionButton label="Delete" disabled={!documentRequestItem.can.delete} className="disabled:opacity-40" onClick={() => h.onDelete!(documentRequestItem)}><Trash2 /></RowActionButton>}
                         </span>
                       </div>
                     ))}

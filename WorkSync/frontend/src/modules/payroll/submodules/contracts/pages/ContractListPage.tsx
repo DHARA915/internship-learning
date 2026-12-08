@@ -92,11 +92,11 @@ export default function ContractListPage() {
     });
   }, [m.setStatus]);
   const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), s.columnOrder), [canEdit, changeStatus, s.columnOrder]);
-  const shownColumns = columns.filter((c) => s.visibleColumns.includes(c.key));
+  const shownColumns = columns.filter((column) => s.visibleColumns.includes(column.key));
 
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
   const onTogglePage = () => {
-    const ids = rows.map((r) => r.id);
+    const ids = rows.map((row) => row.id);
     const all = ids.every((id) => selected.has(id));
     dispatch(A.setSelected(all ? s.selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...s.selectedIds, ...ids])]));
   };
@@ -165,10 +165,10 @@ export default function ContractListPage() {
           {selectable && <SelectionBar total={total} selected={s.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-          {STATUS_ORDER.map((st) => (
-            <Button key={st} variant="outline" size="sm" aria-pressed={statuses.includes(st)} onClick={() => dispatch(A.toggleStatus(st))}
-              className={cn('h-[34px] px-4', statuses.includes(st) && 'border-primary text-primary')}>
-              <span className={cn('size-3 rounded-full', STATUS_STYLE[st].dot)} /> {STATUS_STYLE[st].label}
+          {STATUS_ORDER.map((contractStatus) => (
+            <Button key={contractStatus} variant="outline" size="sm" aria-pressed={statuses.includes(contractStatus)} onClick={() => dispatch(A.toggleStatus(contractStatus))}
+              className={cn('h-[34px] px-4', statuses.includes(contractStatus) && 'border-primary text-primary')}>
+              <span className={cn('size-3 rounded-full', STATUS_STYLE[contractStatus].dot)} /> {STATUS_STYLE[contractStatus].label}
             </Button>
           ))}
         </div>
@@ -200,7 +200,7 @@ export default function ContractListPage() {
 
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Contracts" sections={sections} values={filterValues} onApply={applyFilters} />
       <ContractFormDialog target={formTarget} onClose={() => setFormTarget(null)} />
-      <ContractDetailDialog id={viewId} ids={rows.map((r) => r.id)} onNavigate={setViewId} onClose={() => setViewId(null)}
+      <ContractDetailDialog id={viewId} ids={rows.map((row) => row.id)} onNavigate={setViewId} onClose={() => setViewId(null)}
         onEdit={canEdit ? (id) => { setViewId(null); setFormTarget(id); } : undefined}
         onDelete={canDelete ? (c) => setConfirm({ ids: [c.id], name: c.contract_name }) : undefined} />
       <ConfirmDialog open={!!confirm} busy={m.remove.isPending} onOpenChange={(o) => !o && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"

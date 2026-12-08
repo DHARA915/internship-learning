@@ -21,9 +21,9 @@ export function useColumnLayout<Row>(allColumns: DataTableColumn<Row>[], prefere
   // Updates build on the latest layout: a drag sends the new order and then the visible list, one after the other.
   const save = (change: (l: Layout) => Layout) => setSaved((prev) => change(asLayout(prev)));
   const ordered = useMemo(() => orderColumns(allColumns, layout.order), [allColumns, layout.order]);
-  const visible = layout.visible ?? ordered.map((c) => c.key).filter((k) => !hiddenByDefault.includes(k));
+  const visible = layout.visible ?? ordered.map((dataTableColumn) => dataTableColumn.key).filter((key) => !hiddenByDefault.includes(key));
   return {
-    columns: ordered.filter((c) => visible.includes(c.key)),
+    columns: ordered.filter((dataTableColumn) => visible.includes(dataTableColumn.key)),
     chooser: {
       columns: ordered, visible,
       onChange: (v: string[]) => save((l) => ({ ...l, visible: v })),

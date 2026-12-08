@@ -13,7 +13,7 @@ export function ActionsMenu({ label, actions }: { label: string; actions: MenuAc
         <EllipsisVertical className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-[135px]" onClick={(e) => e.stopPropagation()}>
-        {actions.map((a) => <DropdownMenuItem key={a.label} tone={a.tone} onSelect={a.onSelect}>{a.label}</DropdownMenuItem>)}
+        {actions.map((action) => <DropdownMenuItem key={action.label} tone={action.tone} onSelect={action.onSelect}>{action.label}</DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
   );

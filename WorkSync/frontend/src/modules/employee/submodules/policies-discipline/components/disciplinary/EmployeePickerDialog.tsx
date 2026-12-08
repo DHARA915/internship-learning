@@ -63,33 +63,33 @@ export function EmployeePickerDialog({ open, onOpenChange, employees, value, onA
     wasOpen.current = open;
   }, [open, value]);
 
-  const options = (list?: { id: number; name: string }[]) => (list ?? []).map((x) => ({ value: String(x.id), label: x.name }));
+  const options = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
   const workFields: [WorkKey, string, { id: number; name: string }[] | undefined][] = [
     ['department_id', 'Department', lookups?.departments],
-    ['job_position_id', 'Job position', lookups?.jobPositions.filter((j) => !filters.department_id || String(j.department_id) === filters.department_id)],
+    ['job_position_id', 'Job position', lookups?.jobPositions.filter((jobPosition) => !filters.department_id || String(jobPosition.department_id) === filters.department_id)],
     ['company_id', 'Company', lookups?.companies],
     ['work_type_id', 'Work type', lookups?.workTypes],
     ['shift_id', 'Shift', lookups?.shifts],
     ['employee_type_id', 'Employee type', lookups?.employeeTypes],
-    ['job_role_id', 'Job role', lookups?.jobRoles.filter((r) => !filters.job_position_id || String(r.job_position_id) === filters.job_position_id)],
+    ['job_role_id', 'Job role', lookups?.jobRoles.filter((jobRole) => !filters.job_position_id || String(jobRole.job_position_id) === filters.job_position_id)],
   ];
   const set = (k: keyof Filters, v: string) => setFilters((f) => ({ ...f, [k]: v || undefined }));
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return employees.filter((e) => (!q || e.name.toLowerCase().includes(q) || (e.badge_id ?? '').toLowerCase().includes(q))
-      && workFields.every(([k]) => !filters[k] || String(e[k] ?? '') === filters[k])
-      && (!filters.joined_from || (!!e.date_joining && e.date_joining >= filters.joined_from))
-      && (!filters.joined_to || (!!e.date_joining && e.date_joining <= filters.joined_to)));
+    return employees.filter((employee) => (!q || employee.name.toLowerCase().includes(q) || (employee.badge_id ?? '').toLowerCase().includes(q))
+      && workFields.every(([key]) => !filters[key] || String(employee[key] ?? '') === filters[key])
+      && (!filters.joined_from || (!!employee.date_joining && employee.date_joining >= filters.joined_from))
+      && (!filters.joined_to || (!!employee.date_joining && employee.date_joining <= filters.joined_to)));
     // workFields only changes with lookups / filters, which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employees, search, filters]);
 
-  const allShown = shown.length > 0 && shown.every((e) => picked.has(e.id));
+  const allShown = shown.length > 0 && shown.every((pickerEmployee) => picked.has(pickerEmployee.id));
   const toggle = (id: number) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleShown = () => setPicked((s) => {
     const n = new Set(s);
-    shown.forEach((e) => (allShown ? n.delete(e.id) : n.add(e.id)));
+    shown.forEach((pickerEmployee) => (allShown ? n.delete(pickerEmployee.id) : n.add(pickerEmployee.id)));
     return n;
   });
   const check = 'size-4 cursor-pointer rounded-sm accent-primary';
@@ -111,18 +111,18 @@ export function EmployeePickerDialog({ open, onOpenChange, employees, value, onA
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto pr-1">
               <Section title="Work info" defaultOpen>
-                {workFields.map(([k, label, list]) => (
-                  <div key={k}>
-                    <label htmlFor={`picker-${k}`} className="mb-1 block text-xs font-medium text-text-soft">{label}</label>
-                    <Combobox id={`picker-${k}`} look="form" aria-label={label} value={filters[k] ?? ''} onChange={(v) => set(k, v)} options={options(list)} placeholder="" />
+                {workFields.map(([key, label, list]) => (
+                  <div key={key}>
+                    <label htmlFor={`picker-${key}`} className="mb-1 block text-xs font-medium text-text-soft">{label}</label>
+                    <Combobox id={`picker-${key}`} look="form" aria-label={label} value={filters[key] ?? ''} onChange={(v) => set(key, v)} options={options(list)} placeholder="" />
                   </div>
                 ))}
               </Section>
               <Section title="Joining date">
-                {(['joined_from', 'joined_to'] as const).map((k) => (
-                  <div key={k}>
-                    <label htmlFor={`picker-${k}`} className="mb-1 block text-xs font-medium text-text-soft">{k === 'joined_from' ? 'From' : 'To'}</label>
-                    <Input id={`picker-${k}`} type="date" value={filters[k] ?? ''} onChange={(e) => set(k, e.target.value)} className="h-[38px]" />
+                {(['joined_from', 'joined_to'] as const).map((key) => (
+                  <div key={key}>
+                    <label htmlFor={`picker-${key}`} className="mb-1 block text-xs font-medium text-text-soft">{key === 'joined_from' ? 'From' : 'To'}</label>
+                    <Input id={`picker-${key}`} type="date" value={filters[key] ?? ''} onChange={(e) => set(key, e.target.value)} className="h-[38px]" />
                   </div>
                 ))}
               </Section>
@@ -148,10 +148,10 @@ export function EmployeePickerDialog({ open, onOpenChange, employees, value, onA
                   </tr>
                 </thead>
                 <tbody>
-                  {shown.map((e) => (
-                    <tr key={e.id} onClick={() => toggle(e.id)} className={cn('cursor-pointer border-t border-border hover:bg-muted/60', picked.has(e.id) && 'bg-primary/5')}>
-                      <td className="px-3 py-2"><input type="checkbox" aria-label={`Select ${e.name}`} className={check} checked={picked.has(e.id)} onChange={() => toggle(e.id)} onClick={(ev) => ev.stopPropagation()} /></td>
-                      <td className="py-2"><span className="flex items-center gap-2.5"><Avatar size="xs" src={e.photo_url} alt="" />{employeeLabel(e)}</span></td>
+                  {shown.map((pickerEmployee) => (
+                    <tr key={pickerEmployee.id} onClick={() => toggle(pickerEmployee.id)} className={cn('cursor-pointer border-t border-border hover:bg-muted/60', picked.has(pickerEmployee.id) && 'bg-primary/5')}>
+                      <td className="px-3 py-2"><input type="checkbox" aria-label={`Select ${pickerEmployee.name}`} className={check} checked={picked.has(pickerEmployee.id)} onChange={() => toggle(pickerEmployee.id)} onClick={(ev) => ev.stopPropagation()} /></td>
+                      <td className="py-2"><span className="flex items-center gap-2.5"><Avatar size="xs" src={pickerEmployee.photo_url} alt="" />{employeeLabel(pickerEmployee)}</span></td>
                     </tr>
                   ))}
                   {!shown.length && <tr><td colSpan={2} className="px-3 py-8 text-center text-muted-foreground">No employees match these filters</td></tr>}

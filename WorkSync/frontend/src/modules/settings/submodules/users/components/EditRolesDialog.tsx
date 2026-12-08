@@ -19,7 +19,7 @@ export function EditRolesDialog({ account, onClose }: { account: Account | null;
 function Body({ account, onClose }: { account: Account; onClose: () => void }) {
   const { data: roles = [] } = useAssignableRoles();
   const { setRoles } = useAccountMutations();
-  const [value, setValue] = useState(() => account.roles.map((r) => r.id));
+  const [value, setValue] = useState(() => account.roles.map((role) => role.id));
 
   const save = () => setRoles.mutate({ id: account.id, roleIds: value }, {
     onSuccess: () => { toast.success('Roles updated. They will be asked to sign in again.'); onClose(); },

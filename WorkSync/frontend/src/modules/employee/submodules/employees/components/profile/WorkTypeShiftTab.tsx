@@ -23,7 +23,7 @@ function Count({ sub, employeeId }: { sub: Sub; employeeId: number }) {
   return <TabCount value={q.data?.length ?? 0} />;
 }
 
-const REQUEST = Object.fromEntries(REQUEST_TABS.map((t) => [t.value, t])) as Record<(typeof REQUEST_TABS)[number]['value'], (typeof REQUEST_TABS)[number]>;
+const REQUEST = Object.fromEntries(REQUEST_TABS.map((tab) => [tab.value, tab])) as Record<(typeof REQUEST_TABS)[number]['value'], (typeof REQUEST_TABS)[number]>;
 
 /**
  * Employee profile → Work Type & Shift (Horilla): this employee's work type requests, shift requests, shift allocations (swaps) and rotations.
@@ -32,14 +32,14 @@ const REQUEST = Object.fromEntries(REQUEST_TABS.map((t) => [t.value, t])) as Rec
  */
 export function WorkTypeShiftTab({ employeeId }: { employeeId: number }) {
   const { reaches } = usePermission();
-  const subs = SUBS.filter((s) => reaches(s.permission, employeeId));
+  const subs = SUBS.filter((currentSub) => reaches(currentSub.permission, employeeId));
   const [chosen, setChosen] = useState<Sub>();
-  const sub = subs.find((s) => s.id === chosen)?.id ?? subs[0]?.id;
+  const sub = subs.find((currentSub) => currentSub.id === chosen)?.id ?? subs[0]?.id;
   if (!sub) return null;
   return (
     <Tabs value={sub} onValueChange={(v) => setChosen(v as Sub)} className="space-y-4">
       <TabsList look="sub" aria-label="Sections">
-        {subs.map((s) => <TabsTrigger key={s.id} value={s.id} look="sub"><Count sub={s.id} employeeId={employeeId} />{s.label}</TabsTrigger>)}
+        {subs.map((currentSub) => <TabsTrigger key={currentSub.id} value={currentSub.id} look="sub"><Count sub={currentSub.id} employeeId={employeeId} />{currentSub.label}</TabsTrigger>)}
       </TabsList>
       {/* Only the open section is mounted: a section never loads before it is opened. */}
       <TabsContent value={sub}>

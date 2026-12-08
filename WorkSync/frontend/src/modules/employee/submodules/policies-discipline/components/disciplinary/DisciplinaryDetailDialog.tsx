@@ -20,7 +20,7 @@ interface Props {
 
 /** Horilla disciplinary action "Details": ‹ › between rows, the action name, label : value pairs, Duplicate / Edit / Delete. */
 export function DisciplinaryDetailDialog({ row, rows, fields, onNavigate, onClose, onDuplicate, onEdit, onDelete }: Props) {
-  const at = row ? rows.findIndex((r) => r.id === row.id) : -1;
+  const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: DisciplinaryAction | undefined, text: string, icon: ReactNode) => (
     <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
@@ -40,11 +40,11 @@ export function DisciplinaryDetailDialog({ row, rows, fields, onNavigate, onClos
           )}>
           <p className="font-semibold text-foreground">{row.action_name}</p>
           <dl className="mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-            {fields(row).map(([k, v]) => (
-              <div key={k} className="flex gap-1.5 border-b border-border py-2 text-xs">
-                <dt className="w-[84px] shrink-0 text-muted-foreground">{k}</dt>
+            {fields(row).map(([key, value]) => (
+              <div key={key} className="flex gap-1.5 border-b border-border py-2 text-xs">
+                <dt className="w-[84px] shrink-0 text-muted-foreground">{key}</dt>
                 <span aria-hidden className="text-muted-foreground">:</span>
-                <dd className="min-w-0 font-medium break-words text-foreground">{v}</dd>
+                <dd className="min-w-0 font-medium break-words text-foreground">{value}</dd>
               </div>
             ))}
           </dl>

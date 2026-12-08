@@ -110,7 +110,7 @@ export const configurationRepository = {
     if (type === 'shift-schedules') query.orderBy('day_order');
     if (q.search) {
       const like = `%${escapeLike(q.search)}%`;
-      query.where((w) => def.searchCols.forEach((c) => w.orWhere(c, 'ilike', like)));
+      query.where((w) => def.searchCols.forEach((searchCol) => w.orWhere(searchCol, 'ilike', like)));
     }
     return query;
   },
@@ -146,7 +146,7 @@ export const configurationRepository = {
   /** Replaces a rotation's steps with `refIds`, in order. */
   async setSteps(steps: Steps, parentId: number, refIds: number[], trx: Knex.Transaction) {
     await trx(steps.table).where(steps.parent, parentId).del();
-    await trx(steps.table).insert(refIds.map((ref, i) => ({ [steps.parent]: parentId, position: i + 1, [steps.ref]: ref })));
+    await trx(steps.table).insert(refIds.map((ref, index) => ({ [steps.parent]: parentId, position: index + 1, [steps.ref]: ref })));
   },
 
   /** "Used by 2 employees, 1 contract" per id; ids that aren't used are left out. */

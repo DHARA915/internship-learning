@@ -8,13 +8,13 @@ import { PERMISSIONS, SYSTEM_ROLES } from '../../constants/permissions.js';
  */
 export async function seed(knex: Knex): Promise<void> {
   await knex.transaction(async (trx) => {
-    const known = new Set((await trx('permissions').select('key')).map((p: { key: string }) => p.key));
+    const known = new Set((await trx('permissions').select('key')).map((permission: { key: string }) => permission.key));
     const isNew = (key: string) => known.size > 0 && !known.has(key);
     await trx('permissions')
       .insert(PERMISSIONS.map(({ key, module, feature, action, label }) => ({ key, module, feature, action, label })))
       .onConflict('key').merge(['module', 'feature', 'action', 'label']);
-    await trx('permissions').whereNotIn('key', PERMISSIONS.map((p) => p.key)).del();
-    const permId = Object.fromEntries((await trx('permissions').select('id', 'key')).map((p) => [p.key, p.id as number]));
+    await trx('permissions').whereNotIn('key', PERMISSIONS.map((permission) => permission.key)).del();
+    const permId = Object.fromEntries((await trx('permissions').select('id', 'key')).map((permission) => [permission.key, permission.id as number]));
 
     for (const role of SYSTEM_ROLES) {
       const parent = role.parent ? await trx('roles').where({ key: role.parent }).first('id') : null;

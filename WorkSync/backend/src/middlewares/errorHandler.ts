@@ -47,7 +47,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(err.statusCode).json({ message: err.message, errors: err.errors, ...(err.code ? { code: err.code } : {}) });
   }
   if (err instanceof ZodError) {
-    const errors = Object.fromEntries(err.issues.map((i) => [i.path.join('.'), i.message]));
+    const errors = Object.fromEntries(err.issues.map((issue) => [issue.path.join('.'), issue.message]));
     return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'Please correct the highlighted fields', errors });
   }
   // PostgreSQL constraint errors → friendly responses

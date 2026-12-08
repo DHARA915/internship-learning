@@ -28,7 +28,7 @@ export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
   const { control, handleSubmit, reset, setError, formState: { errors } } = useForm<CreateAccountValues>({
     resolver: zodResolver(createAccountSchema), defaultValues: EMPTY,
   });
-  const options = useMemo(() => candidates.map((c) => ({ value: String(c.id), label: c.badge_id ? `${c.name} (${c.badge_id})` : c.name })), [candidates]);
+  const options = useMemo(() => candidates.map((candidate) => ({ value: String(candidate.id), label: candidate.badge_id ? `${candidate.name} (${candidate.badge_id})` : candidate.name })), [candidates]);
 
   const close = () => { reset(EMPTY); create.reset(); onClose(); };
   const submit = handleSubmit((v) => create.mutate(
@@ -41,7 +41,7 @@ export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
       },
       onError: (err) => {
         const fieldErrors = err instanceof ApiError ? Object.entries(err.errors) : [];
-        fieldErrors.forEach(([k, msg]) => setError(k as keyof CreateAccountValues, { message: msg }));
+        fieldErrors.forEach(([key, msg]) => setError(key as keyof CreateAccountValues, { message: msg }));
         if (!fieldErrors.length) toast.error(err.message);
       },
     },

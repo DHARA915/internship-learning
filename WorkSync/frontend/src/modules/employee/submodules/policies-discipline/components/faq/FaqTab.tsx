@@ -65,10 +65,10 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
     <EmptyState icon={CircleHelp} title="No FAQ categories yet" />
   ) : (
     <CardGrid>
-      {list.map((c) => (
-        <FaqCategoryCard key={c.id} category={c} onView={() => onOpen(c.id)}
-          onEdit={can(P.edit) ? () => setForm(c) : undefined}
-          onDelete={can(P.delete) ? () => setDeleting(c) : undefined} />
+      {list.map((faqCategory) => (
+        <FaqCategoryCard key={faqCategory.id} category={faqCategory} onView={() => onOpen(faqCategory.id)}
+          onEdit={can(P.edit) ? () => setForm(faqCategory) : undefined}
+          onDelete={can(P.delete) ? () => setDeleting(faqCategory) : undefined} />
       ))}
     </CardGrid>
   );

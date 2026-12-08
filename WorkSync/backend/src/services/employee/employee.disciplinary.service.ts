@@ -84,7 +84,7 @@ export const disciplinaryService = {
   async options(access: ResolvedAccess) {
     const o = await repo.options(accessService.require(access, accessService.can(access, D.create) ? D.create : D.edit));
     const self = access.all ? null : access.employeeId;
-    return { employees: o.employees.filter((e) => e.id !== self), action_types: accessService.can(access, D.loginBlock) ? o.action_types : o.action_types.filter((t) => !t.block_login) };
+    return { employees: o.employees.filter((employee) => employee.id !== self), action_types: accessService.can(access, D.loginBlock) ? o.action_types : o.action_types.filter((action_type) => !action_type.block_login) };
   },
 
   /** Create (and Duplicate, which may copy the source action's attachment). */

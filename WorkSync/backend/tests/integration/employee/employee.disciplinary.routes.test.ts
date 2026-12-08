@@ -27,7 +27,7 @@ const repo = vi.mocked(disciplinaryRepository);
 const inScope = vi.mocked(employeesInScope);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-const grants = (scope: string, ...actions: string[]) => actions.map((a) => ({ role_id: 4, key: `employee.disciplinary_action.${a}`, scope }));
+const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.disciplinary_action.${action}`, scope }));
 const EMPLOYEE = grants('own', 'view');
 const MANAGER = grants('direct_reports', 'view', 'create');
 const HR_EXECUTIVE = grants('all', 'view', 'create', 'edit');
@@ -145,7 +145,7 @@ describe('/api/disciplinary-actions', () => {
   it('options hide login-blocking types without that permission', async () => {
     repo.options.mockResolvedValue({ action_types: [{ name: 'Verbal', ...WARNING }, { name: 'Suspension', ...SUSPENSION }], employees: [] } as never);
     const res = await (await signedIn(MANAGER)).get('/api/disciplinary-actions/options');
-    expect(res.body.action_types.map((t: { id: number }) => t.id)).toEqual([1]);
+    expect(res.body.action_types.map((action_type: { id: number }) => action_type.id)).toEqual([1]);
   });
 
   it('blocks sign-in while a disciplinary action blocks login', async () => {

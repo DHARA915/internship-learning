@@ -39,9 +39,9 @@ export const roleRepository = {
     await db.transaction(async (trx) => {
       await trx('roles').where({ id }).update({ ...meta, updated_at: trx.fn.now() });
       await trx('role_permissions').where({ role_id: id }).del();
-      if (grants.length) await trx('role_permissions').insert(grants.map((g) => ({ role_id: id, ...g })));
+      if (grants.length) await trx('role_permissions').insert(grants.map((grant) => ({ role_id: id, ...grant })));
       await trx('role_field_access').where({ role_id: id }).del();
-      if (fields.length) await trx('role_field_access').insert(fields.map((f) => ({ role_id: id, ...f })));
+      if (fields.length) await trx('role_field_access').insert(fields.map((field) => ({ role_id: id, ...field })));
     });
   },
 

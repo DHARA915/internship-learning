@@ -57,7 +57,7 @@ export const organizationRepository = {
     const query = def.list().orderBy('x.name', q.order);
     if (q.search) {
       const like = `%${escapeLike(q.search)}%`;
-      query.where((w) => def.searchCols.forEach((c) => w.orWhere(c, 'ilike', like)));
+      query.where((w) => def.searchCols.forEach((searchCol) => w.orWhere(searchCol, 'ilike', like)));
     }
     return query;
   },

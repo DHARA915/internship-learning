@@ -29,7 +29,7 @@ const day = (offset: number) => {
 /** A few requests in every status, including swaps, so both Requests tabs aren't empty. */
 export async function seed(knex: Knex): Promise<void> {
   if (await knex('shift_requests').first('id')) return;
-  const shifts = new Map<string, number>((await knex('shifts').select('id', 'name')).map((s) => [s.name, s.id]));
+  const shifts = new Map<string, number>((await knex('shifts').select('id', 'name')).map((text) => [text.name, text.id]));
   const base = () => knex('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true).first<Emp>('e.id', 'w.shift_id');
   const daniel = await base().where('e.email', 'daniel.nguyen@example.com');
   const find = async (key: string): Promise<Emp | undefined> => {

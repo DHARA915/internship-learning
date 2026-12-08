@@ -26,7 +26,7 @@ export const faqTagSchema = z.object({
 /** Search (question or answer) and tag filter: ?search=…&tag_ids=1,2 */
 export const faqQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  tag_ids: z.string().optional().transform((v) => (v ? v.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0) : [])),
+  tag_ids: z.string().optional().transform((v) => (v ? v.split(',').map(Number).filter((count) => Number.isInteger(count) && count > 0) : [])),
 });
 export type FaqQuery = z.infer<typeof faqQuerySchema>;
 

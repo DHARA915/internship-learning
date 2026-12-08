@@ -7,7 +7,7 @@ import type { Knex } from 'knex';
  * Never touches a grant that is already there, so changes made in Roles & permissions stay.
  */
 const GRANTS: [role: string, permission: string, scope: string][] = [
-  ...['create', 'edit', 'delete'].flatMap((a) => ['rotating_shift', 'rotating_work_type'].map((f): [string, string, string] => ['reporting_manager', `employee.${f}.${a}`, 'direct_reports'])),
+  ...['create', 'edit', 'delete'].flatMap((action) => ['rotating_shift', 'rotating_work_type'].map((feature): [string, string, string] => ['reporting_manager', `employee.${feature}.${action}`, 'direct_reports'])),
   ['reporting_manager', 'employee.shift_roster.edit', 'direct_reports'],
   ['hr_executive', 'employee.shift_roster.export', 'all'],
 ];

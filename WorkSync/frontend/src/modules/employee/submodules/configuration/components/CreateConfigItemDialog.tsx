@@ -25,8 +25,8 @@ export function CreateConfigItemDialog({ type, open, onClose, onCreated }: Props
   const { create } = useConfigurationMutations(type);
   const fields = useMemo(() => {
     const options: ConfigOptions = {
-      shifts: (lookups?.shifts ?? []).map((s) => ({ value: String(s.id), label: s.name })),
-      workTypes: (lookups?.workTypes ?? []).map((w) => ({ value: String(w.id), label: w.name })),
+      shifts: (lookups?.shifts ?? []).map((value) => ({ value: String(value.id), label: value.name })),
+      workTypes: (lookups?.workTypes ?? []).map((item) => ({ value: String(item.id), label: item.name })),
     };
     return cfg.fields(options, false);
   }, [cfg, lookups]);

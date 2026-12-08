@@ -66,7 +66,7 @@ export function useRequestConfirm<Row extends Person>(o: Options<Row>) {
       : needSelection()),
     /** Actions menu: delete the selected requests that can be deleted. */
     bulkDelete: (picked: Row[], canDelete: (r: Row) => boolean) => {
-      const ids = picked.filter(canDelete).map((r) => r.id);
+      const ids = picked.filter(canDelete).map((row) => row.id);
       if (ids.length) setConfirm({ kind: 'delete', ids, message: deleteMessage(ids.length) });
       else if (picked.length) toast.info('Approved requests can’t be deleted. Reject them first.');
       else needSelection();

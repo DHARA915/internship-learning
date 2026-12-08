@@ -22,12 +22,12 @@ export function SubmoduleMenu() {
           <EllipsisVertical className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-max max-w-[calc(100vw-32px)] p-1.5">
-          {module.children.map((c) => {
-            const active = isChildActive(c, pathname);
+          {module.children.map((navChild) => {
+            const active = isChildActive(navChild, pathname);
             return (
-              <DropdownMenuItem key={c.to} asChild
+              <DropdownMenuItem key={navChild.to} asChild
                 className={cn('rounded-md px-3 py-2 text-[13px]', active && 'bg-primary font-semibold text-white data-[highlighted]:bg-primary data-[highlighted]:text-white')}>
-                <Link to={c.to} aria-current={active ? 'page' : undefined}>{c.label}</Link>
+                <Link to={navChild.to} aria-current={active ? 'page' : undefined}>{navChild.label}</Link>
               </DropdownMenuItem>
             );
           })}

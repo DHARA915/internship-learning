@@ -28,7 +28,7 @@ const PEOPLE: [string, string, 'Male' | 'Female'][] = [
 const ids = async (knex: Knex, table: string, names: string[]) => {
   await knex(table).insert(names.map((name) => ({ name }))).onConflict('name').ignore();
   const rows: { id: number; name: string }[] = await knex(table).select('id', 'name');
-  return Object.fromEntries(rows.map((r) => [r.name, r.id]));
+  return Object.fromEntries(rows.map((row) => [row.name, row.id]));
 };
 
 /** Demo employee data (idempotent: only seeds when there are no employees yet). Departments, positions,
