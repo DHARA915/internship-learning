@@ -228,14 +228,14 @@ function GroupRow({ level, label, open, onToggle, span, count }: GroupRowProps) 
   return (
     <tr className={cn('border-t border-border', module ? 'bg-muted' : 'bg-muted/40')}>
       <th colSpan={span} scope="colgroup" className="p-0 text-left">
-        <button type="button" onClick={onToggle} aria-expanded={open}
+        <Button variant="bare" type="button" onClick={onToggle} aria-expanded={open}
           className={cn('sticky left-0 flex items-center gap-2 py-2 pr-3 hover:text-primary', module ? 'pl-3 text-[12.5px] font-semibold tracking-wide uppercase' : 'pl-6 text-[12px] font-semibold')}>
           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
           {label}
           <span className={cn('rounded-full px-2 py-0.5 text-[10.5px] font-semibold normal-case tracking-normal', count.granted ? 'bg-primary/10 text-primary' : 'bg-card text-muted-foreground')}>
             {count.granted}/{count.total}
           </span>
-        </button>
+        </Button>
       </th>
     </tr>
   );

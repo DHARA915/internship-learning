@@ -26,6 +26,8 @@ export const buttonVariants = cva(
         secondary: 'border-border bg-secondary text-secondary-foreground hover:bg-muted',
         destructive: 'border-transparent bg-destructive text-destructive-foreground hover:opacity-90',
         ghost: 'border-transparent bg-transparent text-text-soft hover:bg-muted hover:text-foreground',
+        /** Unstyled button: no base classes at all, only the className (tabs, accordions, drop zones, icon chips). */
+        bare: '',
         link: 'h-auto border-0 bg-transparent p-0 text-primary hover:underline',
       },
       size: {
@@ -55,7 +57,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         ref={ref}
         type={asChild ? undefined : type}
-        className={cn(buttonVariants({ variant, size, fullWidth }), className)}
+        className={cn(variant === 'bare' ? '' : buttonVariants({ variant, size, fullWidth }), className)}
         {...props}
       />
     );

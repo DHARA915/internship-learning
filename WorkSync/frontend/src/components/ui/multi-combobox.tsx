@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 import type { ComboboxOption } from './combobox';
+import { Button } from './button';
 
 const boxVariants = cva(
   'flex min-h-9 w-full cursor-text flex-wrap items-center gap-1 rounded-md border bg-card px-1.5 py-1 text-xs transition-colors focus-within:border-primary-hover',
@@ -65,9 +66,9 @@ export function MultiCombobox({ id, value, onChange, onBlur, options, placeholde
           {chosen.map((comboboxOption) => (
             <span key={comboboxOption.value} className="inline-flex items-center gap-1 rounded border border-primary-line bg-accent py-0.5 pr-1 pl-2 text-xs text-primary">
               {comboboxOption.label}
-              <button type="button" aria-label={`Remove ${comboboxOption.label}`} tabIndex={-1} onClick={() => remove(comboboxOption.value)} className="grid place-items-center hover:text-primary-hover">
+              <Button variant="bare" type="button" aria-label={`Remove ${comboboxOption.label}`} tabIndex={-1} onClick={() => remove(comboboxOption.value)} className="grid place-items-center hover:text-primary-hover">
                 <X className="size-3" />
-              </button>
+              </Button>
             </span>
           ))}
           <input

@@ -29,13 +29,13 @@ export function DocumentDrop({ id, current, value, onChange }: Props) {
 
   return (
     <div>
-      <button type="button" id={id} onClick={() => input.current?.click()}
+      <Button variant="bare" type="button" id={id} onClick={() => input.current?.click()}
         onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
         className={cn('flex h-[75px] w-full items-center justify-center gap-2.5 rounded-lg border-2 border-dashed px-3 text-sm text-text-body transition-colors',
           over ? 'border-primary bg-accent' : 'border-input hover:border-primary-line')}>
         <Upload className="size-4 shrink-0" />
         <span className="truncate">{pending ? pending.name : 'Choose or Drop a File Here'}</span>
-      </button>
+      </Button>
       <input ref={input} type="file" accept={ACCEPT} className="hidden" aria-label="Contract document"
         onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
       {(pending || saved) && (

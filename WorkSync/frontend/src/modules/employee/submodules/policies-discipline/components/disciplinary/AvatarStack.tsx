@@ -31,14 +31,14 @@ export function AvatarStack({ people, title = 'Employees', max = 3, onRemove }: 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" aria-label={`${title}: ${people.map((stackPerson) => stackPerson.name).join(', ')}`}
+        <Button variant="bare" type="button" aria-label={`${title}: ${people.map((stackPerson) => stackPerson.name).join(', ')}`}
           onClick={(event) => event.stopPropagation()} onMouseEnter={show} onMouseLeave={hide}
           className="flex items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           {people.slice(0, max).map((stackPerson, index) => (
             <Avatar key={stackPerson.id} size="xs" src={stackPerson.photo_url} alt={stackPerson.name} className={index ? '-ml-2 rounded-full ring-2 ring-card' : 'rounded-full ring-2 ring-card'} />
           ))}
           {extra > 0 && <span className="-ml-2 grid size-6 place-items-center rounded-full bg-muted text-[10px] font-semibold ring-2 ring-card">+{extra}</span>}
-        </button>
+        </Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content side="bottom" align="start" sideOffset={6} onMouseEnter={show} onMouseLeave={hide} onClick={(event) => event.stopPropagation()}

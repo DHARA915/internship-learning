@@ -47,13 +47,13 @@ export function AttachmentDrop({ id, file, onChange, saved, onRemoveSaved, inval
 
   return (
     <div>
-      <button type="button" id={id} disabled={full} onClick={() => input.current?.click()}
+      <Button variant="bare" type="button" id={id} disabled={full} onClick={() => input.current?.click()}
         onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
         className={cn('flex h-[75px] w-full items-center justify-center gap-2.5 rounded-lg border-2 border-dashed px-3 text-sm text-text-body transition-colors disabled:cursor-not-allowed disabled:opacity-60',
           over ? 'border-primary bg-accent' : invalid || error ? 'border-destructive' : 'border-input hover:border-primary-line')}>
         <Upload className="size-4 shrink-0" />
         <span className="truncate">{full ? 'Remove the file to choose another' : 'Choose or Drop a File Here'}</span>
-      </button>
+      </Button>
       <input ref={input} type="file" accept={POLICY_FILE_ACCEPT} className="hidden" aria-label="Attachment"
         onChange={(event) => { pick(event.target.files); event.target.value = ''; }} />
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}

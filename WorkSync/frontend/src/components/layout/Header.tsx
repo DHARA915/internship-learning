@@ -12,6 +12,7 @@ import { paths } from '@/routes/paths';
 import { Avatar } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
+import { Button } from '@/components/ui/button';
 
 const chip = 'grid size-12 place-items-center rounded-full bg-accent text-accent-foreground transition-colors hover:bg-primary hover:text-white';
 
@@ -52,18 +53,18 @@ export function Header() {
   return (
     <header className="fixed top-0 right-0 left-0 z-30 flex h-[75px] items-center justify-between gap-3 border-b border-line-header bg-header px-5 lg:left-[208px]">
       <div className="flex min-w-0 items-center gap-3">
-        <button type="button" className="lg:hidden" aria-label="Open menu" onClick={() => dispatch(toggleSidebar())}><Menu className="size-5" /></button>
+        <Button variant="bare" type="button" className="lg:hidden" aria-label="Open menu" onClick={() => dispatch(toggleSidebar())}><Menu className="size-5" /></Button>
         <Breadcrumbs />
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" className={chip} onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+        <Button variant="bare" type="button" className={chip} onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" fill="currentColor" />}
-        </button>
+        </Button>
         {settingsTo && (
           <Link to={settingsTo} className={cn(chip, 'hidden sm:grid')} aria-label="Settings" title="Settings"><Settings className="size-4" /></Link>
         )}
-        <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Help"><CircleHelp className="size-4" /></button>
-        <button type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Notifications"><Bell className="size-4" fill="currentColor" /></button>
+        <Button variant="bare" type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Help"><CircleHelp className="size-4" /></Button>
+        <Button variant="bare" type="button" className={cn(chip, 'hidden sm:grid')} aria-label="Notifications"><Bell className="size-4" fill="currentColor" /></Button>
         <DropdownMenu>
           <DropdownMenuTrigger className="ml-3 flex items-center gap-3 rounded-md text-left outline-none" aria-label="Account menu">
             <Avatar size="md" status="online" alt={user?.fullName} />

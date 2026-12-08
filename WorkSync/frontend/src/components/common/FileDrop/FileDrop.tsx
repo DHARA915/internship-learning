@@ -61,13 +61,13 @@ export function FileDrop({ id, files, onChange, saved = [], onRemoveSaved, types
 
   return (
     <div>
-      <button type="button" id={id} disabled={disabled || room <= 0} onClick={() => input.current?.click()}
+      <Button variant="bare" type="button" id={id} disabled={disabled || room <= 0} onClick={() => input.current?.click()}
         onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
         className={cn('flex h-[75px] w-full items-center justify-center gap-2.5 rounded-lg border-2 border-dashed px-3 text-sm text-text-body transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:w-[360px]',
           over ? 'border-primary bg-accent' : invalid || error ? 'border-destructive' : 'border-input hover:border-primary-line')}>
         <Upload className="size-4 shrink-0" />
         <span className="truncate">{room > 0 ? 'Choose or Drop Files Here' : `${maxFiles} files attached (the most allowed)`}</span>
-      </button>
+      </Button>
       <input ref={input} type="file" multiple accept={accept} className="hidden" aria-label="Attachments"
         onChange={(event) => { add(event.target.files); event.target.value = ''; }} />
       <p className="mt-1 text-xs text-muted-foreground">{typeList}; up to {maxFiles} files, {size(maxBytes)} each.</p>

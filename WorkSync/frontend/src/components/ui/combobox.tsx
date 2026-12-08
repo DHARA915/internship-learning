@@ -3,6 +3,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { Plus, X } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
+import { Button } from './button';
 
 export interface ComboboxOption { value: string; label: string }
 
@@ -114,11 +115,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             onBlur={() => onBlur?.()}
           />
           {selected && clearable && !disabled && (
-            <button type="button" aria-label="Clear selection" tabIndex={-1}
+            <Button variant="bare" type="button" aria-label="Clear selection" tabIndex={-1}
               onClick={() => { onChange(''); input.current?.focus(); }}
               className="absolute inset-y-0 right-1.5 grid place-items-center text-muted-foreground hover:text-foreground">
               <X className="size-3.5" />
-            </button>
+            </Button>
           )}
         </div>
       </Popover.Anchor>

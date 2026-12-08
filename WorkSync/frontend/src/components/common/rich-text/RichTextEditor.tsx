@@ -9,6 +9,7 @@ import {
   Strikethrough, Table, Trash2, Underline, Undo2, Unlink,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
 
 interface Props {
   id?: string;
@@ -133,17 +134,17 @@ const Sep = () => <span aria-hidden className="mx-1 h-4 w-px bg-border" />;
 
 function Tool({ label, active, disabled, onClick, children }: { label: string; active?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick}
+    <Button variant="bare" type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick}
       className={cn('grid size-7 place-items-center rounded text-text-body hover:bg-muted disabled:opacity-40 [&_svg]:size-4',
         active && 'bg-primary/15 text-primary')}>
       {children}
-    </button>
+    </Button>
   );
 }
 
 function TextTool({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" title={label} aria-label={label} onClick={onClick}
-      className="h-7 rounded px-1.5 text-xs font-medium text-text-body hover:bg-muted">{children}</button>
+    <Button variant="bare" type="button" title={label} aria-label={label} onClick={onClick}
+      className="h-7 rounded px-1.5 text-xs font-medium text-text-body hover:bg-muted">{children}</Button>
   );
 }

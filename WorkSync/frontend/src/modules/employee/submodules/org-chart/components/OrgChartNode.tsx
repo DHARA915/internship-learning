@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cva } from 'class-variance-authority';
 import { Avatar } from '@/components/ui/avatar';
 import type { OrgNode, OrgSearchPath } from '../types/orgChart.types';
+import { Button } from '@/components/ui/button';
 
 const card = cva(
   'relative flex h-[143px] w-[176px] flex-col items-center rounded-[14px] border bg-card px-3.5 pt-[18px] pb-5 text-center transition-[box-shadow,border-color,opacity] duration-200',
@@ -61,12 +62,12 @@ export function OrgChartNode({ node, depth, expanded, search, onToggle }: Props)
         <p className="w-full truncate text-xs leading-[18px] font-medium text-chart-node-meta" title={member.job_position ?? undefined}>{member.job_position ?? '—'}</p>
         {/* Only people with reports get the arrow. No handler of its own: its click (mouse or keyboard) bubbles to the card. */}
         {count > 0 && (
-          <button type="button" disabled={!canToggle} aria-expanded={open}
+          <Button variant="bare" type="button" disabled={!canToggle} aria-expanded={open}
             aria-label={`${open ? 'Hide' : 'Show'} ${count} direct report${count > 1 ? 's' : ''} of ${member.name}`}
             className="absolute -bottom-[13px] left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border border-chart-node-line bg-card text-chart-node-meta shadow-[0_2px_6px_rgb(20_20_30/0.08)] enabled:cursor-pointer enabled:hover:text-primary disabled:cursor-default">
             {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
             <span className="absolute -top-[7px] -right-[7px] grid h-[17px] min-w-[17px] place-items-center rounded-full bg-primary px-1 text-[10px] leading-none font-bold text-white">{count}</span>
-          </button>
+          </Button>
         )}
       </div>
       {shown.length > 0 && (

@@ -6,6 +6,7 @@ import { usePermission } from '@/hooks/auth/usePermission';
 import { SearchInput } from '@/components/common/SearchInput';
 import { NoAccess } from '@/components/common/can';
 import { visibleSettings } from '../constants/settings.nav';
+import { Button } from '@/components/ui/button';
 
 /** /settings/*: Horilla "Settings" card on the left (search + collapsible groups), the chosen page on the right. */
 export default function SettingsLayout() {
@@ -32,10 +33,10 @@ export default function SettingsLayout() {
             const open = !!queryBuilder || !closed[currentShown.label];
             return (
               <div key={currentShown.label}>
-                <button type="button" aria-expanded={open} onClick={() => setClosed((previousClosed) => ({ ...previousClosed, [currentShown.label]: open }))}
+                <Button variant="bare" type="button" aria-expanded={open} onClick={() => setClosed((previousClosed) => ({ ...previousClosed, [currentShown.label]: open }))}
                   className="flex w-full items-center justify-between rounded-md px-2 py-2 text-[13px] font-medium text-primary hover:bg-accent">
                   {currentShown.label}<ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
-                </button>
+                </Button>
                 {open && (
                   <ul className="mb-1 space-y-0.5 pl-3">
                     {currentShown.items.map((settingsItem) => (

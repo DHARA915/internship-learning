@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
 
 const rowActionVariants = cva('grid size-7 shrink-0 place-items-center rounded-md transition-colors [&_svg]:size-4', {
   variants: {
@@ -20,5 +21,5 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<ty
 
 /** 28px square row action (Horilla): light, red (danger) or green (success). */
 export function RowActionButton({ label, tone, className, ...props }: Props) {
-  return <button type="button" title={label} aria-label={label} className={cn(rowActionVariants({ tone }), className)} {...props} />;
+  return <Button variant="bare" type="button" title={label} aria-label={label} className={cn(rowActionVariants({ tone }), className)} {...props} />;
 }

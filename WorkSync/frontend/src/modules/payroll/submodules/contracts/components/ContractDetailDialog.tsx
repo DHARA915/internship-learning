@@ -90,10 +90,10 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
               </div>
               <div role="tablist" className="mt-4 flex gap-6 border-b border-border text-sm">
                 {(['terms', 'components'] as const).map((value) => (
-                  <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
+                  <Button variant="bare" key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
                     className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === value ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
                     {value === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {tab === 'terms' ? (

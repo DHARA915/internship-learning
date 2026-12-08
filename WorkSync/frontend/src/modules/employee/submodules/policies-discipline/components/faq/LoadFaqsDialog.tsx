@@ -72,12 +72,12 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
                 const isOpen = expanded === category;
                 return (
                   <section key={category} className="overflow-hidden rounded-md border border-primary-line">
-                    <button type="button" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : category)}
+                    <Button variant="bare" type="button" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : category)}
                       className="flex w-full items-center gap-2 bg-accent px-4 py-2.5 text-left text-sm font-medium text-primary">
                       <span className="flex-1">{category}</span>
                       {!!picked && <span className="text-xs font-normal text-text-soft">{picked} selected</span>}
                       {isOpen ? <Minus className="size-4" /> : <Plus className="size-4" />}
-                    </button>
+                    </Button>
                     {isOpen && (
                       <div className="p-3">
                         {ids.length ? (

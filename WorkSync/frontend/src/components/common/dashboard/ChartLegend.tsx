@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
 
 export interface LegendItem { name: string; color: string; value?: number }
 
@@ -25,9 +26,9 @@ export function ChartLegend({ items, limit = 3, moreLabel = (count) => `+${count
       ))}
       {hidden > 0 && (
         <li>
-          <button type="button" onClick={() => setAll((previousAll) => !previousAll)} className={cn('rounded-full border border-dashed border-primary-line px-3 py-1 text-xs font-medium text-primary hover:bg-accent')}>
+          <Button variant="bare" type="button" onClick={() => setAll((previousAll) => !previousAll)} className={cn('rounded-full border border-dashed border-primary-line px-3 py-1 text-xs font-medium text-primary hover:bg-accent')}>
             {all ? 'Show less' : moreLabel(hidden)}
-          </button>
+          </Button>
         </li>
       )}
     </ul>

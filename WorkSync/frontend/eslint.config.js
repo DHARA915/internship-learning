@@ -23,6 +23,17 @@ export default tseslint.config(
     },
   },
   {
+    // Every button is the shared Button component (variant="bare" for unstyled ones).
+    files: ['src/**/*.tsx'],
+    ignores: ['src/components/ui/button.tsx', 'src/**/*.test.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "JSXOpeningElement[name.name='button']",
+        message: 'Use the shared <Button> from @/components/ui/button (variant="bare" for an unstyled one).',
+      }],
+    },
+  },
+  {
     // shadcn/ui convention: primitives export their cva variants next to the component.
     files: ['src/components/ui/**/*.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

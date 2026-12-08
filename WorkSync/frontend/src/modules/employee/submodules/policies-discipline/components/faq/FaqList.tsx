@@ -6,6 +6,7 @@ import { ActionsMenu, type MenuAction } from '@/components/common/ActionsMenu';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { Faq } from '../../types/faq.types';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 interface Props {
   faqs: Faq[];
@@ -40,10 +41,10 @@ function FaqItem({ faq, open, onToggle, showCategory, actions }: { faq: Faq; ope
     <li className="overflow-hidden rounded-md border border-primary-line">
       {/* The whole row toggles; the question is the keyboard button, tags and ⋮ stay outside it. */}
       <div className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 bg-accent py-2 pr-2 pl-4" onClick={onToggle}>
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={(event) => { event.stopPropagation(); onToggle(); }}
+        <Button variant="bare" type="button" aria-expanded={open} aria-controls={panel} onClick={(event) => { event.stopPropagation(); onToggle(); }}
           className="min-w-[160px] flex-1 py-1 text-left text-sm font-medium text-primary outline-none focus-visible:underline">
           {faq.question}
-        </button>
+        </Button>
         <span className="flex items-center gap-1.5">
           {showCategory && <Badge className="bg-card py-px text-[11px] font-normal">{faq.category_title}</Badge>}
           <ColorTagList tags={faq.tags} />

@@ -87,17 +87,17 @@ export function DocumentGroupTable({
                     <input type="checkbox" className={box} aria-label={`Select ${group.title}`} checked={enabled} disabled={!ids.length}
                       ref={(input) => { if (input) input.indeterminate = some; }} onChange={() => onToggleGroup(group)} />
                   </span>
-                  <button type="button" aria-expanded={isOpen} onClick={() => onToggleOpen(group.id)}
+                  <Button variant="bare" type="button" aria-expanded={isOpen} onClick={() => onToggleOpen(group.id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-foreground">
                     <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-white" aria-label={`${ids.length} documents`}>{ids.length}</span>
                     <span className="truncate">{group.title}</span>
                     {group.description && <span className="hidden truncate text-xs font-normal text-muted-foreground md:inline">— {group.description}</span>}
-                  </button>
+                  </Button>
                   <ActionsMenu label={`Actions for ${group.title}`} actions={groupActions(group)} />
-                  <button type="button" aria-label={isOpen ? `Collapse ${group.title}` : `Expand ${group.title}`} onClick={() => onToggleOpen(group.id)}
+                  <Button variant="bare" type="button" aria-label={isOpen ? `Collapse ${group.title}` : `Expand ${group.title}`} onClick={() => onToggleOpen(group.id)}
                     className="grid size-7 place-items-center rounded-full hover:bg-muted">
                     <ChevronDown className={cn('size-4 transition-transform', isOpen && 'rotate-180')} />
-                  </button>
+                  </Button>
                 </div>
                 {isOpen && (
                   <div role="rowgroup">

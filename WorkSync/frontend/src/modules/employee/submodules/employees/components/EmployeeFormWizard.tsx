@@ -281,9 +281,9 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
             return (
               <li key={currentStep} className="flex items-center gap-2">
                 {index > 0 && <span aria-hidden className="hidden h-px w-10 bg-primary-line sm:block" />}
-                <button type="button" className={stepPill({ state })} aria-current={index === step ? 'step' : undefined} onClick={() => void goTo(index)}>
+                <Button variant="bare" type="button" className={stepPill({ state })} aria-current={index === step ? 'step' : undefined} onClick={() => void goTo(index)}>
                   <span className={stepNum({ state })}>{index < step ? <Check className="size-3" /> : index + 1}</span>{currentStep}
-                </button>
+                </Button>
               </li>
             );
           })}

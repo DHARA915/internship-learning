@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
 
 export interface ListGroup { key: string; label: string }
 
@@ -38,12 +39,12 @@ export function GroupedList<T extends { id: number | string }>({ items, groupBy,
         const isOpen = expandAll || !!open[key];
         return (
           <div key={key} role="rowgroup" className="border-b border-border last:border-b-0">
-            <button type="button" aria-expanded={isOpen} onClick={() => setOpen((previousOpen) => ({ ...previousOpen, [key]: !isOpen }))}
+            <Button variant="bare" type="button" aria-expanded={isOpen} onClick={() => setOpen((previousOpen) => ({ ...previousOpen, [key]: !isOpen }))}
               className="flex w-full items-center gap-3 bg-accent/60 px-4 py-2.5 text-left text-[13px] font-semibold hover:bg-accent">
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{group.items.length}</span>
               <span className="min-w-0 flex-1 truncate">{group.label}</span>
               <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
-            </button>
+            </Button>
             {isOpen && group.items.map((item) => (
               <div key={item.id} role="row" className="flex items-center gap-3 border-t border-border px-4 py-2 text-[13px]">
                 <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-[10px] font-semibold text-primary">{initials(itemLabel(item))}</span>

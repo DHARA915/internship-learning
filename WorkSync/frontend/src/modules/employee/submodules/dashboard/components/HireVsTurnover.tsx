@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import { ChartCard, SeriesChart } from '@/components/common/dashboard';
 import type { DashboardCharts } from '../types/dashboard.types';
+import { Button } from '@/components/ui/button';
 
 /** Hire vs Turnover: monthly lines for everyone, or hires and leavers per department, with Horilla's Overall / By Department switch. */
 export function HireVsTurnover({ t: value }: { t: DashboardCharts['turnover'] }) {
@@ -9,8 +10,8 @@ export function HireVsTurnover({ t: value }: { t: DashboardCharts['turnover'] })
   const toggle = (
     <div role="group" aria-label="Group" className="flex gap-1 rounded-md bg-muted p-0.5 text-xs">
       {(['overall', 'department'] as const).map((currentMode) => (
-        <button key={currentMode} type="button" aria-pressed={mode === currentMode} onClick={() => setMode(currentMode)}
-          className={cn('rounded px-2.5 py-1 font-medium', mode === currentMode ? 'bg-card text-primary shadow-sm' : 'text-text-soft')}>{currentMode === 'overall' ? 'Overall' : 'By Department'}</button>
+        <Button variant="bare" key={currentMode} type="button" aria-pressed={mode === currentMode} onClick={() => setMode(currentMode)}
+          className={cn('rounded px-2.5 py-1 font-medium', mode === currentMode ? 'bg-card text-primary shadow-sm' : 'text-text-soft')}>{currentMode === 'overall' ? 'Overall' : 'By Department'}</Button>
       ))}
     </div>
   );

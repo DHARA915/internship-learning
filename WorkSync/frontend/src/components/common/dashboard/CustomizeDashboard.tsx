@@ -15,7 +15,7 @@ function Row({ widget, shown, onToggle }: { widget: DashboardWidget; shown: bool
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-sm ${isDragging ? 'z-10 shadow-md' : ''}`}>
-      <button type="button" aria-label={`Move ${widget.label}`} className="cursor-grab text-text-soft touch-none" {...attributes} {...listeners}><Equal className="size-4" /></button>
+      <Button variant="bare" type="button" aria-label={`Move ${widget.label}`} className="cursor-grab text-text-soft touch-none" {...attributes} {...listeners}><Equal className="size-4" /></Button>
       <span className="flex-1">{widget.label}</span>
       <Switch checked={shown} onCheckedChange={onToggle} aria-label={`Show ${widget.label}`} />
     </li>

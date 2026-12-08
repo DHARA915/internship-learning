@@ -82,10 +82,10 @@ export function ShiftRosterTab() {
     const body = <CellBody cell={cell} />;
     if (!canEdit || !editable.has(row.employee.id) || cell.date < (data?.editable_from ?? todayIso)) return body;
     return (
-      <button type="button" aria-label={`Edit ${row.employee.name} on ${formatDate(cell.date)}`} onClick={() => setEditing({ employee: row.employee, cell })}
+      <Button variant="bare" type="button" aria-label={`Edit ${row.employee.name} on ${formatDate(cell.date)}`} onClick={() => setEditing({ employee: row.employee, cell })}
         className="group relative -m-1 inline-flex max-w-full items-center gap-1 rounded-md p-1 transition-colors hover:bg-accent">
         {body}<Pencil className="size-3 shrink-0 text-primary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-      </button>
+      </Button>
     );
   };
 

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/cn';
 import { DEMO_ACCOUNTS, isDemoMode } from '../constants/demo';
 import type { LoginFormValues } from '../schemas/login.schema';
+import { Button } from '@/components/ui/button';
 
 interface DemoCredentialsProps {
   selected: string;
@@ -18,12 +19,12 @@ export function DemoCredentials({ selected, onPick }: DemoCredentialsProps) {
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-1.5" role="group" aria-label="Sign in as">
         {DEMO_ACCOUNTS.map((account) => (
-          <button key={account.username} type="button" title={`${account.who} (${account.username})`} aria-pressed={account.username === current.username}
+          <Button variant="bare" key={account.username} type="button" title={`${account.who} (${account.username})`} aria-pressed={account.username === current.username}
             onClick={() => onPick({ username: account.username, password: account.password })}
             className={cn('rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-colors',
               account.username === current.username ? 'border-notice-foreground bg-notice-foreground text-notice' : 'border-notice-line text-notice-foreground hover:border-notice-foreground')}>
             {account.role}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

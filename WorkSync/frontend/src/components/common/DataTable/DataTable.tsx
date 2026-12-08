@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { DataTableColumn, SortOrder } from './types';
+import { Button } from '@/components/ui/button';
 
 const headerCellClasses = 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line-cell bg-surface-cell px-1.5 text-left text-base font-medium whitespace-nowrap text-foreground';
 const cellClasses = 'h-10 max-w-[260px] truncate rounded-sm border border-line-cell bg-surface-cell px-1.5 text-base text-text-soft group-hover:border-primary-line';
@@ -124,12 +125,12 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
               <Fragment key={key}>
                 <tr>
                   <td colSpan={colCount} className="p-0 pt-2">
-                    <button type="button" aria-expanded={isOpen} onClick={() => setOpenGroups({ ...open, [key]: !isOpen })}
+                    <Button variant="bare" type="button" aria-expanded={isOpen} onClick={() => setOpenGroups({ ...open, [key]: !isOpen })}
                       className="flex w-full items-center gap-3 rounded-sm border border-line-cell bg-accent px-3 py-3 text-left text-sm font-semibold hover:bg-accent/70">
                       <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{group.rows.length}</span>
                       <span className="min-w-0 flex-1 truncate">{group.label}</span>
                       <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
-                    </button>
+                    </Button>
                   </td>
                 </tr>
                 {isOpen && group.rows.map(renderRow)}

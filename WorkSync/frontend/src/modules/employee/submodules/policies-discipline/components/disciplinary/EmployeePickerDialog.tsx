@@ -34,9 +34,9 @@ function Section({ title, defaultOpen, children }: { title: string; defaultOpen?
   const [open, setOpen] = useState(!!defaultOpen);
   return (
     <div className="border-b border-border">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((previousOpen) => !previousOpen)} className="flex w-full items-center justify-between py-3 text-[13px] font-semibold">
+      <Button variant="bare" type="button" aria-expanded={open} onClick={() => setOpen((previousOpen) => !previousOpen)} className="flex w-full items-center justify-between py-3 text-[13px] font-semibold">
         {title}<ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
-      </button>
+      </Button>
       {open && <div className="space-y-2.5 pb-3">{children}</div>}
     </div>
   );

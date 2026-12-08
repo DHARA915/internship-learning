@@ -143,7 +143,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
                 inputClassName={settingsField.type === 'color' ? 'h-9 w-20 cursor-pointer p-1' : undefined} />;
           }
         })}
-        <button type="submit" hidden />
+        <Button variant="bare" type="submit" className="hidden" />
       </form>
     </DialogContent>
   );

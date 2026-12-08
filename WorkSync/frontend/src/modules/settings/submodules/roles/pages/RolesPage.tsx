@@ -39,14 +39,14 @@ export default function RolesPage() {
             <ul className="space-y-1">
               {roles.map((role) => (
                 <li key={role.id}>
-                  <button type="button" onClick={() => setSelectedId(role.id)} aria-current={selected?.id === role.id ? 'true' : undefined}
+                  <Button variant="bare" type="button" onClick={() => setSelectedId(role.id)} aria-current={selected?.id === role.id ? 'true' : undefined}
                     className={cn('flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors',
                       selected?.id === role.id ? 'bg-accent font-semibold text-primary' : 'hover:bg-muted')}>
                     <span className="min-w-0 truncate">{role.name}</span>
                     <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={role.auto_rule ? 'Given automatically' : `${role.user_count} active logins`}>
                       {role.auto_rule ? 'Auto' : <><Users className="size-3" />{role.user_count}</>}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

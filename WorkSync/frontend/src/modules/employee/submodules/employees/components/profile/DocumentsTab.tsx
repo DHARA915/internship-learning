@@ -53,13 +53,13 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
             <FormField type="text" id="doc-title" name="title" label="Title" placeholder="e.g. Passport" maxLength={150}
               value={title} onChange={(value) => setTitle(value)} error={errors.title} required />
             <FieldWrapper id="doc-file" label="Document" error={errors.document} required>
-              <button id="doc-file" type="button" onClick={() => input.current?.click()}
+              <Button variant="bare" id="doc-file" type="button" onClick={() => input.current?.click()}
                 onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); pick(event.dataTransfer.files[0]); }}
                 className={`flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed px-3 py-5 text-xs hover:border-primary hover:bg-accent ${errors.document ? 'border-destructive' : 'border-input'}`}>
                 <Upload className="size-5 text-primary" />
                 {file ? <span className="font-medium">{file.name} · {size(file.size)}</span> : <span>Drop a file here or <span className="text-primary">browse</span></span>}
                 <span className="text-muted-foreground">PDF, JPG, PNG or WebP · up to 10 MB</span>
-              </button>
+              </Button>
               <input ref={input} type="file" accept={ACCEPT} hidden aria-label="Document file" onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
             </FieldWrapper>
             <div className="flex justify-end">

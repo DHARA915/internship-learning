@@ -45,7 +45,7 @@ export function CreateRoleDialog({ open, roles, onClose, onCreated }: Props) {
           <FormField type="select" name="parent_role_id" label="Based on" value={parent} onChange={(value) => setParent(value ?? '')} options={parents}
             placeholder="Nothing (start empty)" error={errors.parent_role_id}
             helperText="The new role gets everything the chosen role has, plus what you add." />
-          <button type="submit" hidden />
+          <Button variant="bare" type="submit" className="hidden" />
         </form>
       </DialogContent>
     </Dialog>

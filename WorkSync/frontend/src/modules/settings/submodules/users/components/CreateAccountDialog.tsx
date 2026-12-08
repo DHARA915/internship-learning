@@ -69,7 +69,7 @@ export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
           <Controller control={control} name="role_ids" render={({ field: field }) => (
             <RolePicker roles={roles} value={field.value} onChange={field.onChange} />
           )} />
-          <button type="submit" hidden />
+          <Button variant="bare" type="submit" className="hidden" />
         </form>
       </DialogContent>
     </Dialog>

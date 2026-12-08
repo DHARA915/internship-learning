@@ -151,12 +151,12 @@ export default function EmployeeListPage() {
           <SearchInput value={searchText} onChange={setSearchText} />
           <div className="flex gap-1" role="group" aria-label="View mode">
             {(['list', 'card'] as const).map((mode) => (
-              <button key={mode} type="button" aria-label={mode === 'list' ? 'List view' : 'Card view'} aria-pressed={employeeListState.viewMode === mode}
+              <Button variant="bare" key={mode} type="button" aria-label={mode === 'list' ? 'List view' : 'Card view'} aria-pressed={employeeListState.viewMode === mode}
                 onClick={() => dispatch(A.setViewMode(mode))}
                 className={cn('grid h-[38px] w-[50px] place-items-center rounded-md border bg-secondary transition-colors',
                   employeeListState.viewMode === mode ? 'border-primary text-primary dark:bg-accent' : 'border-primary-line text-foreground hover:border-primary')}>
                 {mode === 'list' ? <List className="size-[18px]" /> : <LayoutGrid className="size-4" />}
-              </button>
+              </Button>
             ))}
           </div>
           <Button variant="outline" onClick={() => setFilterOpen(true)}>

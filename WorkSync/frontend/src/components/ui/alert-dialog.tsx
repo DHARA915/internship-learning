@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { cn } from '@/lib/cn';
+import { Button } from './button';
 
 interface ConfirmProps {
   open: boolean;
@@ -31,9 +32,9 @@ export function ConfirmDialog({ open, title, message, confirmLabel = 'OK', busy,
             : <AlertDialog.Title className="sr-only">Please confirm</AlertDialog.Title>}
           <AlertDialog.Description className={cn('text-sm text-text-soft', title ? 'mt-1.5' : 'mt-3')}>{message}</AlertDialog.Description>
           <div className="mt-4 flex justify-center gap-2">
-            <button type="button" className={cn(BUTTON, 'bg-success hover:brightness-90 focus-visible:ring-success')} disabled={busy} onClick={onConfirm}>
+            <Button variant="bare" type="button" className={cn(BUTTON, 'bg-success hover:brightness-90 focus-visible:ring-success')} disabled={busy} onClick={onConfirm}>
               {busy ? 'Please wait…' : confirmLabel}
-            </button>
+            </Button>
             <AlertDialog.Cancel className={cn(BUTTON, 'bg-destructive hover:brightness-90 focus-visible:ring-destructive')} disabled={busy}>Cancel</AlertDialog.Cancel>
           </div>
         </AlertDialog.Content>
