@@ -16,24 +16,24 @@ type Values = RequestFormValues & { work_type_id: string };
 
 /** Horilla "Work Type Request": Employee, Requesting Work Type, Requested Date / Till, Description and Permanent Request. */
 export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: { target: WorkTypeRequestFormTarget; /** A new request is for this employee (their profile). */ lockedEmployee?: number; onClose: () => void }) {
-  const { employeeId: me, isSuperAdmin, can } = usePermission();
+  const { employeeId: employeeId, isSuperAdmin, can } = usePermission();
   const [creatingWorkType, setCreatingWorkType] = useState(false);
   const { data: options } = useWorkTypeRequestOptions(!!target);
   const { save } = useWorkTypeRequestMutations();
   const { values, errors, set, submit, busy, row, editing } = useRequestForm<Values, WorkTypeRequest>({
     target, onClose, noun: 'work type request',
-    empty: () => ({ employee_id: lockedEmployee ? String(lockedEmployee) : me ? String(me) : '', work_type_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, description: '' }),
-    fromRow: (r, mode) => ({
-      employee_id: String(r.employee.id), work_type_id: String(r.work_type_id), requested_date: r.requested_date,
-      requested_till: r.requested_till ?? r.requested_date, is_permanent: r.is_permanent, description: r.description,
-      ...(mode === 'duplicate' && duplicateDates(r)),
+    empty: () => ({ employee_id: lockedEmployee ? String(lockedEmployee) : employeeId ? String(employeeId) : '', work_type_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, description: '' }),
+    fromRow: (workTypeRequest, mode) => ({
+      employee_id: String(workTypeRequest.employee.id), work_type_id: String(workTypeRequest.work_type_id), requested_date: workTypeRequest.requested_date,
+      requested_till: workTypeRequest.requested_till ?? workTypeRequest.requested_date, is_permanent: workTypeRequest.is_permanent, description: workTypeRequest.description,
+      ...(mode === 'duplicate' && duplicateDates(workTypeRequest)),
     }),
-    validate: (v, isEdit) => ({ ...validateRequest(v, isSuperAdmin, isEdit), ...(!v.work_type_id && { work_type_id: 'Requesting work type is required' }) }),
-    save: (v, id) => save.mutateAsync({
+    validate: (currentValues, isEdit) => ({ ...validateRequest(currentValues, isSuperAdmin, isEdit), ...(!currentValues.work_type_id && { work_type_id: 'Requesting work type is required' }) }),
+    save: (currentValues, id) => save.mutateAsync({
       id,
       input: {
-        employee_id: Number(v.employee_id), work_type_id: Number(v.work_type_id), requested_date: v.requested_date,
-        requested_till: v.is_permanent ? null : v.requested_till, is_permanent: v.is_permanent, description: v.description.trim(),
+        employee_id: Number(currentValues.employee_id), work_type_id: Number(currentValues.work_type_id), requested_date: currentValues.requested_date,
+        requested_till: currentValues.is_permanent ? null : currentValues.requested_till, is_permanent: currentValues.is_permanent, description: currentValues.description.trim(),
       },
     }),
   });
@@ -53,12 +53,12 @@ export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: {
 
   const title = editing ? 'Edit Work Type Request' : target?.mode === 'duplicate' ? 'Duplicate Work Type Request' : 'Work Type Request';
   return (
-    <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(a) => void submit(a)} onClose={onClose}>
+    <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(value) => void submit(value)} onClose={onClose}>
       <FormField type="select" name="employee_id" id="wtr-employee" label="Employee" required placeholder="---Choose Employee---"
-        options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee} onChange={(v) => set({ employee_id: v, work_type_id: '' })} />
+        options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee} onChange={(value) => set({ employee_id: value, work_type_id: '' })} />
       <FormField type="select" name="work_type_id" id="wtr-work-type" label="Requesting Work Type" required placeholder="Select option"
         options={workTypeOptions} value={values.work_type_id} error={errors.work_type_id}
-        onChange={(v) => (v === CREATE_WORK_TYPE ? setCreatingWorkType(true) : set({ work_type_id: v }))} />
+        onChange={(value) => (value === CREATE_WORK_TYPE ? setCreatingWorkType(true) : set({ work_type_id: value }))} />
       <RequestPeriodFields idPrefix="wtr" values={values} errors={errors} set={set} />
       <CreateConfigItemDialog type="work-types" open={creatingWorkType} onClose={() => setCreatingWorkType(false)} onCreated={(id) => id && set({ work_type_id: String(id) })} />
     </RequestFormDialog>

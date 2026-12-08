@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 class FakeEventSource {
   static all: FakeEventSource[] = [];
   closed = false;
-  handlers: Record<string, ((e: MessageEvent<string>) => void)[]> = {};
+  handlers: Record<string, ((event: MessageEvent<string>) => void)[]> = {};
   constructor(public url: string) { FakeEventSource.all.push(this); }
-  addEventListener(type: string, fn: (e: MessageEvent<string>) => void) { (this.handlers[type] ??= []).push(fn); }
+  addEventListener(type: string, callback: (event: MessageEvent<string>) => void) { (this.handlers[type] ??= []).push(callback); }
   close() { this.closed = true; }
   emit(topic: string) { this.handlers.change?.forEach((callback) => callback({ data: JSON.stringify({ topic }) } as MessageEvent<string>)); }
 }
@@ -45,12 +45,12 @@ describe('live hub', () => {
 
   it('two followers of one topic share it; stopping one keeps the other', async () => {
     const { subscribeLive } = await import('./liveHub');
-    const a = vi.fn(), b = vi.fn();
-    const stopA = subscribeLive('policies', a); subscribeLive('policies', b);
+    const mock = vi.fn(), currentMock = vi.fn();
+    const stopA = subscribeLive('policies', mock); subscribeLive('policies', currentMock);
     await flush();
     stopA(); await flush();
     open()[0]!.emit('policies');
-    expect([a.mock.calls.length, b.mock.calls.length]).toEqual([0, 1]);
+    expect([mock.mock.calls.length, currentMock.mock.calls.length]).toEqual([0, 1]);
     expect(FakeEventSource.all).toHaveLength(1);
   });
 });

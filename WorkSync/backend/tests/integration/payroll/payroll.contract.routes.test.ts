@@ -113,8 +113,8 @@ describe('/api/contracts', () => {
     repo.setStatus.mockResolvedValue(true);
     repo.findById.mockResolvedValue({ id: 5, contract_status: 'expired' } as never);
     const agent = await signedIn();
-    const ok = await agent.patch('/api/contracts/5/status').send({ contract_status: 'expired' });
-    expect(ok.status).toBe(200);
+    const response = await agent.patch('/api/contracts/5/status').send({ contract_status: 'expired' });
+    expect(response.status).toBe(200);
     expect(repo.setStatus).toHaveBeenCalledWith(5, 'expired');
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'gone' })).status).toBe(422);
     repo.setStatus.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505', constraint: 'employee_contracts_one_active' }));

@@ -9,7 +9,7 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q: unknown) => q) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder: unknown) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.shiftRoster.repository.js', () => ({
   shiftRosterRepository: {
     employees: vi.fn(), requests: vi.fn(async () => []), rotations: vi.fn(async () => []), overrides: vi.fn(async () => []),
@@ -24,11 +24,11 @@ const repo = vi.mocked(shiftRosterRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.shift_roster.${action}`, scope }));
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  access.expand.mockResolvedValue(g ? { roles: [ROLE], grants: g, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  access.expand.mockResolvedValue(grant ? { roles: [ROLE], grants: grant, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;
@@ -55,23 +55,23 @@ describe('/api/shift-roster', () => {
   const cells = async (agent: Awaited<ReturnType<typeof signedIn>>) => (await agent.get(`/api/shift-roster?${WEEK}`)).body.rows[0].cells;
 
   it('shows the regular shift on working days and OFF on days the shift has no schedule', async () => {
-    const c = await cells(await signedIn());
-    expect(c).toHaveLength(7);
-    expect(c[0]).toMatchObject({ date: '2026-12-07', shift_name: 'Regular Shift', off: false, source: 'regular', start_time: '09:00' });
-    expect(c[5]).toMatchObject({ date: '2026-12-12', shift_name: null, off: true });
+    const item = await cells(await signedIn());
+    expect(item).toHaveLength(7);
+    expect(item[0]).toMatchObject({ date: '2026-12-07', shift_name: 'Regular Shift', off: false, source: 'regular', start_time: '09:00' });
+    expect(item[5]).toMatchObject({ date: '2026-12-12', shift_name: null, off: true });
   });
 
   it('a roster change beats an approved request, which beats the rotation, which beats the regular shift', async () => {
     repo.rotations.mockResolvedValue([{ employee_id: 11, start_date: '2026-12-07', based_on: 'after', rotate_after_days: 1, rotate_every: null, archived_on: null, steps: [2, 1] }]);
-    let c = await cells(await signedIn());
-    expect(c.slice(0, 3).map((item: { source: string }) => item.source)).toEqual(['rotation', 'rotation', 'rotation']);
-    expect([c[0].shift_name, c[1].shift_name]).toEqual(['Night Shift', 'Regular Shift']); // step 0 on the start day, then the next
+    let currentItem = await cells(await signedIn());
+    expect(currentItem.slice(0, 3).map((item: { source: string }) => item.source)).toEqual(['rotation', 'rotation', 'rotation']);
+    expect([currentItem[0].shift_name, currentItem[1].shift_name]).toEqual(['Night Shift', 'Regular Shift']); // step 0 on the start day, then the next
     repo.requests.mockResolvedValue([{ employee_id: 11, reallocate_to: null, shift_id: 2, previous_shift_id: 1, requested_date: '2026-12-08', requested_till: '2026-12-08', is_permanent: false }]);
-    c = await cells(await signedIn());
-    expect(c[1]).toMatchObject({ source: 'request', shift_name: 'Night Shift' });
+    currentItem = await cells(await signedIn());
+    expect(currentItem[1]).toMatchObject({ source: 'request', shift_name: 'Night Shift' });
     repo.overrides.mockResolvedValue([{ employee_id: 11, roster_date: '2026-12-08', shift_id: null }]);
-    c = await cells(await signedIn());
-    expect(c[1]).toMatchObject({ source: 'roster', off: true });
+    currentItem = await cells(await signedIn());
+    expect(currentItem[1]).toMatchObject({ source: 'roster', off: true });
   });
 
   it('range rules: at most 31 days, to after from', async () => {
@@ -86,8 +86,8 @@ describe('/api/shift-roster', () => {
     expect(past.status).toBe(422);
     expect(past.body.errors.date_from).toMatch(/has passed/);
     expect(repo.setEntries).not.toHaveBeenCalled();
-    const ok = await agent.put('/api/shift-roster/entries').send({ employee_id: 11, date_from: '2099-01-01', date_to: '2099-01-03', shift_id: 2 });
-    expect(ok.body).toEqual({ updated: 3 });
+    const response = await agent.put('/api/shift-roster/entries').send({ employee_id: 11, date_from: '2099-01-01', date_to: '2099-01-03', shift_id: 2 });
+    expect(response.body).toEqual({ updated: 3 });
     expect(repo.setEntries).toHaveBeenCalledWith(11, ['2099-01-01', '2099-01-02', '2099-01-03'], 2, 5);
     expect((await agent.put('/api/shift-roster/entries').send({ employee_id: 11, date_from: '2099-01-01', shift_id: null })).body).toEqual({ updated: 1 });
     expect(repo.setEntries).toHaveBeenLastCalledWith(11, ['2099-01-01'], null, 5);
@@ -110,8 +110,8 @@ describe('/api/shift-roster', () => {
   });
 
   it('export can be limited to the selected employees', async () => {
-    const hr = await signedIn(grants('all', 'view', 'export'));
-    await hr.get(`/api/shift-roster/export?${WEEK}&ids=11,12`);
+    const testAgent = await signedIn(grants('all', 'view', 'export'));
+    await testAgent.get(`/api/shift-roster/export?${WEEK}&ids=11,12`);
     expect(repo.employees).toHaveBeenLastCalledWith(expect.objectContaining({ ids: '11,12' }), expect.anything());
   });
 
@@ -123,8 +123,8 @@ describe('/api/shift-roster', () => {
     const manager = await signedIn(grants('direct_reports', 'view', 'edit'));
     expect((await manager.get(`/api/shift-roster?${WEEK}`)).body.editable_ids).toEqual([11]);
     expect((await manager.put('/api/shift-roster/entries').send({ employee_id: 11, date_from: '2099-01-01', shift_id: 2 })).status).toBe(200);
-    const hr = await signedIn(grants('all', 'view', 'edit', 'export'));
-    const csv = await hr.get(`/api/shift-roster/export?${WEEK}`);
+    const testAgent = await signedIn(grants('all', 'view', 'edit', 'export'));
+    const csv = await testAgent.get(`/api/shift-roster/export?${WEEK}`);
     expect(csv.status).toBe(200);
     expect(csv.text).toMatch(/Employee,Badge ID,Department,2026-12-07/);
     expect(csv.text).toMatch(/Priya,B11,HR,Regular Shift/);

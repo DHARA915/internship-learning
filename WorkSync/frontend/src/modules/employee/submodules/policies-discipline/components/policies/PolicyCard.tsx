@@ -20,30 +20,30 @@ interface Props {
 }
 
 /** Horilla policy card: title with edit / delete, a short preview of the text, and View Policy. */
-export function PolicyCard({ policy: p, manage, onView, onEdit, onDelete, onTogglePublish, publishing }: Props) {
-  const audience = manage ? audienceLabel(p) : null;
+export function PolicyCard({ policy: policy, manage, onView, onEdit, onDelete, onTogglePublish, publishing }: Props) {
+  const audience = manage ? audienceLabel(policy) : null;
   return (
-    <ContentCard title={p.title}
+    <ContentCard title={policy.title}
       actions={(onEdit || onDelete) && <>
-        {onEdit && <RowActionButton label={`Edit ${p.title}`} onClick={onEdit}><SquarePen /></RowActionButton>}
-        {onDelete && <RowActionButton tone="danger" label={`Delete ${p.title}`} onClick={onDelete}><Trash2 /></RowActionButton>}
+        {onEdit && <RowActionButton label={`Edit ${policy.title}`} onClick={onEdit}><SquarePen /></RowActionButton>}
+        {onDelete && <RowActionButton tone="danger" label={`Delete ${policy.title}`} onClick={onDelete}><Trash2 /></RowActionButton>}
       </>}
       meta={manage && <>
-        {!p.is_published && <Badge>Draft</Badge>}
+        {!policy.is_published && <Badge>Draft</Badge>}
         {audience
           ? <Badge tone="neutral"><Users className="size-3" />{audience}</Badge>
           : <Badge tone="danger" title="Nobody can see this policy. Edit it and choose who sees it."><TriangleAlert className="size-3" />No audience</Badge>}
-        {!!p.attachment_count && <Badge tone="neutral"><Paperclip className="size-3" />{p.attachment_count}</Badge>}
+        {!!policy.attachment_count && <Badge tone="neutral"><Paperclip className="size-3" />{policy.attachment_count}</Badge>}
       </>}
       footer={<>
         <Button variant="light" className="flex-1" onClick={onView}>View Policy</Button>
         {onTogglePublish && (
-          <Button variant={p.is_published ? 'secondary' : 'primary'} disabled={publishing} onClick={onTogglePublish}>
-            {p.is_published ? <><EyeOff className="size-3.5" /> Unpublish</> : <><Eye className="size-3.5" /> Publish</>}
+          <Button variant={policy.is_published ? 'secondary' : 'primary'} disabled={publishing} onClick={onTogglePublish}>
+            {policy.is_published ? <><EyeOff className="size-3.5" /> Unpublish</> : <><Eye className="size-3.5" /> Publish</>}
           </Button>
         )}
       </>}>
-      <p className="line-clamp-3">{richTextExcerpt(p.body, 200) || 'None'}</p>
+      <p className="line-clamp-3">{richTextExcerpt(policy.body, 200) || 'None'}</p>
     </ContentCard>
   );
 }

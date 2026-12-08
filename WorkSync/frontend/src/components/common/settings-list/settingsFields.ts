@@ -37,12 +37,12 @@ export interface SettingsField {
 export interface SettingsStep { title: string; hint: string }
 
 /** Empty value for a field type. */
-export const emptyValue = (f: SettingsField): SettingsValue =>
-  (f.type === 'checkbox' || f.type === 'switch' ? false : f.type === 'multiselect' || f.type === 'lines' || f.type === 'selects' ? [] : '');
+export const emptyValue = (settingsField: SettingsField): SettingsValue =>
+  (settingsField.type === 'checkbox' || settingsField.type === 'switch' ? false : settingsField.type === 'multiselect' || settingsField.type === 'lines' || settingsField.type === 'selects' ? [] : '');
 
 /** A required field with nothing in it (`selects`: fewer than `min` picked). */
-export const isMissing = (f: SettingsField, v: SettingsValue | undefined) =>
-  !!f.required && (f.type === 'selects' ? ((v as string[] | undefined) ?? []).filter(Boolean).length < (f.min ?? 1) : isEmpty(v));
+export const isMissing = (settingsField: SettingsField, settingsValue: SettingsValue | undefined) =>
+  !!settingsField.required && (settingsField.type === 'selects' ? ((settingsValue as string[] | undefined) ?? []).filter(Boolean).length < (settingsField.min ?? 1) : isEmpty(settingsValue));
 
-export const isEmpty = (v: SettingsValue | undefined) => (Array.isArray(v) ? v.length === 0 : typeof v === 'boolean' ? false : !String(v ?? '').trim());
+export const isEmpty = (settingsValue: SettingsValue | undefined) => (Array.isArray(settingsValue) ? settingsValue.length === 0 : typeof settingsValue === 'boolean' ? false : !String(settingsValue ?? '').trim());
 

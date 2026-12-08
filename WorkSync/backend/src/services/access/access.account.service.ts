@@ -1,4 +1,4 @@
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { TEMP_PASSWORD_TTL_HOURS } from '../../constants/auth.js';
 import { AppError } from '../../utils/AppError.js';
 import { generateTemporaryPassword } from '../../utils/password.js';
@@ -19,8 +19,8 @@ const tempExpiry = () => new Date(Date.now() + TEMP_PASSWORD_TTL_HOURS * 3600_00
 async function suggestUsername(email: string | null, badge: string | null, fallback: string): Promise<string> {
   const base = ((email?.split('@')[0] ?? badge ?? fallback).toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 45)) || 'user';
   const stem = base.length >= 3 ? base : `${base}user`;
-  for (let i = 0; i < 100; i++) {
-    const candidate = i ? `${stem}${i + 1}` : stem;
+  for (let index = 0; index < 100; index++) {
+    const candidate = index ? `${stem}${index + 1}` : stem;
     if (!(await accountRepository.usernameTaken(candidate))) return candidate;
   }
   throw AppError.conflict('Could not pick a free username. Please enter one.');
@@ -30,9 +30,9 @@ async function suggestUsername(email: string | null, badge: string | null, fallb
 async function checkAssignable(actor: ResolvedAccess, roleIds: number[]) {
   const roles = await accountRepository.manualRoles(roleIds);
   if (roles.length !== roleIds.length) throw AppError.unprocessable('Please correct the highlighted fields', { role_ids: 'A selected role does not exist or is automatic' });
-  for (const r of roles) {
-    if (!accessService.covers(actor, await accessService.rolesAccess([r.id]))) {
-      throw AppError.forbidden(`You can't assign the ${r.name} role because it has permissions you don't have`);
+  for (const row of roles) {
+    if (!accessService.covers(actor, await accessService.rolesAccess([row.id]))) {
+      throw AppError.forbidden(`You can't assign the ${row.name} role because it has permissions you don't have`);
     }
   }
 }
@@ -42,8 +42,8 @@ async function manageable(actor: Actor, id: number, opts: { allowSelf?: boolean 
   const account = await accountRepository.findById(id);
   if (!account) throw AppError.notFound(NOT_FOUND);
   if (!opts.allowSelf && account.id === actor.userId) throw AppError.forbidden("You can't change your own account here");
-  if (account.employee_id) await accessService.requireReach(actor.access, P.account.edit, [account.employee_id]);
-  else if (accessService.scopeOf(actor.access, P.account.edit) !== 'all') throw AppError.forbidden();
+  if (account.employee_id) await accessService.requireReach(actor.access, PERMISSION_KEYS.account.edit, [account.employee_id]);
+  else if (accessService.scopeOf(actor.access, PERMISSION_KEYS.account.edit) !== 'all') throw AppError.forbidden();
   if (!accessService.covers(actor.access, await accessService.rolesAccess(account.roles.map((role) => role.id)))) {
     throw AppError.forbidden('This account has permissions you don\'t have, so you can\'t manage it');
   }
@@ -59,35 +59,35 @@ async function keepOneSuperAdmin(account: AccountListItem, removing: boolean) {
 }
 
 export const accountService = {
-  async list(access: ResolvedAccess, q: AccountQueryInput) {
-    const { rows, total } = await accountRepository.list(q, accessService.require(access, P.account.view));
-    return { data: rows, total, page: q.page, per_page: q.per_page };
+  async list(access: ResolvedAccess, queryBuilder: AccountQueryInput) {
+    const { rows, total } = await accountRepository.list(queryBuilder, accessService.require(access, PERMISSION_KEYS.account.view));
+    return { data: rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 
   candidates(access: ResolvedAccess, search?: string) {
-    return accountRepository.candidates(accessService.require(access, P.account.create), search);
+    return accountRepository.candidates(accessService.require(access, PERMISSION_KEYS.account.create), search);
   },
 
   /** Roles the actor may assign by hand, for the role picker. */
   async assignableRoles(access: ResolvedAccess) {
-    accessService.require(access, P.account.view);
+    accessService.require(access, PERMISSION_KEYS.account.view);
     const roles = await accountRepository.manualRoles();
     const out = [];
-    for (const r of roles) out.push({ ...r, assignable: accessService.covers(access, await accessService.rolesAccess([r.id])) });
+    for (const row of roles) out.push({ ...row, assignable: accessService.covers(access, await accessService.rolesAccess([row.id])) });
     return out;
   },
 
   async get(access: ResolvedAccess, id: number) {
     const account = await accountRepository.findById(id);
     if (!account) throw AppError.notFound(NOT_FOUND);
-    if (account.employee_id) await accessService.requireReach(access, P.account.view, [account.employee_id]);
-    else if (accessService.scopeOf(access, P.account.view) !== 'all') throw AppError.notFound(NOT_FOUND);
+    if (account.employee_id) await accessService.requireReach(access, PERMISSION_KEYS.account.view, [account.employee_id]);
+    else if (accessService.scopeOf(access, PERMISSION_KEYS.account.view) !== 'all') throw AppError.notFound(NOT_FOUND);
     return account;
   },
 
   /** Creates a login with a one-time temporary password (shown once, valid 72 h, must be changed at first sign-in). */
   async create(actor: Actor, input: CreateAccountInput) {
-    await accessService.requireReach(actor.access, P.account.create, [input.employee_id]);
+    await accessService.requireReach(actor.access, PERMISSION_KEYS.account.create, [input.employee_id]);
     const employee = await accountRepository.employee(input.employee_id);
     if (!employee) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'Employee not found' });
     if (!employee.is_active) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'This employee is archived' });

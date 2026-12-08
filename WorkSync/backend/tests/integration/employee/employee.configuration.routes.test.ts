@@ -14,12 +14,12 @@ vi.mock('../../../src/repositories/employee/employee.configuration.repository.js
     'rotating-shifts': { table: 'rotating_shift_steps', parent: 'rotating_shift_id', ref: 'shift_id', refTable: 'shifts' },
   };
   return {
-    configLabel: (t: string) => t,
-    configSteps: (t: string) => steps[t],
+    configLabel: (text: string) => text,
+    configSteps: (text: string) => steps[text],
     configurationRepository: {
       list: vi.fn(), findById: vi.fn(), findNames: vi.fn(), countExisting: vi.fn(), create: vi.fn(), update: vi.fn(),
       setSteps: vi.fn(), scheduledDays: vi.fn(async () => []), usage: vi.fn(async () => new Map()), remove: vi.fn(),
-      transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({})),
+      transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({})),
     },
   };
 });
@@ -100,9 +100,9 @@ describe('/api/configuration/:type', () => {
 
     repo.create.mockResolvedValueOnce(7).mockResolvedValueOnce(8);
     repo.findById.mockResolvedValue({ id: 7, name: 'Regular Shift' } as never);
-    const ok = await agent.post('/api/configuration/shift-schedules').send({ ...hours, days: ['tuesday', 'wednesday'] });
-    expect(ok.status).toBe(201);
-    expect(ok.body.created).toBe(2);
+    const response = await agent.post('/api/configuration/shift-schedules').send({ ...hours, days: ['tuesday', 'wednesday'] });
+    expect(response.status).toBe(201);
+    expect(response.body.created).toBe(2);
     expect(repo.create.mock.calls.map((call) => (call[1] as { day: string }).day)).toEqual(['tuesday', 'wednesday']);
   });
 

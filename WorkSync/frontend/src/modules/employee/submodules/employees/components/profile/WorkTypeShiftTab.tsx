@@ -19,8 +19,8 @@ function Count({ sub, employeeId }: { sub: Sub; employeeId: number }) {
   const shiftSwaps = useShiftRequests({ tab: 'allocations', employee_id });
   const rotatingShift = useRotationAssigns('shift', { status: 'active', employee_id });
   const rotatingWorkType = useRotationAssigns('work_type', { status: 'active', employee_id });
-  const q = { 'work-type-request': workTypeRequests, 'shift-request': shiftRequests, 'shift-allocation': shiftSwaps, 'rotating-shift': rotatingShift, 'rotating-work-type': rotatingWorkType }[sub];
-  return <TabCount value={q.data?.length ?? 0} />;
+  const queryBuilder = { 'work-type-request': workTypeRequests, 'shift-request': shiftRequests, 'shift-allocation': shiftSwaps, 'rotating-shift': rotatingShift, 'rotating-work-type': rotatingWorkType }[sub];
+  return <TabCount value={queryBuilder.data?.length ?? 0} />;
 }
 
 const REQUEST = Object.fromEntries(REQUEST_TABS.map((tab) => [tab.value, tab])) as Record<(typeof REQUEST_TABS)[number]['value'], (typeof REQUEST_TABS)[number]>;
@@ -37,7 +37,7 @@ export function WorkTypeShiftTab({ employeeId }: { employeeId: number }) {
   const sub = subs.find((currentSub) => currentSub.id === chosen)?.id ?? subs[0]?.id;
   if (!sub) return null;
   return (
-    <Tabs value={sub} onValueChange={(v) => setChosen(v as Sub)} className="space-y-4">
+    <Tabs value={sub} onValueChange={(value) => setChosen(value as Sub)} className="space-y-4">
       <TabsList look="sub" aria-label="Sections">
         {subs.map((currentSub) => <TabsTrigger key={currentSub.id} value={currentSub.id} look="sub"><Count sub={currentSub.id} employeeId={employeeId} />{currentSub.label}</TabsTrigger>)}
       </TabsList>

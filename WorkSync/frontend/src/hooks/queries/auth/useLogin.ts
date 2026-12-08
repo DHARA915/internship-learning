@@ -3,9 +3,9 @@ import { authService } from '@/modules/auth';
 import { queryKeys } from '../queryKeys';
 
 export function useLogin() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authService.login,
-    onSuccess: (session) => qc.setQueryData(queryKeys.auth.me(), session),
+    onSuccess: (session) => queryClient.setQueryData(queryKeys.auth.me(), session),
   });
 }

@@ -29,54 +29,54 @@ interface FilterDrawerProps {
 export function FilterDrawer({ open, onOpenChange, title, sections, values, onApply }: FilterDrawerProps) {
   const [draft, setDraft] = useState<FilterValues>(values);
   const [find, setFind] = useState('');
-  const set = (k: string, v: string) => setDraft((d) => ({ ...d, [k]: v || undefined }));
-  const match = (f: FilterField) => !find || f.label.toLowerCase().includes(find.toLowerCase());
-  const clean = (v: FilterValues) => Object.fromEntries(Object.entries(v).filter(([, value]) => value)) as FilterValues;
+  const set = (key: string, value: string) => setDraft((previousDraft) => ({ ...previousDraft, [key]: value || undefined }));
+  const match = (filterField: FilterField) => !find || filterField.label.toLowerCase().includes(find.toLowerCase());
+  const clean = (filterValues: FilterValues) => Object.fromEntries(Object.entries(filterValues).filter(([, value]) => value)) as FilterValues;
 
-  const renderField = (f: FilterField): ReactNode => {
-    if (!match(f)) return null;
-    const id = `filter-${f.key}`;
-    const wrap = (node: ReactNode) => <div key={f.key} className={f.half ? 'col-span-1 min-w-0' : 'col-span-2 min-w-0'}>{node}</div>;
-    switch (f.type) {
+  const renderField = (filterField: FilterField): ReactNode => {
+    if (!match(filterField)) return null;
+    const id = `filter-${filterField.key}`;
+    const wrap = (node: ReactNode) => <div key={filterField.key} className={filterField.half ? 'col-span-1 min-w-0' : 'col-span-2 min-w-0'}>{node}</div>;
+    switch (filterField.type) {
       case 'number':
         return wrap(<>
-          <label htmlFor={id} className={labelCls}>{f.label}</label>
-          <Input id={id} type="number" min={0} inputMode="decimal" className={inputCls} placeholder={f.placeholder ?? f.label} value={draft[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
+          <label htmlFor={id} className={labelCls}>{filterField.label}</label>
+          <Input id={id} type="number" min={0} inputMode="decimal" className={inputCls} placeholder={filterField.placeholder ?? filterField.label} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
         </>);
       case 'multiselect':
         return wrap(<>
-          <label htmlFor={id} className={labelCls}>{f.label}</label>
-          <MultiCombobox id={id} aria-label={f.label} value={(draft[f.key] ?? '').split(',').filter(Boolean)} onChange={(v) => set(f.key, v.join(','))}
-            options={f.options.map((option) => ({ value: String(option.value), label: option.label }))} placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
+          <label htmlFor={id} className={labelCls}>{filterField.label}</label>
+          <MultiCombobox id={id} aria-label={filterField.label} value={(draft[filterField.key] ?? '').split(',').filter(Boolean)} onChange={(currentValues) => set(filterField.key, currentValues.join(','))}
+            options={filterField.options.map((option) => ({ value: String(option.value), label: option.label }))} placeholder={filterField.placeholder ?? `Select ${filterField.label.toLowerCase()}...`} />
         </>);
       case 'text':
         return wrap(
           <div>
-            <label htmlFor={id} className={labelCls}>{f.label}</label>
-            <Input id={id} className={inputCls} placeholder={f.placeholder ?? f.label} value={draft[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
+            <label htmlFor={id} className={labelCls}>{filterField.label}</label>
+            <Input id={id} className={inputCls} placeholder={filterField.placeholder ?? filterField.label} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
           </div>
         );
       case 'select': {
-        const options = typeof f.options === 'function' ? f.options(draft) : f.options;
+        const options = typeof filterField.options === 'function' ? filterField.options(draft) : filterField.options;
         return wrap(
           <div>
-            <label htmlFor={id} className={labelCls}>{f.label}</label>
-            <Combobox id={id} value={draft[f.key] ?? ''} onChange={(v) => set(f.key, v)} options={options.map((option) => ({ value: String(option.value), label: option.label }))}
-              placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} />
+            <label htmlFor={id} className={labelCls}>{filterField.label}</label>
+            <Combobox id={id} value={draft[filterField.key] ?? ''} onChange={(value) => set(filterField.key, value)} options={options.map((option) => ({ value: String(option.value), label: option.label }))}
+              placeholder={filterField.placeholder ?? `Select ${filterField.label.toLowerCase()}...`} />
           </div>
         );
       }
       case 'segmented':
         return wrap(
           <div>
-            <span className={labelCls}>{f.label}</span>
-            <div role="radiogroup" aria-label={f.label} className="flex overflow-hidden rounded-lg border border-line-filter">
-              {f.options.map((option, index) => {
-                const on = (draft[f.key] ?? '') === String(option.value);
+            <span className={labelCls}>{filterField.label}</span>
+            <div role="radiogroup" aria-label={filterField.label} className="flex overflow-hidden rounded-lg border border-line-filter">
+              {filterField.options.map((option, index) => {
+                const selected = (draft[filterField.key] ?? '') === String(option.value);
                 return (
-                  <Button key={option.label} variant="ghost" role="radio" aria-checked={on} onClick={() => set(f.key, String(option.value))}
+                  <Button key={option.label} variant="ghost" role="radio" aria-checked={selected} onClick={() => set(filterField.key, String(option.value))}
                     className={cn('h-[34px] flex-1 rounded-none border-0 text-xs font-medium', index > 0 && 'border-l border-line-filter',
-                      on ? 'bg-primary/[0.08] text-primary hover:bg-primary/[0.08] hover:text-primary' : 'text-text-label hover:bg-transparent hover:text-foreground')}>{option.label}</Button>
+                      selected ? 'bg-primary/[0.08] text-primary hover:bg-primary/[0.08] hover:text-primary' : 'text-text-label hover:bg-transparent hover:text-foreground')}>{option.label}</Button>
                 );
               })}
             </div>
@@ -85,10 +85,10 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
       case 'dateRange':
         return wrap(
           <div>
-            <span className={labelCls}>{f.label}</span>
+            <span className={labelCls}>{filterField.label}</span>
             <div className="grid grid-cols-2 gap-3">
-              <Input type="date" aria-label={`${f.label} from`} className={inputCls} value={draft[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
-              <Input type="date" aria-label={`${f.label} to`} className={inputCls} value={draft[f.toKey] ?? ''} onChange={(e) => set(f.toKey, e.target.value)} />
+              <Input type="date" aria-label={`${filterField.label} from`} className={inputCls} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
+              <Input type="date" aria-label={`${filterField.label} to`} className={inputCls} value={draft[filterField.toKey] ?? ''} onChange={(event) => set(filterField.toKey, event.target.value)} />
             </div>
           </div>
         );
@@ -96,7 +96,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
   };
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (o) { setDraft(values); setFind(''); } onOpenChange(o); }}>
+    <Sheet open={open} onOpenChange={(currentOpen) => { if (currentOpen) { setDraft(values); setFind(''); } onOpenChange(currentOpen); }}>
       <SheetContent title={title} footer={(
         <>
           <Button variant="link" className="gap-1 text-[12.5px] font-semibold text-danger-text" onClick={() => { setDraft({}); onApply({}); }}>
@@ -108,7 +108,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         </>
       )}>
         <div className="border-b border-border px-5 pb-4">
-          <input placeholder="Find a filter" aria-label="Find a filter" value={find} onChange={(e) => setFind(e.target.value)}
+          <input placeholder="Find a filter" aria-label="Find a filter" value={find} onChange={(event) => setFind(event.target.value)}
             className="h-9 w-full rounded-lg border border-line-filter bg-surface-find px-3 text-[12.5px] outline-none focus:border-primary" />
         </div>
         <div className="space-y-4 px-5 py-4">
@@ -125,7 +125,7 @@ function Accordion({ title, icon, defaultOpen = false, children }: { title: stri
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section>
-      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="h-auto w-full justify-start gap-2 rounded-none border-0 px-0 py-1.5 text-[13px] font-bold hover:bg-transparent">
+      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen((previousOpen) => !previousOpen)} className="h-auto w-full justify-start gap-2 rounded-none border-0 px-0 py-1.5 text-[13px] font-bold hover:bg-transparent">
         <ChevronDown className={cn('size-3 text-text-label transition-transform', !open && '-rotate-90')} />{icon}{title}
       </Button>
       {open && <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3.5">{children}</div>}

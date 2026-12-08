@@ -24,16 +24,16 @@ const triggerVariants = cva('inline-flex items-center gap-2 whitespace-nowrap tr
   defaultVariants: { look: 'pill' },
 });
 
-export function TabsList({ className, look, ...p }: ComponentPropsWithoutRef<typeof TabsPrimitive.List> & VariantProps<typeof listVariants>) {
-  return <TabsPrimitive.List className={cn(listVariants({ look }), className)} {...p} />;
+export function TabsList({ className, look, ...rest }: ComponentPropsWithoutRef<typeof TabsPrimitive.List> & VariantProps<typeof listVariants>) {
+  return <TabsPrimitive.List className={cn(listVariants({ look }), className)} {...rest} />;
 }
 
-export function TabsTrigger({ className, look, ...p }: ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & VariantProps<typeof triggerVariants>) {
-  return <TabsPrimitive.Trigger className={cn(triggerVariants({ look }), className)} {...p} />;
+export function TabsTrigger({ className, look, ...rest }: ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & VariantProps<typeof triggerVariants>) {
+  return <TabsPrimitive.Trigger className={cn(triggerVariants({ look }), className)} {...rest} />;
 }
 
-export function TabsContent({ className, ...p }: ComponentPropsWithoutRef<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content className={cn('outline-none', className)} {...p} />;
+export function TabsContent({ className, ...rest }: ComponentPropsWithoutRef<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content className={cn('outline-none', className)} {...rest} />;
 }
 
 /** Red count bubble used on sub tabs ("0 Work Type Request"). */

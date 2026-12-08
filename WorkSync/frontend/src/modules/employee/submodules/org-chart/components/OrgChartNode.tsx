@@ -32,7 +32,7 @@ interface Props {
   /** Expanded person per level, from the top (one branch open per level, like Horilla). */
   expanded: number[];
   search: OrgSearchPath | null;
-  onToggle: (node: OrgNode, depth: number, el: HTMLElement) => void;
+  onToggle: (node: OrgNode, depth: number, element: HTMLElement) => void;
 }
 
 /** One person + (when open) their direct reports, recursively. */
@@ -45,16 +45,16 @@ export function OrgChartNode({ node, depth, expanded, search, onToggle }: Props)
   const canToggle = count > 0 && !search;
   // The whole card opens / closes the team (Horilla), but not when the click ends a drag of the chart.
   const down = useRef<{ x: number; y: number } | null>(null);
-  const toggle = (e: MouseEvent<HTMLDivElement>) => {
-    const d = down.current;
+  const toggle = (event: MouseEvent<HTMLDivElement>) => {
+    const dragState = down.current;
     down.current = null;
-    if (!canToggle || (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4)) return;
-    onToggle(node, depth, e.currentTarget);
+    if (!canToggle || (dragState && Math.hypot(event.clientX - dragState.x, event.clientY - dragState.y) > 4)) return;
+    onToggle(node, depth, event.currentTarget);
   };
 
   return (
     <>
-      <div data-node-id={member.id} onClick={toggle} onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
+      <div data-node-id={member.id} onClick={toggle} onPointerDown={(event) => { down.current = { x: event.clientX, y: event.clientY }; }}
         className={card({ tone, faded: !!search && search.matchId !== member.id, clickable: canToggle })}>
         <Avatar src={member.photo_url} name={member.name} alt={member.name} colorSeed={member.id} size="lg" className="rounded-full ring-3 ring-chart-ring" />
         <p className="mt-2.5 w-full truncate text-sm leading-[21px] font-semibold text-chart-node-name" title={member.name}>{member.name}</p>

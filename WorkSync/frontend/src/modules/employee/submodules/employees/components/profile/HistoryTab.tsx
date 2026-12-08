@@ -15,40 +15,40 @@ const MODELS = ['Personal Information', 'Work Information', 'Bank Information'];
 
 const dayKey = (iso: string) => new Date(iso).toDateString();
 function dayLabel(iso: string) {
-  const d = new Date(iso);
+  const date = new Date(iso);
   const today = new Date();
   const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return formatDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  if (date.toDateString() === today.toDateString()) return 'Today';
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return formatDate(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`);
 }
-const summary = (h: HistoryEntry) => {
-  const first = h.changes[0]?.field.toLowerCase() ?? 'details';
-  const more = h.changes.length - 1;
+const summary = (historyEntry: HistoryEntry) => {
+  const first = historyEntry.changes[0]?.field.toLowerCase() ?? 'details';
+  const more = historyEntry.changes.length - 1;
   return more > 0 ? `updated ${first} and ${more} other field${more > 1 ? 's' : ''}` : `updated ${first}`;
 };
 
-const Value = ({ v, next }: { v: string | null; next?: boolean }) => (
-  <span className={`rounded px-1.5 py-0.5 text-[11.5px] break-all ${next ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{v ?? 'None'}</span>
+const Value = ({ v: value, next }: { v: string | null; next?: boolean }) => (
+  <span className={`rounded px-1.5 py-0.5 text-[11.5px] break-all ${next ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{value ?? 'None'}</span>
 );
 
 /** History tab: every saved change to the employee, filterable by section and date, newest first. */
 export function HistoryTab({ employeeId, name }: { employeeId: number; name: string }) {
   const [model, setModel] = useState('');
   const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [until, setTo] = useState('');
   const [sort, setSort] = useState<HistorySort>('newest');
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim(), 300);
-  const params: HistoryParams = { model: model || undefined, from: from || undefined, to: to || undefined, sort, search: search || undefined };
+  const params: HistoryParams = { model: model || undefined, from: from || undefined, to: until || undefined, sort, search: search || undefined };
   const { data, isPending, isError, error } = useEmployeeHistory(employeeId, params);
 
   const days = useMemo(() => {
     const groups: { key: string; label: string; items: HistoryEntry[] }[] = [];
-    for (const h of data ?? []) {
-      const key = dayKey(h.created_at);
+    for (const historyEntry of data ?? []) {
+      const key = dayKey(historyEntry.created_at);
       const last = groups[groups.length - 1];
-      if (last?.key === key) last.items.push(h); else groups.push({ key, label: dayLabel(h.created_at), items: [h] });
+      if (last?.key === key) last.items.push(historyEntry); else groups.push({ key, label: dayLabel(historyEntry.created_at), items: [historyEntry] });
     }
     return groups;
   }, [data]);
@@ -58,14 +58,14 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <label className="w-48"><span className={label}>Model</span>
-          <Select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)}>
+          <Select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value)}>
             <option value="">All</option>{MODELS.map((currentModel) => <option key={currentModel} value={currentModel}>{currentModel}</option>)}
           </Select>
         </label>
-        <label className="w-40"><span className={label}>From</span><Input type="date" aria-label="From" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="w-40"><span className={label}>To</span><Input type="date" aria-label="To" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+        <label className="w-40"><span className={label}>From</span><Input type="date" aria-label="From" value={from} max={until || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
+        <label className="w-40"><span className={label}>To</span><Input type="date" aria-label="To" value={until} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
         <label className="w-40"><span className={label}>Sort</span>
-          <Select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as HistorySort)}>
+          <Select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value as HistorySort)}>
             <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
           </Select>
         </label>
@@ -80,7 +80,7 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
       </div>
 
       {isPending ? <PageLoader inline /> : isError ? <p className="py-6 text-center text-sm text-destructive">{(error as Error).message}</p> : !days.length ? (
-        <EmptyState icon={History} title={model || from || to || search ? 'No changes match these filters' : 'No changes have been recorded yet'} />
+        <EmptyState icon={History} title={model || from || until || search ? 'No changes match these filters' : 'No changes have been recorded yet'} />
       ) : (
         <ol aria-label="Activity history" className="space-y-5">
           {days.map((day) => (

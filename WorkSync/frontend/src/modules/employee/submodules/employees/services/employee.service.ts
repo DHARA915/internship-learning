@@ -6,29 +6,29 @@ import { emptyEmployeeForm } from '../schemas/employee.schema';
 import type { EmployeeDetail, EmployeeFilters, EmployeeListParams, EmployeeLookups, LookupType, EmployeePage } from '../types/employee.types';
 
 /** Form strings → API payload ('' → null, ids/numbers → numbers). */
-export function toPayload(v: EmployeeFormValues) {
-  const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([key, value]) => [key, value === '' ? null : value]));
-  const num = (x: string) => (x === '' ? null : Number(x));
-  const { tag_ids, ...work } = v.work;
+export function toPayload(values: EmployeeFormValues) {
+  const clean = (record: Record<string, unknown>) => Object.fromEntries(Object.entries(record).map(([key, value]) => [key, value === '' ? null : value]));
+  const num = (item: string) => (item === '' ? null : Number(item));
+  const { tag_ids, ...work } = values.work;
   const workOut = clean(work);
-  for (const k of Object.keys(workOut)) if (k.endsWith('_id')) workOut[k] = num(String(work[k as keyof typeof work] ?? ''));
+  for (const key of Object.keys(workOut)) if (key.endsWith('_id')) workOut[key] = num(String(work[key as keyof typeof work] ?? ''));
   return {
-    personal: { ...clean(v.personal), experience: num(v.personal.experience), children: num(v.personal.children) },
+    personal: { ...clean(values.personal), experience: num(values.personal.experience), children: num(values.personal.children) },
     work: { ...workOut, tag_ids: tag_ids.map(Number) },
-    bank: Object.values(v.bank).some(Boolean) ? clean(v.bank) : null,
+    bank: Object.values(values.bank).some(Boolean) ? clean(values.bank) : null,
   };
 }
 
 /** API detail → form strings. */
-export function toFormValues(d: EmployeeDetail): EmployeeFormValues {
+export function toFormValues(employeeDetail: EmployeeDetail): EmployeeFormValues {
   const base = emptyEmployeeForm();
-  const str = (x: unknown) => (x === null || x === undefined ? '' : String(x));
+  const str = (item: unknown) => (item === null || item === undefined ? '' : String(item));
   const fill = <T extends Record<string, string>>(target: T, src: Record<string, unknown> | null) =>
     Object.fromEntries(Object.keys(target).map((key) => [key, str(src?.[key])])) as T;
   return {
-    personal: fill(base.personal, d.employee),
-    work: { ...fill(base.work as unknown as Record<string, string>, d.work), tag_ids: d.tag_ids.map(String) } as EmployeeFormValues['work'],
-    bank: fill(base.bank, d.bank),
+    personal: fill(base.personal, employeeDetail.employee),
+    work: { ...fill(base.work as unknown as Record<string, string>, employeeDetail.work), tag_ids: employeeDetail.tag_ids.map(String) } as EmployeeFormValues['work'],
+    bank: fill(base.bank, employeeDetail.bank),
   };
 }
 
@@ -62,8 +62,8 @@ export const employeeService = {
   },
   /** Browser download of the CSV export (current filters, or the given ids). */
   exportCsv(params: Partial<EmployeeListParams> & EmployeeFilters, ids?: number[]) {
-    const qs = toQueryString({ ...params, page: undefined, per_page: undefined, ids: ids?.length ? ids.join(',') : undefined });
-    window.location.href = `${httpClient.defaults.baseURL}${endpoints.employees.export}${qs}`;
+    const queryString = toQueryString({ ...params, page: undefined, per_page: undefined, ids: ids?.length ? ids.join(',') : undefined });
+    window.location.href = `${httpClient.defaults.baseURL}${endpoints.employees.export}${queryString}`;
   },
   async uploadPhoto(id: number, file: File): Promise<string> {
     const body = new FormData();

@@ -9,9 +9,9 @@ const pad = 'size-auto rounded-none border-0 text-white/85 hover:bg-transparent 
 /** Horilla's dark zoom buttons + arrow pad (top right of the chart). */
 export function OrgChartControls() {
   const { zoomIn, zoomOut, setTransform, instance } = useControls();
-  const move = (dx: number, dy: number) => {
+  const move = (deltaX: number, deltaY: number) => {
     const { positionX, positionY, scale } = instance.transformState;
-    setTransform(positionX + dx, positionY + dy, scale, 200);
+    setTransform(positionX + deltaX, positionY + deltaY, scale, 200);
   };
   const zoomBtn = (label: string, icon: ReactNode, onClick: () => void) => (
     <Button size="icon" aria-label={label} title={label} onClick={onClick}

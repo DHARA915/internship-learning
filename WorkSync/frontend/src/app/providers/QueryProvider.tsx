@@ -6,7 +6,7 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 
 // Devtools are only downloaded in development.
 const Devtools = import.meta.env.DEV
-  ? lazy(() => import('@tanstack/react-query-devtools').then((m) => ({ default: m.ReactQueryDevtools })))
+  ? lazy(() => import('@tanstack/react-query-devtools').then((result) => ({ default: result.ReactQueryDevtools })))
   : () => null;
 
 export function QueryProvider({ children }: { children: ReactNode }) {

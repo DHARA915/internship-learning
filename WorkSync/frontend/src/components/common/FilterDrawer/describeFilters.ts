@@ -7,24 +7,24 @@ import type { FilterSection, FilterValues } from './types';
  */
 export function describeFilters(sections: FilterSection[], values: FilterValues): AppliedFilter[] {
   const out: AppliedFilter[] = [];
-  for (const f of sections.flatMap((section) => section.fields)) {
-    if (f.type === 'dateRange') {
-      const from = values[f.key];
-      const to = values[f.toKey];
-      if (from) out.push({ key: f.key, label: `${f.label} from`, value: from });
-      if (to) out.push({ key: f.toKey, label: `${f.label} to`, value: to });
+  for (const filterField of sections.flatMap((section) => section.fields)) {
+    if (filterField.type === 'dateRange') {
+      const from = values[filterField.key];
+      const toValue = values[filterField.toKey];
+      if (from) out.push({ key: filterField.key, label: `${filterField.label} from`, value: from });
+      if (toValue) out.push({ key: filterField.toKey, label: `${filterField.label} to`, value: toValue });
       continue;
     }
-    const v = values[f.key];
-    if (!v) continue;
-    if (f.type === 'multiselect') {
-      const labels = v.split(',').filter(Boolean).map((item) => f.options.find((option) => String(option.value) === item)?.label ?? item);
-      out.push({ key: f.key, label: f.label, value: labels.join(', ') });
-    } else if (f.type === 'select' || f.type === 'segmented') {
-      const options = typeof f.options === 'function' ? f.options(values) : f.options;
-      out.push({ key: f.key, label: f.label, value: options.find((option) => String(option.value) === v)?.label ?? v });
+    const value = values[filterField.key];
+    if (!value) continue;
+    if (filterField.type === 'multiselect') {
+      const labels = value.split(',').filter(Boolean).map((item) => filterField.options.find((option) => String(option.value) === item)?.label ?? item);
+      out.push({ key: filterField.key, label: filterField.label, value: labels.join(', ') });
+    } else if (filterField.type === 'select' || filterField.type === 'segmented') {
+      const options = typeof filterField.options === 'function' ? filterField.options(values) : filterField.options;
+      out.push({ key: filterField.key, label: filterField.label, value: options.find((option) => String(option.value) === value)?.label ?? value });
     } else {
-      out.push({ key: f.key, label: f.label, value: v });
+      out.push({ key: filterField.key, label: filterField.label, value: value });
     }
   }
   return out;

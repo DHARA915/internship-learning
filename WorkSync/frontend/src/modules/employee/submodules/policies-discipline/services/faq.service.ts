@@ -3,34 +3,34 @@ import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type { Faq, FaqCategory, FaqCategoryInput, FaqInput, FaqListParams, FaqTag, FaqTagInput, FaqTagListParams, FaqLoadResult, FaqTemplate } from '../types/faq.types';
 
-const e = endpoints.faq;
+const faqEndpoints = endpoints.faq;
 
 /** /api/faq */
 export const faqService = {
-  categories: async (search?: string) => (await httpClient.get<{ data: FaqCategory[] }>(e.categories + toQueryString({ search }))).data.data,
-  category: async (id: number) => (await httpClient.get<FaqCategory>(e.category(id))).data,
-  createCategory: async (body: FaqCategoryInput) => (await httpClient.post<FaqCategory>(e.categories, body)).data,
-  updateCategory: async (id: number, body: FaqCategoryInput) => (await httpClient.put<FaqCategory>(e.category(id), body)).data,
-  removeCategory: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(e.category(id))).data,
+  categories: async (search?: string) => (await httpClient.get<{ data: FaqCategory[] }>(faqEndpoints.categories + toQueryString({ search }))).data.data,
+  category: async (id: number) => (await httpClient.get<FaqCategory>(faqEndpoints.category(id))).data,
+  createCategory: async (body: FaqCategoryInput) => (await httpClient.post<FaqCategory>(faqEndpoints.categories, body)).data,
+  updateCategory: async (id: number, body: FaqCategoryInput) => (await httpClient.put<FaqCategory>(faqEndpoints.category(id), body)).data,
+  removeCategory: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(faqEndpoints.category(id))).data,
 
   /** FAQs of one category, or across all categories when no category is given. */
   faqs: async ({ categoryId, search, tagIds }: FaqListParams) => {
     const query = toQueryString({ search, tag_ids: tagIds?.length ? tagIds.join(',') : undefined });
-    return (await httpClient.get<{ data: Faq[] }>((categoryId ? e.categoryFaqs(categoryId) : e.faqs) + query)).data.data;
+    return (await httpClient.get<{ data: Faq[] }>((categoryId ? faqEndpoints.categoryFaqs(categoryId) : faqEndpoints.faqs) + query)).data.data;
   },
-  createFaq: async (body: FaqInput) => (await httpClient.post<Faq>(e.faqs, body)).data,
-  updateFaq: async (id: number, body: FaqInput) => (await httpClient.put<Faq>(e.faq(id), body)).data,
-  removeFaq: async (id: number) => { await httpClient.delete(e.faq(id)); },
+  createFaq: async (body: FaqInput) => (await httpClient.post<Faq>(faqEndpoints.faqs, body)).data,
+  updateFaq: async (id: number, body: FaqInput) => (await httpClient.put<Faq>(faqEndpoints.faq(id), body)).data,
+  removeFaq: async (id: number) => { await httpClient.delete(faqEndpoints.faq(id)); },
 
-  tags: async () => (await httpClient.get<{ data: FaqTag[] }>(e.tags)).data.data,
+  tags: async () => (await httpClient.get<{ data: FaqTag[] }>(faqEndpoints.tags)).data.data,
   /** Settings → FAQ Tags list. */
   tagList: async ({ search, order }: FaqTagListParams) =>
-    (await httpClient.get<{ data: FaqTag[] }>(e.tags + toQueryString({ search, order }))).data.data,
-  createTag: async (body: FaqTagInput) => (await httpClient.post<FaqTag>(e.tags, body)).data,
-  updateTag: async (id: number, body: FaqTagInput) => (await httpClient.put<FaqTag>(e.tag(id), body)).data,
-  removeTag: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(e.tag(id))).data,
+    (await httpClient.get<{ data: FaqTag[] }>(faqEndpoints.tags + toQueryString({ search, order }))).data.data,
+  createTag: async (body: FaqTagInput) => (await httpClient.post<FaqTag>(faqEndpoints.tags, body)).data,
+  updateTag: async (id: number, body: FaqTagInput) => (await httpClient.put<FaqTag>(faqEndpoints.tag(id), body)).data,
+  removeTag: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(faqEndpoints.tag(id))).data,
 
   /** Load FAQs: prewritten FAQs, and adding the chosen ones. */
-  templates: async () => (await httpClient.get<{ data: FaqTemplate[] }>(e.templates)).data.data,
-  loadTemplates: async (templateIds: number[]) => (await httpClient.post<FaqLoadResult>(e.loadTemplates, { template_ids: templateIds })).data,
+  templates: async () => (await httpClient.get<{ data: FaqTemplate[] }>(faqEndpoints.templates)).data.data,
+  loadTemplates: async (templateIds: number[]) => (await httpClient.post<FaqLoadResult>(faqEndpoints.loadTemplates, { template_ids: templateIds })).data,
 };

@@ -12,7 +12,7 @@ interface Props {
 }
 
 /** A row of pills (coloured dot, name, optional value) with a dashed "+N more" button that opens the rest (and "Show less"). */
-export function ChartLegend({ items, limit = 3, moreLabel = (n) => `+${n} more` }: Props) {
+export function ChartLegend({ items, limit = 3, moreLabel = (count) => `+${count} more` }: Props) {
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, limit);
   const hidden = items.length - limit;
@@ -25,7 +25,7 @@ export function ChartLegend({ items, limit = 3, moreLabel = (n) => `+${n} more` 
       ))}
       {hidden > 0 && (
         <li>
-          <button type="button" onClick={() => setAll((v) => !v)} className={cn('rounded-full border border-dashed border-primary-line px-3 py-1 text-xs font-medium text-primary hover:bg-accent')}>
+          <button type="button" onClick={() => setAll((previousAll) => !previousAll)} className={cn('rounded-full border border-dashed border-primary-line px-3 py-1 text-xs font-medium text-primary hover:bg-accent')}>
             {all ? 'Show less' : moreLabel(hidden)}
           </button>
         </li>

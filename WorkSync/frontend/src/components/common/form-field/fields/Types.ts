@@ -32,7 +32,7 @@ export interface BaseFieldProps<V> {
   className?: string;
   look?: FieldLook;
   /** Ref of the focusable control (pass react-hook-form's `field.ref` so errors can focus it). */
-  inputRef?: (el: HTMLElement | null) => void;
+  inputRef?: (element: HTMLElement | null) => void;
   'aria-label'?: string;
 }
 

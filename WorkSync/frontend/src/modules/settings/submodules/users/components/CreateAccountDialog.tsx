@@ -31,8 +31,8 @@ export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
   const options = useMemo(() => candidates.map((candidate) => ({ value: String(candidate.id), label: candidate.badge_id ? `${candidate.name} (${candidate.badge_id})` : candidate.name })), [candidates]);
 
   const close = () => { reset(EMPTY); create.reset(); onClose(); };
-  const submit = handleSubmit((v) => create.mutate(
-    { employee_id: Number(v.employee_id), username: v.username || undefined, role_ids: v.role_ids },
+  const submit = handleSubmit((value) => create.mutate(
+    { employee_id: Number(value.employee_id), username: value.username || undefined, role_ids: value.role_ids },
     {
       onSuccess: (res) => {
         toast.success('Login created successfully.');
@@ -48,26 +48,26 @@ export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
   ));
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && close()}>
       <DialogContent title="Create login" size="md" footer={
         <Button onClick={() => void submit()} disabled={create.isPending}>
           {create.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Create login
         </Button>
       }>
-        <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <Controller control={control} name="employee_id" render={({ field: f }) => (
-            <FormField type="select" name="employee_id" label="Employee" required options={options} value={f.value} onChange={(v) => f.onChange(v ?? '')}
-              onBlur={f.onBlur} inputRef={f.ref} error={errors.employee_id?.message}
+        <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+          <Controller control={control} name="employee_id" render={({ field: field }) => (
+            <FormField type="select" name="employee_id" label="Employee" required options={options} value={field.value} onChange={(value) => field.onChange(value ?? '')}
+              onBlur={field.onBlur} inputRef={field.ref} error={errors.employee_id?.message}
               placeholder={loadingPeople ? 'Loading…' : 'Search employee'} emptyText="Every active employee already has a login"
               helperText="Only active employees without a login are listed." />
           )} />
-          <Controller control={control} name="username" render={({ field: f }) => (
-            <FormField name="username" label="Username" value={f.value} onChange={(v) => f.onChange(v)} onBlur={f.onBlur} inputRef={f.ref}
+          <Controller control={control} name="username" render={({ field: field }) => (
+            <FormField name="username" label="Username" value={field.value} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref}
               autoComplete="off" maxLength={50} error={errors.username?.message}
               helperText="Leave empty to use the work email (or badge id). People can also sign in with their work email." />
           )} />
-          <Controller control={control} name="role_ids" render={({ field: f }) => (
-            <RolePicker roles={roles} value={f.value} onChange={f.onChange} />
+          <Controller control={control} name="role_ids" render={({ field: field }) => (
+            <RolePicker roles={roles} value={field.value} onChange={field.onChange} />
           )} />
           <button type="submit" hidden />
         </form>

@@ -15,9 +15,9 @@ export async function up(knex: Knex): Promise<void> {
     ) ranked
     where ur.user_id = ranked.user_id and ur.role_id = ranked.role_id and ranked.rank > 1
   `);
-  await knex.schema.alterTable('user_roles', (t) => t.unique(['user_id'], { indexName: 'user_roles_one_per_user' }));
+  await knex.schema.alterTable('user_roles', (table) => table.unique(['user_id'], { indexName: 'user_roles_one_per_user' }));
 }
 
 export async function down(knex: Knex): Promise<void> {
-  await knex.schema.alterTable('user_roles', (t) => t.dropUnique(['user_id'], 'user_roles_one_per_user'));
+  await knex.schema.alterTable('user_roles', (table) => table.dropUnique(['user_id'], 'user_roles_one_per_user'));
 }

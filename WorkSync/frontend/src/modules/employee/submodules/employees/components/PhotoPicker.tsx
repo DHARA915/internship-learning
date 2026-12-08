@@ -7,7 +7,7 @@ import type { PhotoChange } from '../types/employee.types';
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX = 5 * 1024 * 1024;
 
-interface Props { current: string | null; value: PhotoChange; onChange: (c: PhotoChange) => void }
+interface Props { current: string | null; value: PhotoChange; onChange: (change: PhotoChange) => void }
 
 /** Horilla photo box: click to choose, preview before saving, remove. Checks type/size before upload. */
 export function PhotoPicker({ current, value, onChange }: Props) {
@@ -45,7 +45,7 @@ export function PhotoPicker({ current, value, onChange }: Props) {
         </span>
       </button>
       <input ref={input} type="file" accept={TYPES.join(',')} className="hidden" aria-label="Photo file"
-        onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
       {error ? <p role="alert" className="mt-2 max-w-32 text-center text-xxs text-destructive">{error}</p>
         : <p className="mt-2 max-w-32 text-center text-xxs text-muted-foreground">Upload JPG, PNG or WebP (max 5MB)</p>}
       {shown && (

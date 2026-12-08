@@ -6,27 +6,27 @@ import type { Knex } from 'knex';
  * requests change the employee's work info on their date and go back after `requested_till` (see workTypeRequest.job).
  */
 export async function up(knex: Knex): Promise<void> {
-  await knex.schema.createTable('work_type_requests', (t) => {
-    t.increments('id').primary();
-    t.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
-    t.integer('work_type_id').notNullable().references('id').inTable('work_types').onDelete('RESTRICT').index();
+  await knex.schema.createTable('work_type_requests', (table) => {
+    table.increments('id').primary();
+    table.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
+    table.integer('work_type_id').notNullable().references('id').inTable('work_types').onDelete('RESTRICT').index();
     // The employee's work type when the request was made, replaced by the actual one when applied (what they go back to).
-    t.integer('previous_work_type_id').references('id').inTable('work_types').onDelete('SET NULL');
-    t.date('requested_date').notNullable().index();
-    t.date('requested_till');
-    t.boolean('is_permanent').notNullable().defaultTo(false);
-    t.string('description', 255).notNullable();
-    t.string('status', 10).notNullable().defaultTo('requested').index();
+    table.integer('previous_work_type_id').references('id').inTable('work_types').onDelete('SET NULL');
+    table.date('requested_date').notNullable().index();
+    table.date('requested_till');
+    table.boolean('is_permanent').notNullable().defaultTo(false);
+    table.string('description', 255).notNullable();
+    table.string('status', 10).notNullable().defaultTo('requested').index();
     // Closed by the hourly job because nobody decided it in time.
-    t.boolean('expired').notNullable().defaultTo(false);
+    table.boolean('expired').notNullable().defaultTo(false);
     // Applied to work info on the requested date; reverted (temporary requests) after the till date.
-    t.boolean('applied').notNullable().defaultTo(false);
-    t.boolean('reverted').notNullable().defaultTo(false);
-    t.integer('decided_by').references('id').inTable('users').onDelete('SET NULL');
-    t.timestamp('decided_at');
-    t.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
-    t.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
-    t.timestamps(true, true);
+    table.boolean('applied').notNullable().defaultTo(false);
+    table.boolean('reverted').notNullable().defaultTo(false);
+    table.integer('decided_by').references('id').inTable('users').onDelete('SET NULL');
+    table.timestamp('decided_at');
+    table.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
+    table.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
+    table.timestamps(true, true);
   });
   await knex.raw(`
     alter table work_type_requests add constraint work_type_requests_status_valid check (status in ('requested', 'approved', 'canceled'));
@@ -35,12 +35,12 @@ export async function up(knex: Knex): Promise<void> {
     alter table work_type_requests add constraint work_type_requests_description_not_blank check (length(trim(description)) > 0);
   `);
 
-  await knex.schema.createTable('work_type_request_comments', (t) => {
-    t.increments('id').primary();
-    t.integer('request_id').notNullable().references('id').inTable('work_type_requests').onDelete('CASCADE').index();
-    t.integer('user_id').references('id').inTable('users').onDelete('SET NULL');
-    t.string('comment', 1000).notNullable();
-    t.timestamp('created_at').notNullable().defaultTo(knex.fn.now());
+  await knex.schema.createTable('work_type_request_comments', (table) => {
+    table.increments('id').primary();
+    table.integer('request_id').notNullable().references('id').inTable('work_type_requests').onDelete('CASCADE').index();
+    table.integer('user_id').references('id').inTable('users').onDelete('SET NULL');
+    table.string('comment', 1000).notNullable();
+    table.timestamp('created_at').notNullable().defaultTo(knex.fn.now());
   });
   await knex.raw('alter table work_type_request_comments add constraint work_type_request_comments_not_blank check (length(trim(comment)) > 0)');
 }

@@ -16,6 +16,6 @@ export const concurrency = {
 
 /** `version` from a body / query value ('3', 3) or undefined. */
 export function sentVersion(value: unknown): number | undefined {
-  const n = Number(value);
-  return value === undefined || value === null || value === '' || !Number.isInteger(n) ? undefined : n;
+  const parsed = Number(value);
+  return value === undefined || value === null || value === '' || !Number.isInteger(parsed) ? undefined : parsed;
 }

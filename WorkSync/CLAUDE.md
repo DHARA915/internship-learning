@@ -1,9 +1,10 @@
 # WorkSync: working rules
 
 ## Naming
-- In callbacks passed to array methods (`map`, `filter`, `reduce`, `find`, `some`, `every`, `forEach`, `flatMap`, `sort`), name the parameter after what it holds, never a short alias: `visible.map((dashboardWidget) => …)`, `rows.filter((row) => …)`, `scores.reduce((total, score) => …)`.
-- Name a parameter after one item of the list it walks. Keep the index as `index`.
-- This applies to those callbacks only. Import aliases (`PERMISSIONS as P`) and other variables keep their existing names unless asked.
+- Every variable, parameter, loop variable, destructured name and catch variable gets a meaningful name that says what it holds: `employeeListState` and `state`, not `s` and `st`; `dashboardWidget`, not `w`; `row`, not `r`; `queryClient`, not `qc`; `event` / `error`, not `e`; `index`, not `i`.
+- Name a callback parameter after one item of the list it walks (`rows.map((row) => ...)`), and a state updater parameter `previous<State>`. Name a `useAppSelector` result after what it selects.
+- Names a library or framework fixes may stay: `id`, `db`, `cn`, `z`, `s3`, `_` (unused), and import aliases (`PERMISSIONS as P`) are left as they are.
+- Do not shadow an outer name; pick a clearer one instead.
 
 ## Common components (strict)
 - Before writing any raw HTML element (`<button>`, `<input>`, `<select>`, `<table>` ...), look in `frontend/src/components/ui` and `frontend/src/components/common`. If a component exists for it, use it. Every button is the `Button` component (`variant`, `size`, `className`), never a bare `<button>`.

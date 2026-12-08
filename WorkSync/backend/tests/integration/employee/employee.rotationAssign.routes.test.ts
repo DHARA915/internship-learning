@@ -9,11 +9,11 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q: unknown) => q) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder: unknown) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.rotationAssign.repository.js', async (orig) => ({
   ...(await orig<object>()),
   rotationAssignRepository: {
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), started: vi.fn(async () => []), raw: vi.fn(), forApply: vi.fn(), activeFor: vi.fn(async () => undefined),
     openRequest: vi.fn(async () => undefined), pendingRequestIds: vi.fn(async () => []), closeRequests: vi.fn(), employee: vi.fn(), rotation: vi.fn(), create: vi.fn(async () => 7), update: vi.fn(), remove: vi.fn(async () => 1),
     setWork: vi.fn(async () => true), options: vi.fn(async () => ({ employees: [], rotations: [] })), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
@@ -26,11 +26,11 @@ const repo = vi.mocked(rotationAssignRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const grants = (scope: string, ...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.rotating_shift.${action}`, scope }));
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  access.expand.mockResolvedValue(g ? { roles: [ROLE], grants: g, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  access.expand.mockResolvedValue(grant ? { roles: [ROLE], grants: grant, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;
@@ -87,8 +87,8 @@ describe('/api/rotating-shift-assigns', () => {
     expect((await agent.post(URL).send({ ...FORM, based_on: 'monthly', rotate_every: '32' })).body.errors.rotate_every).toBe('Choose a day of the month');
     expect((await agent.post(URL).send({ ...FORM, employee_ids: [] })).body.errors.employee_ids).toBe('Select at least one employee');
     expect(repo.create).not.toHaveBeenCalled();
-    const ok = await agent.post(URL).send(FORM);
-    expect(ok.status).toBe(201);
+    const response = await agent.post(URL).send(FORM);
+    expect(response.status).toBe(201);
     expect(repo.create).toHaveBeenCalledWith('shift', expect.objectContaining({ employee_id: 11, rotation_id: 3, based_on: 'after', rotate_after_days: 7, rotate_every: null }), expect.anything());
   });
 
@@ -117,9 +117,9 @@ describe('/api/rotating-shift-assigns', () => {
   it('a pending request does not block an assignment: it is closed with a note; an approved one still blocks', async () => {
     const agent = await signedIn();
     repo.pendingRequestIds.mockResolvedValue([41, 42]);
-    const ok = await agent.post(URL).send(FORM);
-    expect(ok.status).toBe(201);
-    expect(ok.body.closed_requests).toBe(2);
+    const response = await agent.post(URL).send(FORM);
+    expect(response.status).toBe(201);
+    expect(response.body.closed_requests).toBe(2);
     expect(repo.closeRequests).toHaveBeenCalledWith('shift', [41, 42], 5, expect.stringContaining('Morning / Night Rotation'), expect.anything());
     repo.closeRequests.mockClear(); repo.create.mockClear();
     repo.openRequest.mockResolvedValue({ id: 9, status: 'approved', requested_date: '2099-01-02' });

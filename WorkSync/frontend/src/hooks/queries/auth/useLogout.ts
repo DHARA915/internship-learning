@@ -4,12 +4,12 @@ import { queryKeys } from '../queryKeys';
 
 /** Signs out and drops every cached query (no data from the previous user survives). */
 export function useLogout() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authService.logout,
     onSettled: () => {
-      qc.clear();
-      qc.setQueryData(queryKeys.auth.me(), null);
+      queryClient.clear();
+      queryClient.setQueryData(queryKeys.auth.me(), null);
     },
   });
 }

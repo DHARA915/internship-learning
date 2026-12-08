@@ -29,7 +29,7 @@ interface Props {
 }
 
 const TRIGGER = 'grid size-7 place-items-center rounded-md border border-border bg-surface-icon text-text-icon hover:text-primary data-[state=open]:border-primary-line data-[state=open]:text-primary';
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Every row (Select All, locked, sortable) shares this box so the checkboxes line up in one column.
@@ -64,8 +64,8 @@ export function ColumnChooser({
 
   const keys = columns.map((column) => column.key);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? columns.filter((column) => column.header.toLowerCase().includes(q)) : columns;
+    const queryBuilder = query.trim().toLowerCase();
+    return queryBuilder ? columns.filter((column) => column.header.toLowerCase().includes(queryBuilder)) : columns;
   }, [columns, query]);
   const lockedShown = locked && (!query.trim() || locked.header.toLowerCase().includes(query.trim().toLowerCase()));
 
@@ -90,16 +90,16 @@ export function ColumnChooser({
   /** Dropping a row on another swaps just those two; every other column keeps its place. */
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id || !onReorder) return;
-    const from = keys.indexOf(String(active.id)), to = keys.indexOf(String(over.id));
+    const from = keys.indexOf(String(active.id)), toIndex = keys.indexOf(String(over.id));
     const next = [...keys];
-    [next[from], next[to]] = [next[to]!, next[from]!];
+    [next[from], next[toIndex]] = [next[toIndex]!, next[from]!];
     onReorder(next);
     onChange(next.filter((key) => visible.includes(key)));
   };
   const sortable = !!onReorder && !query.trim();
 
   return (
-    <Popover.Root onOpenChange={(o) => !o && setQuery('')}>
+    <Popover.Root onOpenChange={(open) => !open && setQuery('')}>
       <Popover.Trigger aria-label={triggerLabel} title={`Show, hide, or reorder ${noun}`} className={triggerClassName}>
         {triggerIcon}
       </Popover.Trigger>
@@ -119,7 +119,7 @@ export function ColumnChooser({
           <div className="shrink-0 px-3 pt-3 pb-2">
             <div className="flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 focus-within:border-primary-hover">
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(e) => setQuery(e.target.value)}
+              <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(event) => setQuery(event.target.value)}
                 className="h-full min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground" />
               {query && (
                 <Button variant="ghost" size="iconSm" aria-label="Clear column search" onClick={() => setQuery('')} className="size-auto text-muted-foreground hover:bg-transparent hover:text-primary">
@@ -133,7 +133,7 @@ export function ColumnChooser({
             <div className={cn(ROW, 'bg-muted py-2.5 font-semibold')}>
               <span className="flex-1">Select All</span>
               <input type="checkbox" aria-label="Select All" className="shrink-0 cursor-pointer" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
-                ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} />
+                ref={(input) => { if (input) input.indeterminate = someChecked && !allChecked; }} />
             </div>
           </div>
 
@@ -180,7 +180,7 @@ function SortableRow({ column, sortable, checked, onToggle }: RowProps) {
       {/* Only the checkbox shows / hides; the rest of the row is the drag handle. */}
       <span className="min-w-0 flex-1 truncate">{column.header}</span>
       <input type="checkbox" aria-label={`Show ${column.header}`} className="shrink-0 cursor-pointer" checked={checked} onChange={onToggle}
-        onKeyDown={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} />
+        onKeyDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} />
     </li>
   );
 }

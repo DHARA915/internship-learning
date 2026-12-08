@@ -8,12 +8,12 @@ export interface ShiftConflict { id: number; shift_name: string | null; requeste
 import type { ShiftRequest, ShiftRequestComment, MyShift } from '../../types/employee/employee.shiftRequest.types.js';
 import type { ShiftRequestQuery } from '../../validators/employee/employee.shiftRequest.validator.js';
 
-const NAME = (a: string) => `trim(${a}.first_name || ' ' || coalesce(${a}.last_name, ''))`;
+const NAME = (alias: string) => `trim(${alias}.first_name || ' ' || coalesce(${alias}.last_name, ''))`;
 const WORK_FILTERS = ['company_id', 'department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id', 'reporting_manager_id'] as const;
 
 /** A person as JSON: name, badge, photo, department and job position. */
-const person = (e: string, d: string, j: string) =>
-  `json_build_object('id', ${e}.id, 'name', ${NAME(e)}, 'badge_id', ${e}.badge_id, 'photo_url', ${e}.photo_url, 'is_active', ${e}.is_active, 'department', ${d}.name, 'job_position', ${j}.name)`;
+const person = (employeeAlias: string, departmentAlias: string, positionAlias: string) =>
+  `json_build_object('id', ${employeeAlias}.id, 'name', ${NAME(employeeAlias)}, 'badge_id', ${employeeAlias}.badge_id, 'photo_url', ${employeeAlias}.photo_url, 'is_active', ${employeeAlias}.is_active, 'department', ${departmentAlias}.name, 'job_position', ${positionAlias}.name)`;
 
 const base = () => db('shift_requests as r')
   .join('employees as e', 'e.id', 'r.employee_id')
@@ -46,53 +46,53 @@ const COLUMNS = [
  * partner said Available, or an approver (e.g. HR) already decided it. Swaps the partner declined, or that expired
  * while waiting for the partner, never reached the manager and stay between the requester and the partner.
  */
-function visible(q: Knex.QueryBuilder, ctx: ScopeCtx) {
-  return q.where((w) => {
-    if (ctx.scope === 'all') w.whereRaw('true');
+function visible(queryBuilder: Knex.QueryBuilder, ctx: ScopeCtx) {
+  return queryBuilder.where((condition) => {
+    if (ctx.scope === 'all') condition.whereRaw('true');
     else {
-      w.whereIn('r.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)).where((x) => {
-        x.whereNull('r.reallocate_to').orWhere('r.partner_response', 'available').orWhereNotNull('r.decided_by');
-        if (ctx.employeeId) x.orWhere('r.employee_id', ctx.employeeId);
+      condition.whereIn('r.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)).where((currentCondition) => {
+        currentCondition.whereNull('r.reallocate_to').orWhere('r.partner_response', 'available').orWhereNotNull('r.decided_by');
+        if (ctx.employeeId) currentCondition.orWhere('r.employee_id', ctx.employeeId);
       });
     }
-    if (ctx.employeeId) w.orWhere('r.reallocate_to', ctx.employeeId);
+    if (ctx.employeeId) condition.orWhere('r.reallocate_to', ctx.employeeId);
   });
 }
 
 /** Employee → Requests → Shift Requests and Shift Allocations (swaps). */
 export const shiftRequestRepository = {
-  transaction: <T>(fn: (trx: Knex.Transaction) => Promise<T>) => db.transaction(fn),
+  transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
-  async list(f: ShiftRequestQuery, ctx: ScopeCtx): Promise<ShiftRequest[]> {
-    const q = visible(base().select(...COLUMNS), ctx);
-    q.where((w) => (f.tab === 'allocations' ? w.whereNotNull('r.reallocate_to') : w.whereNull('r.reallocate_to')));
-    const me = ctx.employeeId;
-    if (f.view === 'mine') q.where('r.employee_id', me ?? 0);
-    if (f.view === 'received') q.where('r.reallocate_to', me ?? 0);
-    if (f.view === 'team' && me) q.whereNot('r.employee_id', me).where((w) => w.whereNull('r.reallocate_to').orWhereNot('r.reallocate_to', me));
-    if (f.search) {
-      const like = `%${f.search}%`;
-      q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('s.name', like)
+  async list(filters: ShiftRequestQuery, ctx: ScopeCtx): Promise<ShiftRequest[]> {
+    const queryBuilder = visible(base().select(...COLUMNS), ctx);
+    queryBuilder.where((condition) => (filters.tab === 'allocations' ? condition.whereNotNull('r.reallocate_to') : condition.whereNull('r.reallocate_to')));
+    const currentEmployeeId = ctx.employeeId;
+    if (filters.view === 'mine') queryBuilder.where('r.employee_id', currentEmployeeId ?? 0);
+    if (filters.view === 'received') queryBuilder.where('r.reallocate_to', currentEmployeeId ?? 0);
+    if (filters.view === 'team' && currentEmployeeId) queryBuilder.whereNot('r.employee_id', currentEmployeeId).where((condition) => condition.whereNull('r.reallocate_to').orWhereNot('r.reallocate_to', currentEmployeeId));
+    if (filters.search) {
+      const like = `%${filters.search}%`;
+      queryBuilder.where((condition) => condition.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('s.name', like)
         .orWhereILike('ps.name', like).orWhereILike('r.description', like).orWhereRaw(`${NAME('pe')} ilike ?`, [like]));
     }
-    if (f.name_or_badge) {
-      const like = `%${f.name_or_badge}%`;
-      q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
+    if (filters.name_or_badge) {
+      const like = `%${filters.name_or_badge}%`;
+      queryBuilder.where((condition) => condition.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
     }
     // Swaps involve two people: the employee's own profile lists the ones they asked for and the ones asked of them.
-    if (f.employee_id) q.where((w) => (f.tab === 'allocations' ? w.where('r.employee_id', f.employee_id!).orWhere('r.reallocate_to', f.employee_id!) : w.where('r.employee_id', f.employee_id!)));
-    for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
-    if (f.gender) q.where('e.gender', f.gender);
-    if (f.is_active) q.where('e.is_active', f.is_active === 'true');
-    if (f.requested_shift_id) q.where('r.shift_id', f.requested_shift_id);
-    if (f.previous_shift_id) q.where('r.previous_shift_id', f.previous_shift_id);
-    if (f.requested_date) q.where('r.requested_date', f.requested_date);
-    if (f.date_from) q.where('r.requested_date', '>=', f.date_from);
-    if (f.date_to) q.where('r.requested_date', '<=', f.date_to);
-    if (f.status) q.where('r.status', f.status);
-    if (f.ids) q.whereIn('r.id', f.ids.split(',').map(Number));
-    const sortCol = { employee: db.raw(NAME('e')), requested_date: 'r.requested_date', requested_till: 'r.requested_till', created: 'r.id' }[f.sort];
-    return q.orderBy([{ column: sortCol as string, order: f.order }, { column: 'r.id', order: 'desc' }]);
+    if (filters.employee_id) queryBuilder.where((condition) => (filters.tab === 'allocations' ? condition.where('r.employee_id', filters.employee_id!).orWhere('r.reallocate_to', filters.employee_id!) : condition.where('r.employee_id', filters.employee_id!)));
+    for (const filterKey of WORK_FILTERS) if (filters[filterKey]) queryBuilder.where(`w.${filterKey}`, filters[filterKey]!);
+    if (filters.gender) queryBuilder.where('e.gender', filters.gender);
+    if (filters.is_active) queryBuilder.where('e.is_active', filters.is_active === 'true');
+    if (filters.requested_shift_id) queryBuilder.where('r.shift_id', filters.requested_shift_id);
+    if (filters.previous_shift_id) queryBuilder.where('r.previous_shift_id', filters.previous_shift_id);
+    if (filters.requested_date) queryBuilder.where('r.requested_date', filters.requested_date);
+    if (filters.date_from) queryBuilder.where('r.requested_date', '>=', filters.date_from);
+    if (filters.date_to) queryBuilder.where('r.requested_date', '<=', filters.date_to);
+    if (filters.status) queryBuilder.where('r.status', filters.status);
+    if (filters.ids) queryBuilder.whereIn('r.id', filters.ids.split(',').map(Number));
+    const sortCol = { employee: db.raw(NAME('e')), requested_date: 'r.requested_date', requested_till: 'r.requested_till', created: 'r.id' }[filters.sort];
+    return queryBuilder.orderBy([{ column: sortCol as string, order: filters.order }, { column: 'r.id', order: 'desc' }]);
   },
 
   async findById(id: number, ctx: ScopeCtx): Promise<ShiftRequest | undefined> {
@@ -126,19 +126,19 @@ export const shiftRequestRepository = {
    * applied — from then on its shift is simply the employee's shift. Returns the first such request, or undefined.
    */
   async conflict(employeeId: number, from: string, till: string | null, exceptId?: number, trx: Knex = db): Promise<ShiftConflict | undefined> {
-    const q = trx('shift_requests as r')
+    const queryBuilder = trx('shift_requests as r')
       .joinRaw('left join shifts as s on s.id = case when r.employee_id = ? then r.shift_id else r.previous_shift_id end', [employeeId])
-      .where('r.status', 'approved').whereNot((w) => w.where({ 'r.is_permanent': true, 'r.applied': true }))
-      .where((w) => w.where('r.employee_id', employeeId).orWhere('r.reallocate_to', employeeId))
+      .where('r.status', 'approved').whereNot((condition) => condition.where({ 'r.is_permanent': true, 'r.applied': true }))
+      .where((condition) => condition.where('r.employee_id', employeeId).orWhere('r.reallocate_to', employeeId))
       .whereRaw('daterange(r.requested_date, r.requested_till, \'[]\') && daterange(?::date, ?::date, \'[]\')', [from, till])
       .orderBy('r.requested_date');
-    if (exceptId) q.whereNot('r.id', exceptId);
-    return q.first('r.id', 's.name as shift_name', 'r.requested_date', 'r.requested_till', 'r.is_permanent', trx.raw('r.employee_id = ? as own', [employeeId]));
+    if (exceptId) queryBuilder.whereNot('r.id', exceptId);
+    return queryBuilder.first('r.id', 's.name as shift_name', 'r.requested_date', 'r.requested_till', 'r.is_permanent', trx.raw('r.employee_id = ? as own', [employeeId]));
   },
 
   async create(row: Record<string, unknown>): Promise<number> {
-    const [r] = await db('shift_requests').insert(row).returning('id');
-    return (r as { id: number }).id;
+    const [inserted] = await db('shift_requests').insert(row).returning('id');
+    return (inserted as { id: number }).id;
   },
 
   async update(id: number, row: Record<string, unknown>, trx: Knex = db) {
@@ -151,8 +151,8 @@ export const shiftRequestRepository = {
 
   /** Sets the employee's shift in their work info (creates the row when missing). */
   async setShift(employeeId: number, shiftId: number | null, trx: Knex) {
-    const n = await trx('employee_work_info').where({ employee_id: employeeId }).update({ shift_id: shiftId, updated_at: trx.fn.now() });
-    if (!n) await trx('employee_work_info').insert({ employee_id: employeeId, shift_id: shiftId });
+    const queryBuilder = await trx('employee_work_info').where({ employee_id: employeeId }).update({ shift_id: shiftId, updated_at: trx.fn.now() });
+    if (!queryBuilder) await trx('employee_work_info').insert({ employee_id: employeeId, shift_id: shiftId });
   },
 
   /** The employee's shift now, and the temporary change (theirs or a swap they are in) running today, if any. */
@@ -161,7 +161,7 @@ export const shiftRequestRepository = {
     const temp = await db('shift_requests as r')
       .joinRaw('left join shifts as b on b.id = case when r.employee_id = ? then r.previous_shift_id else r.partner_previous_shift_id end', [employeeId])
       .where({ 'r.status': 'approved', 'r.applied': true, 'r.reverted': false, 'r.is_permanent': false })
-      .where((w) => w.where('r.employee_id', employeeId).orWhere('r.reallocate_to', employeeId))
+      .where((condition) => condition.where('r.employee_id', employeeId).orWhere('r.reallocate_to', employeeId))
       .where('r.requested_date', '<=', today).where('r.requested_till', '>=', today)
       .orderBy('r.requested_till').first('r.requested_till', 'b.name as back_to');
     return { shift_name: now?.name ?? null, till: temp?.requested_till ?? null, back_to: temp?.back_to ?? null };
@@ -176,8 +176,8 @@ export const shiftRequestRepository = {
     const [apply, revert] = await Promise.all([
       // Archived employees (or swap partners) are skipped: their shift is left as it is.
       db('shift_requests as r').join('employees as e', 'e.id', 'r.employee_id').leftJoin('employees as pe', 'pe.id', 'r.reallocate_to')
-        .where({ 'r.status': 'approved', 'r.applied': false, 'e.is_active': true }).where((w) => w.whereNull('pe.id').orWhere('pe.is_active', true))
-        .where('r.requested_date', '<=', today).where((w) => w.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today))
+        .where({ 'r.status': 'approved', 'r.applied': false, 'e.is_active': true }).where((condition) => condition.whereNull('pe.id').orWhere('pe.is_active', true))
+        .where('r.requested_date', '<=', today).where((condition) => condition.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today))
         .orderBy('r.requested_date').pluck('r.id'),
       db('shift_requests').where({ status: 'approved', applied: true, reverted: false, is_permanent: false }).where('requested_till', '<', today).pluck('id'),
     ]);

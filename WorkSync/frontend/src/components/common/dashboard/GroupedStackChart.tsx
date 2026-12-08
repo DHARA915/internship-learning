@@ -18,10 +18,10 @@ interface Props {
 
 /** Lighter and lighter shades of a group's colour for the segments, bottom to top. */
 const TINTS = [1, 0.72, 0.52, 0.38, 0.28, 0.2, 0.14];
-const tintOf = (i: number) => TINTS[Math.min(i, TINTS.length - 1)]!;
-const withAlpha = (hex: string, a: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+const tintOf = (index: number) => TINTS[Math.min(index, TINTS.length - 1)]!;
+const withAlpha = (hex: string, alpha: number) => {
+  const parsed = parseInt(hex.slice(1), 16);
+  return `rgba(${(parsed >> 16) & 255}, ${(parsed >> 8) & 255}, ${parsed & 255}, ${alpha})`;
 };
 
 type Row = { name: string; _index: number; _group: StackGroup } & Record<string, unknown>;
@@ -69,17 +69,17 @@ export function GroupedStackChart({ groups, height = 300, legendLimit = 7, moreL
             <XAxis dataKey="name" hide />
             <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
             <Tooltip content={<Tip />} cursor={{ fill: 'rgba(59,130,246,0.05)' }} />
-            {Array.from({ length: depth }, (_, k) => (
-              <Bar key={k} dataKey={`s${k}`} stackId="a" isAnimationActive={false}
-                shape={(p: { x?: number; y?: number; width?: number; height?: number; index?: number; payload?: Row }) => {
-                  if (!p.height || !p.payload) return <g />;
+            {Array.from({ length: depth }, (_, key) => (
+              <Bar key={key} dataKey={`s${key}`} stackId="a" isAnimationActive={false}
+                shape={(part: { x?: number; y?: number; width?: number; height?: number; index?: number; payload?: Row }) => {
+                  if (!part.height || !part.payload) return <g />;
                   // Only the top segment of a bar has rounded corners.
-                  const payload = p.payload;
-                  const top = !Array.from({ length: depth - k - 1 }, (_, j) => payload[`s${k + 1 + j}`]).some((value) => Number(value ?? 0) > 0);
-                  const index = p.index ?? 0;
+                  const payload = part.payload;
+                  const top = !Array.from({ length: depth - key - 1 }, (_, offset) => payload[`s${key + 1 + offset}`]).some((value) => Number(value ?? 0) > 0);
+                  const index = part.index ?? 0;
                   const fade = hover === null || hover === index ? 1 : 0.3;
-                  return <Rectangle x={p.x} y={p.y} width={p.width} height={p.height} radius={top ? [7, 7, 0, 0] : 0} stroke="#fff" strokeWidth={2}
-                    fill={withAlpha(chartColor(index), tintOf(k) * fade)} />;
+                  return <Rectangle x={part.x} y={part.y} width={part.width} height={part.height} radius={top ? [7, 7, 0, 0] : 0} stroke="#fff" strokeWidth={2}
+                    fill={withAlpha(chartColor(index), tintOf(key) * fade)} />;
                 }} />
             ))}
           </BarChart>

@@ -1,4 +1,4 @@
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { toCsv } from '../../utils/csv.js';
 import { formatDay, today } from '../../utils/date.js';
@@ -10,7 +10,7 @@ import { MAX_ROSTER_DAYS, shiftRosterEntrySchema, type ShiftRosterQuery } from '
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
-const R = P.shiftRoster;
+const shiftRosterPermissions = PERMISSION_KEYS.shiftRoster;
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
 
 export type RosterSource = 'roster' | 'request' | 'rotation' | 'regular';
@@ -33,33 +33,33 @@ function weekOf(date: string): [string, string] {
 }
 
 /** Every day from `from` to `to`, inclusive. */
-function daysBetween(from: string, to: string) {
+function daysBetween(from: string, toDate: string) {
   const out: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  for (let date = from; date <= toDate; date = addDays(date, 1)) out.push(date);
   return out;
 }
 
-function range(q: { date_from?: string; date_to?: string }) {
+function range(queryBuilder: { date_from?: string; date_to?: string }) {
   const [monday, sunday] = weekOf(today());
-  const from = q.date_from ?? monday;
-  const to = q.date_to ?? (q.date_from ? addDays(q.date_from, 6) : sunday);
+  const from = queryBuilder.date_from ?? monday;
+  const until = queryBuilder.date_to ?? (queryBuilder.date_from ? addDays(queryBuilder.date_from, 6) : sunday);
   const errors: Record<string, string> = {};
-  if (to < from) errors.date_to = 'To date must be on or after the from date';
-  else if (daysBetween(from, to).length > MAX_ROSTER_DAYS) errors.date_to = `Choose at most ${MAX_ROSTER_DAYS} days`;
+  if (until < from) errors.date_to = 'To date must be on or after the from date';
+  else if (daysBetween(from, until).length > MAX_ROSTER_DAYS) errors.date_to = `Choose at most ${MAX_ROSTER_DAYS} days`;
   if (Object.keys(errors).length) throw invalid(errors);
-  return { from, to, days: daysBetween(from, to) };
+  return { from, to: until, days: daysBetween(from, until) };
 }
 
 /** Employee → Work Schedules → Shift Roster. Per day: a roster change, else an approved request, else the rotation, else the employee's shift. */
 export const shiftRosterService = {
-  async list(access: ResolvedAccess, q: ShiftRosterQuery) {
-    const ctx = accessService.require(access, R.view);
-    const { from, to, days } = range(q);
-    const { rows: employees, total } = await repo.employees(q, ctx);
+  async list(access: ResolvedAccess, queryBuilder: ShiftRosterQuery) {
+    const ctx = accessService.require(access, shiftRosterPermissions.view);
+    const { from, to: until, days } = range(queryBuilder);
+    const { rows: employees, total } = await repo.employees(queryBuilder, ctx);
     const ids = employees.map((employee) => employee.id);
     const [requests, rotations, overrides, shifts, schedules, editCtxScope] = await Promise.all([
-      repo.requests(ids, from, to), repo.rotations(ids, from), repo.overrides(ids, from, to), repo.shifts(), repo.schedules(),
-      Promise.resolve(accessService.scopeOf(access, R.edit)),
+      repo.requests(ids, from, until), repo.rotations(ids, from), repo.overrides(ids, from, until), repo.shifts(), repo.schedules(),
+      Promise.resolve(accessService.scopeOf(access, shiftRosterPermissions.edit)),
     ]);
     const shiftName = new Map(shifts.map((shift) => [shift.id, shift.name]));
     const times = new Map(schedules.map((schedule) => [`${schedule.shift_id}:${schedule.day}`, schedule]));
@@ -96,7 +96,7 @@ export const shiftRosterService = {
       return { employee: person, cells };
     });
     return {
-      date_from: from, date_to: to, days, rows, total, page: q.page, per_page: q.per_page, shifts,
+      date_from: from, date_to: until, days, rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page, shifts,
       /** Which rows the viewer may change, and from which day (past days are history). */
       editable_ids: [...editable], editable_from: date0,
     };
@@ -105,37 +105,37 @@ export const shiftRosterService = {
   /** Sets (or clears) the roster for one employee on a day or range. Past days can't be changed. */
   async edit(actor: Actor, body: unknown) {
     const input = shiftRosterEntrySchema.parse(body);
-    await accessService.requireReach(actor.access, R.edit, [input.employee_id]);
+    await accessService.requireReach(actor.access, shiftRosterPermissions.edit, [input.employee_id]);
     const errors: Record<string, string> = {};
     if (!actor.access.all && input.employee_id === actor.access.employeeId) errors.employee_id = "You can't change your own roster. Your reporting manager or HR does that.";
-    const to = input.date_to ?? input.date_from;
+    const until = input.date_to ?? input.date_from;
     const emp = await repo.employee(input.employee_id);
     if (!emp) errors.employee_id = 'This employee no longer exists';
     else if (!emp.is_active) errors.employee_id = `${emp.name} is no longer active`;
-    if (to < input.date_from) errors.date_to = 'To date must be on or after the from date';
-    else if (daysBetween(input.date_from, to).length > MAX_ROSTER_DAYS) errors.date_to = `Choose at most ${MAX_ROSTER_DAYS} days`;
+    if (until < input.date_from) errors.date_to = 'To date must be on or after the from date';
+    else if (daysBetween(input.date_from, until).length > MAX_ROSTER_DAYS) errors.date_to = `Choose at most ${MAX_ROSTER_DAYS} days`;
     if (input.date_from < today()) errors.date_from = `${formatDay(input.date_from)} has passed. Only today and later days can be changed`;
     if (!input.clear && input.shift_id && !(await repo.shiftExists(input.shift_id))) errors.shift_id = 'This shift no longer exists';
     if (Object.keys(errors).length) throw invalid(errors);
-    const dates = daysBetween(input.date_from, to);
+    const dates = daysBetween(input.date_from, until);
     if (input.clear) await repo.clearEntries(input.employee_id, dates);
     else await repo.setEntries(input.employee_id, dates, input.shift_id, actor.userId);
     await auditService.record({ actorId: actor.userId, action: `employee.shift_roster.${input.clear ? 'cleared' : 'updated'}`, targetType: 'shift_roster',
-      targetId: input.employee_id, ip: actor.ip ?? null, details: { from: input.date_from, to, shift_id: input.clear ? undefined : input.shift_id } });
+      targetId: input.employee_id, ip: actor.ip ?? null, details: { from: input.date_from, to: until, shift_id: input.clear ? undefined : input.shift_id } });
     return { updated: dates.length };
   },
 
   async options(access: ResolvedAccess) {
-    const ctx = accessService.require(access, R.edit);
+    const ctx = accessService.require(access, shiftRosterPermissions.edit);
     return { employees: await repo.editable(ctx), shifts: await repo.shifts() };
   },
 
-  async exportCsv(access: ResolvedAccess, q: ShiftRosterQuery) {
-    accessService.require(access, R.export);
-    const data = await this.list(access, { ...q, page: 1, per_page: 200 });
-    const cols: [string, (r: RosterRow) => unknown][] = [
-      ['Employee', (r) => r.employee.name], ['Badge ID', (r) => r.employee.badge_id], ['Department', (r) => r.employee.department],
-      ...data.days.map((day, index): [string, (r: RosterRow) => unknown] => [day, (r) => (r.cells[index]!.off ? 'OFF' : r.cells[index]!.shift_name)]),
+  async exportCsv(access: ResolvedAccess, queryBuilder: ShiftRosterQuery) {
+    accessService.require(access, shiftRosterPermissions.export);
+    const data = await this.list(access, { ...queryBuilder, page: 1, per_page: 200 });
+    const cols: [string, (rosterRow: RosterRow) => unknown][] = [
+      ['Employee', (rosterRow) => rosterRow.employee.name], ['Badge ID', (rosterRow) => rosterRow.employee.badge_id], ['Department', (rosterRow) => rosterRow.employee.department],
+      ...data.days.map((day, index): [string, (rosterRow: RosterRow) => unknown] => [day, (rosterRow) => (rosterRow.cells[index]!.off ? 'OFF' : rosterRow.cells[index]!.shift_name)]),
     ];
     return toCsv<RosterRow>(cols, data.rows);
   },

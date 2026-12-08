@@ -24,21 +24,21 @@ interface Props<T extends { id: number }> {
   onDelete?: (row: T) => void;
 }
 
-const empty = (v: ReactNode) => v === null || v === undefined || v === '';
+const empty = (value: ReactNode) => value === null || value === undefined || value === '';
 
 /** Horilla row "Details" modal: ‹ › between rows, a heading, a two-column label : value grid, Edit / Delete. */
 export function SettingsDetailDialog<T extends { id: number }>({ row, rows, details, onNavigate, onClose, onEdit, onDelete }: Props<T>) {
-  const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
+  const position = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: T | undefined, text: string, icon: ReactNode) => (
     <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
 
   return (
-    <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!row} onOpenChange={(open) => !open && onClose()}>
       {row && (
         <DialogContent title="Details"
-          headerActions={<>{nav(rows[at - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(at >= 0 ? rows[at + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}
+          headerActions={<>{nav(rows[position - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(position >= 0 ? rows[position + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}
           footer={(onEdit || onDelete) && (
             <div className="flex w-full gap-2">
               {onEdit && <Button variant="secondary" className="flex-1" onClick={() => onEdit(row)}><SquarePen className="size-3.5" /> Edit</Button>}

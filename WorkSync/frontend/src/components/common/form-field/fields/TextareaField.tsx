@@ -7,7 +7,7 @@ export function TextareaField({ name, id = name, label, value = '', onChange, on
     <FieldWrapper {...{ id, label, required, error, helperText, help, look, className, showError }}>
       <Textarea id={id} name={name} ref={inputRef} rows={rows} maxLength={maxLength} placeholder={placeholder} disabled={disabled} value={value}
         className={inputClassName} state={error ? 'invalid' : 'default'} aria-label={aria['aria-label']} aria-describedby={error && showError !== false ? `${id}-error` : undefined}
-        onChange={(e) => onChange?.(e.target.value, name)} onBlur={onBlur} />
+        onChange={(event) => onChange?.(event.target.value, name)} onBlur={onBlur} />
     </FieldWrapper>
   );
 }

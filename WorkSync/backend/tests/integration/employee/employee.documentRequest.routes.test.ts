@@ -9,10 +9,10 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q) => q) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.documentRequest.repository.js', () => ({
   documentRequestRepository: {
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({ fn: { now: () => 'now' } })),
     listItems: vi.fn(async () => []), listGroups: vi.fn(async () => []), group: vi.fn(), item: vi.fn(), itemRaw: vi.fn(),
     groupItems: vi.fn(async () => []), groupEmployees: vi.fn(async () => []), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
     activeEmployees: vi.fn(async (ids: number[]) => new Set(ids)), createGroup: vi.fn(async () => 3), updateGroup: vi.fn(async () => []),
@@ -30,11 +30,11 @@ const grants = (scope: string, ...actions: string[]) => actions.map((action) => 
 const EMPLOYEE = grants('own', 'view', 'upload');
 const HR_EXEC = grants('all', 'view', 'create', 'edit');
 
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  access.expand.mockResolvedValue(g ? { roles: [ROLE], grants: g, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  access.expand.mockResolvedValue(grant ? { roles: [ROLE], grants: grant, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;
@@ -69,8 +69,8 @@ describe('/api/document-requests', () => {
 
   it("filters like Horilla's Document Requests: name or badge, work info, status and requests", async () => {
     const admin = await signedIn();
-    const qs = 'name_or_badge=han&department_id=2&job_role_id=3&shift_id=1&work_type_id=4&reporting_manager_id=5&company_id=1&is_active=true&gender=Female&status=approved&request_ids=3,4';
-    expect((await admin.get(`/api/document-requests?${qs}`)).status).toBe(200);
+    const queryString = 'name_or_badge=han&department_id=2&job_role_id=3&shift_id=1&work_type_id=4&reporting_manager_id=5&company_id=1&is_active=true&gender=Female&status=approved&request_ids=3,4';
+    expect((await admin.get(`/api/document-requests?${queryString}`)).status).toBe(200);
     expect(repo.listItems).toHaveBeenLastCalledWith(expect.objectContaining({
       name_or_badge: 'han', department_id: 2, job_role_id: 3, shift_id: 1, work_type_id: 4, reporting_manager_id: 5, company_id: 1, is_active: 'true', gender: 'Female', status: 'approved', request_ids: '3,4',
     }), expect.anything());
@@ -82,23 +82,23 @@ describe('/api/document-requests', () => {
 
   it('an employee cannot create requests; HR executive can create and edit but not delete', async () => {
     expect((await (await signedIn(EMPLOYEE)).post('/api/document-requests').send(FORM)).status).toBe(403);
-    const hr = await signedIn(HR_EXEC);
-    expect((await hr.post('/api/document-requests').send(FORM)).status).toBe(201);
+    const testAgent = await signedIn(HR_EXEC);
+    expect((await testAgent.post('/api/document-requests').send(FORM)).status).toBe(201);
     expect(repo.createGroup).toHaveBeenCalledWith(expect.objectContaining({ title: 'Passport', format: 'pdf' }), [9, 11]);
-    expect((await hr.delete('/api/document-requests/3')).status).toBe(403);
-    expect((await hr.post('/api/document-requests').send({ title: ' ', employee_ids: [] })).status).toBe(422);
+    expect((await testAgent.delete('/api/document-requests/3')).status).toBe(403);
+    expect((await testAgent.post('/api/document-requests').send({ title: ' ', employee_ids: [] })).status).toBe(422);
   });
 
   it('refuses an edit made on an older version (two HR users editing at once): 409 naming who changed it', async () => {
-    const hr = await signedIn(HR_EXEC);
-    const res = await hr.put('/api/document-requests/3').send({ ...FORM, version: 1 });
+    const testAgent = await signedIn(HR_EXEC);
+    const res = await testAgent.put('/api/document-requests/3').send({ ...FORM, version: 1 });
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/changed by Ahmed/);
     expect(repo.updateGroup).not.toHaveBeenCalled();
     // Lost the race between the check and the save.
     repo.updateGroup.mockResolvedValueOnce(false);
-    expect((await hr.put('/api/document-requests/3').send(FORM)).status).toBe(409);
-    expect((await hr.put('/api/document-requests/3').send(FORM)).status).toBe(200);
+    expect((await testAgent.put('/api/document-requests/3').send(FORM)).status).toBe(409);
+    expect((await testAgent.put('/api/document-requests/3').send(FORM)).status).toBe(200);
   });
 
   it('does not remove an employee whose document is already decided', async () => {

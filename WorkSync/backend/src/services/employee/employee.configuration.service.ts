@@ -12,7 +12,7 @@ type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const audit = (actor: Actor, type: ConfigType, what: string, targetId: number | null, details: Record<string, unknown>) =>
   auditService.record({ actorId: actor.userId, action: `configuration.${type}.${what}`, targetType: type, targetId, ip: actor.ip ?? null, details });
-const dayName = (d: string) => d[0]!.toUpperCase() + d.slice(1);
+const dayName = (day: string) => day[0]!.toUpperCase() + day.slice(1);
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
 
 /** Validates the body for its list, and checks references the schema can't (chosen shifts / work types still exist). */
@@ -72,9 +72,9 @@ async function createSchedules(actor: Actor, { days: rawDays, ...body }: Record<
  * employee types, tags, additional info fields and disciplinary action types.
  */
 export const configurationService = {
-  list(access: ResolvedAccess, type: ConfigType, q: ConfigQuery) {
+  list(access: ResolvedAccess, type: ConfigType, queryBuilder: ConfigQuery) {
     accessService.require(access, configKey(type, 'view'));
-    return repo.list(type, q);
+    return repo.list(type, queryBuilder);
   },
 
   async create(actor: Actor, type: ConfigType, body: unknown) {

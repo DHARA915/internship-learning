@@ -14,7 +14,7 @@ import { ColorTag } from '@/components/common/ColorTag';
 const DEFAULT_TAG_COLOR = '#2f6fed';
 
 type Value = ReactNode | string | number | null | undefined;
-const empty = (v: Value) => v === null || v === undefined || v === '';
+const empty = (value: Value) => value === null || value === undefined || value === '';
 
 function Row({ label, value }: { label: string; value: Value }) {
   return (
@@ -26,10 +26,10 @@ function Row({ label, value }: { label: string; value: Value }) {
 }
 
 /** Rounded "value ↗" chip; links when `to` is given. */
-function Chip({ children, to }: { children: ReactNode; to?: string }) {
+function Chip({ children, to: until }: { children: ReactNode; to?: string }) {
   const cls = 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[13px]';
-  if (!to) return <span className={cls}>{children}</span>;
-  return <Link to={to} className={`${cls} hover:border-primary-line hover:text-primary`}>{children}<ArrowUpRight className="size-3.5 shrink-0 text-primary" /></Link>;
+  if (!until) return <span className={cls}>{children}</span>;
+  return <Link to={until} className={`${cls} hover:border-primary-line hover:text-primary`}>{children}<ArrowUpRight className="size-3.5 shrink-0 text-primary" /></Link>;
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
@@ -55,15 +55,15 @@ const Group = ({ title, children }: { title?: string; children: ReactNode }) => 
 
 /** About: Personal · Work · Bank information in three columns (Horilla layout). */
 export function AboutTab({ detail }: { detail: EmployeeDetail }) {
-  const { employee: e, work: w, bank: b, summary: s } = detail;
+  const { employee: employee, work: work, bank: bank, summary: summary } = detail;
   const { data: lookups } = useEmployeeLookups();
   const { reaches, isSelf } = usePermission();
   // Salary comes from the contract; only ask for it when the viewer may see this employee's contract.
-  const { data: contract } = useCurrentContract(reaches(PERMISSIONS.contract.view, e.id) ? e.id : undefined);
-  const editContract = reaches(PERMISSIONS.contract.edit, e.id) && !isSelf(e.id);
+  const { data: contract } = useCurrentContract(reaches(PERMISSIONS.contract.view, employee.id) ? employee.id : undefined);
+  const editContract = reaches(PERMISSIONS.contract.edit, employee.id) && !isSelf(employee.id);
   const tags = (lookups?.tags ?? []).filter((value) => detail.tag_ids.includes(value.id));
-  const chip = (v: string | null | undefined) => (v ? <Chip>{v}</Chip> : null);
-  const hidden = (g: 'personal' | 'sensitive') => detail.restricted?.includes(g);
+  const chip = (value: string | null | undefined) => (value ? <Chip>{value}</Chip> : null);
+  const hidden = (fieldGroup: 'personal' | 'sensitive') => detail.restricted?.includes(fieldGroup);
 
   return (
     // One scroll area for all three cards at every width (Horilla); the page itself stays put.
@@ -73,39 +73,39 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
         <Card title="Personal Information">
           {hidden('personal') ? <Restricted /> : <>
           <Group title="Basic">
-            <Row label="Date of birth" value={formatDate(e.dob)} /><Row label="Gender" value={e.gender} />
-            <Row label="Qualification" value={e.qualification} /><Row label="Experience" value={e.experience} />
-            <Row label="Marital status" value={e.marital_status} /><Row label="Children" value={e.children} />
+            <Row label="Date of birth" value={formatDate(employee.dob)} /><Row label="Gender" value={employee.gender} />
+            <Row label="Qualification" value={employee.qualification} /><Row label="Experience" value={employee.experience} />
+            <Row label="Marital status" value={employee.marital_status} /><Row label="Children" value={employee.children} />
           </Group>
           <Group title="Address">
-            <Row label="Address" value={e.address} /><Row label="City" value={e.city} /><Row label="State" value={e.state} />
-            <Row label="Country" value={e.country} /><Row label="Zip" value={e.zip} />
+            <Row label="Address" value={employee.address} /><Row label="City" value={employee.city} /><Row label="State" value={employee.state} />
+            <Row label="Country" value={employee.country} /><Row label="Zip" value={employee.zip} />
           </Group>
           <Group title="Emergency contact">
-            <Row label="Contact number" value={e.emergency_contact} /><Row label="Contact name" value={e.emergency_contact_name} />
-            <Row label="Relation" value={e.emergency_contact_relation} />
+            <Row label="Contact number" value={employee.emergency_contact} /><Row label="Contact name" value={employee.emergency_contact_name} />
+            <Row label="Relation" value={employee.emergency_contact_relation} />
           </Group>
           </>}
         </Card>
 
         <Card title="Work Information">
           <Group>
-            <Row label="Department" value={chip(s.department)} />
-            <Row label="Job Position" value={chip(s.job_position)} />
-            <Row label="Job Role" value={chip(s.job_role)} />
-            <Row label="Shift Information" value={chip(s.shift)} />
-            <Row label="Work Type" value={chip(s.work_type)} />
-            <Row label="Employee Type" value={chip(s.employee_type)} />
-            <Row label="Reporting Manager" value={w?.reporting_manager_id && s.reporting_manager
-              ? <Chip to={reaches(PERMISSIONS.employee.view, w.reporting_manager_id) ? paths.employee.view(w.reporting_manager_id) : undefined}><Avatar size="xs" />{s.reporting_manager}</Chip> : null} />
+            <Row label="Department" value={chip(summary.department)} />
+            <Row label="Job Position" value={chip(summary.job_position)} />
+            <Row label="Job Role" value={chip(summary.job_role)} />
+            <Row label="Shift Information" value={chip(summary.shift)} />
+            <Row label="Work Type" value={chip(summary.work_type)} />
+            <Row label="Employee Type" value={chip(summary.employee_type)} />
+            <Row label="Reporting Manager" value={work?.reporting_manager_id && summary.reporting_manager
+              ? <Chip to={reaches(PERMISSIONS.employee.view, work.reporting_manager_id) ? paths.employee.view(work.reporting_manager_id) : undefined}><Avatar size="xs" />{summary.reporting_manager}</Chip> : null} />
             <Row label="Salary" value={contract
               ? <Chip to={editContract ? paths.payroll.updateContract(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
-            <Row label="Company" value={chip(s.company)} />
-            <Row label="Work Location" value={w?.location} />
-            <Row label="Work Email" value={w?.email} />
-            <Row label="Work Phone" value={w?.mobile} />
-            <Row label="Joining Date" value={formatDate(w?.date_joining)} />
-            <Row label="End Date" value={formatDate(w?.contract_end_date)} />
+            <Row label="Company" value={chip(summary.company)} />
+            <Row label="Work Location" value={work?.location} />
+            <Row label="Work Email" value={work?.email} />
+            <Row label="Work Phone" value={work?.mobile} />
+            <Row label="Joining Date" value={formatDate(work?.date_joining)} />
+            <Row label="End Date" value={formatDate(work?.contract_end_date)} />
             <Row label="Tags" value={tags.length ? (
               <span className="flex flex-wrap justify-end gap-1">{tags.map((tag) => <ColorTag key={tag.id} name={tag.name} color={tag.color ?? DEFAULT_TAG_COLOR} />)}</span>
             ) : null} />
@@ -114,10 +114,10 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
 
         <Card title="Bank Information">
           {hidden('sensitive') ? <Restricted /> : <Group>
-            <Row label="Bank Name" value={b?.bank_name} /><Row label="Account Number" value={b?.account_number} />
-            <Row label="Branch" value={b?.branch} /><Row label="Bank Address" value={b?.address} />
-            <Row label="Bank Code #1" value={b?.bank_code_1} /><Row label="Bank Code #2" value={b?.bank_code_2} />
-            <Row label="Country" value={b?.country} /><Row label="State" value={b?.state} /><Row label="City" value={b?.city} />
+            <Row label="Bank Name" value={bank?.bank_name} /><Row label="Account Number" value={bank?.account_number} />
+            <Row label="Branch" value={bank?.branch} /><Row label="Bank Address" value={bank?.address} />
+            <Row label="Bank Code #1" value={bank?.bank_code_1} /><Row label="Bank Code #2" value={bank?.bank_code_2} />
+            <Row label="Country" value={bank?.country} /><Row label="State" value={bank?.state} /><Row label="City" value={bank?.city} />
           </Group>}
         </Card>
       </div>

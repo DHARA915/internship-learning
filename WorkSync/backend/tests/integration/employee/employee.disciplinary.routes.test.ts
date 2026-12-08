@@ -10,11 +10,11 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q) => q) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.disciplinary.repository.js', () => ({
   loginBlockedSql: () => 'false',
   disciplinaryRepository: {
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({})),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({})),
     list: vi.fn(async () => []), findById: vi.fn(), employeeIds: vi.fn(async () => [11, 12]), actionType: vi.fn(),
     missingEmployees: vi.fn(async () => []), create: vi.fn(async () => 5), update: vi.fn(), removeEmployee: vi.fn(async () => 1),
     remove: vi.fn(async () => []), attachmentAction: vi.fn(), actionTypes: vi.fn(async () => []), options: vi.fn(async () => ({ action_types: [], employees: [] })),
@@ -33,11 +33,11 @@ const MANAGER = grants('direct_reports', 'view', 'create');
 const HR_EXECUTIVE = grants('all', 'view', 'create', 'edit');
 
 /** Signs in as a user linked to employee 9; no grants = Super Admin. */
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  if (g) access.expand.mockResolvedValue({ roles: [ROLE], grants: g, fields: [] });
+  if (grant) access.expand.mockResolvedValue({ roles: [ROLE], grants: grant, fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;

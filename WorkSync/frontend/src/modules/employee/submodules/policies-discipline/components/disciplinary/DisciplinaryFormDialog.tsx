@@ -32,24 +32,24 @@ const empty = (): Values => ({ employee_ids: [], action_type_id: '', description
 /** Horilla's Duplicate adds " (copy)" to the description (kept within the limit). */
 const copyOf = (text: string) => `${text.slice(0, DESCRIPTION_MAX - 7)} (copy)`;
 
-const fromRow = (r: DisciplinaryAction, duplicate: boolean): Values => ({
-  employee_ids: r.employees.map((employee) => String(employee.id)), action_type_id: String(r.action_type_id),
-  description: duplicate ? copyOf(r.description) : r.description, start_date: r.start_date,
-  unit_in: r.unit_in ?? 'days', days: r.days ? String(r.days) : '1', hours: r.hours ?? '00:00',
+const fromRow = (disciplinaryAction: DisciplinaryAction, duplicate: boolean): Values => ({
+  employee_ids: disciplinaryAction.employees.map((employee) => String(employee.id)), action_type_id: String(disciplinaryAction.action_type_id),
+  description: duplicate ? copyOf(disciplinaryAction.description) : disciplinaryAction.description, start_date: disciplinaryAction.start_date,
+  unit_in: disciplinaryAction.unit_in ?? 'days', days: disciplinaryAction.days ? String(disciplinaryAction.days) : '1', hours: disciplinaryAction.hours ?? '00:00',
 });
 
-function validate(v: Values, suspension: boolean): Errors {
-  const e: Errors = {};
-  if (!v.employee_ids.length) e.employee_ids = 'Choose at least one employee';
-  if (!v.action_type_id) e.action_type_id = 'Action is required';
-  if (!v.description.trim()) e.description = 'Description is required';
-  if (!v.start_date) e.start_date = 'Start date is required';
-  if (suspension && v.unit_in === 'days' && !(Number(v.days) >= 1 && Number.isInteger(Number(v.days)))) e.days = 'Enter at least 1 day';
-  if (suspension && v.unit_in === 'hours') {
-    if (!/^\d{1,3}:[0-5]\d$/.test(v.hours.trim())) e.hours = 'Use HH:MM';
-    else if (/^0+:00$/.test(v.hours.trim())) e.hours = 'Enter more than 00:00';
+function validate(values: Values, suspension: boolean): Errors {
+  const errors: Errors = {};
+  if (!values.employee_ids.length) errors.employee_ids = 'Choose at least one employee';
+  if (!values.action_type_id) errors.action_type_id = 'Action is required';
+  if (!values.description.trim()) errors.description = 'Description is required';
+  if (!values.start_date) errors.start_date = 'Start date is required';
+  if (suspension && values.unit_in === 'days' && !(Number(values.days) >= 1 && Number.isInteger(Number(values.days)))) errors.days = 'Enter at least 1 day';
+  if (suspension && values.unit_in === 'hours') {
+    if (!/^\d{1,3}:[0-5]\d$/.test(values.hours.trim())) errors.hours = 'Use HH:MM';
+    else if (/^0+:00$/.test(values.hours.trim())) errors.hours = 'Enter more than 00:00';
   }
-  return e;
+  return errors;
 }
 
 interface Props { target: DisciplinaryFormTarget; onClose: () => void }
@@ -60,7 +60,7 @@ interface Props { target: DisciplinaryFormTarget; onClose: () => void }
  */
 export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const { can } = usePermission();
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const { data: options } = useDisciplinaryOptions(!!target);
   const { save } = useDisciplinaryMutations();
   const createType = useConfigurationMutations('disciplinary-action-types').create;
@@ -112,10 +112,10 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   ];
 
   const set = (patch: Partial<Values>) => {
-    setValues((v) => ({ ...v, ...patch }));
-    setErrors((e) => {
-      const next = { ...e };
-      for (const k of Object.keys(patch) as (keyof Values)[]) delete next[k];
+    setValues((previousValues) => ({ ...previousValues, ...patch }));
+    setErrors((previousErrors) => {
+      const next = { ...previousErrors };
+      for (const key of Object.keys(patch) as (keyof Values)[]) delete next[key];
       return next;
     });
   };
@@ -147,9 +147,9 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   };
 
   const typeFields = CONFIG['disciplinary-action-types'].fields({ shifts: [], workTypes: [] }, false);
-  const createActionType = async (v: SettingsValues) => {
-    const created = await createType.mutateAsync(toBody(typeFields, v));
-    await qc.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
+  const createActionType = async (settingsValues: SettingsValues) => {
+    const created = await createType.mutateAsync(toBody(typeFields, settingsValues));
+    await queryClient.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
     set({ action_type_id: String(created.id) });
     toast.success('Action type created successfully.');
   };
@@ -164,7 +164,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   );
   return (
     <>
-      <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+      <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
         {target && (
           <DialogContent size="lg" className="sm:w-[700px]" title={title} footer={footer}>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -172,7 +172,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <FormField type="multiselect" name="employee_ids" id="da-employees" aria-label="Employees" placeholder="Search employees" showError={false}
-                      options={employeeOptions} value={values.employee_ids} onChange={(v) => set({ employee_ids: v })} error={errors.employee_ids} />
+                      options={employeeOptions} value={values.employee_ids} onChange={(currentValues) => set({ employee_ids: currentValues })} error={errors.employee_ids} />
                   </div>
                   <Button type="button" variant="outlinePrimary" size="sm" className="h-9 shrink-0" onClick={() => setPicker(true)}>
                     <Filter className="size-3.5" /> Filter
@@ -183,27 +183,27 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
 
               <FormField type="select" name="action_type_id" id="da-action" label="Action" required placeholder="---Choose Action---"
                 options={typeOptions} value={values.action_type_id} error={errors.action_type_id}
-                onChange={(v) => (v === CREATE_ACTION ? setNewType(true) : set({ action_type_id: v }))} />
+                onChange={(value) => (value === CREATE_ACTION ? setNewType(true) : set({ action_type_id: value }))} />
 
               <FormField type="textarea" name="description" id="da-description" label="Description" required rows={3} maxLength={DESCRIPTION_MAX}
-                placeholder="Description" value={values.description} onChange={(v) => set({ description: v })} error={errors.description} />
+                placeholder="Description" value={values.description} onChange={(value) => set({ description: value })} error={errors.description} />
 
               {suspension && (
                 <FormField type="select" name="unit_in" id="da-unit" label="Unit in" required clearable={false}
                   options={[{ value: 'days', label: 'Days' }, { value: 'hours', label: 'Hours' }]}
-                  value={values.unit_in} onChange={(v) => set({ unit_in: (v || 'days') as Values['unit_in'] })} />
+                  value={values.unit_in} onChange={(value) => set({ unit_in: (value || 'days') as Values['unit_in'] })} />
               )}
               {suspension && values.unit_in === 'days' && (
                 <FormField type="number" name="days" id="da-days" label="Days" required min={1} step={1} value={values.days}
-                  onChange={(v) => set({ days: v })} error={errors.days} />
+                  onChange={(value) => set({ days: value })} error={errors.days} />
               )}
               {suspension && values.unit_in === 'hours' && (
                 <FormField type="text" name="hours" id="da-hours" label="Hours" required maxLength={6} placeholder="00:00" value={values.hours}
-                  onChange={(v) => set({ hours: v })} error={errors.hours} />
+                  onChange={(value) => set({ hours: value })} error={errors.hours} />
               )}
 
               <FormField type="date" name="start_date" id="da-start" label="Start date" required value={values.start_date}
-                onChange={(v) => set({ start_date: v })} error={errors.start_date} />
+                onChange={(value) => set({ start_date: value })} error={errors.start_date} />
 
               <FieldWrapper id="da-attachment" label="Attachment" error={errors.attachment}>
                 <AttachmentDrop id="da-attachment" file={file} onChange={setFile} saved={saved} onRemoveSaved={() => setKeepSaved(false)} invalid={!!errors.attachment} />

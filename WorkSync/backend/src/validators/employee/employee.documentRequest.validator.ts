@@ -9,7 +9,7 @@ const id = z.coerce.number().int().positive();
 const isoDate = z.string({ error: 'Enter a valid date' }).regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 const version = z.coerce.number().int().positive().optional();
 const optionalId = id.optional().catch(undefined);
-const blankToNull = (v: unknown) => (v === '' || v === undefined ? null : v);
+const blankToNull = (value: unknown) => (value === '' || value === undefined ? null : value);
 
 /** Create / Edit Document Request (Horilla: title, employees, format, max size, description). */
 export const documentRequestSchema = z.object({
@@ -27,7 +27,7 @@ export const documentUploadSchema = z.object({
   issue_date: z.preprocess(blankToNull, isoDate.nullable()).default(null),
   expiry_date: z.preprocess(blankToNull, isoDate.nullable()).default(null),
   version,
-}).refine((v) => !v.issue_date || !v.expiry_date || v.expiry_date >= v.issue_date, { path: ['expiry_date'], message: 'Expiry date must be on or after the issue date' });
+}).refine((value) => !value.issue_date || !value.expiry_date || value.expiry_date >= value.issue_date, { path: ['expiry_date'], message: 'Expiry date must be on or after the issue date' });
 
 export const rejectSchema = z.object({
   reason: z.string({ error: 'Reason is required' }).trim().min(1, 'Reason is required').max(255, 'Use at most 255 characters'),

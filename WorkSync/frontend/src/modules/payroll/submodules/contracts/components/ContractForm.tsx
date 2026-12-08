@@ -80,7 +80,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       const saved = contractId ? await update.mutateAsync({ id: contractId, values }) : await create.mutateAsync(values);
       if (doc) {
         try { await document.mutateAsync({ id: saved.id, change: doc }); setDoc(null); }
-        catch (e) { toast.error(`Contract saved, but the document was not: ${(e as Error).message}`); }
+        catch (error) { toast.error(`Contract saved, but the document was not: ${(error as Error).message}`); }
       }
       toast.success(contractId ? 'Contract updated successfully.' : 'Contract created successfully.');
       onSaved(saved, !contractId);
@@ -94,42 +94,42 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const err = (name: Path) => errors[name]?.message;
   const message = (name: Path) => err(name) && <p role="alert" className="mt-1 text-xs text-destructive">{err(name)}</p>;
   const select = (name: Path, text: string, opts: ComboboxOption[] | readonly ComboboxOption[], extra: { required?: boolean; help?: string; clears?: Path[] } = {}) => (
-    <Controller key={name} control={control} name={name} render={({ field: f }) => (
+    <Controller key={name} control={control} name={name} render={({ field: field }) => (
       <FormField type="select" look="detail" id={`c-${name}`} name={name} label={text} required={extra.required} help={extra.help}
         clearable={!extra.required} options={opts} placeholder={`---Choose ${text}---`} error={err(name)}
-        value={(f.value as string) ?? ''} onBlur={f.onBlur} inputRef={f.ref}
-        onChange={(value) => { if (value !== f.value) extra.clears?.forEach((clear) => setValue(clear, '', { shouldDirty: true })); f.onChange(value); }} />
+        value={(field.value as string) ?? ''} onBlur={field.onBlur} inputRef={field.ref}
+        onChange={(value) => { if (value !== field.value) extra.clears?.forEach((clear) => setValue(clear, '', { shouldDirty: true })); field.onChange(value); }} />
     )} />
   );
-  const text = (name: Path, t: string, extra: { required?: boolean; help?: string; type?: 'text' | 'date' | 'number'; placeholder?: string } = {}) => {
+  const text = (name: Path, currentText: string, extra: { required?: boolean; help?: string; type?: 'text' | 'date' | 'number'; placeholder?: string } = {}) => {
     const num = extra.type === 'number';
     return (
-      <Controller key={name} control={control} name={name} render={({ field: f }) => (
-        <FormField type={extra.type ?? 'text'} look="detail" id={`c-${name}`} name={name} label={t} required={extra.required} help={extra.help}
+      <Controller key={name} control={control} name={name} render={({ field: field }) => (
+        <FormField type={extra.type ?? 'text'} look="detail" id={`c-${name}`} name={name} label={currentText} required={extra.required} help={extra.help}
           inputMode={num ? 'decimal' : undefined} min={num ? 0 : undefined} step={num ? '0.01' : undefined}
-          placeholder={extra.placeholder ?? t} error={err(name)} value={(f.value as string) ?? ''}
-          onChange={(value: string) => f.onChange(value)} onBlur={f.onBlur} inputRef={f.ref} />
+          placeholder={extra.placeholder ?? currentText} error={err(name)} value={(field.value as string) ?? ''}
+          onChange={(value: string) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref} />
       )} />
     );
   };
-  const toggle = (name: Path, t: string, help: string) => (
-    <Controller key={name} control={control} name={name} render={({ field: f }) => (
-      <FormField type="switch" look="detail" id={`c-${name}`} name={name} label={t} help={help} error={err(name)}
-        value={Boolean(f.value)} onChange={(value) => f.onChange(value)} />
+  const toggle = (name: Path, currentText: string, help: string) => (
+    <Controller key={name} control={control} name={name} render={({ field: field }) => (
+      <FormField type="switch" look="detail" id={`c-${name}`} name={name} label={currentText} help={help} error={err(name)}
+        value={Boolean(field.value)} onChange={(value) => field.onChange(value)} />
     )} />
   );
 
   const status = (
-    <Controller control={control} name="contract_status" render={({ field: f }) => (
+    <Controller control={control} name="contract_status" render={({ field: field }) => (
       <FormField type="select" id="c-contract_status" name="contract_status" aria-label="Contract status" className="w-[160px]" clearable={false}
-        options={CONTRACT_STATUS_OPTIONS} value={f.value} onChange={(value) => f.onChange(value)} onBlur={f.onBlur} inputRef={f.ref}
+        options={CONTRACT_STATUS_OPTIONS} value={field.value} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref}
         error={err('contract_status')} showError={false} />
     )} />
   );
   const banner = formError && <p role="alert" className="mt-3 rounded-md border border-destructive/30 border-l-4 border-l-destructive bg-danger-soft px-3 py-2.5 text-xs text-destructive">{formError}</p>;
   const dialog = variant === 'dialog';
   return (
-    <form noValidate onSubmit={(e) => void onSubmit(e)} className={dialog ? '' : 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_586px]'}>
+    <form noValidate onSubmit={(event) => void onSubmit(event)} className={dialog ? '' : 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_586px]'}>
       {dialog ? (
         <div className="mb-4">
           <div className="flex justify-end">{status}</div>
@@ -182,9 +182,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
             : text('deduction_for_one_leave_amount', 'Deduction For One Leave Amount', { help: HELP.fixed, type: 'number' })}
           {toggle('loss_of_pay_is_pretax', 'Loss Of Pay Is Pre-Tax', HELP.pretax)}
           {calcDaily ? select('daily_leave_amount_divisor', 'Daily Leave Amount Divided By', LEAVE_DIVISOR_OPTIONS, { required: true, help: HELP.divisor }) : <div />}
-          <Controller control={control} name="note" render={({ field: f }) => (
+          <Controller control={control} name="note" render={({ field: field }) => (
             <FormField type="textarea" look="detail" id="c-note" name="note" label="Note" rows={4} placeholder="Note" className="sm:col-span-2"
-              error={err('note')} value={f.value ?? ''} onChange={(value) => f.onChange(value)} onBlur={f.onBlur} inputRef={f.ref} />
+              error={err('note')} value={field.value ?? ''} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref} />
           )} />
         </div>
         <div className="mt-8 flex justify-end">

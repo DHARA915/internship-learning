@@ -28,17 +28,17 @@ const OUTLINE = 'border border-success bg-card';
  * Approved or Rejected; Declined when the colleague said no. Other requests keep Horilla's Requested / Approved / Canceled.
  * A request nobody decided in time is Expired.
  */
-export function statusBadge(r: Pick<ShiftRequest, 'status' | 'reallocate' | 'partner_response'> & { expired?: boolean }): StatusBadge {
-  if (r.expired) return { label: 'Expired', tone: 'neutral', hint: 'Nobody decided it before its dates passed, so it was closed automatically' };
-  if (!r.reallocate) {
-    const label = STATUS_STYLE[r.status].label;
-    if (r.status === 'approved') return { label, tone: 'success', hint: 'Approved by the manager' };
-    if (r.status === 'canceled') return { label, tone: 'danger', hint: 'Rejected or canceled' };
+export function statusBadge(row: Pick<ShiftRequest, 'status' | 'reallocate' | 'partner_response'> & { expired?: boolean }): StatusBadge {
+  if (row.expired) return { label: 'Expired', tone: 'neutral', hint: 'Nobody decided it before its dates passed, so it was closed automatically' };
+  if (!row.reallocate) {
+    const label = STATUS_STYLE[row.status].label;
+    if (row.status === 'approved') return { label, tone: 'success', hint: 'Approved by the manager' };
+    if (row.status === 'canceled') return { label, tone: 'danger', hint: 'Rejected or canceled' };
     return { label, tone: 'warning', hint: 'Waiting for the manager' };
   }
-  if (r.partner_response === 'not_available') return { label: 'Declined', tone: 'danger', hint: 'The colleague declined the swap' };
-  if (r.status === 'approved') return { label: 'Approved', tone: 'success', hint: 'Approved by the manager: the shifts swap' };
-  if (r.status === 'canceled') return { label: 'Rejected', tone: 'danger', hint: 'Rejected: the shifts stay as they are' };
-  if (r.partner_response === 'available') return { label: 'Accepted', tone: 'success', className: OUTLINE, hint: 'The colleague accepted; waiting for the manager' };
+  if (row.partner_response === 'not_available') return { label: 'Declined', tone: 'danger', hint: 'The colleague declined the swap' };
+  if (row.status === 'approved') return { label: 'Approved', tone: 'success', hint: 'Approved by the manager: the shifts swap' };
+  if (row.status === 'canceled') return { label: 'Rejected', tone: 'danger', hint: 'Rejected: the shifts stay as they are' };
+  if (row.partner_response === 'available') return { label: 'Accepted', tone: 'success', className: OUTLINE, hint: 'The colleague accepted; waiting for the manager' };
   return { label: 'Pending', tone: 'warning', hint: 'Waiting for the colleague to accept or decline' };
 }

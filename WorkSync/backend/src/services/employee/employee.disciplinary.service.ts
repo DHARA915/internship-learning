@@ -1,6 +1,6 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { copyStored } from '../../utils/storage.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
@@ -14,21 +14,21 @@ type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
 /** Multipart form: `data` (JSON) and an optional `attachment` file. */
 type FormBody = { data?: unknown; file?: Express.Multer.File };
 
-const D = P.disciplinaryAction;
+const disciplinaryActionPermissions = PERMISSION_KEYS.disciplinaryAction;
 const NOT_FOUND = 'Disciplinary action not found';
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
 
 const audit = (actor: Actor, what: string, id: number | null, details: Record<string, unknown>) =>
   auditService.record({ actorId: actor.userId, action: `employee.disciplinary_action.${what}`, targetType: 'disciplinary_action', targetId: id, ip: actor.ip ?? null, details });
 
-const fileUrl = (f: Express.Multer.File) => `/uploads/disciplinary-actions/${path.basename(f.path)}`;
-const dropFile = (f?: Express.Multer.File) => f && discardUpload(f);
+const fileUrl = (file: Express.Multer.File) => `/uploads/disciplinary-actions/${path.basename(file.path)}`;
+const dropFile = (file?: Express.Multer.File) => file && discardUpload(file);
 
 /** Copies an action's attachment for a duplicate (a new file, so deleting one never breaks the other). */
 async function copyFile(url: string): Promise<string | null> {
   if (!url.startsWith('/uploads/disciplinary-actions/')) return null;
-  const to = `/uploads/disciplinary-actions/${crypto.randomUUID()}${path.extname(url)}`;
-  return (await copyStored(url, to)) ? to : null;
+  const newUrl = `/uploads/disciplinary-actions/${crypto.randomUUID()}${path.extname(url)}`;
+  return (await copyStored(url, newUrl)) ? newUrl : null;
 }
 
 /** Validates the form against the chosen action type: Unit in / Days / Hours only for a suspension. */
@@ -40,7 +40,7 @@ async function parse(actor: Actor, data: unknown) {
   const input = disciplinarySchema.parse(body);
   const type = await repo.actionType(input.action_type_id);
   if (!type) throw invalid({ action_type_id: 'This action no longer exists' });
-  if (type.block_login && !accessService.can(actor.access, D.loginBlock)) {
+  if (type.block_login && !accessService.can(actor.access, disciplinaryActionPermissions.loginBlock)) {
     throw invalid({ action_type_id: "You can't take an action that blocks login" });
   }
   // Separation of duties: nobody (but Super Admin) takes an action against themselves.
@@ -62,19 +62,19 @@ async function parse(actor: Actor, data: unknown) {
 
 /** Employee → Policies & Discipline → Disciplinary Actions. Every check runs against the employees on the action. */
 export const disciplinaryService = {
-  list(access: ResolvedAccess, q: DisciplinaryQuery) {
-    return repo.list(q, accessService.require(access, D.view));
+  list(access: ResolvedAccess, queryBuilder: DisciplinaryQuery) {
+    return repo.list(queryBuilder, accessService.require(access, disciplinaryActionPermissions.view));
   },
 
   /** Action types for the list filter. */
   async actionTypes(access: ResolvedAccess) {
-    accessService.require(access, D.view);
+    accessService.require(access, disciplinaryActionPermissions.view);
     return repo.actionTypes();
   },
 
   /** One action; 404 when none of its employees is within the view scope. */
   async get(access: ResolvedAccess, id: number) {
-    const ctx = accessService.require(access, D.view);
+    const ctx = accessService.require(access, disciplinaryActionPermissions.view);
     const action = await repo.findById(id, ctx);
     if (!action || !action.employees.length) throw AppError.notFound(NOT_FOUND);
     return action;
@@ -82,16 +82,16 @@ export const disciplinaryService = {
 
   /** Form data: action types (login-blocking ones only with that permission) and the employees the create / edit scope reaches. */
   async options(access: ResolvedAccess) {
-    const o = await repo.options(accessService.require(access, accessService.can(access, D.create) ? D.create : D.edit));
+    const disciplinaryOptions = await repo.options(accessService.require(access, accessService.can(access, disciplinaryActionPermissions.create) ? disciplinaryActionPermissions.create : disciplinaryActionPermissions.edit));
     const self = access.all ? null : access.employeeId;
-    return { employees: o.employees.filter((employee) => employee.id !== self), action_types: accessService.can(access, D.loginBlock) ? o.action_types : o.action_types.filter((action_type) => !action_type.block_login) };
+    return { employees: disciplinaryOptions.employees.filter((employee) => employee.id !== self), action_types: accessService.can(access, disciplinaryActionPermissions.loginBlock) ? disciplinaryOptions.action_types : disciplinaryOptions.action_types.filter((action_type) => !action_type.block_login) };
   },
 
   /** Create (and Duplicate, which may copy the source action's attachment). */
   async create(actor: Actor, { data, file }: FormBody) {
     try {
       const { input, row } = await parse(actor, data);
-      await accessService.requireReach(actor.access, D.create, input.employee_ids);
+      await accessService.requireReach(actor.access, disciplinaryActionPermissions.create, input.employee_ids);
       let attachment: Record<string, string | null> = file ? { attachment_url: fileUrl(file), attachment_name: file.originalname.slice(0, 255) } : {};
       if (!file && input.copy_attachment_from) {
         const source = await this.get(actor.access, input.copy_attachment_from);
@@ -113,7 +113,7 @@ export const disciplinaryService = {
       const before = await this.get(actor.access, id);
       const { input, row } = await parse(actor, data);
       const current = await repo.employeeIds(id);
-      await accessService.requireReach(actor.access, D.edit, [...current, ...input.employee_ids]);
+      await accessService.requireReach(actor.access, disciplinaryActionPermissions.edit, [...current, ...input.employee_ids]);
       const removeAttachment = !!input.remove_attachment;
       const attachment = file ? { attachment_url: fileUrl(file), attachment_name: file.originalname.slice(0, 255) }
         : removeAttachment ? { attachment_url: null, attachment_name: null } : {};
@@ -133,7 +133,7 @@ export const disciplinaryService = {
     const current = await repo.employeeIds(id);
     if (!current.includes(employeeId)) throw AppError.notFound('Employee is not on this action');
     if (current.length === 1) throw AppError.unprocessable('An action needs at least one employee. Delete the action instead.');
-    await accessService.requireReach(actor.access, D.edit, current);
+    await accessService.requireReach(actor.access, disciplinaryActionPermissions.edit, current);
     await repo.removeEmployee(id, employeeId);
     await audit(actor, 'employee_removed', id, { employee_id: employeeId });
     return this.get(actor.access, id);
@@ -141,11 +141,11 @@ export const disciplinaryService = {
 
   /** Deletes actions whose employees are all within the delete scope. */
   async remove(actor: Actor, ids: number[]) {
-    const ctx = accessService.require(actor.access, D.delete);
+    const ctx = accessService.require(actor.access, disciplinaryActionPermissions.delete);
     for (const id of ids) {
       const found = await repo.findById(id, ctx);
       if (!found || !found.employees.length) throw AppError.notFound(NOT_FOUND);
-      await accessService.requireReach(actor.access, D.delete, await repo.employeeIds(id));
+      await accessService.requireReach(actor.access, disciplinaryActionPermissions.delete, await repo.employeeIds(id));
     }
     const files = await repo.remove(ids);
     files.forEach(removeUpload);

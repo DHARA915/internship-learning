@@ -29,9 +29,9 @@ export function workTypeRequestFilterSections(lookups: EmployeeLookups | undefin
 }
 
 /** Group By (applied in the browser, like Horilla's list grouping). */
-export const WORK_TYPE_GROUP_BY: Record<string, { label: string; of: (r: WorkTypeRequest) => string }> = {
-  employee: { label: 'Employee', of: (r) => r.employee.name },
-  requested_work_type: { label: 'Requested Work Type', of: (r) => r.work_type_name },
-  previous_work_type: { label: 'Current Work Type', of: (r) => r.previous_work_type_name ?? 'None' },
-  requested_date: { label: 'Requested Date', of: (r) => r.requested_date },
+export const WORK_TYPE_GROUP_BY: Record<string, { label: string; of: (workTypeRequest: WorkTypeRequest) => string }> = {
+  employee: { label: 'Employee', of: (workTypeRequest) => workTypeRequest.employee.name },
+  requested_work_type: { label: 'Requested Work Type', of: (workTypeRequest) => workTypeRequest.work_type_name },
+  previous_work_type: { label: 'Current Work Type', of: (workTypeRequest) => workTypeRequest.previous_work_type_name ?? 'None' },
+  requested_date: { label: 'Requested Date', of: (workTypeRequest) => workTypeRequest.requested_date },
 };

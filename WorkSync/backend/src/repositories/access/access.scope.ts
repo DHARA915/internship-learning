@@ -13,25 +13,25 @@ const SUBTREE = `with recursive sub as (
  * Narrows a query to the employees a scope reaches. `column` is a trusted column name that holds an employee id
  * (e.g. 'e.id' or 'c.employee_id'). Deny by default: no employee link → no rows unless the scope is "all".
  */
-export function applyEmployeeScope<T extends Knex.QueryBuilder>(q: T, column: string, ctx: ScopeCtx): T {
-  if (ctx.scope === 'all') return q;
-  const me = ctx.employeeId;
-  if (!me) return q.whereRaw('false') as T;
+export function applyEmployeeScope<T extends Knex.QueryBuilder>(queryBuilder: T, column: string, ctx: ScopeCtx): T {
+  if (ctx.scope === 'all') return queryBuilder;
+  const currentEmployeeId = ctx.employeeId;
+  if (!currentEmployeeId) return queryBuilder.whereRaw('false') as T;
   switch (ctx.scope) {
     case 'own':
-      return q.where(column, me) as T;
+      return queryBuilder.where(column, currentEmployeeId) as T;
     case 'direct_reports':
-      return q.where((w) => w.where(column, me).orWhereIn(column, db('employee_work_info').select('employee_id').where('reporting_manager_id', me))) as T;
+      return queryBuilder.where((condition) => condition.where(column, currentEmployeeId).orWhereIn(column, db('employee_work_info').select('employee_id').where('reporting_manager_id', currentEmployeeId))) as T;
     case 'all_reports':
-      return q.whereRaw(`${column} in (${SUBTREE})`, [me]) as T;
+      return queryBuilder.whereRaw(`${column} in (${SUBTREE})`, [currentEmployeeId]) as T;
     case 'department':
-      return q.where((w) => w.where(column, me).orWhereRaw(
-        `${column} in (select employee_id from employee_work_info where department_id = (select department_id from employee_work_info where employee_id = ?))`, [me])) as T;
+      return queryBuilder.where((condition) => condition.where(column, currentEmployeeId).orWhereRaw(
+        `${column} in (select employee_id from employee_work_info where department_id = (select department_id from employee_work_info where employee_id = ?))`, [currentEmployeeId])) as T;
     case 'company':
-      return q.where((w) => w.where(column, me).orWhereRaw(
-        `${column} in (select employee_id from employee_work_info where company_id = (select company_id from employee_work_info where employee_id = ?))`, [me])) as T;
+      return queryBuilder.where((condition) => condition.where(column, currentEmployeeId).orWhereRaw(
+        `${column} in (select employee_id from employee_work_info where company_id = (select company_id from employee_work_info where employee_id = ?))`, [currentEmployeeId])) as T;
     default:
-      return q.whereRaw('false') as T;
+      return queryBuilder.whereRaw('false') as T;
   }
 }
 

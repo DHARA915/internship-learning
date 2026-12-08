@@ -31,11 +31,11 @@ export async function up(knex: Knex): Promise<void> {
   for (const [key, action] of NEW) {
     await knex('permissions').insert({ key, module: 'employee', feature: 'document_request', action, label: 'Document Requests' }).onConflict('key').ignore();
   }
-  for (const g of GRANTS) await grant(knex, g);
-  for (const r of REVOKE) await revoke(knex, r);
+  for (const currentGrant of GRANTS) await grant(knex, currentGrant);
+  for (const revocation of REVOKE) await revoke(knex, revocation);
 }
 
 export async function down(knex: Knex): Promise<void> {
-  for (const r of REVOKE) await grant(knex, r);
+  for (const revocation of REVOKE) await grant(knex, revocation);
   await knex('permissions').whereIn('key', NEW.map(([key]) => key)).del();
 }

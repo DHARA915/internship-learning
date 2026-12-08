@@ -11,13 +11,13 @@ export const useRotationOptions = (kind: RotationKind, enabled: boolean) =>
 
 /** Every change refreshes both lists (Active / Archived) and the roster, which shows rotations. */
 export function useRotationAssignMutations(kind: RotationKind) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const refresh = () => Promise.all([
-    qc.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }),
     // Assigning a rotation closes the employee's pending requests, so those lists change too (profile tab and Requests pages).
-    qc.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all }),
   ]);
   return {
     create: useMutation({ mutationFn: (input: RotationAssignInput) => rotationAssignService.create(kind, input), onSuccess: refresh }),

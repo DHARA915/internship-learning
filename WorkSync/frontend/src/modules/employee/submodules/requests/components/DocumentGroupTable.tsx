@@ -51,7 +51,7 @@ const box = 'size-4 accent-primary';
  * plus Expand All / Collapse All. Rows open the document window.
  */
 export function DocumentGroupTable({
-  groups, loading, empty, open, onToggleOpen, onExpandAll, onCollapseAll, selected, onToggleItem, onToggleGroup, onToggleAll, onRowClick, groupActions, handlers: h,
+  groups, loading, empty, open, onToggleOpen, onExpandAll, onCollapseAll, selected, onToggleItem, onToggleGroup, onToggleAll, onRowClick, groupActions, handlers: handlers,
 }: Props) {
   const allIds = groups.flatMap((group) => group.items.map((documentRequestItem) => documentRequestItem.id));
   const allOn = allIds.length > 0 && allIds.every((id) => selected.has(id));
@@ -78,14 +78,14 @@ export function DocumentGroupTable({
           {groups.map((group) => {
             const isOpen = open.has(group.id);
             const ids = group.items.map((documentRequestItem) => documentRequestItem.id);
-            const on = ids.length > 0 && ids.every((id) => selected.has(id));
-            const some = !on && ids.some((id) => selected.has(id));
+            const enabled = ids.length > 0 && ids.every((id) => selected.has(id));
+            const some = !enabled && ids.some((id) => selected.has(id));
             return (
               <div key={group.id} role="rowgroup" className="overflow-hidden rounded-md border border-border">
                 <div role="row" className={cn('flex items-center gap-2 bg-primary/5 px-2 py-2', isOpen && 'border-b border-border')}>
                   <span className="grid w-6 place-items-center">
-                    <input type="checkbox" className={box} aria-label={`Select ${group.title}`} checked={on} disabled={!ids.length}
-                      ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => onToggleGroup(group)} />
+                    <input type="checkbox" className={box} aria-label={`Select ${group.title}`} checked={enabled} disabled={!ids.length}
+                      ref={(input) => { if (input) input.indeterminate = some; }} onChange={() => onToggleGroup(group)} />
                   </span>
                   <button type="button" aria-expanded={isOpen} onClick={() => onToggleOpen(group.id)}
                     className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-semibold text-foreground">
@@ -103,9 +103,9 @@ export function DocumentGroupTable({
                   <div role="rowgroup">
                     {!group.items.length && <p className="p-3 text-center text-xs text-muted-foreground">No documents in this request.</p>}
                     {group.items.map((documentRequestItem) => (
-                      <div key={documentRequestItem.id} role="row" tabIndex={0} onClick={() => onRowClick(documentRequestItem)} onKeyDown={(e) => { if (e.key === 'Enter') onRowClick(documentRequestItem); }}
+                      <div key={documentRequestItem.id} role="row" tabIndex={0} onClick={() => onRowClick(documentRequestItem)} onKeyDown={(event) => { if (event.key === 'Enter') onRowClick(documentRequestItem); }}
                         className={cn(GRID, 'min-h-11 cursor-pointer border-b border-l-4 border-border py-1 text-[13px] last:border-b-0 hover:bg-muted/50', DOCUMENT_STATUS_STYLE[documentStatus(documentRequestItem)].edge)}>
-                        <span role="cell" className="grid place-items-center py-2" onClick={(e) => e.stopPropagation()}>
+                        <span role="cell" className="grid place-items-center py-2" onClick={(event) => event.stopPropagation()}>
                           <input type="checkbox" className={box} aria-label={`Select ${documentRequestItem.employee.name}`} checked={selected.has(documentRequestItem.id)} onChange={() => onToggleItem(documentRequestItem.id)} />
                         </span>
                         <span role="cell" className="flex min-w-0 items-center gap-2 px-2">
@@ -114,13 +114,13 @@ export function DocumentGroupTable({
                         </span>
                         <span role="cell" className="px-2"><StatusCell status={documentStatusBadge(documentRequestItem)} /></span>
                         <span role="cell" className="px-2 whitespace-nowrap">{formatDate((documentRequestItem.uploaded_at ?? group.created_at).slice(0, 10))}</span>
-                        <span role="cell" className="flex justify-center gap-1 px-2" onClick={(e) => e.stopPropagation()}>
+                        <span role="cell" className="flex justify-center gap-1 px-2" onClick={(event) => event.stopPropagation()}>
                           <RowActionButton label="View details" title="View details" onClick={() => onRowClick(documentRequestItem)}><Eye /></RowActionButton>
-                          {h.onUpload && h.isOwn(documentRequestItem) && <RowActionButton label={documentRequestItem.file_url ? 'Change document' : 'Upload document'} title={documentRequestItem.can.upload ? (documentRequestItem.file_url ? 'Change document' : 'Upload document') : `This document is already ${documentRequestItem.status}`} disabled={!documentRequestItem.can.upload} className="disabled:opacity-40" onClick={() => h.onUpload!(documentRequestItem)}><CloudUpload /></RowActionButton>}
-                          {h.onApprove && <RowActionButton tone="success" label="Approve" disabled={!documentRequestItem.can.approve} className="disabled:opacity-50" onClick={() => h.onApprove!(documentRequestItem)}><Check /></RowActionButton>}
-                          {h.onReject && <RowActionButton tone="danger" label="Reject" disabled={!documentRequestItem.can.reject} className="disabled:opacity-50" onClick={() => h.onReject!(documentRequestItem)}><CircleX /></RowActionButton>}
-                          {h.onRequestAgain && <RowActionButton label="Request again" title={documentRequestItem.can.request_again ? 'Request again: the employee uploads a new file' : 'Only a rejected document can be requested again'} disabled={!documentRequestItem.can.request_again} className="disabled:opacity-40" onClick={() => h.onRequestAgain!(documentRequestItem)}><RotateCcw /></RowActionButton>}
-                          {h.onDelete && <RowActionButton label="Delete" disabled={!documentRequestItem.can.delete} className="disabled:opacity-40" onClick={() => h.onDelete!(documentRequestItem)}><Trash2 /></RowActionButton>}
+                          {handlers.onUpload && handlers.isOwn(documentRequestItem) && <RowActionButton label={documentRequestItem.file_url ? 'Change document' : 'Upload document'} title={documentRequestItem.can.upload ? (documentRequestItem.file_url ? 'Change document' : 'Upload document') : `This document is already ${documentRequestItem.status}`} disabled={!documentRequestItem.can.upload} className="disabled:opacity-40" onClick={() => handlers.onUpload!(documentRequestItem)}><CloudUpload /></RowActionButton>}
+                          {handlers.onApprove && <RowActionButton tone="success" label="Approve" disabled={!documentRequestItem.can.approve} className="disabled:opacity-50" onClick={() => handlers.onApprove!(documentRequestItem)}><Check /></RowActionButton>}
+                          {handlers.onReject && <RowActionButton tone="danger" label="Reject" disabled={!documentRequestItem.can.reject} className="disabled:opacity-50" onClick={() => handlers.onReject!(documentRequestItem)}><CircleX /></RowActionButton>}
+                          {handlers.onRequestAgain && <RowActionButton label="Request again" title={documentRequestItem.can.request_again ? 'Request again: the employee uploads a new file' : 'Only a rejected document can be requested again'} disabled={!documentRequestItem.can.request_again} className="disabled:opacity-40" onClick={() => handlers.onRequestAgain!(documentRequestItem)}><RotateCcw /></RowActionButton>}
+                          {handlers.onDelete && <RowActionButton label="Delete" disabled={!documentRequestItem.can.delete} className="disabled:opacity-40" onClick={() => handlers.onDelete!(documentRequestItem)}><Trash2 /></RowActionButton>}
                         </span>
                       </div>
                     ))}

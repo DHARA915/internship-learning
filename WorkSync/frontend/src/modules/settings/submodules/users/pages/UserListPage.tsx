@@ -23,10 +23,10 @@ import type { Account, AccountStatus, TemporaryPassword } from '../types/account
 type Confirm = { kind: 'reset' | 'deactivate' | 'activate' | 'revoke'; account: Account } | null;
 
 const CONFIRM_TEXT: Record<NonNullable<Confirm>['kind'], { label: string; message: (name: string) => string }> = {
-  reset: { label: 'Reset password', message: (n) => `Give ${n} a new temporary password? Their current password stops working and they are signed out everywhere.` },
-  deactivate: { label: 'Deactivate', message: (n) => `Deactivate ${n}'s login? They are signed out and can't sign in until it is activated again.` },
-  activate: { label: 'Activate', message: (n) => `Activate ${n}'s login so they can sign in again?` },
-  revoke: { label: 'Sign out everywhere', message: (n) => `Sign ${n} out on every device? Their password stays the same.` },
+  reset: { label: 'Reset password', message: (name) => `Give ${name} a new temporary password? Their current password stops working and they are signed out everywhere.` },
+  deactivate: { label: 'Deactivate', message: (name) => `Deactivate ${name}'s login? They are signed out and can't sign in until it is activated again.` },
+  activate: { label: 'Activate', message: (name) => `Activate ${name}'s login so they can sign in again?` },
+  revoke: { label: 'Sign out everywhere', message: (name) => `Sign ${name} out on every device? Their password stays the same.` },
 };
 
 /** Settings → Users & logins: who can sign in, with which roles. HR creates logins; there is no email step yet. */
@@ -42,7 +42,7 @@ export default function UserListPage() {
   const list = useAccounts({ search: search || undefined, status: status || undefined, page, per_page: perPage });
   const canEdit = can(P.account.edit);
   const { data: roles = [] } = useAssignableRoles(canEdit);
-  const m = useAccountMutations();
+  const mutations = useAccountMutations();
 
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
@@ -51,38 +51,38 @@ export default function UserListPage() {
 
   // Same rules as the server: never your own login, and never one holding roles you couldn't grant.
   const assignable = new Set(roles.filter((role) => role.assignable).map((role) => role.id));
-  const manageable = (a: Account) => canEdit && a.id !== session?.user.id && a.roles.every((role) => assignable.has(role.id));
+  const manageable = (account: Account) => canEdit && account.id !== session?.user.id && account.roles.every((role) => assignable.has(role.id));
 
-  const done = (msg: string) => ({ onSuccess: () => { toast.success(msg); setConfirm(null); }, onError: (e: Error) => { toast.error(e.message); setConfirm(null); } });
+  const done = (msg: string) => ({ onSuccess: () => { toast.success(msg); setConfirm(null); }, onError: (error: Error) => { toast.error(error.message); setConfirm(null); } });
   const runConfirm = () => {
     if (!confirm) return;
-    const { kind, account: a } = confirm;
-    if (kind === 'reset') m.resetPassword.mutate(a.id, {
-      onSuccess: (res) => { setConfirm(null); setTemp({ ...res, username: a.username, name: a.full_name }); },
-      onError: (e) => { toast.error(e.message); setConfirm(null); },
+    const { kind, account: account } = confirm;
+    if (kind === 'reset') mutations.resetPassword.mutate(account.id, {
+      onSuccess: (res) => { setConfirm(null); setTemp({ ...res, username: account.username, name: account.full_name }); },
+      onError: (error) => { toast.error(error.message); setConfirm(null); },
     });
-    else if (kind === 'revoke') m.revokeSessions.mutate(a.id, done(`${a.full_name} was signed out everywhere.`));
-    else m.setActive.mutate({ id: a.id, isActive: kind === 'activate' }, done(kind === 'activate' ? 'Login activated.' : 'Login deactivated.'));
+    else if (kind === 'revoke') mutations.revokeSessions.mutate(account.id, done(`${account.full_name} was signed out everywhere.`));
+    else mutations.setActive.mutate({ id: account.id, isActive: kind === 'activate' }, done(kind === 'activate' ? 'Login activated.' : 'Login deactivated.'));
   };
-  const busy = m.resetPassword.isPending || m.revokeSessions.isPending || m.setActive.isPending;
+  const busy = mutations.resetPassword.isPending || mutations.revokeSessions.isPending || mutations.setActive.isPending;
 
-  const rowActions = canEdit ? (a: Account) => !manageable(a) ? (
-    <span className="px-2 text-[11px] text-muted-foreground" title={a.id === session?.user.id ? 'Use Change password for your own login' : 'This login has permissions you don’t have'}>—</span>
+  const rowActions = canEdit ? (account: Account) => !manageable(account) ? (
+    <span className="px-2 text-[11px] text-muted-foreground" title={account.id === session?.user.id ? 'Use Change password for your own login' : 'This login has permissions you don’t have'}>—</span>
   ) : (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={`Actions for ${a.full_name}`}
+      <DropdownMenuTrigger aria-label={`Actions for ${account.full_name}`}
         className="grid size-7 place-items-center rounded-md bg-surface-icon text-text-icon hover:bg-accent hover:text-primary data-[state=open]:text-primary">
         <EllipsisVertical className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        <DropdownMenuItem onSelect={() => setEditing(a)}><ShieldCheck className="size-3.5" /> Edit roles</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setConfirm({ kind: 'reset', account: a })}><KeyRound className="size-3.5" /> Reset password</DropdownMenuItem>
-        {a.locked && <DropdownMenuItem onSelect={() => m.unlock.mutate(a.id, done('Login unlocked.'))}><Unlock className="size-3.5" /> Unlock</DropdownMenuItem>}
-        <DropdownMenuItem onSelect={() => setConfirm({ kind: 'revoke', account: a })}><LogOut className="size-3.5" /> Sign out everywhere</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setEditing(account)}><ShieldCheck className="size-3.5" /> Edit roles</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setConfirm({ kind: 'reset', account: account })}><KeyRound className="size-3.5" /> Reset password</DropdownMenuItem>
+        {account.locked && <DropdownMenuItem onSelect={() => mutations.unlock.mutate(account.id, done('Login unlocked.'))}><Unlock className="size-3.5" /> Unlock</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={() => setConfirm({ kind: 'revoke', account: account })}><LogOut className="size-3.5" /> Sign out everywhere</DropdownMenuItem>
         <DropdownMenuSeparator />
-        {a.is_active
-          ? <DropdownMenuItem tone="danger" onSelect={() => setConfirm({ kind: 'deactivate', account: a })}><Ban className="size-3.5" /> Deactivate</DropdownMenuItem>
-          : <DropdownMenuItem onSelect={() => setConfirm({ kind: 'activate', account: a })}><CircleCheck className="size-3.5" /> Activate</DropdownMenuItem>}
+        {account.is_active
+          ? <DropdownMenuItem tone="danger" onSelect={() => setConfirm({ kind: 'deactivate', account: account })}><Ban className="size-3.5" /> Deactivate</DropdownMenuItem>
+          : <DropdownMenuItem onSelect={() => setConfirm({ kind: 'activate', account: account })}><CircleCheck className="size-3.5" /> Activate</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   ) : undefined;
@@ -95,8 +95,8 @@ export default function UserListPage() {
           <p className="text-xs text-muted-foreground">Who can sign in to WorkSync and which roles they hold.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={searchText} onChange={(v) => { setSearchText(v); setPage(1); }} placeholder="Search name, username, email" />
-          <Select aria-label="Filter by status" className="w-36" value={status} onChange={(e) => { setStatus(e.target.value as AccountStatus | ''); setPage(1); }}>
+          <SearchInput value={searchText} onChange={(value) => { setSearchText(value); setPage(1); }} placeholder="Search name, username, email" />
+          <Select aria-label="Filter by status" className="w-36" value={status} onChange={(event) => { setStatus(event.target.value as AccountStatus | ''); setPage(1); }}>
             <option value="">All logins</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="locked">Locked</option>
           </Select>
           {can(P.account.create) && <Button onClick={() => setCreating(true)}><SquarePlus className="size-4" /> Create login</Button>}
@@ -120,14 +120,14 @@ export default function UserListPage() {
       </div>
       {!!list.data?.total && (
         <div className="mt-4">
-          <Pagination page={page} perPage={perPage} total={list.data.total} onPage={setPage} onPerPage={(n) => { setPerPage(n); setPage(1); }} />
+          <Pagination page={page} perPage={perPage} total={list.data.total} onPage={setPage} onPerPage={(currentPerPage) => { setPerPage(currentPerPage); setPage(1); }} />
         </div>
       )}
 
       <CreateAccountDialog open={creating} onClose={() => setCreating(false)} onCreated={setTemp} />
       <EditRolesDialog account={editing} onClose={() => setEditing(null)} />
       <TemporaryPasswordDialog data={temp} onClose={() => setTemp(null)} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={busy}
+      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={busy}
         confirmLabel={confirm ? CONFIRM_TEXT[confirm.kind].label : ''}
         message={confirm ? CONFIRM_TEXT[confirm.kind].message(confirm.account.full_name) : ''}
         onConfirm={runConfirm} />

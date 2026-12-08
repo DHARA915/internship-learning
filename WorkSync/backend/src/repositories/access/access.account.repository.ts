@@ -4,7 +4,7 @@ import { applyEmployeeScope } from './access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { AccountListItem, AccountQuery } from '../../types/access/access.account.types.js';
 
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
 const COLUMNS = [
   'u.id', 'u.username', 'u.email', 'u.full_name', 'u.employee_id', 'e.badge_id', 'e.photo_url', 'jp.name as job_position',
   'u.is_active', 'u.must_change_password', db.raw('coalesce(u.locked_until > now(), false) as locked'), 'u.last_login_at', 'u.created_at',
@@ -16,26 +16,26 @@ const COLUMNS = [
 ];
 
 function base(ctx: ScopeCtx) {
-  const q = db('users as u').leftJoin('employees as e', 'e.id', 'u.employee_id')
+  const queryBuilder = db('users as u').leftJoin('employees as e', 'e.id', 'u.employee_id')
     .leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').leftJoin('job_positions as jp', 'jp.id', 'w.job_position_id');
   // Accounts without an employee (system accounts) are visible only with scope "all".
-  return ctx.scope === 'all' ? q : applyEmployeeScope(q, 'u.employee_id', ctx);
+  return ctx.scope === 'all' ? queryBuilder : applyEmployeeScope(queryBuilder, 'u.employee_id', ctx);
 }
 
 /** Login accounts and their assigned roles. */
 export const accountRepository = {
-  async list(f: AccountQuery, ctx: ScopeCtx): Promise<{ rows: AccountListItem[]; total: number }> {
-    const q = base(ctx);
-    if (f.search) {
-      const like = `%${escapeLike(f.search)}%`;
-      q.where((w) => w.where('u.username', 'ilike', like).orWhere('u.email', 'ilike', like).orWhere('u.full_name', 'ilike', like).orWhere('e.badge_id', 'ilike', like));
+  async list(accountQuery: AccountQuery, ctx: ScopeCtx): Promise<{ rows: AccountListItem[]; total: number }> {
+    const queryBuilder = base(ctx);
+    if (accountQuery.search) {
+      const like = `%${escapeLike(accountQuery.search)}%`;
+      queryBuilder.where((condition) => condition.where('u.username', 'ilike', like).orWhere('u.email', 'ilike', like).orWhere('u.full_name', 'ilike', like).orWhere('e.badge_id', 'ilike', like));
     }
-    if (f.status === 'active') q.where('u.is_active', true);
-    if (f.status === 'inactive') q.where('u.is_active', false);
-    if (f.status === 'locked') q.where('u.locked_until', '>', db.fn.now());
+    if (accountQuery.status === 'active') queryBuilder.where('u.is_active', true);
+    if (accountQuery.status === 'inactive') queryBuilder.where('u.is_active', false);
+    if (accountQuery.status === 'locked') queryBuilder.where('u.locked_until', '>', db.fn.now());
     const [[count], rows] = await Promise.all([
-      q.clone().count<{ count: string }[]>('u.id as count'),
-      q.clone().select(COLUMNS).orderBy('u.full_name').orderBy('u.id').limit(f.per_page).offset((f.page - 1) * f.per_page),
+      queryBuilder.clone().count<{ count: string }[]>('u.id as count'),
+      queryBuilder.clone().select(COLUMNS).orderBy('u.full_name').orderBy('u.id').limit(accountQuery.per_page).offset((accountQuery.page - 1) * accountQuery.per_page),
     ]);
     return { rows: rows as AccountListItem[], total: Number(count?.count ?? 0) };
   },
@@ -46,13 +46,13 @@ export const accountRepository = {
 
   /** Active employees in scope that have no login yet (for "Create login"). */
   candidates(ctx: ScopeCtx, search?: string) {
-    const q = applyEmployeeScope(db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id'), 'e.id', ctx)
-      .where('e.is_active', true).whereNotExists((s) => s.from('users').whereRaw('users.employee_id = e.id'));
+    const queryBuilder = applyEmployeeScope(db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id'), 'e.id', ctx)
+      .where('e.is_active', true).whereNotExists((currentQueryBuilder) => currentQueryBuilder.from('users').whereRaw('users.employee_id = e.id'));
     if (search) {
       const like = `%${escapeLike(search)}%`;
-      q.where((w) => w.whereRaw("trim(e.first_name || ' ' || coalesce(e.last_name, '')) ilike ?", [like]).orWhere('e.badge_id', 'ilike', like));
+      queryBuilder.where((condition) => condition.whereRaw("trim(e.first_name || ' ' || coalesce(e.last_name, '')) ilike ?", [like]).orWhere('e.badge_id', 'ilike', like));
     }
-    return q.orderBy('e.first_name').limit(200).select(
+    return queryBuilder.orderBy('e.first_name').limit(200).select(
       'e.id', 'e.badge_id', 'e.photo_url', db.raw("trim(e.first_name || ' ' || coalesce(e.last_name, '')) as name"),
       db.raw('coalesce(w.email, e.email) as email'),
     ) as Promise<{ id: number; badge_id: string | null; photo_url: string | null; name: string; email: string | null }[]>;
@@ -74,26 +74,26 @@ export const accountRepository = {
 
   /** Roles that can be assigned by hand (not automatic). */
   manualRoles(ids?: number[]) {
-    const q = db('roles').whereNull('auto_rule').orderBy('id').select('id', 'key', 'name', 'description', 'grants_all');
-    if (ids) q.whereIn('id', ids);
-    return q as Promise<{ id: number; key: string; name: string; description: string | null; grants_all: boolean }[]>;
+    const queryBuilder = db('roles').whereNull('auto_rule').orderBy('id').select('id', 'key', 'name', 'description', 'grants_all');
+    if (ids) queryBuilder.whereIn('id', ids);
+    return queryBuilder as Promise<{ id: number; key: string; name: string; description: string | null; grants_all: boolean }[]>;
   },
 
   async create(row: { username: string; email: string | null; full_name: string; employee_id: number; password_hash: string; temp_password_expires_at: Date },
-    roleIds: number[], by: number): Promise<number> {
+    roleIds: number[], assignedBy: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [{ id }] = await trx('users').insert({ ...row, must_change_password: true }).returning('id');
-      if (roleIds.length) await trx('user_roles').insert(roleIds.map((role_id) => ({ user_id: id, role_id, assigned_by: by })));
+      if (roleIds.length) await trx('user_roles').insert(roleIds.map((role_id) => ({ user_id: id, role_id, assigned_by: assignedBy })));
       return id as number;
     });
   },
 
   /** Replaces assigned roles; signs the user out everywhere (privilege change → new session). */
-  async setRoles(userId: number, roleIds: number[], by: number): Promise<void> {
+  async setRoles(userId: number, roleIds: number[], assignedBy: number): Promise<void> {
     await db.transaction(async (trx) => {
       await trx('user_roles').where({ user_id: userId }).whereNotIn('role_id', roleIds.length ? roleIds : [0]).del();
       if (roleIds.length) {
-        await trx('user_roles').insert(roleIds.map((role_id) => ({ user_id: userId, role_id, assigned_by: by }))).onConflict(['user_id', 'role_id']).ignore();
+        await trx('user_roles').insert(roleIds.map((role_id) => ({ user_id: userId, role_id, assigned_by: assignedBy }))).onConflict(['user_id', 'role_id']).ignore();
       }
       await trx('users').where({ id: userId }).update({ session_version: trx.raw('session_version + 1'), updated_at: trx.fn.now() });
     });

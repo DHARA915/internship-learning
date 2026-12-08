@@ -60,11 +60,11 @@ describe('/api/employees/:id profile tabs', () => {
     const fake = await agent.post('/api/employees/3/documents').field('title', 'ID').attach('document', Buffer.from('nope'), { filename: 'a.pdf', contentType: 'application/pdf' });
     expect(fake.body.errors).toEqual({ document: 'Upload a PDF, JPG, PNG or WebP file' });
     repo.createDocument.mockImplementation(async (row) => ({ id: 5, ...row }) as never);
-    const ok = await agent.post('/api/employees/3/documents').field('title', 'Passport').attach('document', PDF, { filename: 'passport.pdf', contentType: 'application/pdf' });
-    expect(ok.status).toBe(201);
-    expect(ok.body).toMatchObject({ title: 'Passport', file_name: 'passport.pdf', mime_type: 'application/pdf' });
-    expect(ok.body.file_url).toMatch(/^\/uploads\/employee-documents\/[\w-]+\.pdf$/);
-    repo.deleteDocument.mockResolvedValue(ok.body.file_url);
+    const response = await agent.post('/api/employees/3/documents').field('title', 'Passport').attach('document', PDF, { filename: 'passport.pdf', contentType: 'application/pdf' });
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ title: 'Passport', file_name: 'passport.pdf', mime_type: 'application/pdf' });
+    expect(response.body.file_url).toMatch(/^\/uploads\/employee-documents\/[\w-]+\.pdf$/);
+    repo.deleteDocument.mockResolvedValue(response.body.file_url);
     expect((await agent.delete('/api/employees/3/documents/5')).body).toEqual({ deleted: 1 });
   });
 

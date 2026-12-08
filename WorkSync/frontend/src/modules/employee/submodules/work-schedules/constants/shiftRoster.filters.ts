@@ -11,8 +11,8 @@ export function shiftRosterFilterSections(lookups: EmployeeLookups | undefined):
       title: 'Work Info', defaultOpen: true, fields: [
         { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.managers) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
-        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
-        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
+        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (filterValues) => opts(lookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
+        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (filterValues) => opts(lookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
         { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
@@ -23,13 +23,13 @@ export function shiftRosterFilterSections(lookups: EmployeeLookups | undefined):
   ];
 }
 
-const iso = (d: Date) => d.toLocaleDateString('en-CA');
-export const addDays = (date: string, n: number) => { const d = new Date(`${date}T00:00:00`); d.setDate(d.getDate() + n); return iso(d); };
+const iso = (date: Date) => date.toLocaleDateString('en-CA');
+export const addDays = (date: string, count: number) => { const currentDate = new Date(`${date}T00:00:00`); currentDate.setDate(currentDate.getDate() + count); return iso(currentDate); };
 export const today = () => iso(new Date());
 /** Monday to Sunday of the week `date` is in. */
 export function weekOf(date: string): [string, string] {
-  const d = new Date(`${date}T00:00:00`);
-  const monday = addDays(date, -((d.getDay() + 6) % 7));
+  const currentDate = new Date(`${date}T00:00:00`);
+  const monday = addDays(date, -((currentDate.getDay() + 6) % 7));
   return [monday, addDays(monday, 6)];
 }
-export const daysIn = (from: string, to: string) => Math.round((new Date(`${to}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86_400_000) + 1;
+export const daysIn = (from: string, until: string) => Math.round((new Date(`${until}T00:00:00`).getTime() - new Date(`${from}T00:00:00`).getTime()) / 86_400_000) + 1;

@@ -25,15 +25,15 @@ const CATEGORIES: [title: string, description: string, faqs: [question: string, 
 export async function seed(knex: Knex): Promise<void> {
   if (await knex('faq_categories').first('id')) return;
   const admin = await knex('users').where({ username: 'admin' }).first('id');
-  const by = admin?.id ?? null;
+  const adminId = admin?.id ?? null;
   for (const [name, color] of TAGS) {
     if (!(await knex('faq_tags').whereRaw('lower(name) = lower(?)', [name]).first('id'))) await knex('faq_tags').insert({ name, color });
   }
   const tagIds = Object.fromEntries(((await knex('faq_tags').select('id', 'name')) as { id: number; name: string }[]).map((tag) => [tag.name, tag.id]));
   for (const [title, description, faqs] of CATEGORIES) {
-    const [{ id: categoryId }] = await knex('faq_categories').insert({ title, description, created_by: by }).returning('id');
+    const [{ id: categoryId }] = await knex('faq_categories').insert({ title, description, created_by: adminId }).returning('id');
     for (const [question, answer, tags] of faqs) {
-      const [{ id: faqId }] = await knex('faqs').insert({ category_id: categoryId, question, answer, created_by: by, updated_by: by }).returning('id');
+      const [{ id: faqId }] = await knex('faqs').insert({ category_id: categoryId, question, answer, created_by: adminId, updated_by: adminId }).returning('id');
       await knex('faq_tag_links').insert(tags.map((tag) => ({ faq_id: faqId, tag_id: tagIds[tag] })));
     }
   }

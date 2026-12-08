@@ -26,7 +26,7 @@ export function DonutChart({ data, totalLabel = 'Total', legendLimit = 3, height
             <Pie data={data} dataKey="value" nameKey="name" innerRadius="62%" outerRadius="96%" paddingAngle={1} stroke="#fff" strokeWidth={2} isAnimationActive={false}>
               {data.map((chartDatum, index) => <Cell key={chartDatum.name} fill={chartColor(index)} />)}
             </Pie>
-            <Tooltip formatter={(v, n) => [`${v} (${Math.round((Number(v) / total) * 100)}%)`, n]} />
+            <Tooltip formatter={(valueType, nameType) => [`${valueType} (${Math.round((Number(valueType) / total) * 100)}%)`, nameType]} />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">

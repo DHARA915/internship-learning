@@ -16,18 +16,18 @@ const bucket = new Map<string, Buffer>();
 const log: string[] = [];
 
 vi.mock('@aws-sdk/client-s3', () => {
-  const cmd = (name: string) => class { input: Record<string, unknown>; name = name; constructor(i: Record<string, unknown>) { this.input = i; } };
+  const cmd = (name: string) => class { input: Record<string, unknown>; name = name; constructor(input: Record<string, unknown>) { this.input = input; } };
   return {
     S3Client: class {
-      async send(c: { name: string; input: Record<string, unknown> }) {
-        const key = c.input.Key as string;
-        log.push(`${c.name} ${key}`);
-        if (c.name === 'PutObjectCommand') bucket.set(key, c.input.Body as Buffer);
-        if (c.name === 'DeleteObjectCommand') bucket.delete(key);
-        if (c.name === 'GetObjectCommand') {
-          const b = bucket.get(key);
-          if (!b) throw Object.assign(new Error('missing'), { name: 'NoSuchKey' });
-          return { Body: Readable.from([b]), ContentType: 'application/pdf', ContentLength: b.length };
+      async send(item: { name: string; input: Record<string, unknown> }) {
+        const key = item.input.Key as string;
+        log.push(`${item.name} ${key}`);
+        if (item.name === 'PutObjectCommand') bucket.set(key, item.input.Body as Buffer);
+        if (item.name === 'DeleteObjectCommand') bucket.delete(key);
+        if (item.name === 'GetObjectCommand') {
+          const buffer = bucket.get(key);
+          if (!buffer) throw Object.assign(new Error('missing'), { name: 'NoSuchKey' });
+          return { Body: Readable.from([buffer]), ContentType: 'application/pdf', ContentLength: buffer.length };
         }
         return {};
       }
@@ -63,9 +63,9 @@ describe('cloud storage (STORAGE_DRIVER=s3)', () => {
     const agent = request.agent(createApp());
     await agent.post('/api/auth/login').send({ username: 'admin', password: 'admin' });
     vi.mocked(employeeProfileRepository.createDocument).mockImplementation(async (row) => ({ id: 5, ...row }) as never);
-    const up = await agent.post('/api/employees/3/documents').field('title', 'Passport').attach('document', PDF, { filename: 'p.pdf', contentType: 'application/pdf' });
-    expect(up.status).toBe(201);
-    const url: string = up.body.file_url;
+    const response = await agent.post('/api/employees/3/documents').field('title', 'Passport').attach('document', PDF, { filename: 'p.pdf', contentType: 'application/pdf' });
+    expect(response.status).toBe(201);
+    const url: string = response.body.file_url;
     const key = url.replace('/uploads/', '');
     expect(bucket.get(key)?.equals(PDF)).toBe(true);
     expect(fs.existsSync(path.join(UPLOAD_ROOT, ...key.split('/')))).toBe(false);
@@ -82,7 +82,7 @@ describe('cloud storage (STORAGE_DRIVER=s3)', () => {
 
     vi.mocked(employeeProfileRepository.deleteDocument).mockResolvedValue(url as never);
     expect((await agent.delete('/api/employees/3/documents/5')).status).toBe(200);
-    await new Promise((r) => setTimeout(r, 20));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(bucket.has(key)).toBe(false);
   });
 

@@ -8,7 +8,7 @@ const items = [
   { id: 2, name: 'Backend Engineer', dept: 'Engineering' },
   { id: 3, name: 'Frontend Engineer', dept: 'Engineering' },
 ];
-const props = { items, groupBy: (i: (typeof items)[number]) => ({ key: i.dept, label: i.dept }), itemLabel: (i: (typeof items)[number]) => i.name, header: 'Job Position' };
+const props = { items, groupBy: (input: (typeof items)[number]) => ({ key: input.dept, label: input.dept }), itemLabel: (input: (typeof items)[number]) => input.name, header: 'Job Position' };
 
 describe('GroupedList', () => {
   it('groups items by label with counts and opens only the first group', () => {
@@ -30,7 +30,7 @@ describe('GroupedList', () => {
   });
 
   it('renders actions only when given', () => {
-    render(<GroupedList {...props} actions={(i) => <button type="button">Edit {i.name}</button>} />);
+    render(<GroupedList {...props} actions={(input) => <button type="button">Edit {input.name}</button>} />);
     expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Backend Engineer' })).toBeInTheDocument();
   });

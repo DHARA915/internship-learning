@@ -16,9 +16,9 @@ const GRANTS: [role: string, action: string, scope: string][] = [
 async function grantRows(knex: Knex) {
   const out: { role_id: number; permission_id: number; scope: string }[] = [];
   for (const [role, action, scope] of GRANTS) {
-    const r = await knex('roles').where({ key: role }).first('id');
-    const p = await knex('permissions').where({ key: `employee.disciplinary_action.${action}` }).first('id');
-    if (r && p) out.push({ role_id: r.id, permission_id: p.id, scope });
+    const roleRow = await knex('roles').where({ key: role }).first('id');
+    const permissionRow = await knex('permissions').where({ key: `employee.disciplinary_action.${action}` }).first('id');
+    if (roleRow && permissionRow) out.push({ role_id: roleRow.id, permission_id: permissionRow.id, scope });
   }
   return out;
 }
@@ -28,20 +28,20 @@ async function grantRows(knex: Knex) {
  * suspension length, one optional attachment) taken against one or more employees.
  */
 export async function up(knex: Knex): Promise<void> {
-  await knex.schema.createTable('disciplinary_actions', (t) => {
-    t.increments('id').primary();
-    t.integer('action_type_id').notNullable().references('id').inTable('disciplinary_action_types').onDelete('RESTRICT').index();
-    t.string('description', 255).notNullable();
-    t.date('start_date').notNullable().index();
+  await knex.schema.createTable('disciplinary_actions', (table) => {
+    table.increments('id').primary();
+    table.integer('action_type_id').notNullable().references('id').inTable('disciplinary_action_types').onDelete('RESTRICT').index();
+    table.string('description', 255).notNullable();
+    table.date('start_date').notNullable().index();
     // Suspension length: unit 'days' with days, or unit 'hours' with hours ("HH:MM"); all null for other types.
-    t.string('unit_in', 5);
-    t.integer('days');
-    t.string('hours', 6);
-    t.string('attachment_url', 255);
-    t.string('attachment_name', 255);
-    t.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
-    t.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
-    t.timestamps(true, true);
+    table.string('unit_in', 5);
+    table.integer('days');
+    table.string('hours', 6);
+    table.string('attachment_url', 255);
+    table.string('attachment_name', 255);
+    table.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
+    table.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
+    table.timestamps(true, true);
   });
   await knex.raw(`
     alter table disciplinary_actions add constraint disciplinary_actions_description_not_blank check (length(trim(description)) > 0);
@@ -55,10 +55,10 @@ export async function up(knex: Knex): Promise<void> {
     alter table disciplinary_actions add constraint disciplinary_actions_attachment_pair check ((attachment_url is null) = (attachment_name is null));
   `);
 
-  await knex.schema.createTable('disciplinary_action_employees', (t) => {
-    t.integer('action_id').notNullable().references('id').inTable('disciplinary_actions').onDelete('CASCADE');
-    t.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
-    t.primary(['action_id', 'employee_id']);
+  await knex.schema.createTable('disciplinary_action_employees', (table) => {
+    table.integer('action_id').notNullable().references('id').inTable('disciplinary_actions').onDelete('CASCADE');
+    table.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
+    table.primary(['action_id', 'employee_id']);
   });
 
   // On a fresh database the roles don't exist yet; the seeder grants these from constants/permissions.ts.
@@ -67,7 +67,7 @@ export async function up(knex: Knex): Promise<void> {
 }
 
 export async function down(knex: Knex): Promise<void> {
-  for (const r of await grantRows(knex)) await knex('role_permissions').where({ role_id: r.role_id, permission_id: r.permission_id }).del();
+  for (const row of await grantRows(knex)) await knex('role_permissions').where({ role_id: row.role_id, permission_id: row.permission_id }).del();
   await knex.schema.dropTableIfExists('disciplinary_action_employees');
   await knex.schema.dropTableIfExists('disciplinary_actions');
 }

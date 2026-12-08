@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { P } from '../constants/permissions.js';
+import { PERMISSION_KEYS } from '../constants/permissions.js';
 import { AppError } from '../utils/AppError.js';
 import { loadAccess } from './authorize.js';
 import { accessService } from '../services/access/access.service.js';
@@ -10,9 +10,9 @@ import { disciplinaryService } from '../services/employee/employee.disciplinary.
 
 /** Private files → [who owns it, permission needed]. Photos stay visible to every signed-in user (like the org chart). */
 const PRIVATE: [prefix: string, owner: (url: string) => Promise<number | undefined>, key: string][] = [
-  ['/contracts/', uploadRepository.contractOwner, P.contract.view],
-  ['/employee-documents/', uploadRepository.documentOwner, P.document.view],
-  ['/document-requests/', documentRequestRepository.fileOwner, P.documentRequest.view],
+  ['/contracts/', uploadRepository.contractOwner, PERMISSION_KEYS.contract.view],
+  ['/employee-documents/', uploadRepository.documentOwner, PERMISSION_KEYS.document.view],
+  ['/document-requests/', documentRequestRepository.fileOwner, PERMISSION_KEYS.documentRequest.view],
 ];
 
 /** Serves contract and employee documents only to users whose permission scope reaches that employee. */

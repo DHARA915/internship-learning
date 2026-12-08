@@ -3,7 +3,7 @@ import pg from 'pg';
 import { env } from './env.js';
 
 // Return DATE columns as 'YYYY-MM-DD' strings (no timezone shifts).
-pg.types.setTypeParser(1082, (v: string) => v);
+pg.types.setTypeParser(1082, (value: string) => value);
 
 /** Shared Knex instance (connection pool). Repositories import this. */
 export const db = knex({

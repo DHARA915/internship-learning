@@ -7,14 +7,14 @@ export type Theme = 'light' | 'dark';
 export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(() => (document.documentElement.classList.contains('dark') ? 'dark' : 'light'));
 
-  const setTheme = useCallback((t: Theme) => {
+  const setTheme = useCallback((currentTheme: Theme) => {
     const root = document.documentElement;
     root.classList.add('theme-switching');
-    root.classList.toggle('dark', t === 'dark');
+    root.classList.toggle('dark', currentTheme === 'dark');
     void root.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')));
-    try { localStorage.setItem(STORAGE_KEYS.theme, t); } catch { /* storage unavailable */ }
-    setThemeState(t);
+    try { localStorage.setItem(STORAGE_KEYS.theme, currentTheme); } catch { /* storage unavailable */ }
+    setThemeState(currentTheme);
   }, []);
 
   return { theme, setTheme, toggle: () => setTheme(theme === 'dark' ? 'light' : 'dark') };

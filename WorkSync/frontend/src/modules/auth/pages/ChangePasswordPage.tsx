@@ -36,15 +36,15 @@ export default function ChangePasswordPage() {
   const onSubmit = handleSubmit((values) => change.mutate(values, {
     onSuccess: () => navigate(paths.root(), { replace: true }),
     onError: (err) => {
-      if (err instanceof ApiError) for (const [f, message] of Object.entries(err.errors)) if (FIELDS.includes(f as never)) setError(f as keyof ChangePasswordValues, { message });
+      if (err instanceof ApiError) for (const [currentField, message] of Object.entries(err.errors)) if (FIELDS.includes(currentField as never)) setError(currentField as keyof ChangePasswordValues, { message });
     },
   }));
   const formError = change.error && !(change.error instanceof ApiError && Object.keys(change.error.errors).length) ? change.error.message : null;
 
   const field = (name: keyof ChangePasswordValues, label: string, autoComplete: string) => (
-    <Controller control={control} name={name} render={({ field: f }) => (
+    <Controller control={control} name={name} render={({ field: currentField }) => (
       <FormField type="password" look="auth" className="mb-3" name={name} label={label} size="lg" autoComplete={autoComplete} required
-        value={f.value} onChange={(v) => f.onChange(v)} onBlur={f.onBlur} inputRef={f.ref} error={errors[name]?.message} />
+        value={currentField.value} onChange={(value) => currentField.onChange(value)} onBlur={currentField.onBlur} inputRef={currentField.ref} error={errors[name]?.message} />
     )} />
   );
 
@@ -60,10 +60,10 @@ export default function ChangePasswordPage() {
         </p>
         <form onSubmit={onSubmit} noValidate aria-label="Change password">
           {field('current_password', forced ? 'Temporary password' : 'Current password', 'current-password')}
-          <Controller control={control} name="new_password" render={({ field: f }) => (
+          <Controller control={control} name="new_password" render={({ field: currentField }) => (
             <div className="mb-3">
               <FormField type="password" look="auth" name="new_password" label="New password" size="lg" autoComplete="new-password" required
-                value={f.value} onChange={(v) => f.onChange(v)} onBlur={f.onBlur} inputRef={f.ref} error={errors.new_password?.message} />
+                value={currentField.value} onChange={(value) => currentField.onChange(value)} onBlur={currentField.onBlur} inputRef={currentField.ref} error={errors.new_password?.message} />
               <PasswordStrength value={watch('new_password')} />
             </div>
           )} />

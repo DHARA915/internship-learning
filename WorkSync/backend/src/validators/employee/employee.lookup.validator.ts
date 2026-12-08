@@ -16,7 +16,7 @@ export type LookupType = keyof typeof LOOKUP_TYPES;
 export const createLookupSchema = z.object({
   name: z.string({ error: 'Name is required' }).trim().min(1, 'Name is required').max(100),
   parent_id: z.union([z.number(), z.string()]).optional().nullable()
-    .transform((v) => (v === '' || v === null || v === undefined ? null : Number(v)))
-    .refine((v) => v === null || (Number.isInteger(v) && v > 0), 'Invalid selection'),
+    .transform((value) => (value === '' || value === null || value === undefined ? null : Number(value)))
+    .refine((value) => value === null || (Number.isInteger(value) && value > 0), 'Invalid selection'),
 });
 export type CreateLookupInput = z.infer<typeof createLookupSchema>;

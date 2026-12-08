@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const REQUIRED = 'This field is required';
-const amount = z.string().trim().refine((v) => !v || (/^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= 9_999_999_999), 'Enter a valid amount');
+const amount = z.string().trim().refine((value) => !value || (/^\d+(\.\d{1,2})?$/.test(value) && Number(value) <= 9_999_999_999), 'Enter a valid amount');
 
 /** Form values are strings/booleans (what inputs produce); the service converts them for the API. */
 export const contractFormSchema = z.object({
@@ -12,7 +12,7 @@ export const contractFormSchema = z.object({
   contract_end_date: z.string(),
   wage_type: z.string().min(1, REQUIRED),
   pay_frequency: z.string().min(1, REQUIRED),
-  wage: amount.refine((v) => v !== '', REQUIRED),
+  wage: amount.refine((value) => value !== '', REQUIRED),
   hourly_wage: amount,
   monthly_ctc: amount,
   filing_status: z.string(),
@@ -29,7 +29,7 @@ export const contractFormSchema = z.object({
   loss_of_pay_is_pretax: z.boolean(),
   daily_leave_amount_divisor: z.string().min(1, REQUIRED),
   note: z.string().max(1000),
-}).refine((c) => !c.contract_end_date || c.contract_end_date >= c.contract_start_date, {
+}).refine((item) => !item.contract_end_date || item.contract_end_date >= item.contract_start_date, {
   message: 'Contract end date cannot be before the start date', path: ['contract_end_date'],
 });
 export type ContractFormValues = z.infer<typeof contractFormSchema>;

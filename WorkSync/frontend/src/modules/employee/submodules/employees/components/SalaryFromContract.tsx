@@ -2,7 +2,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { paths } from '@/routes/paths';
 import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
 
-const show = (v: number | null | undefined) => (v === null || v === undefined ? '-' : String(v));
+const show = (value: number | null | undefined) => (value === null || value === undefined ? '-' : String(value));
 
 /**
  * Work Information → "Salary (from the contract)": read-only values from the employee's current contract,

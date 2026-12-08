@@ -13,8 +13,8 @@ export function shiftRequestFilterSections(lookups: EmployeeLookups | undefined)
       title: 'Work Info', defaultOpen: true, fields: [
         { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.managers) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
-        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
-        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
+        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (filterValues) => opts(lookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
+        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (filterValues) => opts(lookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
         { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
@@ -41,9 +41,9 @@ export function shiftRequestFilterSections(lookups: EmployeeLookups | undefined)
 }
 
 /** Group By (applied in the browser, like Horilla's list grouping). */
-export const GROUP_BY: Record<string, { label: string; of: (r: ShiftRequest) => string }> = {
-  employee: { label: 'Employee', of: (r) => r.employee.name },
-  requested_shift: { label: 'Requested Shift', of: (r) => r.shift_name },
-  previous_shift: { label: 'Current Shift', of: (r) => r.previous_shift_name ?? 'None' },
-  requested_date: { label: 'Requested Date', of: (r) => r.requested_date },
+export const GROUP_BY: Record<string, { label: string; of: (shiftRequest: ShiftRequest) => string }> = {
+  employee: { label: 'Employee', of: (shiftRequest) => shiftRequest.employee.name },
+  requested_shift: { label: 'Requested Shift', of: (shiftRequest) => shiftRequest.shift_name },
+  previous_shift: { label: 'Current Shift', of: (shiftRequest) => shiftRequest.previous_shift_name ?? 'None' },
+  requested_date: { label: 'Requested Date', of: (shiftRequest) => shiftRequest.requested_date },
 };

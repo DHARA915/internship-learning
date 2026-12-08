@@ -1,12 +1,12 @@
 import { Router } from 'express';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { authorize } from '../../middlewares/authorize.js';
 import { uploadDisciplinaryForm } from '../../middlewares/upload.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
 import { disciplinaryController as c } from '../../controllers/employee/employee.disciplinary.controller.js';
 import { bulkIdsSchema, disciplinaryQuerySchema } from '../../validators/employee/employee.disciplinary.validator.js';
 
-const D = P.disciplinaryAction;
+const disciplinaryActionPermissions = PERMISSION_KEYS.disciplinaryAction;
 
 /**
  * /api/disciplinary-actions — Employee → Policies & Discipline → Disciplinary Actions.
@@ -14,12 +14,12 @@ const D = P.disciplinaryAction;
  */
 export const disciplinaryRouter = Router();
 
-disciplinaryRouter.get('/', authorize(D.view), validateQuery(disciplinaryQuerySchema), c.list);
-disciplinaryRouter.get('/action-types', authorize(D.view), c.actionTypes);
-disciplinaryRouter.get('/options', authorize(D.create, D.edit), c.options);
-disciplinaryRouter.post('/', authorize(D.create), uploadDisciplinaryForm, c.create);
-disciplinaryRouter.post('/bulk-delete', authorize(D.delete), validate(bulkIdsSchema), c.bulkRemove);
-disciplinaryRouter.get('/:id', authorize(D.view), c.get);
-disciplinaryRouter.put('/:id', authorize(D.edit), uploadDisciplinaryForm, c.update);
-disciplinaryRouter.delete('/:id', authorize(D.delete), c.remove);
-disciplinaryRouter.delete('/:id/employees/:employeeId', authorize(D.edit), c.removeEmployee);
+disciplinaryRouter.get('/', authorize(disciplinaryActionPermissions.view), validateQuery(disciplinaryQuerySchema), c.list);
+disciplinaryRouter.get('/action-types', authorize(disciplinaryActionPermissions.view), c.actionTypes);
+disciplinaryRouter.get('/options', authorize(disciplinaryActionPermissions.create, disciplinaryActionPermissions.edit), c.options);
+disciplinaryRouter.post('/', authorize(disciplinaryActionPermissions.create), uploadDisciplinaryForm, c.create);
+disciplinaryRouter.post('/bulk-delete', authorize(disciplinaryActionPermissions.delete), validate(bulkIdsSchema), c.bulkRemove);
+disciplinaryRouter.get('/:id', authorize(disciplinaryActionPermissions.view), c.get);
+disciplinaryRouter.put('/:id', authorize(disciplinaryActionPermissions.edit), uploadDisciplinaryForm, c.update);
+disciplinaryRouter.delete('/:id', authorize(disciplinaryActionPermissions.delete), c.remove);
+disciplinaryRouter.delete('/:id/employees/:employeeId', authorize(disciplinaryActionPermissions.edit), c.removeEmployee);

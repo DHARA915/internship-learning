@@ -14,7 +14,7 @@ import { PageLoader } from '@/components/common/PageLoader';
 
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 const MAX_BYTES = 10 * 1024 * 1024;
-const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 type Errors = { title?: string; document?: string };
 
@@ -27,15 +27,15 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
   const input = useRef<HTMLInputElement>(null);
   const reset = () => { setTitle(''); setFile(null); setErrors({}); };
 
-  const pick = (f: File | undefined) => {
-    if (!f) return;
-    if (!ACCEPT.split(',').includes(f.type)) return setErrors((e) => ({ ...e, document: 'Upload a PDF, JPG, PNG or WebP file' }));
-    if (f.size > MAX_BYTES) return setErrors((e) => ({ ...e, document: 'Document must be 10 MB or smaller' }));
-    setFile(f); setErrors((e) => ({ ...e, document: undefined }));
-    if (!title.trim()) setTitle(f.name.replace(/\.[^.]+$/, '').slice(0, 150));
+  const pick = (currentFile: File | undefined) => {
+    if (!currentFile) return;
+    if (!ACCEPT.split(',').includes(currentFile.type)) return setErrors((previousErrors) => ({ ...previousErrors, document: 'Upload a PDF, JPG, PNG or WebP file' }));
+    if (currentFile.size > MAX_BYTES) return setErrors((previousErrors) => ({ ...previousErrors, document: 'Document must be 10 MB or smaller' }));
+    setFile(currentFile); setErrors((previousErrors) => ({ ...previousErrors, document: undefined }));
+    if (!title.trim()) setTitle(currentFile.name.replace(/\.[^.]+$/, '').slice(0, 150));
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     const next: Errors = { title: title.trim() ? undefined : 'This field is required', document: file ? undefined : 'Choose a file to upload' };
     setErrors(next);
     if (next.title || next.document || !file) return;
@@ -46,7 +46,7 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o && !upload.isPending) { reset(); onClose(); } }}>
+    <Dialog open={open} onOpenChange={(currentOpen) => { if (!currentOpen && !upload.isPending) { reset(); onClose(); } }}>
       {open && (
         <DialogContent title="Upload Document" size="sm">
           <form noValidate onSubmit={submit} className="space-y-4">
@@ -54,13 +54,13 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
               value={title} onChange={(value) => setTitle(value)} error={errors.title} required />
             <FieldWrapper id="doc-file" label="Document" error={errors.document} required>
               <button id="doc-file" type="button" onClick={() => input.current?.click()}
-                onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}
+                onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); pick(event.dataTransfer.files[0]); }}
                 className={`flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed px-3 py-5 text-xs hover:border-primary hover:bg-accent ${errors.document ? 'border-destructive' : 'border-input'}`}>
                 <Upload className="size-5 text-primary" />
                 {file ? <span className="font-medium">{file.name} · {size(file.size)}</span> : <span>Drop a file here or <span className="text-primary">browse</span></span>}
                 <span className="text-muted-foreground">PDF, JPG, PNG or WebP · up to 10 MB</span>
               </button>
-              <input ref={input} type="file" accept={ACCEPT} hidden aria-label="Document file" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+              <input ref={input} type="file" accept={ACCEPT} hidden aria-label="Document file" onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
             </FieldWrapper>
             <div className="flex justify-end">
               <Button type="submit" disabled={upload.isPending}>
@@ -113,7 +113,7 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
         </ul>
       )}
       <UploadDialog employeeId={employeeId} open={uploading} onClose={() => setUploading(false)} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={remove.isPending} confirmLabel="Delete"
+      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending} confirmLabel="Delete"
         message={`Do you want to delete "${confirm?.title}"?`}
         onConfirm={() => confirm && remove.mutate(confirm.id, {
           onSuccess: () => { toast.success('Document deleted successfully.'); setConfirm(null); },

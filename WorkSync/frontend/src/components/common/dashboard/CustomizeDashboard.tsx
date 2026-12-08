@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 
 import { applyLayout, type DashboardLayout, type DashboardWidget } from './dashboardLayout';
 
-function Row({ widget, shown, onToggle }: { widget: DashboardWidget; shown: boolean; onToggle: (on: boolean) => void }) {
+function Row({ widget, shown, onToggle }: { widget: DashboardWidget; shown: boolean; onToggle: (enabled: boolean) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: widget.key });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
@@ -43,7 +43,7 @@ export function CustomizeDashboard({ title = 'Customize Dashboard', group = 'Cha
     if (!over || active.id === over.id) return;
     onChange({ order: arrayMove(keys, keys.indexOf(String(active.id)), keys.indexOf(String(over.id))), hidden });
   };
-  const toggle = (key: string, on: boolean) => onChange({ order: keys, hidden: on ? hidden.filter((currentHidden) => currentHidden !== key) : [...new Set([...hidden, key])] });
+  const toggle = (key: string, enabled: boolean) => onChange({ order: keys, hidden: enabled ? hidden.filter((currentHidden) => currentHidden !== key) : [...new Set([...hidden, key])] });
 
   return (
     <>
@@ -54,7 +54,7 @@ export function CustomizeDashboard({ title = 'Customize Dashboard', group = 'Cha
             <p className="mt-2 mb-3 text-[11px] font-semibold tracking-wider text-text-soft uppercase">{group}</p>
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
               <SortableContext items={keys} strategy={verticalListSortingStrategy}>
-                <ul className="flex flex-col gap-2">{ordered.map((dashboardWidget) => <Row key={dashboardWidget.key} widget={dashboardWidget} shown={!hidden.includes(dashboardWidget.key)} onToggle={(on) => toggle(dashboardWidget.key, on)} />)}</ul>
+                <ul className="flex flex-col gap-2">{ordered.map((dashboardWidget) => <Row key={dashboardWidget.key} widget={dashboardWidget} shown={!hidden.includes(dashboardWidget.key)} onToggle={(value) => toggle(dashboardWidget.key, value)} />)}</ul>
               </SortableContext>
             </DndContext>
           </div>

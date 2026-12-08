@@ -11,12 +11,12 @@ export const useDocumentRequestOptions = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.documentRequests.options(), queryFn: documentRequestService.options, enabled, staleTime: 60_000 });
 
 export function useDocumentRequestMutations() {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.documentRequests.all });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.documentRequests.all });
   // Approve / reject also change the employee's profile Documents tab.
-  const refreshProfile = () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: [...queryKeys.employees.all, 'documents'] })]);
+  const refreshProfile = () => Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: [...queryKeys.employees.all, 'documents'] })]);
   // Someone else changed it first (409): load the latest so the user sees what changed.
-  const onError = (e: Error) => { if (e instanceof ApiError && e.status === 409) void refresh(); };
+  const onError = (error: Error) => { if (error instanceof ApiError && error.status === 409) void refresh(); };
   return {
     save: useMutation({ mutationFn: ({ id, input }: { id?: number; input: DocumentRequestInput }) => documentRequestService.save(input, id), onSuccess: refresh, onError }),
     remove: useMutation({ mutationFn: (ids: number[]) => documentRequestService.remove(ids), onSuccess: refresh }),

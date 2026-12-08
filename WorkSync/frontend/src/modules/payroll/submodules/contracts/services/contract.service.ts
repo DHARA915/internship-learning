@@ -9,20 +9,20 @@ const ID_FIELDS = ['employee_id', 'department_id', 'job_position_id', 'job_role_
 const MONEY_FIELDS = ['wage', 'hourly_wage', 'monthly_ctc', 'deduction_for_one_leave_amount'] as const;
 
 /** Form → API payload ('' → null, ids and amounts → numbers). */
-export function toContractPayload(v: ContractFormValues) {
-  const out: Record<string, unknown> = { ...v };
-  for (const k of [...ID_FIELDS, ...MONEY_FIELDS]) out[k] = v[k] === '' ? null : Number(v[k]);
-  for (const k of ['contract_end_date', 'filing_status', 'salary_structure', 'note'] as const) out[k] = v[k] || null;
+export function toContractPayload(value: ContractFormValues) {
+  const out: Record<string, unknown> = { ...value };
+  for (const key of [...ID_FIELDS, ...MONEY_FIELDS]) out[key] = value[key] === '' ? null : Number(value[key]);
+  for (const key of ['contract_end_date', 'filing_status', 'salary_structure', 'note'] as const) out[key] = value[key] || null;
   return out;
 }
 
 /** API → form values (null → '', numbers → strings). */
-export function toContractFormValues(c: Contract): ContractFormValues {
+export function toContractFormValues(contract: Contract): ContractFormValues {
   const base = emptyContractForm();
   const out = { ...base } as Record<string, unknown>;
-  for (const k of Object.keys(base) as (keyof ContractFormValues)[]) {
-    const v = c[k as keyof Contract];
-    out[k] = typeof base[k] === 'boolean' ? Boolean(v) : v === null || v === undefined ? '' : String(v);
+  for (const key of Object.keys(base) as (keyof ContractFormValues)[]) {
+    const value = contract[key as keyof Contract];
+    out[key] = typeof base[key] === 'boolean' ? Boolean(value) : value === null || value === undefined ? '' : String(value);
   }
   return out as ContractFormValues;
 }
@@ -39,8 +39,8 @@ export const contractService = {
   },
   /** Downloads contracts.csv (the selected ids, or everything matching the filters). */
   exportCsv(params: Partial<ContractListParams>, ids?: number[]) {
-    const qs = toQueryString({ ...params, page: undefined, per_page: undefined, ids: ids?.length ? ids.join(',') : undefined });
-    window.location.href = `${httpClient.defaults.baseURL}${endpoints.contracts.export}${qs}`;
+    const queryString = toQueryString({ ...params, page: undefined, per_page: undefined, ids: ids?.length ? ids.join(',') : undefined });
+    window.location.href = `${httpClient.defaults.baseURL}${endpoints.contracts.export}${queryString}`;
   },
   async setStatus(id: number, status: ContractStatus): Promise<Contract> {
     const { data } = await httpClient.patch<Contract>(endpoints.contracts.status(id), { contract_status: status });

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const id = z.coerce.number().int().positive();
 const ids = (label: string) => z.array(id, { error: `Choose valid ${label}` }).max(500, `Choose at most 500 ${label}`).default([])
-  .transform((a) => [...new Set(a)]);
+  .transform((currentIds) => [...new Set(currentIds)]);
 
 /** Who sees a policy when it is not published to all. */
 export const audienceSchema = z.object({
@@ -13,7 +13,7 @@ export const audienceSchema = z.object({
 export type AudienceInput = z.infer<typeof audienceSchema>;
 
 const EMPTY_AUDIENCE = 'Choose at least one employee, department or job position';
-export const isEmptyAudience = (a: AudienceInput) => !a.employee_ids.length && !a.department_ids.length && !a.job_position_ids.length;
+export const isEmptyAudience = (audience: AudienceInput) => !audience.employee_ids.length && !audience.department_ids.length && !audience.job_position_ids.length;
 
 export const policySchema = z.object({
   title: z.string({ error: 'Title is required' }).trim().min(1, 'Title is required').max(200, 'Use at most 200 characters'),
@@ -23,10 +23,10 @@ export const policySchema = z.object({
   is_published: z.boolean().optional(),
 }).extend(audienceSchema.shape)
   // An audience is only needed (and kept) when the policy is not published to all.
-  .superRefine((v, ctx) => {
-    if (!v.is_visible_to_all && isEmptyAudience(v)) ctx.addIssue({ code: 'custom', path: ['employee_ids'], message: EMPTY_AUDIENCE });
+  .superRefine((environment, ctx) => {
+    if (!environment.is_visible_to_all && isEmptyAudience(environment)) ctx.addIssue({ code: 'custom', path: ['employee_ids'], message: EMPTY_AUDIENCE });
   })
-  .transform((v) => (v.is_visible_to_all ? { ...v, employee_ids: [], department_ids: [], job_position_ids: [] } : v));
+  .transform((value) => (value.is_visible_to_all ? { ...value, employee_ids: [], department_ids: [], job_position_ids: [] } : value));
 export type PolicyInput = z.infer<typeof policySchema>;
 
 export const publishSchema = z.object({ is_published: z.boolean({ error: 'Choose publish or unpublish' }) });

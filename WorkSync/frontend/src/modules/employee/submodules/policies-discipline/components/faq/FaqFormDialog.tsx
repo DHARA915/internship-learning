@@ -63,17 +63,17 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
   const canAddTags = can(PERMISSIONS.faq.create) || can(PERMISSIONS.faq.edit);
 
   return (
-    <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
       {target && (
         <DialogContent title={editing ? 'Edit FAQ' : 'FAQ Create'} footer={<>
           {!editing && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
           <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
         </>}>
-          <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); void submit(false); }}>
+          <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
             <FormField type="text" name="question" label="Question" placeholder="Question" required maxLength={255}
-              value={question} onChange={(v) => { setQuestion(v); setErrors((e) => ({ ...e, question: undefined })); }} error={errors.question} />
+              value={question} onChange={(value) => { setQuestion(value); setErrors((previousErrors) => ({ ...previousErrors, question: undefined })); }} error={errors.question} />
             <FormField type="textarea" name="answer" label="Answer" placeholder="Answer" required rows={5} maxLength={5000}
-              value={answer} onChange={(v) => { setAnswer(v); setErrors((e) => ({ ...e, answer: undefined })); }} error={errors.answer} />
+              value={answer} onChange={(value) => { setAnswer(value); setErrors((previousErrors) => ({ ...previousErrors, answer: undefined })); }} error={errors.answer} />
             <FormField type="multiselect" name="tag_ids" label="Tags" placeholder="Choose tags" value={tagIds} onChange={setTagIds} error={errors.tag_ids}
               options={tags.map((tag) => ({ value: String(tag.id), label: tag.name }))}
               onCreate={canAddTags ? addTag : undefined} createLabel="Create Tags" />

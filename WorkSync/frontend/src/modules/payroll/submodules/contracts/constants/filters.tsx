@@ -7,13 +7,13 @@ import { CONTRACT_STATUS_OPTIONS, FILING_STATUS_OPTIONS, PAY_FREQUENCY_OPTIONS, 
 const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
 /** "Filter Contracts" drawer (Horilla): Name or Badge ID, Contract, Work Info, Advanced. */
-export function contractFilterSections(l: EmployeeLookups | undefined): FilterSection[] {
+export function contractFilterSections(employeeLookups: EmployeeLookups | undefined): FilterSection[] {
   return [
     { fields: [{ key: 'search', label: 'Name or Badge ID', type: 'text', placeholder: 'e.g. John, EMP0001, EMP0002' }] },
     {
       title: 'Contract', icon: <FileText className="size-4" />, defaultOpen: true,
       fields: [
-        { key: 'employee_id', label: 'Employee', type: 'select', placeholder: 'Search employee...', options: opts(l?.managers) },
+        { key: 'employee_id', label: 'Employee', type: 'select', placeholder: 'Search employee...', options: opts(employeeLookups?.managers) },
         { key: 'wage_type', label: 'Wage Type', type: 'select', half: true, placeholder: '---------', options: [...WAGE_TYPE_OPTIONS] },
         { key: 'filing_status', label: 'Filing Status', type: 'select', half: true, placeholder: '---------', options: FILING_STATUS_OPTIONS },
         { key: 'pay_frequency', label: 'Pay Frequency', type: 'select', half: true, placeholder: '---------', options: [...PAY_FREQUENCY_OPTIONS] },
@@ -23,14 +23,14 @@ export function contractFilterSections(l: EmployeeLookups | undefined): FilterSe
     {
       title: 'Work Info', icon: <Briefcase className="size-4" />, defaultOpen: true,
       fields: [
-        { key: 'company_id', label: 'Company', type: 'select', options: opts(l?.companies) },
-        { key: 'department_id', label: 'Department', type: 'select', options: opts(l?.departments) },
+        { key: 'company_id', label: 'Company', type: 'select', options: opts(employeeLookups?.companies) },
+        { key: 'department_id', label: 'Department', type: 'select', options: opts(employeeLookups?.departments) },
         { key: 'job_position_id', label: 'Job Position', type: 'select',
-          options: (d) => opts(l?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
+          options: (filterValues) => opts(employeeLookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
         { key: 'job_role_id', label: 'Job Role', type: 'select',
-          options: (d) => opts(l?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
-        { key: 'shift_id', label: 'Shift', type: 'select', options: opts(l?.shifts) },
-        { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(l?.workTypes) },
+          options: (filterValues) => opts(employeeLookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
+        { key: 'shift_id', label: 'Shift', type: 'select', options: opts(employeeLookups?.shifts) },
+        { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(employeeLookups?.workTypes) },
       ],
     },
     {

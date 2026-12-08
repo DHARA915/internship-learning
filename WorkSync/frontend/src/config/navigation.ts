@@ -64,8 +64,8 @@ export const visibleNavigation = (can: (req: PermissionReq) => boolean): NavItem
   .filter((navItem) => !navItem.children || navItem.children.length > 0);
 
 /** True when `path` is this submodule's page (or one of its `match` prefixes). */
-export const isChildActive = (c: NavChild, path: string) => [c.to, ...(c.match ?? [])].some((part) => path === part || path.startsWith(part + '/'));
+export const isChildActive = (navChild: NavChild, path: string) => [navChild.to, ...(navChild.match ?? [])].some((part) => path === part || path.startsWith(part + '/'));
 /** True when `path` belongs to this module. */
-export const isModuleActive = (n: NavItem, path: string) => (n.to ? path.startsWith(n.to) : !!n.children?.some((navChild) => isChildActive(navChild, path)));
+export const isModuleActive = (navItem: NavItem, path: string) => (navItem.to ? path.startsWith(navItem.to) : !!navItem.children?.some((navChild) => isChildActive(navChild, path)));
 /** The module (with submodules) the user is in, e.g. Employee on /employee/employee-view. */
 export const moduleForPath = (path: string, nav: NavItem[] = NAVIGATION) => nav.find((navItem) => navItem.children && isModuleActive(navItem, path));

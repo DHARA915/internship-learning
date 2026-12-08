@@ -13,7 +13,7 @@ import { useAppDispatch, useAppSelector } from './useAppStore';
  * Keeps one piece of the store in step with a saved preference: the saved value is loaded into the store
  * (on sign-in and when it arrives from the server), and only the user's own changes are saved.
  */
-function useSyncedPreference<T>(key: string, inStore: T, defaults: T, normalize: (v: T) => T, load: (v: T) => PayloadAction<unknown>) {
+function useSyncedPreference<T>(key: string, inStore: T, defaults: T, normalize: (row: T) => T, load: (row: T) => PayloadAction<unknown>) {
   const dispatch = useAppDispatch();
   const [saved, save] = usePreference<T>(key);
   const target = normalize(saved ?? defaults);
@@ -39,19 +39,19 @@ function useSyncedPreference<T>(key: string, inStore: T, defaults: T, normalize:
 
 /** Each user's own list columns and profile tabs, saved in the database so they follow the user to any browser. */
 export function useUserPreferences() {
-  const employees = useAppSelector((s) => s.employeeList);
-  const contracts = useAppSelector((s) => s.contractList);
-  const profile = useAppSelector((s) => s.employeeProfile);
+  const employees = useAppSelector((state) => state.employeeList);
+  const contracts = useAppSelector((state) => state.contractList);
+  const profile = useAppSelector((state) => state.employeeProfile);
 
   useSyncedPreference(PREFERENCE_KEYS.employeeListColumns, { visibleColumns: employees.visibleColumns, columnOrder: employees.columnOrder },
-    { visibleColumns: DEFAULT_EMPLOYEE_COLUMNS, columnOrder: [] }, (v) => columns(v, DEFAULT_EMPLOYEE_COLUMNS), employeeListActions.loadColumns);
+    { visibleColumns: DEFAULT_EMPLOYEE_COLUMNS, columnOrder: [] }, (value) => columns(value, DEFAULT_EMPLOYEE_COLUMNS), employeeListActions.loadColumns);
   useSyncedPreference(PREFERENCE_KEYS.contractListColumns, { visibleColumns: contracts.visibleColumns, columnOrder: contracts.columnOrder },
-    { visibleColumns: DEFAULT_CONTRACT_COLUMNS, columnOrder: [] }, (v) => columns(v, DEFAULT_CONTRACT_COLUMNS), contractListActions.loadColumns);
+    { visibleColumns: DEFAULT_CONTRACT_COLUMNS, columnOrder: [] }, (value) => columns(value, DEFAULT_CONTRACT_COLUMNS), contractListActions.loadColumns);
   useSyncedPreference(PREFERENCE_KEYS.employeeProfileTabs, { hiddenTabs: profile.hiddenTabs, tabOrder: profile.tabOrder },
     { hiddenTabs: [] as string[], tabOrder: [] as string[] },
-    (v) => ({ hiddenTabs: known(v?.hiddenTabs, OPTIONAL_PROFILE_TABS, []), tabOrder: known(v?.tabOrder, OPTIONAL_PROFILE_TABS, []) }), employeeProfileActions.loadTabs);
+    (value) => ({ hiddenTabs: known(value?.hiddenTabs, OPTIONAL_PROFILE_TABS, []), tabOrder: known(value?.tabOrder, OPTIONAL_PROFILE_TABS, []) }), employeeProfileActions.loadTabs);
 }
 
 /** Ids that still exist (a saved list may name a column or tab removed since). */
 const known = (ids: unknown, all: string[], fallback = all) => (Array.isArray(ids) ? ids.filter((id): id is string => all.includes(id as string)) : fallback);
-const columns = (v: ColumnLayout, all: string[]): ColumnLayout => ({ visibleColumns: known(v?.visibleColumns, all), columnOrder: known(v?.columnOrder, all, []) });
+const columns = (columnLayout: ColumnLayout, all: string[]): ColumnLayout => ({ visibleColumns: known(columnLayout?.visibleColumns, all), columnOrder: known(columnLayout?.columnOrder, all, []) });

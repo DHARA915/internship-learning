@@ -14,7 +14,7 @@ export function DocumentRejectDialog({ title, open, busy, onSubmit, onClose }: {
   return (
     <RequestFormDialog open={open} title={title} busy={busy} addAnother={false} onSubmit={submit} onClose={onClose}>
       <FormField type="textarea" name="reason" id="dr-reason" label="Reject Reason" required className="sm:col-span-2" value={reason}
-        onChange={(v) => { setReason(v); setError(''); }} error={error} />
+        onChange={(value) => { setReason(value); setError(''); }} error={error} />
     </RequestFormDialog>
   );
 }

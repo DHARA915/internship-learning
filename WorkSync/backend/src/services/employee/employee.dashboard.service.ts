@@ -1,4 +1,4 @@
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { today } from '../../utils/date.js';
 import { addDays } from '../../utils/rotation.js';
 import { accessService } from '../access/access.service.js';
@@ -11,18 +11,18 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 export type DashboardView = 'company' | 'team' | 'personal';
 
 const TOP_SLICES = 12;
-const monthKey = (d: string) => d.slice(0, 7);
+const monthKey = (date: string) => date.slice(0, 7);
 const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
 const monthLabel = (key: string) => MONTH.format(new Date(`${key}-01T00:00:00Z`));
 
 /** The last `n` months up to the current one, oldest first, as 'YYYY-MM'. */
-function lastMonths(date: string, n: number) {
+function lastMonths(date: string, count: number) {
   const out: string[] = [];
-  let y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7));
-  for (let i = 0; i < n; i += 1) {
-    out.unshift(`${y}-${String(m).padStart(2, '0')}`);
-    m -= 1;
-    if (m < 1) { m = 12; y -= 1; }
+  let year = Number(date.slice(0, 4)), month = Number(date.slice(5, 7));
+  for (let index = 0; index < count; index += 1) {
+    out.unshift(`${year}-${String(month).padStart(2, '0')}`);
+    month -= 1;
+    if (month < 1) { month = 12; year -= 1; }
   }
   return out;
 }
@@ -34,7 +34,7 @@ const topSlices = (rows: { name: string; value: number }[]) => (rows.length <= T
 /** Employee → Dashboard. Company (everyone), Team (the viewer's reports) or Personal (the viewer only), each with the cards the viewer may open. */
 export const employeeDashboardService = {
   async get(access: ResolvedAccess) {
-    const ctx = accessService.require(access, P.dashboard.view);
+    const ctx = accessService.require(access, PERMISSION_KEYS.dashboard.view);
     const view: DashboardView = ctx.scope === 'all' ? 'company' : ctx.scope === 'own' ? 'personal' : 'team';
     const date = today();
     const pending = await repo.pending(ctx, access.employeeId);
@@ -43,10 +43,10 @@ export const employeeDashboardService = {
 
     // Request cards: only those the viewer may open; wording follows the view.
     const cards = [
-      can(P.documentRequest.view) && { key: 'document_requests', label: mine ? 'My Document Requests' : 'Document Requests', value: pending.documents, hint: mine ? 'Waiting for your upload' : 'Not yet received', to: '/employee/requests?tab=document' },
-      can(P.workTypeRequest.view) && { key: 'work_type_requests', label: mine ? 'My Work Type Requests' : 'Work Type Requests', value: pending.workTypes, hint: 'Pending approval', to: '/employee/requests?tab=work-type' },
-      can(P.shiftRequest.view) && { key: 'shift_requests', label: mine ? 'My Shift Requests' : 'Shift Requests', value: pending.shifts, hint: 'Pending approval', to: '/employee/requests?tab=shift-request' },
-      can(P.shiftRequest.view) && { key: 'shift_allocations', label: mine ? 'Swaps Waiting for You' : 'Shift Allocation Requests', value: mine ? pending.swapsToAnswer : pending.swaps, hint: mine ? 'Colleagues asking you to swap' : 'Pending approval', to: '/employee/requests?tab=shift-inbox' },
+      can(PERMISSION_KEYS.documentRequest.view) && { key: 'document_requests', label: mine ? 'My Document Requests' : 'Document Requests', value: pending.documents, hint: mine ? 'Waiting for your upload' : 'Not yet received', to: '/employee/requests?tab=document' },
+      can(PERMISSION_KEYS.workTypeRequest.view) && { key: 'work_type_requests', label: mine ? 'My Work Type Requests' : 'Work Type Requests', value: pending.workTypes, hint: 'Pending approval', to: '/employee/requests?tab=work-type' },
+      can(PERMISSION_KEYS.shiftRequest.view) && { key: 'shift_requests', label: mine ? 'My Shift Requests' : 'Shift Requests', value: pending.shifts, hint: 'Pending approval', to: '/employee/requests?tab=shift-request' },
+      can(PERMISSION_KEYS.shiftRequest.view) && { key: 'shift_allocations', label: mine ? 'Swaps Waiting for You' : 'Shift Allocation Requests', value: mine ? pending.swapsToAnswer : pending.swaps, hint: mine ? 'Colleagues asking you to swap' : 'Pending approval', to: '/employee/requests?tab=shift-inbox' },
     ].filter(Boolean);
 
     const expiring = await repo.expiringDocuments(ctx, date, addDays(date, 60), 8);
@@ -59,9 +59,9 @@ export const employeeDashboardService = {
       // Personal: my week, my shift and work type rotations.
       const weekEnd = addDays(date, 6);
       const [week, shiftRot, workRot] = await Promise.all([
-        can(P.shiftRoster.view) ? shiftRosterService.list(access, { date_from: date, date_to: weekEnd, page: 1, per_page: 1 }) : null,
-        can(P.rotatingShift.view) ? rotationAssignService.list('shift', access, { status: 'active', sort: 'created', order: 'desc' }) : [],
-        can(P.rotatingWorkType.view) ? rotationAssignService.list('work_type', access, { status: 'active', sort: 'created', order: 'desc' }) : [],
+        can(PERMISSION_KEYS.shiftRoster.view) ? shiftRosterService.list(access, { date_from: date, date_to: weekEnd, page: 1, per_page: 1 }) : null,
+        can(PERMISSION_KEYS.rotatingShift.view) ? rotationAssignService.list('shift', access, { status: 'active', sort: 'created', order: 'desc' }) : [],
+        can(PERMISSION_KEYS.rotatingWorkType.view) ? rotationAssignService.list('work_type', access, { status: 'active', sort: 'created', order: 'desc' }) : [],
       ]);
       const row = week?.rows.find((currentRow) => currentRow.employee.id === access.employeeId) ?? week?.rows[0];
       return {
@@ -96,19 +96,19 @@ export const employeeDashboardService = {
 
     // Job positions per department: the biggest departments, their biggest positions, the rest as "Other".
     const deptTotals = new Map<string, number>();
-    for (const r of jobs) deptTotals.set(r.department, (deptTotals.get(r.department) ?? 0) + r.value);
+    for (const row of jobs) deptTotals.set(row.department, (deptTotals.get(row.department) ?? 0) + row.value);
     const topDepts = [...deptTotals.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).slice(0, 12).map(([department]) => department);
     const posTotals = new Map<string, number>();
-    for (const r of jobs.filter((job) => topDepts.includes(job.department))) posTotals.set(r.position, (posTotals.get(r.position) ?? 0) + r.value);
+    for (const row of jobs.filter((job) => topDepts.includes(job.department))) posTotals.set(row.position, (posTotals.get(row.position) ?? 0) + row.value);
     const topPositions = [...posTotals.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).slice(0, 6).map(([position]) => position);
     const hasOther = [...posTotals.keys()].some((position) => !topPositions.includes(position));
     const jobPositions = {
       positions: [...topPositions, ...(hasOther ? ['Other'] : [])],
       rows: topDepts.map((department) => {
         const rec: Record<string, string | number> = { department };
-        for (const r of jobs.filter((job) => job.department === department)) {
-          const key = topPositions.includes(r.position) ? r.position : 'Other';
-          rec[key] = ((rec[key] as number | undefined) ?? 0) + r.value;
+        for (const row of jobs.filter((job) => job.department === department)) {
+          const key = topPositions.includes(row.position) ? row.position : 'Other';
+          rec[key] = ((rec[key] as number | undefined) ?? 0) + row.value;
         }
         return rec;
       }),
@@ -116,13 +116,13 @@ export const employeeDashboardService = {
 
     // Headcount by job position, each bar stacked by department (the team dashboard's chart; `jobs` is already limited to the viewer's scope).
     const posAll = new Map<string, number>();
-    for (const r of jobs) posAll.set(r.position, (posAll.get(r.position) ?? 0) + r.value);
+    for (const row of jobs) posAll.set(row.position, (posAll.get(row.position) ?? 0) + row.value);
     const topPos = [...posAll.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).slice(0, 12).map(([position]) => position);
     const positionHeadcount = {
       departments: [...deptTotals.entries()].sort((firstItem, secondItem) => secondItem[1] - firstItem[1]).map(([department]) => department),
       rows: topPos.map((position) => {
         const rec: Record<string, string | number> = { position };
-        for (const r of jobs.filter((job) => job.position === position)) rec[r.department] = ((rec[r.department] as number | undefined) ?? 0) + r.value;
+        for (const row of jobs.filter((job) => job.position === position)) rec[row.department] = ((rec[row.department] as number | undefined) ?? 0) + row.value;
         return rec;
       }),
     };

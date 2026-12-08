@@ -128,7 +128,7 @@ export async function sampleOrgApplied(knex: Knex): Promise<boolean> {
  * email), then by email, then by badge, so a database with renumbered badges or other emails still matches.
  */
 async function sampleEmployeeIds(knex: Knex): Promise<Record<string, number>> {
-  const slug = (v: string | null | undefined) => (v ?? '').toLowerCase().split('@')[0]!.replace(/[^a-z.]/g, '');
+  const slug = (value: string | null | undefined) => (value ?? '').toLowerCase().split('@')[0]!.replace(/[^a-z.]/g, '');
   const rows: { id: number; badge_id: string | null; email: string | null; first_name: string; last_name: string | null }[] =
     await knex('employees').select('id', 'badge_id', 'email', 'first_name', 'last_name').orderBy('id');
   const ids: Record<string, number> = {};
@@ -181,11 +181,11 @@ export async function applySampleOrg(knex: Knex): Promise<void> {
     const dept: Record<string, number> = {};
     const pos: Record<string, number> = {};
     const role: Record<string, number> = {};
-    for (const [d, positions] of Object.entries(SAMPLE_ORG)) {
-      dept[d] = await findOrCreate(trx, 'departments', {}, d);
-      for (const [p, roles] of Object.entries(positions)) {
-        pos[`${d}/${p}`] = await findOrCreate(trx, 'job_positions', { department_id: dept[d] }, p);
-        for (const r of roles) role[`${d}/${p}/${r}`] = await findOrCreate(trx, 'job_roles', { job_position_id: pos[`${d}/${p}`] }, r);
+    for (const [department, positions] of Object.entries(SAMPLE_ORG)) {
+      dept[department] = await findOrCreate(trx, 'departments', {}, department);
+      for (const [position, roles] of Object.entries(positions)) {
+        pos[`${department}/${position}`] = await findOrCreate(trx, 'job_positions', { department_id: dept[department] }, position);
+        for (const currentRole of roles) role[`${department}/${position}/${currentRole}`] = await findOrCreate(trx, 'job_roles', { job_position_id: pos[`${department}/${position}`] }, currentRole);
       }
     }
 
@@ -195,21 +195,21 @@ export async function applySampleOrg(knex: Knex): Promise<void> {
     if (missing.length) console.warn(`Sample organization: no employee found for ${missing.join(', ')} (matched by name, email, then badge).`);
     // A missing sample manager is skipped: the person reports to the next one up who exists.
     const managerOf = (badge: string | null): number | null => {
-      for (let b = badge, hops = 0; b && hops < 10; b = SAMPLE_ASSIGNMENTS[b]?.[3] ?? null, hops++) if (idOf[b]) return idOf[b]!;
+      for (let currentBadge = badge, hops = 0; currentBadge && hops < 10; currentBadge = SAMPLE_ASSIGNMENTS[currentBadge]?.[3] ?? null, hops++) if (idOf[currentBadge]) return idOf[currentBadge]!;
       return null;
     };
-    for (const [badge, [d, p, r, manager]] of Object.entries(SAMPLE_ASSIGNMENTS)) {
+    for (const [badge, [department, position, currentRole, manager]] of Object.entries(SAMPLE_ASSIGNMENTS)) {
       const id = idOf[badge];
       if (!id) continue;
-      const org = { department_id: dept[d], job_position_id: pos[`${d}/${p}`], job_role_id: role[`${d}/${p}/${r}`] };
+      const org = { department_id: dept[department], job_position_id: pos[`${department}/${position}`], job_role_id: role[`${department}/${position}/${currentRole}`] };
       await trx('employee_work_info').where({ employee_id: id }).update({ ...org, reporting_manager_id: managerOf(manager) });
       await trx('employee_contracts').where({ employee_id: id }).update(org);
-      if (p.endsWith('Management') || p === 'Executive Leadership') await trx('departments').where({ id: dept[d] }).update({ manager_id: id });
+      if (position.endsWith('Management') || position === 'Executive Leadership') await trx('departments').where({ id: dept[department] }).update({ manager_id: id });
     }
 
     // Remove what the old structure left behind, but only when nothing points at it.
     const used = (col: string) => trx('employee_work_info').whereNotNull(col).select(col)
-      .union((q) => q.from('employee_contracts').whereNotNull(col).select(col));
+      .union((queryBuilder) => queryBuilder.from('employee_contracts').whereNotNull(col).select(col));
     await trx('job_roles').whereNotIn('id', Object.values(role)).whereNotIn('id', used('job_role_id')).del();
     await trx('job_positions').whereNotIn('id', Object.values(pos)).whereNotIn('id', used('job_position_id'))
       .whereNotExists(trx('job_roles as r').whereRaw('r.job_position_id = job_positions.id')).del();

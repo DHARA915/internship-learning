@@ -4,7 +4,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { useAudiencePreview } from '@/hooks/queries/employee/usePolicies';
 import type { AudienceIds } from '../../types/policy.types';
 
-const plural = (n: number) => `${n} employee${n === 1 ? '' : 's'}`;
+const plural = (count: number) => `${count} employee${count === 1 ? '' : 's'}`;
 
 /** "Visible to N employees · View list": who the picks reach right now, each person once. */
 export function AudiencePreview({ audience }: { audience: AudienceIds }) {

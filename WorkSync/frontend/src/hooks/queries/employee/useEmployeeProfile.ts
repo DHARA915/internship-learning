@@ -9,8 +9,8 @@ export const useEmployeeNotes = (id: number) =>
   useQuery({ queryKey: queryKeys.employees.notes(id), queryFn: () => profileService.notes(id) });
 
 export function useNoteMutations(id: number) {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.employees.notes(id) });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.employees.notes(id) });
   return {
     add: useMutation({ mutationFn: (description: string) => profileService.addNote(id, description), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (noteId: number) => profileService.removeNote(id, noteId), onSuccess: refresh }),
@@ -21,8 +21,8 @@ export const useEmployeeDocuments = (id: number) =>
   useQuery({ queryKey: queryKeys.employees.documents(id), queryFn: () => profileService.documents(id) });
 
 export function useDocumentMutations(id: number) {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.employees.documents(id) });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.employees.documents(id) });
   return {
     upload: useMutation({ mutationFn: ({ title, file }: { title: string; file: File }) => profileService.uploadDocument(id, title, file), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (docId: number) => profileService.removeDocument(id, docId), onSuccess: refresh }),
@@ -40,17 +40,17 @@ export const useEmployeeNeighbours = (params: Partial<EmployeeListParams>) =>
  * Loads the ‹ › neighbours in the background (profile, salary, and the open tab's list) so switching employees is instant.
  */
 export function usePrefetchEmployees(ids: (number | undefined)[], tab: string) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const { reaches } = usePermission();
   const key = ids.join(',');
   useEffect(() => {
     for (const id of ids) {
       if (!id) continue;
-      void qc.prefetchQuery({ queryKey: queryKeys.employees.detail(id), queryFn: () => employeeService.get(id) });
+      void queryClient.prefetchQuery({ queryKey: queryKeys.employees.detail(id), queryFn: () => employeeService.get(id) });
       // Only what the viewer may read: a request they can't make would just come back 403.
-      if (reaches(PERMISSIONS.contract.view, id)) void qc.prefetchQuery({ queryKey: queryKeys.contracts.current(id), queryFn: () => contractService.current(id) });
-      if (tab === 'note' && reaches(PERMISSIONS.note.view, id)) void qc.prefetchQuery({ queryKey: queryKeys.employees.notes(id), queryFn: () => profileService.notes(id) });
-      if (tab === 'documents' && reaches(PERMISSIONS.document.view, id)) void qc.prefetchQuery({ queryKey: queryKeys.employees.documents(id), queryFn: () => profileService.documents(id) });
+      if (reaches(PERMISSIONS.contract.view, id)) void queryClient.prefetchQuery({ queryKey: queryKeys.contracts.current(id), queryFn: () => contractService.current(id) });
+      if (tab === 'note' && reaches(PERMISSIONS.note.view, id)) void queryClient.prefetchQuery({ queryKey: queryKeys.employees.notes(id), queryFn: () => profileService.notes(id) });
+      if (tab === 'documents' && reaches(PERMISSIONS.document.view, id)) void queryClient.prefetchQuery({ queryKey: queryKeys.employees.documents(id), queryFn: () => profileService.documents(id) });
     }
-  }, [key, tab, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, tab, queryClient]); // eslint-disable-line react-hooks/exhaustive-deps
 }

@@ -32,17 +32,17 @@ export function CreateRoleDialog({ open, roles, onClose, onCreated }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && close()}>
       <DialogContent title="Create role" size="sm" footer={
         <Button onClick={submit} disabled={create.isPending}>
           {create.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Create
         </Button>
       }>
-        <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); submit(); }}>
           <FormField name="name" label="Role name" required value={name} maxLength={100} autoFocus error={errors.name}
-            onChange={(v) => { setName(v); setErrors({}); }} />
+            onChange={(value) => { setName(value); setErrors({}); }} />
           <FormField type="textarea" name="description" label="Description" value={description} maxLength={255} rows={2} onChange={setDescription} />
-          <FormField type="select" name="parent_role_id" label="Based on" value={parent} onChange={(v) => setParent(v ?? '')} options={parents}
+          <FormField type="select" name="parent_role_id" label="Based on" value={parent} onChange={(value) => setParent(value ?? '')} options={parents}
             placeholder="Nothing (start empty)" error={errors.parent_role_id}
             helperText="The new role gets everything the chosen role has, plus what you add." />
           <button type="submit" hidden />

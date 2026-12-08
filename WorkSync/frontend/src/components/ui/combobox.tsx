@@ -67,28 +67,28 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
     setActive(Math.max(0, options.findIndex((option) => option.value === value)));
     setOpen(true);
   };
-  const choose = (o: ComboboxOption) => {
-    onChange(o.value);
+  const choose = (comboboxOption: ComboboxOption) => {
+    onChange(comboboxOption.value);
     setOpen(false);
     setQuery('');
   };
   const count = filtered.length + (onCreate ? 1 : 0);
-  const create = () => { const q = query; setOpen(false); setQuery(''); onCreate?.(q); };
+  const create = () => { const queryBuilder = query; setOpen(false); setQuery(''); onCreate?.(queryBuilder); };
   const move = (delta: number) => {
     const next = (active + delta + count) % Math.max(count, 1);
     setActive(next);
     list.current?.children[next]?.scrollIntoView({ block: 'nearest' });
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) openList(); else move(1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); if (open) move(-1); }
-    else if (e.key === 'Enter' && open) { e.preventDefault(); const o = filtered[active]; if (o) choose(o); else if (onCreate && active === filtered.length) create(); }
-    else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); setQuery(''); }
-    else if (e.key === 'Backspace' && !query && value) onChange('');
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') { event.preventDefault(); if (!open) openList(); else move(1); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); if (open) move(-1); }
+    else if (event.key === 'Enter' && open) { event.preventDefault(); const comboboxOption = filtered[active]; if (comboboxOption) choose(comboboxOption); else if (onCreate && active === filtered.length) create(); }
+    else if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); setQuery(''); }
+    else if (event.key === 'Backspace' && !query && value) onChange('');
   };
 
   return (
-    <Popover.Root open={open} onOpenChange={(o) => (o ? openList() : (setOpen(false), setQuery('')))}>
+    <Popover.Root open={open} onOpenChange={(currentOpen) => (currentOpen ? openList() : (setOpen(false), setQuery('')))}>
       <Popover.Anchor asChild>
         <div className={cn('relative', className)}>
           <input
@@ -107,7 +107,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             className={cn(fieldVariants({ look, state }), selected && !open && 'placeholder:text-foreground', disabled && 'cursor-not-allowed opacity-60')}
             placeholder={selected?.label ?? placeholder}
             value={open ? query : ''}
-            onChange={(e) => { setQuery(e.target.value); setActive(0); if (!open) setOpen(true); }}
+            onChange={(event) => { setQuery(event.target.value); setActive(0); if (!open) setOpen(true); }}
             onFocus={() => !open && openList()}
             onClick={() => !open && openList()}
             onKeyDown={onKeyDown}
@@ -126,8 +126,8 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
         <Popover.Content
           align="start"
           sideOffset={0}
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          onInteractOutside={(e) => { if (e.target === input.current) e.preventDefault(); }}
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={(event) => { if (event.target === input.current) event.preventDefault(); }}
           className="z-[90] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-b-md border border-t-0 border-line-filter bg-popover shadow-pop"
         >
           <ul ref={list} id={listId} role="listbox" className="max-h-[200px] overflow-y-auto py-0.5">
@@ -139,7 +139,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
                 role="option"
                 aria-selected={comboboxOption.value === value}
                 onMouseEnter={() => setActive(index)}
-                onMouseDown={(e) => e.preventDefault()}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(comboboxOption)}
                 className={cn('cursor-pointer truncate px-2 py-1.5 text-[13px]',
                   index === active ? 'bg-accent text-primary' : 'text-foreground', comboboxOption.value === value && 'font-semibold')}
@@ -149,7 +149,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             ))}
             {onCreate && (
               <li id={`${listId}-${filtered.length}`} role="option" aria-selected={false}
-                onMouseEnter={() => setActive(filtered.length)} onMouseDown={(e) => e.preventDefault()} onClick={create}
+                onMouseEnter={() => setActive(filtered.length)} onMouseDown={(event) => event.preventDefault()} onClick={create}
                 className={cn('sticky bottom-0 flex cursor-pointer items-center gap-1.5 border-t border-border px-2 py-1.5 text-[13px] font-medium text-primary',
                   active === filtered.length ? 'bg-accent' : 'bg-popover')}>
                 <Plus className="size-3.5" />{createLabel}

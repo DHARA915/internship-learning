@@ -11,7 +11,7 @@ export function FaqTagFilter({ value, onChange }: { value: number[]; onChange: (
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[]>([]);
   return (
-    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); if (o) setDraft(value.map(String)); }}>
+    <Popover.Root open={open} onOpenChange={(currentOpen) => { setOpen(currentOpen); if (currentOpen) setDraft(value.map(String)); }}>
       <Popover.Trigger asChild>
         <Button variant="outline" size="toolbar"><ListFilter className="size-4" /> Filter{value.length > 0 && ` (${value.length})`}</Button>
       </Popover.Trigger>

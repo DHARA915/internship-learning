@@ -33,9 +33,9 @@ async function save(type: OrgType, input: Record<string, unknown>, id?: number) 
 
 /** Settings → Organization: companies, departments, job positions and job roles. */
 export const organizationService = {
-  list(access: ResolvedAccess, type: OrgType, q: OrgQuery) {
+  list(access: ResolvedAccess, type: OrgType, queryBuilder: OrgQuery) {
     accessService.require(access, orgKey(type, 'view'));
-    return repo.list(type, q);
+    return repo.list(type, queryBuilder);
   },
 
   async create(actor: Actor, type: OrgType, body: unknown) {

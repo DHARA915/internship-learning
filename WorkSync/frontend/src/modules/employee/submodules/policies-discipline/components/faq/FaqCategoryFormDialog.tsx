@@ -38,15 +38,15 @@ export function FaqCategoryFormDialog({ target, onClose }: { target: 'new' | Faq
   const busy = saveCategory.isPending;
 
   return (
-    <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
       {target && (
         <DialogContent title={editing ? 'Edit FAQ Category' : 'FAQ category Create'} footer={<>
           {!editing && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
           <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
         </>}>
-          <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); void submit(false); }}>
+          <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
             <FormField type="text" name="title" label="Title" placeholder="Title" required maxLength={100}
-              value={title} onChange={(v) => { setTitle(v); setErrors((e) => ({ ...e, title: undefined })); }} error={errors.title} />
+              value={title} onChange={(value) => { setTitle(value); setErrors((previousErrors) => ({ ...previousErrors, title: undefined })); }} error={errors.title} />
             <FormField type="textarea" name="description" label="Description" placeholder="Description" rows={4} maxLength={1000}
               value={description} onChange={setDescription} error={errors.description} />
           </form>

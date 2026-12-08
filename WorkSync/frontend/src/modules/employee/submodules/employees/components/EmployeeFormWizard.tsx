@@ -198,9 +198,9 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   /** Create: each step must be valid before moving on. Edit: steps are tabs (Horilla); everything is checked on Save. */
   const goTo = async (target: number) => {
     if (target > step && mode === 'create') {
-      for (let i = step; i < target; i++) {
-        const valid = await trigger(STEP_FIELDS[i]);
-        if (!valid || (i === 0 && stateMissing())) { setStep(i); setFormError('Please correct the highlighted fields'); return; }
+      for (let index = step; index < target; index++) {
+        const valid = await trigger(STEP_FIELDS[index]);
+        if (!valid || (index === 0 && stateMissing())) { setStep(index); setFormError('Please correct the highlighted fields'); return; }
       }
     }
     setFormError('');
@@ -228,35 +228,35 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     setFormError('Please correct the highlighted fields');
   });
 
-  const renderField = (f: Field): ReactNode => (
-    <Controller key={f.name} control={formControl} name={f.name} render={({ field }) => {
+  const renderField = (currentField: Field): ReactNode => (
+    <Controller key={currentField.name} control={formControl} name={currentField.name} render={({ field }) => {
       const common = {
-        id: f.name.replace('.', '-'), name: f.name, label: f.label, required: f.required, disabled: f.disabled,
-        error: errorOf(f.name)?.message, onBlur: field.onBlur, inputRef: field.ref, className: cn(f.wide && 'sm:col-span-2 lg:col-span-3'),
+        id: currentField.name.replace('.', '-'), name: currentField.name, label: currentField.label, required: currentField.required, disabled: currentField.disabled,
+        error: errorOf(currentField.name)?.message, onBlur: field.onBlur, inputRef: field.ref, className: cn(currentField.wide && 'sm:col-span-2 lg:col-span-3'),
       };
-      const create = f.create && canCreateLookup(f.create.type) && {
-        onCreate: (q: string) => setCreating({ field: f.name, target: f.create!, name: q }), createLabel: `Create New ${f.create.label}`,
+      const create = currentField.create && canCreateLookup(currentField.create.type) && {
+        onCreate: (queryBuilder: string) => setCreating({ field: currentField.name, target: currentField.create!, name: queryBuilder }), createLabel: `Create New ${currentField.create.label}`,
       };
-      switch (f.type) {
+      switch (currentField.type) {
         case 'select':
           return (
-            <FormField {...common} {...create} type="select" options={f.options ?? []} emptyText={f.emptyText}
-              placeholder={f.placeholder ?? `Select ${f.label.toLowerCase()}...`} value={(field.value as string) ?? ''}
+            <FormField {...common} {...create} type="select" options={currentField.options ?? []} emptyText={currentField.emptyText}
+              placeholder={currentField.placeholder ?? `Select ${currentField.label.toLowerCase()}...`} value={(field.value as string) ?? ''}
               onChange={(value) => {
-                if (f.clears && value !== field.value) setValue(f.clears, '' as never, { shouldDirty: true });
+                if (currentField.clears && value !== field.value) setValue(currentField.clears, '' as never, { shouldDirty: true });
                 field.onChange(value);
               }} />
           );
         case 'multiselect':
           return (
-            <FormField {...common} {...create} type="multiselect" options={f.options ?? []} placeholder={`Select ${f.label.toLowerCase()}...`}
+            <FormField {...common} {...create} type="multiselect" options={currentField.options ?? []} placeholder={`Select ${currentField.label.toLowerCase()}...`}
               value={(field.value as string[]) ?? []} onChange={(value) => field.onChange(value)} />
           );
         case 'textarea':
-          return <FormField {...common} type="textarea" rows={2} placeholder={f.label} value={(field.value as string) ?? ''} onChange={(value) => field.onChange(value)} />;
+          return <FormField {...common} type="textarea" rows={2} placeholder={currentField.label} value={(field.value as string) ?? ''} onChange={(value) => field.onChange(value)} />;
         default:
           return (
-            <FormField {...common} type={(f.type ?? 'text') as InputType} min={f.type === 'number' ? 0 : undefined} placeholder={f.placeholder ?? f.label}
+            <FormField {...common} type={(currentField.type ?? 'text') as InputType} min={currentField.type === 'number' ? 0 : undefined} placeholder={currentField.placeholder ?? currentField.label}
               value={(field.value as string) ?? ''} onChange={(value: string) => field.onChange(value)} />
           );
       }
@@ -292,7 +292,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
 
       {formError && <p role="alert" className="rounded-md border border-destructive/30 border-l-4 border-l-destructive bg-danger-soft px-3 py-2.5 text-xs text-destructive">{formError}</p>}
 
-      <form noValidate className="rounded-2xl bg-card px-6 py-5 shadow-card" onSubmit={(e) => { e.preventDefault(); if (last) void submit(false)(); else void goTo(step + 1); }}>
+      <form noValidate className="rounded-2xl bg-card px-6 py-5 shadow-card" onSubmit={(event) => { event.preventDefault(); if (last) void submit(false)(); else void goTo(step + 1); }}>
         <div className="flex flex-col-reverse gap-6 lg:flex-row">
           <div className="min-w-0 flex-1">
             {sections[step]!.map((sec) => (

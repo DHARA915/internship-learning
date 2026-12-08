@@ -16,20 +16,20 @@ import type { ChangePasswordInput, LoginInput } from '../../validators/auth/auth
 const DUMMY_HASH = '$2b$12$WyYXlACVMiS3RJid2siQGO2bG0U9.f8KXmZEk.XPIDoPIEN/yKtKS';
 const INVALID = 'Invalid username or password';
 
-export const toAuthUser = (u: UserRecord): AuthUser => ({
-  id: u.id,
-  username: u.username,
-  email: u.email,
-  fullName: u.full_name,
-  employeeId: u.employee_id,
-  mustChangePassword: u.must_change_password,
+export const toAuthUser = (userRecord: UserRecord): AuthUser => ({
+  id: userRecord.id,
+  username: userRecord.username,
+  email: userRecord.email,
+  fullName: userRecord.full_name,
+  employeeId: userRecord.employee_id,
+  mustChangePassword: userRecord.must_change_password,
 });
 
-export const toAuthAccess = (a: ResolvedAccess): AuthAccess => ({
-  roles: a.roles.map((role) => ({ key: role.key, name: role.name })),
-  all: a.all,
-  permissions: a.grants,
-  fields: a.fields,
+export const toAuthAccess = (resolvedAccess: ResolvedAccess): AuthAccess => ({
+  roles: resolvedAccess.roles.map((role) => ({ key: role.key, name: role.name })),
+  all: resolvedAccess.all,
+  permissions: resolvedAccess.grants,
+  fields: resolvedAccess.fields,
 });
 
 export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_COST);
@@ -43,8 +43,8 @@ export const authService = {
     if (user?.locked_until && new Date(user.locked_until) > new Date()) {
       throw AppError.unauthorized('Too many failed attempts. Try again in a few minutes or ask HR to unlock your account.');
     }
-    const ok = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
-    if (!user || !ok) {
+    const passwordMatches = await bcrypt.compare(password, user?.password_hash ?? DUMMY_HASH);
+    if (!user || !passwordMatches) {
       if (user) {
         const locked = await userRepository.recordFailedLogin(user.id, MAX_FAILED_LOGINS, LOCKOUT_MINUTES);
         await auditService.record({ actorId: null, action: locked ? 'auth.locked' : 'auth.login_failed', targetType: 'user', targetId: user.id, ip: meta.ip });
@@ -71,9 +71,9 @@ export const authService = {
   /** The active user for a token, or null if it is invalid, expired or revoked (session version changed). */
   async userFromToken(token: string): Promise<AuthUser | null> {
     try {
-      const { sub, sv } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
+      const { sub, sv: sessionVersion } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
       const user = await userRepository.findById(Number(sub));
-      if (!user?.is_active || user.session_version !== sv) return null;
+      if (!user?.is_active || user.session_version !== sessionVersion) return null;
       // A login-blocking disciplinary action (suspension, dismissal) also ends sessions already open.
       if (user.login_blocked) return null;
       return toAuthUser(user);
@@ -98,15 +98,15 @@ export const authService = {
     }
     const problem = passwordProblem(input.new_password, [user.username, user.full_name, user.email]);
     if (problem) throw AppError.unprocessable('Please correct the highlighted fields', { new_password: problem });
-    const sv = await userRepository.setPassword(user.id, await hashPassword(input.new_password), { mustChange: false, tempExpiresAt: null });
+    const sessionVersion = await userRepository.setPassword(user.id, await hashPassword(input.new_password), { mustChange: false, tempExpiresAt: null });
     await auditService.record({ actorId: user.id, action: 'auth.password_changed', targetType: 'user', targetId: user.id, ip: meta.ip });
-    return this.signToken(user.id, sv);
+    return this.signToken(user.id, sessionVersion);
   },
 
   /** "Sign out everywhere": every session ends; returns a token so this device stays signed in. */
   async revokeOtherSessions(userId: number, meta: Meta = {}): Promise<string> {
-    const sv = await userRepository.bumpSessionVersion(userId);
+    const sessionVersion = await userRepository.bumpSessionVersion(userId);
     await auditService.record({ actorId: userId, action: 'auth.sessions_revoked', targetType: 'user', targetId: userId, ip: meta.ip });
-    return this.signToken(userId, sv);
+    return this.signToken(userId, sessionVersion);
   },
 };

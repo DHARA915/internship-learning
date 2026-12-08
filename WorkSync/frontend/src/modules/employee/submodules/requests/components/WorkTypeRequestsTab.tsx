@@ -32,18 +32,18 @@ import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn, tillText } from './requestColumns';
 import { personLabel } from './personLabel';
 
-const P = PERMISSIONS.workTypeRequest;
+const workTypeRequestPermissions = PERMISSIONS.workTypeRequest;
 type Row = WorkTypeRequest;
 
 /** Horilla work type request "Details" fields. */
-const detailFields = (r: Row): [string, ReactNode][] => [
-  ['Requested work type', r.work_type_name],
-  ['Previous work type', r.previous_work_type_name ?? 'None'],
-  ['Requested date', formatDate(r.requested_date)],
-  ['Requested till', r.is_permanent ? 'Permanent' : formatDate(r.requested_till)],
-  ['Status', <StatusCell status={workTypeStatusBadge(r)} />],
-  ['Permanent request', r.is_permanent ? 'Yes' : 'No'],
-  ['Description', r.description],
+const detailFields = (workTypeRequest: Row): [string, ReactNode][] => [
+  ['Requested work type', workTypeRequest.work_type_name],
+  ['Previous work type', workTypeRequest.previous_work_type_name ?? 'None'],
+  ['Requested date', formatDate(workTypeRequest.requested_date)],
+  ['Requested till', workTypeRequest.is_permanent ? 'Permanent' : formatDate(workTypeRequest.requested_till)],
+  ['Status', <StatusCell status={workTypeStatusBadge(workTypeRequest)} />],
+  ['Permanent request', workTypeRequest.is_permanent ? 'Yes' : 'No'],
+  ['Description', workTypeRequest.description],
 ];
 
 const VIEW_LABEL: Record<WorkTypeRequestView, string> = { mine: 'My Requests', team: 'Team Requests' };
@@ -67,7 +67,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   const own = profileOf !== undefined && isSelf(profileOf);
   const pinned = own ? undefined : profileOf;
   // Approvers linked to an employee: My Requests (manage their own, never decide them) and Team Requests (decide the others').
-  const views: WorkTypeRequestView[] = employeeId !== null && pinned === undefined && can(P.approve) ? ['mine', 'team'] : [];
+  const views: WorkTypeRequestView[] = employeeId !== null && pinned === undefined && can(workTypeRequestPermissions.approve) ? ['mine', 'team'] : [];
   const split = views.length > 0;
   const [chosenView, setView] = useState<WorkTypeRequestView>('mine');
   const view = split ? chosenView : undefined;
@@ -77,10 +77,10 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   // Requests are made and edited only by the employee themselves; approvers decide the team's, they never raise or rewrite them.
   const mineOnly = (key: string) => employeeId !== null && !team && forView(key);
   const allowed = pinned !== undefined
-    ? { create: reaches(P.create, pinned) && isSelf(pinned), edit: reaches(P.edit, pinned) && isSelf(pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
-    : { create: mineOnly(P.create), edit: mineOnly(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+    ? { create: reaches(workTypeRequestPermissions.create, pinned) && isSelf(pinned), edit: reaches(workTypeRequestPermissions.edit, pinned) && isSelf(pinned), delete: reaches(workTypeRequestPermissions.delete, pinned), approve: can(workTypeRequestPermissions.approve), export: can(workTypeRequestPermissions.export) }
+    : { create: mineOnly(workTypeRequestPermissions.create), edit: mineOnly(workTypeRequestPermissions.edit), delete: forView(workTypeRequestPermissions.delete), approve: can(workTypeRequestPermissions.approve) && (!split || team), export: can(workTypeRequestPermissions.export) };
   const { data: lookups } = useEmployeeLookups();
-  const m = useWorkTypeRequestMutations();
+  const mutations = useWorkTypeRequestMutations();
 
   const list = useRequestList<WorkTypeRequestSortKey>('created');
   const params: WorkTypeRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
@@ -97,13 +97,13 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   const [commentsFor, setCommentsFor] = useState<Row | null>(null);
   const confirm = useRequestConfirm<Row>({
     noun: 'work type request', putBack: 'work type',
-    remove: m.remove.mutateAsync, approve: m.approve.mutateAsync, reject: m.reject.mutateAsync,
-    bulk: (action, ids) => m.bulk.mutateAsync({ action, ids }),
+    remove: mutations.remove.mutateAsync, approve: mutations.approve.mutateAsync, reject: mutations.reject.mutateAsync,
+    bulk: (action, ids) => mutations.bulk.mutateAsync({ action, ids }),
     onBulkDone: (ids) => { sel.clear(); if (viewing && ids.includes(viewing.id)) setViewing(null); },
   });
 
   // Columns (Horilla): Employee is fixed; the others can be hidden or reordered (saved per user).
-  const primaryColumn: DataTableColumn<Row> = { key: 'employee', header: 'Employee', sortKey: 'employee', width: 200, cell: (r) => <PersonCell person={r.employee} />, text: (r) => personLabel(r.employee) };
+  const primaryColumn: DataTableColumn<Row> = { key: 'employee', header: 'Employee', sortKey: 'employee', width: 200, cell: (workTypeRequest) => <PersonCell person={workTypeRequest.employee} />, text: (workTypeRequest) => personLabel(workTypeRequest.employee) };
   const allColumns: DataTableColumn<Row>[] = useMemo(() => [
     { key: 'work_type_name', header: 'Requested Work Type', width: 170 },
     { key: 'previous_work_type_name', header: 'Previous/Current Work Type', width: 200 },
@@ -112,15 +112,15 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
     statusColumn<Row>(workTypeStatusBadge),
     { key: 'description', header: 'Description', width: 200 },
     commentColumn<Row>(setCommentsFor),
-    { key: 'history', header: 'History', width: 220, text: (r: Row) => historyText(r, WORK_TYPE_STATUS_STYLE[r.status].label) },
+    { key: 'history', header: 'History', width: 220, text: (workTypeRequest: Row) => historyText(workTypeRequest, WORK_TYPE_STATUS_STYLE[workTypeRequest.status].label) },
   ], []);
   const layout = useColumnLayout(allColumns, PREFERENCE_KEYS.workTypeRequestColumns, HIDDEN_BY_DEFAULT);
 
   const handlers: RequestRowHandlers<Row> = {
     onApprove: allowed.approve ? confirm.approve : undefined,
     onReject: allowed.approve ? confirm.reject : undefined,
-    onDuplicate: allowed.create ? (r) => { setViewing(null); setForm({ mode: 'duplicate', row: r }); } : undefined,
-    onEdit: allowed.edit ? (r) => { setViewing(null); setForm({ mode: 'edit', row: r }); } : undefined,
+    onDuplicate: allowed.create ? (workTypeRequest) => { setViewing(null); setForm({ mode: 'duplicate', row: workTypeRequest }); } : undefined,
+    onEdit: allowed.edit ? (workTypeRequest) => { setViewing(null); setForm({ mode: 'edit', row: workTypeRequest }); } : undefined,
     onDelete: allowed.delete ? confirm.del : undefined,
   };
   const grouping = list.groupBy ? WORK_TYPE_GROUP_BY[list.groupBy] : undefined;
@@ -134,10 +134,10 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
           onExport: allowed.export ? () => workTypeRequestService.exportCsv(params, sel.picked) : undefined,
           onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
           onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
-          onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (r) => r.can.delete) : undefined,
+          onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (workTypeRequest) => workTypeRequest.can.delete) : undefined,
         }} />
       <div className="p-2 sm:px-2.5">
-        <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(v) => { setView(v); sel.clear(); }} />
+        <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(workTypeRequestView) => { setView(workTypeRequestView); sel.clear(); }} />
         <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{view ? VIEW_NOTE[view] : tab.description}</p>
         <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />
@@ -152,10 +152,10 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
               empty={<EmptyState title={list.search || chips.length ? 'No work type requests match' : 'No records available at the moment'} />}
               primaryColumn={primaryColumn} columns={layout.columns}
               actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={list.sort} onSort={list.toggleSort}
-              selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.employee.name }}
-              rowAccent={(r) => WORK_TYPE_STATUS_STYLE[r.status].edge}
-              groupBy={grouping && ((r) => ({ key: grouping.of(r), label: grouping.of(r) }))} expandAll={!!list.search}
-              rowActions={(r) => <RequestRowActions row={r} handlers={handlers} undoTitle="Undo the approval: the previous work type is put back" />}
+              selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (workTypeRequest) => workTypeRequest.employee.name }}
+              rowAccent={(workTypeRequest) => WORK_TYPE_STATUS_STYLE[workTypeRequest.status].edge}
+              groupBy={grouping && ((workTypeRequest) => ({ key: grouping.of(workTypeRequest), label: grouping.of(workTypeRequest) }))} expandAll={!!list.search}
+              rowActions={(workTypeRequest) => <RequestRowActions row={workTypeRequest} handlers={handlers} undoTitle="Undo the approval: the previous work type is put back" />}
               actionsWidth={requestActionsWidth(handlers)}
               onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
           )}
@@ -165,7 +165,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
       <WorkTypeRequestFormDialog target={form} lockedEmployee={profileOf} onClose={() => setForm(null)} />
       <WorkTypeRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
-        onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />
+        onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
       <ConfirmDialog {...confirm.dialog} />
     </section>
   );

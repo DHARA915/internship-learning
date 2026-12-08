@@ -49,7 +49,7 @@ describe('dashboard building blocks', () => {
 
   it('GroupedStackChart names each group in a legend and opens the rest from "+N Departments"', async () => {
     const groups = ['Engineering', 'Sales', 'Finance', 'Operations'].map((name) => ({ name, segments: [{ name: 'Lead', value: 2 }, { name: 'Analyst', value: 1 }] }));
-    render(<GroupedStackChart groups={groups} legendLimit={2} moreLabel={(n) => `+${n} Departments`} />);
+    render(<GroupedStackChart groups={groups} legendLimit={2} moreLabel={(count) => `+${count} Departments`} />);
     expect(screen.getByText('Engineering')).toBeInTheDocument();
     expect(screen.queryByText('Finance')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '+2 Departments' }));
@@ -57,12 +57,12 @@ describe('dashboard building blocks', () => {
   });
 
   it('wideRowKeys gives a wide widget a full row only when it starts one', () => {
-    const w = (...keys: string[]) => keys.map((key) => ({ key }));
+    const items = (...keys: string[]) => keys.map((key) => ({ key }));
     const wide = new Set(['w']);
-    expect([...wideRowKeys(w('a', 'b', 'w'), wide)]).toEqual(['w']);
-    expect([...wideRowKeys(w('a', 'w', 'b'), wide)]).toEqual([]);
-    expect([...wideRowKeys(w('w', 'a', 'b'), wide)]).toEqual(['w']);
-    expect([...wideRowKeys(w('a', 'w', 'w'), new Set(['w']))]).toEqual(['w']);
+    expect([...wideRowKeys(items('a', 'b', 'w'), wide)]).toEqual(['w']);
+    expect([...wideRowKeys(items('a', 'w', 'b'), wide)]).toEqual([]);
+    expect([...wideRowKeys(items('w', 'a', 'b'), wide)]).toEqual(['w']);
+    expect([...wideRowKeys(items('a', 'w', 'w'), new Set(['w']))]).toEqual(['w']);
   });
 
   it('GroupedStackChart ignores groups with nothing in them, and says so when all are empty', () => {

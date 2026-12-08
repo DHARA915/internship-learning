@@ -8,7 +8,7 @@ import type { WorkTypeRequestQuery } from '../../validators/employee/employee.wo
 /** An approved request already changing an employee's work type on some of the asked days. */
 export interface WorkTypeConflict { id: number; work_type_name: string | null; requested_date: string; requested_till: string | null; is_permanent: boolean }
 
-const NAME = (a: string) => `trim(${a}.first_name || ' ' || coalesce(${a}.last_name, ''))`;
+const NAME = (alias: string) => `trim(${alias}.first_name || ' ' || coalesce(${alias}.last_name, ''))`;
 const WORK_FILTERS = ['company_id', 'department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id', 'reporting_manager_id'] as const;
 const PERSON = `json_build_object('id', e.id, 'name', ${NAME('e')}, 'badge_id', e.badge_id, 'photo_url', e.photo_url, 'is_active', e.is_active, 'department', d.name, 'job_position', j.name)`;
 
@@ -32,40 +32,40 @@ const COLUMNS = [
 ];
 
 /** Rows the viewer sees: requests of employees within the view scope (own / direct reports / all). */
-const visible = (q: Knex.QueryBuilder, ctx: ScopeCtx) =>
-  (ctx.scope === 'all' ? q : q.whereIn('r.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)));
+const visible = (queryBuilder: Knex.QueryBuilder, ctx: ScopeCtx) =>
+  (ctx.scope === 'all' ? queryBuilder : queryBuilder.whereIn('r.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)));
 
 /** Employee → Requests → Work Type Requests. */
 export const workTypeRequestRepository = {
-  transaction: <T>(fn: (trx: Knex.Transaction) => Promise<T>) => db.transaction(fn),
+  transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
-  async list(f: WorkTypeRequestQuery, ctx: ScopeCtx): Promise<WorkTypeRequest[]> {
-    const q = visible(base().select(...COLUMNS), ctx);
-    const me = ctx.employeeId;
-    if (f.view === 'mine') q.where('r.employee_id', me ?? 0);
-    if (f.view === 'team' && me) q.whereNot('r.employee_id', me);
-    if (f.search) {
-      const like = `%${f.search}%`;
-      q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('t.name', like)
+  async list(filters: WorkTypeRequestQuery, ctx: ScopeCtx): Promise<WorkTypeRequest[]> {
+    const queryBuilder = visible(base().select(...COLUMNS), ctx);
+    const currentEmployeeId = ctx.employeeId;
+    if (filters.view === 'mine') queryBuilder.where('r.employee_id', currentEmployeeId ?? 0);
+    if (filters.view === 'team' && currentEmployeeId) queryBuilder.whereNot('r.employee_id', currentEmployeeId);
+    if (filters.search) {
+      const like = `%${filters.search}%`;
+      queryBuilder.where((condition) => condition.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('t.name', like)
         .orWhereILike('pt.name', like).orWhereILike('r.description', like));
     }
-    if (f.name_or_badge) {
-      const like = `%${f.name_or_badge}%`;
-      q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
+    if (filters.name_or_badge) {
+      const like = `%${filters.name_or_badge}%`;
+      queryBuilder.where((condition) => condition.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
     }
-    if (f.employee_id) q.where('r.employee_id', f.employee_id);
-    for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
-    if (f.gender) q.where('e.gender', f.gender);
-    if (f.is_active) q.where('e.is_active', f.is_active === 'true');
-    if (f.requested_work_type_id) q.where('r.work_type_id', f.requested_work_type_id);
-    if (f.previous_work_type_id) q.where('r.previous_work_type_id', f.previous_work_type_id);
-    if (f.requested_date) q.where('r.requested_date', f.requested_date);
-    if (f.date_from) q.where('r.requested_date', '>=', f.date_from);
-    if (f.date_to) q.where('r.requested_date', '<=', f.date_to);
-    if (f.status) q.where('r.status', f.status);
-    if (f.ids) q.whereIn('r.id', f.ids.split(',').map(Number));
-    const sortCol = { employee: db.raw(NAME('e')), requested_date: 'r.requested_date', requested_till: 'r.requested_till', created: 'r.id' }[f.sort];
-    return q.orderBy([{ column: sortCol as string, order: f.order }, { column: 'r.id', order: 'desc' }]);
+    if (filters.employee_id) queryBuilder.where('r.employee_id', filters.employee_id);
+    for (const filterKey of WORK_FILTERS) if (filters[filterKey]) queryBuilder.where(`w.${filterKey}`, filters[filterKey]!);
+    if (filters.gender) queryBuilder.where('e.gender', filters.gender);
+    if (filters.is_active) queryBuilder.where('e.is_active', filters.is_active === 'true');
+    if (filters.requested_work_type_id) queryBuilder.where('r.work_type_id', filters.requested_work_type_id);
+    if (filters.previous_work_type_id) queryBuilder.where('r.previous_work_type_id', filters.previous_work_type_id);
+    if (filters.requested_date) queryBuilder.where('r.requested_date', filters.requested_date);
+    if (filters.date_from) queryBuilder.where('r.requested_date', '>=', filters.date_from);
+    if (filters.date_to) queryBuilder.where('r.requested_date', '<=', filters.date_to);
+    if (filters.status) queryBuilder.where('r.status', filters.status);
+    if (filters.ids) queryBuilder.whereIn('r.id', filters.ids.split(',').map(Number));
+    const sortCol = { employee: db.raw(NAME('e')), requested_date: 'r.requested_date', requested_till: 'r.requested_till', created: 'r.id' }[filters.sort];
+    return queryBuilder.orderBy([{ column: sortCol as string, order: filters.order }, { column: 'r.id', order: 'desc' }]);
   },
 
   async findById(id: number, ctx: ScopeCtx): Promise<WorkTypeRequest | undefined> {
@@ -98,18 +98,18 @@ export const workTypeRequestRepository = {
    * open-ended). A permanent request stops counting once applied: from then on it is simply their work type.
    */
   async conflict(employeeId: number, from: string, till: string | null, exceptId?: number, trx: Knex = db): Promise<WorkTypeConflict | undefined> {
-    const q = trx('work_type_requests as r').leftJoin('work_types as t', 't.id', 'r.work_type_id')
-      .where({ 'r.employee_id': employeeId, 'r.status': 'approved' }).whereNot((w) => w.where({ 'r.is_permanent': true, 'r.applied': true }))
+    const queryBuilder = trx('work_type_requests as r').leftJoin('work_types as t', 't.id', 'r.work_type_id')
+      .where({ 'r.employee_id': employeeId, 'r.status': 'approved' }).whereNot((condition) => condition.where({ 'r.is_permanent': true, 'r.applied': true }))
       .whereRaw('daterange(r.requested_date, r.requested_till, \'[]\') && daterange(?::date, ?::date, \'[]\')', [from, till])
       .orderBy('r.requested_date');
-    if (exceptId) q.whereNot('r.id', exceptId);
-    return q.first('r.id', 't.name as work_type_name', trx.raw("to_char(r.requested_date, 'YYYY-MM-DD') as requested_date"),
+    if (exceptId) queryBuilder.whereNot('r.id', exceptId);
+    return queryBuilder.first('r.id', 't.name as work_type_name', trx.raw("to_char(r.requested_date, 'YYYY-MM-DD') as requested_date"),
       trx.raw("to_char(r.requested_till, 'YYYY-MM-DD') as requested_till"), 'r.is_permanent');
   },
 
   async create(row: Record<string, unknown>): Promise<number> {
-    const [r] = await db('work_type_requests').insert(row).returning('id');
-    return (r as { id: number }).id;
+    const [inserted] = await db('work_type_requests').insert(row).returning('id');
+    return (inserted as { id: number }).id;
   },
 
   async update(id: number, row: Record<string, unknown>, trx: Knex = db) {
@@ -137,8 +137,8 @@ export const workTypeRequestRepository = {
 
   /** Sets the employee's work type in their work info (creates the row when missing). */
   async setWorkType(employeeId: number, workTypeId: number | null, trx: Knex) {
-    const n = await trx('employee_work_info').where({ employee_id: employeeId }).update({ work_type_id: workTypeId, updated_at: trx.fn.now() });
-    if (!n) await trx('employee_work_info').insert({ employee_id: employeeId, work_type_id: workTypeId });
+    const queryBuilder = await trx('employee_work_info').where({ employee_id: employeeId }).update({ work_type_id: workTypeId, updated_at: trx.fn.now() });
+    if (!queryBuilder) await trx('employee_work_info').insert({ employee_id: employeeId, work_type_id: workTypeId });
   },
 
   /** Approved requests due today (`applied` false) and temporary ones past their till date (to revert). */
@@ -147,7 +147,7 @@ export const workTypeRequestRepository = {
       // Archived employees are skipped: their work type is left as it is.
       db('work_type_requests as r').join('employees as e', 'e.id', 'r.employee_id')
         .where({ 'r.status': 'approved', 'r.applied': false, 'e.is_active': true })
-        .where('r.requested_date', '<=', today).where((w) => w.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today))
+        .where('r.requested_date', '<=', today).where((condition) => condition.where('r.is_permanent', true).orWhere('r.requested_till', '>=', today))
         .orderBy('r.requested_date').pluck('r.id'),
       db('work_type_requests').where({ status: 'approved', applied: true, reverted: false, is_permanent: false }).where('requested_till', '<', today).pluck('id'),
     ]);

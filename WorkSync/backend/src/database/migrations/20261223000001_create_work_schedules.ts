@@ -16,20 +16,20 @@ const KINDS = [
 
 export async function up(knex: Knex): Promise<void> {
   for (const { table, rotation } of KINDS) {
-    await knex.schema.createTable(table, (t) => {
-      t.increments('id').primary();
-      t.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
-      t.integer('rotation_id').notNullable().references('id').inTable(rotation).onDelete('RESTRICT').index();
-      t.date('start_date').notNullable();
-      t.string('based_on', 10).notNullable();
+    await knex.schema.createTable(table, (currentTable) => {
+      currentTable.increments('id').primary();
+      currentTable.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
+      currentTable.integer('rotation_id').notNullable().references('id').inTable(rotation).onDelete('RESTRICT').index();
+      currentTable.date('start_date').notNullable();
+      currentTable.string('based_on', 10).notNullable();
       // after: switch every N days. weekend: weekday name. monthly: day of the month (1-31) or 'last'.
-      t.smallint('rotate_after_days');
-      t.string('rotate_every', 10);
-      t.boolean('is_active').notNullable().defaultTo(true).index();
-      t.date('archived_on');
-      t.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
-      t.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
-      t.timestamps(true, true);
+      currentTable.smallint('rotate_after_days');
+      currentTable.string('rotate_every', 10);
+      currentTable.boolean('is_active').notNullable().defaultTo(true).index();
+      currentTable.date('archived_on');
+      currentTable.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
+      currentTable.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
+      currentTable.timestamps(true, true);
     });
     await knex.raw(`
       alter table ?? add constraint ?? check (based_on in ('after', 'weekend', 'monthly'));
@@ -41,17 +41,17 @@ export async function up(knex: Knex): Promise<void> {
     `, [table, `${table}_based_on_valid`, table, `${table}_rule_valid`, `${table}_one_active`, table]);
   }
 
-  await knex.schema.createTable('shift_roster_entries', (t) => {
-    t.increments('id').primary();
-    t.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE');
-    t.date('roster_date').notNullable();
+  await knex.schema.createTable('shift_roster_entries', (table) => {
+    table.increments('id').primary();
+    table.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE');
+    table.date('roster_date').notNullable();
     // null = day off.
-    t.integer('shift_id').references('id').inTable('shifts').onDelete('CASCADE');
-    t.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
-    t.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
-    t.timestamps(true, true);
-    t.unique(['employee_id', 'roster_date'], { indexName: 'shift_roster_entries_employee_date_unique' });
-    t.index('roster_date');
+    table.integer('shift_id').references('id').inTable('shifts').onDelete('CASCADE');
+    table.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
+    table.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
+    table.timestamps(true, true);
+    table.unique(['employee_id', 'roster_date'], { indexName: 'shift_roster_entries_employee_date_unique' });
+    table.index('roster_date');
   });
 }
 

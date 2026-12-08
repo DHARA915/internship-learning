@@ -18,23 +18,23 @@ type Errors = Partial<Record<keyof Values, string>>;
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const empty = (): Values => ({ employee_ids: [], rotation_id: '', start_date: today(), based_on: 'after', rotate_after_days: '', rotate_every: '' });
-const fromRow = (r: RotationAssign): Values => ({
-  employee_ids: [String(r.employee.id)], rotation_id: String(r.rotation.id), start_date: r.start_date, based_on: r.based_on,
-  rotate_after_days: r.rotate_after_days ? String(r.rotate_after_days) : '', rotate_every: r.rotate_every ?? '',
+const fromRow = (rotationAssign: RotationAssign): Values => ({
+  employee_ids: [String(rotationAssign.employee.id)], rotation_id: String(rotationAssign.rotation.id), start_date: rotationAssign.start_date, based_on: rotationAssign.based_on,
+  rotate_after_days: rotationAssign.rotate_after_days ? String(rotationAssign.rotate_after_days) : '', rotate_every: rotationAssign.rotate_every ?? '',
 });
 
-function validate(v: Values, editing: boolean, rotationWord: string, superAdmin: boolean, startChanged: boolean): Errors {
-  const e: Errors = {};
-  if (!v.employee_ids.length) e.employee_ids = 'Select at least one employee';
-  if (!v.rotation_id) e.rotation_id = `${rotationWord} is required`;
-  if (!v.start_date) e.start_date = 'Start date is required';
-  else if (!superAdmin && (!editing || startChanged) && v.start_date < today()) e.start_date = "The start date can't be in the past";
-  if (v.based_on === 'after') {
-    const n = Number(v.rotate_after_days);
-    if (!v.rotate_after_days) e.rotate_after_days = 'Enter the number of days';
-    else if (!Number.isInteger(n) || n < 1 || n > 365) e.rotate_after_days = 'Enter a whole number from 1 to 365';
-  } else if (!v.rotate_every) e.rotate_every = v.based_on === 'weekend' ? 'Choose a weekday' : 'Choose a day of the month';
-  return e;
+function validate(values: Values, editing: boolean, rotationWord: string, superAdmin: boolean, startChanged: boolean): Errors {
+  const errors: Errors = {};
+  if (!values.employee_ids.length) errors.employee_ids = 'Select at least one employee';
+  if (!values.rotation_id) errors.rotation_id = `${rotationWord} is required`;
+  if (!values.start_date) errors.start_date = 'Start date is required';
+  else if (!superAdmin && (!editing || startChanged) && values.start_date < today()) errors.start_date = "The start date can't be in the past";
+  if (values.based_on === 'after') {
+    const parsed = Number(values.rotate_after_days);
+    if (!values.rotate_after_days) errors.rotate_after_days = 'Enter the number of days';
+    else if (!Number.isInteger(parsed) || parsed < 1 || parsed > 365) errors.rotate_after_days = 'Enter a whole number from 1 to 365';
+  } else if (!values.rotate_every) errors.rotate_every = values.based_on === 'weekend' ? 'Choose a weekday' : 'Choose a day of the month';
+  return errors;
 }
 
 interface Props { kind: RotationKind; target: RotationFormTarget; /** A new assignment is for this employee (their profile). */ lockedEmployee?: number; onClose: () => void }
@@ -44,7 +44,7 @@ interface Props { kind: RotationKind; target: RotationFormTarget; /** A new assi
  * the list), Start Date and Based On with the one field that goes with it. Server messages show under their field.
  */
 export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose }: Props) {
-  const c = ROTATION_CONFIG[kind];
+  const rotationConfig = ROTATION_CONFIG[kind];
   const { can, isSuperAdmin } = usePermission();
   const open = !!target;
   const row = target?.mode === 'edit' ? target.row : null;
@@ -68,8 +68,8 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
   }, [target, row]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<Values>) => {
-    setValues((v) => ({ ...v, ...patch }));
-    setErrors((e) => { const next = { ...e }; for (const k of Object.keys(patch) as (keyof Values)[]) delete next[k]; return next; });
+    setValues((previousValues) => ({ ...previousValues, ...patch }));
+    setErrors((previousErrors) => { const next = { ...previousErrors }; for (const key of Object.keys(patch) as (keyof Values)[]) delete next[key]; return next; });
   };
 
   const employeeOptions = useMemo(() => {
@@ -77,14 +77,14 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
     // The employee being edited stays listed even if they fell out of the options.
     return row && !list.some((currentList) => currentList.value === String(row.employee.id)) ? [...list, { value: String(row.employee.id), label: personLabel(row.employee) }] : list;
   }, [options, row]);
-  const canCreateRotation = can(PERMISSIONS.configTab[c.configTab].create);
+  const canCreateRotation = can(PERMISSIONS.configTab[rotationConfig.configTab].create);
   const rotationOptions = [
     ...(options?.rotations ?? []).map((currentRow) => ({ value: String(currentRow.id), label: currentRow.name })),
-    ...(canCreateRotation ? [{ value: CREATE_ROTATION, label: `Create ${c.rotationLabel}` }] : []),
+    ...(canCreateRotation ? [{ value: CREATE_ROTATION, label: `Create ${rotationConfig.rotationLabel}` }] : []),
   ];
 
   const submit = async (another: boolean) => {
-    const found = validate(values, editing, c.rotationLabel, isSuperAdmin, !!row && values.start_date !== row.start_date);
+    const found = validate(values, editing, rotationConfig.rotationLabel, isSuperAdmin, !!row && values.start_date !== row.start_date);
     setErrors(found);
     if (Object.keys(found).length) return;
     const input = {
@@ -97,14 +97,14 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
       if (row) await update.mutateAsync({ id: row.id, input });
       else {
         const made = await create.mutateAsync({ ...input, employee_ids: values.employee_ids.map(Number) });
-        toast.success(made.created > 1 ? `${made.created} ${c.noun.toLowerCase()}s created successfully.` : `${c.noun} created successfully.`);
-        if (made.closed_requests) toast.info(`${made.closed_requests} pending ${c.item} request${made.closed_requests === 1 ? ' was' : 's were'} closed, because the rotation replaces ${made.closed_requests === 1 ? 'it' : 'them'}.`, { duration: 8000 });
+        toast.success(made.created > 1 ? `${made.created} ${rotationConfig.noun.toLowerCase()}s created successfully.` : `${rotationConfig.noun} created successfully.`);
+        if (made.closed_requests) toast.info(`${made.closed_requests} pending ${rotationConfig.item} request${made.closed_requests === 1 ? ' was' : 's were'} closed, because the rotation replaces ${made.closed_requests === 1 ? 'it' : 'them'}.`, { duration: 8000 });
       }
-      if (row) toast.success(`${c.noun} updated successfully.`);
+      if (row) toast.success(`${rotationConfig.noun} updated successfully.`);
       if (another) { setValues(blank()); setErrors({}); } else onClose();
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.errors).length) setErrors(err.errors as Errors);
-      toast.error(err instanceof Error ? err.message : `Could not save the ${c.noun.toLowerCase()}`);
+      toast.error(err instanceof Error ? err.message : `Could not save the ${rotationConfig.noun.toLowerCase()}`);
     } finally {
       setBusy(false);
     }
@@ -119,38 +119,38 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && !busy && onClose()}>
         {open && (
-          <DialogContent size="md" title={editing ? `Edit ${c.noun}` : `Assign ${c.rotationLabel}`} footer={footer}>
+          <DialogContent size="md" title={editing ? `Edit ${rotationConfig.noun}` : `Assign ${rotationConfig.rotationLabel}`} footer={footer}>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <FormField type="multiselect" name="employee_ids" id="ra-employees" label="Employees" required placeholder="Search employees" className="sm:col-span-2"
-                options={employeeOptions} value={values.employee_ids} onChange={(v) => set({ employee_ids: editing || lockedEmployee ? values.employee_ids : v })}
+                options={employeeOptions} value={values.employee_ids} onChange={(currentValues) => set({ employee_ids: editing || lockedEmployee ? values.employee_ids : currentValues })}
                 error={errors.employee_ids} disabled={editing || !!lockedEmployee}
                 helperText={editing ? 'The employee can\'t be changed. Delete this assignment to assign someone else.' : undefined} />
-              <FormField type="select" name="rotation_id" id="ra-rotation" label={c.rotationLabel} required placeholder="Select option"
+              <FormField type="select" name="rotation_id" id="ra-rotation" label={rotationConfig.rotationLabel} required placeholder="Select option"
                 options={rotationOptions} value={values.rotation_id} error={errors.rotation_id}
-                onChange={(v) => (v === CREATE_ROTATION ? setCreating(true) : set({ rotation_id: v }))} />
-              <FormField type="date" name="start_date" id="ra-start" label="Start Date" required value={values.start_date} error={errors.start_date} onChange={(v) => set({ start_date: v })} />
+                onChange={(value) => (value === CREATE_ROTATION ? setCreating(true) : set({ rotation_id: value }))} />
+              <FormField type="date" name="start_date" id="ra-start" label="Start Date" required value={values.start_date} error={errors.start_date} onChange={(value) => set({ start_date: value })} />
               <FormField type="select" name="based_on" id="ra-based" label="Based On" required clearable={false}
                 options={BASED_ON} value={values.based_on} error={errors.based_on}
-                onChange={(v) => set({ based_on: v as BasedOn, rotate_after_days: '', rotate_every: '' })} />
+                onChange={(value) => set({ based_on: value as BasedOn, rotate_after_days: '', rotate_every: '' })} />
               {values.based_on === 'after' && (
                 <FormField type="number" name="rotate_after_days" id="ra-after" label="Rotate After Day" required placeholder="Number of days"
-                  value={values.rotate_after_days} error={errors.rotate_after_days} onChange={(v) => set({ rotate_after_days: v })} />
+                  value={values.rotate_after_days} error={errors.rotate_after_days} onChange={(value) => set({ rotate_after_days: value })} />
               )}
               {values.based_on === 'weekend' && (
                 <FormField type="select" name="rotate_every" id="ra-weekday" label="Rotate Every" required placeholder="Select weekday"
-                  options={WEEKDAYS} value={values.rotate_every} error={errors.rotate_every} onChange={(v) => set({ rotate_every: v })} />
+                  options={WEEKDAYS} value={values.rotate_every} error={errors.rotate_every} onChange={(value) => set({ rotate_every: value })} />
               )}
               {values.based_on === 'monthly' && (
                 <FormField type="select" name="rotate_every" id="ra-monthday" label="Rotate Every" required placeholder="Select day of the month"
-                  options={MONTH_DAYS} value={values.rotate_every} error={errors.rotate_every} onChange={(v) => set({ rotate_every: v })} />
+                  options={MONTH_DAYS} value={values.rotate_every} error={errors.rotate_every} onChange={(value) => set({ rotate_every: value })} />
               )}
             </div>
           </DialogContent>
         )}
       </Dialog>
-      <CreateConfigItemDialog type={c.configTab} open={creating} onClose={() => setCreating(false)} onCreated={(id) => id && set({ rotation_id: String(id) })} />
+      <CreateConfigItemDialog type={rotationConfig.configTab} open={creating} onClose={() => setCreating(false)} onCreated={(id) => id && set({ rotation_id: String(id) })} />
     </>
   );
 }

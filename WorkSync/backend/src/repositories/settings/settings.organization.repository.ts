@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
 import type { OrgQuery, OrgType } from '../../validators/settings/settings.organization.validator.js';
 
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
 
 interface Usage { table: string; column: string; one: string; many: string }
 
@@ -52,12 +52,12 @@ export const orgLabel = (type: OrgType) => DEFS[type].label;
 
 /** Settings → Organization data access. */
 export const organizationRepository = {
-  list(type: OrgType, q: OrgQuery) {
+  list(type: OrgType, queryBuilder: OrgQuery) {
     const def = DEFS[type];
-    const query = def.list().orderBy('x.name', q.order);
-    if (q.search) {
-      const like = `%${escapeLike(q.search)}%`;
-      query.where((w) => def.searchCols.forEach((searchCol) => w.orWhere(searchCol, 'ilike', like)));
+    const query = def.list().orderBy('x.name', queryBuilder.order);
+    if (queryBuilder.search) {
+      const like = `%${escapeLike(queryBuilder.search)}%`;
+      query.where((condition) => def.searchCols.forEach((searchCol) => condition.orWhere(searchCol, 'ilike', like)));
     }
     return query;
   },
@@ -81,17 +81,17 @@ export const organizationRepository = {
 
   /** Only one company can be the headquarters. */
   clearHq(exceptId: number | null, trx: Knex.Transaction) {
-    return trx('companies').where('is_hq', true).modify((q) => { if (exceptId) q.whereNot('id', exceptId); }).update({ is_hq: false });
+    return trx('companies').where('is_hq', true).modify((queryBuilder) => { if (exceptId) queryBuilder.whereNot('id', exceptId); }).update({ is_hq: false });
   },
 
   /** "Used by 2 employees, 1 job position" per id; ids that aren't used are left out. */
   async usage(type: OrgType, ids: number[]): Promise<Map<number, string[]>> {
     const out = new Map<number, string[]>();
-    for (const u of DEFS[type].usage) {
-      const rows: { id: number; n: string }[] = await db(u.table).whereIn(u.column, ids).groupBy(u.column).select(`${u.column} as id`, db.raw('count(*) as n'));
-      for (const r of rows) {
-        const n = Number(r.n);
-        out.set(r.id, [...(out.get(r.id) ?? []), `${n} ${n === 1 ? u.one : u.many}`]);
+    for (const usage of DEFS[type].usage) {
+      const rows: { id: number; n: string }[] = await db(usage.table).whereIn(usage.column, ids).groupBy(usage.column).select(`${usage.column} as id`, db.raw('count(*) as n'));
+      for (const row of rows) {
+        const parsed = Number(row.n);
+        out.set(row.id, [...(out.get(row.id) ?? []), `${parsed} ${parsed === 1 ? usage.one : usage.many}`]);
       }
     }
     return out;
@@ -101,8 +101,8 @@ export const organizationRepository = {
     return db(DEFS[type].table).whereIn('id', ids).del();
   },
 
-  transaction<T>(fn: (trx: Knex.Transaction) => Promise<T>) {
-    return db.transaction(fn);
+  transaction<T>(callback: (trx: Knex.Transaction) => Promise<T>) {
+    return db.transaction(callback);
   },
 
   activeEmployeeExists(id: number) {

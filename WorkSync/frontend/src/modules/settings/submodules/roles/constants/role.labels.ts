@@ -10,7 +10,7 @@ export const SCOPE_LABEL: Record<Scope, string> = {
 };
 
 export const SCOPE_ORDER: Scope[] = ['own', 'direct_reports', 'all_reports', 'department', 'company', 'all'];
-export const scopeRank = (s: Scope | null | undefined) => (s ? SCOPE_ORDER.indexOf(s) : -1);
+export const scopeRank = (scope: Scope | null | undefined) => (scope ? SCOPE_ORDER.indexOf(scope) : -1);
 
 export const FIELD_GROUP_LABEL: Record<FieldGroup, { label: string; help: string }> = {
   personal: { label: 'Personal details', help: 'Date of birth, address, marital status, emergency contact' },

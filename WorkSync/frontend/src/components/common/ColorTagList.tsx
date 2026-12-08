@@ -19,7 +19,7 @@ export function ColorTagList({ tags, max = 2, className }: { tags: Tag[]; max?: 
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <span tabIndex={0} aria-label={`${more} more tags: ${tags.slice(max).map((tag) => tag.name).join(', ')}`}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
                 className="cursor-default rounded-full border border-border bg-card px-2 py-px text-[11px] leading-[1.4] font-medium text-text-soft outline-none hover:border-primary-line focus-visible:ring-2 focus-visible:ring-ring/30">
                 +{more}
               </span>

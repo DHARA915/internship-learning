@@ -5,12 +5,12 @@ import { roleService, type CreateRoleInput, type UpdateRoleInput } from '@/modul
 export const useRoles = () => useQuery({ queryKey: queryKeys.roles.all, queryFn: roleService.list });
 
 export function useRoleMutations() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   // Role changes can change what the signed-in user may do, and the assignable-role list.
   const onSuccess = () => Promise.all([
-    qc.invalidateQueries({ queryKey: queryKeys.roles.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.accounts.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.auth.me() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.roles.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() }),
   ]);
   return {
     create: useMutation({ mutationFn: (input: CreateRoleInput) => roleService.create(input), onSuccess }),

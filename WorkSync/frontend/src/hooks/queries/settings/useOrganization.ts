@@ -7,10 +7,10 @@ export const useOrganizationList = <T extends OrgType>(type: T, params: OrgListP
 
 /** Create / update / delete. Dropdowns in employee and contract forms use the same lists, so they refresh too. */
 export function useOrganizationMutations(type: OrgType) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const onSuccess = () => Promise.all([
-    qc.invalidateQueries({ queryKey: queryKeys.organization.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.organization.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
   ]);
   return {
     create: useMutation({ mutationFn: (body: Record<string, unknown>) => organizationService.create(type, body), onSuccess }),

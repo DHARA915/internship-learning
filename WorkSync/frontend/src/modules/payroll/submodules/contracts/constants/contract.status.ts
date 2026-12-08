@@ -11,4 +11,4 @@ export const STATUS_STYLE: Record<ContractStatus, { label: string; edge: string;
 export const STATUS_ORDER: ContractStatus[] = ['terminated', 'expired', 'draft', 'active'];
 
 /** 9100 → "9100.0", 8200.5 → "8200.5" (Horilla shows wages like this). */
-export const formatWage = (v: number | null | undefined) => (v === null || v === undefined ? null : Number.isInteger(v) ? v.toFixed(1) : String(v));
+export const formatWage = (value: number | null | undefined) => (value === null || value === undefined ? null : Number.isInteger(value) ? value.toFixed(1) : String(value));

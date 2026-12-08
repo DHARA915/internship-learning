@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { authorize } from '../../middlewares/authorize.js';
 import { uploadDocumentRequestFile } from '../../middlewares/upload.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
@@ -9,7 +9,7 @@ import {
   bulkIdsSchema, bulkRejectSchema, documentRequestQuerySchema, rejectSchema, versionSchema,
 } from '../../validators/employee/employee.documentRequest.validator.js';
 
-const D = P.documentRequest;
+const documentRequestPermissions = PERMISSION_KEYS.documentRequest;
 
 /**
  * /api/document-requests — Employee → Requests → Document Requests.
@@ -19,24 +19,24 @@ const D = P.documentRequest;
 export const documentRequestRouter = Router();
 
 documentRequestRouter.use(liveEvents.publishOnChange(LIVE_TOPICS.documentRequests));
-documentRequestRouter.get('/events', authorize(D.view), liveEvents.stream(LIVE_TOPICS.documentRequests));
+documentRequestRouter.get('/events', authorize(documentRequestPermissions.view), liveEvents.stream(LIVE_TOPICS.documentRequests));
 
-documentRequestRouter.get('/', authorize(D.view), validateQuery(documentRequestQuerySchema), c.list);
-documentRequestRouter.get('/options', authorize(D.create, D.edit), c.options);
-documentRequestRouter.post('/', authorize(D.create), c.create);
-documentRequestRouter.post('/bulk-delete', authorize(D.delete), validate(bulkIdsSchema), c.bulkRemove);
+documentRequestRouter.get('/', authorize(documentRequestPermissions.view), validateQuery(documentRequestQuerySchema), c.list);
+documentRequestRouter.get('/options', authorize(documentRequestPermissions.create, documentRequestPermissions.edit), c.options);
+documentRequestRouter.post('/', authorize(documentRequestPermissions.create), c.create);
+documentRequestRouter.post('/bulk-delete', authorize(documentRequestPermissions.delete), validate(bulkIdsSchema), c.bulkRemove);
 
-documentRequestRouter.post('/items/bulk-approve', authorize(D.approve), validate(bulkIdsSchema), c.bulkApprove);
-documentRequestRouter.post('/items/bulk-reject', authorize(D.approve), validate(bulkRejectSchema), c.bulkReject);
-documentRequestRouter.post('/items/bulk-delete', authorize(D.delete), validate(bulkIdsSchema), c.bulkRemoveItems);
-documentRequestRouter.get('/items/:id', authorize(D.view), c.item);
-documentRequestRouter.put('/items/:id', authorize(D.upload), uploadDocumentRequestFile, c.upload);
-documentRequestRouter.delete('/items/:id/file', authorize(D.upload), c.removeFile);
-documentRequestRouter.post('/items/:id/approve', authorize(D.approve), validate(versionSchema), c.approve);
-documentRequestRouter.post('/items/:id/reject', authorize(D.approve), validate(rejectSchema), c.reject);
-documentRequestRouter.post('/items/:id/request-again', authorize(D.approve), validate(versionSchema), c.requestAgain);
-documentRequestRouter.delete('/items/:id', authorize(D.delete), c.removeItem);
+documentRequestRouter.post('/items/bulk-approve', authorize(documentRequestPermissions.approve), validate(bulkIdsSchema), c.bulkApprove);
+documentRequestRouter.post('/items/bulk-reject', authorize(documentRequestPermissions.approve), validate(bulkRejectSchema), c.bulkReject);
+documentRequestRouter.post('/items/bulk-delete', authorize(documentRequestPermissions.delete), validate(bulkIdsSchema), c.bulkRemoveItems);
+documentRequestRouter.get('/items/:id', authorize(documentRequestPermissions.view), c.item);
+documentRequestRouter.put('/items/:id', authorize(documentRequestPermissions.upload), uploadDocumentRequestFile, c.upload);
+documentRequestRouter.delete('/items/:id/file', authorize(documentRequestPermissions.upload), c.removeFile);
+documentRequestRouter.post('/items/:id/approve', authorize(documentRequestPermissions.approve), validate(versionSchema), c.approve);
+documentRequestRouter.post('/items/:id/reject', authorize(documentRequestPermissions.approve), validate(rejectSchema), c.reject);
+documentRequestRouter.post('/items/:id/request-again', authorize(documentRequestPermissions.approve), validate(versionSchema), c.requestAgain);
+documentRequestRouter.delete('/items/:id', authorize(documentRequestPermissions.delete), c.removeItem);
 
-documentRequestRouter.get('/:id', authorize(D.view), c.get);
-documentRequestRouter.put('/:id', authorize(D.edit), c.update);
-documentRequestRouter.delete('/:id', authorize(D.delete), c.remove);
+documentRequestRouter.get('/:id', authorize(documentRequestPermissions.view), c.get);
+documentRequestRouter.put('/:id', authorize(documentRequestPermissions.edit), c.update);
+documentRequestRouter.delete('/:id', authorize(documentRequestPermissions.delete), c.remove);

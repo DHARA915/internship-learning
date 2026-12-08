@@ -63,18 +63,18 @@ function OrgList({ type }: { type: OrgType }) {
   };
 
   const onDelete = (ids: number[]) => remove.mutateAsync(ids).then(
-    (n) => toast.success(n === 1 ? `${cfg.noun} deleted successfully.` : `${n} ${plural} deleted successfully.`),
+    (result) => toast.success(result === 1 ? `${cfg.noun} deleted successfully.` : `${result} ${plural} deleted successfully.`),
     // In-use rows can't be deleted; the server says where they're used.
     (err: Error) => toast.error(err.message, { duration: 8000 }),
   );
 
-  const nameColumn: DataTableColumn<OrgRow> = { key: 'name', header: cfg.noun, sortKey: 'name', width: 220, text: (r) => r.name };
+  const nameColumn: DataTableColumn<OrgRow> = { key: 'name', header: cfg.noun, sortKey: 'name', width: 220, text: (orgRow) => orgRow.name };
 
   return (
     <SettingsListPanel<OrgRow>
       look="card" title={cfg.title} noun={cfg.noun} plural={plural} description={cfg.description}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
+      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={nameColumn} columns={cfg.columns} groupBy={cfg.groupBy} groupStyle="list"
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >

@@ -8,9 +8,9 @@ const sent: { name: string; input: Record<string, unknown> }[] = [];
 let getResult: () => unknown = () => { throw Object.assign(new Error('missing'), { name: 'NoSuchKey' }); };
 
 vi.mock('@aws-sdk/client-s3', () => {
-  const cmd = (name: string) => class { input: Record<string, unknown>; constructor(i: Record<string, unknown>) { this.input = i; (this as { name?: string }).name = name; } };
+  const cmd = (name: string) => class { input: Record<string, unknown>; constructor(input: Record<string, unknown>) { this.input = input; (this as { name?: string }).name = name; } };
   return {
-    S3Client: class { async send(c: { input: Record<string, unknown>; name: string }) { sent.push({ name: c.name, input: c.input }); return c.name === 'GetObjectCommand' ? getResult() : {}; } },
+    S3Client: class { async send(item: { input: Record<string, unknown>; name: string }) { sent.push({ name: item.name, input: item.input }); return item.name === 'GetObjectCommand' ? getResult() : {}; } },
     PutObjectCommand: cmd('PutObjectCommand'), DeleteObjectCommand: cmd('DeleteObjectCommand'), CopyObjectCommand: cmd('CopyObjectCommand'),
     GetObjectCommand: cmd('GetObjectCommand'), HeadObjectCommand: cmd('HeadObjectCommand'),
   };
@@ -68,8 +68,8 @@ describe('cloud storage', () => {
   it('reads a bucket file, and returns null when it is missing', async () => {
     expect(await storage.readStored('_storage-test/none.pdf')).toBeNull();
     getResult = () => ({ Body: Readable.from(['abc']), ContentType: 'application/pdf', ContentLength: 3 });
-    const f = await storage.readStored('_storage-test/some.pdf');
-    expect(f).toMatchObject({ contentType: 'application/pdf', length: 3 });
+    const storedObject = await storage.readStored('_storage-test/some.pdf');
+    expect(storedObject).toMatchObject({ contentType: 'application/pdf', length: 3 });
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });

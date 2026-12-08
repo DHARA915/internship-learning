@@ -36,26 +36,26 @@ type Saved = { filters: ContractFilters; search: string };
 export default function ContractListPage() {
   useDocumentTitle('Contracts');
   const dispatch = useAppDispatch();
-  const s = useAppSelector((st) => st.contractList);
-  const [searchText, setSearchText] = useState(s.search);
+  const contractListState = useAppSelector((state) => state.contractList);
+  const [searchText, setSearchText] = useState(contractListState.search);
   const search = useDebounce(searchText, 300);
-  useEffect(() => { if (search !== s.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setSearch = useCallback((v: string) => { setSearchText(v); dispatch(A.setSearch(v)); }, [dispatch]);
+  useEffect(() => { if (search !== contractListState.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setSearch = useCallback((value: string) => { setSearchText(value); dispatch(A.setSearch(value)); }, [dispatch]);
   useEffect(() => {
     // A saved filter ("Save") replaces the default Draft + Active view when the page opens.
     const saved = storage.get<Saved | null>(STORAGE_KEYS.contractSavedFilter, null);
-    const untouched = !s.search && JSON.stringify(s.filters) === JSON.stringify(DEFAULT_CONTRACT_FILTERS);
+    const untouched = !contractListState.search && JSON.stringify(contractListState.filters) === JSON.stringify(DEFAULT_CONTRACT_FILTERS);
     if (saved && untouched) { dispatch(A.setFilters(saved.filters)); if (saved.search) setSearch(saved.search); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const params = useMemo(() => ({ page: s.page, per_page: s.perPage, sort: s.sort, order: s.order, search: s.search || undefined, ...s.filters }),
-    [s.page, s.perPage, s.sort, s.order, s.search, s.filters]);
+  const params = useMemo(() => ({ page: contractListState.page, per_page: contractListState.perPage, sort: contractListState.sort, order: contractListState.order, search: contractListState.search || undefined, ...contractListState.filters }),
+    [contractListState.page, contractListState.perPage, contractListState.sort, contractListState.order, contractListState.search, contractListState.filters]);
   const list = useContracts(params);
   const { data: lookups } = useEmployeeLookups();
-  const m = useContractMutations();
+  const mutations = useContractMutations();
   const { can, isSelf, isSuperAdmin } = usePermission();
   // Nobody changes their own contract (separation of duties), so own rows get no edit / delete.
-  const canChange = (key: string, r: ContractListItem) => can(key) && (isSuperAdmin || !isSelf(r.employee_id));
+  const canChange = (key: string, contractListItem: ContractListItem) => can(key) && (isSuperAdmin || !isSelf(contractListItem.employee_id));
   const canEdit = can(P.contract.edit);
   const canDelete = can(P.contract.delete);
   const canExport = can(P.contract.export);
@@ -66,13 +66,13 @@ export default function ContractListPage() {
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const selected = useMemo(() => new Set(s.selectedIds), [s.selectedIds]);
+  const selected = useMemo(() => new Set(contractListState.selectedIds), [contractListState.selectedIds]);
 
   const sections = useMemo(() => contractFilterSections(lookups), [lookups]);
-  const filterValues: FilterValues = useMemo(() => ({ ...s.filters, search: s.search || undefined }), [s.filters, s.search]);
+  const filterValues: FilterValues = useMemo(() => ({ ...contractListState.filters, search: contractListState.search || undefined }), [contractListState.filters, contractListState.search]);
   const chips = describeFilters(sections, filterValues);
-  const applyFilters = (v: FilterValues) => {
-    const { search: name = '', ...rest } = v;
+  const applyFilters = (currentFilterValues: FilterValues) => {
+    const { search: name = '', ...rest } = currentFilterValues;
     dispatch(A.setFilters(rest as ContractFilters));
     setSearch(name);
     setFilterOpen(false);
@@ -80,48 +80,48 @@ export default function ContractListPage() {
   const removeFilter = (key: string) => (key === 'search' ? setSearch('') : dispatch(A.removeFilter(key as keyof ContractFilters)));
   const clearAll = () => { applyFilters({}); storage.remove(STORAGE_KEYS.contractSavedFilter); };
   const saveFilter = () => {
-    storage.set(STORAGE_KEYS.contractSavedFilter, { filters: s.filters, search: s.search } satisfies Saved);
+    storage.set(STORAGE_KEYS.contractSavedFilter, { filters: contractListState.filters, search: contractListState.search } satisfies Saved);
     toast.success('Filter saved. It will be applied next time you open Contracts.');
   };
-  const statuses = (s.filters.contract_status ?? '').split(',').filter(Boolean);
+  const statuses = (contractListState.filters.contract_status ?? '').split(',').filter(Boolean);
 
-  const changeStatus = useCallback((r: ContractListItem, status: ContractStatus) => {
-    m.setStatus.mutate({ id: r.id, status }, {
+  const changeStatus = useCallback((contractListItem: ContractListItem, status: ContractStatus) => {
+    mutations.setStatus.mutate({ id: contractListItem.id, status }, {
       onSuccess: () => toast.success(`Contract status changed to ${STATUS_STYLE[status].label}.`),
-      onError: (e) => toast.error(e.message),
+      onError: (error) => toast.error(error.message),
     });
-  }, [m.setStatus]);
-  const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), s.columnOrder), [canEdit, changeStatus, s.columnOrder]);
-  const shownColumns = columns.filter((column) => s.visibleColumns.includes(column.key));
+  }, [mutations.setStatus]);
+  const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), contractListState.columnOrder), [canEdit, changeStatus, contractListState.columnOrder]);
+  const shownColumns = columns.filter((column) => contractListState.visibleColumns.includes(column.key));
 
   const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
   const onTogglePage = () => {
     const ids = rows.map((row) => row.id);
     const all = ids.every((id) => selected.has(id));
-    dispatch(A.setSelected(all ? s.selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...s.selectedIds, ...ids])]));
+    dispatch(A.setSelected(all ? contractListState.selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...contractListState.selectedIds, ...ids])]));
   };
   const selectAll = async () => {
-    try { dispatch(A.setSelected(await fetchContractIds(params))); } catch (e) { toast.error((e as Error).message); }
+    try { dispatch(A.setSelected(await fetchContractIds(params))); } catch (error) { toast.error((error as Error).message); }
   };
 
   const runDelete = () => {
     if (!confirm) return;
     const { ids } = confirm;
-    m.remove.mutate(ids, {
-      onSuccess: (n) => {
-        toast.success(n > 1 ? `${n} contracts deleted successfully.` : 'Contract deleted successfully.');
-        dispatch(A.setSelected(s.selectedIds.filter((id) => !ids.includes(id))));
+    mutations.remove.mutate(ids, {
+      onSuccess: (count) => {
+        toast.success(count > 1 ? `${count} contracts deleted successfully.` : 'Contract deleted successfully.');
+        dispatch(A.setSelected(contractListState.selectedIds.filter((id) => !ids.includes(id))));
         if (viewId && ids.includes(viewId)) setViewId(null);
         setConfirm(null);
       },
-      onError: (e) => { toast.error(e.message); setConfirm(null); },
+      onError: (error) => { toast.error(error.message); setConfirm(null); },
     });
   };
 
-  const rowActions = (canEdit || canDelete) ? (r: ContractListItem) => (
+  const rowActions = (canEdit || canDelete) ? (contractListItem: ContractListItem) => (
     <>
-      {canChange(P.contract.edit, r) && <RowActionButton label={`Edit ${r.contract_name}`} onClick={() => setFormTarget(r.id)}><SquarePen /></RowActionButton>}
-      {canChange(P.contract.delete, r) && <RowActionButton tone="danger" label={`Delete ${r.contract_name}`} onClick={() => setConfirm({ ids: [r.id], name: r.contract_name })}><Trash2 /></RowActionButton>}
+      {canChange(P.contract.edit, contractListItem) && <RowActionButton label={`Edit ${contractListItem.contract_name}`} onClick={() => setFormTarget(contractListItem.id)}><SquarePen /></RowActionButton>}
+      {canChange(P.contract.delete, contractListItem) && <RowActionButton tone="danger" label={`Delete ${contractListItem.contract_name}`} onClick={() => setConfirm({ ids: [contractListItem.id], name: contractListItem.contract_name })}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
   const selectable = canExport || canDelete;
@@ -141,13 +141,13 @@ export default function ContractListPage() {
               <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
               <DropdownMenuContent>
                 {canExport && (
-                  <DropdownMenuItem onSelect={() => contractService.exportCsv(params, s.selectedIds)}>
-                    <Download className="size-4" /> {s.selectedIds.length ? `Export (${s.selectedIds.length})` : 'Export'}
+                  <DropdownMenuItem onSelect={() => contractService.exportCsv(params, contractListState.selectedIds)}>
+                    <Download className="size-4" /> {contractListState.selectedIds.length ? `Export (${contractListState.selectedIds.length})` : 'Export'}
                   </DropdownMenuItem>
                 )}
                 {canExport && canDelete && <DropdownMenuSeparator />}
                 {canDelete && (
-                  <DropdownMenuItem tone="danger" disabled={!s.selectedIds.length} onSelect={() => setConfirm({ ids: s.selectedIds })}>
+                  <DropdownMenuItem tone="danger" disabled={!contractListState.selectedIds.length} onSelect={() => setConfirm({ ids: contractListState.selectedIds })}>
                     <Trash2 className="size-4" /> Delete
                   </DropdownMenuItem>
                 )}
@@ -162,7 +162,7 @@ export default function ContractListPage() {
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {selectable && <SelectionBar total={total} selected={s.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
+          {selectable && <SelectionBar total={total} selected={contractListState.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
           {STATUS_ORDER.map((contractStatus) => (
@@ -184,26 +184,26 @@ export default function ContractListPage() {
             empty={<EmptyState title="No contracts found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
             primaryColumn={CONTRACT_PRIMARY_COLUMN}
             columns={shownColumns}
-            sort={{ key: s.sort, order: s.order }}
-            onSort={(k) => dispatch(A.toggleSort(k as ContractSortKey))}
-            selection={selectable ? { selected, onToggle, onTogglePage, label: (r) => r.contract_name } : undefined}
-            rowAccent={(r) => STATUS_STYLE[r.contract_status]?.edge}
-            onRowClick={(r) => setViewId(r.id)}
+            sort={{ key: contractListState.sort, order: contractListState.order }}
+            onSort={(value) => dispatch(A.toggleSort(value as ContractSortKey))}
+            selection={selectable ? { selected, onToggle, onTogglePage, label: (contractListItem) => contractListItem.contract_name } : undefined}
+            rowAccent={(contractListItem) => STATUS_STYLE[contractListItem.contract_status]?.edge}
+            onRowClick={(contractListItem) => setViewId(contractListItem.id)}
             rowActions={rowActions}
             actionsWidth={rowActions ? 110 : 56}
-            actionsHeader={<ColumnChooser columns={columns} visible={s.visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
-              onChange={(v) => dispatch(A.setVisibleColumns(v))} onReorder={(o) => dispatch(A.setColumnOrder(o))} onReset={() => dispatch(A.resetColumns())} />}
+            actionsHeader={<ColumnChooser columns={columns} visible={contractListState.visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
+              onChange={(values) => dispatch(A.setVisibleColumns(values))} onReorder={(values) => dispatch(A.setColumnOrder(values))} onReset={() => dispatch(A.resetColumns())} />}
           />
         )}
-        {total > 0 && <Pagination page={s.page} perPage={s.perPage} total={total} onPage={(p) => dispatch(A.setPage(p))} onPerPage={(n) => dispatch(A.setPerPage(n))} />}
+        {total > 0 && <Pagination page={contractListState.page} perPage={contractListState.perPage} total={total} onPage={(page) => dispatch(A.setPage(page))} onPerPage={(perPage) => dispatch(A.setPerPage(perPage))} />}
       </div>
 
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Contracts" sections={sections} values={filterValues} onApply={applyFilters} />
       <ContractFormDialog target={formTarget} onClose={() => setFormTarget(null)} />
       <ContractDetailDialog id={viewId} ids={rows.map((row) => row.id)} onNavigate={setViewId} onClose={() => setViewId(null)}
         onEdit={canEdit ? (id) => { setViewId(null); setFormTarget(id); } : undefined}
-        onDelete={canDelete ? (c) => setConfirm({ ids: [c.id], name: c.contract_name }) : undefined} />
-      <ConfirmDialog open={!!confirm} busy={m.remove.isPending} onOpenChange={(o) => !o && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
+        onDelete={canDelete ? (contractDetail) => setConfirm({ ids: [contractDetail.id], name: contractDetail.contract_name }) : undefined} />
+      <ConfirmDialog open={!!confirm} busy={mutations.remove.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
         message={confirm && `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} contracts`}? This cannot be undone.`} />
     </div>
   );

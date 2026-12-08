@@ -22,11 +22,11 @@ interface Inherited { grants: Record<string, Scope>; fields: Record<FieldGroup, 
 function inheritedOf(role: Role, roles: Role[]): Inherited {
   const out: Inherited = { grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } };
   const seen = new Set<number>();
-  for (let p = roles.find((currentRole) => currentRole.id === role.parent_role_id); p && !seen.has(p.id); p = roles.find((currentRole) => currentRole.id === p!.parent_role_id)) {
-    seen.add(p.id);
-    for (const [k, s] of Object.entries(p.grants)) if (scopeRank(s) > scopeRank(out.grants[k])) out.grants[k] = s;
-    for (const g of Object.keys(out.fields) as FieldGroup[]) {
-      if (FIELD_ACCESS_ORDER.indexOf(p.fields[g]) > FIELD_ACCESS_ORDER.indexOf(out.fields[g])) out.fields[g] = p.fields[g];
+  for (let roleItem = roles.find((currentRole) => currentRole.id === role.parent_role_id); roleItem && !seen.has(roleItem.id); roleItem = roles.find((currentRole) => currentRole.id === roleItem!.parent_role_id)) {
+    seen.add(roleItem.id);
+    for (const [key, value] of Object.entries(roleItem.grants)) if (scopeRank(value) > scopeRank(out.grants[key])) out.grants[key] = value;
+    for (const fieldGroup of Object.keys(out.fields) as FieldGroup[]) {
+      if (FIELD_ACCESS_ORDER.indexOf(roleItem.fields[fieldGroup]) > FIELD_ACCESS_ORDER.indexOf(out.fields[fieldGroup])) out.fields[fieldGroup] = roleItem.fields[fieldGroup];
     }
   }
   return out;
@@ -52,9 +52,9 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   // Module → submodule (as in the sidebar) → one row per feature / tab.
   const modules = useMemo(() => {
     const out = new Map<string, Map<string, FeatureDef[]>>();
-    for (const f of catalog.features) {
-      const subs = out.get(f.module) ?? out.set(f.module, new Map()).get(f.module)!;
-      (subs.get(f.submodule) ?? subs.set(f.submodule, []).get(f.submodule)!).push(f);
+    for (const featureDef of catalog.features) {
+      const subs = out.get(featureDef.module) ?? out.set(featureDef.module, new Map()).get(featureDef.module)!;
+      (subs.get(featureDef.submodule) ?? subs.set(featureDef.submodule, []).get(featureDef.submodule)!).push(featureDef);
     }
     return [...out].map(([module, subs]) => ({ module, subs: [...subs].map(([name, features]) => ({ name, features })) }));
   }, [catalog]);
@@ -63,8 +63,8 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
 
   // Nobody can hand out a scope wider than their own (the server checks this too).
   const maxScope = (key: string) => (isSuperAdmin ? 'all' : scopeOf(key));
-  const setGrant = (key: string, value: string) => setGrants((g) => {
-    const next = { ...g };
+  const setGrant = (key: string, value: string) => setGrants((previousGrants) => {
+    const next = { ...previousGrants };
     if (value) next[key] = value as Scope; else delete next[key];
     return next;
   });
@@ -72,25 +72,25 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   // Modules / submodules expanded in the grid (modules start open, submodules closed).
   const allGroups = useMemo(() => modules.flatMap((module) => [module.module, ...module.subs.map((sub) => `${module.module}/${sub.name}`)]), [modules]);
   const [open, setOpen] = useState<Set<string>>(() => new Set(modules.map((module) => module.module)));
-  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (id: string) => setOpen((previousOpen) => { const updated = new Set(previousOpen); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
   /** Actions granted (here or inherited) out of all actions of these features. */
   const countOf = (features: FeatureDef[]) => {
     const keys = features.flatMap((feature) => feature.actions.map((action) => `${feature.module}.${feature.feature}.${action}`));
     return { granted: keys.filter((currentKeys) => grants[currentKeys] || inherited.grants[currentKeys]).length, total: keys.length };
   };
 
-  const featureRow = (f: FeatureDef, indent: boolean) => (
-    <tr key={f.feature} className="border-t border-border">
-      <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', indent ? 'pl-10' : 'pl-7')}>{f.label}</th>
+  const featureRow = (featureDef: FeatureDef, indent: boolean) => (
+    <tr key={featureDef.feature} className="border-t border-border">
+      <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', indent ? 'pl-10' : 'pl-7')}>{featureDef.label}</th>
       {actions.map((action) => {
-        if (!f.actions.includes(action)) return <td key={action} className="px-2 py-1.5" />;
-        const key = `${f.module}.${f.feature}.${action}`;
+        if (!featureDef.actions.includes(action)) return <td key={action} className="px-2 py-1.5" />;
+        const key = `${featureDef.module}.${featureDef.feature}.${action}`;
         const from = inherited.grants[key];
         const mine = maxScope(key);
         return (
           <td key={action} className="px-2 py-1.5">
-            <Select size="sm" aria-label={`${f.label}: ${ACTION_LABEL[action]}`} value={grants[key] ?? ''} disabled={readOnly}
-              onChange={(e) => setGrant(key, e.target.value)}
+            <Select size="sm" aria-label={`${featureDef.label}: ${ACTION_LABEL[action]}`} value={grants[key] ?? ''} disabled={readOnly}
+              onChange={(event) => setGrant(key, event.target.value)}
               className={cn('min-w-[118px]', !grants[key] && 'text-muted-foreground', grants[key] && 'border-primary-line text-primary')}>
               <option value="">{from ? `${SCOPE_LABEL[from]} (inherited)` : '—'}</option>
               {SCOPE_ORDER.map((scope) => (
@@ -181,7 +181,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
           {catalog.field_groups.map((field_group) => (
             <label key={field_group} className="block space-y-1">
               <span className="text-xs font-semibold">{FIELD_GROUP_LABEL[field_group].label}</span>
-              <Select value={fields[field_group]} disabled={readOnly} onChange={(e) => setFields((v) => ({ ...v, [field_group]: e.target.value as FieldAccess }))}>
+              <Select value={fields[field_group]} disabled={readOnly} onChange={(event) => setFields((previousFields) => ({ ...previousFields, [field_group]: event.target.value as FieldAccess }))}>
                 {FIELD_ACCESS_ORDER.map((fieldAccess) => (
                   <option key={fieldAccess} value={fieldAccess} disabled={!isSuperAdmin && FIELD_ACCESS_ORDER.indexOf(fieldAccess) > FIELD_ACCESS_ORDER.indexOf(myFields[field_group])}>
                     {FIELD_ACCESS_LABEL[fieldAccess]}{fieldAccess === 'hidden' && inherited.fields[field_group] !== 'hidden' ? ` (inherits ${FIELD_ACCESS_LABEL[inherited.fields[field_group]]})` : ''}

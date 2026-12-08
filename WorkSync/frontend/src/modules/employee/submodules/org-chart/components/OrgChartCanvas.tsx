@@ -32,10 +32,10 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
     const top = z?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${root.member.id}"]`);
     if (!z || !wrapper || !top) return;
     const { positionX, scale } = z.instance.transformState;
-    const w = wrapper.getBoundingClientRect(), r = top.getBoundingClientRect();
-    const centre = (r.left + r.width / 2 - w.left - positionX) / scale;
-    const fit = w.width < 640 ? 0.8 : 1;
-    z.setTransform(w.width / 2 - centre * fit, TOP * fit, fit, animate ? GLIDE_MS : 0, EASE);
+    const bounds = wrapper.getBoundingClientRect(), currentBounds = top.getBoundingClientRect();
+    const centre = (currentBounds.left + currentBounds.width / 2 - bounds.left - positionX) / scale;
+    const fit = bounds.width < 640 ? 0.8 : 1;
+    z.setTransform(bounds.width / 2 - centre * fit, TOP * fit, fit, animate ? GLIDE_MS : 0, EASE);
   }, [root.member.id]);
 
   useLayoutEffect(() => {
@@ -45,40 +45,40 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
 
   // Opening / closing a branch: first keep the clicked card where it was (no jump), then glide (open: team in view; closed: manager back in view).
   useLayoutEffect(() => {
-    const a = anchor.current, z = zoom.current;
+    const anchorNode = anchor.current, z = zoom.current;
     anchor.current = null;
-    const el = a && z?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${a.id}"]`);
+    const element = anchorNode && z?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${anchorNode.id}"]`);
     const wrapper = z?.instance.wrapperComponent;
-    if (!a || !z || !el || !wrapper) return;
+    if (!anchorNode || !z || !element || !wrapper) return;
     const { positionX, positionY, scale } = z.instance.transformState;
-    const r = el.getBoundingClientRect();
-    const keepX = positionX - (r.left - a.x), keepY = positionY - (r.top - a.y);
-    const team = el.nextElementSibling as HTMLElement | null;
-    const W = wrapper.getBoundingClientRect(), T = team?.getBoundingClientRect(); // measure before moving (setTransform is synchronous)
+    const bounds = element.getBoundingClientRect();
+    const keepX = positionX - (bounds.left - anchorNode.x), keepY = positionY - (bounds.top - anchorNode.y);
+    const team = element.nextElementSibling as HTMLElement | null;
+    const currentBounds = wrapper.getBoundingClientRect(), boundsItem = team?.getBoundingClientRect(); // measure before moving (setTransform is synchronous)
     z.setTransform(keepX, keepY, scale, 0);
     // Two frames later: the library's resize check (the team just changed the chart's size) cancels any animation started before it.
-    const glide = (dx: number, dy: number) => {
-      if (dx || dy) requestAnimationFrame(() => requestAnimationFrame(() => z.setTransform(keepX + dx, keepY + dy, scale, GLIDE_MS, EASE)));
+    const glide = (deltaX: number, deltaY: number) => {
+      if (deltaX || deltaY) requestAnimationFrame(() => requestAnimationFrame(() => z.setTransform(keepX + deltaX, keepY + deltaY, scale, GLIDE_MS, EASE)));
     };
-    if (!T) {
+    if (!boundsItem) {
       // Closed: glide up so the level above (the manager) is back in view, keeping the clicked card on screen.
-      if (a.parentId === undefined) return fitTop(true);
-      const P = z.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${a.parentId}"]`)?.getBoundingClientRect();
+      if (anchorNode.parentId === undefined) return fitTop(true);
+      const boundsEntry = z.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${anchorNode.parentId}"]`)?.getBoundingClientRect();
       const shiftY = keepY - positionY, shiftX = keepX - positionX;
-      let dx = 0, dy = 0;
-      if (a.x < W.left + EDGE || a.x + r.width > W.right - EDGE) dx = W.left + W.width / 2 - (a.x + r.width / 2);
-      if (P && P.top + shiftY < W.top + EDGE) dy = W.top + EDGE - (P.top + shiftY);
-      if (P && !dx && (P.left + shiftX < W.left || P.right + shiftX > W.right)) dx = Math.max(-(a.x - W.left - EDGE), Math.min(W.right - EDGE - a.x - r.width, W.left + W.width / 2 - (P.left + shiftX + P.width / 2)));
-      return glide(dx, dy);
+      let deltaX = 0, deltaY = 0;
+      if (anchorNode.x < currentBounds.left + EDGE || anchorNode.x + bounds.width > currentBounds.right - EDGE) deltaX = currentBounds.left + currentBounds.width / 2 - (anchorNode.x + bounds.width / 2);
+      if (boundsEntry && boundsEntry.top + shiftY < currentBounds.top + EDGE) deltaY = currentBounds.top + EDGE - (boundsEntry.top + shiftY);
+      if (boundsEntry && !deltaX && (boundsEntry.left + shiftX < currentBounds.left || boundsEntry.right + shiftX > currentBounds.right)) deltaX = Math.max(-(anchorNode.x - currentBounds.left - EDGE), Math.min(currentBounds.right - EDGE - anchorNode.x - bounds.width, currentBounds.left + currentBounds.width / 2 - (boundsEntry.left + shiftX + boundsEntry.width / 2)));
+      return glide(deltaX, deltaY);
     }
-    const t = { left: T.left + keepX - positionX, right: T.right + keepX - positionX, bottom: T.bottom + keepY - positionY };
-    const card = { top: a.y, centre: a.x + r.width / 2 };
-    let dx = 0, dy = 0;
-    if (t.right - t.left > W.width - 2 * EDGE) dx = W.left + W.width / 2 - card.centre;
-    else if (t.left < W.left + EDGE) dx = W.left + EDGE - t.left;
-    else if (t.right > W.right - EDGE) dx = W.right - EDGE - t.right;
-    if (t.bottom > W.bottom - EDGE) dy = Math.max(W.top + EDGE - card.top, W.bottom - EDGE - t.bottom);
-    glide(dx, dy);
+    const value = { left: boundsItem.left + keepX - positionX, right: boundsItem.right + keepX - positionX, bottom: boundsItem.bottom + keepY - positionY };
+    const card = { top: anchorNode.y, centre: anchorNode.x + bounds.width / 2 };
+    let currentDeltaX = 0, currentDeltaY = 0;
+    if (value.right - value.left > currentBounds.width - 2 * EDGE) currentDeltaX = currentBounds.left + currentBounds.width / 2 - card.centre;
+    else if (value.left < currentBounds.left + EDGE) currentDeltaX = currentBounds.left + EDGE - value.left;
+    else if (value.right > currentBounds.right - EDGE) currentDeltaX = currentBounds.right - EDGE - value.right;
+    if (value.bottom > currentBounds.bottom - EDGE) currentDeltaY = Math.max(currentBounds.top + EDGE - card.top, currentBounds.bottom - EDGE - value.bottom);
+    glide(currentDeltaX, currentDeltaY);
   }, [expanded, fitTop]);
 
   useEffect(() => {
@@ -87,15 +87,15 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
     return () => window.removeEventListener('resize', onResize);
   }, [fitTop]);
 
-  const onToggle = (node: OrgNode, depth: number, el: HTMLElement) => {
+  const onToggle = (node: OrgNode, depth: number, element: HTMLElement) => {
     if (closing.current) return;
     const id = node.member.id;
     const commit = () => {
-      const r = el.getBoundingClientRect();
-      anchor.current = { id, parentId: depth > 0 ? expanded[depth - 1] : undefined, x: r.left, y: r.top };
+      const bounds = element.getBoundingClientRect();
+      anchor.current = { id, parentId: depth > 0 ? expanded[depth - 1] : undefined, x: bounds.left, y: bounds.top };
       setExpanded((path) => (path[depth] === id ? path.slice(0, depth) : [...path.slice(0, depth), id]));
     };
-    const team = el.nextElementSibling as HTMLElement | null;
+    const team = element.nextElementSibling as HTMLElement | null;
     if (expanded[depth] !== id || !team) return commit();
     // Closing: the team folds up first (reverse of opening), then it is removed and the view glides back.
     closing.current = true;

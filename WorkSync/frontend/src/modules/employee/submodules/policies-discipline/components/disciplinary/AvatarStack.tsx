@@ -32,7 +32,7 @@ export function AvatarStack({ people, title = 'Employees', max = 3, onRemove }: 
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button type="button" aria-label={`${title}: ${people.map((stackPerson) => stackPerson.name).join(', ')}`}
-          onClick={(e) => e.stopPropagation()} onMouseEnter={show} onMouseLeave={hide}
+          onClick={(event) => event.stopPropagation()} onMouseEnter={show} onMouseLeave={hide}
           className="flex items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           {people.slice(0, max).map((stackPerson, index) => (
             <Avatar key={stackPerson.id} size="xs" src={stackPerson.photo_url} alt={stackPerson.name} className={index ? '-ml-2 rounded-full ring-2 ring-card' : 'rounded-full ring-2 ring-card'} />
@@ -41,8 +41,8 @@ export function AvatarStack({ people, title = 'Employees', max = 3, onRemove }: 
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content side="bottom" align="start" sideOffset={6} onMouseEnter={show} onMouseLeave={hide} onClick={(e) => e.stopPropagation()}
-          onOpenAutoFocus={(e) => e.preventDefault()}
+        <Popover.Content side="bottom" align="start" sideOffset={6} onMouseEnter={show} onMouseLeave={hide} onClick={(event) => event.stopPropagation()}
+          onOpenAutoFocus={(event) => event.preventDefault()}
           className="z-50 max-h-64 min-w-[200px] overflow-y-auto rounded-md border border-border bg-card p-2 text-xs shadow-lg">
           <p className="mb-1.5 px-1 font-semibold text-foreground">{title}</p>
           <ul className="space-y-0.5">

@@ -6,7 +6,7 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { toCsv } from '../../utils/csv.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem } from '../../types/payroll/payroll.contract.types.js';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { Paged } from '../../types/employee/employee.employees.types.js';
@@ -15,11 +15,11 @@ const LABEL: Record<string, string> = {
   draft: 'Draft', active: 'Active', expired: 'Expired', terminated: 'Terminated',
   daily: 'Daily', monthly: 'Monthly', hourly: 'Hourly', weekly: 'Weekly', semi_monthly: 'Semi-Monthly',
 };
-const EXPORT: [string, (r: ContractListItem) => unknown][] = [
-  ['Contract', (r) => r.contract_name], ['Employee', (r) => r.employee_name], ['Badge ID', (r) => r.employee_badge_id],
-  ['Start Date', (r) => r.contract_start_date], ['End Date', (r) => r.contract_end_date], ['Wage Type', (r) => LABEL[r.wage_type]],
-  ['Pay Frequency', (r) => LABEL[r.pay_frequency]], ['Contract Wage', (r) => r.wage], ['Filing Status', (r) => r.filing_status],
-  ['Salary Structure', (r) => r.salary_structure], ['Status', (r) => LABEL[r.contract_status]],
+const EXPORT: [string, (contractListItem: ContractListItem) => unknown][] = [
+  ['Contract', (contractListItem) => contractListItem.contract_name], ['Employee', (contractListItem) => contractListItem.employee_name], ['Badge ID', (contractListItem) => contractListItem.employee_badge_id],
+  ['Start Date', (contractListItem) => contractListItem.contract_start_date], ['End Date', (contractListItem) => contractListItem.contract_end_date], ['Wage Type', (contractListItem) => LABEL[contractListItem.wage_type]],
+  ['Pay Frequency', (contractListItem) => LABEL[contractListItem.pay_frequency]], ['Contract Wage', (contractListItem) => contractListItem.wage], ['Filing Status', (contractListItem) => contractListItem.filing_status],
+  ['Salary Structure', (contractListItem) => contractListItem.salary_structure], ['Status', (contractListItem) => LABEL[contractListItem.contract_status]],
 ];
 
 const NOT_FOUND = 'Contract not found';
@@ -43,20 +43,20 @@ async function employeesOf(ids: number[]) {
 }
 
 export const contractService = {
-  async list(access: ResolvedAccess, q: ContractListQuery): Promise<Paged<ContractListItem>> {
-    const { rows, total } = await contractRepository.list(q, accessService.require(access, P.contract.view));
-    return { data: rows, total, page: q.page, per_page: q.per_page };
+  async list(access: ResolvedAccess, queryBuilder: ContractListQuery): Promise<Paged<ContractListItem>> {
+    const { rows, total } = await contractRepository.list(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.view));
+    return { data: rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 
-  listIds: (access: ResolvedAccess, q: Partial<ContractListQuery>) => contractRepository.listIds(q, accessService.require(access, P.contract.view)),
+  listIds: (access: ResolvedAccess, queryBuilder: Partial<ContractListQuery>) => contractRepository.listIds(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.view)),
 
-  async exportCsv(access: ResolvedAccess, q: Partial<ContractListQuery>, ids?: number[]) {
-    return toCsv(EXPORT, await contractRepository.exportRows(q, accessService.require(access, P.contract.export), ids));
+  async exportCsv(access: ResolvedAccess, queryBuilder: Partial<ContractListQuery>, ids?: number[]) {
+    return toCsv(EXPORT, await contractRepository.exportRows(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.export), ids));
   },
 
   /** Inline status change from the list. */
   async setStatus(access: ResolvedAccess, id: number, status: string) {
-    await guard(access, P.contract.edit, await employeesOf([id]), true);
+    await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
     if (!(await contractRepository.setStatus(id, status))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
   },
@@ -69,30 +69,30 @@ export const contractService = {
 
   async get(access: ResolvedAccess, id: number) {
     const row = await this.load(id);
-    await guard(access, P.contract.view, [row.employee_id], false);
+    await guard(access, PERMISSION_KEYS.contract.view, [row.employee_id], false);
     return row;
   },
 
   async current(access: ResolvedAccess, employeeId: number) {
-    await guard(access, P.contract.view, [employeeId], false);
+    await guard(access, PERMISSION_KEYS.contract.view, [employeeId], false);
     return { contract: await contractRepository.currentForEmployee(employeeId) };
   },
 
   async create(access: ResolvedAccess, input: ContractInput) {
     await this.checkEmployee(input.employee_id);
-    await guard(access, P.contract.create, [input.employee_id], true);
+    await guard(access, PERMISSION_KEYS.contract.create, [input.employee_id], true);
     return this.load(await contractRepository.create(input));
   },
 
   async update(access: ResolvedAccess, id: number, input: ContractInput) {
     await this.checkEmployee(input.employee_id);
-    await guard(access, P.contract.edit, [...await employeesOf([id]), input.employee_id], true);
+    await guard(access, PERMISSION_KEYS.contract.edit, [...await employeesOf([id]), input.employee_id], true);
     if (!(await contractRepository.update(id, input))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
   },
 
   async remove(access: ResolvedAccess, ids: number[]) {
-    await guard(access, P.contract.delete, await employeesOf(ids), true);
+    await guard(access, PERMISSION_KEYS.contract.delete, await employeesOf(ids), true);
     const { deleted, documents } = await contractRepository.remove(ids);
     if (!deleted) throw AppError.notFound(NOT_FOUND);
     documents.forEach(removeUpload);
@@ -101,7 +101,7 @@ export const contractService = {
 
   async setDocument(access: ResolvedAccess, id: number, file: Express.Multer.File) {
     try {
-      await guard(access, P.contract.edit, await employeesOf([id]), true);
+      await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
     } catch (err) {
       discardUpload(file);
       throw err;
@@ -118,7 +118,7 @@ export const contractService = {
   },
 
   async removeDocument(access: ResolvedAccess, id: number) {
-    await guard(access, P.contract.edit, await employeesOf([id]), true);
+    await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
     const old = await contractRepository.getDocument(id);
     if (old === undefined) throw AppError.notFound(NOT_FOUND);
     await contractRepository.setDocument(id, null);

@@ -3,13 +3,13 @@ import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-r
 import { PAGE_SIZES } from '@/constants/app';
 import { Combobox } from '@/components/ui/combobox';
 
-interface PaginationProps { page: number; perPage: number; total: number; onPage: (p: number) => void; onPerPage: (n: number) => void }
+interface PaginationProps { page: number; perPage: number; total: number; onPage: (page: number) => void; onPerPage: (count: number) => void }
 
 /** "Show [20] entries · Page 1 of 2 « ‹ › »" */
 export function Pagination({ page, perPage, total, onPage, onPerPage }: PaginationProps) {
   const last = Math.max(1, Math.ceil(total / perPage));
-  const btn = (label: string, to: number, disabled: boolean, icon: ReactNode) => (
-    <button type="button" aria-label={label} disabled={disabled} onClick={() => onPage(to)}
+  const btn = (label: string, currentPage: number, disabled: boolean, icon: ReactNode) => (
+    <button type="button" aria-label={label} disabled={disabled} onClick={() => onPage(currentPage)}
       className="grid size-8 place-items-center rounded-md border border-primary-line bg-secondary transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-40">
       {icon}
     </button>
@@ -19,7 +19,7 @@ export function Pagination({ page, perPage, total, onPage, onPerPage }: Paginati
       <label className="flex items-center gap-2">
         Show
         <Combobox look="compact" className="w-20" clearable={false} aria-label="Rows per page" value={String(perPage)}
-          onChange={(v) => v && onPerPage(Number(v))} options={PAGE_SIZES.map((siz) => ({ value: String(siz), label: String(siz) }))} />
+          onChange={(value) => value && onPerPage(Number(value))} options={PAGE_SIZES.map((siz) => ({ value: String(siz), label: String(siz) }))} />
         entries
       </label>
       <div className="flex items-center gap-1.5">

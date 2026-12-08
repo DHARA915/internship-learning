@@ -20,17 +20,17 @@ interface Props {
 
 /** Horilla disciplinary action "Details": ‹ › between rows, the action name, label : value pairs, Duplicate / Edit / Delete. */
 export function DisciplinaryDetailDialog({ row, rows, fields, onNavigate, onClose, onDuplicate, onEdit, onDelete }: Props) {
-  const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
+  const position = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: DisciplinaryAction | undefined, text: string, icon: ReactNode) => (
     <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
 
   return (
-    <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!row} onOpenChange={(open) => !open && onClose()}>
       {row && (
         <DialogContent title="Details" size="lg"
-          headerActions={<>{nav(rows[at - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(at >= 0 ? rows[at + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}
+          headerActions={<>{nav(rows[position - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(position >= 0 ? rows[position + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}
           footer={(onDuplicate || onEdit || onDelete) && (
             <div className="flex w-full gap-2">
               {onDuplicate && <Button variant="secondary" className="flex-1" onClick={() => onDuplicate(row)}><Copy className="size-3.5" /> Duplicate</Button>}

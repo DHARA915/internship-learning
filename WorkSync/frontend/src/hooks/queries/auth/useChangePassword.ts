@@ -4,10 +4,10 @@ import { queryKeys } from '../queryKeys';
 
 /** Changes the password (other sessions end) and reloads the session. */
 export function useChangePassword() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: authService.changePassword,
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.auth.me() }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.auth.me() }),
   });
 }
 

@@ -13,11 +13,11 @@ export const httpClient = axios.create({
 
 /** Called when any request (except the session check itself) returns 401 — e.g. the session expired. */
 let onUnauthorized: (() => void) | null = null;
-export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn; };
+export const setUnauthorizedHandler = (callback: (() => void) | null) => { onUnauthorized = callback; };
 
 /** Called when the server says a temporary password must be replaced first (403 PASSWORD_CHANGE_REQUIRED). */
 let onPasswordChangeRequired: (() => void) | null = null;
-export const setPasswordChangeHandler = (fn: (() => void) | null) => { onPasswordChangeRequired = fn; };
+export const setPasswordChangeHandler = (callback: (() => void) | null) => { onPasswordChangeRequired = callback; };
 
 httpClient.interceptors.response.use(
   (res) => res,

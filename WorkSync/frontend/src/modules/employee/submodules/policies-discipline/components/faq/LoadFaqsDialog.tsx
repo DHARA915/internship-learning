@@ -27,7 +27,7 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
 
   const groups = useMemo(() => {
     const map = new Map<string, FaqTemplate[]>();
-    for (const t of templates) map.set(t.category, [...(map.get(t.category) ?? []), t]);
+    for (const faqTemplate of templates) map.set(faqTemplate.category, [...(map.get(faqTemplate.category) ?? []), faqTemplate]);
     return [...map];
   }, [templates]);
   const colorOf = useMemo(() => {
@@ -36,9 +36,9 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
   }, [tags]);
 
   const available = (list: FaqTemplate[]) => list.filter((faqTemplate) => !faqTemplate.loaded).map((faqTemplate) => faqTemplate.id);
-  const setMany = (ids: number[], on: boolean) => setSelected((s) => {
-    const next = new Set(s);
-    ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+  const setMany = (ids: number[], enabled: boolean) => setSelected((previousSelected) => {
+    const next = new Set(previousSelected);
+    ids.forEach((id) => (enabled ? next.add(id) : next.delete(id)));
     return next;
   });
 
@@ -53,7 +53,7 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
   const busy = loadTemplates.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && !busy && onClose()}>
       {open && (
         <DialogContent size="lg" className="sm:w-[760px]" title="Load FAQs" footer={<>
           <span className="mr-auto self-center text-xs text-text-soft">{selected.size} selected</span>
@@ -84,8 +84,8 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
                           <label className="mb-2 flex cursor-pointer items-center justify-end gap-2 text-xs text-text-soft">
                             Select all in {category}
                             <input type="checkbox" className="size-4 accent-primary" checked={picked === ids.length}
-                              ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < ids.length; }}
-                              onChange={(e) => setMany(ids, e.target.checked)} />
+                              ref={(input) => { if (input) input.indeterminate = picked > 0 && picked < ids.length; }}
+                              onChange={(event) => setMany(ids, event.target.checked)} />
                           </label>
                         ) : <p className="mb-2 text-right text-xs text-text-soft">All FAQs of {category} are added</p>}
                         <div className="grid max-h-[340px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -97,7 +97,7 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
                                 <span className="flex-1 font-medium text-foreground">{faqTemplate.question}</span>
                                 {faqTemplate.loaded ? <Badge tone="neutral">Added</Badge> : (
                                   <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" aria-label={faqTemplate.question}
-                                    checked={selected.has(faqTemplate.id)} onChange={(e) => setMany([faqTemplate.id], e.target.checked)} />
+                                    checked={selected.has(faqTemplate.id)} onChange={(event) => setMany([faqTemplate.id], event.target.checked)} />
                                 )}
                               </span>
                               <span className="line-clamp-3 text-xs text-text-soft">{faqTemplate.answer}</span>

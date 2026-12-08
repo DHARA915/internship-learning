@@ -12,7 +12,7 @@ describe('DataTable', () => {
     render(
       <DataTable<Row> rows={rows} columns={[{ key: 'name', header: 'Name', sortKey: 'name' }, { key: 'city', header: 'City' }]}
         sort={{ key: 'name', order: 'asc' }} onSort={onSort}
-        selection={{ selected: new Set([1]), onToggle, onTogglePage: vi.fn(), label: (r) => r.name }} />,
+        selection={{ selected: new Set([1]), onToggle, onTogglePage: vi.fn(), label: (row) => row.name }} />,
     );
     expect(screen.getByText('None')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-sort', 'ascending');
@@ -33,7 +33,7 @@ describe('DataTable', () => {
 describe('DataTable groups', () => {
   const rows = [{ id: 1, day: 'Monday', shift: 'Regular' }, { id: 2, day: 'Tuesday', shift: 'Regular' }, { id: 3, day: 'Monday', shift: 'Night' }];
   it('shows rows under collapsible groups with counts, the first one open', async () => {
-    render(<DataTable rows={rows} columns={[{ key: 'day', header: 'Day' }]} groupBy={(r) => ({ key: r.shift, label: r.shift })} />);
+    render(<DataTable rows={rows} columns={[{ key: 'day', header: 'Day' }]} groupBy={(row) => ({ key: row.shift, label: row.shift })} />);
     expect(screen.getByRole('button', { name: /Regular/ })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: /Night/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getAllByText('Monday')).toHaveLength(1);

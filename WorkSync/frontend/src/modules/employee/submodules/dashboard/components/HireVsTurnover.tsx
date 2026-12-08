@@ -4,7 +4,7 @@ import { ChartCard, SeriesChart } from '@/components/common/dashboard';
 import type { DashboardCharts } from '../types/dashboard.types';
 
 /** Hire vs Turnover: monthly lines for everyone, or hires and leavers per department, with Horilla's Overall / By Department switch. */
-export function HireVsTurnover({ t }: { t: DashboardCharts['turnover'] }) {
+export function HireVsTurnover({ t: value }: { t: DashboardCharts['turnover'] }) {
   const [mode, setMode] = useState<'overall' | 'department'>('overall');
   const toggle = (
     <div role="group" aria-label="Group" className="flex gap-1 rounded-md bg-muted p-0.5 text-xs">
@@ -15,10 +15,10 @@ export function HireVsTurnover({ t }: { t: DashboardCharts['turnover'] }) {
     </div>
   );
   return (
-    <ChartCard title="Hire vs Turnover" subtitle={`6-month turnover rate: ${t.rate}%`} action={toggle}>
+    <ChartCard title="Hire vs Turnover" subtitle={`6-month turnover rate: ${value.rate}%`} action={toggle}>
       {mode === 'overall'
-        ? <SeriesChart data={t.months} xKey="label" type="line" series={[{ key: 'hires', label: 'Hires', color: '#22c55e' }, { key: 'leavers', label: 'Leavers', color: '#e54f38' }]} emptyText="No hires or leavers in the last 6 months" />
-        : <SeriesChart data={t.by_department} xKey="department" series={[{ key: 'hires', label: 'Hires', color: '#22c55e' }, { key: 'leavers', label: 'Leavers', color: '#e54f38' }]} emptyText="No hires or leavers in the last 6 months" />}
+        ? <SeriesChart data={value.months} xKey="label" type="line" series={[{ key: 'hires', label: 'Hires', color: '#22c55e' }, { key: 'leavers', label: 'Leavers', color: '#e54f38' }]} emptyText="No hires or leavers in the last 6 months" />
+        : <SeriesChart data={value.by_department} xKey="department" series={[{ key: 'hires', label: 'Hires', color: '#22c55e' }, { key: 'leavers', label: 'Leavers', color: '#e54f38' }]} emptyText="No hires or leavers in the last 6 months" />}
     </ChartCard>
   );
 }

@@ -98,9 +98,9 @@ export interface EmployeeDetail {
 /** Row actions shared by the table and card views. */
 /** Row actions; an action the user isn't allowed to do is left undefined (and hidden). */
 export interface EmployeeRowHandlers {
-  onOpen: (e: EmployeeListItem) => void;
-  onEdit?: (e: EmployeeListItem) => void;
-  onExport?: (e: EmployeeListItem) => void;
-  onToggleActive?: (e: EmployeeListItem) => void;
-  onDelete?: (e: EmployeeListItem) => void;
+  onOpen: (employeeListItem: EmployeeListItem) => void;
+  onEdit?: (employeeListItem: EmployeeListItem) => void;
+  onExport?: (employeeListItem: EmployeeListItem) => void;
+  onToggleActive?: (employeeListItem: EmployeeListItem) => void;
+  onDelete?: (employeeListItem: EmployeeListItem) => void;
 }

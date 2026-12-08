@@ -10,23 +10,23 @@ export interface AuditEntry {
 }
 
 export const auditRepository = {
-  async insert(e: AuditEntry): Promise<void> {
+  async insert(auditEntry: AuditEntry): Promise<void> {
     await db('audit_log').insert({
-      actor_id: e.actorId, action: e.action, target_type: e.targetType ?? null, target_id: e.targetId ?? null,
-      details: e.details ? JSON.stringify(e.details) : null, ip: e.ip ?? null,
+      actor_id: auditEntry.actorId, action: auditEntry.action, target_type: auditEntry.targetType ?? null, target_id: auditEntry.targetId ?? null,
+      details: auditEntry.details ? JSON.stringify(auditEntry.details) : null, ip: auditEntry.ip ?? null,
     });
   },
 
-  async list(q: { page: number; per_page: number; action?: string; target_type?: string; target_id?: number }) {
+  async list(queryBuilder: { page: number; per_page: number; action?: string; target_type?: string; target_id?: number }) {
     const base = db('audit_log as a').leftJoin('users as u', 'u.id', 'a.actor_id');
-    if (q.action) base.where('a.action', q.action);
-    if (q.target_type) base.where('a.target_type', q.target_type);
-    if (q.target_id) base.where('a.target_id', q.target_id);
+    if (queryBuilder.action) base.where('a.action', queryBuilder.action);
+    if (queryBuilder.target_type) base.where('a.target_type', queryBuilder.target_type);
+    if (queryBuilder.target_id) base.where('a.target_id', queryBuilder.target_id);
     const [[count], rows] = await Promise.all([
       base.clone().count<{ count: string }[]>('a.id as count'),
-      base.clone().orderBy('a.id', 'desc').limit(q.per_page).offset((q.page - 1) * q.per_page)
+      base.clone().orderBy('a.id', 'desc').limit(queryBuilder.per_page).offset((queryBuilder.page - 1) * queryBuilder.per_page)
         .select('a.id', 'a.action', 'a.target_type', 'a.target_id', 'a.details', 'a.ip', 'a.created_at', 'u.username as actor'),
     ]);
-    return { data: rows, total: Number(count?.count ?? 0), page: q.page, per_page: q.per_page };
+    return { data: rows, total: Number(count?.count ?? 0), page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 };

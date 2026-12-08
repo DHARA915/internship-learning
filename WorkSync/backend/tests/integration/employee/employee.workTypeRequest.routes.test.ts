@@ -12,13 +12,13 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q) => q) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.rotationAssign.repository.js', async (orig) => ({
   ...(await orig<object>()), rotationAssignRepository: { activeFor: vi.fn(async () => undefined) },
 }));
 vi.mock('../../../src/repositories/employee/employee.workTypeRequest.repository.js', () => ({
   workTypeRequestRepository: {
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now' } })),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), raw: vi.fn(), inScope: vi.fn(async (ids: number[]) => new Set(ids)),
     employee: vi.fn(), workTypeExists: vi.fn(async () => true), conflict: vi.fn(async () => undefined), create: vi.fn(async () => 7),
     update: vi.fn(), remove: vi.fn(async () => 1), setWorkType: vi.fn(), currentWorkType: vi.fn(),
@@ -39,11 +39,11 @@ const EMPLOYEE = grants('own', 'view', 'create', 'edit', 'delete');
 const MANAGER = [...EMPLOYEE, ...grants('direct_reports', 'view', 'approve')];
 
 /** Signs in as a user linked to employee 9; no grants = Super Admin. */
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  access.expand.mockResolvedValue(g ? { roles: [ROLE], grants: g, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  access.expand.mockResolvedValue(grant ? { roles: [ROLE], grants: grant, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;

@@ -40,39 +40,39 @@ export const loginBlockedSql = (employeeColumn: string) => `exists (
 
 /** Employee → Policies & Discipline → Disciplinary Actions. */
 export const disciplinaryRepository = {
-  transaction: <T>(fn: (trx: Knex.Transaction) => Promise<T>) => db.transaction(fn),
+  transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
   /** Actions with at least one employee inside the scope; search matches employee name / badge, action and description. */
-  async list(f: DisciplinaryQuery, ctx: ScopeCtx): Promise<DisciplinaryAction[]> {
-    const q = db('disciplinary_actions as a').join('disciplinary_action_types as t', 't.id', 'a.action_type_id').select(...COLUMNS, employeesJson(ctx));
+  async list(filters: DisciplinaryQuery, ctx: ScopeCtx): Promise<DisciplinaryAction[]> {
+    const queryBuilder = db('disciplinary_actions as a').join('disciplinary_action_types as t', 't.id', 'a.action_type_id').select(...COLUMNS, employeesJson(ctx));
     // An employee condition the linked employees must meet (scope, search, filters) → the action has one such employee.
-    const linked = (extra: (s: Knex.QueryBuilder) => void) => q.whereExists((s) => {
-      s.from('disciplinary_action_employees as l').join('employees as e', 'e.id', 'l.employee_id')
+    const linked = (extra: (currentQueryBuilder: Knex.QueryBuilder) => void) => queryBuilder.whereExists((currentQueryBuilder) => {
+      currentQueryBuilder.from('disciplinary_action_employees as l').join('employees as e', 'e.id', 'l.employee_id')
         .leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').whereRaw('l.action_id = a.id');
-      applyEmployeeScope(s, 'e.id', ctx);
-      extra(s);
+      applyEmployeeScope(currentQueryBuilder, 'e.id', ctx);
+      extra(currentQueryBuilder);
     });
     linked(() => {});
-    if (f.search) {
-      const like = `%${f.search}%`;
-      q.where((w) => w.whereILike('t.name', like).orWhereILike('a.description', like).orWhereExists((s) => {
-        s.from('disciplinary_action_employees as l').join('employees as e', 'e.id', 'l.employee_id').whereRaw('l.action_id = a.id')
-          .where((x) => x.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like));
-        applyEmployeeScope(s, 'e.id', ctx);
+    if (filters.search) {
+      const like = `%${filters.search}%`;
+      queryBuilder.where((condition) => condition.whereILike('t.name', like).orWhereILike('a.description', like).orWhereExists((currentQueryBuilder) => {
+        currentQueryBuilder.from('disciplinary_action_employees as l').join('employees as e', 'e.id', 'l.employee_id').whereRaw('l.action_id = a.id')
+          .where((currentCondition) => currentCondition.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like));
+        applyEmployeeScope(currentQueryBuilder, 'e.id', ctx);
       }));
     }
-    if (f.name_or_badge) {
-      const like = `%${f.name_or_badge}%`;
-      linked((s) => s.where((x) => x.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like)));
+    if (filters.name_or_badge) {
+      const like = `%${filters.name_or_badge}%`;
+      linked((currentQueryBuilder) => currentQueryBuilder.where((condition) => condition.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like)));
     }
-    if (f.employee_id) linked((s) => s.where('e.id', f.employee_id!));
-    const work = WORK_FILTERS.filter((filter) => f[filter]);
-    if (work.length) linked((s) => work.forEach((key) => s.where(`w.${key}`, f[key]!)));
-    if (f.action_type_id) q.where('a.action_type_id', f.action_type_id);
-    if (f.date_from) q.where('a.start_date', '>=', f.date_from);
-    if (f.date_to) q.where('a.start_date', '<=', f.date_to);
-    const sortCol = { action: 't.name', start_date: 'a.start_date', created: 'a.id' }[f.sort];
-    return q.orderBy([{ column: sortCol, order: f.order }, { column: 'a.id', order: 'desc' }]);
+    if (filters.employee_id) linked((currentQueryBuilder) => currentQueryBuilder.where('e.id', filters.employee_id!));
+    const work = WORK_FILTERS.filter((filter) => filters[filter]);
+    if (work.length) linked((currentQueryBuilder) => work.forEach((key) => currentQueryBuilder.where(`w.${key}`, filters[key]!)));
+    if (filters.action_type_id) queryBuilder.where('a.action_type_id', filters.action_type_id);
+    if (filters.date_from) queryBuilder.where('a.start_date', '>=', filters.date_from);
+    if (filters.date_to) queryBuilder.where('a.start_date', '<=', filters.date_to);
+    const sortCol = { action: 't.name', start_date: 'a.start_date', created: 'a.id' }[filters.sort];
+    return queryBuilder.orderBy([{ column: sortCol, order: filters.order }, { column: 'a.id', order: 'desc' }]);
   },
 
   async findById(id: number, ctx: ScopeCtx): Promise<DisciplinaryAction | undefined> {
@@ -96,8 +96,8 @@ export const disciplinaryRepository = {
   },
 
   async create(row: Record<string, unknown>, employeeIds: number[], trx: Knex): Promise<number> {
-    const [r] = await trx('disciplinary_actions').insert(row).returning('id');
-    const id = (r as { id: number }).id;
+    const [inserted] = await trx('disciplinary_actions').insert(row).returning('id');
+    const id = (inserted as { id: number }).id;
     await trx('disciplinary_action_employees').insert(employeeIds.map((employee_id) => ({ action_id: id, employee_id })));
     return id;
   },

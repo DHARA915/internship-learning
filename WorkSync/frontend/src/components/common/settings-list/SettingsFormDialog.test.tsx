@@ -7,7 +7,7 @@ import type { SettingsField } from './settingsFields';
 const FIELDS: SettingsField[] = [
   { name: 'name', label: 'Title', type: 'text', required: true },
   { name: 'auto', label: 'Auto check-out', type: 'checkbox' },
-  { name: 'at', label: 'Check-out time', type: 'time', required: true, showIf: (v) => Boolean(v.auto) },
+  { name: 'at', label: 'Check-out time', type: 'time', required: true, showIf: (settingsValues) => Boolean(settingsValues.auto) },
 ];
 
 const open = (onSubmit = vi.fn(async () => undefined), onClose = vi.fn()) => {

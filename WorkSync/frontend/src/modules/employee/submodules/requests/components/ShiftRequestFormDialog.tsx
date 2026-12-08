@@ -21,31 +21,31 @@ interface Props { target: ShiftRequestFormTarget; kind: ShiftRequestTabKind; /**
  * on Shift Allocations, "Shift Swap Request" with Reallocate Employee (colleagues with the same reporting manager who work the requested shift).
  */
 export function ShiftRequestFormDialog({ target, kind, lockedEmployee, onClose }: Props) {
-  const { employeeId: me, isSuperAdmin, can } = usePermission();
+  const { employeeId: employeeId, isSuperAdmin, can } = usePermission();
   const [creatingShift, setCreatingShift] = useState(false);
   const { data: options } = useShiftRequestOptions(!!target);
   const { save } = useShiftRequestMutations();
   const swap = target && target.mode !== 'create' ? !!target.row.reallocate : kind === 'allocations';
   const { values, errors, set, submit, busy, row, editing } = useRequestForm<Values, ShiftRequest>({
     target, onClose, noun: 'shift request',
-    empty: () => ({ employee_id: lockedEmployee ? String(lockedEmployee) : me ? String(me) : '', shift_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, reallocate_to: '', description: '' }),
-    fromRow: (r, mode) => ({
-      employee_id: String(r.employee.id), shift_id: String(r.shift_id), requested_date: r.requested_date, requested_till: r.requested_till ?? r.requested_date,
-      is_permanent: r.is_permanent, reallocate_to: r.reallocate ? String(r.reallocate.id) : '', description: r.description,
-      ...(mode === 'duplicate' && duplicateDates(r)),
+    empty: () => ({ employee_id: lockedEmployee ? String(lockedEmployee) : employeeId ? String(employeeId) : '', shift_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, reallocate_to: '', description: '' }),
+    fromRow: (shiftRequest, mode) => ({
+      employee_id: String(shiftRequest.employee.id), shift_id: String(shiftRequest.shift_id), requested_date: shiftRequest.requested_date, requested_till: shiftRequest.requested_till ?? shiftRequest.requested_date,
+      is_permanent: shiftRequest.is_permanent, reallocate_to: shiftRequest.reallocate ? String(shiftRequest.reallocate.id) : '', description: shiftRequest.description,
+      ...(mode === 'duplicate' && duplicateDates(shiftRequest)),
     }),
-    validate: (v, isEdit) => {
-      const e: FormErrors<Values> = validateRequest(v, isSuperAdmin, isEdit);
-      if (!v.shift_id) e.shift_id = 'Requesting shift is required';
-      if (swap && !v.reallocate_to) e.reallocate_to = 'Choose the employee who takes over the shift';
-      return e;
+    validate: (currentValues, isEdit) => {
+      const formErrors: FormErrors<Values> = validateRequest(currentValues, isSuperAdmin, isEdit);
+      if (!currentValues.shift_id) formErrors.shift_id = 'Requesting shift is required';
+      if (swap && !currentValues.reallocate_to) formErrors.reallocate_to = 'Choose the employee who takes over the shift';
+      return formErrors;
     },
-    save: (v, id) => save.mutateAsync({
+    save: (currentValues, id) => save.mutateAsync({
       id,
       input: {
-        employee_id: Number(v.employee_id), shift_id: Number(v.shift_id), requested_date: v.requested_date,
-        requested_till: v.is_permanent ? null : v.requested_till, is_permanent: v.is_permanent,
-        reallocate_to: swap && v.reallocate_to ? Number(v.reallocate_to) : null, description: v.description.trim(),
+        employee_id: Number(currentValues.employee_id), shift_id: Number(currentValues.shift_id), requested_date: currentValues.requested_date,
+        requested_till: currentValues.is_permanent ? null : currentValues.requested_till, is_permanent: currentValues.is_permanent,
+        reallocate_to: swap && currentValues.reallocate_to ? Number(currentValues.reallocate_to) : null, description: currentValues.description.trim(),
       },
     }),
   });
@@ -68,19 +68,19 @@ export function ShiftRequestFormDialog({ target, kind, lockedEmployee, onClose }
 
   const title = editing ? (swap ? 'Edit Shift Swap Request' : 'Edit Shift Request') : target?.mode === 'duplicate' ? 'Duplicate Shift Request' : swap ? 'Shift Swap Request' : 'Create Shift Request';
   return (
-    <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(a) => void submit(a)} onClose={onClose}>
+    <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(value) => void submit(value)} onClose={onClose}>
       <FormField type="select" name="employee_id" id="sr-employee" label="Employee" required placeholder="---Choose Employee---"
         options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee}
-        onChange={(v) => set({ employee_id: v, shift_id: '', reallocate_to: '' })} />
+        onChange={(value) => set({ employee_id: value, shift_id: '', reallocate_to: '' })} />
       <FormField type="select" name="shift_id" id="sr-shift" label="Requesting Shift" required placeholder="Select option"
         options={shiftOptions} value={values.shift_id} error={errors.shift_id}
-        onChange={(v) => (v === CREATE_SHIFT ? setCreatingShift(true) : set({ shift_id: v, reallocate_to: '' }))} />
+        onChange={(value) => (value === CREATE_SHIFT ? setCreatingShift(true) : set({ shift_id: value, reallocate_to: '' }))} />
       <RequestPeriodFields idPrefix="sr" values={values} errors={errors} set={set} permanent={!swap}
         afterDate={swap && (
           <FormField type="select" name="reallocate_to" id="sr-partner" label="Reallocate Employee" required
             placeholder={!values.shift_id ? 'Choose the requesting shift first'
               : partnerOptions.length ? '---Choose Employee---' : 'No colleague with the same manager works this shift'}
-            options={partnerOptions} value={values.reallocate_to} error={errors.reallocate_to} onChange={(v) => set({ reallocate_to: v })} />
+            options={partnerOptions} value={values.reallocate_to} error={errors.reallocate_to} onChange={(value) => set({ reallocate_to: value })} />
         )} />
       <CreateConfigItemDialog type="shifts" open={creatingShift} onClose={() => setCreatingShift(false)} onCreated={(id) => id && set({ shift_id: String(id), reallocate_to: '' })} />
     </RequestFormDialog>

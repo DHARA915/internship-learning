@@ -21,7 +21,7 @@ import { FaqCategoryFormDialog } from './FaqCategoryFormDialog';
 import { FaqCategoryView } from './FaqCategoryView';
 import { FaqManagedList } from './FaqManagedList';
 
-const P = PERMISSIONS.faq;
+const faqPermissions = PERMISSIONS.faq;
 
 /**
  * FAQ tab: category cards (HR creates, edits and deletes them); "View FAQs" opens a category (?category=id).
@@ -67,8 +67,8 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
     <CardGrid>
       {list.map((faqCategory) => (
         <FaqCategoryCard key={faqCategory.id} category={faqCategory} onView={() => onOpen(faqCategory.id)}
-          onEdit={can(P.edit) ? () => setForm(faqCategory) : undefined}
-          onDelete={can(P.delete) ? () => setDeleting(faqCategory) : undefined} />
+          onEdit={can(faqPermissions.edit) ? () => setForm(faqCategory) : undefined}
+          onDelete={can(faqPermissions.delete) ? () => setDeleting(faqCategory) : undefined} />
       ))}
     </CardGrid>
   );
@@ -76,7 +76,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
   return (
     <TabPanel title={tab.title} actions={<>
       <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder="Search in FAQs..." />
-      {can(P.create) && (
+      {can(faqPermissions.create) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" size="toolbar" className="px-5"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -84,12 +84,12 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {can(P.create) && <Button size="toolbar" onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
+      {can(faqPermissions.create) && <Button size="toolbar" onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
       {body}
       <FaqCategoryFormDialog target={form} onClose={() => setForm(null)} />
       <LoadFaqsDialog open={loading} onClose={() => setLoading(false)} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} busy={removeCategory.isPending}
+      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeCategory.isPending}
         message={deleting ? `Are you sure you want to delete "${deleting.title}" and its ${deleting.faq_count} FAQ(s)?` : ''} onConfirm={runDelete} />
     </TabPanel>
   );

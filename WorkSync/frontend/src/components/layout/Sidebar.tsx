@@ -24,17 +24,17 @@ const canFlyout = () => window.matchMedia('(min-width: 1024px) and (hover: hover
 /** Horilla sidebar: pill items; modules with children show a flyout submenu on hover / focus. */
 export function Sidebar() {
   const { pathname } = useLocation();
-  const open = useAppSelector((s) => s.ui.sidebarOpen);
+  const open = useAppSelector((state) => state.ui.sidebarOpen);
   const dispatch = useAppDispatch();
   const [flyout, setFlyout] = useState<{ label: string; top: number } | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { can } = usePermission();
   const NAVIGATION = visibleNavigation(can);
 
-  const show = (label: string, el: HTMLElement) => {
+  const show = (label: string, element: HTMLElement) => {
     clearTimeout(closeTimer.current);
     if (!canFlyout()) return;
-    setFlyout({ label, top: el.getBoundingClientRect().top });
+    setFlyout({ label, top: element.getBoundingClientRect().top });
   };
   const hide = () => { closeTimer.current = setTimeout(() => setFlyout(null), 150); };
   const close = () => { setFlyout(null); dispatch(setSidebarOpen(false)); };
@@ -61,8 +61,8 @@ export function Sidebar() {
               const first = currentNavItem.children.find((navChild) => navChild.label === 'Employees') ?? currentNavItem.children.find((navChild) => navChild.permission) ?? currentNavItem.children[0]!;
               return (
                 <Link key={currentNavItem.label} to={first.to} className={navItem({ state })} aria-haspopup="menu" aria-expanded={flyout?.label === currentNavItem.label}
-                  onMouseEnter={(e) => show(currentNavItem.label, e.currentTarget)} onMouseLeave={hide}
-                  onFocus={(e) => show(currentNavItem.label, e.currentTarget)} onBlur={hide} onClick={close}>
+                  onMouseEnter={(event) => show(currentNavItem.label, event.currentTarget)} onMouseLeave={hide}
+                  onFocus={(event) => show(currentNavItem.label, event.currentTarget)} onBlur={hide} onClick={close}>
                   <Icon className="size-[18px]" /> {currentNavItem.label}
                 </Link>
               );

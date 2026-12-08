@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { POLICY_MAX_FILES } from '../../config/uploads.js';
 import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
@@ -19,12 +19,12 @@ const audit = (actor: Actor, what: string, id: number | null, details: Record<st
 
 /** HR: may see drafts and every policy (anyone who can create, edit, publish or delete policies). */
 const manages = (access: ResolvedAccess) =>
-  [P.policy.create, P.policy.edit, P.policy.publish, P.policy.delete].some((permissionKey) => accessService.can(access, permissionKey));
+  [PERMISSION_KEYS.policy.create, PERMISSION_KEYS.policy.edit, PERMISSION_KEYS.policy.publish, PERMISSION_KEYS.policy.delete].some((permissionKey) => accessService.can(access, permissionKey));
 
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
-const sameIds = (a: number[], b: number[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
-const sameAudience = (a: AudienceInput, b: AudienceInput) =>
-  sameIds(a.employee_ids, b.employee_ids) && sameIds(a.department_ids, b.department_ids) && sameIds(a.job_position_ids, b.job_position_ids);
+const sameIds = (first: number[], second: number[]) => first.length === second.length && [...first].sort().join() === [...second].sort().join();
+const sameAudience = (first: AudienceInput, second: AudienceInput) =>
+  sameIds(first.employee_ids, second.employee_ids) && sameIds(first.department_ids, second.department_ids) && sameIds(first.job_position_ids, second.job_position_ids);
 
 /** Validates the form, cleans the body, and checks every audience pick still exists. */
 async function parse(body: unknown) {
@@ -52,14 +52,14 @@ async function findOr404(id: number) {
 export const policyService = {
   manages,
 
-  list(access: ResolvedAccess, q: PolicyQuery) {
-    accessService.require(access, P.policy.view);
-    return repo.list({ search: q.search, readerId: access.employeeId, manage: manages(access) });
+  list(access: ResolvedAccess, queryBuilder: PolicyQuery) {
+    accessService.require(access, PERMISSION_KEYS.policy.view);
+    return repo.list({ search: queryBuilder.search, readerId: access.employeeId, manage: manages(access) });
   },
 
   /** One policy with its files; HR also gets the audience. Hidden policies answer 404, like missing ones. */
   async get(access: ResolvedAccess, id: number) {
-    accessService.require(access, P.policy.view);
+    accessService.require(access, PERMISSION_KEYS.policy.view);
     const manage = manages(access);
     const policy = await findOr404(id);
     if (!manage && !(await repo.isVisibleTo(id, access.employeeId))) throw AppError.notFound('Policy not found');
@@ -68,10 +68,10 @@ export const policyService = {
   },
 
   async create(actor: Actor, body: unknown) {
-    accessService.require(actor.access, P.policy.create);
+    accessService.require(actor.access, PERMISSION_KEYS.policy.create);
     const input = await parse(body);
     const publish = input.is_published ?? false;
-    if (publish) accessService.require(actor.access, P.policy.publish);
+    if (publish) accessService.require(actor.access, PERMISSION_KEYS.policy.publish);
     const id = await repo.transaction(async (trx) => {
       const newId = await repo.create({
         title: input.title, body: input.body, is_visible_to_all: input.is_visible_to_all, is_published: publish,
@@ -86,10 +86,10 @@ export const policyService = {
 
   /** Title, body and audience. Changing who sees a published policy needs the publish permission. */
   async update(actor: Actor, id: number, body: unknown) {
-    accessService.require(actor.access, P.policy.edit);
+    accessService.require(actor.access, PERMISSION_KEYS.policy.edit);
     const before = await findOr404(id);
     const input: PolicyInput = await parse(body);
-    if (before.is_published && !accessService.can(actor.access, P.policy.publish)) {
+    if (before.is_published && !accessService.can(actor.access, PERMISSION_KEYS.policy.publish)) {
       const audienceChanged = before.is_visible_to_all !== input.is_visible_to_all || !sameAudience(await repo.audienceIds(id), input);
       if (audienceChanged) throw AppError.forbidden("Only HR Manager can change who sees a published policy");
     }
@@ -102,7 +102,7 @@ export const policyService = {
   },
 
   async setPublished(actor: Actor, id: number, published: boolean) {
-    accessService.require(actor.access, P.policy.publish);
+    accessService.require(actor.access, PERMISSION_KEYS.policy.publish);
     const policy = await findOr404(id);
     if (published && !policy.is_visible_to_all && isEmptyAudience(await repo.audienceIds(id))) {
       throw invalid({ employee_ids: 'Choose who sees this policy before publishing it' });
@@ -115,7 +115,7 @@ export const policyService = {
   },
 
   async remove(actor: Actor, id: number) {
-    accessService.require(actor.access, P.policy.delete);
+    accessService.require(actor.access, PERMISSION_KEYS.policy.delete);
     const policy = await findOr404(id);
     const files = await repo.remove(id);
     if (files === undefined) throw AppError.notFound('Policy not found');
@@ -127,7 +127,7 @@ export const policyService = {
   async addAttachments(actor: Actor, id: number, files: Express.Multer.File[]) {
     const drop = () => files.forEach((file) => discardUpload(file));
     try {
-      accessService.require(actor.access, P.policy.edit);
+      accessService.require(actor.access, PERMISSION_KEYS.policy.edit);
       await findOr404(id);
       if ((await repo.countAttachments(id)) + files.length > POLICY_MAX_FILES) {
         throw invalid({ files: `A policy can have at most ${POLICY_MAX_FILES} files` });
@@ -145,7 +145,7 @@ export const policyService = {
   },
 
   async removeAttachment(actor: Actor, id: number, attachmentId: number) {
-    accessService.require(actor.access, P.policy.edit);
+    accessService.require(actor.access, PERMISSION_KEYS.policy.edit);
     const url = await repo.removeAttachment(id, attachmentId);
     if (url === undefined) throw AppError.notFound('File not found');
     removeUpload(url);
@@ -155,7 +155,7 @@ export const policyService = {
 
   /** How many active employees an audience reaches, with their names (for the form's preview line). */
   previewAudience(access: ResolvedAccess, audience: AudienceInput) {
-    if (!accessService.can(access, P.policy.create) && !accessService.can(access, P.policy.edit)) throw AppError.forbidden();
+    if (!accessService.can(access, PERMISSION_KEYS.policy.create) && !accessService.can(access, PERMISSION_KEYS.policy.edit)) throw AppError.forbidden();
     return repo.previewAudience(audience);
   },
 
@@ -163,7 +163,7 @@ export const policyService = {
   async requireFileAccess(access: ResolvedAccess, fileUrl: string) {
     const policyId = await repo.attachmentPolicy(fileUrl);
     if (policyId === undefined) throw AppError.notFound();
-    accessService.require(access, P.policy.view);
+    accessService.require(access, PERMISSION_KEYS.policy.view);
     if (!manages(access) && !(await repo.isVisibleTo(policyId, access.employeeId))) throw AppError.notFound();
   },
 };

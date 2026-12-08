@@ -51,16 +51,16 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'Please correct the highlighted fields', errors });
   }
   // PostgreSQL constraint errors → friendly responses
-  const pg = err as { code?: string; constraint?: string };
-  if (pg.code === '23505') {
-    const field = UNIQUE_FIELDS[pg.constraint ?? ''];
+  const postgresError = err as { code?: string; constraint?: string };
+  if (postgresError.code === '23505') {
+    const field = UNIQUE_FIELDS[postgresError.constraint ?? ''];
     const message = field ? `${field[1]} already exists` : 'This record already exists';
     return res.status(HTTP_STATUS.CONFLICT).json({ message, errors: field ? { [field[0]]: message } : {} });
   }
-  if (pg.code === '23503' && /update or delete/.test((err as Error).message ?? '')) {
+  if (postgresError.code === '23503' && /update or delete/.test((err as Error).message ?? '')) {
     return res.status(HTTP_STATUS.CONFLICT).json({ message: 'This record is still in use, so it can\'t be deleted' });
   }
-  if (pg.code === '23503') {
+  if (postgresError.code === '23503') {
     return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'A selected value no longer exists' });
   }
   if ((err as { type?: string }).type === 'entity.parse.failed') {

@@ -18,8 +18,8 @@ export default function SettingsLayout() {
   if (!groups.length) return <NoAccess />;
   if (pathname.replace(/\/$/, '') === '/settings') return <Navigate to={groups[0]!.items[0]!.to} replace />;
 
-  const q = search.trim().toLowerCase();
-  const shown = groups.map((group) => ({ ...group, items: group.items.filter((settingsItem) => !q || settingsItem.label.toLowerCase().includes(q) || group.label.toLowerCase().includes(q)) }))
+  const queryBuilder = search.trim().toLowerCase();
+  const shown = groups.map((group) => ({ ...group, items: group.items.filter((settingsItem) => !queryBuilder || settingsItem.label.toLowerCase().includes(queryBuilder) || group.label.toLowerCase().includes(queryBuilder)) }))
     .filter((group) => group.items.length);
 
   return (
@@ -29,10 +29,10 @@ export default function SettingsLayout() {
         <SearchInput value={search} onChange={setSearch} placeholder="Search settings..." className="mb-3 w-full sm:w-full" />
         <nav className="space-y-1">
           {shown.map((currentShown) => {
-            const open = !!q || !closed[currentShown.label];
+            const open = !!queryBuilder || !closed[currentShown.label];
             return (
               <div key={currentShown.label}>
-                <button type="button" aria-expanded={open} onClick={() => setClosed((c) => ({ ...c, [currentShown.label]: open }))}
+                <button type="button" aria-expanded={open} onClick={() => setClosed((previousClosed) => ({ ...previousClosed, [currentShown.label]: open }))}
                   className="flex w-full items-center justify-between rounded-md px-2 py-2 text-[13px] font-medium text-primary hover:bg-accent">
                   {currentShown.label}<ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
                 </button>

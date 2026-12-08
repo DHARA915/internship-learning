@@ -10,7 +10,7 @@ const optional = PROFILE_TABS.filter((tab) => tab.id !== LOCKED_PROFILE_TAB);
 /** Profile tabs as the user arranged them (⋮ chooser) + the props the chooser needs. Saved per user by useUserPreferences. */
 export function useProfileTabs() {
   const dispatch = useAppDispatch();
-  const { hiddenTabs, tabOrder } = useAppSelector((s) => s.employeeProfile);
+  const { hiddenTabs, tabOrder } = useAppSelector((state) => state.employeeProfile);
 
   return useMemo(() => {
     const ordered = orderColumns(optional.map((tab) => ({ key: tab.id, tab })), tabOrder).map((option) => option.tab);
@@ -22,8 +22,8 @@ export function useProfileTabs() {
         columns: ordered.map((profileTab) => ({ key: profileTab.id, header: profileTab.label })),
         visible,
         locked: { key: locked.id, header: locked.label },
-        onChange: (v: string[]) => dispatch(A.setVisibleTabs(v)),
-        onReorder: (o: string[]) => dispatch(A.setTabOrder(o)),
+        onChange: (values: string[]) => dispatch(A.setVisibleTabs(values)),
+        onReorder: (values: string[]) => dispatch(A.setTabOrder(values)),
         onReset: () => dispatch(A.resetTabs()),
       },
     };

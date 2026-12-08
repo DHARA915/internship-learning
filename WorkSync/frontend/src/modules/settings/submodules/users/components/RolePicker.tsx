@@ -23,7 +23,7 @@ export function RolePicker({ roles, value, onChange, disabled }: Props) {
     <div className="space-y-2.5">
       <p className="text-xs text-muted-foreground">Everyone gets <b>Employee</b>; anyone with direct reports also gets <b>Reporting Manager</b>. Pick one extra role here.</p>
       <FormField type="radio" name="role" id="account-role" label="Role" disabled={disabled} value={current}
-        onChange={(v) => onChange(v ? [Number(v)] : [])}
+        onChange={(currentValue) => onChange(currentValue ? [Number(currentValue)] : [])}
         options={[{ value: NONE, label: 'None (Employee only)' }, ...roles.map((role) => ({ value: String(role.id), label: role.name, disabled: !role.assignable }))]}
         helperText={chosen?.description ?? undefined} />
       {blocked.length > 0 && (

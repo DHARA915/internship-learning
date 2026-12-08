@@ -7,8 +7,8 @@
 /** How far a permission reaches. Ordered narrowest → widest ("wider scope wins" when roles overlap). */
 export const SCOPES = ['own', 'direct_reports', 'all_reports', 'department', 'company', 'all'] as const;
 export type Scope = (typeof SCOPES)[number];
-export const scopeRank = (s: Scope) => SCOPES.indexOf(s);
-export const widerScope = (a: Scope, b: Scope): Scope => (scopeRank(a) >= scopeRank(b) ? a : b);
+export const scopeRank = (scope: Scope) => SCOPES.indexOf(scope);
+export const widerScope = (first: Scope, second: Scope): Scope => (scopeRank(first) >= scopeRank(second) ? first : second);
 
 /** Groups of employee fields that roles can hide, view or edit. Public + Work fields follow record access. */
 export const FIELD_GROUPS = ['personal', 'sensitive'] as const;
@@ -91,7 +91,7 @@ export const PERMISSIONS: PermissionDef[] = FEATURES.flatMap((feature) =>
   feature.actions.map((action) => ({ key: `${feature.module}.${feature.feature}.${action}`, module: feature.module, feature: feature.feature, action, label: feature.label })));
 
 /** Typed keys used by routes, e.g. P.employee.view → 'employee.employee.view'. */
-export const P = {
+export const PERMISSION_KEYS = {
   employee: {
     view: 'employee.employee.view', create: 'employee.employee.create', edit: 'employee.employee.edit',
     archive: 'employee.employee.archive', delete: 'employee.employee.delete', export: 'employee.employee.export',
@@ -140,8 +140,8 @@ export const P = {
 type Grants = Record<string, Scope>;
 const grant = (scope: Scope, keys: string[]): Grants => Object.fromEntries(keys.map((currentKeys) => [currentKeys, scope]));
 const all = (feature: string, actions?: string[]) => {
-  const f = FEATURES.find((currentFeature) => `${currentFeature.module}.${currentFeature.feature}` === feature)!;
-  return (actions ?? f.actions).map((action) => `${feature}.${action}`);
+  const featureDef = FEATURES.find((currentFeature) => `${currentFeature.module}.${currentFeature.feature}` === feature)!;
+  return (actions ?? featureDef.actions).map((action) => `${feature}.${action}`);
 };
 
 /** Every Configuration tab and Organization page (`module.feature`). */
@@ -173,7 +173,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     description: 'Every account. Own profile, own requests, own schedule, policies and FAQ.',
     grants: {
       ...grant('own', [
-        P.employee.view, P.document.view, P.contract.view, P.dashboard.view,
+        PERMISSION_KEYS.employee.view, PERMISSION_KEYS.document.view, PERMISSION_KEYS.contract.view, PERMISSION_KEYS.dashboard.view,
         'employee.shift_request.view', 'employee.shift_request.create', 'employee.shift_request.edit', 'employee.shift_request.delete',
         'employee.shift_allocation.view', 'employee.shift_allocation.create',
         'employee.work_type_request.view', 'employee.work_type_request.create', 'employee.work_type_request.edit', 'employee.work_type_request.delete',
@@ -181,7 +181,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
         'employee.rotating_shift.view', 'employee.rotating_work_type.view', 'employee.shift_roster.view',
         'employee.disciplinary_action.view', 'employee.penalty.view',
       ]),
-      ...grant('all', [P.orgChart.view, 'employee.policy.view', 'employee.faq.view']),
+      ...grant('all', [PERMISSION_KEYS.orgChart.view, 'employee.policy.view', 'employee.faq.view']),
     },
     fields: { personal: 'hidden', sensitive: 'hidden' },
   },
@@ -189,7 +189,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     key: 'reporting_manager', name: 'Reporting Manager', parent: 'employee', autoRule: 'has_direct_reports',
     description: 'Anyone with direct reports. Sees the team, approves the team’s requests and handles the team’s disciplinary actions.',
     grants: grant('direct_reports', [
-      P.employee.view, P.dashboard.view,
+      PERMISSION_KEYS.employee.view, PERMISSION_KEYS.dashboard.view,
       'employee.shift_request.view', 'employee.shift_request.approve',
       'employee.shift_allocation.view', 'employee.shift_allocation.approve',
       'employee.work_type_request.view', 'employee.work_type_request.approve',
@@ -203,7 +203,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     description: 'HR staff. Creates and edits employees, handles requests, documents and schedules.',
     grants: {
       ...grant('all', [
-        P.dashboard.view, ...all('employee.employee', ['view', 'create', 'edit', 'export']),
+        PERMISSION_KEYS.dashboard.view, ...all('employee.employee', ['view', 'create', 'edit', 'export']),
         ...all('employee.note', ['view', 'create']), ...all('employee.document', ['view', 'create']),
         ...all('employee.shift_request', ['view', 'create', 'edit', 'approve', 'export']),
         ...all('employee.shift_allocation', ['view', 'create', 'approve']),
@@ -216,7 +216,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
         ...all('employee.disciplinary_action'), ...all('employee.penalty', ['view', 'create']),
         ...CONFIG_AND_ORG.map((field) => `${field}.view`),
         ...all('payroll.contract', ['view', 'create', 'edit', 'export']),
-        P.account.view, P.account.create, P.account.edit,
+        PERMISSION_KEYS.account.view, PERMISSION_KEYS.account.create, PERMISSION_KEYS.account.edit,
       ]),
     },
     fields: { personal: 'edit', sensitive: 'edit' },
@@ -230,7 +230,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
       ...all('employee.document_request', ['view', 'create', 'edit', 'delete', 'approve']), ...all('employee.rotating_shift'), ...all('employee.rotating_work_type'),
       ...all('employee.shift_roster'), ...all('employee.policy'), ...all('employee.disciplinary_action'), ...all('employee.penalty'),
       ...CONFIG_AND_ORG.flatMap((field) => all(field)), ...all('payroll.contract'),
-      P.role.view, P.role.edit, P.audit.view,
+      PERMISSION_KEYS.role.view, PERMISSION_KEYS.role.edit, PERMISSION_KEYS.audit.view,
     ]),
     fields: { personal: 'edit', sensitive: 'edit' },
   },

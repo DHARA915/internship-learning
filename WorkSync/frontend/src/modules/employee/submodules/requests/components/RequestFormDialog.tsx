@@ -24,7 +24,7 @@ export function RequestFormDialog({ open, title, busy, addAnother, onSubmit, onC
     </>
   );
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && !busy && onClose()}>
       {open && (
         <DialogContent size="md" title={title} footer={footer}>
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{children}</div>
@@ -51,19 +51,19 @@ export function RequestPeriodFields({ idPrefix: id, values, errors, set, afterDa
   return (
     <>
       <FormField type="date" name="requested_date" id={`${id}-date`} label="Requested Date" required value={values.requested_date}
-        onChange={(v) => set({ requested_date: v })} error={errors.requested_date} />
+        onChange={(value) => set({ requested_date: value })} error={errors.requested_date} />
       {afterDate}
       {!values.is_permanent && (
         <FormField type="date" name="requested_till" id={`${id}-till`} label="Requested Till" required value={values.requested_till}
-          onChange={(v) => set({ requested_till: v })} error={errors.requested_till} />
+          onChange={(value) => set({ requested_till: value })} error={errors.requested_till} />
       )}
       <div className="sm:col-span-2">
         <FormField type="textarea" name="description" id={`${id}-description`} label="Description" required rows={3} maxLength={255}
-          placeholder="Description" value={values.description} onChange={(v) => set({ description: v })} error={errors.description} />
+          placeholder="Description" value={values.description} onChange={(value) => set({ description: value })} error={errors.description} />
       </div>
       {permanent && (
         <FormField type="switch" name="is_permanent" id={`${id}-permanent`} label="Permanent Request" value={values.is_permanent}
-          onChange={(v) => set({ is_permanent: v, requested_till: values.requested_till || values.requested_date })} />
+          onChange={(value) => set({ is_permanent: value, requested_till: values.requested_till || values.requested_date })} />
       )}
     </>
   );

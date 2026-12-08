@@ -11,28 +11,28 @@ import {
 
 /** Where a new upload lands: the uploads folder, or (cloud storage) a temp folder that never holds files for long. */
 const stageDir = (dir: string) => (isCloud() ? path.join(STAGING_ROOT, path.basename(dir)) : dir);
-const destination = (dir: string) => (_req: Request, _file: Express.Multer.File, cb: (e: Error | null, d: string) => void) => {
-  const d = stageDir(dir);
-  fs.mkdir(d, { recursive: true }, (err) => cb(err, d));
+const destination = (dir: string) => (_req: Request, _file: Express.Multer.File, callback: (error: Error | null, currentDestination: string) => void) => {
+  const directory = stageDir(dir);
+  fs.mkdir(directory, { recursive: true }, (err) => callback(err, directory));
 };
 
 const STORE_FAILED = 'The file could not be saved. Please try again';
 
 /** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
 function matchesType(file: string, mime: string): boolean {
-  const fd = fs.openSync(file, 'r');
-  const b = Buffer.alloc(12);
-  const n = fs.readSync(fd, b, 0, 12, 0);
-  fs.closeSync(fd);
+  const fileDescriptor = fs.openSync(file, 'r');
+  const buffer = Buffer.alloc(12);
+  const bytesRead = fs.readSync(fileDescriptor, buffer, 0, 12, 0);
+  fs.closeSync(fileDescriptor);
   // Plain text has no signature: accept a non-empty file without NUL bytes at the start.
-  if (mime === 'text/plain') return n > 0 && !b.subarray(0, n).includes(0);
-  if (mime === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-  if (mime === 'image/png') return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  if (mime === 'image/webp') return b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP';
-  if (mime === 'application/pdf') return b.toString('ascii', 0, 5) === '%PDF-';
+  if (mime === 'text/plain') return bytesRead > 0 && !buffer.subarray(0, bytesRead).includes(0);
+  if (mime === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mime === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mime === 'image/webp') return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (mime === 'application/pdf') return buffer.toString('ascii', 0, 5) === '%PDF-';
   // .doc / .xls are OLE compound files; .docx / .xlsx are ZIP archives.
-  if (mime === 'application/msword' || mime === 'application/vnd.ms-excel') return b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
-  if (mime.startsWith('application/vnd.openxmlformats-officedocument.')) return b.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  if (mime === 'application/msword' || mime === 'application/vnd.ms-excel') return buffer.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  if (mime.startsWith('application/vnd.openxmlformats-officedocument.')) return buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
   return false;
 }
 
@@ -47,29 +47,29 @@ interface UploadOptions {
 }
 
 /** Single-file upload: random file name, allowed types only, size limit, content check. */
-function singleUpload(o: UploadOptions): RequestHandler {
-  const fail = (msg: string) => AppError.unprocessable(msg, { [o.field]: msg });
+function singleUpload(uploadOptions: UploadOptions): RequestHandler {
+  const fail = (msg: string) => AppError.unprocessable(msg, { [uploadOptions.field]: msg });
   const handler = multer({
     storage: multer.diskStorage({
-      destination: destination(o.dir),
-      filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
+      destination: destination(uploadOptions.dir),
+      filename: (_req, file, callback) => callback(null, `${crypto.randomUUID()}${uploadOptions.types[file.mimetype] ?? ''}`),
     }),
-    limits: { fileSize: o.maxBytes, files: 1, fields: o.fields ?? 0, fieldSize: o.fieldSize ?? 1024 },
-    fileFilter: (_req, file, cb) => (o.types[file.mimetype] ? cb(null, true) : cb(fail(o.invalid))),
-  }).single(o.field);
+    limits: { fileSize: uploadOptions.maxBytes, files: 1, fields: uploadOptions.fields ?? 0, fieldSize: uploadOptions.fieldSize ?? 1024 },
+    fileFilter: (_req, file, fileFilterCallback) => (uploadOptions.types[file.mimetype] ? fileFilterCallback(null, true) : fileFilterCallback(fail(uploadOptions.invalid))),
+  }).single(uploadOptions.field);
 
   return (req: Request, res: Response, next: NextFunction) => {
     handler(req, res, (err: unknown) => {
-      if (err instanceof multer.MulterError) return next(fail(err.code === 'LIMIT_FILE_SIZE' ? o.tooBig : 'Invalid upload'));
+      if (err instanceof multer.MulterError) return next(fail(err.code === 'LIMIT_FILE_SIZE' ? uploadOptions.tooBig : 'Invalid upload'));
       if (err) return next(err);
-      if (!req.file) return o.optional ? next() : next(fail(o.missing));
+      if (!req.file) return uploadOptions.optional ? next() : next(fail(uploadOptions.missing));
       const file = req.file.path;
       if (!matchesType(file, req.file.mimetype)) {
         fs.rmSync(file, { force: true });
-        return next(fail(o.invalid));
+        return next(fail(uploadOptions.invalid));
       }
       // Valid: move it to cloud storage (a no-op on the local driver).
-      storeFile(file).then(() => next(), () => { fs.rmSync(file, { force: true }); next(AppError.unprocessable(STORE_FAILED, { [o.field]: STORE_FAILED })); });
+      storeFile(file).then(() => next(), () => { fs.rmSync(file, { force: true }); next(AppError.unprocessable(STORE_FAILED, { [uploadOptions.field]: STORE_FAILED })); });
     });
   };
 }
@@ -90,16 +90,16 @@ export const uploadEmployeeDocument = singleUpload({
 });
 
 /** Several files in one field (all checked like a single upload); stops at the first bad file and removes them all. */
-function multiUpload(o: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooMany: string }): RequestHandler {
-  const fail = (msg: string) => AppError.unprocessable(msg, { [o.field]: msg });
+function multiUpload(options: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooMany: string }): RequestHandler {
+  const fail = (msg: string) => AppError.unprocessable(msg, { [options.field]: msg });
   const handler = multer({
     storage: multer.diskStorage({
-      destination: destination(o.dir),
-      filename: (_req, file, cb) => cb(null, `${crypto.randomUUID()}${o.types[file.mimetype] ?? ''}`),
+      destination: destination(options.dir),
+      filename: (_req, file, callback) => callback(null, `${crypto.randomUUID()}${options.types[file.mimetype] ?? ''}`),
     }),
-    limits: { fileSize: o.maxBytes, files: o.maxFiles, fields: 0 },
-    fileFilter: (_req, file, cb) => (o.types[file.mimetype] ? cb(null, true) : cb(fail(o.invalid))),
-  }).array(o.field, o.maxFiles);
+    limits: { fileSize: options.maxBytes, files: options.maxFiles, fields: 0 },
+    fileFilter: (_req, file, fileFilterCallback) => (options.types[file.mimetype] ? fileFilterCallback(null, true) : fileFilterCallback(fail(options.invalid))),
+  }).array(options.field, options.maxFiles);
 
   return (req: Request, res: Response, next: NextFunction) => {
     handler(req, res, (err: unknown) => {
@@ -107,15 +107,15 @@ function multiUpload(o: Omit<UploadOptions, 'fields'> & { maxFiles: number; tooM
       const drop = () => files.forEach((file) => fs.rmSync(file.path, { force: true }));
       if (err instanceof multer.MulterError) {
         drop();
-        const msg = err.code === 'LIMIT_FILE_SIZE' ? o.tooBig : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' ? o.tooMany : 'Invalid upload';
+        const msg = err.code === 'LIMIT_FILE_SIZE' ? options.tooBig : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' ? options.tooMany : 'Invalid upload';
         return next(fail(msg));
       }
       if (err) { drop(); return next(err); }
-      if (!files.length) return next(fail(o.missing));
-      if (files.some((file) => !matchesType(file.path, file.mimetype))) { drop(); return next(fail(o.invalid)); }
+      if (!files.length) return next(fail(options.missing));
+      if (files.some((file) => !matchesType(file.path, file.mimetype))) { drop(); return next(fail(options.invalid)); }
       Promise.all(files.map((file) => storeFile(file.path))).then(() => next(), () => {
         files.forEach((file) => void deleteStored(file.path));
-        next(AppError.unprocessable(STORE_FAILED, { [o.field]: STORE_FAILED }));
+        next(AppError.unprocessable(STORE_FAILED, { [options.field]: STORE_FAILED }));
       });
     });
   };

@@ -16,7 +16,7 @@ export function TemporaryPasswordDialog({ data, onClose }: Props) {
     catch { toast.error('Copy failed. Select the password and copy it yourself.'); }
   };
   return (
-    <Dialog open={!!data} onOpenChange={(o) => { if (!o) { setCopied(false); onClose(); } }}>
+    <Dialog open={!!data} onOpenChange={(open) => { if (!open) { setCopied(false); onClose(); } }}>
       <DialogContent title="Temporary password" size="sm"
         footer={<Button onClick={() => { setCopied(false); onClose(); }}>Done</Button>}>
         {data && (

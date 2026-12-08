@@ -11,7 +11,7 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ applyEmployeeScope: vi.fn((q) => q), employeesInScope: vi.fn(async () => true) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ applyEmployeeScope: vi.fn((queryBuilder) => queryBuilder), employeesInScope: vi.fn(async () => true) }));
 vi.mock('../../../src/repositories/employee/employee.employees.repository.js', () => ({
   PERSONAL_GROUP: ['email', 'phone', 'dob'],
   employeeRepository: { list: vi.fn(), findById: vi.fn(), exists: vi.fn(), update: vi.fn(), create: vi.fn(), nextBadgeId: vi.fn() },
@@ -107,10 +107,10 @@ describe('role-based access', () => {
     expect(weak.body.errors.new_password).toMatch(/15/);
     const wrong = await agent.post('/api/auth/change-password').send({ current_password: 'nope', new_password: 'a long and quiet river' });
     expect(wrong.body.errors.current_password).toMatch(/incorrect/);
-    const ok = await agent.post('/api/auth/change-password').send({ current_password: 'admin', new_password: 'a long and quiet river' });
-    expect(ok.status).toBe(200);
+    const response = await agent.post('/api/auth/change-password').send({ current_password: 'admin', new_password: 'a long and quiet river' });
+    expect(response.status).toBe(200);
     expect(users.setPassword).toHaveBeenCalledWith(5, expect.any(String), { mustChange: false, tempExpiresAt: null });
-    expect(String(ok.headers['set-cookie'])).toMatch(/ws_session=/);
+    expect(String(response.headers['set-cookie'])).toMatch(/ws_session=/);
   });
 
   it("doesn't let HR assign a role with more power than their own", async () => {

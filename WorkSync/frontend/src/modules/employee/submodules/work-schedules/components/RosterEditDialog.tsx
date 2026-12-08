@@ -35,8 +35,8 @@ export function RosterEditDialog({ target, shifts, onClose }: { target: RosterEd
   }, [target]);
 
   const set = (patch: Partial<Values>) => {
-    setValues((v) => ({ ...v, ...patch }));
-    setErrors((e) => { const next = { ...e }; for (const k of Object.keys(patch) as (keyof Values)[]) delete next[k]; return next; });
+    setValues((previousValues) => ({ ...previousValues, ...patch }));
+    setErrors((previousErrors) => { const next = { ...previousErrors }; for (const key of Object.keys(patch) as (keyof Values)[]) delete next[key]; return next; });
   };
 
   const save = async (clear: boolean) => {
@@ -69,18 +69,18 @@ export function RosterEditDialog({ target, shifts, onClose }: { target: RosterEd
     </>
   );
   return (
-    <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
       {target && (
         <DialogContent size="md" title="Edit Shift Roster" footer={footer}>
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <p className="text-sm text-text-soft sm:col-span-2">
               {personLabel(target.employee)}: {target.cell.off ? 'day off' : (target.cell.shift_name ?? 'no shift')} on {formatDate(target.cell.date)}. The change only affects the days you choose.
             </p>
-            <FormField type="date" name="date_from" id="re-from" label="From Date" required value={values.date_from} error={errors.date_from} onChange={(v) => set({ date_from: v })} />
-            <FormField type="date" name="date_to" id="re-to" label="To Date" value={values.date_to} error={errors.date_to} onChange={(v) => set({ date_to: v })} />
+            <FormField type="date" name="date_from" id="re-from" label="From Date" required value={values.date_from} error={errors.date_from} onChange={(value) => set({ date_from: value })} />
+            <FormField type="date" name="date_to" id="re-to" label="To Date" value={values.date_to} error={errors.date_to} onChange={(value) => set({ date_to: value })} />
             <FormField type="select" name="shift" id="re-shift" label="Shift" required placeholder="Select option" clearable={false} className="sm:col-span-2"
               options={[...shifts.map((shift) => ({ value: String(shift.id), label: shift.name })), { value: OFF, label: 'Day off' }]} value={values.shift} error={errors.shift ?? errors.employee}
-              onChange={(v) => set({ shift: v })} />
+              onChange={(value) => set({ shift: value })} />
           </div>
         </DialogContent>
       )}

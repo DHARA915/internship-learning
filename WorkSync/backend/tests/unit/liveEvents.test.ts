@@ -24,18 +24,18 @@ describe('liveEvents', () => {
   it('streams a change event after a successful change, not after a failed one', async () => {
     const base = await start();
     const chunks: string[] = [];
-    const res = await new Promise<IncomingMessage>((ok) => get(`${base}/events`, ok));
+    const res = await new Promise<IncomingMessage>((resolve) => get(`${base}/events`, resolve));
     expect(res.headers['content-type']).toBe('text/event-stream');
     expect(res.headers['cache-control']).toContain('no-transform');
-    res.setEncoding('utf8').on('data', (c: string) => chunks.push(c));
-    await new Promise((r) => setTimeout(r, 50));
+    res.setEncoding('utf8').on('data', (event: string) => chunks.push(event));
+    await new Promise((resolve) => setTimeout(resolve, 50));
 
     await fetch(`${base}/fail`, { method: 'POST' });
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(chunks.join('')).not.toContain('event: change');
 
     await fetch(`${base}/ok`, { method: 'POST' });
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(chunks.join('')).toContain('event: change\ndata: {"topic":"t"}');
     res.destroy();
   });

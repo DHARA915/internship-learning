@@ -24,8 +24,8 @@ export const useFaqTags = () => useQuery({ queryKey: queryKeys.faq.tags(), query
 
 /** Every FAQ change refreshes categories (their counts), FAQ lists and tags. */
 export function useFaqMutations() {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.faq.all });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.faq.all });
   return {
     saveCategory: useMutation({
       mutationFn: ({ id, input }: { id?: number; input: FaqCategoryInput }) => (id ? faqService.updateCategory(id, input) : faqService.createCategory(input)),

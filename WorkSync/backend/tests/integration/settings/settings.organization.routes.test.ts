@@ -10,11 +10,11 @@ vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (a
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/settings/settings.organization.repository.js', () => ({
-  orgLabel: (t: string) => ({ companies: 'Company', departments: 'Department', 'job-positions': 'Job position', 'job-roles': 'Job role' })[t],
+  orgLabel: (text: string) => ({ companies: 'Company', departments: 'Department', 'job-positions': 'Job position', 'job-roles': 'Job role' })[text],
   organizationRepository: {
     list: vi.fn(), findById: vi.fn(), findNames: vi.fn(), create: vi.fn(), update: vi.fn(), clearHq: vi.fn(),
     usage: vi.fn(async () => new Map()), remove: vi.fn(), activeEmployeeExists: vi.fn(async () => true),
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({})),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({})),
   },
 }));
 
@@ -81,8 +81,8 @@ describe('/api/organization/:type', () => {
     expect((await agent.put('/api/organization/job-roles/9').send({ name: 'Lead', job_position_id: 2 })).status).toBe(404);
     repo.findById.mockResolvedValue({ id: 9, name: 'Lead' } as never);
     repo.update.mockResolvedValue(true);
-    const ok = await agent.put('/api/organization/job-roles/9').send({ name: 'Tech Lead', job_position_id: 2 });
-    expect(ok.status).toBe(200);
+    const response = await agent.put('/api/organization/job-roles/9').send({ name: 'Tech Lead', job_position_id: 2 });
+    expect(response.status).toBe(200);
     expect(repo.update).toHaveBeenCalledWith('job-roles', 9, { name: 'Tech Lead', job_position_id: 2 }, {});
   });
 

@@ -53,16 +53,16 @@ export default function EmployeeProfilePage() {
   const [search, setSearch] = useSearchParams();
   // Keeps the current employee on screen while ‹ › loads the next one (no full-page loader flash).
   const { data, isPending, isError, error, isPlaceholderData } = useEmployee(id, { keepPrevious: true });
-  const m = useEmployeeMutations();
+  const mutations = useEmployeeMutations();
   const [confirm, setConfirm] = useState<Confirm>(null);
 
   // ‹ › follow the list page's filters and sort.
-  const list = useAppSelector((s) => s.employeeList);
+  const list = useAppSelector((state) => state.employeeList);
   const listParams = useMemo(() => ({ sort: list.sort, order: list.order, search: list.search || undefined, ...list.filters }), [list.sort, list.order, list.search, list.filters]);
   const { data: ids } = useEmployeeNeighbours(listParams);
-  const at = ids?.indexOf(id) ?? -1;
-  const prevId = at > 0 ? ids![at - 1] : undefined;
-  const nextId = at >= 0 && ids && at < ids.length - 1 ? ids[at + 1] : undefined;
+  const position = ids?.indexOf(id) ?? -1;
+  const prevId = position > 0 ? ids![position - 1] : undefined;
+  const nextId = position >= 0 && ids && position < ids.length - 1 ? ids[position + 1] : undefined;
 
   const name = data ? `${data.summary.full_name}${data.employee.badge_id ? ` (${data.employee.badge_id})` : ''}` : undefined;
   useDocumentTitle(data?.summary.full_name ?? 'Employee');
@@ -77,7 +77,7 @@ export default function EmployeeProfilePage() {
   const tabs = allTabs.filter((allTab) => !allTab.live || !tabNeeds[allTab.live] || tabNeeds[allTab.live]!.some((tabNeed) => reaches(tabNeed, id)));
   const tabId = tabs.some((tab) => tab.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   usePrefetchEmployees([prevId, nextId], tabId);
-  const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });
+  const selectTab = (text: string) => setSearch(text === DEFAULT_PROFILE_TAB ? {} : { tab: text }, { replace: true });
 
   if (isPending) return <PageLoader inline />;
   if (isError && error instanceof ApiError && error.status === 403) return <NoAccess />;
@@ -85,11 +85,11 @@ export default function EmployeeProfilePage() {
   const active = data.employee.is_active;
 
   const runConfirm = () => {
-    if (confirm === 'delete') m.remove.mutate([id], {
+    if (confirm === 'delete') mutations.remove.mutate([id], {
       onSuccess: () => { toast.success('Employee deleted successfully.'); navigate(paths.employee.list(), { replace: true }); },
       onError: (err) => { toast.error(err.message); setConfirm(null); },
     });
-    else m.setActive.mutate({ ids: [id], isActive: !active }, {
+    else mutations.setActive.mutate({ ids: [id], isActive: !active }, {
       onSuccess: () => { toast.success(active ? 'Employee archived successfully.' : 'Employee un-archived successfully.'); setConfirm(null); },
       onError: (err) => { toast.error(err.message); setConfirm(null); },
     });
@@ -133,7 +133,7 @@ export default function EmployeeProfilePage() {
           </TabsContent>
         ))}
       </Tabs>
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={m.remove.isPending || m.setActive.isPending}
+      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={mutations.remove.isPending || mutations.setActive.isPending}
         confirmLabel={confirm === 'delete' ? 'Delete' : active ? 'Archive' : 'Un-archive'}
         message={confirm === 'delete' ? `Do you want to delete "${data.summary.full_name}"? This cannot be undone.`
           : `Do you want to ${active ? 'archive' : 'un-archive'} "${data.summary.full_name}"?`}

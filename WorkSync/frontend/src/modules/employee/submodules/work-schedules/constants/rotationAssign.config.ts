@@ -23,7 +23,7 @@ export const BASED_ON_LABEL: Record<BasedOn, string> = { after: 'After', weekend
 
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((date) => ({ value: date, label: date.charAt(0).toUpperCase() + date.slice(1) }));
 export const MONTH_DAYS = [
-  ...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })),
+  ...Array.from({ length: 31 }, (_, index) => ({ value: String(index + 1), label: String(index + 1) })),
   { value: 'last', label: 'Last day' },
 ];
 

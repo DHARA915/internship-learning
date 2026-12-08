@@ -34,7 +34,7 @@ interface SettingsFormDialogProps {
  */
 export function SettingsFormDialog({ open, onClose, resetKey, ...rest }: SettingsFormDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && onClose()}>
       {open && <Body key={resetKey} onClose={onClose} {...rest} />}
     </Dialog>
   );
@@ -50,8 +50,8 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
   const lastStep = !steps || step === steps.length - 1;
   const wideForm = shown.length > 3;
 
-  const set = (name: string, v: SettingsValue) => {
-    setValues((s) => ({ ...s, [name]: v }));
+  const set = (name: string, settingsValue: SettingsValue) => {
+    setValues((previousValues) => ({ ...previousValues, [name]: settingsValue }));
     if (errors[name]) setErrors(({ [name]: _gone, ...others }) => others);
   };
   const missingIn = (list: SettingsField[]) => Object.fromEntries(list.filter((settingsField) => isMissing(settingsField, values[settingsField.name]))
@@ -60,7 +60,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
   const next = () => {
     const missing = missingIn(shown);
     if (Object.keys(missing).length) setErrors(missing);
-    else setStep((s) => s + 1);
+    else setStep((previousStep) => previousStep + 1);
   };
 
   const save = async (addAnother: boolean) => {
@@ -87,7 +87,7 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
   return (
     <DialogContent title={title} size={size ?? (wideForm || steps ? 'lg' : 'md')} footer={
       <>
-        {steps && step > 0 && <Button variant="secondary" disabled={saving} onClick={() => setStep((s) => s - 1)}><ChevronLeft className="size-4" /> Back</Button>}
+        {steps && step > 0 && <Button variant="secondary" disabled={saving} onClick={() => setStep((previousStep) => previousStep - 1)}><ChevronLeft className="size-4" /> Back</Button>}
         {!lastStep ? (
           <Button onClick={next}>Next <ChevronRight className="size-4" /></Button>
         ) : (
@@ -114,31 +114,31 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
         </ol>
       )}
       <form noValidate className={cn('grid gap-4', wideForm && 'sm:grid-cols-2')}
-        onSubmit={(e) => { e.preventDefault(); if (lastStep) void save(false); else next(); }}>
+        onSubmit={(event) => { event.preventDefault(); if (lastStep) void save(false); else next(); }}>
         {shown.map((settingsField, index) => {
           const common = {
             name: settingsField.name, id: `${idPrefix}-${settingsField.name}`, label: settingsField.label, required: settingsField.required, error: errors[settingsField.name],
             disabled: settingsField.disabledIf?.(values), className: cn(settingsField.wide && 'sm:col-span-2'),
           };
-          const v = values[settingsField.name];
+          const settingsValue = values[settingsField.name];
           switch (settingsField.type) {
             case 'checkbox':
-              return <FormField key={settingsField.name} type="checkbox" {...common} value={Boolean(v)} onChange={(x) => set(settingsField.name, x)} helperText={settingsField.help} />;
+              return <FormField key={settingsField.name} type="checkbox" {...common} value={Boolean(settingsValue)} onChange={(value) => set(settingsField.name, value)} helperText={settingsField.help} />;
             case 'switch':
-              return <FormField key={settingsField.name} type="switch" {...common} help={settingsField.help} value={Boolean(v)} onChange={(x) => set(settingsField.name, x)} />;
+              return <FormField key={settingsField.name} type="switch" {...common} help={settingsField.help} value={Boolean(settingsValue)} onChange={(value) => set(settingsField.name, value)} />;
             case 'select':
-              return <FormField key={settingsField.name} type="select" {...common} help={settingsField.help} value={String(v ?? '')} onChange={(x) => set(settingsField.name, x ?? '')}
+              return <FormField key={settingsField.name} type="select" {...common} help={settingsField.help} value={String(settingsValue ?? '')} onChange={(value) => set(settingsField.name, value ?? '')}
                 options={settingsField.options ?? []} placeholder={settingsField.placeholder ?? `---Choose ${settingsField.label}---`} clearable={!settingsField.required} />;
             case 'multiselect':
-              return <FormField key={settingsField.name} type="multiselect" {...common} help={settingsField.help} value={(v as string[]) ?? []} onChange={(x) => set(settingsField.name, x)}
+              return <FormField key={settingsField.name} type="multiselect" {...common} help={settingsField.help} value={(settingsValue as string[]) ?? []} onChange={(currentValues) => set(settingsField.name, currentValues)}
                 options={settingsField.options ?? []} placeholder={settingsField.placeholder ?? ''} />;
             case 'selects':
-              return <SelectList key={settingsField.name} idPrefix={idPrefix} field={settingsField} value={(v as string[]) ?? []} error={errors[settingsField.name]} onChange={(x) => set(settingsField.name, x)} />;
+              return <SelectList key={settingsField.name} idPrefix={idPrefix} field={settingsField} value={(settingsValue as string[]) ?? []} error={errors[settingsField.name]} onChange={(currentValues) => set(settingsField.name, currentValues)} />;
             case 'lines':
               return <FormField key={settingsField.name} type="textarea" {...common} help={settingsField.help} rows={4} placeholder={settingsField.placeholder}
-                value={(v as string[]).join('\n')} onChange={(x) => set(settingsField.name, x.split('\n'))} />;
+                value={(settingsValue as string[]).join('\n')} onChange={(value) => set(settingsField.name, value.split('\n'))} />;
             default:
-              return <FormField key={settingsField.name} type={settingsField.type} {...common} help={settingsField.help} value={String(v ?? '')} onChange={(x) => set(settingsField.name, x)}
+              return <FormField key={settingsField.name} type={settingsField.type} {...common} help={settingsField.help} value={String(settingsValue ?? '')} onChange={(value) => set(settingsField.name, value)}
                 maxLength={settingsField.maxLength} placeholder={settingsField.placeholder ?? settingsField.label} autoFocus={index === 0 && settingsField.type === 'text'}
                 inputClassName={settingsField.type === 'color' ? 'h-9 w-20 cursor-pointer p-1' : undefined} />;
           }
@@ -150,27 +150,27 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
 }
 
 /** Horilla rotating shift form: "Shift 1", "Shift 2" … and "Add more shift..". Each value can be picked once. */
-function SelectList({ idPrefix, field: f, value, error, onChange }: { idPrefix: string; field: SettingsField; value: string[]; error?: string; onChange: (v: string[]) => void }) {
-  const min = f.min ?? 1;
+function SelectList({ idPrefix, field: field, value, error, onChange }: { idPrefix: string; field: SettingsField; value: string[]; error?: string; onChange: (values: string[]) => void }) {
+  const min = field.min ?? 1;
   const items = value.length >= min ? value : [...value, ...Array<string>(min - value.length).fill('')];
-  const put = (i: number, v: string) => onChange(items.map((item, index) => (index === i ? v : item)));
+  const put = (currentIndex: number, currentValue: string) => onChange(items.map((item, index) => (index === currentIndex ? currentValue : item)));
   return (
     <div className="grid gap-4 sm:col-span-2">
       {items.map((item, index) => (
         <div key={index} className="flex items-end gap-2">
-          <FormField type="select" name={`${f.name}-${index}`} id={`${idPrefix}-${f.name}-${index}`} label={`${f.label} ${index + 1}`} required={f.required && index < min}
-            className="min-w-0 flex-1" value={item} onChange={(v) => put(index, v ?? '')} clearable={index >= min}
-            options={(f.options ?? []).filter((option) => option.value === item || !items.includes(option.value))} placeholder={`---Choose ${f.label} ${index + 1}---`} />
+          <FormField type="select" name={`${field.name}-${index}`} id={`${idPrefix}-${field.name}-${index}`} label={`${field.label} ${index + 1}`} required={field.required && index < min}
+            className="min-w-0 flex-1" value={item} onChange={(currentValue) => put(index, currentValue ?? '')} clearable={index >= min}
+            options={(field.options ?? []).filter((option) => option.value === item || !items.includes(option.value))} placeholder={`---Choose ${field.label} ${index + 1}---`} />
           {index >= min && (
-            <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${f.label} ${index + 1}`} onClick={() => onChange(items.filter((_, currentIndex) => currentIndex !== index))}>
+            <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${field.label} ${index + 1}`} onClick={() => onChange(items.filter((_, currentIndex) => currentIndex !== index))}>
               <X className="size-4" />
             </Button>
           )}
         </div>
       ))}
       {error && <p role="alert" className="-mt-2 text-xs text-destructive">{error}</p>}
-      {items.length < (f.max ?? 10) && (
-        <Button variant="link" className="justify-self-end text-sm" onClick={() => onChange([...items, ''])}>{f.addLabel ?? 'Add more..'}</Button>
+      {items.length < (field.max ?? 10) && (
+        <Button variant="link" className="justify-self-end text-sm" onClick={() => onChange([...items, ''])}>{field.addLabel ?? 'Add more..'}</Button>
       )}
     </div>
   );

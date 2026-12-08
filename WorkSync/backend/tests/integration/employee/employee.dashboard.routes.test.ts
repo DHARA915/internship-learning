@@ -9,7 +9,7 @@ import { adminUser } from '../../fixtures/users.js';
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
-vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((q: unknown) => q) }));
+vi.mock('../../../src/repositories/access/access.scope.js', () => ({ employeesInScope: vi.fn(async () => true), applyEmployeeScope: vi.fn((queryBuilder: unknown) => queryBuilder) }));
 vi.mock('../../../src/repositories/employee/employee.dashboard.repository.js', () => ({
   employeeDashboardRepository: {
     distribution: vi.fn(), perManager: vi.fn(), jobPositions: vi.fn(), movement: vi.fn(), headcount: vi.fn(), newEmployees: vi.fn(), expiringDocuments: vi.fn(), pending: vi.fn(),
@@ -32,11 +32,11 @@ const repo = vi.mocked(employeeDashboardRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const grants = (scope: string, ...keys: string[]) => keys.map((currentKeys) => ({ role_id: 4, key: currentKeys, scope }));
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  access.expand.mockResolvedValue(g ? { roles: [ROLE], grants: g, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  access.expand.mockResolvedValue(grant ? { roles: [ROLE], grants: grant, fields: [] } : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;

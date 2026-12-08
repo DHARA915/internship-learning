@@ -1,7 +1,7 @@
 /** JSON text with object keys sorted, so equal values match whatever order their keys came in (Postgres jsonb sorts them). */
-const stable = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) =>
-  x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([key], [currentKey]) => key.localeCompare(currentKey))) : x);
+const stable = (value: unknown): string => JSON.stringify(value, (_k, item: unknown) =>
+  item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([key], [currentKey]) => key.localeCompare(currentKey))) : item);
 
 /** Deep equality for plain JSON values (preferences, column layouts …). */
-export const sameValue = (a: unknown, b: unknown) => stable(a) === stable(b);
+export const sameValue = (first: unknown, second: unknown) => stable(first) === stable(second);
 export { stable as stableJson };

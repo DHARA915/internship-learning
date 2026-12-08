@@ -44,23 +44,23 @@ export async function seed(knex: Knex): Promise<void> {
   const shift = await ids(knex, 'shifts', SHIFTS);
   const tag = await ids(knex, 'employee_tags', TAGS);
 
-  for (const [i, [first, last, gender]] of PEOPLE.entries()) {
-    const n = String(i + 1).padStart(4, '0');
+  for (const [index, [first, last, gender]] of PEOPLE.entries()) {
+    const serial = String(index + 1).padStart(4, '0');
     const slug = `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '');
     const [emp] = await knex('employees').insert({
-      badge_id: `EMP${n}`, first_name: first, last_name: last, email: `${slug}@example.com`,
-      phone: `+1 512 555 ${String(1000 + i * 37).slice(-4)}`, gender, country: 'United States', state: 'Texas', city: 'Austin',
-      marital_status: i % 3 ? 'Single' : 'Married', experience: (i % 9) + 1, is_active: i % 11 !== 10,
+      badge_id: `EMP${serial}`, first_name: first, last_name: last, email: `${slug}@example.com`,
+      phone: `+1 512 555 ${String(1000 + index * 37).slice(-4)}`, gender, country: 'United States', state: 'Texas', city: 'Austin',
+      marital_status: index % 3 ? 'Single' : 'Married', experience: (index % 9) + 1, is_active: index % 11 !== 10,
     }).returning('id');
     await knex('employee_work_info').insert({
       employee_id: emp.id,
-      work_type_id: workType[WORK_TYPES[i % WORK_TYPES.length]!], employee_type_id: empType[EMPLOYEE_TYPES[i % 4]!],
-      shift_id: shift[SHIFTS[i % SHIFTS.length]!], company_id: company.id,
+      work_type_id: workType[WORK_TYPES[index % WORK_TYPES.length]!], employee_type_id: empType[EMPLOYEE_TYPES[index % 4]!],
+      shift_id: shift[SHIFTS[index % SHIFTS.length]!], company_id: company.id,
       location: 'Austin, TX',
-      email: `${slug}@mycompany.com`, mobile: `+1 512 555 ${String(2000 + i * 41).slice(-4)}`,
-      date_joining: new Date(Date.UTC(2019 + (i % 6), i % 12, (i % 27) + 1)).toISOString().slice(0, 10),
+      email: `${slug}@mycompany.com`, mobile: `+1 512 555 ${String(2000 + index * 41).slice(-4)}`,
+      date_joining: new Date(Date.UTC(2019 + (index % 6), index % 12, (index % 27) + 1)).toISOString().slice(0, 10),
     });
-    if (i % 4 === 0) await knex('employee_work_info_tags').insert({ employee_id: emp.id, tag_id: tag[TAGS[i % TAGS.length]!] });
+    if (index % 4 === 0) await knex('employee_work_info_tags').insert({ employee_id: emp.id, tag_id: tag[TAGS[index % TAGS.length]!] });
   }
   await applySampleOrg(knex);
 }

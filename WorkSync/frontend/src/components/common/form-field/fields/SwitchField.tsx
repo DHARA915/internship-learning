@@ -6,7 +6,7 @@ import type { SwitchFieldProps } from './Types';
 export function SwitchField({ name, id = name, label, value = false, onChange, error, helperText, help, showError, required, disabled, className, look }: SwitchFieldProps) {
   return (
     <FieldWrapper {...{ id, label, required, error, helperText, help, look, className, showError }}>
-      <Switch id={id} checked={value} disabled={disabled} onCheckedChange={(c) => onChange?.(c, name)} />
+      <Switch id={id} checked={value} disabled={disabled} onCheckedChange={(checked) => onChange?.(checked, name)} />
     </FieldWrapper>
   );
 }

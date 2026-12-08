@@ -23,8 +23,8 @@ const initials = (text: string) => text.split(/\s+/).filter(Boolean).slice(0, 2)
 /** Horilla grouped list: one collapsible row per group with a count badge, its items inside (e.g. job positions by department). */
 export function GroupedList<T extends { id: number | string }>({ items, groupBy, itemLabel, header, actions, expandAll }: GroupedListProps<T>) {
   const groups = [...items.reduce((accumulator, item) => {
-    const g = groupBy(item);
-    accumulator.set(g.key, { label: g.label, items: [...(accumulator.get(g.key)?.items ?? []), item] });
+    const listGroup = groupBy(item);
+    accumulator.set(listGroup.key, { label: listGroup.label, items: [...(accumulator.get(listGroup.key)?.items ?? []), item] });
     return accumulator;
   }, new Map<string, { label: string; items: T[] }>())].sort((firstItem, secondItem) => firstItem[1].label.localeCompare(secondItem[1].label));
   const [open, setOpen] = useState<Record<string, boolean>>(() => (groups[0] ? { [groups[0][0]]: true } : {}));
@@ -38,7 +38,7 @@ export function GroupedList<T extends { id: number | string }>({ items, groupBy,
         const isOpen = expandAll || !!open[key];
         return (
           <div key={key} role="rowgroup" className="border-b border-border last:border-b-0">
-            <button type="button" aria-expanded={isOpen} onClick={() => setOpen((o) => ({ ...o, [key]: !isOpen }))}
+            <button type="button" aria-expanded={isOpen} onClick={() => setOpen((previousOpen) => ({ ...previousOpen, [key]: !isOpen }))}
               className="flex w-full items-center gap-3 bg-accent/60 px-4 py-2.5 text-left text-[13px] font-semibold hover:bg-accent">
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{group.items.length}</span>
               <span className="min-w-0 flex-1 truncate">{group.label}</span>

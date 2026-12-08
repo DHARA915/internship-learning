@@ -15,7 +15,7 @@ const MAX = 2000;
 /** Note tab: "<name>'s Notes" — write a note (Enter sends, Shift+Enter new line), newest first, delete with confirm. */
 export function NotesTab({ employeeId, name }: { employeeId: number; name: string }) {
   const { data: notes, isPending } = useEmployeeNotes(employeeId);
-  const m = useNoteMutations(employeeId);
+  const mutations = useNoteMutations(employeeId);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [confirmId, setConfirmId] = useState<number | null>(null);
@@ -23,10 +23,10 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
   const canAdd = reaches(PERMISSIONS.note.create, employeeId);
   const canDelete = reaches(PERMISSIONS.note.delete, employeeId);
 
-  const submit = (e?: FormEvent) => {
-    e?.preventDefault();
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
     if (!text.trim()) { setError('Write a note first'); return; }
-    m.add.mutate(text.trim(), {
+    mutations.add.mutate(text.trim(), {
       onSuccess: () => { setText(''); setError(''); toast.success('Note added successfully.'); },
       onError: (err) => toast.error(err.message),
     });
@@ -38,11 +38,11 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
       {canAdd && <form onSubmit={submit} noValidate>
         <div className={`flex items-end gap-2 rounded-full border bg-muted px-4 py-1.5 focus-within:border-primary-hover ${error ? 'border-destructive' : 'border-transparent'}`}>
           <textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} value={text}
-            onChange={(e) => { setText(e.target.value); if (error) setError(''); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
+            onChange={(event) => { setText(event.target.value); if (error) setError(''); }}
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } }}
             className="max-h-32 min-h-7 flex-1 resize-none bg-transparent py-1 text-[13px] outline-none field-sizing-content placeholder:text-muted-foreground" />
-          <Button type="submit" variant="ghost" size="iconSm" aria-label="Add note" disabled={m.add.isPending} className="text-primary hover:bg-transparent hover:text-primary-hover disabled:opacity-50">
-            {m.add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+          <Button type="submit" variant="ghost" size="iconSm" aria-label="Add note" disabled={mutations.add.isPending} className="text-primary hover:bg-transparent hover:text-primary-hover disabled:opacity-50">
+            {mutations.add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>
         </div>
         {error && <p role="alert" className="mt-1 px-4 text-xs text-destructive">{error}</p>}
@@ -70,9 +70,9 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
           ))}
         </ul>
       )}
-      <ConfirmDialog open={confirmId !== null} onOpenChange={(o) => !o && setConfirmId(null)} busy={m.remove.isPending} confirmLabel="Delete"
+      <ConfirmDialog open={confirmId !== null} onOpenChange={(open) => !open && setConfirmId(null)} busy={mutations.remove.isPending} confirmLabel="Delete"
         message="Do you want to delete this note?"
-        onConfirm={() => confirmId !== null && m.remove.mutate(confirmId, {
+        onConfirm={() => confirmId !== null && mutations.remove.mutate(confirmId, {
           onSuccess: () => { toast.success('Note deleted successfully.'); setConfirmId(null); },
           onError: (err) => { toast.error(err.message); setConfirmId(null); },
         })} />

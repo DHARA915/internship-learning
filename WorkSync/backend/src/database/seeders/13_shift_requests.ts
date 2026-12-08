@@ -21,9 +21,9 @@ const SAMPLES: Sample[] = [
 ];
 
 const day = (offset: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
 /** A few requests in every status, including swaps, so both Requests tabs aren't empty. */
@@ -36,16 +36,16 @@ export async function seed(knex: Knex): Promise<void> {
     if (key === 'report') return daniel && base().where('w.reporting_manager_id', daniel.id).orderBy('e.id');
     return key.includes('@') ? base().where('e.email', key) : base().where('e.badge_id', key);
   };
-  for (const s of SAMPLES) {
-    const emp = await find(s.who);
-    const partner = s.partner ? await find(s.partner) : undefined;
-    const shiftId = s.shift.startsWith('shift-of:') ? (await find(s.shift.slice(9)))?.shift_id : shifts.get(s.shift);
-    if (!emp || !shiftId || shiftId === emp.shift_id || (s.partner && (!partner || partner.id === emp.id))) continue;
-    const status = s.status ?? 'requested';
+  for (const sample of SAMPLES) {
+    const emp = await find(sample.who);
+    const partner = sample.partner ? await find(sample.partner) : undefined;
+    const shiftId = sample.shift.startsWith('shift-of:') ? (await find(sample.shift.slice(9)))?.shift_id : shifts.get(sample.shift);
+    if (!emp || !shiftId || shiftId === emp.shift_id || (sample.partner && (!partner || partner.id === emp.id))) continue;
+    const status = sample.status ?? 'requested';
     await knex('shift_requests').insert({
-      employee_id: emp.id, shift_id: shiftId, previous_shift_id: emp.shift_id, requested_date: day(s.from),
-      requested_till: s.till === null ? null : day(s.till), is_permanent: s.till === null, description: s.description, status,
-      reallocate_to: partner?.id ?? null, partner_previous_shift_id: partner?.shift_id ?? null, partner_response: partner ? s.response : null,
+      employee_id: emp.id, shift_id: shiftId, previous_shift_id: emp.shift_id, requested_date: day(sample.from),
+      requested_till: sample.till === null ? null : day(sample.till), is_permanent: sample.till === null, description: sample.description, status,
+      reallocate_to: partner?.id ?? null, partner_previous_shift_id: partner?.shift_id ?? null, partner_response: partner ? sample.response : null,
       decided_at: status === 'requested' ? null : knex.fn.now(),
     });
   }

@@ -1,4 +1,4 @@
-import { FEATURES, FIELD_GROUPS, P, SCOPES, type FieldAccess, type FieldGroup, type Scope } from '../../constants/permissions.js';
+import { FEATURES, FIELD_GROUPS, PERMISSION_KEYS, SCOPES, type FieldAccess, type FieldGroup, type Scope } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { roleRepository, type RoleRow } from '../../repositories/access/access.role.repository.js';
 import { accessService } from './access.service.js';
@@ -12,7 +12,7 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').re
 
 /** Why the actor can't edit this role, or null when they can. */
 async function editBlock(actor: ResolvedAccess, role: RoleRow): Promise<string | null> {
-  if (!accessService.can(actor, P.role.edit)) return "You don't have permission to edit roles";
+  if (!accessService.can(actor, PERMISSION_KEYS.role.edit)) return "You don't have permission to edit roles";
   if (role.grants_all) return 'Super Admin always has every permission';
   if (!actor.all && actor.roles.some((currentRole) => currentRole.id === role.id)) return "You can't change a role you hold (including roles yours inherit from)";
   return null;
@@ -25,7 +25,7 @@ export const roleService = {
   },
 
   async list(access: ResolvedAccess) {
-    accessService.require(access, P.role.view);
+    accessService.require(access, PERMISSION_KEYS.role.view);
     const [roles, { grants, fields }] = await Promise.all([roleRepository.list(), roleRepository.grantsByRole()]);
     return Promise.all(roles.map(async (role) => ({
       ...role,
@@ -36,7 +36,7 @@ export const roleService = {
   },
 
   async create(actor: Actor, input: CreateRoleInput) {
-    accessService.require(actor.access, P.role.edit);
+    accessService.require(actor.access, PERMISSION_KEYS.role.edit);
     if (input.parent_role_id) {
       const parent = await roleRepository.findById(input.parent_role_id);
       if (!parent) throw AppError.unprocessable('Please correct the highlighted fields', { parent_role_id: 'Role not found' });
@@ -46,7 +46,7 @@ export const roleService = {
     }
     let key = slug(input.name);
     const existing = new Set((await roleRepository.list()).map((roleRow) => roleRow.key));
-    for (let i = 2; existing.has(key); i++) key = `${slug(input.name)}_${i}`;
+    for (let index = 2; existing.has(key); index++) key = `${slug(input.name)}_${index}`;
     const id = await roleRepository.create({ key, name: input.name, description: input.description, parent_role_id: input.parent_role_id });
     await auditService.record({ actorId: actor.userId, action: 'role.created', targetType: 'role', targetId: id, ip: actor.ip, details: { name: input.name } });
     return (await this.list(actor.access)).find((row) => row.id === id)!;
@@ -70,8 +70,8 @@ export const roleService = {
     // Effective result = inherited (parent chain) + the new own grants.
     const inherited = role.parent_role_id ? await accessService.rolesAccess([role.parent_role_id]) : null;
     const after: RolesAccess = { grantsAll: false, roles: [], grants: { ...(inherited?.grants ?? {}) }, fields: { ...(inherited?.fields ?? { personal: 'hidden', sensitive: 'hidden' }) } };
-    for (const g of input.grants) after.grants[g.key] = g.scope;
-    for (const g of FIELD_GROUPS) if (input.fields[g] !== 'hidden') after.fields[g] = input.fields[g];
+    for (const grant of input.grants) after.grants[grant.key] = grant.scope;
+    for (const fieldGroup of FIELD_GROUPS) if (input.fields[fieldGroup] !== 'hidden') after.fields[fieldGroup] = input.fields[fieldGroup];
     if (!accessService.covers(actor.access, after)) throw AppError.forbidden("You can't give a role permissions or scopes you don't have yourself");
 
     await roleRepository.update(id, { name: input.name, description: input.description },

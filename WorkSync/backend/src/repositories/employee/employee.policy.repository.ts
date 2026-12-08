@@ -11,44 +11,44 @@ const employeeName = "trim(e.first_name || ' ' || coalesce(e.last_name, ''))";
  * Published policies an employee may read: published to all, or an audience row that names the employee,
  * their current department or their current job position.
  */
-function visibleTo(q: Knex.QueryBuilder, employeeId: number | null) {
-  q.where('p.is_published', true).andWhere((w) => {
-    w.where('p.is_visible_to_all', true);
+function visibleTo(queryBuilder: Knex.QueryBuilder, employeeId: number | null) {
+  queryBuilder.where('p.is_published', true).andWhere((condition) => {
+    condition.where('p.is_visible_to_all', true);
     if (employeeId !== null) {
-      w.orWhereRaw(`exists (select 1 from policy_audiences a
+      condition.orWhereRaw(`exists (select 1 from policy_audiences a
         left join employee_work_info wi on wi.employee_id = ?
         where a.policy_id = p.id
           and (a.employee_id = ? or a.department_id = wi.department_id or a.job_position_id = wi.job_position_id))`, [employeeId, employeeId]);
     }
   });
-  return q;
+  return queryBuilder;
 }
 
 /** Employees an audience reaches (active only), each once. */
-function audienceEmployees(a: AudienceInput) {
+function audienceEmployees(audience: AudienceInput) {
   return db('employees as e')
     .leftJoin('employee_work_info as wi', 'wi.employee_id', 'e.id')
     .where('e.is_active', true)
-    .andWhere((w) => {
-      if (a.employee_ids.length) w.orWhereIn('e.id', a.employee_ids);
-      if (a.department_ids.length) w.orWhereIn('wi.department_id', a.department_ids);
-      if (a.job_position_ids.length) w.orWhereIn('wi.job_position_id', a.job_position_ids);
-      if (!a.employee_ids.length && !a.department_ids.length && !a.job_position_ids.length) w.whereRaw('false');
+    .andWhere((condition) => {
+      if (audience.employee_ids.length) condition.orWhereIn('e.id', audience.employee_ids);
+      if (audience.department_ids.length) condition.orWhereIn('wi.department_id', audience.department_ids);
+      if (audience.job_position_ids.length) condition.orWhereIn('wi.job_position_id', audience.job_position_ids);
+      if (!audience.employee_ids.length && !audience.department_ids.length && !audience.job_position_ids.length) condition.whereRaw('false');
     });
 }
 
 /** Employee → Policies & Discipline → Policies. */
 export const policyRepository = {
-  transaction: <T>(fn: (trx: Knex.Transaction) => Promise<T>) => db.transaction(fn),
+  transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
   /**
    * Cards for the list. `employeeId` set = only what that employee may read; null = every policy, drafts included (HR),
    * with audience and attachment counts.
    */
-  async list(q: { search?: string; readerId: number | null; manage: boolean }): Promise<PolicyRow[]> {
+  async list(queryBuilder: { search?: string; readerId: number | null; manage: boolean }): Promise<PolicyRow[]> {
     const query = db('policies as p').select(POLICY_COLS).orderBy([{ column: 'p.title', order: 'asc' }]);
-    if (q.search) query.whereILike('p.title', `%${q.search}%`);
-    if (!q.manage) return visibleTo(query, q.readerId);
+    if (queryBuilder.search) query.whereILike('p.title', `%${queryBuilder.search}%`);
+    if (!queryBuilder.manage) return visibleTo(query, queryBuilder.readerId);
     return query.select(
       db.raw('(select count(*)::int from policy_audiences a where a.policy_id = p.id and a.employee_id is not null) as employee_count'),
       db.raw('(select count(*)::int from policy_audiences a where a.policy_id = p.id and a.department_id is not null) as department_count'),
@@ -95,12 +95,12 @@ export const policyRepository = {
   },
 
   /** Replaces the whole audience of a policy. */
-  async setAudience(policyId: number, a: AudienceInput, trx: Knex) {
+  async setAudience(policyId: number, audience: AudienceInput, trx: Knex) {
     await trx('policy_audiences').where({ policy_id: policyId }).del();
     const rows = [
-      ...a.employee_ids.map((employee_id) => ({ policy_id: policyId, employee_id })),
-      ...a.department_ids.map((department_id) => ({ policy_id: policyId, department_id })),
-      ...a.job_position_ids.map((job_position_id) => ({ policy_id: policyId, job_position_id })),
+      ...audience.employee_ids.map((employee_id) => ({ policy_id: policyId, employee_id })),
+      ...audience.department_ids.map((department_id) => ({ policy_id: policyId, department_id })),
+      ...audience.job_position_ids.map((job_position_id) => ({ policy_id: policyId, job_position_id })),
     ];
     if (rows.length) await trx('policy_audiences').insert(rows);
   },
@@ -108,7 +108,7 @@ export const policyRepository = {
   /** Ids of the audience as saved, to compare with an edit. */
   async audienceIds(policyId: number): Promise<AudienceInput> {
     const rows = await db('policy_audiences').where({ policy_id: policyId }).select('employee_id', 'department_id', 'job_position_id');
-    const pick = (k: 'employee_id' | 'department_id' | 'job_position_id') => rows.map((row) => row[k] as number | null).filter((value): value is number => value !== null);
+    const pick = (column: 'employee_id' | 'department_id' | 'job_position_id') => rows.map((row) => row[column] as number | null).filter((value): value is number => value !== null);
     return { employee_ids: pick('employee_id'), department_ids: pick('department_id'), job_position_ids: pick('job_position_id') };
   },
 
@@ -139,17 +139,17 @@ export const policyRepository = {
   /** Ids from the list that do not exist (employees: or are not active). */
   async missing(table: 'employees' | 'departments' | 'job_positions', ids: number[]): Promise<number[]> {
     if (!ids.length) return [];
-    const q = db(table).whereIn('id', ids);
-    if (table === 'employees') q.where('is_active', true);
-    const found = new Set((await q.pluck('id')) as number[]);
+    const queryBuilder = db(table).whereIn('id', ids);
+    if (table === 'employees') queryBuilder.where('is_active', true);
+    const found = new Set((await queryBuilder.pluck('id')) as number[]);
     return ids.filter((id) => !found.has(id));
   },
 
   /** Who an audience reaches: the total, and the first `limit` employees by name. */
-  async previewAudience(a: AudienceInput, limit = 200) {
+  async previewAudience(audience: AudienceInput, limit = 200) {
     const [[count], employees] = await Promise.all([
-      audienceEmployees(a).countDistinct<{ count: string }[]>('e.id as count'),
-      audienceEmployees(a)
+      audienceEmployees(audience).countDistinct<{ count: string }[]>('e.id as count'),
+      audienceEmployees(audience)
         .leftJoin('departments as d', 'd.id', 'wi.department_id')
         .leftJoin('job_positions as j', 'j.id', 'wi.job_position_id')
         .select('e.id', db.raw(`${employeeName} as name`), 'd.name as department', 'j.name as job_position')

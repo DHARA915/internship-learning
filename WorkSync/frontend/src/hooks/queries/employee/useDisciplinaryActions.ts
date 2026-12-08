@@ -15,8 +15,8 @@ export const useDisciplinaryOptions = (enabled: boolean) =>
 
 /** Every change refreshes the list (and the form data, which lists action types). */
 export function useDisciplinaryMutations() {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.all });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.all });
   return {
     save: useMutation({
       mutationFn: ({ id, input, file }: { id?: number; input: DisciplinaryInput; file?: File | null }) =>

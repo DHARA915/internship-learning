@@ -17,8 +17,8 @@ export const useAudiencePreview = (audience: AudienceIds, enabled: boolean) =>
 
 /** Create / edit (then upload new files and remove dropped ones), publish, delete. Every change refreshes the list. */
 export function usePolicyMutations() {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.policies.all });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.policies.all });
   return {
     save: useMutation({
       mutationFn: async ({ id, input, files, removedFileIds }: { id?: number; input: PolicyInput; files: File[]; removedFileIds: number[] }) => {

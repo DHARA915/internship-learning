@@ -5,7 +5,7 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { employeeProfileRepository as repo } from '../../repositories/employee/employee.profile.repository.js';
 import type { Actor, FieldChange } from '../../types/employee/employee.profile.types.js';
 import type { HistoryQuery } from '../../validators/employee/employee.profile.validator.js';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
@@ -13,33 +13,33 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 const MODEL_GROUP: Record<string, 'personal' | 'sensitive'> = { 'Personal Information': 'personal', 'Bank Information': 'sensitive' };
 
 type Found = NonNullable<Awaited<ReturnType<typeof employeeRepository.findById>>>;
-type Field = [label: string, get: (f: Found, tags: Map<number, string>) => unknown];
+type Field = [label: string, get: (found: Found, tags: Map<number, string>) => unknown];
 
 /** Fields tracked in History, per section (labels as shown on the profile). */
 const TRACKED: [model: string, fields: Field[]][] = [
   ['Personal Information', [
-    ['Badge ID', (f) => f.employee.badge_id], ['First name', (f) => f.employee.first_name], ['Last name', (f) => f.employee.last_name],
-    ['Email', (f) => f.employee.email], ['Phone', (f) => f.employee.phone], ['Gender', (f) => f.employee.gender], ['Date of birth', (f) => f.employee.dob],
-    ['Qualification', (f) => f.employee.qualification], ['Experience', (f) => f.employee.experience], ['Marital status', (f) => f.employee.marital_status],
-    ['Children', (f) => f.employee.children], ['Address', (f) => f.employee.address], ['Country', (f) => f.employee.country], ['State', (f) => f.employee.state],
-    ['City', (f) => f.employee.city], ['Zip', (f) => f.employee.zip], ['Emergency contact', (f) => f.employee.emergency_contact],
-    ['Emergency contact name', (f) => f.employee.emergency_contact_name], ['Emergency contact relation', (f) => f.employee.emergency_contact_relation],
+    ['Badge ID', (found) => found.employee.badge_id], ['First name', (found) => found.employee.first_name], ['Last name', (found) => found.employee.last_name],
+    ['Email', (found) => found.employee.email], ['Phone', (found) => found.employee.phone], ['Gender', (found) => found.employee.gender], ['Date of birth', (found) => found.employee.dob],
+    ['Qualification', (found) => found.employee.qualification], ['Experience', (found) => found.employee.experience], ['Marital status', (found) => found.employee.marital_status],
+    ['Children', (found) => found.employee.children], ['Address', (found) => found.employee.address], ['Country', (found) => found.employee.country], ['State', (found) => found.employee.state],
+    ['City', (found) => found.employee.city], ['Zip', (found) => found.employee.zip], ['Emergency contact', (found) => found.employee.emergency_contact],
+    ['Emergency contact name', (found) => found.employee.emergency_contact_name], ['Emergency contact relation', (found) => found.employee.emergency_contact_relation],
   ]],
   ['Work Information', [
-    ['Department', (f) => f.summary.department], ['Job position', (f) => f.summary.job_position], ['Job role', (f) => f.summary.job_role],
-    ['Shift', (f) => f.summary.shift], ['Work type', (f) => f.summary.work_type], ['Employee type', (f) => f.summary.employee_type],
-    ['Reporting manager', (f) => f.summary.reporting_manager], ['Company', (f) => f.summary.company], ['Work location', (f) => f.work?.location],
-    ['Work email', (f) => f.work?.email], ['Work phone', (f) => f.work?.mobile], ['Joining date', (f) => f.work?.date_joining],
-    ['Contract end date', (f) => f.work?.contract_end_date], ['Tags', (f, tags) => f.tag_ids.map((id) => tags.get(id) ?? `#${id}`).sort().join(', ')],
+    ['Department', (found) => found.summary.department], ['Job position', (found) => found.summary.job_position], ['Job role', (found) => found.summary.job_role],
+    ['Shift', (found) => found.summary.shift], ['Work type', (found) => found.summary.work_type], ['Employee type', (found) => found.summary.employee_type],
+    ['Reporting manager', (found) => found.summary.reporting_manager], ['Company', (found) => found.summary.company], ['Work location', (found) => found.work?.location],
+    ['Work email', (found) => found.work?.email], ['Work phone', (found) => found.work?.mobile], ['Joining date', (found) => found.work?.date_joining],
+    ['Contract end date', (found) => found.work?.contract_end_date], ['Tags', (found, tags) => found.tag_ids.map((id) => tags.get(id) ?? `#${id}`).sort().join(', ')],
   ]],
   ['Bank Information', [
-    ['Bank name', (f) => f.bank?.bank_name], ['Account number', (f) => f.bank?.account_number], ['Branch', (f) => f.bank?.branch],
-    ['Bank code #1', (f) => f.bank?.bank_code_1], ['Bank code #2', (f) => f.bank?.bank_code_2], ['Bank address', (f) => f.bank?.address],
-    ['Bank country', (f) => f.bank?.country], ['Bank state', (f) => f.bank?.state], ['Bank city', (f) => f.bank?.city],
+    ['Bank name', (found) => found.bank?.bank_name], ['Account number', (found) => found.bank?.account_number], ['Branch', (found) => found.bank?.branch],
+    ['Bank code #1', (found) => found.bank?.bank_code_1], ['Bank code #2', (found) => found.bank?.bank_code_2], ['Bank address', (found) => found.bank?.address],
+    ['Bank country', (found) => found.bank?.country], ['Bank state', (found) => found.bank?.state], ['Bank city', (found) => found.bank?.city],
   ]],
 ];
 
-const text = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v));
+const text = (value: unknown): string | null => (value === null || value === undefined || value === '' ? null : String(value));
 
 /** Field-by-field differences between two loads of the same employee, grouped by section. */
 export function diffEmployee(before: Found, after: Found, tags: Map<number, string> = new Map()): [string, FieldChange[]][] {
@@ -57,26 +57,26 @@ async function ensureEmployee(access: ResolvedAccess, id: number, key: string) {
 /** Profile tabs: Notes, Documents, History. */
 export const employeeProfileService = {
   async notes(access: ResolvedAccess, id: number) {
-    await ensureEmployee(access, id, P.note.view);
+    await ensureEmployee(access, id, PERMISSION_KEYS.note.view);
     return repo.listNotes(id);
   },
-  async addNote(access: ResolvedAccess, id: number, description: string, by: Actor) {
-    await ensureEmployee(access, id, P.note.create);
-    return repo.createNote(id, description, by);
+  async addNote(access: ResolvedAccess, id: number, description: string, actor: Actor) {
+    await ensureEmployee(access, id, PERMISSION_KEYS.note.create);
+    return repo.createNote(id, description, actor);
   },
   async removeNote(access: ResolvedAccess, id: number, noteId: number) {
-    await ensureEmployee(access, id, P.note.delete);
+    await ensureEmployee(access, id, PERMISSION_KEYS.note.delete);
     if (!(await repo.deleteNote(id, noteId))) throw AppError.notFound('Note not found');
     return { deleted: 1 };
   },
 
   async documents(access: ResolvedAccess, id: number) {
-    await ensureEmployee(access, id, P.document.view);
+    await ensureEmployee(access, id, PERMISSION_KEYS.document.view);
     return repo.listDocuments(id);
   },
-  async addDocument(access: ResolvedAccess, id: number, title: string, file: Express.Multer.File, by: Actor) {
+  async addDocument(access: ResolvedAccess, id: number, title: string, file: Express.Multer.File, actor: Actor) {
     try {
-      await ensureEmployee(access, id, P.document.create);
+      await ensureEmployee(access, id, PERMISSION_KEYS.document.create);
     } catch (err) {
       discardUpload(file);
       throw err;
@@ -84,10 +84,10 @@ export const employeeProfileService = {
     return repo.createDocument({
       employee_id: id, title, file_url: `/uploads/employee-documents/${path.basename(file.path)}`,
       file_name: file.originalname.slice(0, 255), mime_type: file.mimetype, size_bytes: file.size,
-    }, by);
+    }, actor);
   },
   async removeDocument(access: ResolvedAccess, id: number, docId: number) {
-    await ensureEmployee(access, id, P.document.delete);
+    await ensureEmployee(access, id, PERMISSION_KEYS.document.delete);
     const url = await repo.deleteDocument(id, docId);
     if (url === undefined) throw AppError.notFound('Document not found');
     removeUpload(url);
@@ -95,15 +95,15 @@ export const employeeProfileService = {
   },
 
   /** Change history; sections of hidden field groups are left out. */
-  async history(access: ResolvedAccess, id: number, q: HistoryQuery) {
-    await ensureEmployee(access, id, P.employee.view);
+  async history(access: ResolvedAccess, id: number, queryBuilder: HistoryQuery) {
+    await ensureEmployee(access, id, PERMISSION_KEYS.employee.view);
     const fields = accessService.fieldAccess(access, id);
-    const rows = await repo.listHistory(id, q);
+    const rows = await repo.listHistory(id, queryBuilder);
     return rows.filter((row) => !MODEL_GROUP[row.model] || fields[MODEL_GROUP[row.model]!] !== 'hidden');
   },
   /** Saves one History entry per changed section. */
-  async record(id: number, before: Found, after: Found, by: Actor) {
+  async record(id: number, before: Found, after: Found, actor: Actor) {
     const tags = await repo.tagNames([...new Set([...before.tag_ids, ...after.tag_ids])]);
-    for (const [model, changes] of diffEmployee(before, after, tags)) await repo.addHistory(id, model, changes, by);
+    for (const [model, changes] of diffEmployee(before, after, tags)) await repo.addHistory(id, model, changes, actor);
   },
 };

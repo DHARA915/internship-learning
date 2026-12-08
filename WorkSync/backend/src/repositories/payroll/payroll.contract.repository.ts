@@ -9,11 +9,11 @@ const MONEY = ['wage', 'hourly_wage', 'monthly_ctc', 'deduction_for_one_leave_am
 /** pg returns numeric as string → numbers for the API. */
 const toNumbers = <T extends Record<string, unknown>>(row: T): T => {
   const out: Record<string, unknown> = { ...row };
-  for (const k of MONEY) if (k in out && out[k] !== null) out[k] = Number(out[k]);
+  for (const moneyField of MONEY) if (moneyField in out && out[moneyField] !== null) out[moneyField] = Number(out[moneyField]);
   return out as T;
 };
 const EMPLOYEE_NAME = "trim(e.first_name || ' ' || coalesce(e.last_name, ''))";
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
 const SORT: Record<ContractListQuery['sort'], string> = {
   contract_name: 'c.contract_name', employee: 'employee_name', contract_start_date: 'c.contract_start_date',
   contract_end_date: 'c.contract_end_date', wage: 'c.wage', contract_status: 'c.contract_status',
@@ -29,46 +29,46 @@ function baseQuery() {
 }
 
 /** Access scope, search + filters; every value is a bound parameter. */
-function applyFilters(q: Knex.QueryBuilder, f: Partial<ContractListQuery>, ctx: ScopeCtx) {
-  applyEmployeeScope(q, 'c.employee_id', ctx);
-  if (f.search) {
-    const like = `%${escapeLike(f.search)}%`;
-    q.where((w) => w.where('c.contract_name', 'ilike', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like));
+function applyFilters(queryBuilder: Knex.QueryBuilder, filters: Partial<ContractListQuery>, ctx: ScopeCtx) {
+  applyEmployeeScope(queryBuilder, 'c.employee_id', ctx);
+  if (filters.search) {
+    const like = `%${escapeLike(filters.search)}%`;
+    queryBuilder.where((condition) => condition.where('c.contract_name', 'ilike', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like));
   }
-  const eq: [keyof ContractListQuery, string][] = [
+  const exactFilters: [keyof ContractListQuery, string][] = [
     ['employee_id', 'c.employee_id'], ['wage_type', 'c.wage_type'], ['filing_status', 'c.filing_status'], ['pay_frequency', 'c.pay_frequency'],
     ['department_id', 'c.department_id'], ['job_position_id', 'c.job_position_id'], ['job_role_id', 'c.job_role_id'],
     ['shift_id', 'c.shift_id'], ['work_type_id', 'c.work_type_id'], ['company_id', 'w.company_id'],
   ];
-  for (const [key, col] of eq) if (f[key] !== undefined) q.where(col, f[key] as never);
-  if (f.contract_status?.length) q.whereIn('c.contract_status', f.contract_status);
-  if (f.start_from) q.where('c.contract_start_date', '>=', f.start_from);
-  if (f.start_to) q.where('c.contract_start_date', '<=', f.start_to);
-  if (f.end_from) q.where('c.contract_end_date', '>=', f.end_from);
-  if (f.end_to) q.where('c.contract_end_date', '<=', f.end_to);
-  if (f.wage_min !== undefined) q.where('c.wage', '>=', f.wage_min);
-  if (f.wage_max !== undefined) q.where('c.wage', '<=', f.wage_max);
-  return q;
+  for (const [key, col] of exactFilters) if (filters[key] !== undefined) queryBuilder.where(col, filters[key] as never);
+  if (filters.contract_status?.length) queryBuilder.whereIn('c.contract_status', filters.contract_status);
+  if (filters.start_from) queryBuilder.where('c.contract_start_date', '>=', filters.start_from);
+  if (filters.start_to) queryBuilder.where('c.contract_start_date', '<=', filters.start_to);
+  if (filters.end_from) queryBuilder.where('c.contract_end_date', '>=', filters.end_from);
+  if (filters.end_to) queryBuilder.where('c.contract_end_date', '<=', filters.end_to);
+  if (filters.wage_min !== undefined) queryBuilder.where('c.wage', '>=', filters.wage_min);
+  if (filters.wage_max !== undefined) queryBuilder.where('c.wage', '<=', filters.wage_max);
+  return queryBuilder;
 }
 
 export const contractRepository = {
-  async list(f: ContractListQuery, ctx: ScopeCtx): Promise<{ rows: ContractListItem[]; total: number }> {
-    const dir = f.order === 'desc' ? 'desc' : 'asc';
-    const countQ = applyFilters(baseQuery(), f, ctx).count<{ count: string }[]>('c.id as count');
-    const rowsQ = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS)
-      .orderByRaw(`${SORT[f.sort]} ${dir} nulls last, c.id ${dir}`).limit(f.per_page).offset((f.page - 1) * f.per_page);
+  async list(filters: ContractListQuery, ctx: ScopeCtx): Promise<{ rows: ContractListItem[]; total: number }> {
+    const dir = filters.order === 'desc' ? 'desc' : 'asc';
+    const countQ = applyFilters(baseQuery(), filters, ctx).count<{ count: string }[]>('c.id as count');
+    const rowsQ = applyFilters(baseQuery(), filters, ctx).select(LIST_COLUMNS)
+      .orderByRaw(`${SORT[filters.sort]} ${dir} nulls last, c.id ${dir}`).limit(filters.per_page).offset((filters.page - 1) * filters.per_page);
     const [[countRow], rows] = await Promise.all([countQ, rowsQ]);
     return { rows: rows.map(toNumbers) as ContractListItem[], total: Number(countRow?.count ?? 0) };
   },
 
-  async listIds(f: Partial<ContractListQuery>, ctx: ScopeCtx): Promise<number[]> {
-    return (await applyFilters(baseQuery(), f, ctx).select('c.id').orderBy('c.id')).map((row: { id: number }) => row.id);
+  async listIds(filters: Partial<ContractListQuery>, ctx: ScopeCtx): Promise<number[]> {
+    return (await applyFilters(baseQuery(), filters, ctx).select('c.id').orderBy('c.id')).map((row: { id: number }) => row.id);
   },
 
-  async exportRows(f: Partial<ContractListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<ContractListItem[]> {
-    const q = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS).orderBy('c.contract_start_date', 'desc');
-    if (ids?.length) q.whereIn('c.id', ids);
-    return (await q).map(toNumbers) as ContractListItem[];
+  async exportRows(filters: Partial<ContractListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<ContractListItem[]> {
+    const queryBuilder = applyFilters(baseQuery(), filters, ctx).select(LIST_COLUMNS).orderBy('c.contract_start_date', 'desc');
+    if (ids?.length) queryBuilder.whereIn('c.id', ids);
+    return (await queryBuilder).map(toNumbers) as ContractListItem[];
   },
 
   async findById(id: number): Promise<ContractRow | undefined> {

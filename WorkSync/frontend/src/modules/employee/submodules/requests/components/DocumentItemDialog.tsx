@@ -20,7 +20,7 @@ interface Props extends DocumentItemHandlers {
   onRemoveFile?: (item: DocumentRequestItem) => void;
 }
 
-const when = (at: string | null, by: string | null) => (at ? `${formatDate(at.slice(0, 10))}${by ? ` by ${by}` : ''}` : '—');
+const when = (timestamp: string | null, actorName: string | null) => (timestamp ? `${formatDate(timestamp.slice(0, 10))}${actorName ? ` by ${actorName}` : ''}` : '—');
 
 /** Loads the file into the page: /uploads is served with a strict CSP (no embedding), so PDFs open from a local copy. */
 function useLocalCopy(url: string | null, kind: 'pdf' | 'text' | null) {
@@ -30,7 +30,7 @@ function useLocalCopy(url: string | null, kind: 'pdf' | 'text' | null) {
     let objectUrl: string | undefined;
     let live = true;
     fetch(url, { credentials: 'include' })
-      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(String(response.status)))))
       .then(async (blob) => {
         if (!live) return;
         if (kind === 'text') setState({ url, text: (await blob.text()).slice(0, 20000) });
@@ -64,7 +64,7 @@ function Preview({ item }: { item: DocumentRequestItem }) {
  */
 export function DocumentItemDialog({ item, request, items, onNavigate, onClose, isOwn, onUpload, onRemoveFile, onApprove, onReject, onRequestAgain, onDelete }: Props) {
   const own = !!item && isOwn(item);
-  const at = item ? items.findIndex((documentRequestItem) => documentRequestItem.id === item.id) : -1;
+  const position = item ? items.findIndex((documentRequestItem) => documentRequestItem.id === item.id) : -1;
   const nav = (target: DocumentRequestItem | undefined, text: string, icon: ReactNode) => (
     <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
@@ -82,10 +82,10 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
   const job = item && [item.employee.department, item.employee.job_position].filter(Boolean).join(' / ');
 
   return (
-    <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!item} onOpenChange={(open) => !open && onClose()}>
       {item && request && (
         <DialogContent title={`Upload ${request.title}`} size="lg"
-          headerActions={<>{nav(items[at - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(at >= 0 ? items[at + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}>
+          headerActions={<>{nav(items[position - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(position >= 0 ? items[position + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}>
           <div className="flex flex-wrap justify-end gap-2">
             {onUpload && own && <Button size="sm" className="bg-warning text-white hover:bg-warning/90" disabled={!item.can.upload} title={item.can.upload ? undefined : `This document is already ${item.status}`} onClick={() => onUpload(item)}><CloudUpload className="size-3.5" /> {item.file_url ? 'Change File' : 'Upload File'}</Button>}
             {onRemoveFile && own && item.file_url && <Button size="sm" variant="outline" disabled={!item.can.remove_file} onClick={() => onRemoveFile(item)}><FileX className="size-3.5" /> Remove File</Button>}

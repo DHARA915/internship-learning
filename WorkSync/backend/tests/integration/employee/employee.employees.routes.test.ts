@@ -76,9 +76,9 @@ describe('employee routes', () => {
   it('requires every personal information field', async () => {
     const res = await (await signedIn()).post('/api/employees').send({ personal: { first_name: 'A' } });
     expect(res.status).toBe(422);
-    for (const k of ['last_name', 'email', 'phone', 'gender', 'address', 'country', 'city', 'zip', 'dob',
+    for (const key of ['last_name', 'email', 'phone', 'gender', 'address', 'country', 'city', 'zip', 'dob',
       'qualification', 'experience', 'marital_status', 'children', 'emergency_contact', 'emergency_contact_name', 'emergency_contact_relation']) {
-      expect(res.body.errors).toHaveProperty(`personal.${k}`);
+      expect(res.body.errors).toHaveProperty(`personal.${key}`);
     }
     expect(res.body.errors).not.toHaveProperty('personal.state'); // only required when the country has states (checked in the form)
   });

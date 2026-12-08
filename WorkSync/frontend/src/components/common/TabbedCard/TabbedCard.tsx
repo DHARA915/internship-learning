@@ -29,7 +29,7 @@ export function TabbedCard<T extends string>({ tabs, label, title, children }: P
     <>
       {title && <h1 className="mb-3 text-lg font-semibold">{title}</h1>}
       <div className="rounded-xl bg-card p-3 shadow-card">
-        <Tabs value={tab} onValueChange={(t) => setParams({ tab: t }, { replace: true })}>
+        <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
           <TabsList look="box" className="mb-3" aria-label={label}>
             {tabs.map((currentTab) => <TabsTrigger key={currentTab.value} look="box" value={currentTab.value}>{currentTab.label}</TabsTrigger>)}
           </TabsList>

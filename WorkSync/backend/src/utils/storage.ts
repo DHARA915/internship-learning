@@ -31,7 +31,7 @@ export const contentTypeOf = (name: string) => TYPES[path.extname(name).toLowerC
 
 /** '/uploads/employees/a.jpg' (or an absolute path under UPLOAD_ROOT) → 'employees/a.jpg'; null when outside the uploads folder. */
 export function keyOf(urlOrPath: string): string | null {
-  const inside = (root: string) => { const r = path.relative(root, urlOrPath); return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : null; };
+  const inside = (root: string) => { const row = path.relative(root, urlOrPath); return row && !row.startsWith('..') && !path.isAbsolute(row) ? row : null; };
   const rel = urlOrPath.startsWith('/uploads/') ? urlOrPath.slice('/uploads/'.length) : (inside(STAGING_ROOT) ?? path.relative(UPLOAD_ROOT, urlOrPath));
   const key = rel.split(path.sep).join('/');
   return !key || key.startsWith('..') || key.includes('/../') || path.isAbsolute(key) ? null : key;
@@ -79,8 +79,8 @@ export interface StoredObject { body: Readable; contentType: string; length?: nu
 export async function readStored(key: string): Promise<StoredObject | null> {
   if (!isCloud()) return null;
   try {
-    const r = await s3().send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
-    return { body: r.Body as Readable, contentType: r.ContentType && r.ContentType !== 'binary/octet-stream' ? r.ContentType : contentTypeOf(key), length: r.ContentLength, etag: r.ETag, modified: r.LastModified };
+    const getObjectCommandOutput = await s3().send(new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }));
+    return { body: getObjectCommandOutput.Body as Readable, contentType: getObjectCommandOutput.ContentType && getObjectCommandOutput.ContentType !== 'binary/octet-stream' ? getObjectCommandOutput.ContentType : contentTypeOf(key), length: getObjectCommandOutput.ContentLength, etag: getObjectCommandOutput.ETag, modified: getObjectCommandOutput.LastModified };
   } catch (err) {
     const name = (err as { name?: string }).name;
     if (name === 'NoSuchKey' || name === 'NotFound') return null;

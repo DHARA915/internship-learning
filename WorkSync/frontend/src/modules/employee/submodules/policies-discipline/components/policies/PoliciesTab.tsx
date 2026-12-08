@@ -20,7 +20,7 @@ import { PolicyCard } from './PolicyCard';
 import { PolicyFormDialog } from './PolicyFormDialog';
 import { PolicyViewDialog } from './PolicyViewDialog';
 
-const P = PERMISSIONS.policy;
+const policyPermissions = PERMISSIONS.policy;
 
 /**
  * Policies tab: search, Create, and a card grid. Employees see the published policies meant for them;
@@ -28,7 +28,7 @@ const P = PERMISSIONS.policy;
  */
 export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   const { can } = usePermission();
-  const allowed = { create: can(P.create), edit: can(P.edit), publish: can(P.publish), delete: can(P.delete) };
+  const allowed = { create: can(policyPermissions.create), edit: can(policyPermissions.edit), publish: can(policyPermissions.publish), delete: can(policyPermissions.delete) };
   const manage = Object.values(allowed).some(Boolean);
 
   const [search, setSearch] = useState('');
@@ -42,8 +42,8 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<PolicyListItem | null>(null);
 
-  const togglePublish = (p: PolicyListItem) => publish.mutate({ id: p.id, published: !p.is_published }, {
-    onSuccess: () => toast.success(p.is_published ? 'Policy unpublished.' : 'Policy published.'),
+  const togglePublish = (policyListItem: PolicyListItem) => publish.mutate({ id: policyListItem.id, published: !policyListItem.is_published }, {
+    onSuccess: () => toast.success(policyListItem.is_published ? 'Policy unpublished.' : 'Policy published.'),
     onError: (err) => toast.error(err.message),
   });
   const runDelete = () => deleting && remove.mutate(deleting.id, {
@@ -75,7 +75,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
 
       <PolicyFormDialog target={form} onClose={() => setForm(null)} />
       <PolicyViewDialog id={viewing} onClose={() => setViewing(null)} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} busy={remove.isPending}
+      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={remove.isPending}
         message={deleting ? `Are you sure you want to delete the policy "${deleting.title}"? Its files are deleted too.` : ''} onConfirm={runDelete} />
     </TabPanel>
   );

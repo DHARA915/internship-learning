@@ -50,20 +50,20 @@ export async function seed(knex: Knex): Promise<void> {
   };
   fs.mkdirSync(DOCUMENT_REQUEST_DIR, { recursive: true });
   fs.mkdirSync(EMPLOYEE_DOC_DIR, { recursive: true });
-  for (const s of SAMPLES) {
+  for (const sample of SAMPLES) {
     const [{ id }] = await knex('document_requests').insert({
-      title: s.title, format: s.format, max_size_mb: s.max_size_mb, description: s.description, created_by: admin?.id ?? null, updated_by: admin?.id ?? null,
+      title: sample.title, format: sample.format, max_size_mb: sample.max_size_mb, description: sample.description, created_by: admin?.id ?? null, updated_by: admin?.id ?? null,
     }).returning('id');
-    for (const [who, status] of s.employees) {
+    for (const [who, status] of sample.employees) {
       const emp = await find(who);
       if (!emp) continue;
       const row: Record<string, unknown> = { document_request_id: id, employee_id: emp.id, status: status === 'approved' || status === 'rejected' ? status : 'requested' };
       if (status !== 'none') {
-        const content = pdf(`${s.title} - ${emp.name}`);
+        const content = pdf(`${sample.title} - ${emp.name}`);
         const name = `${crypto.randomUUID()}.pdf`;
         fs.writeFileSync(path.join(DOCUMENT_REQUEST_DIR, name), content);
         Object.assign(row, {
-          file_url: `/uploads/document-requests/${name}`, file_name: `${s.title.toLowerCase().replace(/\s+/g, '-')}.pdf`, mime_type: 'application/pdf',
+          file_url: `/uploads/document-requests/${name}`, file_name: `${sample.title.toLowerCase().replace(/\s+/g, '-')}.pdf`, mime_type: 'application/pdf',
           size_bytes: Buffer.byteLength(content), uploaded_by: emp.user_id, uploaded_at: knex.fn.now(), updated_by: emp.user_id,
         });
       }
@@ -74,7 +74,7 @@ export async function seed(knex: Knex): Promise<void> {
         const copy = `${crypto.randomUUID()}.pdf`;
         fs.copyFileSync(path.join(DOCUMENT_REQUEST_DIR, String(row.file_url).split('/').pop()!), path.join(EMPLOYEE_DOC_DIR, copy));
         await knex('employee_documents').insert({
-          employee_id: emp.id, title: s.title, file_url: `/uploads/employee-documents/${copy}`, file_name: row.file_name, mime_type: 'application/pdf',
+          employee_id: emp.id, title: sample.title, file_url: `/uploads/employee-documents/${copy}`, file_name: row.file_name, mime_type: 'application/pdf',
           size_bytes: row.size_bytes, uploaded_by: emp.user_id, uploaded_by_name: emp.name, document_request_item_id: itemId,
         });
       }

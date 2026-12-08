@@ -12,7 +12,7 @@ vi.mock('../../../src/repositories/access/access.repository.js', async () => (aw
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/employee/employee.policy.repository.js', () => ({
   policyRepository: {
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({ fn: { now: () => 'now()' } })),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({ fn: { now: () => 'now()' } })),
     list: vi.fn(async () => []), findById: vi.fn(), isVisibleTo: vi.fn(async () => true), audience: vi.fn(async () => ({ employees: [], departments: [], job_positions: [] })),
     attachments: vi.fn(async () => []), countAttachments: vi.fn(async () => 0), create: vi.fn(async () => 7), update: vi.fn(async () => 1),
     setAudience: vi.fn(), audienceIds: vi.fn(async () => ({ employee_ids: [], department_ids: [], job_position_ids: [] })),
@@ -32,11 +32,11 @@ const HR_EXECUTIVE = grants('view', 'create', 'edit');
 const HR_MANAGER = grants('view', 'create', 'edit', 'publish', 'delete');
 
 /** Signs in as a user linked to employee 9; no grants = Super Admin. */
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  if (g) access.expand.mockResolvedValue({ roles: [ROLE], grants: g, fields: [] });
+  if (grant) access.expand.mockResolvedValue({ roles: [ROLE], grants: grant, fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;
@@ -69,9 +69,9 @@ describe('/api/policies', () => {
     repo.isVisibleTo.mockResolvedValueOnce(false);
     const agent = await signedIn(EMPLOYEE);
     expect((await agent.get('/api/policies/7')).status).toBe(404);
-    const ok = await agent.get('/api/policies/7');
-    expect(ok.status).toBe(200);
-    expect(ok.body.audience).toBeUndefined();
+    const response = await agent.get('/api/policies/7');
+    expect(response.status).toBe(200);
+    expect(response.body.audience).toBeUndefined();
     expect((await (await signedIn(HR_EXECUTIVE)).get('/api/policies/7')).body.audience).toBeDefined();
   });
 

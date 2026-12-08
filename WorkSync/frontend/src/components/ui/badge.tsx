@@ -16,6 +16,6 @@ export const badgeVariants = cva('inline-flex items-center gap-1.5 rounded-full 
   defaultVariants: { tone: 'neutral', size: 'sm' },
 });
 
-export const Badge = ({ className, tone, size, ...p }: HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants>) => (
-  <span className={cn(badgeVariants({ tone, size }), className)} {...p} />
+export const Badge = ({ className, tone, size, ...rest }: HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants>) => (
+  <span className={cn(badgeVariants({ tone, size }), className)} {...rest} />
 );

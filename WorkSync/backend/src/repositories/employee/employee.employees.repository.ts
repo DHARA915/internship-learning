@@ -11,7 +11,7 @@ const SORT_COLUMNS: Record<string, string> = {
   shift: 's.name', work_type: 'wt.name', employee_type: 'et.name', job_role: 'jr.name', reporting_manager: 'reporting_manager',
   company: 'c.name', date_joining: 'w.date_joining', phone: 'phone',
 };
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
 
 /** Base query: employee + work info + lookup names. */
 function baseQuery(trx: Knex = db) {
@@ -28,27 +28,27 @@ function baseQuery(trx: Knex = db) {
 }
 
 /** Applies the access scope, search + filters (all values are bound parameters). */
-function applyFilters(q: Knex.QueryBuilder, f: Partial<EmployeeListQuery>, ctx: ScopeCtx) {
-  applyEmployeeScope(q, 'e.id', ctx);
-  if (f.search) {
-    const like = `%${escapeLike(f.search)}%`;
-    q.where((w) => w.whereRaw(`${FULL_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like)
+function applyFilters(queryBuilder: Knex.QueryBuilder, employeeListQuery: Partial<EmployeeListQuery>, ctx: ScopeCtx) {
+  applyEmployeeScope(queryBuilder, 'e.id', ctx);
+  if (employeeListQuery.search) {
+    const like = `%${escapeLike(employeeListQuery.search)}%`;
+    queryBuilder.where((condition) => condition.whereRaw(`${FULL_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like)
       .orWhere('e.email', 'ilike', like).orWhere('w.email', 'ilike', like));
   }
-  const eq: [keyof EmployeeListQuery, string][] = [
+  const exactFilters: [keyof EmployeeListQuery, string][] = [
     ['department_id', 'w.department_id'], ['job_position_id', 'w.job_position_id'], ['job_role_id', 'w.job_role_id'],
     ['work_type_id', 'w.work_type_id'], ['employee_type_id', 'w.employee_type_id'], ['shift_id', 'w.shift_id'],
     ['company_id', 'w.company_id'], ['reporting_manager_id', 'w.reporting_manager_id'], ['gender', 'e.gender'], ['is_active', 'e.is_active'],
   ];
-  for (const [key, col] of eq) if (f[key] !== undefined) q.where(col, f[key] as never);
-  if (f.email) {
-    const like = `%${escapeLike(f.email)}%`;
-    q.where((w) => w.where('e.email', 'ilike', like).orWhere('w.email', 'ilike', like));
+  for (const [key, col] of exactFilters) if (employeeListQuery[key] !== undefined) queryBuilder.where(col, employeeListQuery[key] as never);
+  if (employeeListQuery.email) {
+    const like = `%${escapeLike(employeeListQuery.email)}%`;
+    queryBuilder.where((condition) => condition.where('e.email', 'ilike', like).orWhere('w.email', 'ilike', like));
   }
-  if (f.tag_id) q.whereExists((s) => s.from('employee_work_info_tags as t').whereRaw('t.employee_id = e.id').where('t.tag_id', f.tag_id!));
-  if (f.joined_from) q.where('w.date_joining', '>=', f.joined_from);
-  if (f.joined_to) q.where('w.date_joining', '<=', f.joined_to);
-  return q;
+  if (employeeListQuery.tag_id) queryBuilder.whereExists((currentQueryBuilder) => currentQueryBuilder.from('employee_work_info_tags as t').whereRaw('t.employee_id = e.id').where('t.tag_id', employeeListQuery.tag_id!));
+  if (employeeListQuery.joined_from) queryBuilder.where('w.date_joining', '>=', employeeListQuery.joined_from);
+  if (employeeListQuery.joined_to) queryBuilder.where('w.date_joining', '<=', employeeListQuery.joined_to);
+  return queryBuilder;
 }
 
 const LIST_COLUMNS = [
@@ -86,25 +86,25 @@ async function saveRelated(trx: Knex.Transaction, employeeId: number, input: Emp
 
 /** Data access for employees. */
 export const employeeRepository = {
-  async list(f: EmployeeListQuery, ctx: ScopeCtx): Promise<{ rows: EmployeeListItem[]; total: number }> {
-    const countQ = applyFilters(baseQuery(), f, ctx).count<{ count: string }[]>('e.id as count');
-    const sortCol = SORT_COLUMNS[f.sort] ?? 'e.badge_id';
-    const rowsQ = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS)
-      .orderByRaw(`${sortCol} ${f.order === 'desc' ? 'desc' : 'asc'} nulls last, e.id ${f.order === 'desc' ? 'desc' : 'asc'}`)
-      .limit(f.per_page).offset((f.page - 1) * f.per_page);
+  async list(employeeListQuery: EmployeeListQuery, ctx: ScopeCtx): Promise<{ rows: EmployeeListItem[]; total: number }> {
+    const countQ = applyFilters(baseQuery(), employeeListQuery, ctx).count<{ count: string }[]>('e.id as count');
+    const sortCol = SORT_COLUMNS[employeeListQuery.sort] ?? 'e.badge_id';
+    const rowsQ = applyFilters(baseQuery(), employeeListQuery, ctx).select(LIST_COLUMNS)
+      .orderByRaw(`${sortCol} ${employeeListQuery.order === 'desc' ? 'desc' : 'asc'} nulls last, e.id ${employeeListQuery.order === 'desc' ? 'desc' : 'asc'}`)
+      .limit(employeeListQuery.per_page).offset((employeeListQuery.page - 1) * employeeListQuery.per_page);
     const [[countRow], rows] = await Promise.all([countQ, rowsQ]);
     return { rows: rows as EmployeeListItem[], total: Number(countRow?.count ?? 0) };
   },
 
-  async listIds(f: Partial<EmployeeListQuery>, ctx: ScopeCtx): Promise<number[]> {
-    const rows = await applyFilters(baseQuery(), f, ctx).select('e.id').orderBy('e.id');
+  async listIds(employeeListQuery: Partial<EmployeeListQuery>, ctx: ScopeCtx): Promise<number[]> {
+    const rows = await applyFilters(baseQuery(), employeeListQuery, ctx).select('e.id').orderBy('e.id');
     return rows.map((row: { id: number }) => row.id);
   },
 
-  async exportRows(f: Partial<EmployeeListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<EmployeeListItem[]> {
-    const q = applyFilters(baseQuery(), f, ctx).select(LIST_COLUMNS).orderBy('e.badge_id');
-    if (ids?.length) q.whereIn('e.id', ids);
-    return q as unknown as Promise<EmployeeListItem[]>;
+  async exportRows(employeeListQuery: Partial<EmployeeListQuery>, ctx: ScopeCtx, ids?: number[]): Promise<EmployeeListItem[]> {
+    const queryBuilder = applyFilters(baseQuery(), employeeListQuery, ctx).select(LIST_COLUMNS).orderBy('e.badge_id');
+    if (ids?.length) queryBuilder.whereIn('e.id', ids);
+    return queryBuilder as unknown as Promise<EmployeeListItem[]>;
   },
 
   async findById(id: number) {

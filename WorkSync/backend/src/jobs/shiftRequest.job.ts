@@ -7,9 +7,9 @@ const HOUR = 60 * 60 * 1000;
 /** Expires undecided requests, applies approved ones on their date and reverts temporary ones: at start-up, then every hour. */
 export function startShiftRequestJob() {
   const run = () => shiftRequestService.runDue()
-    .then((r) => {
-      if (!r.expired && !r.applied && !r.reverted) return;
-      logger.info(r, 'Shift requests expired / applied / reverted');
+    .then((result) => {
+      if (!result.expired && !result.applied && !result.reverted) return;
+      logger.info(result, 'Shift requests expired / applied / reverted');
       liveEvents.publish(LIVE_TOPICS.shiftRequests);
     })
     .catch((err) => logger.error({ err }, 'Shift request job failed'));

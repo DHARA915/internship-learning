@@ -1,6 +1,6 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { concurrency } from '../../utils/concurrency.js';
 import { copyStored } from '../../utils/storage.js';
@@ -16,7 +16,7 @@ import type { DocumentRequest, DocumentRequestItem } from '../../types/employee/
 
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
 
-const D = P.documentRequest;
+const documentRequestPermissions = PERMISSION_KEYS.documentRequest;
 const NOT_FOUND = 'Document request not found';
 const ITEM_NOT_FOUND = 'Document not found';
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
@@ -47,12 +47,12 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
  */
 async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]) {
   const ids = items.map((documentRequestItem) => documentRequestItem.employee.id);
-  const [upload, approve, del] = await Promise.all([reach(access, D.upload, ids), reach(access, D.approve, ids), reach(access, D.delete, ids)]);
-  const me = access.all ? null : access.employeeId;
-  const delScope = accessService.scopeOf(access, D.delete);
+  const [upload, approve, del] = await Promise.all([reach(access, documentRequestPermissions.upload, ids), reach(access, documentRequestPermissions.approve, ids), reach(access, documentRequestPermissions.delete, ids)]);
+  const currentEmployeeId = access.all ? null : access.employeeId;
+  const delScope = accessService.scopeOf(access, documentRequestPermissions.delete);
   return items.map((documentRequestItem) => {
     const pending = documentRequestItem.status === 'requested';
-    const decider = approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== me && !!documentRequestItem.file_url;
+    const decider = approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && !!documentRequestItem.file_url;
     const owner = access.employeeId !== null && documentRequestItem.employee.id === access.employeeId;
     const uploader = pending && owner && documentRequestItem.employee.is_active && upload.has(documentRequestItem.employee.id);
     return {
@@ -64,7 +64,7 @@ async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]
         // Also after approval (takes it back out of the profile).
         reject: decider && documentRequestItem.status !== 'rejected',
         // A rejected document can be asked for again: the employee uploads a new file for the same request.
-        request_again: approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== me && documentRequestItem.status === 'rejected' && documentRequestItem.employee.is_active,
+        request_again: approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && documentRequestItem.status === 'rejected' && documentRequestItem.employee.is_active,
         delete: del.has(documentRequestItem.employee.id) && delScope !== 'own',
       },
     };
@@ -74,10 +74,10 @@ export type DocumentItemWithCan = Awaited<ReturnType<typeof itemsWithCan>>[numbe
 
 /** Request-level actions: edit / delete must reach every employee of the request (not only those the viewer sees). */
 async function groupsWithCan(access: ResolvedAccess, groups: DocumentRequest[]) {
-  const scopes = { edit: accessService.scopeOf(access, D.edit), delete: accessService.scopeOf(access, D.delete) };
+  const scopes = { edit: accessService.scopeOf(access, documentRequestPermissions.edit), delete: accessService.scopeOf(access, documentRequestPermissions.delete) };
   const limited = Object.values(scopes).some((scope) => scope && scope !== 'all');
   const pairs = limited ? await repo.groupEmployees(groups.map((group) => group.id)) : [];
-  const [edit, del] = await Promise.all([reach(access, D.edit, pairs.map((pair) => pair.employee_id)), reach(access, D.delete, pairs.map((pair) => pair.employee_id))]);
+  const [edit, del] = await Promise.all([reach(access, documentRequestPermissions.edit, pairs.map((pair) => pair.employee_id)), reach(access, documentRequestPermissions.delete, pairs.map((pair) => pair.employee_id))]);
   const all = (set: Set<number>, scope: string | null, id: number) =>
     !!scope && (scope === 'all' || pairs.filter((pair) => pair.document_request_id === id).every((pair) => set.has(pair.employee_id)));
   return groups.map((group) => ({ ...group, can: { edit: all(edit, scopes.edit, group.id), delete: all(del, scopes.delete, group.id) && scopes.delete !== 'own' } }));
@@ -90,17 +90,17 @@ const urlOf = (file: Express.Multer.File) => `/uploads/document-requests/${path.
 /** Employee → Requests → Document Requests. */
 export const documentRequestService = {
   /** Requests (accordions) with the documents the viewer can see; HR (all scope) also gets requests with no documents left. */
-  async list(access: ResolvedAccess, q: DocumentRequestQuery) {
-    const ctx = accessService.require(access, D.view);
-    const items = await itemsWithCan(access, await repo.listItems(q, ctx));
+  async list(access: ResolvedAccess, queryBuilder: DocumentRequestQuery) {
+    const ctx = accessService.require(access, documentRequestPermissions.view);
+    const items = await itemsWithCan(access, await repo.listItems(queryBuilder, ctx));
     // HR also sees requests with no documents left, but only while nothing narrows the list.
-    const filtered = Object.entries(q).some(([key, value]) => key !== 'format' && value !== undefined);
-    const groups = await repo.listGroups(ctx.scope === 'all' && !filtered ? 'all' : [...new Set(items.map((item) => item.document_request_id))], q.format);
+    const filtered = Object.entries(queryBuilder).some(([key, value]) => key !== 'format' && value !== undefined);
+    const groups = await repo.listGroups(ctx.scope === 'all' && !filtered ? 'all' : [...new Set(items.map((item) => item.document_request_id))], queryBuilder.format);
     return (await groupsWithCan(access, groups)).map((group) => ({ ...group, items: items.filter((item) => item.document_request_id === group.id) }));
   },
 
   async get(access: ResolvedAccess, id: number) {
-    const ctx = accessService.require(access, D.view);
+    const ctx = accessService.require(access, documentRequestPermissions.view);
     const group = await repo.group(id);
     const items = group ? await itemsWithCan(access, await repo.listItems({}, ctx, id)) : [];
     if (!group || (ctx.scope !== 'all' && !items.length)) throw AppError.notFound(NOT_FOUND);
@@ -109,20 +109,20 @@ export const documentRequestService = {
 
   /** One document (the row modal). */
   async item(access: ResolvedAccess, id: number): Promise<DocumentItemWithCan & { request: DocumentRequest }> {
-    const row = await repo.item(id, accessService.require(access, D.view));
+    const row = await repo.item(id, accessService.require(access, documentRequestPermissions.view));
     if (!row) throw AppError.notFound(ITEM_NOT_FOUND);
     const request = (await repo.group(row.document_request_id))!;
     return { ...(await itemsWithCan(access, [row]))[0]!, request };
   },
 
   async options(access: ResolvedAccess) {
-    return repo.options(accessService.require(access, accessService.can(access, D.create) ? D.create : D.edit));
+    return repo.options(accessService.require(access, accessService.can(access, documentRequestPermissions.create) ? documentRequestPermissions.create : documentRequestPermissions.edit));
   },
 
   async create(actor: Actor, body: unknown) {
     const input = documentRequestSchema.parse(body);
     const employeeIds = [...new Set(input.employee_ids)];
-    await accessService.requireReach(actor.access, D.create, employeeIds);
+    await accessService.requireReach(actor.access, documentRequestPermissions.create, employeeIds);
     const active = await repo.activeEmployees(employeeIds);
     if (active.size !== employeeIds.length) throw invalid({ employee_ids: 'Some selected employees are no longer active' });
     const id = await repo.createGroup({
@@ -145,7 +145,7 @@ export const documentRequestService = {
       throw invalid({ employee_ids: 'An employee whose document is already approved or rejected cannot be removed' });
     }
     const added = [...wanted].filter((employeeId) => !current.some((itemRaw) => itemRaw.employee_id === employeeId));
-    await accessService.requireReach(actor.access, D.edit, [...added, ...removed.map((itemRaw) => itemRaw.employee_id)]);
+    await accessService.requireReach(actor.access, documentRequestPermissions.edit, [...added, ...removed.map((itemRaw) => itemRaw.employee_id)]);
     if (added.length && (await repo.activeEmployees(added)).size !== added.length) throw invalid({ employee_ids: 'Some selected employees are no longer active' });
     const files = await repo.updateGroup(id, input.version ?? before.version, {
       title: input.title, format: input.format, max_size_mb: input.max_size_mb, description: input.description, updated_by: actor.userId,
@@ -222,7 +222,7 @@ export const documentRequestService = {
     if (!(await copyStored(item.file_url!, `/uploads/employee-documents/${copy}`))) throw AppError.notFound('The uploaded file could not be found');
     const raw = (await repo.itemRaw(id))!;
     try {
-      const ok = await repo.transaction(async (trx) => {
+      const saved = await repo.transaction(async (trx) => {
         if (!(await repo.updateItem(id, version ?? item.version, {
           status: 'approved', reject_reason: null, decided_by: actor.userId, decided_at: trx.fn.now(), updated_by: actor.userId,
         }, trx))) return false;
@@ -233,7 +233,7 @@ export const documentRequestService = {
         }, trx);
         return true;
       });
-      if (!ok) concurrency.check('document', await this.item(actor.access, id), -1);
+      if (!saved) concurrency.check('document', await this.item(actor.access, id), -1);
     } catch (err) {
       removeUpload(`/uploads/employee-documents/${copy}`);
       throw err;

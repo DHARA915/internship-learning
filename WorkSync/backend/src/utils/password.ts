@@ -11,7 +11,7 @@ const BLOCKLIST = new Set([
 ]);
 const SEQUENCES = ['abcdefghijklmnopqrstuvwxyz', 'qwertyuiopasdfghjklzxcvbnm', '01234567890'];
 
-const core = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+$/g, '').replace(/^[^a-z0-9]+/g, '');
+const core = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+$/g, '').replace(/^[^a-z0-9]+/g, '');
 
 /** Returns why a new password is not acceptable, or null when it is fine. No composition rules (NIST). */
 export function passwordProblem(password: string, personal: (string | null | undefined)[] = []): string | null {

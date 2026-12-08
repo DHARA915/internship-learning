@@ -11,10 +11,10 @@ vi.mock('../../../src/repositories/access/access.repository.js', async () => (aw
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/employee/employee.faq.repository.js', () => ({
   faqRepository: {
-    transaction: vi.fn(async (fn: (trx: unknown) => unknown) => fn({})),
+    transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({})),
     categories: vi.fn(async () => []), findCategory: vi.fn(), createCategory: vi.fn(async () => 3), updateCategory: vi.fn(), removeCategory: vi.fn(),
     faqs: vi.fn(async () => []), findFaq: vi.fn(), createFaq: vi.fn(async () => 9), updateFaq: vi.fn(), setTags: vi.fn(), removeFaq: vi.fn(),
-    tags: vi.fn(async () => []), createTag: vi.fn(async (r: object) => ({ id: 4, ...r })), missingTags: vi.fn(async () => []), tagCount: vi.fn(async () => 1),
+    tags: vi.fn(async () => []), createTag: vi.fn(async (row: object) => ({ id: 4, ...row })), missingTags: vi.fn(async () => []), tagCount: vi.fn(async () => 1),
     findTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(async () => 2),
     templates: vi.fn(async () => []), templatesByIds: vi.fn(async () => []), categoryIdByTitle: vi.fn(), tagByName: vi.fn(), faqExists: vi.fn(async () => false),
   },
@@ -26,13 +26,13 @@ const repo = vi.mocked(faqRepository);
 
 const grants = (...actions: string[]) => actions.map((action) => ({ role_id: 4, key: `employee.faq.${action}`, scope: 'all' }));
 const EMPLOYEE = grants('view');
-const HR = grants('view', 'create', 'edit', 'delete');
+const items = grants('view', 'create', 'edit', 'delete');
 
-async function signedIn(g?: ReturnType<typeof grants>) {
+async function signedIn(grant?: ReturnType<typeof grants>) {
   const user = adminUser({ id: 5, username: 'hannah', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  if (g) access.expand.mockResolvedValue({ roles: [{ id: 4, key: 'custom', name: 'Custom', grants_all: false }], grants: g, fields: [] });
+  if (grant) access.expand.mockResolvedValue({ roles: [{ id: 4, key: 'custom', name: 'Custom', grants_all: false }], grants: grant, fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'hannah', password: 'admin' });
   return agent;
@@ -78,7 +78,7 @@ describe('/api/faq', () => {
   });
 
   it('validates categories and FAQs', async () => {
-    const agent = await signedIn(HR);
+    const agent = await signedIn(items);
     expect((await agent.post('/api/faq/categories').send({ title: ' ' })).body.errors.title).toMatch(/required/);
     const bad = await agent.post('/api/faq/faqs').send({ category_id: 3, question: '', answer: '' });
     expect(bad.status).toBe(422);
@@ -90,7 +90,7 @@ describe('/api/faq', () => {
   });
 
   it('HR creates, edits and deletes categories and FAQs with their tags', async () => {
-    const agent = await signedIn(HR);
+    const agent = await signedIn(items);
     expect((await agent.post('/api/faq/categories').send({ title: ' Leave ', description: '' })).status).toBe(201);
     expect(repo.createCategory).toHaveBeenCalledWith(expect.objectContaining({ title: 'Leave', description: null }));
     expect((await agent.put('/api/faq/categories/3').send({ title: 'Leave 2' })).status).toBe(200);
@@ -103,7 +103,7 @@ describe('/api/faq', () => {
   });
 
   it('creates tags with a colour and answers 404 for missing records', async () => {
-    const agent = await signedIn(HR);
+    const agent = await signedIn(items);
     const tag = await agent.post('/api/faq/tags').send({ name: 'Urgent' });
     expect(tag.status).toBe(201);
     expect(tag.body.color).toMatch(/^#[0-9a-f]{6}$/);
@@ -117,7 +117,7 @@ describe('/api/faq', () => {
     const agent = await signedIn(EMPLOYEE);
     expect((await agent.get('/api/faq/templates')).status).toBe(403);
     expect((await agent.post('/api/faq/templates/load').send({ template_ids: [1] })).status).toBe(403);
-    expect((await (await signedIn(HR)).get('/api/faq/templates')).status).toBe(200);
+    expect((await (await signedIn(items)).get('/api/faq/templates')).status).toBe(200);
   });
 
   it('Load FAQs: creates missing categories and tags once, and skips questions already there', async () => {
@@ -130,7 +130,7 @@ describe('/api/faq', () => {
     repo.tagByName.mockImplementation(async (name) => (name === 'Request' ? { id: 7, name, color: '#000000' } : undefined));
     repo.createCategory.mockResolvedValueOnce(5);
     repo.faqExists.mockImplementation(async (categoryId) => categoryId === 3);
-    const agent = await signedIn(HR);
+    const agent = await signedIn(items);
     expect((await agent.post('/api/faq/templates/load').send({ template_ids: [] })).status).toBe(422);
     const res = await agent.post('/api/faq/templates/load').send({ template_ids: [1, 2, 3, 3] });
     expect(res.status).toBe(201);
@@ -152,14 +152,14 @@ describe('/api/faq', () => {
     expect((await employee.put('/api/faq/tags/4').send({ name: 'Leaves', color: '#000000' })).status).toBe(403);
     expect((await employee.delete('/api/faq/tags/4')).status).toBe(403);
 
-    const hr = await signedIn(HR);
-    expect((await hr.put('/api/faq/tags/4').send({ name: ' ', color: '#000000' })).status).toBe(422);
-    expect((await hr.put('/api/faq/tags/4').send({ name: 'Leaves', color: 'red' })).status).toBe(422);
-    expect((await hr.put('/api/faq/tags/4').send({ name: 'Leaves', color: '#112233' })).status).toBe(200);
+    const testAgent = await signedIn(items);
+    expect((await testAgent.put('/api/faq/tags/4').send({ name: ' ', color: '#000000' })).status).toBe(422);
+    expect((await testAgent.put('/api/faq/tags/4').send({ name: 'Leaves', color: 'red' })).status).toBe(422);
+    expect((await testAgent.put('/api/faq/tags/4').send({ name: 'Leaves', color: '#112233' })).status).toBe(200);
     expect(repo.updateTag).toHaveBeenCalledWith(4, { name: 'Leaves', color: '#112233' });
-    const del = await hr.delete('/api/faq/tags/4');
+    const del = await testAgent.delete('/api/faq/tags/4');
     expect(del.body).toEqual({ deleted: 1, faqs: 2 });
     repo.findTag.mockResolvedValueOnce(undefined);
-    expect((await hr.delete('/api/faq/tags/99')).status).toBe(404);
+    expect((await testAgent.delete('/api/faq/tags/99')).status).toBe(404);
   });
 });

@@ -8,7 +8,7 @@ export const preferenceRepository = {
   },
 
   count(userId: number): Promise<number> {
-    return db('user_preferences').where({ user_id: userId }).count<{ count: string }[]>('* as count').then(([r]) => Number(r?.count ?? 0));
+    return db('user_preferences').where({ user_id: userId }).count<{ count: string }[]>('* as count').then(([row]) => Number(row?.count ?? 0));
   },
 
   exists(userId: number, key: string): Promise<boolean> {

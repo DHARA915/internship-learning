@@ -34,25 +34,25 @@ const slice = createSlice({
   name: 'employeeList',
   initialState,
   reducers: {
-    setSearch: (s, a: PayloadAction<string>) => { s.search = a.payload; s.page = 1; s.selectedIds = []; },
-    setFilters: (s, a: PayloadAction<EmployeeFilters>) => { s.filters = a.payload; s.page = 1; s.selectedIds = []; },
-    removeFilter: (s, a: PayloadAction<keyof EmployeeFilters>) => { delete s.filters[a.payload]; s.page = 1; s.selectedIds = []; },
-    setPage: (s, a: PayloadAction<number>) => { s.page = a.payload; },
-    setPerPage: (s, a: PayloadAction<number>) => { s.perPage = a.payload; s.page = 1; },
-    toggleSort: (s, a: PayloadAction<EmployeeSortKey>) => {
-      s.order = s.sort === a.payload && s.order === 'asc' ? 'desc' : 'asc';
-      s.sort = a.payload;
+    setSearch: (state, value: PayloadAction<string>) => { state.search = value.payload; state.page = 1; state.selectedIds = []; },
+    setFilters: (state, value: PayloadAction<EmployeeFilters>) => { state.filters = value.payload; state.page = 1; state.selectedIds = []; },
+    removeFilter: (state, value: PayloadAction<keyof EmployeeFilters>) => { delete state.filters[value.payload]; state.page = 1; state.selectedIds = []; },
+    setPage: (state, value: PayloadAction<number>) => { state.page = value.payload; },
+    setPerPage: (state, value: PayloadAction<number>) => { state.perPage = value.payload; state.page = 1; },
+    toggleSort: (state, value: PayloadAction<EmployeeSortKey>) => {
+      state.order = state.sort === value.payload && state.order === 'asc' ? 'desc' : 'asc';
+      state.sort = value.payload;
     },
-    setViewMode: (s, a: PayloadAction<EmployeeViewMode>) => { s.viewMode = a.payload; },
-    setSelected: (s, a: PayloadAction<number[]>) => { s.selectedIds = a.payload; },
-    toggleSelected: (s, a: PayloadAction<number>) => {
-      s.selectedIds = s.selectedIds.includes(a.payload) ? s.selectedIds.filter((selectedId) => selectedId !== a.payload) : [...s.selectedIds, a.payload];
+    setViewMode: (state, value: PayloadAction<EmployeeViewMode>) => { state.viewMode = value.payload; },
+    setSelected: (state, value: PayloadAction<number[]>) => { state.selectedIds = value.payload; },
+    toggleSelected: (state, value: PayloadAction<number>) => {
+      state.selectedIds = state.selectedIds.includes(value.payload) ? state.selectedIds.filter((selectedId) => selectedId !== value.payload) : [...state.selectedIds, value.payload];
     },
-    setVisibleColumns: (s, a: PayloadAction<string[]>) => { s.visibleColumns = a.payload; },
-    setColumnOrder: (s, a: PayloadAction<string[]>) => { s.columnOrder = a.payload; },
+    setVisibleColumns: (state, value: PayloadAction<string[]>) => { state.visibleColumns = value.payload; },
+    setColumnOrder: (state, value: PayloadAction<string[]>) => { state.columnOrder = value.payload; },
     /** The signed-in user's saved columns. */
-    loadColumns: (s, a: PayloadAction<ColumnLayout>) => { s.visibleColumns = a.payload.visibleColumns; s.columnOrder = a.payload.columnOrder; },
-    resetColumns: (s) => { s.visibleColumns = DEFAULT_EMPLOYEE_COLUMNS; s.columnOrder = []; },
+    loadColumns: (state, value: PayloadAction<ColumnLayout>) => { state.visibleColumns = value.payload.visibleColumns; state.columnOrder = value.payload.columnOrder; },
+    resetColumns: (value) => { value.visibleColumns = DEFAULT_EMPLOYEE_COLUMNS; value.columnOrder = []; },
   },
 });
 

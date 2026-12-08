@@ -18,9 +18,9 @@ export const useShiftRequestComments = (id: number | null) =>
 
 /** Every change refreshes both tabs (a swap shows in Shift Allocations). */
 export function useShiftRequestMutations() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   // An approved request changes the employee's shift: the roster and rotation lists follow.
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }), qc.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }), qc.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all })]);
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }), queryClient.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }), queryClient.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all })]);
   return {
     save: useMutation({ mutationFn: ({ id, input }: { id?: number; input: ShiftRequestInput }) => shiftRequestService.save(input, id), onSuccess: refresh }),
     approve: useMutation({ mutationFn: (id: number) => shiftRequestService.approve(id), onSuccess: refresh }),

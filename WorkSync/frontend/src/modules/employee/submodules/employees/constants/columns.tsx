@@ -4,15 +4,15 @@ import { cn } from '@/lib/cn';
 import { formatDate } from '@/utils/date';
 import type { EmployeeListItem } from '../types/employee.types';
 
-const nameWithBadge = (r: EmployeeListItem) => `${r.full_name}${r.badge_id ? ` (${r.badge_id})` : ''}`;
+const nameWithBadge = (employeeListItem: EmployeeListItem) => `${employeeListItem.full_name}${employeeListItem.badge_id ? ` (${employeeListItem.badge_id})` : ''}`;
 
 /** Pinned first column: avatar + "Name (Badge ID)"; archived employees are struck through. */
 export const EMPLOYEE_PRIMARY_COLUMN: DataTableColumn<EmployeeListItem> = {
   key: 'employee', header: 'Employee', sortKey: 'full_name', width: 200, text: nameWithBadge,
-  cell: (r) => (
+  cell: (employeeListItem) => (
     <span className="flex items-center gap-2">
-      <Avatar size="xs" src={r.photo_url} alt={r.full_name} />
-      <span className={cn('truncate', !r.is_active && 'line-through opacity-60')}>{nameWithBadge(r)}</span>
+      <Avatar size="xs" src={employeeListItem.photo_url} alt={employeeListItem.full_name} />
+      <span className={cn('truncate', !employeeListItem.is_active && 'line-through opacity-60')}>{nameWithBadge(employeeListItem)}</span>
     </span>
   ),
 };
@@ -30,5 +30,5 @@ export const EMPLOYEE_COLUMNS: DataTableColumn<EmployeeListItem>[] = [
   { key: 'job_role', header: 'Job Role', sortKey: 'job_role', width: 130 },
   { key: 'reporting_manager', header: 'Reporting Manager', sortKey: 'reporting_manager', width: 160 },
   { key: 'company', header: 'Company', sortKey: 'company', width: 130 },
-  { key: 'date_joining', header: 'Date of Joining', sortKey: 'date_joining', width: 140, text: (r) => formatDate(r.date_joining) },
+  { key: 'date_joining', header: 'Date of Joining', sortKey: 'date_joining', width: 140, text: (employeeListItem) => formatDate(employeeListItem.date_joining) },
 ];

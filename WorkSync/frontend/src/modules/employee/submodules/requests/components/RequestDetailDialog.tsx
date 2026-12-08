@@ -37,7 +37,7 @@ interface Props<Row extends RequestDetailRow> {
  * position), the request's fields, Comments, then Approve / Reject / Duplicate / Edit / Delete as the row allows.
  */
 export function RequestDetailDialog<Row extends RequestDetailRow>({ row, rows, fields, onNavigate, onClose, onComments, onApprove, onReject, onDuplicate, onEdit, onDelete }: Props<Row>) {
-  const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
+  const position = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: Row | undefined, text: string, icon: ReactNode) => (
     <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
       className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
@@ -45,10 +45,10 @@ export function RequestDetailDialog<Row extends RequestDetailRow>({ row, rows, f
   const job = row && [row.employee.department, row.employee.job_position].filter(Boolean).join(' / ');
 
   return (
-    <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!row} onOpenChange={(open) => !open && onClose()}>
       {row && (
         <DialogContent title="Details" size="md"
-          headerActions={<>{nav(rows[at - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(at >= 0 ? rows[at + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}
+          headerActions={<>{nav(rows[position - 1], 'Previous', <ChevronLeft className="size-4" />)}{nav(position >= 0 ? rows[position + 1] : undefined, 'Next', <ChevronRight className="size-4" />)}</>}
           footer={(
             <div className="grid w-full grid-cols-2 gap-2 sm:flex">
               {onApprove && <Button className="flex-1 bg-success hover:bg-success/90" disabled={!row.can.approve} onClick={() => onApprove(row)}><Check className="size-3.5" /> Approve</Button>}

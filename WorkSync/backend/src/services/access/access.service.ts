@@ -5,14 +5,14 @@ import { AppError } from '../../utils/AppError.js';
 import type { ResolvedAccess, RolesAccess, ScopeCtx } from '../../types/access/access.types.js';
 
 const NO_FIELDS = (): Record<FieldGroup, FieldAccess> => ({ personal: 'hidden', sensitive: 'hidden' });
-const higher = (a: FieldAccess, b: FieldAccess) => (FIELD_ACCESS.indexOf(a) >= FIELD_ACCESS.indexOf(b) ? a : b);
+const higher = (first: FieldAccess, second: FieldAccess) => (FIELD_ACCESS.indexOf(first) >= FIELD_ACCESS.indexOf(second) ? first : second);
 
 /** Union of the given roles and their ancestors: wider scope / higher field access wins. */
 async function rolesAccess(roleIds: number[]): Promise<RolesAccess> {
   const { roles, grants, fields } = await accessRepository.expand(roleIds);
   const out: RolesAccess = { grantsAll: roles.some((role) => role.grants_all), grants: {}, fields: NO_FIELDS(), roles };
-  for (const g of grants) out.grants[g.key] = out.grants[g.key] ? widerScope(out.grants[g.key]!, g.scope as Scope) : (g.scope as Scope);
-  for (const f of fields) out.fields[f.field_group as FieldGroup] = higher(out.fields[f.field_group as FieldGroup], f.access as FieldAccess);
+  for (const grantRow of grants) out.grants[grantRow.key] = out.grants[grantRow.key] ? widerScope(out.grants[grantRow.key]!, grantRow.scope as Scope) : (grantRow.scope as Scope);
+  for (const fieldRow of fields) out.fields[fieldRow.field_group as FieldGroup] = higher(out.fields[fieldRow.field_group as FieldGroup], fieldRow.access as FieldAccess);
   if (out.grantsAll) out.fields = { personal: 'edit', sensitive: 'edit' };
   return out;
 }
@@ -22,8 +22,8 @@ export const accessService = {
   rolesAccess,
 
   async resolve(user: { id: number; employeeId: number | null }): Promise<ResolvedAccess> {
-    const ra = await rolesAccess(await accessRepository.baseRoleIds(user.id, user.employeeId));
-    return { employeeId: user.employeeId, all: ra.grantsAll, roles: ra.roles, grants: ra.grants, fields: ra.fields };
+    const currentRolesAccess = await rolesAccess(await accessRepository.baseRoleIds(user.id, user.employeeId));
+    return { employeeId: user.employeeId, all: currentRolesAccess.grantsAll, roles: currentRolesAccess.roles, grants: currentRolesAccess.grants, fields: currentRolesAccess.fields };
   },
 
   /** Scope of a permission, or null when it is not granted. */

@@ -58,7 +58,7 @@ export default function RolesPage() {
         </div>
       )}
 
-      <CreateRoleDialog open={creating} roles={roles} onClose={() => setCreating(false)} onCreated={(r) => setSelectedId(r.id)} />
+      <CreateRoleDialog open={creating} roles={roles} onClose={() => setCreating(false)} onCreated={(role) => setSelectedId(role.id)} />
     </div>
   );
 }

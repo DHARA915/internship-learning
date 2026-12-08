@@ -19,30 +19,30 @@ const navBtn = 'size-9 rounded-none border-0 text-foreground hover:bg-accent hov
 /** Horilla profile header: photo, name (badge), position / department chips, email + phone, Back · settings · ‹ ›. */
 export function ProfileHeader({ detail, prevId, nextId, settings }: Props) {
   const navigate = useNavigate();
-  const { employee: e, summary: s } = detail;
-  const position = s.job_position && s.department ? `${s.job_position} - (${s.department})` : s.job_position;
+  const { employee: employee, summary: summary } = detail;
+  const position = summary.job_position && summary.department ? `${summary.job_position} - (${summary.department})` : summary.job_position;
   return (
     <section aria-label="Employee summary" className="relative flex flex-wrap items-start gap-5 overflow-hidden rounded-xl bg-card px-6 pt-7 pb-6 shadow-card">
       <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-primary/70 to-primary/20" />
       <span className="rounded-[14px] border-2 border-primary-line p-0.5">
-        <Avatar size="profile" shape="square" src={e.photo_url} alt={s.full_name} status={e.is_active ? 'online' : 'offline'} />
+        <Avatar size="profile" shape="square" src={employee.photo_url} alt={summary.full_name} status={employee.is_active ? 'online' : 'offline'} />
       </span>
       <div className="flex min-w-[260px] flex-1 flex-col gap-2.5">
-        <h1 className="text-xl font-semibold">{s.full_name}{e.badge_id && ` (${e.badge_id})`}</h1>
+        <h1 className="text-xl font-semibold">{summary.full_name}{employee.badge_id && ` (${employee.badge_id})`}</h1>
         <div className="flex flex-wrap gap-2">
           {position && <span className={chip}><Briefcase className="size-3.5 text-primary" />{position}</span>}
-          {s.department && <span className={chip}><Building2 className="size-3.5 text-primary" />{s.department}</span>}
+          {summary.department && <span className={chip}><Building2 className="size-3.5 text-primary" />{summary.department}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-          {s.email && (
+          {summary.email && (
             <span className="inline-flex items-center gap-2.5">
-              <span className={iconBox}><Mail className="size-3.5" /></span>{s.email}
-              <a href={`mailto:${s.email}`} aria-label={`Send email to ${s.full_name}`} className="text-primary hover:text-primary-hover"><Send className="size-3.5" /></a>
+              <span className={iconBox}><Mail className="size-3.5" /></span>{summary.email}
+              <a href={`mailto:${summary.email}`} aria-label={`Send email to ${summary.full_name}`} className="text-primary hover:text-primary-hover"><Send className="size-3.5" /></a>
             </span>
           )}
-          {s.phone && (
-            <a href={`tel:${s.phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-2.5 hover:text-primary">
-              <span className={iconBox}><Phone className="size-3.5" /></span>{s.phone}
+          {summary.phone && (
+            <a href={`tel:${summary.phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-2.5 hover:text-primary">
+              <span className={iconBox}><Phone className="size-3.5" /></span>{summary.phone}
             </a>
           )}
         </div>

@@ -1,18 +1,18 @@
 import { Router } from 'express';
-import { P } from '../constants/permissions.js';
+import { PERMISSION_KEYS } from '../constants/permissions.js';
 import { loadAccess } from '../middlewares/authorize.js';
 import { accessService } from '../services/access/access.service.js';
 import { LIVE_TOPICS, liveEvents } from '../utils/liveEvents.js';
 
 /** The permission that lets someone follow each topic (the same one its list needs). */
 export const TOPIC_PERMISSION: Record<string, string> = {
-  [LIVE_TOPICS.shiftRequests]: P.shiftRequest.view,
-  [LIVE_TOPICS.workTypeRequests]: P.workTypeRequest.view,
-  [LIVE_TOPICS.documentRequests]: P.documentRequest.view,
-  [LIVE_TOPICS.policies]: P.policy.view,
-  [LIVE_TOPICS.rotatingShifts]: P.rotatingShift.view,
-  [LIVE_TOPICS.rotatingWorkTypes]: P.rotatingWorkType.view,
-  [LIVE_TOPICS.shiftRoster]: P.shiftRoster.view,
+  [LIVE_TOPICS.shiftRequests]: PERMISSION_KEYS.shiftRequest.view,
+  [LIVE_TOPICS.workTypeRequests]: PERMISSION_KEYS.workTypeRequest.view,
+  [LIVE_TOPICS.documentRequests]: PERMISSION_KEYS.documentRequest.view,
+  [LIVE_TOPICS.policies]: PERMISSION_KEYS.policy.view,
+  [LIVE_TOPICS.rotatingShifts]: PERMISSION_KEYS.rotatingShift.view,
+  [LIVE_TOPICS.rotatingWorkTypes]: PERMISSION_KEYS.rotatingWorkType.view,
+  [LIVE_TOPICS.shiftRoster]: PERMISSION_KEYS.shiftRoster.view,
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */

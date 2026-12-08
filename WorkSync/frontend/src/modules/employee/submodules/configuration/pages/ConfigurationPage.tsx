@@ -59,21 +59,21 @@ function ConfigTab({ type }: { type: ConfigType }) {
   };
 
   const onDelete = (ids: number[]) => remove.mutateAsync(ids).then(
-    (n) => toast.success(n === 1 ? `${cfg.noun} deleted successfully.` : `${n} ${cfg.noun.toLowerCase()}s deleted successfully.`),
+    (result) => toast.success(result === 1 ? `${cfg.noun} deleted successfully.` : `${result} ${cfg.noun.toLowerCase()}s deleted successfully.`),
     // Rows still in use can't be deleted; the server says where they're used.
     (err: Error) => toast.error(err.message, { duration: 8000 }),
   );
 
   const primaryColumn: DataTableColumn<AnyConfigRow> = {
     key: 'name', header: cfg.primaryHeader, sortKey: cfg.unsorted ? undefined : 'name', width: 200,
-    text: (r) => (cfg.primaryText ? cfg.primaryText(r) : r.name), cell: cfg.primaryCell,
+    text: (row) => (cfg.primaryText ? cfg.primaryText(row) : row.name), cell: cfg.primaryCell,
   };
 
   return (
     <SettingsListPanel<AnyConfigRow>
       title={cfg.title} noun={cfg.noun} description={cfg.description}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
+      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={primaryColumn} columns={cfg.columns} groupBy={cfg.groupBy} details={cfg.details}
       columnsKey={cfg.chooseColumns ? `${PREFERENCE_KEYS.configurationColumns}.${type}` : undefined}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
@@ -84,7 +84,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
         initialValues={toFormValues(fields, editing)} onSubmit={submit}
         onAddAnother={editing ? undefined : (saved) => {
           const next = toFormValues(fields);
-          for (const k of cfg.keepOnAddAnother ?? []) next[k] = saved[k]!;
+          for (const key of cfg.keepOnAddAnother ?? []) next[key] = saved[key]!;
           return next;
         }}
       />

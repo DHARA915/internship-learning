@@ -9,30 +9,30 @@ import type { InputFieldProps } from './Types';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Built-in check for `validate`; returns an error message or undefined. */
-function check(v: string, p: InputFieldProps): string | undefined {
-  if (v === '') return p.required ? 'This field is required' : undefined;
-  switch (p.type) {
-    case 'email': return EMAIL_RE.test(v) ? undefined : 'Enter a valid email address';
+function check(value: string, inputFieldProps: InputFieldProps): string | undefined {
+  if (value === '') return inputFieldProps.required ? 'This field is required' : undefined;
+  switch (inputFieldProps.type) {
+    case 'email': return EMAIL_RE.test(value) ? undefined : 'Enter a valid email address';
     case 'tel': {
-      const min = p.minLength ?? 10, max = p.maxLength ?? 10;
-      if (!/^\d+$/.test(v)) return 'Phone number can contain digits only';
-      if (v.length < min || v.length > max) return min === max ? `Phone number must be ${min} digits` : `Phone number must be ${min}-${max} digits`;
+      const min = inputFieldProps.minLength ?? 10, max = inputFieldProps.maxLength ?? 10;
+      if (!/^\d+$/.test(value)) return 'Phone number can contain digits only';
+      if (value.length < min || value.length > max) return min === max ? `Phone number must be ${min} digits` : `Phone number must be ${min}-${max} digits`;
       return undefined;
     }
-    case 'url': try { new URL(v); return undefined; } catch { return 'Enter a valid URL'; }
+    case 'url': try { new URL(value); return undefined; } catch { return 'Enter a valid URL'; }
     case 'password':
-      if (v.length < (p.minLength ?? 8)) return `Password must be at least ${p.minLength ?? 8} characters`;
-      if (p.requireStrong && !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s])/.test(v)) return 'Use upper and lower case letters, a number and a symbol';
+      if (value.length < (inputFieldProps.minLength ?? 8)) return `Password must be at least ${inputFieldProps.minLength ?? 8} characters`;
+      if (inputFieldProps.requireStrong && !/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s])/.test(value)) return 'Use upper and lower case letters, a number and a symbol';
       return undefined;
     case 'number': {
-      const n = Number(v);
-      if (Number.isNaN(n)) return 'Enter a valid number';
-      if (p.min !== undefined && n < Number(p.min)) return `Must be at least ${p.min}`;
-      if (p.max !== undefined && n > Number(p.max)) return `Must be at most ${p.max}`;
+      const parsed = Number(value);
+      if (Number.isNaN(parsed)) return 'Enter a valid number';
+      if (inputFieldProps.min !== undefined && parsed < Number(inputFieldProps.min)) return `Must be at least ${inputFieldProps.min}`;
+      if (inputFieldProps.max !== undefined && parsed > Number(inputFieldProps.max)) return `Must be at most ${inputFieldProps.max}`;
       return undefined;
     }
     default:
-      if (p.minLength && v.length < p.minLength) return `Must be at least ${p.minLength} characters`;
+      if (inputFieldProps.minLength && value.length < inputFieldProps.minLength) return `Must be at least ${inputFieldProps.minLength} characters`;
       return undefined;
   }
 }
@@ -48,9 +48,9 @@ export function InputField(props: InputFieldProps) {
   const [internalError, setInternalError] = useState<string>();
   const error = externalError ?? internalError;
 
-  const runCheck = (v: string) => {
+  const runCheck = (currentValue: string) => {
     if (!validate) return;
-    const msg = check(v, props);
+    const msg = check(currentValue, props);
     setInternalError(msg);
     onValidate?.(msg, name);
   };
@@ -61,15 +61,15 @@ export function InputField(props: InputFieldProps) {
     state: error ? 'invalid' : 'default',
     'aria-label': props['aria-label'],
     'aria-describedby': error && showError !== false ? `${id}-error` : undefined,
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      let v = e.target.value;
-      if (validate && type === 'tel') v = v.replace(/\D/g, '');
-      onChange?.(v, name);
-      if (touched) runCheck(v);
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+      let currentValue = event.target.value;
+      if (validate && type === 'tel') currentValue = currentValue.replace(/\D/g, '');
+      onChange?.(currentValue, name);
+      if (touched) runCheck(currentValue);
     },
     onBlur: () => { setTouched(true); runCheck(String(value)); onBlur?.(); },
     // A scroll over a focused number field must not change its value.
-    onWheel: type === 'number' ? (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur() : undefined,
+    onWheel: type === 'number' ? (event: React.WheelEvent<HTMLInputElement>) => event.currentTarget.blur() : undefined,
   } as const;
 
   let input;

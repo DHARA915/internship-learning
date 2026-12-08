@@ -31,7 +31,7 @@ export interface OrgConfig {
   keepOnAddAnother?: string;
 }
 
-const text = (v: string | null | undefined) => v ?? '';
+const text = (value: string | null | undefined) => value ?? '';
 
 export const ORG_CONFIG: Record<OrgType, OrgConfig> = {
   companies: {
@@ -46,13 +46,13 @@ export const ORG_CONFIG: Record<OrgType, OrgConfig> = {
       { name: 'is_hq', label: 'Headquarters', type: 'checkbox', help: 'Only one company can be the headquarters; choosing this one moves it here.', wide: true },
     ],
     columns: [
-      { key: 'is_hq', header: 'HQ', width: 80, text: (r) => ((r as Company).is_hq ? 'Yes' : 'No'),
-        cell: (r) => ((r as Company).is_hq ? <Badge tone="success">Yes</Badge> : <span className="text-muted-foreground">No</span>) },
-      { key: 'address', header: 'Address', width: 200, text: (r) => (r as Company).address },
-      { key: 'country', header: 'Country', width: 120, text: (r) => (r as Company).country },
-      { key: 'state', header: 'State', width: 120, text: (r) => (r as Company).state },
-      { key: 'city', header: 'City', width: 120, text: (r) => (r as Company).city },
-      { key: 'zip', header: 'Zip', width: 90, text: (r) => (r as Company).zip },
+      { key: 'is_hq', header: 'HQ', width: 80, text: (orgRow) => ((orgRow as Company).is_hq ? 'Yes' : 'No'),
+        cell: (orgRow) => ((orgRow as Company).is_hq ? <Badge tone="success">Yes</Badge> : <span className="text-muted-foreground">No</span>) },
+      { key: 'address', header: 'Address', width: 200, text: (orgRow) => (orgRow as Company).address },
+      { key: 'country', header: 'Country', width: 120, text: (orgRow) => (orgRow as Company).country },
+      { key: 'state', header: 'State', width: 120, text: (orgRow) => (orgRow as Company).state },
+      { key: 'city', header: 'City', width: 120, text: (orgRow) => (orgRow as Company).city },
+      { key: 'zip', header: 'Zip', width: 90, text: (orgRow) => (orgRow as Company).zip },
     ],
   },
   departments: {
@@ -61,7 +61,7 @@ export const ORG_CONFIG: Record<OrgType, OrgConfig> = {
       { name: 'name', label: 'Department', type: 'text', required: true, maxLength: 100 },
       { name: 'manager_id', label: 'Manager', type: 'select', options: 'managers', help: 'The employee who heads this department (optional).' },
     ],
-    columns: [{ key: 'manager_name', header: 'Manager', width: 220, text: (r) => (r as Department).manager_name }],
+    columns: [{ key: 'manager_name', header: 'Manager', width: 220, text: (orgRow) => (orgRow as Department).manager_name }],
   },
   'job-positions': {
     title: 'Job Positions', noun: 'Job Position', description: 'Job positions in each department.',
@@ -69,7 +69,7 @@ export const ORG_CONFIG: Record<OrgType, OrgConfig> = {
       { name: 'name', label: 'Job Position', type: 'text', required: true, maxLength: 100 },
       { name: 'department_id', label: 'Department', type: 'select', options: 'departments', required: true },
     ],
-    groupBy: (r) => ({ key: String((r as JobPosition).department_id), label: (r as JobPosition).department_name }),
+    groupBy: (orgRow) => ({ key: String((orgRow as JobPosition).department_id), label: (orgRow as JobPosition).department_name }),
     keepOnAddAnother: 'department_id',
   },
   'job-roles': {
@@ -78,7 +78,7 @@ export const ORG_CONFIG: Record<OrgType, OrgConfig> = {
       { name: 'name', label: 'Job Role', type: 'text', required: true, maxLength: 100 },
       { name: 'job_position_id', label: 'Job Position', type: 'select', options: 'jobPositions', required: true },
     ],
-    groupBy: (r) => ({ key: String((r as JobRole).job_position_id), label: `${(r as JobRole).job_position_name} · ${(r as JobRole).department_name}` }),
+    groupBy: (orgRow) => ({ key: String((orgRow as JobRole).job_position_id), label: `${(orgRow as JobRole).job_position_name} · ${(orgRow as JobRole).department_name}` }),
     keepOnAddAnother: 'job_position_id',
   },
 };
@@ -86,9 +86,9 @@ export const ORG_CONFIG: Record<OrgType, OrgConfig> = {
 /** Empty form, or the row's values for editing. */
 export function toFormValues(type: OrgType, row?: OrgRow): OrgFormValues {
   const out: OrgFormValues = {};
-  for (const f of ORG_CONFIG[type].fields) {
-    const v = row?.[f.name as keyof OrgRow] as unknown;
-    out[f.name] = f.type === 'checkbox' ? Boolean(v) : v === null || v === undefined ? '' : String(v);
+  for (const orgField of ORG_CONFIG[type].fields) {
+    const value = row?.[orgField.name as keyof OrgRow] as unknown;
+    out[orgField.name] = orgField.type === 'checkbox' ? Boolean(value) : value === null || value === undefined ? '' : String(value);
   }
   return out;
 }
@@ -96,11 +96,11 @@ export function toFormValues(type: OrgType, row?: OrgRow): OrgFormValues {
 /** Form values → API body (ids as numbers, empty → null). */
 export function toBody(type: OrgType, values: OrgFormValues): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const f of ORG_CONFIG[type].fields) {
-    const v = values[f.name];
-    if (f.type === 'checkbox') out[f.name] = Boolean(v);
-    else if (f.type === 'select') out[f.name] = v ? Number(v) : null;
-    else out[f.name] = text(String(v ?? '')).trim() || (f.required ? '' : null);
+  for (const orgField of ORG_CONFIG[type].fields) {
+    const value = values[orgField.name];
+    if (orgField.type === 'checkbox') out[orgField.name] = Boolean(value);
+    else if (orgField.type === 'select') out[orgField.name] = value ? Number(value) : null;
+    else out[orgField.name] = text(String(value ?? '')).trim() || (orgField.required ? '' : null);
   }
   return out;
 }

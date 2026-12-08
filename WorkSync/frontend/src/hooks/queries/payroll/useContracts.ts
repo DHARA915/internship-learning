@@ -14,10 +14,10 @@ export const useCurrentContract = (employeeId: number | undefined) =>
   useQuery({ queryKey: queryKeys.contracts.current(employeeId ?? 0), queryFn: () => contractService.current(employeeId!), enabled: !!employeeId, refetchOnWindowFocus: 'always' });
 
 export function useContractMutations() {
-  const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.contracts.all });
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.contracts.all });
   return {
-    create: useMutation({ mutationFn: (v: ContractFormValues) => contractService.create(v), onSuccess: refresh }),
+    create: useMutation({ mutationFn: (value: ContractFormValues) => contractService.create(value), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, values }: { id: number; values: ContractFormValues }) => contractService.update(id, values), onSuccess: refresh }),
     setStatus: useMutation({ mutationFn: ({ id, status }: { id: number; status: ContractStatus }) => contractService.setStatus(id, status), onSuccess: refresh }),
     remove: useMutation({
@@ -25,8 +25,8 @@ export function useContractMutations() {
       // Refresh everything except the deleted contracts' own detail (refetching those would 404), then drop them.
       onSuccess: async (_n, ids) => {
         const deleted = (key: readonly unknown[]) => key[1] === 'detail' && ids.includes(key[2] as number);
-        await qc.invalidateQueries({ queryKey: queryKeys.contracts.all, predicate: (q) => !deleted(q.queryKey) });
-        qc.removeQueries({ queryKey: queryKeys.contracts.all, predicate: (q) => deleted(q.queryKey) });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.contracts.all, predicate: (queryBuilder) => !deleted(queryBuilder.queryKey) });
+        queryClient.removeQueries({ queryKey: queryKeys.contracts.all, predicate: (queryBuilder) => deleted(queryBuilder.queryKey) });
       },
     }),
     document: useMutation({

@@ -12,7 +12,7 @@ export function useRowSelection<Row extends { id: number }>(rows: Row[], selecta
     selected, ids, picked,
     pickedRows: rows.filter((row) => picked.includes(row.id)),
     toggle: (id: number) => {
-      if (ids.includes(id)) setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+      if (ids.includes(id)) setSelected((previousSelected) => { const updated = new Set(previousSelected); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
     },
     toggleAll: () => setSelected(picked.length === ids.length ? new Set() : new Set(ids)),
     clear: () => setSelected(new Set()),

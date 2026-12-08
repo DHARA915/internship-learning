@@ -14,7 +14,7 @@ export function ContractFormDialog({ target, onClose }: Props) {
   const id = typeof target === 'number' ? target : undefined;
   const detail = useContract(id);
   return (
-    <Dialog open={target !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       {target !== null && (
         <DialogContent title="Contract" size="lg">
           {id && detail.isPending ? <PageLoader inline />

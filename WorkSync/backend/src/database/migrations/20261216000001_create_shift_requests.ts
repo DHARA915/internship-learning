@@ -7,29 +7,29 @@ import type { Knex } from 'knex';
  * on their date and reverted after `requested_till` (see shift.request.job).
  */
 export async function up(knex: Knex): Promise<void> {
-  await knex.schema.createTable('shift_requests', (t) => {
-    t.increments('id').primary();
-    t.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
-    t.integer('shift_id').notNullable().references('id').inTable('shifts').onDelete('RESTRICT').index();
+  await knex.schema.createTable('shift_requests', (table) => {
+    table.increments('id').primary();
+    table.integer('employee_id').notNullable().references('id').inTable('employees').onDelete('CASCADE').index();
+    table.integer('shift_id').notNullable().references('id').inTable('shifts').onDelete('RESTRICT').index();
     // The employee's shift when the request was made (what they go back to).
-    t.integer('previous_shift_id').references('id').inTable('shifts').onDelete('SET NULL');
-    t.date('requested_date').notNullable().index();
-    t.date('requested_till');
-    t.boolean('is_permanent').notNullable().defaultTo(false);
+    table.integer('previous_shift_id').references('id').inTable('shifts').onDelete('SET NULL');
+    table.date('requested_date').notNullable().index();
+    table.date('requested_till');
+    table.boolean('is_permanent').notNullable().defaultTo(false);
     // Swap: the colleague who takes over the employee's previous shift, and the shift they had.
-    t.integer('reallocate_to').references('id').inTable('employees').onDelete('SET NULL').index();
-    t.integer('partner_previous_shift_id').references('id').inTable('shifts').onDelete('SET NULL');
-    t.string('partner_response', 15);
-    t.string('description', 255).notNullable();
-    t.string('status', 10).notNullable().defaultTo('requested').index();
+    table.integer('reallocate_to').references('id').inTable('employees').onDelete('SET NULL').index();
+    table.integer('partner_previous_shift_id').references('id').inTable('shifts').onDelete('SET NULL');
+    table.string('partner_response', 15);
+    table.string('description', 255).notNullable();
+    table.string('status', 10).notNullable().defaultTo('requested').index();
     // Applied to work info on the requested date; reverted (temporary requests) after the till date.
-    t.boolean('applied').notNullable().defaultTo(false);
-    t.boolean('reverted').notNullable().defaultTo(false);
-    t.integer('decided_by').references('id').inTable('users').onDelete('SET NULL');
-    t.timestamp('decided_at');
-    t.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
-    t.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
-    t.timestamps(true, true);
+    table.boolean('applied').notNullable().defaultTo(false);
+    table.boolean('reverted').notNullable().defaultTo(false);
+    table.integer('decided_by').references('id').inTable('users').onDelete('SET NULL');
+    table.timestamp('decided_at');
+    table.integer('created_by').references('id').inTable('users').onDelete('SET NULL');
+    table.integer('updated_by').references('id').inTable('users').onDelete('SET NULL');
+    table.timestamps(true, true);
   });
   await knex.raw(`
     alter table shift_requests add constraint shift_requests_status_valid check (status in ('requested', 'approved', 'canceled'));
@@ -41,12 +41,12 @@ export async function up(knex: Knex): Promise<void> {
     alter table shift_requests add constraint shift_requests_description_not_blank check (length(trim(description)) > 0);
   `);
 
-  await knex.schema.createTable('shift_request_comments', (t) => {
-    t.increments('id').primary();
-    t.integer('request_id').notNullable().references('id').inTable('shift_requests').onDelete('CASCADE').index();
-    t.integer('user_id').references('id').inTable('users').onDelete('SET NULL');
-    t.string('comment', 1000).notNullable();
-    t.timestamp('created_at').notNullable().defaultTo(knex.fn.now());
+  await knex.schema.createTable('shift_request_comments', (table) => {
+    table.increments('id').primary();
+    table.integer('request_id').notNullable().references('id').inTable('shift_requests').onDelete('CASCADE').index();
+    table.integer('user_id').references('id').inTable('users').onDelete('SET NULL');
+    table.string('comment', 1000).notNullable();
+    table.timestamp('created_at').notNullable().defaultTo(knex.fn.now());
   });
   await knex.raw('alter table shift_request_comments add constraint shift_request_comments_not_blank check (length(trim(comment)) > 0)');
 }

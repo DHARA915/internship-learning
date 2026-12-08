@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
 import type { ConfigQuery, ConfigType } from '../../validators/employee/employee.configuration.validator.js';
 
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (match) => `\\${match}`);
 const hhmm = (col: string) => db.raw(`to_char(${col}, 'HH24:MI')`);
 
 interface Usage { table: string; column: string; one: string; many: string; distinct?: string }
@@ -21,9 +21,9 @@ interface Def {
 }
 
 /** Ordered steps of a rotation as [{ id, name }], aggregated per row. */
-const stepsJson = (s: Steps) => db.raw(`coalesce((
+const stepsJson = (steps: Steps) => db.raw(`coalesce((
   select json_agg(json_build_object('id', r.id, 'name', r.name) order by st.position)
-  from ${s.table} st join ${s.refTable} r on r.id = st.${s.ref} where st.${s.parent} = x.id), '[]') as steps`);
+  from ${steps.table} st join ${steps.refTable} r on r.id = st.${steps.ref} where st.${steps.parent} = x.id), '[]') as steps`);
 
 const SHIFT_STEPS: Steps = { table: 'rotating_shift_steps', parent: 'rotating_shift_id', ref: 'shift_id', refTable: 'shifts' };
 const WORK_TYPE_STEPS: Steps = { table: 'rotating_work_type_steps', parent: 'rotating_work_type_id', ref: 'work_type_id', refTable: 'work_types' };
@@ -101,16 +101,16 @@ export const configSteps = (type: ConfigType) => DEFS[type].steps;
 
 /** Employee → Configuration data access. */
 export const configurationRepository = {
-  list(type: ConfigType, q: ConfigQuery) {
+  list(type: ConfigType, queryBuilder: ConfigQuery) {
     const def = DEFS[type];
     const query = def.list();
     // Additional info fields keep the order HR gives them (as on the employee's Additional Info tab).
     if (type === 'additional-info-fields') query.orderBy('x.sort_order');
-    query.orderBy(def.sortCol, q.order);
+    query.orderBy(def.sortCol, queryBuilder.order);
     if (type === 'shift-schedules') query.orderBy('day_order');
-    if (q.search) {
-      const like = `%${escapeLike(q.search)}%`;
-      query.where((w) => def.searchCols.forEach((searchCol) => w.orWhere(searchCol, 'ilike', like)));
+    if (queryBuilder.search) {
+      const like = `%${escapeLike(queryBuilder.search)}%`;
+      query.where((condition) => def.searchCols.forEach((searchCol) => condition.orWhere(searchCol, 'ilike', like)));
     }
     return query;
   },
@@ -152,11 +152,11 @@ export const configurationRepository = {
   /** "Used by 2 employees, 1 contract" per id; ids that aren't used are left out. */
   async usage(type: ConfigType, ids: number[]): Promise<Map<number, string[]>> {
     const out = new Map<number, string[]>();
-    for (const u of DEFS[type].usage) {
-      const rows: { id: number; n: string }[] = await db(u.table).whereIn(u.column, ids).groupBy(u.column).select(`${u.column} as id`, db.raw('count(*) as n'));
-      for (const r of rows) {
-        const n = Number(r.n);
-        out.set(r.id, [...(out.get(r.id) ?? []), `${n} ${n === 1 ? u.one : u.many}`]);
+    for (const usage of DEFS[type].usage) {
+      const rows: { id: number; n: string }[] = await db(usage.table).whereIn(usage.column, ids).groupBy(usage.column).select(`${usage.column} as id`, db.raw('count(*) as n'));
+      for (const row of rows) {
+        const parsed = Number(row.n);
+        out.set(row.id, [...(out.get(row.id) ?? []), `${parsed} ${parsed === 1 ? usage.one : usage.many}`]);
       }
     }
     return out;
@@ -166,7 +166,7 @@ export const configurationRepository = {
     return db(DEFS[type].table).whereIn('id', ids).del();
   },
 
-  transaction<T>(fn: (trx: Knex.Transaction) => Promise<T>) {
-    return db.transaction(fn);
+  transaction<T>(callback: (trx: Knex.Transaction) => Promise<T>) {
+    return db.transaction(callback);
   },
 };

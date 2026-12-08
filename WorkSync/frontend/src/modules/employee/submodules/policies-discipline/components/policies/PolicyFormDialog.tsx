@@ -18,22 +18,22 @@ type Errors = Partial<Record<keyof Values | 'files', string>>;
 
 const EMPTY: Values = { title: '', body: '', is_visible_to_all: true, employee_ids: [], department_ids: [], job_position_ids: [], publish: true };
 
-const fromPolicy = (p: PolicyDetail): Values => ({
-  title: p.title, body: p.body, is_visible_to_all: p.is_visible_to_all, publish: p.is_published,
-  employee_ids: p.audience?.employees.map((employee) => employee.id) ?? [],
-  department_ids: p.audience?.departments.map((department) => department.id) ?? [],
-  job_position_ids: p.audience?.job_positions.map((job_position) => job_position.id) ?? [],
+const fromPolicy = (policyDetail: PolicyDetail): Values => ({
+  title: policyDetail.title, body: policyDetail.body, is_visible_to_all: policyDetail.is_visible_to_all, publish: policyDetail.is_published,
+  employee_ids: policyDetail.audience?.employees.map((employee) => employee.id) ?? [],
+  department_ids: policyDetail.audience?.departments.map((department) => department.id) ?? [],
+  job_position_ids: policyDetail.audience?.job_positions.map((job_position) => job_position.id) ?? [],
 });
 
-function validate(v: Values): Errors {
-  const e: Errors = {};
-  if (!v.title.trim()) e.title = 'Title is required';
-  else if (v.title.trim().length > POLICY_TITLE_MAX) e.title = `Use at most ${POLICY_TITLE_MAX} characters`;
-  if (isRichTextEmpty(v.body)) e.body = 'Body is required';
-  if (!v.is_visible_to_all && !v.employee_ids.length && !v.department_ids.length && !v.job_position_ids.length) {
-    e.employee_ids = 'Choose at least one employee, department or job position';
+function validate(values: Values): Errors {
+  const errors: Errors = {};
+  if (!values.title.trim()) errors.title = 'Title is required';
+  else if (values.title.trim().length > POLICY_TITLE_MAX) errors.title = `Use at most ${POLICY_TITLE_MAX} characters`;
+  if (isRichTextEmpty(values.body)) errors.body = 'Body is required';
+  if (!values.is_visible_to_all && !values.employee_ids.length && !values.department_ids.length && !values.job_position_ids.length) {
+    errors.employee_ids = 'Choose at least one employee, department or job position';
   }
-  return e;
+  return errors;
 }
 
 interface Props {
@@ -69,10 +69,10 @@ export function PolicyFormDialog({ target, onClose }: Props) {
   }, [target, editId, policy]);
 
   const set = (patch: Partial<Values>) => {
-    setValues((v) => ({ ...v, ...patch }));
-    setErrors((e) => {
-      const next = { ...e };
-      for (const k of Object.keys(patch) as (keyof Values)[]) delete next[k];
+    setValues((previousValues) => ({ ...previousValues, ...patch }));
+    setErrors((previousErrors) => {
+      const next = { ...previousErrors };
+      for (const key of Object.keys(patch) as (keyof Values)[]) delete next[key];
       if ('is_visible_to_all' in patch || 'department_ids' in patch || 'job_position_ids' in patch) delete next.employee_ids;
       return next;
     });
@@ -112,28 +112,28 @@ export function PolicyFormDialog({ target, onClose }: Props) {
   );
 
   return (
-    <Dialog open={!!target} onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
       {target && (
         <DialogContent size="lg" className="sm:w-[760px]" title={editId ? 'Edit Policy' : 'Policy Creation'} footer={footer}>
           {editId && isLoading ? <PageLoader inline /> : (
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void submit(false); }} noValidate>
+            <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void submit(false); }} noValidate>
               <FormField type="text" name="title" label="Title" placeholder="Title" required maxLength={POLICY_TITLE_MAX}
-                value={values.title} onChange={(v) => set({ title: v })} error={errors.title} />
+                value={values.title} onChange={(value) => set({ title: value })} error={errors.title} />
 
               <FieldWrapper id="policy-body" label="Body" required error={errors.body}>
                 <RichTextEditor id="policy-body" aria-label="Body" value={values.body} onChange={(html) => set({ body: html })} invalid={!!errors.body} />
               </FieldWrapper>
 
               <FieldWrapper id="policy-files" label="Attachments" error={errors.files}>
-                <FileDrop id="policy-files" files={files} onChange={setFiles} saved={saved} onRemoveSaved={(f) => setRemoved((r) => [...r, f.id])}
+                <FileDrop id="policy-files" files={files} onChange={setFiles} saved={saved} onRemoveSaved={(savedFile) => setRemoved((previousRemoved) => [...previousRemoved, savedFile.id])}
                   types={POLICY_FILE_TYPES} accept={POLICY_FILE_ACCEPT} maxBytes={POLICY_FILE_MAX_BYTES} maxFiles={POLICY_MAX_FILES} invalid={!!errors.files} />
               </FieldWrapper>
 
-              <PolicyAudienceFields value={values} onChange={(a) => set(a)} errors={errors} locked={audienceLocked} />
+              <PolicyAudienceFields value={values} onChange={(audienceValue) => set(audienceValue)} errors={errors} locked={audienceLocked} />
 
               {!editId && (canPublish
                 ? <FormField type="switch" name="publish" label="Publish now" help="Off: saved as a draft that only HR can see."
-                    value={values.publish} onChange={(v) => set({ publish: v })} />
+                    value={values.publish} onChange={(value) => set({ publish: value })} />
                 : <p className="text-xs text-muted-foreground">The policy is saved as a draft. HR Manager publishes it.</p>)}
             </form>
           )}

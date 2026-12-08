@@ -10,15 +10,15 @@ export const useConfigurationList = <T extends ConfigType>(type: T, params: Conf
  * form's dropdowns, so all of them refresh.
  */
 export function useConfigurationMutations(type: ConfigType) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const onSuccess = () => Promise.all([
-    qc.invalidateQueries({ queryKey: queryKeys.configuration.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.configuration.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
     // The request and rotation forms list shifts, work types and rotations too.
-    qc.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.shiftRequests.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.workTypeRequests.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.rotationAssigns.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }),
   ]);
   return {
     create: useMutation({ mutationFn: (body: Record<string, unknown>) => configurationService.create(type, body), onSuccess }),

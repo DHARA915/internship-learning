@@ -34,11 +34,11 @@ export function RequestComments({ open, emptyTitle, comments, loading, adding, o
   const add = () => {
     const value = text.trim();
     if (!value) { toast.info('Write a comment first.'); input.current?.focus(); return; }
-    onAdd(value).then(() => { setText(''); toast.success('Comment added.'); }).catch((e: Error) => toast.error(e.message));
+    onAdd(value).then(() => { setText(''); toast.success('Comment added.'); }).catch((error: Error) => toast.error(error.message));
   };
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) { setText(''); onClose(); } }}>
+    <Sheet open={open} onOpenChange={(currentOpen) => { if (!currentOpen) { setText(''); onClose(); } }}>
       {/* Above the details dialog, so it can be written in while the details stay open. */}
       <SheetContent title="Comments" className="z-[75]">
         {readOnly ? (
@@ -46,8 +46,8 @@ export function RequestComments({ open, emptyTitle, comments, loading, adding, o
             <Lock className="size-3.5 shrink-0" /> This request is closed (rejected). Its comments can be viewed but no new comments can be added.
           </p>
         ) : (
-          <form className="flex gap-2 px-5" onSubmit={(e) => { e.preventDefault(); add(); }}>
-            <input ref={input} autoFocus aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
+          <form className="flex gap-2 px-5" onSubmit={(event) => { event.preventDefault(); add(); }}>
+            <input ref={input} autoFocus aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} value={text} onChange={(event) => setText(event.target.value)}
               className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20" />
             <Button type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add'}</Button>
           </form>

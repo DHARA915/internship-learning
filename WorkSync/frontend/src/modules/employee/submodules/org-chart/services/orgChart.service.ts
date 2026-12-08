@@ -9,9 +9,9 @@ export const orgChartService = {
 /** The reporting hierarchy under `rootId` (each person once, so a reporting loop cannot recurse forever). */
 export function buildOrgTree(members: OrgChartMember[], rootId: number): OrgNode | null {
   const byManager = new Map<number, OrgChartMember[]>();
-  for (const m of members) {
-    if (m.reporting_manager_id === null) continue;
-    byManager.set(m.reporting_manager_id, [...(byManager.get(m.reporting_manager_id) ?? []), m]);
+  for (const orgChartMember of members) {
+    if (orgChartMember.reporting_manager_id === null) continue;
+    byManager.set(orgChartMember.reporting_manager_id, [...(byManager.get(orgChartMember.reporting_manager_id) ?? []), orgChartMember]);
   }
   const root = members.find((member) => member.id === rootId);
   if (!root) return null;
@@ -27,12 +27,12 @@ export function buildOrgTree(members: OrgChartMember[], rootId: number): OrgNode
 
 /** Nearest person (breadth first) whose name contains `query`, with the path to them; null when nobody matches. */
 export function findOrgPath(root: OrgNode, query: string): OrgSearchPath | null {
-  const q = query.trim().toLowerCase();
-  if (!q) return null;
+  const queryBuilder = query.trim().toLowerCase();
+  if (!queryBuilder) return null;
   const queue: { node: OrgNode; ids: number[] }[] = [{ node: root, ids: [root.member.id] }];
   while (queue.length) {
     const { node, ids } = queue.shift()!;
-    if (node.member.name.toLowerCase().includes(q)) return { ids, matchId: node.member.id };
+    if (node.member.name.toLowerCase().includes(queryBuilder)) return { ids, matchId: node.member.id };
     node.children.forEach((orgNode) => queue.push({ node: orgNode, ids: [...ids, orgNode.member.id] }));
   }
   return null;

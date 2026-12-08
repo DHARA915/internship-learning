@@ -30,7 +30,7 @@ type Update<T> = T | ((current: T | undefined) => T);
  * Saved in the database (it follows the user to any browser) with a copy in this browser, shown before the server answers.
  */
 export function usePreference<T>(key: string | undefined): [T | undefined, (next: Update<T>) => void, boolean] {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const userId = useCurrentUser().data?.user.id;
   const prefs = usePreferences();
   const queryKey = queryKeys.auth.preferences(userId ?? 0);
@@ -42,11 +42,11 @@ export function usePreference<T>(key: string | undefined): [T | undefined, (next
   const set = useCallback((next: Update<T>) => {
     if (!key || !userId) return;
     // Reads the latest cached value, so two quick updates (order, then shown columns) build on each other.
-    const all = qc.getQueryData<Record<string, unknown>>(queryKey);
+    const all = queryClient.getQueryData<Record<string, unknown>>(queryKey);
     const current = (all ? all[key] : storage.get(cacheKey(key, userId), undefined)) as T | undefined;
-    const value = typeof next === 'function' ? (next as (c: T | undefined) => T)(current) : next;
+    const value = typeof next === 'function' ? (next as (currentCurrent: T | undefined) => T)(current) : next;
     if (sameValue(value, current)) return;
-    qc.setQueryData(queryKey, { ...all, [key]: value });
+    queryClient.setQueryData(queryKey, { ...all, [key]: value });
     storage.set(cacheKey(key, userId), value);
     const timer = `${userId}:${key}`;
     clearTimeout(timers.get(timer));
@@ -55,7 +55,7 @@ export function usePreference<T>(key: string | undefined): [T | undefined, (next
       // A failed save keeps this browser's copy; the next change tries again.
       preferenceService.save(key, value).catch(() => undefined);
     }, SAVE_DELAY_MS));
-  }, [key, userId, qc]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, userId, queryClient]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return [value, set, prefs.isSuccess];
 }

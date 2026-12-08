@@ -11,11 +11,11 @@ export const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday',
 
 export interface RotationRule { start_date: string; based_on: BasedOn; rotate_after_days: number | null; rotate_every: string | null }
 
-const toDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`);
-const fromDate = (d: Date) => d.toISOString().slice(0, 10);
-export const addDays = (d: string, n: number) => fromDate(new Date(toDate(d).getTime() + n * 86_400_000));
-const daysBetween = (a: string, b: string) => Math.round((toDate(b).getTime() - toDate(a).getTime()) / 86_400_000);
-export const weekdayOf = (d: string) => WEEKDAYS[toDate(d).getUTCDay()]!;
+const toDate = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`);
+const fromDate = (date: Date) => date.toISOString().slice(0, 10);
+export const addDays = (date: string, count: number) => fromDate(new Date(toDate(date).getTime() + count * 86_400_000));
+const daysBetween = (first: string, second: string) => Math.round((toDate(second).getTime() - toDate(first).getTime()) / 86_400_000);
+export const weekdayOf = (date: string) => WEEKDAYS[toDate(date).getUTCDay()]!;
 
 /** The day of `month` (0-based, any year) a monthly rule switches on. */
 function monthDay(year: number, month: number, every: string) {
@@ -27,9 +27,9 @@ function monthDay(year: number, month: number, every: string) {
 export function nextSwitchAfter(rule: RotationRule, after: string): string {
   const from = after < rule.start_date ? rule.start_date : after;
   if (rule.based_on === 'after') {
-    const n = rule.rotate_after_days ?? 1;
-    const k = Math.floor(daysBetween(rule.start_date, from) / n) + 1;
-    return addDays(rule.start_date, k * n);
+    const count = rule.rotate_after_days ?? 1;
+    const key = Math.floor(daysBetween(rule.start_date, from) / count) + 1;
+    return addDays(rule.start_date, key * count);
   }
   if (rule.based_on === 'weekend') {
     const target = WEEKDAYS.indexOf((rule.rotate_every ?? 'saturday') as (typeof WEEKDAYS)[number]);
@@ -37,9 +37,9 @@ export function nextSwitchAfter(rule: RotationRule, after: string): string {
     return addDays(from, ahead);
   }
   const every = rule.rotate_every ?? '1';
-  const d = toDate(from);
-  let year = d.getUTCFullYear(), month = d.getUTCMonth();
-  for (let i = 0; i < 14; i += 1) {
+  const date = toDate(from);
+  let year = date.getUTCFullYear(), month = date.getUTCMonth();
+  for (let index = 0; index < 14; index += 1) {
     const candidate = fromDate(new Date(Date.UTC(year, month, monthDay(year, month, every))));
     if (candidate > from) return candidate;
     month += 1;
@@ -66,9 +66,9 @@ export const stepIndexOn = (rule: RotationRule, date: string, steps: number) => 
 /** Human text for the Rotate column: "Rotate after 7 days", "Rotate every Saturday", "Rotate every 5th of the month". */
 export function describeRule(rule: Pick<RotationRule, 'based_on' | 'rotate_after_days' | 'rotate_every'>): string {
   if (rule.based_on === 'after') return `Rotate after ${rule.rotate_after_days} day${rule.rotate_after_days === 1 ? '' : 's'}`;
-  if (rule.based_on === 'weekend') return `Rotate every ${(rule.rotate_every ?? '').replace(/^./, (c) => c.toUpperCase())}`;
+  if (rule.based_on === 'weekend') return `Rotate every ${(rule.rotate_every ?? '').replace(/^./, (item) => item.toUpperCase())}`;
   if (rule.rotate_every === 'last') return 'Rotate on the last day of every month';
-  const n = Number(rule.rotate_every);
-  const suffix = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
-  return `Rotate on the ${n}${suffix} of every month`;
+  const parsed = Number(rule.rotate_every);
+  const suffix = parsed % 10 === 1 && parsed !== 11 ? 'st' : parsed % 10 === 2 && parsed !== 12 ? 'nd' : parsed % 10 === 3 && parsed !== 13 ? 'rd' : 'th';
+  return `Rotate on the ${parsed}${suffix} of every month`;
 }

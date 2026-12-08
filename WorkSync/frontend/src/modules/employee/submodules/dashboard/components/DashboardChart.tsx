@@ -13,7 +13,7 @@ export function DashboardChart({ widgetKey: key, charts }: { widgetKey: string; 
     case 'turnover': return <HireVsTurnover t={charts.turnover} />;
     case 'job_positions': return (
       <ChartCard title="Job Position Headcount by Department" subtitle="Active employees per department, stacked by job position">
-        <GroupedStackChart moreLabel={(n) => `+${n} Departments`} emptyText="No employees to show"
+        <GroupedStackChart moreLabel={(count) => `+${count} Departments`} emptyText="No employees to show"
           groups={charts.job_positions.rows.map((row) => ({
             name: String(row.department),
             segments: charts.job_positions.positions.filter((position) => Number(row[position] ?? 0) > 0).map((position) => ({ name: position, value: Number(row[position]) })),
@@ -22,7 +22,7 @@ export function DashboardChart({ widgetKey: key, charts }: { widgetKey: string; 
     );
     case 'position_headcount': return (
       <ChartCard title="Headcount by Job Position" subtitle="Active team members per job position, stacked by department">
-        <GroupedStackChart moreLabel={(n) => `+${n} Departments`} emptyText="No employees to show"
+        <GroupedStackChart moreLabel={(count) => `+${count} Departments`} emptyText="No employees to show"
           groups={charts.position_headcount.rows.map((row) => ({
             name: String(row.position),
             segments: charts.position_headcount.departments.filter((department) => Number(row[department] ?? 0) > 0).map((department) => ({ name: department, value: Number(row[department]) })),

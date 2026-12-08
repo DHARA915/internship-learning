@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { formatDay, today } from '../../utils/date.js';
 import { describeRule, nextSwitchAfter, stepIndexOn, type RotationRule } from '../../utils/rotation.js';
@@ -15,26 +15,26 @@ import type { RotationAssign, RotationAssignRow, RotationKind } from '../../type
 
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
 
-const KEYS = { shift: P.rotatingShift, work_type: P.rotatingWorkType } as const;
+const KEYS = { shift: PERMISSION_KEYS.rotatingShift, work_type: PERMISSION_KEYS.rotatingWorkType } as const;
 const FEATURE = { shift: 'rotating_shift', work_type: 'rotating_work_type' } as const;
 const SELF_MESSAGE = "You can't assign your own rotation. Your reporting manager or HR does that.";
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
 /** The day a rotation is checked from: its start date, or today when that has passed. */
 const laterOf = (start?: string) => (start && start > today() ? start : today());
-const ruleOf = (r: Pick<RotationAssignRow, 'start_date' | 'based_on' | 'rotate_after_days' | 'rotate_every'>): RotationRule => r;
+const ruleOf = (rotationAssignRow: Pick<RotationAssignRow, 'start_date' | 'based_on' | 'rotate_after_days' | 'rotate_every'>): RotationRule => rotationAssignRow;
 
 const audit = (kind: RotationKind, actor: Actor, what: string, id: number | null, details: Record<string, unknown> = {}) =>
   auditService.record({ actorId: actor.userId, action: `employee.${FEATURE[kind]}.${what}`, targetType: FEATURE[kind], targetId: id, ip: actor.ip ?? null, details });
 
 /** Message for an employee who can't take a new rotation / change because of an active one. Shared with the request services. */
-export function rotationBlockMessage(kind: RotationKind, name: string, a: Pick<RotationAssignRow, 'rotation' | 'based_on' | 'rotate_after_days' | 'rotate_every'>, who = 'is') {
+export function rotationBlockMessage(kind: RotationKind, name: string, rotationAssignRow: Pick<RotationAssignRow, 'rotation' | 'based_on' | 'rotate_after_days' | 'rotate_every'>, who = 'is') {
   const title = KINDS[kind].title;
-  return `${name} ${who} on the ${KINDS[kind].noun} rotation "${a.rotation.name}" (${describeRule(a).toLowerCase()}). `
+  return `${name} ${who} on the ${KINDS[kind].noun} rotation "${rotationAssignRow.rotation.name}" (${describeRule(rotationAssignRow).toLowerCase()}). `
     + `Archive or delete their ${title} Assign first (Employee → Work Schedules), then try again.`;
 }
 
 /** A rotation only fights a request whose days reach its start date (a permanent request has no end). */
-export const rotationOverlaps = (a: Pick<RotationAssignRow, 'start_date'>, till: string | null | undefined) => !till || till >= a.start_date;
+export const rotationOverlaps = (rotationAssignRow: Pick<RotationAssignRow, 'start_date'>, till: string | null | undefined) => !till || till >= rotationAssignRow.start_date;
 
 /** The step the rotation is on today, the next switch and the step after it. Before the start date nothing is current yet. */
 function derive(row: RotationAssignRow, date: string) {
@@ -42,21 +42,21 @@ function derive(row: RotationAssignRow, date: string) {
   if (!row.is_active || !steps.length) return { current_item: null, next_switch: null, next_item: null };
   const rule = ruleOf(row);
   if (date < row.start_date) return { current_item: null, next_switch: row.start_date, next_item: steps[0]! };
-  const i = stepIndexOn(rule, date, steps.length);
-  return { current_item: steps[i]!, next_switch: nextSwitchAfter(rule, date), next_item: steps[(i + 1) % steps.length]! };
+  const index = stepIndexOn(rule, date, steps.length);
+  return { current_item: steps[index]!, next_switch: nextSwitchAfter(rule, date), next_item: steps[(index + 1) % steps.length]! };
 }
 
 /** Rotating Shift Assign / Rotating Work Type Assign: one service, `kind` picks the tables and permissions. */
 export const rotationAssignService = {
   /** What the viewer may do with each row (below "all" scope it depends on the employee). */
   async withCan(kind: RotationKind, access: ResolvedAccess, rows: RotationAssignRow[]): Promise<RotationAssign[]> {
-    const k = KEYS[kind];
+    const permissionKeys = KEYS[kind];
     const ids = rows.map((row) => row.employee.id);
     const reach = async (key: string) => {
       const scope = accessService.scopeOf(access, key);
       return scope ? repo.inScope(ids, { scope, employeeId: access.employeeId }) : new Set<number>();
     };
-    const [edit, del] = await Promise.all([reach(k.edit), reach(k.delete)]);
+    const [edit, del] = await Promise.all([reach(permissionKeys.edit), reach(permissionKeys.delete)]);
     const date = today();
     // Nobody (but Super Admin) changes their own rotation: it is set by someone above them.
     const mine = (id: number) => !access.all && id === access.employeeId;
@@ -72,11 +72,11 @@ export const rotationAssignService = {
     }));
   },
 
-  async list(kind: RotationKind, access: ResolvedAccess, q: RotationAssignQuery) {
-    const rows = await this.withCan(kind, access, await repo.list(kind, q, accessService.require(access, KEYS[kind].view)));
+  async list(kind: RotationKind, access: ResolvedAccess, queryBuilder: RotationAssignQuery) {
+    const rows = await this.withCan(kind, access, await repo.list(kind, queryBuilder, accessService.require(access, KEYS[kind].view)));
     // Current / next shift and the next switch are worked out, so these filters run here.
     const has = (list: number[] | undefined, id: number | undefined) => !list?.length || (id !== undefined && list.includes(id));
-    return rows.filter((row) => has(q.current_item_id, row.current_item?.id) && has(q.next_item_id, row.next_item?.id) && (!q.next_switch_from || (!!row.next_switch && row.next_switch >= q.next_switch_from)) && (!q.next_switch_to || (!!row.next_switch && row.next_switch <= q.next_switch_to)));
+    return rows.filter((row) => has(queryBuilder.current_item_id, row.current_item?.id) && has(queryBuilder.next_item_id, row.next_item?.id) && (!queryBuilder.next_switch_from || (!!row.next_switch && row.next_switch >= queryBuilder.next_switch_from)) && (!queryBuilder.next_switch_to || (!!row.next_switch && row.next_switch <= queryBuilder.next_switch_to)));
   },
 
   async get(kind: RotationKind, access: ResolvedAccess, id: number) {
@@ -86,9 +86,9 @@ export const rotationAssignService = {
   },
 
   async options(kind: RotationKind, access: ResolvedAccess) {
-    const k = KEYS[kind];
+    const permissionKeys = KEYS[kind];
     // The form's employees follow the create (else edit, else view) scope; the rotations are the same for everyone.
-    const key = [k.create, k.edit].find((item) => accessService.can(access, item)) ?? k.view;
+    const key = [permissionKeys.create, permissionKeys.edit].find((item) => accessService.can(access, item)) ?? permissionKeys.view;
     const options = await repo.options(kind, accessService.require(access, key));
     // You can't assign yourself a rotation (Super Admin aside), so you aren't offered in the list.
     return access.all || !access.employeeId ? options : { ...options, employees: options.employees.filter((employee) => employee.id !== access.employeeId) };
@@ -118,9 +118,9 @@ export const rotationAssignService = {
   },
 
   async create(kind: RotationKind, actor: Actor, body: unknown) {
-    const k = KEYS[kind];
+    const permissionKeys = KEYS[kind];
     const input = rotationAssignCreateSchema.parse(body);
-    await accessService.requireReach(actor.access, k.create, input.employee_ids);
+    await accessService.requireReach(actor.access, permissionKeys.create, input.employee_ids);
     const errors: Record<string, string> = {};
     const rotation = await repo.rotation(kind, input.rotation_id);
     if (!rotation) errors.rotation_id = `This ${KINDS[kind].title.toLowerCase()} no longer exists`;
@@ -131,8 +131,8 @@ export const rotationAssignService = {
       problems.push(SELF_MESSAGE);
     }
     for (const id of input.employee_ids.filter((employee_id) => employee_id !== actor.access.employeeId || actor.access.all)) {
-      const p = await this.problem(kind, id, undefined, input.start_date);
-      if (p) problems.push(p);
+      const part = await this.problem(kind, id, undefined, input.start_date);
+      if (part) problems.push(part);
     }
     if (problems.length) errors.employee_ids = problems.join(' ');
     if (Object.keys(errors).length) throw invalid(errors);
@@ -170,11 +170,11 @@ export const rotationAssignService = {
   },
 
   async update(kind: RotationKind, actor: Actor, id: number, body: unknown) {
-    const k = KEYS[kind];
+    const permissionKeys = KEYS[kind];
     const before = await this.get(kind, actor.access, id);
     if (!before.can.edit) throw AppError.forbidden(before.is_active ? "You can't edit this assignment" : 'Unarchive this assignment before editing it');
     const input = rotationAssignUpdateSchema.parse(body);
-    await accessService.requireReach(actor.access, k.edit, [before.employee.id]);
+    await accessService.requireReach(actor.access, permissionKeys.edit, [before.employee.id]);
     const errors: Record<string, string> = {};
     const rotation = await repo.rotation(kind, input.rotation_id);
     if (!rotation) errors.rotation_id = `This ${KINDS[kind].title.toLowerCase()} no longer exists`;
@@ -204,8 +204,8 @@ export const rotationAssignService = {
       if (!full!.can.archive) { errors.push(`${row.employee.name}: you can't ${active ? 'unarchive' : 'archive'} this assignment`); continue; }
       if (row.is_active === active) continue;
       if (active) {
-        const p = await this.problem(kind, row.employee.id, id, row.start_date);
-        if (p) { errors.push(p); continue; }
+        const part = await this.problem(kind, row.employee.id, id, row.start_date);
+        if (part) { errors.push(part); continue; }
       }
       await repo.transaction(async (trx) => {
         await repo.update(kind, id, { is_active: active, archived_on: active ? null : today(), updated_by: actor.userId }, trx);

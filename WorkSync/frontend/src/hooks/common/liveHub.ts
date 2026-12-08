@@ -23,9 +23,9 @@ function sync() {
   openFor = topics;
   if (!topics || typeof EventSource === 'undefined') return;
   const next = new EventSource(`${env.VITE_API_BASE_URL}/live?topics=${topics}`, { withCredentials: true });
-  next.addEventListener('change', (e) => {
+  next.addEventListener('change', (event) => {
     try {
-      const { topic } = JSON.parse((e as MessageEvent<string>).data) as { topic: LiveTopic };
+      const { topic } = JSON.parse((event as MessageEvent<string>).data) as { topic: LiveTopic };
       listeners.get(topic)?.forEach((listener) => listener());
     } catch { /* a malformed event is ignored */ }
   });
@@ -33,15 +33,15 @@ function sync() {
 }
 
 /** Calls `fn` whenever someone changes something on `topic`. Returns the way to stop. */
-export function subscribeLive(topic: LiveTopic, fn: Listener): () => void {
+export function subscribeLive(topic: LiveTopic, listener: Listener): () => void {
   const set = listeners.get(topic) ?? new Set<Listener>();
-  set.add(fn);
+  set.add(listener);
   listeners.set(topic, set);
   // Several widgets mounting together share one connection.
   clearTimeout(timer);
   timer = setTimeout(sync, 0);
   return () => {
-    set.delete(fn);
+    set.delete(listener);
     if (!set.size) listeners.delete(topic);
     clearTimeout(timer);
     timer = setTimeout(sync, 0);

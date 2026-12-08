@@ -14,23 +14,23 @@ export const DEMO_ACCOUNTS = [
 
 export async function seed(knex: Knex): Promise<void> {
   if (process.env.NODE_ENV === 'production') return;
-  for (const a of DEMO_ACCOUNTS) {
+  for (const account of DEMO_ACCOUNTS) {
     // The demo person by email, else by the same name before the "@" (any domain, personal or work email), else by full name.
-    const local = `${a.employeeEmail.split('@')[0]}@%`;
+    const local = `${account.employeeEmail.split('@')[0]}@%`;
     const emp = await knex('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id')
-      .where((q) => q.whereRaw('lower(e.email) = ?', [a.employeeEmail]).orWhereRaw('lower(e.email) like ?', [local]).orWhereRaw('lower(w.email) like ?', [local])
-        .orWhere((n) => n.whereRaw('lower(e.first_name) = ?', [a.name[0].toLowerCase()]).whereRaw('lower(e.last_name) = ?', [a.name[1].toLowerCase()])))
-      .orderByRaw('(lower(e.email) = ?) desc, e.id', [a.employeeEmail])
+      .where((condition) => condition.whereRaw('lower(e.email) = ?', [account.employeeEmail]).orWhereRaw('lower(e.email) like ?', [local]).orWhereRaw('lower(w.email) like ?', [local])
+        .orWhere((currentCondition) => currentCondition.whereRaw('lower(e.first_name) = ?', [account.name[0].toLowerCase()]).whereRaw('lower(e.last_name) = ?', [account.name[1].toLowerCase()])))
+      .orderByRaw('(lower(e.email) = ?) desc, e.id', [account.employeeEmail])
       .first('e.id', 'e.first_name', 'e.last_name', knex.raw('coalesce(w.email, e.email) as email'));
     if (!emp) continue;
-    const exists = await knex('users').whereRaw('lower(username) = ?', [a.username]).orWhere({ employee_id: emp.id }).first('id');
+    const exists = await knex('users').whereRaw('lower(username) = ?', [account.username]).orWhere({ employee_id: emp.id }).first('id');
     if (exists) continue;
     const [user] = await knex('users').insert({
-      username: a.username, email: emp.email, full_name: `${emp.first_name} ${emp.last_name ?? ''}`.trim(), employee_id: emp.id,
-      password_hash: await bcrypt.hash(a.password, 12), password_changed_at: knex.fn.now(),
+      username: account.username, email: emp.email, full_name: `${emp.first_name} ${emp.last_name ?? ''}`.trim(), employee_id: emp.id,
+      password_hash: await bcrypt.hash(account.password, 12), password_changed_at: knex.fn.now(),
     }).returning('id');
-    if (a.role) {
-      const role = await knex('roles').where({ key: a.role }).first('id');
+    if (account.role) {
+      const role = await knex('roles').where({ key: account.role }).first('id');
       await knex('user_roles').insert({ user_id: user.id, role_id: role.id });
     }
   }

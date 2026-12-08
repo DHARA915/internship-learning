@@ -20,7 +20,7 @@ interface Props {
 export function FaqList({ faqs, showCategory, empty, onEdit, onDelete }: Props) {
   const [open, setOpen] = useState<Set<number>>(new Set());
   if (!faqs.length) return <EmptyState icon={CircleHelp} title={empty} />;
-  const toggle = (id: number) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (id: number) => setOpen((previousOpen) => { const updated = new Set(previousOpen); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
   return (
     <ul className="space-y-2 p-1">
       {faqs.map((faq) => (
@@ -40,7 +40,7 @@ function FaqItem({ faq, open, onToggle, showCategory, actions }: { faq: Faq; ope
     <li className="overflow-hidden rounded-md border border-primary-line">
       {/* The whole row toggles; the question is the keyboard button, tags and ⋮ stay outside it. */}
       <div className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 bg-accent py-2 pr-2 pl-4" onClick={onToggle}>
-        <button type="button" aria-expanded={open} aria-controls={panel} onClick={(e) => { e.stopPropagation(); onToggle(); }}
+        <button type="button" aria-expanded={open} aria-controls={panel} onClick={(event) => { event.stopPropagation(); onToggle(); }}
           className="min-w-[160px] flex-1 py-1 text-left text-sm font-medium text-primary outline-none focus-visible:underline">
           {faq.question}
         </button>
@@ -48,7 +48,7 @@ function FaqItem({ faq, open, onToggle, showCategory, actions }: { faq: Faq; ope
           {showCategory && <Badge className="bg-card py-px text-[11px] font-normal">{faq.category_title}</Badge>}
           <ColorTagList tags={faq.tags} />
           <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-primary transition-transform', open && 'rotate-180')} />
-          <span onClick={(e) => e.stopPropagation()}><ActionsMenu label={`Actions for ${faq.question}`} actions={actions} /></span>
+          <span onClick={(event) => event.stopPropagation()}><ActionsMenu label={`Actions for ${faq.question}`} actions={actions} /></span>
         </span>
       </div>
       {open && <div id={panel} className="px-4 py-3 text-sm whitespace-pre-line text-foreground">{faq.answer}</div>}

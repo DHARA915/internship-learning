@@ -23,11 +23,11 @@ const slice = createSlice({
   initialState,
   reducers: {
     /** From the chooser's visible list. */
-    setVisibleTabs: (s, a: PayloadAction<string[]>) => { s.hiddenTabs = OPTIONAL_PROFILE_TABS.filter((id) => !a.payload.includes(id)); },
-    setTabOrder: (s, a: PayloadAction<string[]>) => { s.tabOrder = a.payload; },
-    resetTabs: (s) => { s.hiddenTabs = []; s.tabOrder = []; },
+    setVisibleTabs: (state, value: PayloadAction<string[]>) => { state.hiddenTabs = OPTIONAL_PROFILE_TABS.filter((id) => !value.payload.includes(id)); },
+    setTabOrder: (state, value: PayloadAction<string[]>) => { state.tabOrder = value.payload; },
+    resetTabs: (value) => { value.hiddenTabs = []; value.tabOrder = []; },
     /** The signed-in user's saved tabs (unknown ids dropped). */
-    loadTabs: (s, a: PayloadAction<Partial<EmployeeProfileState> | null>) => { s.hiddenTabs = known(a.payload?.hiddenTabs); s.tabOrder = known(a.payload?.tabOrder); },
+    loadTabs: (state, value: PayloadAction<Partial<EmployeeProfileState> | null>) => { state.hiddenTabs = known(value.payload?.hiddenTabs); state.tabOrder = known(value.payload?.tabOrder); },
   },
 });
 

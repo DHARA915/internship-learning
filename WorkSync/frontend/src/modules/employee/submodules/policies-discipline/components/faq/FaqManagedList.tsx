@@ -37,7 +37,7 @@ export function FaqManagedList({ faqs, empty, showCategory, categoryId = 0, crea
         onDelete={can(PERMISSIONS.faq.delete) ? setDeleting : undefined} />
       <FaqFormDialog target={creating ? 'new' : editing} categoryId={categoryId}
         onClose={() => { setEditing(null); onCreateClose?.(); }} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)} busy={removeFaq.isPending}
+      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeFaq.isPending}
         message={deleting ? `Are you sure you want to delete the FAQ "${deleting.question}"?` : ''} onConfirm={runDelete} />
     </>
   );

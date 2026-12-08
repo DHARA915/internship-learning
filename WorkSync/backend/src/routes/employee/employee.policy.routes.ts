@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { authorize } from '../../middlewares/authorize.js';
 import { uploadPolicyFiles } from '../../middlewares/upload.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
@@ -11,17 +11,17 @@ import { audienceSchema, policyQuerySchema, publishSchema } from '../../validato
 export const policyRouter = Router();
 
 // Audience preview only reads (POST for its body), so it is registered before the live-update hook.
-policyRouter.post('/audience-preview', authorize(P.policy.create, P.policy.edit), validate(audienceSchema), c.previewAudience);
+policyRouter.post('/audience-preview', authorize(PERMISSION_KEYS.policy.create, PERMISSION_KEYS.policy.edit), validate(audienceSchema), c.previewAudience);
 
 // Live updates: every successful change tells open Policies pages to refetch (each user still sees only their policies).
 policyRouter.use(liveEvents.publishOnChange(LIVE_TOPICS.policies));
-policyRouter.get('/events', authorize(P.policy.view), liveEvents.stream(LIVE_TOPICS.policies));
+policyRouter.get('/events', authorize(PERMISSION_KEYS.policy.view), liveEvents.stream(LIVE_TOPICS.policies));
 
-policyRouter.get('/', authorize(P.policy.view), validateQuery(policyQuerySchema), c.list);
-policyRouter.post('/', authorize(P.policy.create), c.create);
-policyRouter.get('/:id', authorize(P.policy.view), c.get);
-policyRouter.put('/:id', authorize(P.policy.edit), c.update);
-policyRouter.patch('/:id/publish', authorize(P.policy.publish), validate(publishSchema), c.publish);
-policyRouter.delete('/:id', authorize(P.policy.delete), c.remove);
-policyRouter.post('/:id/attachments', authorize(P.policy.edit), uploadPolicyFiles, c.addAttachments);
-policyRouter.delete('/:id/attachments/:attachmentId', authorize(P.policy.edit), c.removeAttachment);
+policyRouter.get('/', authorize(PERMISSION_KEYS.policy.view), validateQuery(policyQuerySchema), c.list);
+policyRouter.post('/', authorize(PERMISSION_KEYS.policy.create), c.create);
+policyRouter.get('/:id', authorize(PERMISSION_KEYS.policy.view), c.get);
+policyRouter.put('/:id', authorize(PERMISSION_KEYS.policy.edit), c.update);
+policyRouter.patch('/:id/publish', authorize(PERMISSION_KEYS.policy.publish), validate(publishSchema), c.publish);
+policyRouter.delete('/:id', authorize(PERMISSION_KEYS.policy.delete), c.remove);
+policyRouter.post('/:id/attachments', authorize(PERMISSION_KEYS.policy.edit), uploadPolicyFiles, c.addAttachments);
+policyRouter.delete('/:id/attachments/:attachmentId', authorize(PERMISSION_KEYS.policy.edit), c.removeAttachment);

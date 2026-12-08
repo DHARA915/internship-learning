@@ -6,8 +6,8 @@ import { usePreference } from '@/hooks/queries/auth/usePreference';
 type Layout = { visible?: string[]; order: string[] };
 
 const asLayout = (saved: unknown): Layout => {
-  const s = saved as Partial<Layout> | undefined;
-  return s && Array.isArray(s.order) ? { visible: Array.isArray(s.visible) ? s.visible : undefined, order: s.order } : { order: [] };
+  const layout = saved as Partial<Layout> | undefined;
+  return layout && Array.isArray(layout.order) ? { visible: Array.isArray(layout.visible) ? layout.visible : undefined, order: layout.order } : { order: [] };
 };
 
 /**
@@ -19,15 +19,15 @@ export function useColumnLayout<Row>(allColumns: DataTableColumn<Row>[], prefere
   const [saved, setSaved] = usePreference<Layout>(preferenceKey);
   const layout = asLayout(saved);
   // Updates build on the latest layout: a drag sends the new order and then the visible list, one after the other.
-  const save = (change: (l: Layout) => Layout) => setSaved((prev) => change(asLayout(prev)));
+  const save = (change: (currentLayout: Layout) => Layout) => setSaved((prev) => change(asLayout(prev)));
   const ordered = useMemo(() => orderColumns(allColumns, layout.order), [allColumns, layout.order]);
   const visible = layout.visible ?? ordered.map((dataTableColumn) => dataTableColumn.key).filter((key) => !hiddenByDefault.includes(key));
   return {
     columns: ordered.filter((dataTableColumn) => visible.includes(dataTableColumn.key)),
     chooser: {
       columns: ordered, visible,
-      onChange: (v: string[]) => save((l) => ({ ...l, visible: v })),
-      onReorder: (order: string[]) => save((l) => ({ ...l, order })),
+      onChange: (values: string[]) => save((currentLayout) => ({ ...currentLayout, visible: values })),
+      onReorder: (order: string[]) => save((currentLayout) => ({ ...currentLayout, order })),
       onReset: () => save(() => ({ order: [] })),
     },
   };

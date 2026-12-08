@@ -45,7 +45,7 @@ export function RichTextEditor({ id, value, onChange, onBlur, invalid, disabled,
         class: 'rich-text px-3 py-2 outline-none', style: `min-height:${minHeight}px`,
       },
     },
-    onUpdate: ({ editor: e }) => onChange(e.isEmpty ? '' : e.getHTML()),
+    onUpdate: ({ editor: currentEditor }) => onChange(currentEditor.isEmpty ? '' : currentEditor.getHTML()),
     onBlur: () => onBlur?.(),
   });
 
@@ -68,14 +68,14 @@ export function RichTextEditor({ id, value, onChange, onBlur, invalid, disabled,
 }
 
 function Toolbar({ editor }: { editor: Editor }) {
-  const s = useEditorState({
+  const editorState = useEditorState({
     editor,
-    selector: ({ editor: e }) => ({
-      bold: e.isActive('bold'), italic: e.isActive('italic'), underline: e.isActive('underline'), strike: e.isActive('strike'),
-      bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), link: e.isActive('link'), table: e.isActive('table'),
-      align: (['left', 'center', 'right', 'justify'] as const).find((value) => e.isActive({ textAlign: value })) ?? 'left',
-      color: (e.getAttributes('textStyle').color as string | undefined) ?? '#000000',
-      undo: e.can().undo(), redo: e.can().redo(),
+    selector: ({ editor: currentEditor }) => ({
+      bold: currentEditor.isActive('bold'), italic: currentEditor.isActive('italic'), underline: currentEditor.isActive('underline'), strike: currentEditor.isActive('strike'),
+      bullet: currentEditor.isActive('bulletList'), ordered: currentEditor.isActive('orderedList'), link: currentEditor.isActive('link'), table: currentEditor.isActive('table'),
+      align: (['left', 'center', 'right', 'justify'] as const).find((value) => currentEditor.isActive({ textAlign: value })) ?? 'left',
+      color: (currentEditor.getAttributes('textStyle').color as string | undefined) ?? '#000000',
+      undo: currentEditor.can().undo(), redo: currentEditor.can().redo(),
     }),
   });
   const chain = () => editor.chain().focus();
@@ -89,26 +89,26 @@ function Toolbar({ editor }: { editor: Editor }) {
 
   return (
     <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-0.5 border-b border-border bg-accent/60 px-1.5 py-1">
-      <Tool label="Bold" active={s.bold} onClick={() => chain().toggleBold().run()}><Bold /></Tool>
-      <Tool label="Italic" active={s.italic} onClick={() => chain().toggleItalic().run()}><Italic /></Tool>
-      <Tool label="Underline" active={s.underline} onClick={() => chain().toggleUnderline().run()}><Underline /></Tool>
-      <Tool label="Strikethrough" active={s.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></Tool>
+      <Tool label="Bold" active={editorState.bold} onClick={() => chain().toggleBold().run()}><Bold /></Tool>
+      <Tool label="Italic" active={editorState.italic} onClick={() => chain().toggleItalic().run()}><Italic /></Tool>
+      <Tool label="Underline" active={editorState.underline} onClick={() => chain().toggleUnderline().run()}><Underline /></Tool>
+      <Tool label="Strikethrough" active={editorState.strike} onClick={() => chain().toggleStrike().run()}><Strikethrough /></Tool>
       <label title="Text colour" className="relative grid size-7 cursor-pointer place-items-center rounded hover:bg-muted">
-        <span className="text-sm leading-none font-bold" style={{ color: s.color }}>A</span>
-        <span className="absolute inset-x-1.5 bottom-1 h-0.5 rounded" style={{ background: s.color }} />
-        <input type="color" aria-label="Text colour" value={s.color} className="absolute inset-0 cursor-pointer opacity-0"
-          onChange={(e) => chain().setColor(e.target.value).run()} />
+        <span className="text-sm leading-none font-bold" style={{ color: editorState.color }}>A</span>
+        <span className="absolute inset-x-1.5 bottom-1 h-0.5 rounded" style={{ background: editorState.color }} />
+        <input type="color" aria-label="Text colour" value={editorState.color} className="absolute inset-0 cursor-pointer opacity-0"
+          onChange={(event) => chain().setColor(event.target.value).run()} />
       </label>
       <Sep />
-      <Tool label="Bulleted list" active={s.bullet} onClick={() => chain().toggleBulletList().run()}><List /></Tool>
-      <Tool label="Numbered list" active={s.ordered} onClick={() => chain().toggleOrderedList().run()}><ListOrdered /></Tool>
+      <Tool label="Bulleted list" active={editorState.bullet} onClick={() => chain().toggleBulletList().run()}><List /></Tool>
+      <Tool label="Numbered list" active={editorState.ordered} onClick={() => chain().toggleOrderedList().run()}><ListOrdered /></Tool>
       <Sep />
-      <Tool label="Align left" active={s.align === 'left'} onClick={() => chain().setTextAlign('left').run()}><AlignLeft /></Tool>
-      <Tool label="Align center" active={s.align === 'center'} onClick={() => chain().setTextAlign('center').run()}><AlignCenter /></Tool>
-      <Tool label="Align right" active={s.align === 'right'} onClick={() => chain().setTextAlign('right').run()}><AlignRight /></Tool>
-      <Tool label="Justify" active={s.align === 'justify'} onClick={() => chain().setTextAlign('justify').run()}><AlignJustify /></Tool>
+      <Tool label="Align left" active={editorState.align === 'left'} onClick={() => chain().setTextAlign('left').run()}><AlignLeft /></Tool>
+      <Tool label="Align center" active={editorState.align === 'center'} onClick={() => chain().setTextAlign('center').run()}><AlignCenter /></Tool>
+      <Tool label="Align right" active={editorState.align === 'right'} onClick={() => chain().setTextAlign('right').run()}><AlignRight /></Tool>
+      <Tool label="Justify" active={editorState.align === 'justify'} onClick={() => chain().setTextAlign('justify').run()}><AlignJustify /></Tool>
       <Sep />
-      {s.table ? (
+      {editorState.table ? (
         <>
           <TextTool label="Add row" onClick={() => chain().addRowAfter().run()}>+ Row</TextTool>
           <TextTool label="Add column" onClick={() => chain().addColumnAfter().run()}>+ Col</TextTool>
@@ -119,12 +119,12 @@ function Toolbar({ editor }: { editor: Editor }) {
       ) : (
         <Tool label="Insert table" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table /></Tool>
       )}
-      <Tool label={s.link ? 'Edit link' : 'Add link'} active={s.link} onClick={setLink}><Link2 /></Tool>
-      {s.link && <Tool label="Remove link" onClick={() => chain().extendMarkRange('link').unsetLink().run()}><Unlink /></Tool>}
+      <Tool label={editorState.link ? 'Edit link' : 'Add link'} active={editorState.link} onClick={setLink}><Link2 /></Tool>
+      {editorState.link && <Tool label="Remove link" onClick={() => chain().extendMarkRange('link').unsetLink().run()}><Unlink /></Tool>}
       <Tool label="Clear formatting" onClick={() => chain().unsetAllMarks().clearNodes().run()}><RemoveFormatting /></Tool>
       <Sep />
-      <Tool label="Undo" disabled={!s.undo} onClick={() => chain().undo().run()}><Undo2 /></Tool>
-      <Tool label="Redo" disabled={!s.redo} onClick={() => chain().redo().run()}><Redo2 /></Tool>
+      <Tool label="Undo" disabled={!editorState.undo} onClick={() => chain().undo().run()}><Undo2 /></Tool>
+      <Tool label="Redo" disabled={!editorState.redo} onClick={() => chain().redo().run()}><Redo2 /></Tool>
     </div>
   );
 }

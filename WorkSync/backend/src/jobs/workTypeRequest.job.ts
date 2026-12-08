@@ -7,9 +7,9 @@ const HOUR = 60 * 60 * 1000;
 /** Expires undecided work type requests, applies approved ones on their date and reverts temporary ones: at start-up, then every hour. */
 export function startWorkTypeRequestJob() {
   const run = () => workTypeRequestService.runDue()
-    .then((r) => {
-      if (!r.expired && !r.applied && !r.reverted) return;
-      logger.info(r, 'Work type requests expired / applied / reverted');
+    .then((result) => {
+      if (!result.expired && !result.applied && !result.reverted) return;
+      logger.info(result, 'Work type requests expired / applied / reverted');
       liveEvents.publish(LIVE_TOPICS.workTypeRequests);
     })
     .catch((err) => logger.error({ err }, 'Work type request job failed'));

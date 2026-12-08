@@ -13,10 +13,10 @@ const REFS: [table: string, column: string, target: string, before: 'SET NULL' |
   ['employee_contracts', 'job_role_id', 'job_roles', 'SET NULL'],
 ];
 
-async function setRule(knex: Knex, rule: (r: (typeof REFS)[number]) => string) {
-  for (const r of REFS) {
-    const [table, column, target] = r;
-    await knex.raw(`alter table ?? drop constraint ??, add constraint ?? foreign key (??) references ?? (id) on delete ${rule(r)}`,
+async function setRule(knex: Knex, rule: (reference: (typeof REFS)[number]) => string) {
+  for (const reference of REFS) {
+    const [table, column, target] = reference;
+    await knex.raw(`alter table ?? drop constraint ??, add constraint ?? foreign key (??) references ?? (id) on delete ${rule(reference)}`,
       [table, `${table}_${column}_foreign`, `${table}_${column}_foreign`, column, target]);
   }
 }
@@ -26,16 +26,16 @@ async function setRule(knex: Knex, rule: (r: (typeof REFS)[number]) => string) {
  * Names are unique regardless of capitals, and anything still in use can't be deleted (RESTRICT).
  */
 export async function up(knex: Knex): Promise<void> {
-  await knex.schema.alterTable('companies', (t) => {
-    t.boolean('is_hq').notNullable().defaultTo(false);
-    t.string('address', 255);
-    t.string('country', 100);
-    t.string('state', 100);
-    t.string('city', 100);
-    t.string('zip', 20);
+  await knex.schema.alterTable('companies', (table) => {
+    table.boolean('is_hq').notNullable().defaultTo(false);
+    table.string('address', 255);
+    table.string('country', 100);
+    table.string('state', 100);
+    table.string('city', 100);
+    table.string('zip', 20);
   });
-  await knex.schema.alterTable('departments', (t) => {
-    t.integer('manager_id').references('id').inTable('employees').onDelete('SET NULL');
+  await knex.schema.alterTable('departments', (table) => {
+    table.integer('manager_id').references('id').inTable('employees').onDelete('SET NULL');
   });
 
   await knex.raw(`
@@ -76,6 +76,6 @@ export async function down(knex: Knex): Promise<void> {
     alter table job_positions add constraint job_positions_name_department_id_unique unique (name, department_id);
     alter table job_roles add constraint job_roles_name_job_position_id_unique unique (name, job_position_id);
   `);
-  await knex.schema.alterTable('departments', (t) => t.dropColumn('manager_id'));
-  await knex.schema.alterTable('companies', (t) => t.dropColumns('is_hq', 'address', 'country', 'state', 'city', 'zip'));
+  await knex.schema.alterTable('departments', (table) => table.dropColumn('manager_id'));
+  await knex.schema.alterTable('companies', (table) => table.dropColumns('is_hq', 'address', 'country', 'state', 'city', 'zip'));
 }

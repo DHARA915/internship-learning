@@ -13,10 +13,10 @@ const REFS: [table: string, column: string, target: string, before: 'SET NULL' |
   ['employee_work_info_tags', 'tag_id', 'employee_tags', 'CASCADE'],
 ];
 
-async function setRule(knex: Knex, rule: (r: (typeof REFS)[number]) => string) {
-  for (const r of REFS) {
-    const [table, column, target] = r;
-    await knex.raw(`alter table ?? drop constraint ??, add constraint ?? foreign key (??) references ?? (id) on delete ${rule(r)}`,
+async function setRule(knex: Knex, rule: (reference: (typeof REFS)[number]) => string) {
+  for (const reference of REFS) {
+    const [table, column, target] = reference;
+    await knex.raw(`alter table ?? drop constraint ??, add constraint ?? foreign key (??) references ?? (id) on delete ${rule(reference)}`,
       [table, `${table}_${column}_foreign`, `${table}_${column}_foreign`, column, target]);
   }
 }
@@ -32,24 +32,24 @@ async function nameRules(knex: Knex, table: string) {
  * tag colours, disciplinary action types and additional info fields.
  */
 export async function up(knex: Knex): Promise<void> {
-  for (const t of LISTS) await nameRules(knex, t);
-  await knex.schema.alterTable('shifts', (t) => t.integer('grace_minutes'));
+  for (const table of LISTS) await nameRules(knex, table);
+  await knex.schema.alterTable('shifts', (table) => table.integer('grace_minutes'));
   await knex.raw('alter table shifts add constraint shifts_grace_minutes_range check (grace_minutes between 0 and 120)');
-  await knex.schema.alterTable('employee_tags', (t) => t.string('color', 7).notNullable().defaultTo('#e54f38'));
+  await knex.schema.alterTable('employee_tags', (table) => table.string('color', 7).notNullable().defaultTo('#e54f38'));
   await knex.raw("alter table employee_tags add constraint employee_tags_color_hex check (color ~ '^#[0-9a-f]{6}$')");
 
-  await knex.schema.createTable('shift_schedules', (t) => {
-    t.increments('id');
-    t.integer('shift_id').notNullable().references('id').inTable('shifts').onDelete('RESTRICT');
-    t.string('day', 10).notNullable();
-    t.time('start_time').notNullable();
-    t.time('end_time').notNullable();
-    t.integer('minimum_working_minutes').notNullable();
-    t.boolean('is_night_shift').notNullable().defaultTo(false);
-    t.boolean('auto_checkout').notNullable().defaultTo(false);
-    t.time('auto_checkout_time');
-    t.timestamps(true, true);
-    t.unique(['shift_id', 'day'], { indexName: 'shift_schedules_shift_day_unique' });
+  await knex.schema.createTable('shift_schedules', (table) => {
+    table.increments('id');
+    table.integer('shift_id').notNullable().references('id').inTable('shifts').onDelete('RESTRICT');
+    table.string('day', 10).notNullable();
+    table.time('start_time').notNullable();
+    table.time('end_time').notNullable();
+    table.integer('minimum_working_minutes').notNullable();
+    table.boolean('is_night_shift').notNullable().defaultTo(false);
+    table.boolean('auto_checkout').notNullable().defaultTo(false);
+    table.time('auto_checkout_time');
+    table.timestamps(true, true);
+    table.unique(['shift_id', 'day'], { indexName: 'shift_schedules_shift_day_unique' });
   });
   await knex.raw(`
     alter table shift_schedules add constraint shift_schedules_day_valid
@@ -65,28 +65,28 @@ export async function up(knex: Knex): Promise<void> {
     ['rotating_work_types', 'rotating_work_type_steps', 'work_type_id', 'work_types'],
   ] as const) {
     const parent = `${table.replace(/s$/, '')}_id`;
-    await knex.schema.createTable(table, (t) => {
-      t.increments('id');
-      t.string('name', 100).notNullable();
-      t.timestamps(true, true);
+    await knex.schema.createTable(table, (currentTable) => {
+      currentTable.increments('id');
+      currentTable.string('name', 100).notNullable();
+      currentTable.timestamps(true, true);
     });
     await nameRules(knex, table);
-    await knex.schema.createTable(stepTable, (t) => {
-      t.increments('id');
-      t.integer(parent).notNullable().references('id').inTable(table).onDelete('CASCADE');
-      t.smallint('position').notNullable();
-      t.integer(ref).notNullable().references('id').inTable(refTable).onDelete('RESTRICT');
-      t.unique([parent, 'position']);
-      t.unique([parent, ref]);
+    await knex.schema.createTable(stepTable, (currentTable) => {
+      currentTable.increments('id');
+      currentTable.integer(parent).notNullable().references('id').inTable(table).onDelete('CASCADE');
+      currentTable.smallint('position').notNullable();
+      currentTable.integer(ref).notNullable().references('id').inTable(refTable).onDelete('RESTRICT');
+      currentTable.unique([parent, 'position']);
+      currentTable.unique([parent, ref]);
     });
   }
 
-  await knex.schema.createTable('disciplinary_action_types', (t) => {
-    t.increments('id');
-    t.string('name', 100).notNullable();
-    t.string('action_type', 20).notNullable();
-    t.boolean('block_login').notNullable().defaultTo(false);
-    t.timestamps(true, true);
+  await knex.schema.createTable('disciplinary_action_types', (table) => {
+    table.increments('id');
+    table.string('name', 100).notNullable();
+    table.string('action_type', 20).notNullable();
+    table.boolean('block_login').notNullable().defaultTo(false);
+    table.timestamps(true, true);
   });
   await nameRules(knex, 'disciplinary_action_types');
   await knex.raw(`
@@ -96,13 +96,13 @@ export async function up(knex: Knex): Promise<void> {
       check (not block_login or action_type <> 'warning');
   `);
 
-  await knex.schema.createTable('employee_additional_fields', (t) => {
-    t.increments('id');
-    t.string('name', 100).notNullable();
-    t.string('field_type', 10).notNullable();
-    t.jsonb('options').notNullable().defaultTo('[]');
-    t.boolean('is_required').notNullable().defaultTo(false);
-    t.timestamps(true, true);
+  await knex.schema.createTable('employee_additional_fields', (table) => {
+    table.increments('id');
+    table.string('name', 100).notNullable();
+    table.string('field_type', 10).notNullable();
+    table.jsonb('options').notNullable().defaultTo('[]');
+    table.boolean('is_required').notNullable().defaultTo(false);
+    table.timestamps(true, true);
   });
   await nameRules(knex, 'employee_additional_fields');
   await knex.raw(`alter table employee_additional_fields add constraint employee_additional_fields_type_valid
@@ -113,14 +113,14 @@ export async function up(knex: Knex): Promise<void> {
 
 export async function down(knex: Knex): Promise<void> {
   await setRule(knex, ([, , , before]) => before);
-  for (const t of ['employee_additional_fields', 'disciplinary_action_types', 'rotating_work_type_steps', 'rotating_work_types',
-    'rotating_shift_steps', 'rotating_shifts', 'shift_schedules']) await knex.schema.dropTable(t);
+  for (const table of ['employee_additional_fields', 'disciplinary_action_types', 'rotating_work_type_steps', 'rotating_work_types',
+    'rotating_shift_steps', 'rotating_shifts', 'shift_schedules']) await knex.schema.dropTable(table);
   await knex.raw('alter table employee_tags drop constraint employee_tags_color_hex');
-  await knex.schema.alterTable('employee_tags', (t) => t.dropColumn('color'));
+  await knex.schema.alterTable('employee_tags', (table) => table.dropColumn('color'));
   await knex.raw('alter table shifts drop constraint shifts_grace_minutes_range');
-  await knex.schema.alterTable('shifts', (t) => t.dropColumn('grace_minutes'));
-  for (const t of LISTS) {
-    await knex.raw('alter table ?? drop constraint ??', [t, `${t}_name_not_blank`]);
-    await knex.raw('drop index ??', [`${t}_name_lower_unique`]);
+  await knex.schema.alterTable('shifts', (table) => table.dropColumn('grace_minutes'));
+  for (const table of LISTS) {
+    await knex.raw('alter table ?? drop constraint ??', [table, `${table}_name_not_blank`]);
+    await knex.raw('drop index ??', [`${table}_name_lower_unique`]);
   }
 }

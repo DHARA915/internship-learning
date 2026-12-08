@@ -19,10 +19,10 @@ export const shiftRequestController = {
     res.json({ data: await service.list(await loadAccess(req), res.locals.query as ShiftRequestQuery) });
   },
   async exportCsv(req: Request, res: Response) {
-    const q = res.locals.query as ShiftRequestQuery;
+    const queryBuilder = res.locals.query as ShiftRequestQuery;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${q.tab === 'allocations' ? 'shift-allocations' : 'shift-requests'}.csv"`);
-    res.send(await service.exportCsv(await loadAccess(req), q));
+    res.setHeader('Content-Disposition', `attachment; filename="${queryBuilder.tab === 'allocations' ? 'shift-allocations' : 'shift-requests'}.csv"`);
+    res.send(await service.exportCsv(await loadAccess(req), queryBuilder));
   },
   async myShift(req: Request, res: Response) {
     res.json(await service.myShift(await loadAccess(req)));

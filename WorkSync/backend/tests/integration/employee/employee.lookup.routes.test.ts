@@ -47,8 +47,8 @@ describe('POST /api/lookups/:type ("Create New …")', () => {
     expect(res.body.errors).toEqual({ parent_id: 'Department is required' });
     repo.existsIn.mockResolvedValue(true);
     repo.create.mockResolvedValue({ id: 30, name: 'Architect', department_id: 1 });
-    const ok = await (await signedIn()).post('/api/lookups/job-positions').send({ name: 'Architect', parent_id: 1 });
-    expect(ok.status).toBe(201);
+    const response = await (await signedIn()).post('/api/lookups/job-positions').send({ name: 'Architect', parent_id: 1 });
+    expect(response.status).toBe(201);
     expect(repo.create).toHaveBeenCalledWith('job_positions', { name: 'Architect', department_id: 1 });
   });
 

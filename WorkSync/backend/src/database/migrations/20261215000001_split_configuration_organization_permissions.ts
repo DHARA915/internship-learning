@@ -25,33 +25,33 @@ const SPLITS: { from: string; module: string; to: [feature: string, label: strin
 const ACTIONS = ['view', 'create', 'edit', 'delete'];
 
 export async function up(knex: Knex): Promise<void> {
-  for (const s of SPLITS) {
+  for (const split of SPLITS) {
     for (const action of ACTIONS) {
-      const old = await knex('permissions').where({ key: `${s.from}.${action}` }).first('id');
-      const rows = s.to.map(([feature, label]) => ({ key: `${s.module}.${feature}.${action}`, module: s.module, feature, action, label }));
+      const old = await knex('permissions').where({ key: `${split.from}.${action}` }).first('id');
+      const rows = split.to.map(([feature, label]) => ({ key: `${split.module}.${feature}.${action}`, module: split.module, feature, action, label }));
       const created: { id: number }[] = await knex('permissions').insert(rows).onConflict('key').merge(['label']).returning('id');
       if (!old) continue;
       const grants: { role_id: number; scope: string }[] = await knex('role_permissions').where({ permission_id: old.id }).select('role_id', 'scope');
       const copies = grants.flatMap((grant) => created.map((part) => ({ role_id: grant.role_id, permission_id: part.id, scope: grant.scope })));
       if (copies.length) await knex('role_permissions').insert(copies).onConflict(['role_id', 'permission_id']).ignore();
     }
-    await knex('permissions').where('key', 'like', `${s.from}.%`).del();
+    await knex('permissions').where('key', 'like', `${split.from}.%`).del();
   }
 }
 
 /** Back to one key per screen: a role gets the widest scope it had on any of the tabs / pages. */
 export async function down(knex: Knex): Promise<void> {
   const RANK = ['own', 'direct_reports', 'all_reports', 'department', 'company', 'all'];
-  for (const s of SPLITS) {
-    const [module, feature] = s.from.split('.') as [string, string];
+  for (const split of SPLITS) {
+    const [module, feature] = split.from.split('.') as [string, string];
     for (const action of ACTIONS) {
-      const [old] = await knex('permissions').insert({ key: `${s.from}.${action}`, module, feature, action, label: feature })
+      const [old] = await knex('permissions').insert({ key: `${split.from}.${action}`, module, feature, action, label: feature })
         .onConflict('key').merge(['label']).returning('id');
-      const keys = s.to.map(([currentFeature]) => `${s.module}.${currentFeature}.${action}`);
+      const keys = split.to.map(([currentFeature]) => `${split.module}.${currentFeature}.${action}`);
       const grants: { role_id: number; scope: string }[] = await knex('role_permissions as rp').join('permissions as p', 'p.id', 'rp.permission_id')
         .whereIn('p.key', keys).select('rp.role_id', 'rp.scope');
       const widest = new Map<number, string>();
-      for (const g of grants) if (RANK.indexOf(g.scope) > RANK.indexOf(widest.get(g.role_id) ?? 'own') || !widest.has(g.role_id)) widest.set(g.role_id, g.scope);
+      for (const grant of grants) if (RANK.indexOf(grant.scope) > RANK.indexOf(widest.get(grant.role_id) ?? 'own') || !widest.has(grant.role_id)) widest.set(grant.role_id, grant.scope);
       if (widest.size) await knex('role_permissions').insert([...widest].map(([role_id, scope]) => ({ role_id, permission_id: (old as { id: number }).id, scope }))).onConflict(['role_id', 'permission_id']).ignore();
       await knex('permissions').whereIn('key', keys).del();
     }

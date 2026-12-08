@@ -6,10 +6,10 @@ import { liveEvents } from '../../src/utils/liveEvents.js';
 function fake() {
   const req = new EventEmitter() as EventEmitter & { query: object };
   const written: string[] = [];
-  const res = { writeHead: vi.fn(), write: vi.fn((s: string) => { written.push(s); return true; }) };
+  const res = { writeHead: vi.fn(), write: vi.fn((text: string) => { written.push(text); return true; }) };
   return { req, res, written };
 }
-const tick = () => new Promise((r) => setTimeout(r, 0));
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('liveEvents.streamMany (one stream, several topics)', () => {
   it('follows several topics on one stream and tags each event with its topic', async () => {
@@ -29,13 +29,13 @@ describe('liveEvents.streamMany (one stream, several topics)', () => {
   });
 
   it('opens nothing when the page was closed while permissions were checked, and passes errors on', async () => {
-    const a = fake();
-    liveEvents.streamMany(async () => { await tick(); return ['policies']; })(a.req as never, a.res as never, vi.fn());
-    a.req.emit('close');
+    const value = fake();
+    liveEvents.streamMany(async () => { await tick(); return ['policies']; })(value.req as never, value.res as never, vi.fn());
+    value.req.emit('close');
     await tick(); await tick();
-    expect(a.res.writeHead).not.toHaveBeenCalled();
-    const b = fake(); const next = vi.fn();
-    liveEvents.streamMany(async () => { throw new Error('boom'); })(b.req as never, b.res as never, next);
+    expect(value.res.writeHead).not.toHaveBeenCalled();
+    const second = fake(); const next = vi.fn();
+    liveEvents.streamMany(async () => { throw new Error('boom'); })(second.req as never, second.res as never, next);
     await tick();
     expect(next).toHaveBeenCalledWith(expect.any(Error));
   });

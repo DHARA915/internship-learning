@@ -3,8 +3,8 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { DataTableColumn, SortOrder } from './types';
 
-const th = 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line-cell bg-surface-cell px-1.5 text-left text-base font-medium whitespace-nowrap text-foreground';
-const td = 'h-10 max-w-[260px] truncate rounded-sm border border-line-cell bg-surface-cell px-1.5 text-base text-text-soft group-hover:border-primary-line';
+const headerCellClasses = 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line-cell bg-surface-cell px-1.5 text-left text-base font-medium whitespace-nowrap text-foreground';
+const cellClasses = 'h-10 max-w-[260px] truncate rounded-sm border border-line-cell bg-surface-cell px-1.5 text-base text-text-soft group-hover:border-primary-line';
 
 interface DataTableProps<T extends { id: number | string }> {
   rows: T[];
@@ -42,84 +42,84 @@ function SortHead({ label, state }: { label: string; state: SortOrder | null }) 
  * Horilla data grid used by every list page: separated bordered cells, sortable headers,
  * pinned checkbox / primary / Actions columns, loading skeleton.
  */
-export function DataTable<T extends { id: number | string }>(p: DataTableProps<T>) {
+export function DataTable<T extends { id: number | string }>(dataTableProps: DataTableProps<T>) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(null);
-  if (p.loading && !p.rows.length) {
-    return <div className="space-y-1 p-1" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-sm bg-muted" />)}</div>;
+  if (dataTableProps.loading && !dataTableProps.rows.length) {
+    return <div className="space-y-1 p-1" aria-busy="true">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-10 animate-pulse rounded-sm bg-muted" />)}</div>;
   }
-  if (!p.rows.length && p.empty) return <>{p.empty}</>;
+  if (!dataTableProps.rows.length && dataTableProps.empty) return <>{dataTableProps.empty}</>;
 
-  const sel = p.selection;
-  const allOnPage = !!sel && p.rows.length > 0 && p.rows.every((row) => sel.selected.has(row.id));
-  const someOnPage = !!sel && !allOnPage && p.rows.some((row) => sel.selected.has(row.id));
+  const sel = dataTableProps.selection;
+  const allOnPage = !!sel && dataTableProps.rows.length > 0 && dataTableProps.rows.every((row) => sel.selected.has(row.id));
+  const someOnPage = !!sel && !allOnPage && dataTableProps.rows.some((row) => sel.selected.has(row.id));
   const primaryLeft = sel ? 'left-9' : 'left-0';
-  const actionsWidth = p.actionsWidth ?? 120;
+  const actionsWidth = dataTableProps.actionsWidth ?? 120;
 
-  const header = (c: DataTableColumn<T>, extra = '') => {
-    const state = c.sortKey && p.sort?.key === c.sortKey ? p.sort.order : null;
+  const header = (dataTableColumn: DataTableColumn<T>, extra = '') => {
+    const state = dataTableColumn.sortKey && dataTableProps.sort?.key === dataTableColumn.sortKey ? dataTableProps.sort.order : null;
     return (
-      <th key={c.key} className={cn(th, c.sortKey && p.onSort && 'cursor-pointer', extra)} style={{ minWidth: c.width }}
-        onClick={() => c.sortKey && p.onSort?.(c.sortKey)}
+      <th key={dataTableColumn.key} className={cn(headerCellClasses, dataTableColumn.sortKey && dataTableProps.onSort && 'cursor-pointer', extra)} style={{ minWidth: dataTableColumn.width }}
+        onClick={() => dataTableColumn.sortKey && dataTableProps.onSort?.(dataTableColumn.sortKey)}
         aria-sort={state ? (state === 'asc' ? 'ascending' : 'descending') : undefined}>
-        {c.sortKey && p.onSort ? <SortHead label={c.header} state={state} /> : c.header}
+        {dataTableColumn.sortKey && dataTableProps.onSort ? <SortHead label={dataTableColumn.header} state={state} /> : dataTableColumn.header}
       </th>
     );
   };
-  const cell = (c: DataTableColumn<T>, row: T, extra = '') => {
-    const text = c.text ? c.text(row) : (row as Record<string, unknown>)[c.key];
+  const cell = (dataTableColumn: DataTableColumn<T>, row: T, extra = '') => {
+    const text = dataTableColumn.text ? dataTableColumn.text(row) : (row as Record<string, unknown>)[dataTableColumn.key];
     const shown = text === null || text === undefined || text === '' ? 'None' : String(text);
-    return <td key={c.key} className={cn(td, extra)} style={{ minWidth: c.width }} title={shown}>{c.cell ? c.cell(row) : shown}</td>;
+    return <td key={dataTableColumn.key} className={cn(cellClasses, extra)} style={{ minWidth: dataTableColumn.width }} title={shown}>{dataTableColumn.cell ? dataTableColumn.cell(row) : shown}</td>;
   };
 
   const renderRow = (row: T) => (
-    <tr key={row.id} className={cn('group', p.onRowClick && 'cursor-pointer')} onClick={() => p.onRowClick?.(row)}>
+    <tr key={row.id} className={cn('group', dataTableProps.onRowClick && 'cursor-pointer')} onClick={() => dataTableProps.onRowClick?.(row)}>
       {sel && (
-        <td className={cn(td, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', p.rowAccent && cn('border-l-4', p.rowAccent(row)))} onClick={(e) => e.stopPropagation()}>
+        <td className={cn(cellClasses, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', dataTableProps.rowAccent && cn('border-l-4', dataTableProps.rowAccent(row)))} onClick={(event) => event.stopPropagation()}>
           <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
         </td>
       )}
-      {p.primaryColumn && cell(p.primaryColumn, row, cn('sticky z-[1]', primaryLeft))}
-      {p.columns.map((column) => cell(column, row))}
-      {p.rowActions && (
-        <td className={cn(td, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(e) => e.stopPropagation()}>
-          <div className="flex items-center justify-center gap-1">{p.rowActions(row)}</div>
+      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', primaryLeft))}
+      {dataTableProps.columns.map((column) => cell(column, row))}
+      {dataTableProps.rowActions && (
+        <td className={cn(cellClasses, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
+          <div className="flex items-center justify-center gap-1">{dataTableProps.rowActions(row)}</div>
         </td>
       )}
     </tr>
   );
 
-  const groupBy = p.groupBy;
-  const groups = groupBy ? [...p.rows.reduce((accumulator, row) => {
-    const g = groupBy(row);
-    accumulator.set(g.key, { label: g.label, rows: [...(accumulator.get(g.key)?.rows ?? []), row] });
+  const groupBy = dataTableProps.groupBy;
+  const groups = groupBy ? [...dataTableProps.rows.reduce((accumulator, row) => {
+    const group = groupBy(row);
+    accumulator.set(group.key, { label: group.label, rows: [...(accumulator.get(group.key)?.rows ?? []), row] });
     return accumulator;
   }, new Map<string, { label: string; rows: T[] }>())] : [];
   const open = openGroups ?? (groups[0] ? { [groups[0][0]]: true } : {});
-  const colCount = (sel ? 1 : 0) + (p.primaryColumn ? 1 : 0) + p.columns.length + (p.rowActions ? 1 : 0);
+  const colCount = (sel ? 1 : 0) + (dataTableProps.primaryColumn ? 1 : 0) + dataTableProps.columns.length + (dataTableProps.rowActions ? 1 : 0);
 
   return (
-    <div className="min-h-[200px] overflow-auto" style={{ maxHeight: p.maxHeight ?? 'calc(100dvh - 300px)' }}>
+    <div className="min-h-[200px] overflow-auto" style={{ maxHeight: dataTableProps.maxHeight ?? 'calc(100dvh - 300px)' }}>
       <table className="w-full border-separate border-spacing-[2px]">
         <thead>
           <tr>
             {sel && (
-              <th className={cn(th, 'left-0 z-[3] w-8 min-w-8 px-0 text-center')}>
+              <th className={cn(headerCellClasses, 'left-0 z-[3] w-8 min-w-8 px-0 text-center')}>
                 <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={sel.onTogglePage}
-                  ref={(el) => { if (el) el.indeterminate = someOnPage; }} />
+                  ref={(input) => { if (input) input.indeterminate = someOnPage; }} />
               </th>
             )}
-            {p.primaryColumn && header(p.primaryColumn, cn(primaryLeft, 'z-[3]'))}
-            {p.columns.map((column) => header(column))}
-            {p.rowActions && (
-              <th className={cn(th, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
-                <div className="flex items-center justify-between pl-2"><span className="flex-1 text-center">Actions</span>{p.actionsHeader}</div>
+            {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(primaryLeft, 'z-[3]'))}
+            {dataTableProps.columns.map((column) => header(column))}
+            {dataTableProps.rowActions && (
+              <th className={cn(headerCellClasses, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
+                <div className="flex items-center justify-between pl-2"><span className="flex-1 text-center">Actions</span>{dataTableProps.actionsHeader}</div>
               </th>
             )}
           </tr>
         </thead>
         <tbody>
           {groupBy ? groups.map(([key, group]) => {
-            const isOpen = p.expandAll || !!open[key];
+            const isOpen = dataTableProps.expandAll || !!open[key];
             return (
               <Fragment key={key}>
                 <tr>
@@ -135,7 +135,7 @@ export function DataTable<T extends { id: number | string }>(p: DataTableProps<T
                 {isOpen && group.rows.map(renderRow)}
               </Fragment>
             );
-          }) : p.rows.map(renderRow)}
+          }) : dataTableProps.rows.map(renderRow)}
         </tbody>
       </table>
     </div>

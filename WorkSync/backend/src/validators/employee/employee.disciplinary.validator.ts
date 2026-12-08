@@ -7,13 +7,13 @@ const optionalId = id.optional().catch(undefined);
 /** Take An Action form (create, duplicate and edit). Unit / Days / Hours are checked against the action type in the service. */
 export const disciplinarySchema = z.object({
   employee_ids: z.array(id, { error: 'Choose at least one employee' }).min(1, 'Choose at least one employee').max(200)
-    .transform((a) => [...new Set(a)]),
+    .transform((ids) => [...new Set(ids)]),
   action_type_id: z.coerce.number({ error: 'Action is required' }).int().positive('Action is required'),
   description: z.string({ error: 'Description is required' }).trim().min(1, 'Description is required').max(255, 'Use at most 255 characters'),
   start_date: isoDate,
   unit_in: z.enum(['days', 'hours']).nullish(),
   days: z.coerce.number().int('Enter whole days').min(1, 'Enter at least 1 day').max(3650).nullish(),
-  hours: z.string().trim().regex(/^\d{1,3}:[0-5]\d$/, 'Use HH:MM').refine((v) => !/^0+:00$/.test(v), 'Enter more than 00:00').nullish(),
+  hours: z.string().trim().regex(/^\d{1,3}:[0-5]\d$/, 'Use HH:MM').refine((value) => !/^0+:00$/.test(value), 'Enter more than 00:00').nullish(),
   /** Duplicate: copy this action's attachment when no new file is uploaded. */
   copy_attachment_from: id.nullish(),
   /** Edit: take the current attachment off. */

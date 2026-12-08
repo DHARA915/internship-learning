@@ -34,7 +34,7 @@ import { MyShiftBadge } from './MyShiftBadge';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn as sharedStatusColumn, tillText } from './requestColumns';
 
-const P = PERMISSIONS.shiftRequest;
+const shiftRequestPermissions = PERMISSIONS.shiftRequest;
 type Row = ShiftRequest;
 
 const VIEW_LABEL: Record<ShiftRequestView, string> = { mine: 'My Requests', received: 'Received Requests', team: 'Team Requests' };
@@ -47,15 +47,15 @@ const VIEW_NOTE: Record<ShiftRequestTabKind, Partial<Record<ShiftRequestView, st
   },
 };
 
-const personCell = (p: Row['employee'] | null) => <PersonCell person={p} />;
+const personCell = (shiftRequestPerson: Row['employee'] | null) => <PersonCell person={shiftRequestPerson} />;
 /** Inside one employee's profile the list is already theirs: drop the Employee / name filters. */
 const PINNED_HIDDEN = ['employee_id', 'name_or_badge'];
 const forProfile = (sections: FilterSection[]) => sections.map((section) => ({ ...section, fields: section.fields.filter((field) => !PINNED_HIDDEN.includes(field.key)) })).filter((value) => value.fields.length);
 
 /** The colleague's answer to a swap (dot + label). */
-const partnerAnswer = (r: Row) => r.partner_response && (
-  <span className={cn('flex items-center gap-1.5', PARTNER_RESPONSE[r.partner_response].text)}>
-    <span className={cn('size-2 rounded-full', PARTNER_RESPONSE[r.partner_response].dot)} />{PARTNER_RESPONSE[r.partner_response].label}
+const partnerAnswer = (shiftRequest: Row) => shiftRequest.partner_response && (
+  <span className={cn('flex items-center gap-1.5', PARTNER_RESPONSE[shiftRequest.partner_response].text)}>
+    <span className={cn('size-2 rounded-full', PARTNER_RESPONSE[shiftRequest.partner_response].dot)} />{PARTNER_RESPONSE[shiftRequest.partner_response].label}
   </span>
 );
 
@@ -63,15 +63,15 @@ const partnerAnswer = (r: Row) => r.partner_response && (
 const statusColumn = sharedStatusColumn<Row>(statusBadge);
 
 /** Horilla shift request "Details" fields: the colleague and their answer (swaps), shifts, dates, status and description. */
-const detailFields = (r: Row): [string, ReactNode][] => [
-  ...(r.reallocate ? [['Reallocate to', personLabel(r.reallocate)], ['User availability', partnerAnswer(r)]] as [string, ReactNode][] : []),
-  ['Requested shift', r.shift_name],
-  ['Previous shift', r.previous_shift_name ?? 'None'],
-  ['Requested date', formatDate(r.requested_date)],
-  ['Requested till', r.is_permanent ? 'Permanent' : formatDate(r.requested_till)],
-  ['Status', <StatusCell status={statusBadge(r)} />],
-  ['Permanent shift', r.is_permanent ? 'Yes' : 'No'],
-  ['Description', r.description],
+const detailFields = (shiftRequest: Row): [string, ReactNode][] => [
+  ...(shiftRequest.reallocate ? [['Reallocate to', personLabel(shiftRequest.reallocate)], ['User availability', partnerAnswer(shiftRequest)]] as [string, ReactNode][] : []),
+  ['Requested shift', shiftRequest.shift_name],
+  ['Previous shift', shiftRequest.previous_shift_name ?? 'None'],
+  ['Requested date', formatDate(shiftRequest.requested_date)],
+  ['Requested till', shiftRequest.is_permanent ? 'Permanent' : formatDate(shiftRequest.requested_till)],
+  ['Status', <StatusCell status={statusBadge(shiftRequest)} />],
+  ['Permanent shift', shiftRequest.is_permanent ? 'Yes' : 'No'],
+  ['Description', shiftRequest.description],
 ];
 
 /** Columns hidden until chosen in the column chooser (Horilla's default columns leave them out). */
@@ -94,9 +94,9 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   // Sub tabs for employees: My Requests (manage their own, never approve / reject them), Received Requests (swaps
   // asking them: accept or decline) and, for approvers, Team Requests (decide the others'). Admin (no employee) sees one list.
   const views: ShiftRequestView[] = employeeId === null || pinned !== undefined ? [] : [
-    ...(kind === 'allocations' || can(P.approve) ? ['mine' as const] : []),
+    ...(kind === 'allocations' || can(shiftRequestPermissions.approve) ? ['mine' as const] : []),
     ...(kind === 'allocations' ? ['received' as const] : []),
-    ...(can(P.approve) ? ['team' as const] : []),
+    ...(can(shiftRequestPermissions.approve) ? ['team' as const] : []),
   ];
   const split = views.length > 0;
   const [chosenView, setView] = useState<ShiftRequestView>('mine');
@@ -107,16 +107,16 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   // Requests are made and edited only by the employee themselves; approvers decide the team's, they never raise or rewrite them.
   const mineOnly = (key: string) => employeeId !== null && !team && forView(key);
   const allowed = pinned !== undefined
-    ? { create: reaches(P.create, pinned) && isSelf(pinned) && view !== 'received', edit: reaches(P.edit, pinned) && isSelf(pinned) && view !== 'received', delete: reaches(P.delete, pinned) && view !== 'received', approve: can(P.approve) && view !== 'received', export: can(P.export) }
-    : { create: mineOnly(P.create), edit: mineOnly(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+    ? { create: reaches(shiftRequestPermissions.create, pinned) && isSelf(pinned) && view !== 'received', edit: reaches(shiftRequestPermissions.edit, pinned) && isSelf(pinned) && view !== 'received', delete: reaches(shiftRequestPermissions.delete, pinned) && view !== 'received', approve: can(shiftRequestPermissions.approve) && view !== 'received', export: can(shiftRequestPermissions.export) }
+    : { create: mineOnly(shiftRequestPermissions.create), edit: mineOnly(shiftRequestPermissions.edit), delete: forView(shiftRequestPermissions.delete), approve: can(shiftRequestPermissions.approve) && (!split || team), export: can(shiftRequestPermissions.export) };
   const { data: lookups } = useEmployeeLookups();
-  const m = useShiftRequestMutations();
+  const mutations = useShiftRequestMutations();
 
   const list = useRequestList<ShiftRequestSortKey>('created');
   const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && !split && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
-  const sections = useMemo(() => (pinned === undefined ? (x: FilterSection[]) => x : forProfile)(shiftRequestFilterSections(lookups)), [lookups, pinned]);
+  const sections = useMemo(() => (pinned === undefined ? (items: FilterSection[]) => items : forProfile)(shiftRequestFilterSections(lookups)), [lookups, pinned]);
   const chips = describeFilters(sections, list.filters);
   const sel = useRowSelection(rows);
 
@@ -127,30 +127,30 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   const [commentsFor, setCommentsFor] = useState<Row | null>(null);
   const confirm = useRequestConfirm<Row>({
     noun: 'shift request', putBack: 'shift',
-    remove: m.remove.mutateAsync, approve: m.approve.mutateAsync, reject: m.reject.mutateAsync,
-    bulk: (action, ids) => m.bulk.mutateAsync({ action, ids }),
+    remove: mutations.remove.mutateAsync, approve: mutations.approve.mutateAsync, reject: mutations.reject.mutateAsync,
+    bulk: (action, ids) => mutations.bulk.mutateAsync({ action, ids }),
     // Swaps: the colleague accepts or declines.
     extra: {
-      available: { label: 'Accept', run: (r) => m.respond.mutateAsync({ id: r.id, available: true }).then(() => 'You accepted the swap. It now waits for approval.') },
-      decline: { label: 'Decline', run: (r) => m.respond.mutateAsync({ id: r.id, available: false }).then(() => 'You declined the swap.') },
+      available: { label: 'Accept', run: (shiftRequest) => mutations.respond.mutateAsync({ id: shiftRequest.id, available: true }).then(() => 'You accepted the swap. It now waits for approval.') },
+      decline: { label: 'Decline', run: (shiftRequest) => mutations.respond.mutateAsync({ id: shiftRequest.id, available: false }).then(() => 'You declined the swap.') },
     },
     onBulkDone: (ids) => { sel.clear(); if (viewing && ids.includes(viewing.id)) setViewing(null); },
   });
-  const respond = (r: Row, available: boolean) => confirm.open({
-    kind: available ? 'available' : 'decline', ids: [r.id], row: r,
+  const respond = (shiftRequest: Row, available: boolean) => confirm.open({
+    kind: available ? 'available' : 'decline', ids: [shiftRequest.id], row: shiftRequest,
     message: available
-      ? `Accept the shift swap with ${r.employee.name}? You will work the ${r.previous_shift_name ?? 'previous'} shift from ${r.requested_date}${r.is_permanent ? '' : ` till ${r.requested_till}`}, once approved.`
-      : `Decline the shift swap with ${r.employee.name}? The request will be canceled.`,
+      ? `Accept the shift swap with ${shiftRequest.employee.name}? You will work the ${shiftRequest.previous_shift_name ?? 'previous'} shift from ${shiftRequest.requested_date}${shiftRequest.is_permanent ? '' : ` till ${shiftRequest.requested_till}`}, once approved.`
+      : `Decline the shift swap with ${shiftRequest.employee.name}? The request will be canceled.`,
   });
 
   // Columns: Employee is fixed; the others can be hidden or reordered (saved per user).
-  const primaryColumn: DataTableColumn<Row> = { key: 'employee', header: 'Employee', sortKey: 'employee', width: 200, cell: (r) => personCell(r.employee), text: (r) => personLabel(r.employee) };
+  const primaryColumn: DataTableColumn<Row> = { key: 'employee', header: 'Employee', sortKey: 'employee', width: 200, cell: (shiftRequest) => personCell(shiftRequest.employee), text: (shiftRequest) => personLabel(shiftRequest.employee) };
   const allColumns: DataTableColumn<Row>[] = useMemo(() => [
     ...(kind === 'allocations' ? [
-      { key: 'allocated', header: 'Allocated Employee', width: 190, cell: (r: Row) => personCell(r.reallocate), text: (r: Row) => r.reallocate && personLabel(r.reallocate) },
+      { key: 'allocated', header: 'Allocated Employee', width: 190, cell: (shiftRequest: Row) => personCell(shiftRequest.reallocate), text: (shiftRequest: Row) => shiftRequest.reallocate && personLabel(shiftRequest.reallocate) },
       // Swaps: the status sits next to the colleague, so it never hides under the sticky Actions column.
       statusColumn,
-      { key: 'user_availability', header: 'User Availability', width: 160, text: (r: Row) => r.partner_response && PARTNER_RESPONSE[r.partner_response].label, cell: partnerAnswer },
+      { key: 'user_availability', header: 'User Availability', width: 160, text: (shiftRequest: Row) => shiftRequest.partner_response && PARTNER_RESPONSE[shiftRequest.partner_response].label, cell: partnerAnswer },
     ] : []),
     { key: 'shift_name', header: 'Requested Shift', width: 150 },
     { key: 'previous_shift_name', header: 'Previous/Current Shift', width: 170 },
@@ -159,30 +159,30 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
     ...(kind === 'allocations' ? [] : [statusColumn]),
     { key: 'description', header: 'Description', width: 200 },
     commentColumn<Row>(setCommentsFor),
-    { key: 'history', header: 'History', width: 220, text: (r: Row) => historyText(r, STATUS_STYLE[r.status].label) },
+    { key: 'history', header: 'History', width: 220, text: (shiftRequest: Row) => historyText(shiftRequest, STATUS_STYLE[shiftRequest.status].label) },
   ], [kind]);
   const layout = useColumnLayout(allColumns, kind === 'allocations' ? PREFERENCE_KEYS.shiftAllocationColumns : PREFERENCE_KEYS.shiftRequestColumns, HIDDEN_BY_DEFAULT[kind]);
 
   const handlers: RequestRowHandlers<Row> = {
     onApprove: allowed.approve ? confirm.approve : undefined,
     onReject: allowed.approve ? confirm.reject : undefined,
-    onDuplicate: allowed.create ? (r) => { setViewing(null); setForm({ mode: 'duplicate', row: r }); } : undefined,
-    onEdit: allowed.edit ? (r) => { setViewing(null); setForm({ mode: 'edit', row: r }); } : undefined,
+    onDuplicate: allowed.create ? (shiftRequest) => { setViewing(null); setForm({ mode: 'duplicate', row: shiftRequest }); } : undefined,
+    onEdit: allowed.edit ? (shiftRequest) => { setViewing(null); setForm({ mode: 'edit', row: shiftRequest }); } : undefined,
     onDelete: allowed.delete ? confirm.del : undefined,
   };
   // A swap asked of you (you are the partner) is answered, never duplicated: only your own requests can be copied.
-  const handlersFor = (r: Row): RequestRowHandlers<Row> => (r.employee.id === employeeId ? handlers : { ...handlers, onDuplicate: undefined });
+  const handlersFor = (shiftRequest: Row): RequestRowHandlers<Row> => (shiftRequest.employee.id === employeeId ? handlers : { ...handlers, onDuplicate: undefined });
   // Received Requests always show Accept / Decline; once answered (see Status) they stay, disabled.
-  const showRespond = (r: Row) => r.can.respond || view === 'received';
-  const actions = (r: Row) => (
+  const showRespond = (shiftRequest: Row) => shiftRequest.can.respond || view === 'received';
+  const actions = (shiftRequest: Row) => (
     <>
-      {showRespond(r) && (
+      {showRespond(shiftRequest) && (
         <>
-          <RowActionButton tone="success" label="Available" disabled={!r.can.respond} className="disabled:opacity-40" onClick={() => respond(r, true)}><UserCheck /></RowActionButton>
-          <RowActionButton tone="danger" label="Not available" disabled={!r.can.respond} className="disabled:opacity-40" onClick={() => respond(r, false)}><UserX /></RowActionButton>
+          <RowActionButton tone="success" label="Available" disabled={!shiftRequest.can.respond} className="disabled:opacity-40" onClick={() => respond(shiftRequest, true)}><UserCheck /></RowActionButton>
+          <RowActionButton tone="danger" label="Not available" disabled={!shiftRequest.can.respond} className="disabled:opacity-40" onClick={() => respond(shiftRequest, false)}><UserX /></RowActionButton>
         </>
       )}
-      <RequestRowActions row={r} handlers={handlersFor(r)} undoTitle="Undo the approval: the previous shift is put back" />
+      <RequestRowActions row={shiftRequest} handlers={handlersFor(shiftRequest)} undoTitle="Undo the approval: the previous shift is put back" />
     </>
   );
   const grouping = list.groupBy ? GROUP_BY[list.groupBy] : undefined;
@@ -196,10 +196,10 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
           onExport: allowed.export ? () => shiftRequestService.exportCsv(params, sel.picked) : undefined,
           onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
           onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
-          onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (r) => r.can.delete) : undefined,
+          onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (shiftRequest) => shiftRequest.can.delete) : undefined,
         }} />
       <div className="p-2 sm:px-2.5">
-        <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(v) => { setView(v); sel.clear(); }} />
+        <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(shiftRequestView) => { setView(shiftRequestView); sel.clear(); }} />
         <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{(view && VIEW_NOTE[kind][view]) ?? tab.description}</p>
         <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />
@@ -214,9 +214,9 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
               empty={<EmptyState title={list.search || chips.length ? 'No shift requests match' : 'No records available at the moment'} />}
               primaryColumn={primaryColumn} columns={layout.columns}
               actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={list.sort} onSort={list.toggleSort}
-              selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.employee.name }}
-              rowAccent={(r) => STATUS_STYLE[r.status].edge}
-              groupBy={grouping && ((r) => ({ key: grouping.of(r), label: grouping.of(r) }))} expandAll={!!list.search}
+              selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (shiftRequest) => shiftRequest.employee.name }}
+              rowAccent={(shiftRequest) => STATUS_STYLE[shiftRequest.status].edge}
+              groupBy={grouping && ((shiftRequest) => ({ key: grouping.of(shiftRequest), label: grouping.of(shiftRequest) }))} expandAll={!!list.search}
               rowActions={actions} actionsWidth={requestActionsWidth(handlers, view === 'received' || rows.some((row) => row.can.respond) ? 2 : 0)}
               onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
           )}
@@ -226,7 +226,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
       <ShiftRequestFormDialog target={form} kind={kind} lockedEmployee={profileOf} onClose={() => setForm(null)} />
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
-        onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />
+        onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
       <ConfirmDialog {...confirm.dialog} />
     </section>
   );

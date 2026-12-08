@@ -8,10 +8,10 @@ import type { DataTableColumn } from '@/components/common/DataTable';
 import { SettingsListPanel } from '@/components/common/settings-list';
 import { FaqTagFormDialog, type FaqTag } from '@/modules/employee';
 
-const TITLE_COLUMN: DataTableColumn<FaqTag> = { key: 'name', header: 'Title', sortKey: 'name', width: 260, text: (t) => t.name };
+const TITLE_COLUMN: DataTableColumn<FaqTag> = { key: 'name', header: 'Title', sortKey: 'name', width: 260, text: (faqTag) => faqTag.name };
 const COLUMNS: DataTableColumn<FaqTag>[] = [{
-  key: 'color', header: 'Color', width: 260, text: (t) => t.color,
-  cell: (t) => <span className="inline-block size-6 rounded-full align-middle" style={{ backgroundColor: t.color }} aria-label={t.color} title={t.color} />,
+  key: 'color', header: 'Color', width: 260, text: (faqTag) => faqTag.color,
+  cell: (faqTag) => <span className="inline-block size-6 rounded-full align-middle" style={{ backgroundColor: faqTag.color }} aria-label={faqTag.color} title={faqTag.color} />,
 }];
 
 /**
@@ -44,7 +44,7 @@ export default function FaqTagsPage() {
     <SettingsListPanel<FaqTag>
       title="FAQ Tags" noun="Tag" plural="tags" description="Create tags for classifying FAQs."
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
+      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={TITLE_COLUMN} columns={COLUMNS} bulkSelect={false}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={removeTag.isPending}
     >

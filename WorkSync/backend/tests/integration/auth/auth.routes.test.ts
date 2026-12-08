@@ -13,7 +13,7 @@ describe('auth routes', () => {
   const app = createApp();
   beforeEach(() => {
     vi.clearAllMocks();
-    repo.findByLogin.mockImplementation(async (u) => (u.toLowerCase() === 'admin' ? adminUser() : undefined));
+    repo.findByLogin.mockImplementation(async (url) => (url.toLowerCase() === 'admin' ? adminUser() : undefined));
     repo.findById.mockResolvedValue(adminUser());
   });
 
@@ -44,9 +44,9 @@ describe('auth routes', () => {
     expect((await request(app).get('/api/auth/me')).status).toBe(401);
     const agent = request.agent(app);
     await agent.post('/api/auth/login').send({ username: 'admin', password: 'admin' });
-    const me = await agent.get('/api/auth/me');
-    expect(me.status).toBe(200);
-    expect(me.body.user.fullName).toBe('Admin');
+    const response = await agent.get('/api/auth/me');
+    expect(response.status).toBe(200);
+    expect(response.body.user.fullName).toBe('Admin');
   });
 
   it('POST /api/auth/logout clears the session', async () => {

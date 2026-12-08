@@ -44,7 +44,7 @@ export default function EmployeeFormPage() {
         const saved = employeeId ? await update.mutateAsync({ id: employeeId, values }) : await create.mutateAsync(values);
         if (photoChange) {
           try { await photo.mutateAsync({ id: saved.employee.id, change: photoChange }); }
-          catch (e) { toast.error(`Employee saved, but the photo was not: ${(e as Error).message}`); }
+          catch (error) { toast.error(`Employee saved, but the photo was not: ${(error as Error).message}`); }
         }
         toast.success(employeeId ? 'Employee updated successfully.' : 'Employee created successfully.');
         if (!andNew) navigate(paths.employee.view(saved.employee.id), { replace: true });

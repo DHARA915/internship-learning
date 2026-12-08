@@ -24,16 +24,16 @@ import { employeeLabel } from './employeeLabel';
 import { DisciplinaryDetailDialog } from './DisciplinaryDetailDialog';
 import { DisciplinaryFormDialog, type DisciplinaryFormTarget } from './DisciplinaryFormDialog';
 
-const P = PERMISSIONS.disciplinaryAction;
+const disciplinaryActionPermissions = PERMISSIONS.disciplinaryAction;
 type Row = DisciplinaryAction;
 
 /** Every employee on the action is within the user's scope (the server refuses edit / delete otherwise). */
-const whole = (r: Row) => r.employees.length === r.employee_count;
-const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
-const duration = (r: Row) => (r.unit_in === 'days' ? `${r.days} day${r.days === 1 ? '' : 's'}` : r.unit_in === 'hours' ? `${r.hours} hours` : null);
-const attachment = (r: Row) => (r.attachment_url
-  ? <a href={r.attachment_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}
-      className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"><Paperclip className="size-3.5 shrink-0" /><span className="truncate">{r.attachment_name}</span></a>
+const whole = (disciplinaryAction: Row) => disciplinaryAction.employees.length === disciplinaryAction.employee_count;
+const yesNo = (enabled: boolean) => (enabled ? 'Yes' : 'No');
+const duration = (disciplinaryAction: Row) => (disciplinaryAction.unit_in === 'days' ? `${disciplinaryAction.days} day${disciplinaryAction.days === 1 ? '' : 's'}` : disciplinaryAction.unit_in === 'hours' ? `${disciplinaryAction.hours} hours` : null);
+const attachment = (disciplinaryAction: Row) => (disciplinaryAction.attachment_url
+  ? <a href={disciplinaryAction.attachment_url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}
+      className="inline-flex max-w-full items-center gap-1 text-primary hover:underline"><Paperclip className="size-3.5 shrink-0" /><span className="truncate">{disciplinaryAction.attachment_name}</span></a>
   : 'No file has been uploaded.');
 
 /** Horilla list filter: Disciplinary Action, then Work Information. */
@@ -52,8 +52,8 @@ function filterSections(lookups: ReturnType<typeof useEmployeeLookups>['data'], 
       title: 'Work Information', fields: [
         { key: 'company_id', label: 'Company', type: 'select', options: opts(lookups?.companies) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
-        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (d) => opts(lookups?.jobPositions.filter((jobPosition) => !d.department_id || String(jobPosition.department_id) === d.department_id)) },
-        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (d) => opts(lookups?.jobRoles.filter((jobRole) => !d.job_position_id || String(jobRole.job_position_id) === d.job_position_id)) },
+        { key: 'job_position_id', label: 'Job Position', type: 'select', options: (filterValues) => opts(lookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
+        { key: 'job_role_id', label: 'Job Role', type: 'select', options: (filterValues) => opts(lookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
         { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
@@ -70,9 +70,9 @@ function filterSections(lookups: ReturnType<typeof useEmployeeLookups>['data'], 
  */
 export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const { can } = usePermission();
-  const allowed = { create: can(P.create), edit: can(P.edit), delete: can(P.delete) };
-  const canEdit = (r: Row) => allowed.edit && whole(r);
-  const canDelete = (r: Row) => allowed.delete && whole(r);
+  const allowed = { create: can(disciplinaryActionPermissions.create), edit: can(disciplinaryActionPermissions.edit), delete: can(disciplinaryActionPermissions.delete) };
+  const canEdit = (disciplinaryAction: Row) => allowed.edit && whole(disciplinaryAction);
+  const canDelete = (disciplinaryAction: Row) => allowed.delete && whole(disciplinaryAction);
   const { data: lookups } = useEmployeeLookups();
 
   // List: search, filters, sort.
@@ -86,7 +86,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const { remove, removeEmployee } = useDisciplinaryMutations();
   // A click on a new column sorts it ascending, a second click flips it.
-  const toggleSort = (key: string) => setSort((s) => (s.key === key ? { key: s.key, order: s.order === 'asc' ? 'desc' : 'asc' } : { key: key as DisciplinarySortKey, order: 'asc' }));
+  const toggleSort = (key: string) => setSort((previousSort) => (previousSort.key === key ? { key: previousSort.key, order: previousSort.order === 'asc' ? 'desc' : 'asc' } : { key: key as DisciplinarySortKey, order: 'asc' }));
 
   const { data: types } = useDisciplinaryActionTypes();
   const sections = useMemo(() => filterSections(lookups, (types ?? []).map((disciplinaryKind) => ({ value: String(disciplinaryKind.id), label: disciplinaryKind.name }))), [lookups, types]);
@@ -103,48 +103,48 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const sel = useRowSelection(rows, canDelete);
 
   // Columns: Employee is fixed; the others can be hidden or reordered (saved per user).
-  const employeesCell = (r: Row) => (
-    <AvatarStack people={r.employees} onRemove={canEdit(r) && r.employees.length > 1 ? (p) => setRemoving({ row: r, employeeId: p.id, name: p.name }) : undefined} />
+  const employeesCell = (disciplinaryAction: Row) => (
+    <AvatarStack people={disciplinaryAction.employees} onRemove={canEdit(disciplinaryAction) && disciplinaryAction.employees.length > 1 ? (stackPerson) => setRemoving({ row: disciplinaryAction, employeeId: stackPerson.id, name: stackPerson.name }) : undefined} />
   );
-  const primaryColumn: DataTableColumn<Row> = { key: 'employees', header: 'Employee', width: 220, cell: employeesCell, text: (r) => r.employees.map((employee) => employee.name).join(', ') };
+  const primaryColumn: DataTableColumn<Row> = { key: 'employees', header: 'Employee', width: 220, cell: employeesCell, text: (disciplinaryAction) => disciplinaryAction.employees.map((employee) => employee.name).join(', ') };
   const allColumns: DataTableColumn<Row>[] = useMemo(() => [
     { key: 'action_name', header: 'Action Taken', sortKey: 'action', width: 160 },
-    { key: 'block_login', header: 'Login Block', width: 110, text: (r) => yesNo(r.block_login) },
-    { key: 'start_date', header: 'Action Date', sortKey: 'start_date', width: 140, text: (r) => formatDate(r.start_date) },
-    { key: 'attachment', header: 'Attachments', width: 180, cell: attachment, text: (r) => r.attachment_name ?? 'No file has been uploaded.' },
-    { key: 'description', header: 'Description', width: 200, text: (r) => r.description },
+    { key: 'block_login', header: 'Login Block', width: 110, text: (disciplinaryAction) => yesNo(disciplinaryAction.block_login) },
+    { key: 'start_date', header: 'Action Date', sortKey: 'start_date', width: 140, text: (disciplinaryAction) => formatDate(disciplinaryAction.start_date) },
+    { key: 'attachment', header: 'Attachments', width: 180, cell: attachment, text: (disciplinaryAction) => disciplinaryAction.attachment_name ?? 'No file has been uploaded.' },
+    { key: 'description', header: 'Description', width: 200, text: (disciplinaryAction) => disciplinaryAction.description },
   ], []);
   const layout = useColumnLayout(allColumns, PREFERENCE_KEYS.disciplinaryColumns);
 
-  const actions = (r: Row) => (
+  const actions = (disciplinaryAction: Row) => (
     <>
-      {allowed.create && <RowActionButton label={`Duplicate ${r.action_name}`} onClick={() => setForm({ mode: 'duplicate', row: r })}><Copy /></RowActionButton>}
-      {canEdit(r) && <RowActionButton label={`Edit ${r.action_name}`} onClick={() => setForm({ mode: 'edit', row: r })}><SquarePen /></RowActionButton>}
-      {canDelete(r) && <RowActionButton tone="danger" label={`Delete ${r.action_name}`} onClick={() => setConfirm({ ids: [r.id], label: 'this disciplinary action' })}><Trash2 /></RowActionButton>}
+      {allowed.create && <RowActionButton label={`Duplicate ${disciplinaryAction.action_name}`} onClick={() => setForm({ mode: 'duplicate', row: disciplinaryAction })}><Copy /></RowActionButton>}
+      {canEdit(disciplinaryAction) && <RowActionButton label={`Edit ${disciplinaryAction.action_name}`} onClick={() => setForm({ mode: 'edit', row: disciplinaryAction })}><SquarePen /></RowActionButton>}
+      {canDelete(disciplinaryAction) && <RowActionButton tone="danger" label={`Delete ${disciplinaryAction.action_name}`} onClick={() => setConfirm({ ids: [disciplinaryAction.id], label: 'this disciplinary action' })}><Trash2 /></RowActionButton>}
     </>
   );
   const actionCount = (allowed.create ? 1 : 0) + (allowed.edit ? 1 : 0) + (allowed.delete ? 1 : 0);
 
   const runDelete = () => confirm && remove.mutateAsync(confirm.ids)
-    .then((n) => {
-      toast.success(n === 1 ? 'Disciplinary action deleted.' : `${n} disciplinary actions deleted.`);
+    .then((result) => {
+      toast.success(result === 1 ? 'Disciplinary action deleted.' : `${result} disciplinary actions deleted.`);
       sel.clear();
       if (viewing && confirm.ids.includes(viewing.id)) setViewing(null);
     })
-    .catch((e: Error) => toast.error(e.message))
+    .catch((error: Error) => toast.error(error.message))
     .finally(() => setConfirm(null));
   const runRemoveEmployee = () => removing && removeEmployee.mutateAsync({ id: removing.row.id, employeeId: removing.employeeId })
     .then(() => toast.success('Employee removed from the action.'))
-    .catch((e: Error) => toast.error(e.message))
+    .catch((error: Error) => toast.error(error.message))
     .finally(() => setRemoving(null));
 
-  const detailFields = (r: Row): [string, ReactNode][] => [
-    ['Employees', <span className="flex flex-col">{r.employees.map((employee) => <span key={employee.id}>{employeeLabel(employee)}</span>)}</span>],
-    ['Login Block', yesNo(r.block_login)],
-    ['Action Date', formatDate(r.start_date)],
-    ['Attachments', attachment(r)],
-    ...(duration(r) ? [['Duration', duration(r)] as [string, string]] : []),
-    ['Description', r.description],
+  const detailFields = (disciplinaryAction: Row): [string, ReactNode][] => [
+    ['Employees', <span className="flex flex-col">{disciplinaryAction.employees.map((employee) => <span key={employee.id}>{employeeLabel(employee)}</span>)}</span>],
+    ['Login Block', yesNo(disciplinaryAction.block_login)],
+    ['Action Date', formatDate(disciplinaryAction.start_date)],
+    ['Attachments', attachment(disciplinaryAction)],
+    ...(duration(disciplinaryAction) ? [['Duration', duration(disciplinaryAction)] as [string, string]] : []),
+    ['Description', disciplinaryAction.description],
   ];
 
   return (
@@ -176,22 +176,22 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
               empty={<EmptyState title={search || chips.length ? 'No disciplinary actions match' : 'No records available at the moment'} />}
               primaryColumn={primaryColumn} columns={layout.columns}
               actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={sort} onSort={toggleSort}
-              selection={allowed.delete ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.action_name } : undefined}
+              selection={allowed.delete ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (disciplinaryAction) => disciplinaryAction.action_name } : undefined}
               rowActions={actions} actionsWidth={36 * actionCount + 80}
               onRowClick={setViewing} maxHeight="calc(100dvh - 330px)" />
           )}
       </div>
 
       <DisciplinaryDetailDialog row={shown} rows={rows} fields={detailFields} onNavigate={setViewing} onClose={() => setViewing(null)}
-        onDuplicate={allowed.create ? (r) => { setViewing(null); setForm({ mode: 'duplicate', row: r }); } : undefined}
-        onEdit={shown && canEdit(shown) ? (r) => { setViewing(null); setForm({ mode: 'edit', row: r }); } : undefined}
-        onDelete={shown && canDelete(shown) ? (r) => setConfirm({ ids: [r.id], label: 'this disciplinary action' }) : undefined} />
+        onDuplicate={allowed.create ? (disciplinaryAction) => { setViewing(null); setForm({ mode: 'duplicate', row: disciplinaryAction }); } : undefined}
+        onEdit={shown && canEdit(shown) ? (disciplinaryAction) => { setViewing(null); setForm({ mode: 'edit', row: disciplinaryAction }); } : undefined}
+        onDelete={shown && canDelete(shown) ? (disciplinaryAction) => setConfirm({ ids: [disciplinaryAction.id], label: 'this disciplinary action' }) : undefined} />
       <DisciplinaryFormDialog target={form} onClose={() => setForm(null)} />
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Disciplinary Actions" sections={sections} values={filters}
-        onApply={(v) => { setFilters(v); setFilterOpen(false); }} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={remove.isPending}
+        onApply={(filterValues) => { setFilters(filterValues); setFilterOpen(false); }} />
+      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
         message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
-      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} busy={removeEmployee.isPending}
+      <ConfirmDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
         message={removing ? `Are you sure want to remove ${removing.name} from this action?` : ''} onConfirm={() => void runRemoveEmployee()} />
     </section>
   );

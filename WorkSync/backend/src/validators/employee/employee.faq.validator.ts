@@ -6,7 +6,7 @@ const required = (label: string, max: number) =>
 
 export const faqCategorySchema = z.object({
   title: required('Title', 100),
-  description: z.string().trim().max(1000, 'Use at most 1000 characters').nullish().transform((v) => v || null),
+  description: z.string().trim().max(1000, 'Use at most 1000 characters').nullish().transform((value) => value || null),
 });
 export type FaqCategoryInput = z.infer<typeof faqCategorySchema>;
 
@@ -14,7 +14,7 @@ export const faqSchema = z.object({
   category_id: id,
   question: required('Question', 255),
   answer: required('Answer', 5000),
-  tag_ids: z.array(id).max(20, 'Choose at most 20 tags').default([]).transform((a) => [...new Set(a)]),
+  tag_ids: z.array(id).max(20, 'Choose at most 20 tags').default([]).transform((ids) => [...new Set(ids)]),
 });
 export type FaqInput = z.infer<typeof faqSchema>;
 
@@ -26,7 +26,7 @@ export const faqTagSchema = z.object({
 /** Search (question or answer) and tag filter: ?search=…&tag_ids=1,2 */
 export const faqQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
-  tag_ids: z.string().optional().transform((v) => (v ? v.split(',').map(Number).filter((count) => Number.isInteger(count) && count > 0) : [])),
+  tag_ids: z.string().optional().transform((value) => (value ? value.split(',').map(Number).filter((count) => Number.isInteger(count) && count > 0) : [])),
 });
 export type FaqQuery = z.infer<typeof faqQuerySchema>;
 

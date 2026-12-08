@@ -8,13 +8,13 @@ const TAGS = db.raw(`coalesce((select json_agg(json_build_object('id', t.id, 'na
 
 /** Employee → Policies & Discipline → FAQ. */
 export const faqRepository = {
-  transaction: <T>(fn: (trx: Knex.Transaction) => Promise<T>) => db.transaction(fn),
+  transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
   async categories(search?: string): Promise<FaqCategory[]> {
-    const q = db('faq_categories as c').orderBy('c.title')
+    const queryBuilder = db('faq_categories as c').orderBy('c.title')
       .select('c.id', 'c.title', 'c.description', db.raw('(select count(*)::int from faqs f where f.category_id = c.id) as faq_count'));
-    if (search) q.whereILike('c.title', `%${search}%`);
-    return q;
+    if (search) queryBuilder.whereILike('c.title', `%${search}%`);
+    return queryBuilder;
   },
 
   async findCategory(id: number): Promise<FaqCategory | undefined> {
@@ -23,8 +23,8 @@ export const faqRepository = {
   },
 
   async createCategory(row: Record<string, unknown>, trx: Knex = db): Promise<number> {
-    const [r] = await trx('faq_categories').insert(row).returning('id');
-    return (r as { id: number }).id;
+    const [inserted] = await trx('faq_categories').insert(row).returning('id');
+    return (inserted as { id: number }).id;
   },
   async updateCategory(id: number, row: Record<string, unknown>) {
     return db('faq_categories').where({ id }).update({ ...row, updated_at: db.fn.now() });
@@ -34,13 +34,13 @@ export const faqRepository = {
   },
 
   /** FAQs of one category, or of every category (search across all). Search matches the question or the answer; tags narrow it (any of them). */
-  async faqs(q: { categoryId?: number; search?: string; tagIds?: number[] }): Promise<Faq[]> {
+  async faqs(queryBuilder: { categoryId?: number; search?: string; tagIds?: number[] }): Promise<Faq[]> {
     const query = db('faqs as f').join('faq_categories as c', 'c.id', 'f.category_id')
       .select('f.id', 'f.category_id', 'c.title as category_title', 'f.question', 'f.answer', 'f.updated_at', TAGS)
       .orderBy([{ column: 'c.title' }, { column: 'f.id', order: 'desc' }]);
-    if (q.categoryId) query.where('f.category_id', q.categoryId);
-    if (q.search) query.where((w) => w.whereILike('f.question', `%${q.search}%`).orWhereILike('f.answer', `%${q.search}%`));
-    if (q.tagIds?.length) query.whereExists(db('faq_tag_links as l').whereRaw('l.faq_id = f.id').whereIn('l.tag_id', q.tagIds));
+    if (queryBuilder.categoryId) query.where('f.category_id', queryBuilder.categoryId);
+    if (queryBuilder.search) query.where((condition) => condition.whereILike('f.question', `%${queryBuilder.search}%`).orWhereILike('f.answer', `%${queryBuilder.search}%`));
+    if (queryBuilder.tagIds?.length) query.whereExists(db('faq_tag_links as l').whereRaw('l.faq_id = f.id').whereIn('l.tag_id', queryBuilder.tagIds));
     return query;
   },
 
@@ -50,8 +50,8 @@ export const faqRepository = {
   },
 
   async createFaq(row: Record<string, unknown>, trx: Knex): Promise<number> {
-    const [r] = await trx('faqs').insert(row).returning('id');
-    return (r as { id: number }).id;
+    const [inserted] = await trx('faqs').insert(row).returning('id');
+    return (inserted as { id: number }).id;
   },
   async updateFaq(id: number, row: Record<string, unknown>, trx: Knex) {
     return trx('faqs').where({ id }).update({ ...row, updated_at: trx.fn.now() });
@@ -64,9 +64,9 @@ export const faqRepository = {
     return db('faqs').where({ id }).del();
   },
 
-  async tags(q: { search?: string; order?: 'asc' | 'desc' } = {}): Promise<FaqTag[]> {
-    const query = db('faq_tags').orderByRaw(`lower(name) ${q.order === 'desc' ? 'desc' : 'asc'}`).select('id', 'name', 'color');
-    if (q.search) query.whereILike('name', `%${q.search}%`);
+  async tags(queryBuilder: { search?: string; order?: 'asc' | 'desc' } = {}): Promise<FaqTag[]> {
+    const query = db('faq_tags').orderByRaw(`lower(name) ${queryBuilder.order === 'desc' ? 'desc' : 'asc'}`).select('id', 'name', 'color');
+    if (queryBuilder.search) query.whereILike('name', `%${queryBuilder.search}%`);
     return query;
   },
   async findTag(id: number): Promise<FaqTag | undefined> {
@@ -78,9 +78,9 @@ export const faqRepository = {
   /** Deletes a tag (it comes off every FAQ); returns how many FAQs used it. */
   async removeTag(id: number): Promise<number> {
     return db.transaction(async (trx) => {
-      const [r] = await trx('faq_tag_links').where({ tag_id: id }).count<{ count: string }[]>('faq_id as count');
+      const [row] = await trx('faq_tag_links').where({ tag_id: id }).count<{ count: string }[]>('faq_id as count');
       await trx('faq_tags').where({ id }).del();
-      return Number(r?.count ?? 0);
+      return Number(row?.count ?? 0);
     });
   },
   async createTag(row: { name: string; color: string }, trx: Knex = db): Promise<FaqTag> {
@@ -93,8 +93,8 @@ export const faqRepository = {
     return ids.filter((id) => !found.has(id));
   },
   async tagCount(trx: Knex = db): Promise<number> {
-    const [r] = await trx('faq_tags').count<{ count: string }[]>('id as count');
-    return Number(r?.count ?? 0);
+    const [row] = await trx('faq_tags').count<{ count: string }[]>('id as count');
+    return Number(row?.count ?? 0);
   },
 
   /** Load FAQs: every template, with `loaded` = an FAQ with that question is already in a category of that name. */

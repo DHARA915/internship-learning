@@ -14,14 +14,14 @@ export const useAssignableRoles = (enabled = true) =>
   useQuery({ queryKey: queryKeys.accounts.roles(), queryFn: accountService.roles, enabled, staleTime: 60_000 });
 
 export function useAccountMutations() {
-  const qc = useQueryClient();
-  const onSuccess = () => qc.invalidateQueries({ queryKey: queryKeys.accounts.all });
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: queryKeys.accounts.all });
   return {
     create: useMutation({ mutationFn: (input: CreateAccountInput) => accountService.create(input), onSuccess }),
     setRoles: useMutation({
       mutationFn: ({ id, roleIds }: { id: number; roleIds: number[] }) => accountService.setRoles(id, roleIds),
       // Role counts on the Roles page change too.
-      onSuccess: () => Promise.all([onSuccess(), qc.invalidateQueries({ queryKey: queryKeys.roles.all })]),
+      onSuccess: () => Promise.all([onSuccess(), queryClient.invalidateQueries({ queryKey: queryKeys.roles.all })]),
     }),
     resetPassword: useMutation({ mutationFn: (id: number) => accountService.resetPassword(id), onSuccess }),
     setActive: useMutation({ mutationFn: ({ id, isActive }: { id: number; isActive: boolean }) => accountService.setActive(id, isActive), onSuccess }),

@@ -1,9 +1,9 @@
 /** One CSV cell: quotes when needed and blocks spreadsheet formulas (=, @, +, -). */
-export const csvCell = (v: unknown) => {
-  if (v === null || v === undefined) return '';
-  let s = String(v);
-  if (/^[=@\t\r]/.test(s) || /^[+-](?![\d\s()-]+$)/.test(s)) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+export const csvCell = (value: unknown) => {
+  if (value === null || value === undefined) return '';
+  let text = String(value);
+  if (/^[=@\t\r]/.test(text) || /^[+-](?![\d\s()-]+$)/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
 /** Header + rows → CSV text with a BOM (so Excel reads UTF-8). */

@@ -19,14 +19,14 @@ import type { RosterCell, RosterRow, RosterSource, ShiftRosterParams } from '../
 import { WorkScheduleToolbar } from './WorkScheduleToolbar';
 import { RosterEditDialog, type RosterEditTarget } from './RosterEditDialog';
 
-const P = PERMISSIONS.shiftRoster;
+const shiftRosterPermissions = PERMISSIONS.shiftRoster;
 
 const SOURCE: Record<RosterSource, string> = {
   roster: 'Roster change', request: 'Approved request', rotation: 'Rotation', regular: 'Regular shift',
 };
 const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
-const dayHead = (d: string) => ({ weekday: WEEKDAY.format(new Date(`${d}T00:00:00`)), label: DAY_MONTH.format(new Date(`${d}T00:00:00`)) });
+const dayHead = (date: string) => ({ weekday: WEEKDAY.format(new Date(`${date}T00:00:00`)), label: DAY_MONTH.format(new Date(`${date}T00:00:00`)) });
 
 const CHIP = 'inline-flex w-[92px] max-w-full items-center justify-center rounded-md border px-2 py-1 text-xs font-medium';
 /** Table cell box: a thin border round every cell with a small gap between them (Horilla's roster grid). */
@@ -48,7 +48,7 @@ function CellBody({ cell }: { cell: RosterCell }) {
  * rotation or the regular shift) is worked out by the server. Actions → Export takes the selected employees, or all.
  */
 export function ShiftRosterTab() {
-  const { can, employeeId: me } = usePermission();
+  const { can, employeeId: employeeId } = usePermission();
   const { data: lookups } = useEmployeeLookups();
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim());
@@ -61,22 +61,22 @@ export function ShiftRosterTab() {
 
   const [weekFrom, weekTo] = weekOf(today());
   const from = filters.date_from || weekFrom;
-  const to = filters.date_to || (filters.date_from ? addDays(filters.date_from, 6) : weekTo);
-  const params: ShiftRosterParams = { ...filters, name_or_badge: search || filters.name_or_badge || undefined, date_from: from, date_to: to, page, per_page: perPage };
+  const until = filters.date_to || (filters.date_from ? addDays(filters.date_from, 6) : weekTo);
+  const params: ShiftRosterParams = { ...filters, name_or_badge: search || filters.name_or_badge || undefined, date_from: from, date_to: until, page, per_page: perPage };
   const query = useShiftRoster(params);
   const data = query.data;
   const sections = useMemo(() => shiftRosterFilterSections(lookups), [lookups]);
   const chips = describeFilters(sections, filters);
   const editable = useMemo(() => new Set(data?.editable_ids ?? []), [data]);
-  const canEdit = can(P.edit);
+  const canEdit = can(shiftRosterPermissions.edit);
   const todayIso = today();
   const rowIds = useMemo(() => (data?.rows ?? []).map((rosterRow) => rosterRow.employee.id), [data]);
   const picked = rowIds.filter((id) => selected.has(id));
   const toggleAll = () => setSelected(picked.length === rowIds.length ? new Set() : new Set(rowIds));
-  const toggle = (id: number) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (id: number) => setSelected((previousSelected) => { const updated = new Set(previousSelected); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
 
-  const move = (days: number) => { setFilters((f) => ({ ...f, date_from: addDays(from, days), date_to: addDays(to, days) })); setPage(1); setSelected(new Set()); };
-  const span = daysIn(from, to);
+  const move = (days: number) => { setFilters((previousFilters) => ({ ...previousFilters, date_from: addDays(from, days), date_to: addDays(until, days) })); setPage(1); setSelected(new Set()); };
+  const span = daysIn(from, until);
 
   const cellFor = (row: RosterRow, cell: RosterCell) => {
     const body = <CellBody cell={cell} />;
@@ -91,19 +91,19 @@ export function ShiftRosterTab() {
 
   return (
     <section aria-label="Shift Roster" className="overflow-hidden rounded-md border border-border">
-      <WorkScheduleToolbar title="Roster Planner" search={searchText} onSearch={(v) => { setSearchText(v); setPage(1); }} filterCount={chips.length}
+      <WorkScheduleToolbar title="Roster Planner" search={searchText} onSearch={(value) => { setSearchText(value); setPage(1); }} filterCount={chips.length}
         onFilter={() => setFilterOpen(true)}
-        actions={{ selectedCount: picked.length, onExport: can(P.export) ? () => shiftRosterService.exportCsv({ ...params, ids: picked.length ? picked.join(',') : undefined }) : undefined }} />
+        actions={{ selectedCount: picked.length, onExport: can(shiftRosterPermissions.export) ? () => shiftRosterService.exportCsv({ ...params, ids: picked.length ? picked.join(',') : undefined }) : undefined }} />
       <div className="p-2 sm:px-2.5">
         <div className="mx-1 mt-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <SelectionBar total={rowIds.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())} />
           <div className="flex items-center gap-1.5 text-xs text-text-soft">
             <Button variant="outline" size="icon" aria-label="Previous days" className="size-8" onClick={() => move(-span)}><ChevronLeft className="size-4" /></Button>
-            <span className="min-w-[140px] text-center">{formatDate(from)} – {formatDate(to)}</span>
+            <span className="min-w-[140px] text-center">{formatDate(from)} – {formatDate(until)}</span>
             <Button variant="outline" size="icon" aria-label="Next days" className="size-8" onClick={() => move(span)}><ChevronRight className="size-4" /></Button>
           </div>
         </div>
-        <AppliedFilters items={chips} onRemove={(k) => setFilters(({ [k]: _, ...rest }) => rest)} onClearAll={() => { setFilters({}); setPage(1); }} />
+        <AppliedFilters items={chips} onRemove={(value) => setFilters(({ [value]: _, ...rest }) => rest)} onClearAll={() => { setFilters({}); setPage(1); }} />
         {query.error
           ? <EmptyState title={query.error.message}><Button variant="link" onClick={() => void query.refetch()}>Retry</Button></EmptyState>
           : query.isLoading ? <p className="p-6 text-center text-sm text-text-soft">Loading…</p>
@@ -119,11 +119,11 @@ export function ShiftRosterTab() {
                     <th scope="col" className={cn('sticky top-0 left-11 z-30 min-w-[210px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Employee</th>
                     <th scope="col" className={cn('sticky top-0 z-20 min-w-[130px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Department</th>
                     {data.days.map((day) => {
-                      const h = dayHead(day);
+                      const heading = dayHead(day);
                       return (
                         <th key={day} scope="col" className={cn('sticky top-0 z-20 min-w-[120px] bg-card px-2 py-2 text-center font-medium', BOX)}>
                           <span className={cn('inline-block rounded-md px-2.5 py-0.5 leading-tight', day === todayIso ? 'bg-primary text-white' : 'text-text-soft')}>
-                            <span className="block text-sm font-semibold">{h.weekday}</span><span className="block text-xs">{h.label}</span>
+                            <span className="block text-sm font-semibold">{heading.weekday}</span><span className="block text-xs">{heading.label}</span>
                           </span>
                         </th>
                       );
@@ -133,7 +133,7 @@ export function ShiftRosterTab() {
                 <tbody>
                   {data.rows.map((row) => {
                     // The signed-in person's own row: first in the list, and in a dull tint.
-                    const mine = row.employee.id === me;
+                    const mine = row.employee.id === employeeId;
                     const tint = mine ? 'bg-accent' : 'bg-card';
                     return (
                     <tr key={row.employee.id} aria-current={mine || undefined}>
@@ -154,11 +154,11 @@ export function ShiftRosterTab() {
               </table>
             </div>
           )}
-        {!!data?.total && <Pagination page={data.page} perPage={data.per_page} total={data.total} onPage={(p) => { setPage(p); setSelected(new Set()); }} onPerPage={(n) => { setPerPage(n); setPage(1); setSelected(new Set()); }} />}
+        {!!data?.total && <Pagination page={data.page} perPage={data.per_page} total={data.total} onPage={(currentPage) => { setPage(currentPage); setSelected(new Set()); }} onPerPage={(currentPerPage) => { setPerPage(currentPerPage); setPage(1); setSelected(new Set()); }} />}
       </div>
       <RosterEditDialog target={editing} shifts={data?.shifts ?? []} onClose={() => setEditing(null)} />
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Roster Planner" sections={sections} values={filters}
-        onApply={(v) => { setFilters(v); setPage(1); setSelected(new Set()); setFilterOpen(false); }} />
+        onApply={(filterValues) => { setFilters(filterValues); setPage(1); setSelected(new Set()); setFilterOpen(false); }} />
     </section>
   );
 }

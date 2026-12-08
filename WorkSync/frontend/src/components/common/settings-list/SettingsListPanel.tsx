@@ -75,19 +75,19 @@ const LOOK = {
  * the description, "Select (N)" with bulk delete, the table (optionally grouped) with edit / delete per row,
  * the optional Columns chooser and the delete confirmation. Buttons appear only with the matching permission.
  */
-export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelProps<T>) {
+export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps: SettingsListPanelProps<T>) {
   const [confirm, setConfirm] = useState<{ ids: number[]; label: string } | null>(null);
-  const plural = p.plural ?? `${p.noun.toLowerCase()}s`;
-  const look = LOOK[p.look ?? 'bar'];
-  const selectable = p.can.delete && !p.groupBy && p.bulkSelect !== false;
-  const sel = useRowSelection(p.rows);
+  const plural = settingsListPanelProps.plural ?? `${settingsListPanelProps.noun.toLowerCase()}s`;
+  const look = LOOK[settingsListPanelProps.look ?? 'bar'];
+  const selectable = settingsListPanelProps.can.delete && !settingsListPanelProps.groupBy && settingsListPanelProps.bulkSelect !== false;
+  const sel = useRowSelection(settingsListPanelProps.rows);
 
-  const layout = useColumnLayout(p.columns ?? [], p.columnsKey);
-  const columns = p.columnsKey ? layout.columns : (p.columns ?? []);
-  const chooser = p.columnsKey && <ColumnChooser {...layout.chooser} locked={p.primaryColumn} />;
+  const layout = useColumnLayout(settingsListPanelProps.columns ?? [], settingsListPanelProps.columnsKey);
+  const columns = settingsListPanelProps.columnsKey ? layout.columns : (settingsListPanelProps.columns ?? []);
+  const chooser = settingsListPanelProps.columnsKey && <ColumnChooser {...layout.chooser} locked={settingsListPanelProps.primaryColumn} />;
 
 
-  const runDelete = () => confirm && p.onDelete(confirm.ids).then(() => {
+  const runDelete = () => confirm && settingsListPanelProps.onDelete(confirm.ids).then(() => {
     sel.clear();
     if (viewing && confirm.ids.includes(viewing.id)) setViewing(null);
   }).finally(() => setConfirm(null));
@@ -95,79 +95,79 @@ export function SettingsListPanel<T extends SettingsRow>(p: SettingsListPanelPro
   const [viewing, setViewing] = useState<T | null>(null);
   // ‹ › follow the listed order (grouped rows sit under their group, groups in order of first appearance).
   const listed = useMemo(() => {
-    if (!p.groupBy) return p.rows;
-    const keys = [...new Set(p.rows.map((row) => p.groupBy!(row).key))];
-    return keys.flatMap((currentKeys) => p.rows.filter((row) => p.groupBy!(row).key === currentKeys));
-  }, [p.rows, p.groupBy]);
+    if (!settingsListPanelProps.groupBy) return settingsListPanelProps.rows;
+    const keys = [...new Set(settingsListPanelProps.rows.map((row) => settingsListPanelProps.groupBy!(row).key))];
+    return keys.flatMap((currentKeys) => settingsListPanelProps.rows.filter((row) => settingsListPanelProps.groupBy!(row).key === currentKeys));
+  }, [settingsListPanelProps.rows, settingsListPanelProps.groupBy]);
   // Keep the shown row fresh after an edit.
-  const shown = viewing ? (p.rows.find((row) => row.id === viewing.id) ?? viewing) : null;
-  const askDelete = (r: T) => setConfirm({ ids: [r.id], label: `this ${p.noun.toLowerCase()}` });
+  const shown = viewing ? (settingsListPanelProps.rows.find((row) => row.id === viewing.id) ?? viewing) : null;
+  const askDelete = (row: T) => setConfirm({ ids: [row.id], label: `this ${settingsListPanelProps.noun.toLowerCase()}` });
 
-  const actions = p.can.edit || p.can.delete ? (r: T) => (
+  const actions = settingsListPanelProps.can.edit || settingsListPanelProps.can.delete ? (row: T) => (
     <>
-      {p.can.edit && <RowActionButton label={`Edit ${r.name}`} onClick={() => p.onEdit(r)}><SquarePen /></RowActionButton>}
-      {p.can.delete && <RowActionButton tone="danger" label={`Delete ${r.name}`} onClick={() => askDelete(r)}><Trash2 /></RowActionButton>}
+      {settingsListPanelProps.can.edit && <RowActionButton label={`Edit ${row.name}`} onClick={() => settingsListPanelProps.onEdit(row)}><SquarePen /></RowActionButton>}
+      {settingsListPanelProps.can.delete && <RowActionButton tone="danger" label={`Delete ${row.name}`} onClick={() => askDelete(row)}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
-  const empty = <EmptyState title={p.search ? `No ${plural} match "${p.search}"` : 'No records available at the moment'} />;
+  const empty = <EmptyState title={settingsListPanelProps.search ? `No ${plural} match "${settingsListPanelProps.search}"` : 'No records available at the moment'} />;
 
-  const table = p.groupBy && p.groupStyle === 'list' ? (
-    p.loading ? <PageLoader inline /> : p.rows.length
-      ? <GroupedList items={p.rows} groupBy={p.groupBy} itemLabel={(r) => r.name} header={p.noun} actions={actions} expandAll={!!p.search} />
+  const table = settingsListPanelProps.groupBy && settingsListPanelProps.groupStyle === 'list' ? (
+    settingsListPanelProps.loading ? <PageLoader inline /> : settingsListPanelProps.rows.length
+      ? <GroupedList items={settingsListPanelProps.rows} groupBy={settingsListPanelProps.groupBy} itemLabel={(row) => row.name} header={settingsListPanelProps.noun} actions={actions} expandAll={!!settingsListPanelProps.search} />
       : empty
   ) : (
     <DataTable<T>
-      rows={p.rows}
-      loading={p.loading}
+      rows={settingsListPanelProps.rows}
+      loading={settingsListPanelProps.loading}
       empty={empty}
-      primaryColumn={p.primaryColumn}
+      primaryColumn={settingsListPanelProps.primaryColumn}
       columns={columns}
       actionsHeader={chooser || undefined}
-      sort={{ key: p.primaryColumn.sortKey ?? 'name', order: p.order }}
-      onSort={p.onToggleOrder}
-      selection={selectable ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (r) => r.name } : undefined}
+      sort={{ key: settingsListPanelProps.primaryColumn.sortKey ?? 'name', order: settingsListPanelProps.order }}
+      onSort={settingsListPanelProps.onToggleOrder}
+      selection={selectable ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (row) => row.name } : undefined}
       rowActions={actions ?? (chooser ? () => null : undefined)}
-      actionsWidth={actions ? 36 * ((p.can.edit ? 1 : 0) + (p.can.delete ? 1 : 0)) + (chooser ? 80 : 40) : chooser ? 120 : undefined}
-      groupBy={p.groupBy}
-      expandAll={!!p.search}
-      onRowClick={p.details ? setViewing : undefined}
-      maxHeight={p.look === 'card' ? undefined : 'calc(100dvh - 330px)'}
+      actionsWidth={actions ? 36 * ((settingsListPanelProps.can.edit ? 1 : 0) + (settingsListPanelProps.can.delete ? 1 : 0)) + (chooser ? 80 : 40) : chooser ? 120 : undefined}
+      groupBy={settingsListPanelProps.groupBy}
+      expandAll={!!settingsListPanelProps.search}
+      onRowClick={settingsListPanelProps.details ? setViewing : undefined}
+      maxHeight={settingsListPanelProps.look === 'card' ? undefined : 'calc(100dvh - 330px)'}
     />
   );
 
   return (
-    <section aria-label={p.title} className={look.root}>
+    <section aria-label={settingsListPanelProps.title} className={look.root}>
       <div className={cn('flex flex-wrap items-center justify-between gap-3', look.head)}>
-        <h2 className={cn('font-semibold', look.title)}>{p.title}</h2>
+        <h2 className={cn('font-semibold', look.title)}>{settingsListPanelProps.title}</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={p.search} onChange={p.onSearch} />
-          {p.can.create && <Button onClick={p.onCreate}><SquarePlus className="size-4" /> Create</Button>}
+          <SearchInput value={settingsListPanelProps.search} onChange={settingsListPanelProps.onSearch} />
+          {settingsListPanelProps.can.create && <Button onClick={settingsListPanelProps.onCreate}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>
       <div className={look.body}>
-        <p className={cn('text-xs', look.description)}>{p.description}</p>
+        <p className={cn('text-xs', look.description)}>{settingsListPanelProps.description}</p>
 
-        {selectable && p.rows.length > 0 && (
-          <SelectionBar className={look.selection} total={p.rows.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
+        {selectable && settingsListPanelProps.rows.length > 0 && (
+          <SelectionBar className={look.selection} total={settingsListPanelProps.rows.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
             <Button variant="destructive" size="sm" className="h-[34px] px-4"
-              onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? `the selected ${p.noun.toLowerCase()}` : `these ${sel.picked.length} ${plural}` })}>
+              onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? `the selected ${settingsListPanelProps.noun.toLowerCase()}` : `these ${sel.picked.length} ${plural}` })}>
               <Trash2 className="size-3.5" /> Delete
             </Button>
           </SelectionBar>
         )}
 
-        {p.error
-          ? <EmptyState title={p.error.message}>{p.onRetry && <Button variant="link" onClick={p.onRetry}>Retry</Button>}</EmptyState>
+        {settingsListPanelProps.error
+          ? <EmptyState title={settingsListPanelProps.error.message}>{settingsListPanelProps.onRetry && <Button variant="link" onClick={settingsListPanelProps.onRetry}>Retry</Button>}</EmptyState>
           : table}
       </div>
 
-      {p.details && (
-        <SettingsDetailDialog<T> row={shown} rows={listed} details={p.details} onNavigate={setViewing} onClose={() => setViewing(null)}
-          onEdit={p.can.edit ? (r) => { setViewing(null); p.onEdit(r); } : undefined}
-          onDelete={p.can.delete ? askDelete : undefined} />
+      {settingsListPanelProps.details && (
+        <SettingsDetailDialog<T> row={shown} rows={listed} details={settingsListPanelProps.details} onNavigate={setViewing} onClose={() => setViewing(null)}
+          onEdit={settingsListPanelProps.can.edit ? (row) => { setViewing(null); settingsListPanelProps.onEdit(row); } : undefined}
+          onDelete={settingsListPanelProps.can.delete ? askDelete : undefined} />
       )}
-      {p.children}
-      <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={p.deleting}
+      {settingsListPanelProps.children}
+      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
         message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
     </section>
   );

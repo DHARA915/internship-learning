@@ -1,4 +1,4 @@
-import { P } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../constants/permissions.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
@@ -15,14 +15,14 @@ const audit = (actor: Actor, action: string, targetType: string, id: number | nu
   auditService.record({ actorId: actor.userId, action: `employee.faq.${action}`, targetType, targetId: id, ip: actor.ip ?? null, details });
 
 async function categoryOr404(id: number) {
-  const c = await repo.findCategory(id);
-  if (!c) throw AppError.notFound('FAQ category not found');
-  return c;
+  const faqCategory = await repo.findCategory(id);
+  if (!faqCategory) throw AppError.notFound('FAQ category not found');
+  return faqCategory;
 }
 async function faqOr404(id: number) {
-  const f = await repo.findFaq(id);
-  if (!f) throw AppError.notFound('FAQ not found');
-  return f;
+  const faq = await repo.findFaq(id);
+  if (!faq) throw AppError.notFound('FAQ not found');
+  return faq;
 }
 
 /** Validates an FAQ and checks its category and tags exist. */
@@ -36,22 +36,22 @@ async function parseFaq(body: unknown) {
 /** Employee → Policies & Discipline → FAQ. Everyone with faq.view reads; create / edit / delete change categories, FAQs and tags. */
 export const faqService = {
   categories(access: ResolvedAccess, search?: string) {
-    accessService.require(access, P.faq.view);
+    accessService.require(access, PERMISSION_KEYS.faq.view);
     return repo.categories(search);
   },
   async category(access: ResolvedAccess, id: number) {
-    accessService.require(access, P.faq.view);
+    accessService.require(access, PERMISSION_KEYS.faq.view);
     return categoryOr404(id);
   },
   async createCategory(actor: Actor, body: unknown) {
-    accessService.require(actor.access, P.faq.create);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.create);
     const input = faqCategorySchema.parse(body);
     const id = await repo.createCategory({ ...input, created_by: actor.userId });
     await audit(actor, 'category_created', 'faq_category', id, { title: input.title });
     return categoryOr404(id);
   },
   async updateCategory(actor: Actor, id: number, body: unknown) {
-    accessService.require(actor.access, P.faq.edit);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.edit);
     const before = await categoryOr404(id);
     const input = faqCategorySchema.parse(body);
     await repo.updateCategory(id, input);
@@ -60,21 +60,21 @@ export const faqService = {
   },
   /** Deletes the category and its FAQs. */
   async removeCategory(actor: Actor, id: number) {
-    accessService.require(actor.access, P.faq.delete);
-    const c = await categoryOr404(id);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.delete);
+    const faqCategory = await categoryOr404(id);
     await repo.removeCategory(id);
-    await audit(actor, 'category_deleted', 'faq_category', id, { title: c.title, faqs: c.faq_count });
-    return { deleted: 1, faqs: c.faq_count };
+    await audit(actor, 'category_deleted', 'faq_category', id, { title: faqCategory.title, faqs: faqCategory.faq_count });
+    return { deleted: 1, faqs: faqCategory.faq_count };
   },
 
   /** FAQs of a category, or across every category when none is given. */
-  async faqs(access: ResolvedAccess, q: FaqQuery & { categoryId?: number }) {
-    accessService.require(access, P.faq.view);
-    if (q.categoryId) await categoryOr404(q.categoryId);
-    return repo.faqs({ categoryId: q.categoryId, search: q.search, tagIds: q.tag_ids });
+  async faqs(access: ResolvedAccess, queryBuilder: FaqQuery & { categoryId?: number }) {
+    accessService.require(access, PERMISSION_KEYS.faq.view);
+    if (queryBuilder.categoryId) await categoryOr404(queryBuilder.categoryId);
+    return repo.faqs({ categoryId: queryBuilder.categoryId, search: queryBuilder.search, tagIds: queryBuilder.tag_ids });
   },
   async createFaq(actor: Actor, body: unknown) {
-    accessService.require(actor.access, P.faq.create);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.create);
     const input = await parseFaq(body);
     const id = await repo.transaction(async (trx) => {
       const newId = await repo.createFaq({
@@ -87,7 +87,7 @@ export const faqService = {
     return faqOr404(id);
   },
   async updateFaq(actor: Actor, id: number, body: unknown) {
-    accessService.require(actor.access, P.faq.edit);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.edit);
     const before = await faqOr404(id);
     const input = await parseFaq(body);
     await repo.transaction(async (trx) => {
@@ -98,20 +98,20 @@ export const faqService = {
     return faqOr404(id);
   },
   async removeFaq(actor: Actor, id: number) {
-    accessService.require(actor.access, P.faq.delete);
-    const f = await faqOr404(id);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.delete);
+    const faq = await faqOr404(id);
     await repo.removeFaq(id);
-    await audit(actor, 'deleted', 'faq', id, { question: f.question });
+    await audit(actor, 'deleted', 'faq', id, { question: faq.question });
     return { deleted: 1 };
   },
 
-  tags(access: ResolvedAccess, q: Partial<FaqTagQuery> = {}) {
-    accessService.require(access, P.faq.view);
-    return repo.tags(q);
+  tags(access: ResolvedAccess, queryBuilder: Partial<FaqTagQuery> = {}) {
+    accessService.require(access, PERMISSION_KEYS.faq.view);
+    return repo.tags(queryBuilder);
   },
   /** New tag from the FAQ form ("Create Tags"); colours rotate unless one is given. */
   async createTag(actor: Actor, body: unknown) {
-    if (!accessService.can(actor.access, P.faq.create) && !accessService.can(actor.access, P.faq.edit)) throw AppError.forbidden();
+    if (!accessService.can(actor.access, PERMISSION_KEYS.faq.create) && !accessService.can(actor.access, PERMISSION_KEYS.faq.edit)) throw AppError.forbidden();
     const input = faqTagSchema.parse(body);
     const color = input.color ?? TAG_COLORS[(await repo.tagCount()) % TAG_COLORS.length]!;
     const tag = await repo.createTag({ name: input.name, color });
@@ -120,7 +120,7 @@ export const faqService = {
   },
   /** Settings → FAQ Tags: rename or recolour a tag. */
   async updateTag(actor: Actor, id: number, body: unknown) {
-    accessService.require(actor.access, P.faq.edit);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.edit);
     const before = await repo.findTag(id);
     if (!before) throw AppError.notFound('Tag not found');
     const input = faqTagSchema.parse(body);
@@ -130,7 +130,7 @@ export const faqService = {
   },
   /** Settings → FAQ Tags: deletes a tag; it comes off the FAQs that had it. */
   async removeTag(actor: Actor, id: number) {
-    accessService.require(actor.access, P.faq.delete);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.delete);
     const tag = await repo.findTag(id);
     if (!tag) throw AppError.notFound('Tag not found');
     const faqs = await repo.removeTag(id);
@@ -140,7 +140,7 @@ export const faqService = {
 
   /** Load FAQs: the prewritten FAQs, each marked when it is already in the FAQ tab. */
   templates(access: ResolvedAccess) {
-    accessService.require(access, P.faq.create);
+    accessService.require(access, PERMISSION_KEYS.faq.create);
     return repo.templates();
   },
 
@@ -149,7 +149,7 @@ export const faqService = {
    * Returns how many were added and the questions skipped.
    */
   async loadTemplates(actor: Actor, body: unknown) {
-    accessService.require(actor.access, P.faq.create);
+    accessService.require(actor.access, PERMISSION_KEYS.faq.create);
     const { template_ids } = faqLoadSchema.parse(body);
     const templates = await repo.templatesByIds(template_ids);
     if (!templates.length) throw AppError.unprocessable('Please correct the highlighted fields', { template_ids: 'Choose at least one FAQ' });
@@ -159,25 +159,25 @@ export const faqService = {
       let tagCount = await repo.tagCount(trx);
       const added: string[] = [];
       const skipped: string[] = [];
-      for (const t of templates) {
-        const key = t.category.toLowerCase();
-        let categoryId = categories.get(key) ?? (await repo.categoryIdByTitle(t.category, trx));
+      for (const faqTemplate of templates) {
+        const key = faqTemplate.category.toLowerCase();
+        let categoryId = categories.get(key) ?? (await repo.categoryIdByTitle(faqTemplate.category, trx));
         if (!categoryId) {
-          categoryId = await repo.createCategory({ title: t.category, description: `FAQs related to ${key} are shown here`, created_by: actor.userId }, trx);
+          categoryId = await repo.createCategory({ title: faqTemplate.category, description: `FAQs related to ${key} are shown here`, created_by: actor.userId }, trx);
         }
         categories.set(key, categoryId);
-        if (await repo.faqExists(categoryId, t.question, trx)) { skipped.push(t.question); continue; }
+        if (await repo.faqExists(categoryId, faqTemplate.question, trx)) { skipped.push(faqTemplate.question); continue; }
         const tagIds: number[] = [];
-        for (const name of t.tags) {
+        for (const name of faqTemplate.tags) {
           const tagKey = name.toLowerCase();
           let tagId = tags.get(tagKey) ?? (await repo.tagByName(name, trx))?.id;
           if (!tagId) tagId = (await repo.createTag({ name, color: TAG_COLORS[tagCount++ % TAG_COLORS.length]! }, trx)).id;
           tags.set(tagKey, tagId);
           tagIds.push(tagId);
         }
-        const faqId = await repo.createFaq({ category_id: categoryId, question: t.question, answer: t.answer, created_by: actor.userId, updated_by: actor.userId }, trx);
+        const faqId = await repo.createFaq({ category_id: categoryId, question: faqTemplate.question, answer: faqTemplate.answer, created_by: actor.userId, updated_by: actor.userId }, trx);
         await repo.setTags(faqId, [...new Set(tagIds)], trx);
-        added.push(t.question);
+        added.push(faqTemplate.question);
       }
       return { added, skipped };
     });

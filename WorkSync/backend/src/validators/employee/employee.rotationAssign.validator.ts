@@ -5,7 +5,7 @@ const id = z.coerce.number().int().positive();
 const isoDate = z.string({ error: 'Enter a valid date' }).regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 const optionalId = id.optional().catch(undefined);
 /** Repeated query values (a=1&a=2) or a comma list → number[]. */
-const idList = z.preprocess((v) => (v === undefined || v === '' ? undefined : String(v).split(',').map(Number)), z.array(id).max(200).optional()).catch(undefined);
+const idList = z.preprocess((value) => (value === undefined || value === '' ? undefined : String(value).split(',').map(Number)), z.array(id).max(200).optional()).catch(undefined);
 
 const rule = {
   rotation_id: z.coerce.number({ error: 'Rotating shift is required' }).int().positive('Rotating shift is required'),
@@ -16,21 +16,21 @@ const rule = {
 };
 
 /** Fills in the one "rotate" value that matches Based On, and rejects a missing or invalid one. */
-function checkRule(v: { based_on: string; rotate_after_days?: number | null; rotate_every?: string | null }, ctx: z.RefinementCtx) {
-  if (v.based_on === 'after' && !v.rotate_after_days) ctx.addIssue({ code: 'custom', path: ['rotate_after_days'], message: 'Enter the number of days' });
-  if (v.based_on === 'weekend' && !(WEEKDAYS as readonly string[]).includes(v.rotate_every ?? '')) ctx.addIssue({ code: 'custom', path: ['rotate_every'], message: 'Choose a weekday' });
-  if (v.based_on === 'monthly' && !/^([1-9]|[12][0-9]|3[01]|last)$/.test(v.rotate_every ?? '')) ctx.addIssue({ code: 'custom', path: ['rotate_every'], message: 'Choose a day of the month' });
+function checkRule(value: { based_on: string; rotate_after_days?: number | null; rotate_every?: string | null }, ctx: z.RefinementCtx) {
+  if (value.based_on === 'after' && !value.rotate_after_days) ctx.addIssue({ code: 'custom', path: ['rotate_after_days'], message: 'Enter the number of days' });
+  if (value.based_on === 'weekend' && !(WEEKDAYS as readonly string[]).includes(value.rotate_every ?? '')) ctx.addIssue({ code: 'custom', path: ['rotate_every'], message: 'Choose a weekday' });
+  if (value.based_on === 'monthly' && !/^([1-9]|[12][0-9]|3[01]|last)$/.test(value.rotate_every ?? '')) ctx.addIssue({ code: 'custom', path: ['rotate_every'], message: 'Choose a day of the month' });
 }
-const tidy = <T extends { based_on: string; rotate_after_days?: number | null; rotate_every?: string | null }>(v: T) => ({
-  ...v,
-  rotate_after_days: v.based_on === 'after' ? (v.rotate_after_days ?? null) : null,
-  rotate_every: v.based_on === 'after' ? null : (v.rotate_every ?? null),
+const tidy = <T extends { based_on: string; rotate_after_days?: number | null; rotate_every?: string | null }>(row: T) => ({
+  ...row,
+  rotate_after_days: row.based_on === 'after' ? (row.rotate_after_days ?? null) : null,
+  rotate_every: row.based_on === 'after' ? null : (row.rotate_every ?? null),
 });
 
 /** Assign: one or more employees get the same rotation. */
 export const rotationAssignCreateSchema = z.object({
   employee_ids: z.array(id, { error: 'Select at least one employee' }).min(1, 'Select at least one employee').max(500, 'Select at most 500 employees')
-    .transform((a) => [...new Set(a)]),
+    .transform((ids) => [...new Set(ids)]),
   ...rule,
 }).superRefine(checkRule).transform(tidy);
 export type RotationAssignCreateInput = z.infer<typeof rotationAssignCreateSchema>;

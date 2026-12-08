@@ -17,7 +17,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(({
       <Input ref={ref} type={visible ? 'text' : 'password'} className={cn('pr-10', className)} {...props} />
       <button
         type="button"
-        onClick={() => setVisible((v) => !v)}
+        onClick={() => setVisible((previousVisible) => !previousVisible)}
         aria-label={visible ? 'Hide password' : 'Show password'}
         aria-pressed={visible}
         className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground transition-colors hover:text-foreground"

@@ -49,7 +49,7 @@ export default function OrgChartPage() {
           <div className="mt-3 flex items-center gap-2">
             <span className="text-sm font-semibold whitespace-nowrap">Reporting Managers :</span>
             <Combobox id="org-manager" look="compact" aria-label="Reporting manager" clearable={false} className="w-[160px]"
-              value={managerId} onChange={(v) => { setPicked(v); setSearchText(''); }} options={options} placeholder="Select manager..." />
+              value={managerId} onChange={(value) => { setPicked(value); setSearchText(''); }} options={options} placeholder="Select manager..." />
           </div>
         </div>
         <SearchInput value={searchText} onChange={setSearchText} placeholder="Search" />

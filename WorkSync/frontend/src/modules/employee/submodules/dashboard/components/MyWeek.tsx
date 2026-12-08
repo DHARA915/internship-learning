@@ -12,10 +12,10 @@ export function MyWeek({ week, today }: { week: DashboardWeekDay[]; today: strin
       {!week.length ? <NoData text="No shift on record" height={120} /> : (
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {week.map((dashboardWeekDay) => {
-            const at = new Date(`${dashboardWeekDay.date}T00:00:00`);
+            const date = new Date(`${dashboardWeekDay.date}T00:00:00`);
             return (
               <li key={dashboardWeekDay.date} className={cn('rounded-lg border px-3 py-3 text-center', dashboardWeekDay.date === today ? 'border-primary bg-accent' : 'border-border')}>
-                <p className="text-xs text-text-soft">{DAY.format(at)} · {DATE.format(at)}</p>
+                <p className="text-xs text-text-soft">{DAY.format(date)} · {DATE.format(date)}</p>
                 <p className={cn('mt-1 text-sm font-semibold', dashboardWeekDay.off ? 'text-text-soft' : 'text-foreground')}>{dashboardWeekDay.off ? 'OFF' : (dashboardWeekDay.shift_name ?? '-')}</p>
                 {!dashboardWeekDay.off && dashboardWeekDay.start_time && <p className="text-[11px] text-text-soft">{dashboardWeekDay.start_time} – {dashboardWeekDay.end_time}</p>}
               </li>

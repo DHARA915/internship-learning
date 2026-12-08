@@ -20,7 +20,7 @@ function Breadcrumbs() {
   const crumbs = useMatches()
     .map((uiMatch) => uiMatch.handle as { crumb?: string; to?: string } | undefined)
     .filter((crumb): crumb is { crumb: string; to?: string } => !!crumb?.crumb);
-  const pageCrumb = useAppSelector((s) => s.ui.pageCrumb);
+  const pageCrumb = useAppSelector((state) => state.ui.pageCrumb);
   if (pageCrumb && crumbs.length) crumbs[crumbs.length - 1] = { crumb: pageCrumb };
   return (
     // Wraps on small screens (Horilla): each "› crumb" stays together; the last one may move to its own line.

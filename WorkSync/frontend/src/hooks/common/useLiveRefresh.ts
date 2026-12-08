@@ -8,10 +8,10 @@ import { subscribeLive } from './liveHub';
  * All the topics a tab follows share one connection (see liveHub).
  */
 export function useLiveRefresh(topic: LiveTopic, queryKey: QueryKey, enabled = true) {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const key = JSON.stringify(queryKey);
   useEffect(() => {
     if (!enabled) return;
-    return subscribeLive(topic, () => void qc.invalidateQueries({ queryKey: JSON.parse(key) as QueryKey }));
-  }, [topic, key, enabled, qc]);
+    return subscribeLive(topic, () => void queryClient.invalidateQueries({ queryKey: JSON.parse(key) as QueryKey }));
+  }, [topic, key, enabled, queryClient]);
 }

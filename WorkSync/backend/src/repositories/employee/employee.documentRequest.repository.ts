@@ -5,7 +5,7 @@ import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { DocumentRequest, DocumentRequestItem } from '../../types/employee/employee.documentRequest.types.js';
 import type { DocumentRequestQuery } from '../../validators/employee/employee.documentRequest.validator.js';
 
-const NAME = (a: string) => `trim(${a}.first_name || ' ' || coalesce(${a}.last_name, ''))`;
+const NAME = (alias: string) => `trim(${alias}.first_name || ' ' || coalesce(${alias}.last_name, ''))`;
 const PERSON = `json_build_object('id', e.id, 'name', ${NAME('e')}, 'badge_id', e.badge_id, 'photo_url', e.photo_url, 'is_active', e.is_active, 'department', d.name, 'job_position', j.name)`;
 const BUMP = () => db.raw('version + 1');
 const WORK_FILTERS = ['company_id', 'department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id', 'reporting_manager_id'] as const;
@@ -32,8 +32,8 @@ const items = () => db('document_request_items as i')
   .leftJoin('users as uu', 'uu.id', 'i.updated_by');
 
 /** Items of employees within the view scope (own / direct reports / all). */
-const visible = (q: Knex.QueryBuilder, ctx: ScopeCtx) =>
-  (ctx.scope === 'all' ? q : q.whereIn('i.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)));
+const visible = (queryBuilder: Knex.QueryBuilder, ctx: ScopeCtx) =>
+  (ctx.scope === 'all' ? queryBuilder : queryBuilder.whereIn('i.employee_id', applyEmployeeScope(db('employees as se').select('se.id'), 'se.id', ctx)));
 
 export type ItemRaw = {
   id: number; document_request_id: number; employee_id: number; status: string; file_url: string | null; file_name: string | null;
@@ -42,33 +42,33 @@ export type ItemRaw = {
 
 /** Employee → Requests → Document Requests. */
 export const documentRequestRepository = {
-  transaction: <T>(fn: (trx: Knex.Transaction) => Promise<T>) => db.transaction(fn),
+  transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
   /** Visible items (filtered), newest request first, employees by name. */
-  async listItems(f: DocumentRequestQuery, ctx: ScopeCtx, requestId?: number): Promise<DocumentRequestItem[]> {
-    const q = visible(items().select(...ITEM_COLS), ctx);
-    if (requestId) q.where('i.document_request_id', requestId);
-    if (f.status) q.where('i.status', f.status);
-    if (f.submitted) q.where('i.status', 'requested')[f.submitted === 'true' ? 'whereNotNull' : 'whereNull']('i.file_url');
-    if (f.employee_id) q.where('i.employee_id', f.employee_id);
-    if (f.name_or_badge) {
-      const like = `%${f.name_or_badge}%`;
-      q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
+  async listItems(filters: DocumentRequestQuery, ctx: ScopeCtx, requestId?: number): Promise<DocumentRequestItem[]> {
+    const queryBuilder = visible(items().select(...ITEM_COLS), ctx);
+    if (requestId) queryBuilder.where('i.document_request_id', requestId);
+    if (filters.status) queryBuilder.where('i.status', filters.status);
+    if (filters.submitted) queryBuilder.where('i.status', 'requested')[filters.submitted === 'true' ? 'whereNotNull' : 'whereNull']('i.file_url');
+    if (filters.employee_id) queryBuilder.where('i.employee_id', filters.employee_id);
+    if (filters.name_or_badge) {
+      const like = `%${filters.name_or_badge}%`;
+      queryBuilder.where((condition) => condition.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
     }
-    for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
-    if (f.gender) q.where('e.gender', f.gender);
-    if (f.is_active) q.where('e.is_active', f.is_active === 'true');
-    if (f.request_ids) q.whereIn('i.document_request_id', f.request_ids.split(',').map(Number));
-    if (f.format) q.whereIn('i.document_request_id', db('document_requests').where('format', f.format).select('id'));
-    return q.orderByRaw(`i.document_request_id desc, ${NAME('e')}, i.id`);
+    for (const filterKey of WORK_FILTERS) if (filters[filterKey]) queryBuilder.where(`w.${filterKey}`, filters[filterKey]!);
+    if (filters.gender) queryBuilder.where('e.gender', filters.gender);
+    if (filters.is_active) queryBuilder.where('e.is_active', filters.is_active === 'true');
+    if (filters.request_ids) queryBuilder.whereIn('i.document_request_id', filters.request_ids.split(',').map(Number));
+    if (filters.format) queryBuilder.whereIn('i.document_request_id', db('document_requests').where('format', filters.format).select('id'));
+    return queryBuilder.orderByRaw(`i.document_request_id desc, ${NAME('e')}, i.id`);
   },
 
   /** Requests by id; `all` = every request (HR also sees requests whose employees are all gone). */
   async listGroups(ids: number[] | 'all', format?: string): Promise<DocumentRequest[]> {
-    const q = groups().select(...GROUP_COLS).orderBy('g.id', 'desc');
-    if (ids !== 'all') q.whereIn('g.id', ids);
-    if (format) q.where('g.format', format);
-    return q;
+    const queryBuilder = groups().select(...GROUP_COLS).orderBy('g.id', 'desc');
+    if (ids !== 'all') queryBuilder.whereIn('g.id', ids);
+    if (format) queryBuilder.where('g.format', format);
+    return queryBuilder;
   },
 
   async group(id: number): Promise<DocumentRequest | undefined> {
@@ -119,8 +119,8 @@ export const documentRequestRepository = {
    */
   async updateGroup(id: number, version: number, row: Record<string, unknown>, add: number[], removeIds: number[]): Promise<string[] | false> {
     return db.transaction(async (trx) => {
-      const n = await trx('document_requests').where({ id, version }).update({ ...row, version: BUMP(), updated_at: trx.fn.now() });
-      if (!n) return false;
+      const queryBuilder = await trx('document_requests').where({ id, version }).update({ ...row, version: BUMP(), updated_at: trx.fn.now() });
+      if (!queryBuilder) return false;
       const gone = removeIds.length ? await trx('document_request_items').whereIn('id', removeIds).del().returning('file_url') : [];
       if (add.length) {
         await trx('document_request_items').insert(add.map((employee_id) => ({ document_request_id: id, employee_id, updated_by: row.updated_by })))
@@ -141,9 +141,9 @@ export const documentRequestRepository = {
 
   /** Updates an item if nobody changed it since `version` (undefined = no check). Returns false when it changed. */
   async updateItem(id: number, version: number | undefined, row: Record<string, unknown>, trx: Knex = db): Promise<boolean> {
-    const q = trx('document_request_items').where({ id });
-    if (version !== undefined) q.where({ version });
-    return (await q.update({ ...row, version: BUMP(), updated_at: trx.fn.now() })) > 0;
+    const queryBuilder = trx('document_request_items').where({ id });
+    if (version !== undefined) queryBuilder.where({ version });
+    return (await queryBuilder.update({ ...row, version: BUMP(), updated_at: trx.fn.now() })) > 0;
   },
 
   async removeItems(ids: number[]): Promise<string[]> {

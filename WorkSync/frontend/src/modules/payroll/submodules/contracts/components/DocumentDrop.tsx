@@ -8,7 +8,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp';
 const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
-interface Props { id: string; current: string | null; value: DocumentChange; onChange: (c: DocumentChange) => void }
+interface Props { id: string; current: string | null; value: DocumentChange; onChange: (item: DocumentChange) => void }
 
 /** Horilla "Choose or Drop a File Here" box; shows the saved document with View / Remove. */
 export function DocumentDrop({ id, current, value, onChange }: Props) {
@@ -25,19 +25,19 @@ export function DocumentDrop({ id, current, value, onChange }: Props) {
     setError('');
     onChange({ file });
   };
-  const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]); };
+  const onDrop = (event: DragEvent) => { event.preventDefault(); setOver(false); pick(event.dataTransfer.files[0]); };
 
   return (
     <div>
       <button type="button" id={id} onClick={() => input.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
+        onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}
         className={cn('flex h-[75px] w-full items-center justify-center gap-2.5 rounded-lg border-2 border-dashed px-3 text-sm text-text-body transition-colors',
           over ? 'border-primary bg-accent' : 'border-input hover:border-primary-line')}>
         <Upload className="size-4 shrink-0" />
         <span className="truncate">{pending ? pending.name : 'Choose or Drop a File Here'}</span>
       </button>
       <input ref={input} type="file" accept={ACCEPT} className="hidden" aria-label="Contract document"
-        onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
       {(pending || saved) && (
         <div className="mt-1.5 flex items-center gap-2 text-xs">
           <FileText className="size-3.5 text-muted-foreground" />

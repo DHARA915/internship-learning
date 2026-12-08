@@ -9,9 +9,9 @@ export function startRotationAssignJob() {
   const run = async () => {
     for (const [kind, topic] of [['shift', LIVE_TOPICS.rotatingShifts], ['work_type', LIVE_TOPICS.rotatingWorkTypes]] as const) {
       try {
-        const r = await rotationAssignService.runDue(kind);
-        if (r.changed) {
-          logger.info({ kind, ...r }, 'Rotations switched');
+        const row = await rotationAssignService.runDue(kind);
+        if (row.changed) {
+          logger.info({ kind, ...row }, 'Rotations switched');
           liveEvents.publish(topic);
         }
       } catch (err) {

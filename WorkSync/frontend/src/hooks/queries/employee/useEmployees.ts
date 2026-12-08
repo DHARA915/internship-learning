@@ -23,22 +23,22 @@ export const useNextBadge = (enabled: boolean) =>
 
 /** "Create New …" option inside the employee form dropdowns. */
 export function useCreateLookup() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ type, name, parentId }: { type: LookupType; name: string; parentId?: string }) => employeeService.createLookup(type, name, parentId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
   });
 }
 
 /** Create / update / archive / delete; every success refreshes lists and lookups. */
 export function useEmployeeMutations() {
-  const qc = useQueryClient();
+  const queryClient = useQueryClient();
   const refresh = () => Promise.all([
-    qc.invalidateQueries({ queryKey: queryKeys.employees.all }),
-    qc.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.employees.all }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.employees.lookups() }),
   ]);
   return {
-    create: useMutation({ mutationFn: (v: EmployeeFormValues) => employeeService.create(v), onSuccess: refresh }),
+    create: useMutation({ mutationFn: (value: EmployeeFormValues) => employeeService.create(value), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, values }: { id: number; values: EmployeeFormValues }) => employeeService.update(id, values), onSuccess: refresh }),
     setActive: useMutation({ mutationFn: ({ ids, isActive }: { ids: number[]; isActive: boolean }) => employeeService.setActive(ids, isActive), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (ids: number[]) => employeeService.remove(ids), onSuccess: refresh }),

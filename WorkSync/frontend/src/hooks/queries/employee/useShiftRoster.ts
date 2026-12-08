@@ -9,6 +9,6 @@ export const useShiftRosterOptions = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.shiftRoster.options(), queryFn: shiftRosterService.options, enabled, staleTime: 30_000 });
 
 export function useShiftRosterMutations() {
-  const qc = useQueryClient();
-  return { edit: useMutation({ mutationFn: (input: ShiftRosterEntryInput) => shiftRosterService.edit(input), onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }) }) };
+  const queryClient = useQueryClient();
+  return { edit: useMutation({ mutationFn: (input: ShiftRosterEntryInput) => shiftRosterService.edit(input), onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.shiftRoster.all }) }) };
 }

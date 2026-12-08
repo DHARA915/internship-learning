@@ -13,9 +13,9 @@ export function useRequestList<SortKey extends string>(defaultSort: SortKey) {
   const { group_by: groupBy, ...serverFilters } = filters;
   return {
     searchText, setSearchText, search, filters, setFilters, filterOpen, setFilterOpen, sort, groupBy, serverFilters,
-    toggleSort: (key: string) => setSort((s) => (s.key === key ? { key: s.key, order: s.order === 'asc' ? 'desc' : 'asc' } : { key: key as SortKey, order: 'asc' })),
+    toggleSort: (key: string) => setSort((previousSort) => (previousSort.key === key ? { key: previousSort.key, order: previousSort.order === 'asc' ? 'desc' : 'asc' } : { key: key as SortKey, order: 'asc' })),
     /** Status legend: picking the active status again clears it. */
-    toggleStatus: (s: string) => setFilters(({ status, ...rest }) => (status === s ? rest : { ...rest, status: s })),
+    toggleStatus: (text: string) => setFilters(({ status, ...rest }) => (status === text ? rest : { ...rest, status: text })),
     removeFilter: (key: string) => setFilters(({ [key]: _, ...rest }) => rest),
   };
 }

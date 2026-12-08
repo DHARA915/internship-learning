@@ -18,9 +18,9 @@ const SAMPLES: Sample[] = [
 ];
 
 const day = (offset: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
 /** A few work type requests in every status, for the employee, the manager's team and HR to work with. */
@@ -33,14 +33,14 @@ export async function seed(knex: Knex): Promise<void> {
     if (key === 'report') return daniel && base().where('w.reporting_manager_id', daniel.id).orderBy('e.id');
     return key.includes('@') ? base().where('e.email', key) : base().where('e.badge_id', key);
   };
-  for (const s of SAMPLES) {
-    const emp = await find(s.who);
-    const typeId = s.workTypes.map((workType) => types.get(workType)).find((id) => id && id !== emp?.work_type_id);
+  for (const sample of SAMPLES) {
+    const emp = await find(sample.who);
+    const typeId = sample.workTypes.map((workType) => types.get(workType)).find((id) => id && id !== emp?.work_type_id);
     if (!emp || !typeId) continue;
-    const status = s.status ?? 'requested';
+    const status = sample.status ?? 'requested';
     await knex('work_type_requests').insert({
-      employee_id: emp.id, work_type_id: typeId, previous_work_type_id: emp.work_type_id, requested_date: day(s.from),
-      requested_till: s.till === null ? null : day(s.till), is_permanent: s.till === null, description: s.description, status,
+      employee_id: emp.id, work_type_id: typeId, previous_work_type_id: emp.work_type_id, requested_date: day(sample.from),
+      requested_till: sample.till === null ? null : day(sample.till), is_permanent: sample.till === null, description: sample.description, status,
       decided_at: status === 'requested' ? null : knex.fn.now(),
     });
   }

@@ -10,7 +10,7 @@ import { RolePicker } from './RolePicker';
 /** Change the hand-assigned roles of one login. Their other sessions end so the change applies at once. */
 export function EditRolesDialog({ account, onClose }: { account: Account | null; onClose: () => void }) {
   return (
-    <Dialog open={!!account} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={!!account} onOpenChange={(open) => !open && onClose()}>
       {account && <Body key={account.id} account={account} onClose={onClose} />}
     </Dialog>
   );

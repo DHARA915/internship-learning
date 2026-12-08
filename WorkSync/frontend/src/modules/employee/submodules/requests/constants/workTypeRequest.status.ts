@@ -11,10 +11,10 @@ export const WORK_TYPE_STATUS_STYLE: Record<WorkTypeRequestStatus, { label: stri
 export const WORK_TYPE_STATUS_ORDER: WorkTypeRequestStatus[] = ['canceled', 'approved', 'requested'];
 
 /** Status badge: Requested (amber), Approved (green), Rejected (red), or Expired (grey) when nobody decided it in time. */
-export function workTypeStatusBadge(r: Pick<WorkTypeRequest, 'status' | 'expired'>): StatusBadgeInfo {
-  if (r.expired) return { label: 'Expired', tone: 'neutral', hint: 'Nobody decided it before its dates passed, so it was closed automatically' };
-  const label = WORK_TYPE_STATUS_STYLE[r.status].label;
-  if (r.status === 'approved') return { label, tone: 'success', hint: 'Approved by the manager' };
-  if (r.status === 'canceled') return { label, tone: 'danger', hint: 'Rejected by the manager' };
+export function workTypeStatusBadge(workTypeRequest: Pick<WorkTypeRequest, 'status' | 'expired'>): StatusBadgeInfo {
+  if (workTypeRequest.expired) return { label: 'Expired', tone: 'neutral', hint: 'Nobody decided it before its dates passed, so it was closed automatically' };
+  const label = WORK_TYPE_STATUS_STYLE[workTypeRequest.status].label;
+  if (workTypeRequest.status === 'approved') return { label, tone: 'success', hint: 'Approved by the manager' };
+  if (workTypeRequest.status === 'canceled') return { label, tone: 'danger', hint: 'Rejected by the manager' };
   return { label, tone: 'warning', hint: 'Waiting for the manager' };
 }

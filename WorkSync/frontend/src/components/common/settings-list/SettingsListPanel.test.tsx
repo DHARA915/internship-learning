@@ -6,8 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { SettingsListPanel } from './SettingsListPanel';
 
 /** The panel reads the signed-in user's saved columns through React Query. */
-const wrap = (ui: ReactElement) => <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>;
-const render = (ui: ReactElement) => { const r = rtlRender(wrap(ui)); return { ...r, rerender: (next: ReactElement) => r.rerender(wrap(next)) }; };
+const wrap = (reactElement: ReactElement) => <QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>;
+const render = (reactElement: ReactElement) => { const renderResult = rtlRender(wrap(reactElement)); return { ...renderResult, rerender: (next: ReactElement) => renderResult.rerender(wrap(next)) }; };
 
 const rows = [{ id: 1, name: 'Engineer', dept: 'Tech' }, { id: 2, name: 'Recruiter', dept: 'HR' }];
 const base = {
@@ -41,13 +41,13 @@ describe('SettingsListPanel', () => {
   });
 
   it('shows groups as a one-column list with groupStyle="list"', () => {
-    render(<SettingsListPanel {...base} look="card" groupStyle="list" groupBy={(r) => ({ key: r.dept, label: r.dept })} can={all} onDelete={vi.fn()} />);
+    render(<SettingsListPanel {...base} look="card" groupStyle="list" groupBy={(row) => ({ key: row.dept, label: row.dept })} can={all} onDelete={vi.fn()} />);
     expect(screen.getByRole('table', { name: 'Job Position list' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Select/ })).not.toBeInTheDocument();
   });
 
   it('opens a row details, moves with ‹ ›, and hides Edit / Delete without permission', async () => {
-    const details = { title: (r: typeof rows[number]) => r.name, subtitle: (r: typeof rows[number]) => r.dept, fields: (r: typeof rows[number]) => [['Department', r.dept]] as [string, string][] };
+    const details = { title: (row: typeof rows[number]) => row.name, subtitle: (row: typeof rows[number]) => row.dept, fields: (row: typeof rows[number]) => [['Department', row.dept]] as [string, string][] };
     const onEdit = vi.fn();
     const { rerender } = render(<SettingsListPanel {...base} onEdit={onEdit} details={details} can={all} onDelete={vi.fn()} />);
     await userEvent.click(screen.getByText('Engineer'));
