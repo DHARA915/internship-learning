@@ -36,6 +36,9 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   disciplinary_action_types_name_lower_unique: ['name', 'Disciplinary action type'],
   employee_additional_fields_name_lower_unique: ['name', 'Field'],
   shift_schedules_shift_day_unique: ['day', 'A schedule for this shift and day'],
+  // Two assignments created at the same moment for one employee: the second is refused, under the Employees field.
+  rotating_shift_assigns_one_active: ['employee_ids', 'An active Rotating Shift Assign for this employee'],
+  rotating_work_type_assigns_one_active: ['employee_ids', 'An active Rotating Work Type Assign for this employee'],
 };
 
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */

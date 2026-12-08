@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { employeeService, profileService, type EmployeeListParams, type HistoryParams } from '@/modules/employee';
 import { contractService } from '@/modules/payroll';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { queryKeys } from '../queryKeys';
 
 export const useEmployeeNotes = (id: number) =>
@@ -40,14 +41,16 @@ export const useEmployeeNeighbours = (params: Partial<EmployeeListParams>) =>
  */
 export function usePrefetchEmployees(ids: (number | undefined)[], tab: string) {
   const qc = useQueryClient();
+  const { reaches } = usePermission();
   const key = ids.join(',');
   useEffect(() => {
     for (const id of ids) {
       if (!id) continue;
       void qc.prefetchQuery({ queryKey: queryKeys.employees.detail(id), queryFn: () => employeeService.get(id) });
-      void qc.prefetchQuery({ queryKey: queryKeys.contracts.current(id), queryFn: () => contractService.current(id) });
-      if (tab === 'note') void qc.prefetchQuery({ queryKey: queryKeys.employees.notes(id), queryFn: () => profileService.notes(id) });
-      if (tab === 'documents') void qc.prefetchQuery({ queryKey: queryKeys.employees.documents(id), queryFn: () => profileService.documents(id) });
+      // Only what the viewer may read: a request they can't make would just come back 403.
+      if (reaches(PERMISSIONS.contract.view, id)) void qc.prefetchQuery({ queryKey: queryKeys.contracts.current(id), queryFn: () => contractService.current(id) });
+      if (tab === 'note' && reaches(PERMISSIONS.note.view, id)) void qc.prefetchQuery({ queryKey: queryKeys.employees.notes(id), queryFn: () => profileService.notes(id) });
+      if (tab === 'documents' && reaches(PERMISSIONS.document.view, id)) void qc.prefetchQuery({ queryKey: queryKeys.employees.documents(id), queryFn: () => profileService.documents(id) });
     }
   }, [key, tab, qc]); // eslint-disable-line react-hooks/exhaustive-deps
 }

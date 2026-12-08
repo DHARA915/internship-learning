@@ -180,6 +180,13 @@ describe('/api/rotating-shift-assigns', () => {
     expect(repo.list.mock.calls.at(-1)![1].status).toBeUndefined(); // no status = both
   });
 
+  it('two creates at the same moment: the second is refused under Employees, not with a generic message', async () => {
+    repo.create.mockRejectedValueOnce(Object.assign(new Error('duplicate'), { code: '23505', constraint: 'rotating_shift_assigns_one_active' }));
+    const res = await (await signedIn()).post(URL).send(FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.errors.employee_ids).toBe('An active Rotating Shift Assign for this employee already exists');
+  });
+
   it('the job moves started rotations to today\'s step', async () => {
     const { rotationAssignService } = await import('../../../src/services/employee/employee.rotationAssign.service.js');
     repo.started.mockResolvedValue([ROW] as never);
