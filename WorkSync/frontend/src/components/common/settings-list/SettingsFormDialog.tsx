@@ -170,7 +170,7 @@ function SelectList({ idPrefix, field: f, value, error, onChange }: { idPrefix: 
       ))}
       {error && <p role="alert" className="-mt-2 text-xs text-destructive">{error}</p>}
       {items.length < (f.max ?? 10) && (
-        <button type="button" className="justify-self-end text-sm text-primary hover:underline" onClick={() => onChange([...items, ''])}>{f.addLabel ?? 'Add more..'}</button>
+        <Button variant="link" className="justify-self-end text-sm" onClick={() => onChange([...items, ''])}>{f.addLabel ?? 'Add more..'}</Button>
       )}
     </div>
   );

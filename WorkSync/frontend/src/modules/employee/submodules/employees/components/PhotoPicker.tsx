@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Camera, Trash2 } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import type { PhotoChange } from '../types/employee.types';
@@ -48,10 +49,10 @@ export function PhotoPicker({ current, value, onChange }: Props) {
       {error ? <p role="alert" className="mt-2 max-w-32 text-center text-xxs text-destructive">{error}</p>
         : <p className="mt-2 max-w-32 text-center text-xxs text-muted-foreground">Upload JPG, PNG or WebP (max 5MB)</p>}
       {shown && (
-        <button type="button" onClick={() => onChange(current && !preview ? { remove: true } : null)}
-          className="mt-1 inline-flex items-center gap-1 text-xxs text-danger-text hover:underline">
+        <Button variant="link" onClick={() => onChange(current && !preview ? { remove: true } : null)}
+          className="mt-1 gap-1 text-xxs text-danger-text">
           <Trash2 className="size-3" /> Remove photo
-        </button>
+        </Button>
       )}
     </div>
   );

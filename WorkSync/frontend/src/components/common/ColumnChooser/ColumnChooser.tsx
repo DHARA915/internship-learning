@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import * as Popover from '@radix-ui/react-popover';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, rectSwappingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
@@ -121,9 +122,9 @@ export function ColumnChooser({
               <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(e) => setQuery(e.target.value)}
                 className="h-full min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground" />
               {query && (
-                <button type="button" aria-label="Clear column search" onClick={() => setQuery('')} className="grid place-items-center text-muted-foreground hover:text-primary">
+                <Button variant="ghost" size="iconSm" aria-label="Clear column search" onClick={() => setQuery('')} className="size-auto text-muted-foreground hover:bg-transparent hover:text-primary">
                   <X className="size-3.5" />
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -156,7 +157,7 @@ export function ColumnChooser({
 
           <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">
             <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Move className="size-3.5" /> Drag rows to reorder {noun}</span>
-            {onReset && <button type="button" onClick={onReset} className="text-[11px] font-medium text-primary hover:underline">Reset</button>}
+            {onReset && <Button variant="link" onClick={onReset} className="text-[11px] font-medium">Reset</Button>}
           </div>
         </Popover.Content>
       </Popover.Portal>

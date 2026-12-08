@@ -14,7 +14,7 @@ interface Props {
 
 const chip = 'inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs font-medium text-foreground';
 const iconBox = 'grid size-7 shrink-0 place-items-center rounded-md bg-accent text-primary';
-const navBtn = 'grid size-9 place-items-center text-foreground transition-colors hover:bg-accent hover:text-primary disabled:pointer-events-none disabled:opacity-40';
+const navBtn = 'size-9 rounded-none border-0 text-foreground hover:bg-accent hover:text-primary disabled:opacity-40';
 
 /** Horilla profile header: photo, name (badge), position / department chips, email + phone, Back · settings · ‹ ›. */
 export function ProfileHeader({ detail, prevId, nextId, settings }: Props) {
@@ -53,8 +53,8 @@ export function ProfileHeader({ detail, prevId, nextId, settings }: Props) {
         </Button>
         {settings}
         <div className="flex overflow-hidden rounded-lg border border-border bg-card">
-          <button type="button" aria-label="Previous employee" disabled={!prevId} onClick={() => prevId && navigate(paths.employee.view(prevId))} className={navBtn}><ChevronLeft className="size-4" /></button>
-          <button type="button" aria-label="Next employee" disabled={!nextId} onClick={() => nextId && navigate(paths.employee.view(nextId))} className={`${navBtn} border-l border-border`}><ChevronRight className="size-4" /></button>
+          <Button variant="ghost" size="icon" aria-label="Previous employee" disabled={!prevId} onClick={() => prevId && navigate(paths.employee.view(prevId))} className={navBtn}><ChevronLeft className="size-4" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Next employee" disabled={!nextId} onClick={() => nextId && navigate(paths.employee.view(nextId))} className={`${navBtn} border-l border-border`}><ChevronRight className="size-4" /></Button>
         </div>
       </div>
     </section>

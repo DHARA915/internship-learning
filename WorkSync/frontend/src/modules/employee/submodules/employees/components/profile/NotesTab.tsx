@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { LoaderCircle, NotebookPen, Send, Trash2 } from 'lucide-react';
@@ -40,9 +41,9 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
             onChange={(e) => { setText(e.target.value); if (error) setError(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } }}
             className="max-h-32 min-h-7 flex-1 resize-none bg-transparent py-1 text-[13px] outline-none field-sizing-content placeholder:text-muted-foreground" />
-          <button type="submit" aria-label="Add note" disabled={m.add.isPending} className="grid size-7 place-items-center text-primary hover:text-primary-hover disabled:opacity-50">
+          <Button type="submit" variant="ghost" size="iconSm" aria-label="Add note" disabled={m.add.isPending} className="text-primary hover:bg-transparent hover:text-primary-hover disabled:opacity-50">
             {m.add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-          </button>
+          </Button>
         </div>
         {error && <p role="alert" className="mt-1 px-4 text-xs text-destructive">{error}</p>}
       </form>}
@@ -61,10 +62,10 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
                 </div>
                 <p className="mt-1 text-[13px] break-words whitespace-pre-wrap">{note.description}</p>
               </div>
-              {canDelete && <button type="button" aria-label="Delete note" onClick={() => setConfirmId(note.id)}
-                className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-60 hover:bg-danger-soft hover:text-destructive group-hover:opacity-100">
+              {canDelete && <Button variant="ghost" size="iconSm" aria-label="Delete note" onClick={() => setConfirmId(note.id)}
+                className="text-muted-foreground opacity-60 hover:bg-danger-soft hover:text-destructive group-hover:opacity-100">
                 <Trash2 className="size-3.5" />
-              </button>}
+              </Button>}
             </li>
           ))}
         </ul>

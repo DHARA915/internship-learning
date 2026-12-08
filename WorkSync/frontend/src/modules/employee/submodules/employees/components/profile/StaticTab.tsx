@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Inbox, Plus, Search } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger, TabCount } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -27,9 +28,9 @@ function Panel({ title, cfg }: { title?: string; cfg: StaticTabConfig }) {
             <span className="flex h-8 w-52 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-muted-foreground opacity-70" title={PENDING}>
               <Search className="size-3.5" /><span className="text-xs">Search</span>
             </span>
-            <button type="button" disabled title={PENDING} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-white opacity-60">
+            <Button size="sm" disabled title={PENDING} className="gap-1.5 font-medium">
               <Plus className="size-3.5" /> Create
-            </button>
+            </Button>
           </div>
         </div>
       )}

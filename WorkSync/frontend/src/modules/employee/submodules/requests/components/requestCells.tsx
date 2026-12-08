@@ -1,4 +1,5 @@
 import { MessageSquare } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -21,8 +22,8 @@ export function StatusCell({ status }: { status: StatusBadgeInfo }) {
  * opens the comments drawer without opening the row. */
 export function CommentCell({ comment, closed = false, onOpen }: { comment: string | null; closed?: boolean; onOpen: () => void }) {
   return (
-    <button type="button" className="flex max-w-full items-center gap-1.5 text-primary hover:underline" onClick={(e) => { e.stopPropagation(); onOpen(); }}>
-      <MessageSquare className="size-3.5 shrink-0" /><span className="truncate">{comment ?? (closed ? 'No comments' : 'Add comment')}</span>
-    </button>
+    <Button variant="link" className="max-w-full justify-start gap-1.5 overflow-hidden" onClick={(event) => { event.stopPropagation(); onOpen(); }}>
+      <MessageSquare className="size-3.5 shrink-0" /><span className="min-w-0 truncate">{comment ?? (closed ? 'No comments' : 'Add comment')}</span>
+    </Button>
   );
 }

@@ -39,8 +39,8 @@ interface Props<Row extends RequestDetailRow> {
 export function RequestDetailDialog<Row extends RequestDetailRow>({ row, rows, fields, onNavigate, onClose, onComments, onApprove, onReject, onDuplicate, onEdit, onDelete }: Props<Row>) {
   const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: Row | undefined, text: string, icon: ReactNode) => (
-    <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
-      className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
+    <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
+      className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
   const job = row && [row.employee.department, row.employee.job_position].filter(Boolean).join(' / ');
 

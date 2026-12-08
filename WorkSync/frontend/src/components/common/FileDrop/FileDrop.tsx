@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
+import { Button } from '@/components/ui/button';
 import { FileText, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -50,10 +51,10 @@ export function FileDrop({ id, files, onChange, saved = [], onRemoveSaved, types
         : <span className="min-w-0 truncate">{name}</span>}
       {note && <span className="shrink-0 text-muted-foreground">{note}</span>}
       {onRemove && !disabled && (
-        <button type="button" aria-label={`Remove ${name}`} onClick={onRemove}
-          className="ml-auto grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+        <Button variant="ghost" size="iconSm" aria-label={`Remove ${name}`} onClick={onRemove}
+          className="ml-auto size-5 rounded-full text-muted-foreground">
           <X className="size-3" />
-        </button>
+        </Button>
       )}
     </li>
   );

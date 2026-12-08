@@ -74,9 +74,9 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
               {f.options.map((option, index) => {
                 const on = (draft[f.key] ?? '') === String(option.value);
                 return (
-                  <button key={option.label} type="button" role="radio" aria-checked={on} onClick={() => set(f.key, String(option.value))}
-                    className={cn('h-[34px] flex-1 text-xs font-medium', index > 0 && 'border-l border-line-filter',
-                      on ? 'bg-primary/[0.08] text-primary' : 'text-text-label hover:text-foreground')}>{option.label}</button>
+                  <Button key={option.label} variant="ghost" role="radio" aria-checked={on} onClick={() => set(f.key, String(option.value))}
+                    className={cn('h-[34px] flex-1 rounded-none border-0 text-xs font-medium', index > 0 && 'border-l border-line-filter',
+                      on ? 'bg-primary/[0.08] text-primary hover:bg-primary/[0.08] hover:text-primary' : 'text-text-label hover:bg-transparent hover:text-foreground')}>{option.label}</Button>
                 );
               })}
             </div>
@@ -125,9 +125,9 @@ function Accordion({ title, icon, defaultOpen = false, children }: { title: stri
   const [open, setOpen] = useState(defaultOpen);
   return (
     <section>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-2 py-1.5 text-[13px] font-bold">
+      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="h-auto w-full justify-start gap-2 rounded-none border-0 px-0 py-1.5 text-[13px] font-bold hover:bg-transparent">
         <ChevronDown className={cn('size-3 text-text-label transition-transform', !open && '-rotate-90')} />{icon}{title}
-      </button>
+      </Button>
       {open && <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-3.5">{children}</div>}
     </section>
   );

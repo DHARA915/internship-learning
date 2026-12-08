@@ -22,8 +22,8 @@ interface Props {
 export function DisciplinaryDetailDialog({ row, rows, fields, onNavigate, onClose, onDuplicate, onEdit, onDelete }: Props) {
   const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: DisciplinaryAction | undefined, text: string, icon: ReactNode) => (
-    <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
-      className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
+    <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
+      className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
 
   return (

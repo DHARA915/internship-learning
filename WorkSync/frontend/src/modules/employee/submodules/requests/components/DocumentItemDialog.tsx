@@ -66,8 +66,8 @@ export function DocumentItemDialog({ item, request, items, onNavigate, onClose, 
   const own = !!item && isOwn(item);
   const at = item ? items.findIndex((documentRequestItem) => documentRequestItem.id === item.id) : -1;
   const nav = (target: DocumentRequestItem | undefined, text: string, icon: ReactNode) => (
-    <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
-      className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
+    <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
+      className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
   const fields: [string, ReactNode][] = item && request ? [
     ['Status', <StatusCell status={documentStatusBadge(item)} />],

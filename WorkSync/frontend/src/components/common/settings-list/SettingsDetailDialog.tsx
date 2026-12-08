@@ -30,8 +30,8 @@ const empty = (v: ReactNode) => v === null || v === undefined || v === '';
 export function SettingsDetailDialog<T extends { id: number }>({ row, rows, details, onNavigate, onClose, onEdit, onDelete }: Props<T>) {
   const at = row ? rows.findIndex((currentRow) => currentRow.id === row.id) : -1;
   const nav = (target: T | undefined, text: string, icon: ReactNode) => (
-    <button type="button" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
-      className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
+    <Button size="iconSm" aria-label={text} disabled={!target} onClick={() => target && onNavigate(target)}
+      className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
 
   return (

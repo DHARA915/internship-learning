@@ -73,10 +73,10 @@ export default function ChangePasswordPage() {
             {change.isPending ? <LoaderCircle className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
             {change.isPending ? 'Saving…' : 'Save password'}
           </Button>
-          <button type="button" className="mt-4 block w-full text-center text-[14px] text-text-soft hover:text-primary"
+          <Button variant="link" className="mt-4 w-full justify-center text-[14px] text-text-soft hover:text-primary hover:no-underline"
             onClick={() => (forced ? logout.mutate(undefined, { onSettled: () => navigate(paths.login(), { replace: true }) }) : navigate(-1))}>
             {forced ? 'Sign out' : 'Cancel'}
-          </button>
+          </Button>
         </form>
       </div>
     </main>

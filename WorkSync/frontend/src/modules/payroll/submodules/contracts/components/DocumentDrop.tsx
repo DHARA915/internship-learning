@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
+import { Button } from '@/components/ui/button';
 import { FileText, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { DocumentChange } from '../types/contract.types';
@@ -42,10 +43,10 @@ export function DocumentDrop({ id, current, value, onChange }: Props) {
           <FileText className="size-3.5 text-muted-foreground" />
           {pending ? <span className="text-muted-foreground">Will be uploaded on save</span>
             : <a href={saved!} target="_blank" rel="noreferrer" className="text-primary hover:underline">View document</a>}
-          <button type="button" aria-label="Remove document" onClick={() => onChange(pending ? null : { remove: true })}
-            className="ml-auto grid size-5 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+          <Button variant="ghost" size="iconSm" aria-label="Remove document" onClick={() => onChange(pending ? null : { remove: true })}
+            className="ml-auto size-5 rounded-full text-muted-foreground">
             <X className="size-3" />
-          </button>
+          </Button>
         </div>
       )}
       {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}

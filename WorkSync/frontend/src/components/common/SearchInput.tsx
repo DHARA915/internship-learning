@@ -1,4 +1,5 @@
 import { Search, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
 /** Toolbar search (Horilla): 258×36, grey border, pale brand border on hover, dark border while typing. */
@@ -11,7 +12,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search', className
       <Search className="size-3.5 shrink-0" />
       <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder}
         className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none [&::-webkit-search-cancel-button]:hidden" />
-      {value && <button type="button" aria-label="Clear search" onClick={() => onChange('')} className="hover:text-foreground"><X className="size-3.5" /></button>}
+      {value && <Button variant="ghost" size="iconSm" aria-label="Clear search" onClick={() => onChange('')} className="size-auto hover:bg-transparent hover:text-foreground"><X className="size-3.5" /></Button>}
     </div>
   );
 }

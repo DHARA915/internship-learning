@@ -105,8 +105,8 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
                   <p className="truncate text-[11px] text-muted-foreground">{formatDateTime(doc.created_at)}{doc.uploaded_by_name && ` · ${doc.uploaded_by_name}`}</p>
                 </div>
                 <a href={doc.file_url} download={doc.file_name} aria-label={`Download ${doc.title}`} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary"><Download className="size-3.5" /></a>
-                {canDelete && <button type="button" aria-label={`Delete ${doc.title}`} onClick={() => setConfirm({ id: doc.id, title: doc.title })}
-                  className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-3.5" /></button>}
+                {canDelete && <Button variant="ghost" size="iconSm" aria-label={`Delete ${doc.title}`} onClick={() => setConfirm({ id: doc.id, title: doc.title })}
+                  className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-3.5" /></Button>}
               </li>
             );
           })}

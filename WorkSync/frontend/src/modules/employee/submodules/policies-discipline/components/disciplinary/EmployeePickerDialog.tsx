@@ -103,7 +103,7 @@ export function EmployeePickerDialog({ open, onOpenChange, employees, value, onA
           <aside className="flex min-h-0 flex-col border-border p-5 sm:w-[280px] sm:border-r max-sm:max-h-[40vh] max-sm:border-b">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold">Filters</h3>
-              <button type="button" onClick={() => { setSearch(''); setFilters({}); }} className="text-[13px] text-primary hover:underline">Reset filters</button>
+              <Button variant="link" onClick={() => { setSearch(''); setFilters({}); }} className="text-[13px]">Reset filters</Button>
             </div>
             <div className="relative mb-2">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />

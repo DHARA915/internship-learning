@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import * as Popover from '@radix-ui/react-popover';
 import { X } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
@@ -50,10 +51,10 @@ export function AvatarStack({ people, title = 'Employees', max = 3, onRemove }: 
                 <Avatar size="xs" src={stackPerson.photo_url} alt="" />
                 <span className="min-w-0 flex-1 truncate text-foreground">{stackPerson.name}</span>
                 {onRemove && (
-                  <button type="button" aria-label={`Remove ${stackPerson.name}`} title="Remove" onClick={() => onRemove(stackPerson)}
-                    className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
+                  <Button variant="ghost" size="iconSm" aria-label={`Remove ${stackPerson.name}`} title="Remove" onClick={() => onRemove(stackPerson)}
+                    className="size-5 rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive">
                     <X className="size-3.5" />
-                  </button>
+                  </Button>
                 )}
               </li>
             ))}

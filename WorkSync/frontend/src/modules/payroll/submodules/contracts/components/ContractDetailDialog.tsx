@@ -40,8 +40,8 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
   const prev = at > 0 ? ids[at - 1] : undefined;
   const next = at >= 0 && at < ids.length - 1 ? ids[at + 1] : undefined;
   const nav = (target: number | undefined, text: string, icon: ReactNode) => (
-    <button type="button" aria-label={text} disabled={target === undefined} onClick={() => target !== undefined && onNavigate(target)}
-      className="grid size-7 place-items-center rounded-full bg-primary text-white hover:bg-primary-hover disabled:opacity-40">{icon}</button>
+    <Button size="iconSm" aria-label={text} disabled={target === undefined} onClick={() => target !== undefined && onNavigate(target)}
+      className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
 
   const terms: [string, ReactNode][] = c ? [

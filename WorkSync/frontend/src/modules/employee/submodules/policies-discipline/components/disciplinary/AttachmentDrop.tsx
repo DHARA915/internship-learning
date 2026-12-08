@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
+import { Button } from '@/components/ui/button';
 import { FileText, Upload, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { POLICY_FILE_ACCEPT, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES } from '../../constants/policy.constants';
@@ -38,9 +39,9 @@ export function AttachmentDrop({ id, file, onChange, saved, onRemoveSaved, inval
     <div className="mt-2 flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs">
       <FileText className="size-3.5 shrink-0 text-muted-foreground" />
       {url ? <a href={url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-primary hover:underline">{name}</a> : <span className="min-w-0 truncate">{name}</span>}
-      <button type="button" aria-label={`Remove ${name}`} onClick={remove} className="ml-auto grid size-5 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
+      <Button variant="ghost" size="iconSm" aria-label={`Remove ${name}`} onClick={remove} className="ml-auto size-5 rounded-full text-muted-foreground">
         <X className="size-3" />
-      </button>
+      </Button>
     </div>
   );
 

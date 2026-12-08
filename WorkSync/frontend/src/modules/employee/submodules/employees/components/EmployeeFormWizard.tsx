@@ -268,8 +268,8 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     <div className="mx-auto max-w-[1184px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-card px-6 py-3 shadow-card">
         <div className="flex items-center gap-4">
-          <button type="button" aria-label="Back" onClick={() => (isDirty || photo ? setDiscardOpen(true) : onCancel())}
-            className="grid size-10 place-items-center rounded-full border border-border hover:border-primary hover:text-primary"><ArrowLeft className="size-[18px]" /></button>
+          <Button variant="outline" size="icon" aria-label="Back" onClick={() => (isDirty || photo ? setDiscardOpen(true) : onCancel())}
+            className="size-10 rounded-full border-border bg-transparent text-foreground hover:border-primary hover:text-primary"><ArrowLeft className="size-[18px]" /></Button>
           <div>
             <h1 className="text-lg font-semibold text-text-strong">{mode === 'create' ? 'Add New Employee' : 'Edit Employee'}</h1>
             <p className="mt-0.5 text-xs text-muted-foreground">{mode === 'create' ? 'Enter the details to create a new employee profile.' : 'Update the details of this employee profile.'}</p>
