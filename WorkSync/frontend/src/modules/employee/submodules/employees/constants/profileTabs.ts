@@ -1,14 +1,14 @@
 import type { StaticTabConfig } from '../components/profile/StaticTab';
 
 /** Built in this module (real data). */
-export type LiveTab = 'about' | 'groups-permissions' | 'note' | 'documents' | 'history' | 'bonus-points';
+export type LiveTab = 'about' | 'work-type-shift' | 'groups-permissions' | 'note' | 'documents' | 'history' | 'bonus-points';
 
 export interface ProfileTab { id: string; label: string; live?: LiveTab; static?: StaticTabConfig }
 
 /** Horilla profile tabs, in order. Tabs owned by modules that don't exist yet are static (layout, no records). */
 export const PROFILE_TABS: ProfileTab[] = [
   { id: 'about', label: 'About', live: 'about' },
-  { id: 'work-type-shift', label: 'Work Type & Shift', static: { subTabs: ['Work Type Request', 'Rotating Work Type', 'Shift Request', 'Shift Allocation', 'Rotating Shift'], toolbar: true } },
+  { id: 'work-type-shift', label: 'Work Type & Shift', live: 'work-type-shift' },
   { id: 'groups-permissions', label: 'Groups & Permissions', live: 'groups-permissions' },
   { id: 'note', label: 'Note', live: 'note' },
   { id: 'documents', label: 'Documents', live: 'documents' },

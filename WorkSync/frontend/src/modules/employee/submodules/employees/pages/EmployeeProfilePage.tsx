@@ -26,6 +26,8 @@ import { HistoryTab } from '../components/profile/HistoryTab';
 import { GroupsPermissionsTab } from '../components/profile/GroupsPermissionsTab';
 import { BonusPointsTab } from '../components/profile/BonusPointsTab';
 import { StaticTab } from '../components/profile/StaticTab';
+import { WorkTypeShiftTab } from '../components/profile/WorkTypeShiftTab';
+import { WORK_TYPE_SHIFT_PERMISSIONS } from '../constants/workTypeShift';
 import type { EmployeeDetail } from '../types/employee.types';
 
 type Confirm = 'delete' | 'archive' | null;
@@ -35,6 +37,7 @@ function TabBody({ tab, detail, name }: { tab: ProfileTab; detail: EmployeeDetai
   switch (tab.live) {
     case 'about': return <AboutTab detail={detail} />;
     case 'groups-permissions': return <GroupsPermissionsTab detail={detail} />;
+    case 'work-type-shift': return <WorkTypeShiftTab employeeId={id} />;
     case 'note': return <NotesTab employeeId={id} name={name} />;
     case 'documents': return <DocumentsTab employeeId={id} />;
     case 'history': return <HistoryTab employeeId={id} name={name} />;
@@ -69,8 +72,9 @@ export default function EmployeeProfilePage() {
   const { tabs: allTabs, chooser } = useProfileTabs();
   const { reaches, isSelf } = usePermission();
   // Notes / Documents tabs need their own view permission.
-  const tabNeeds: Record<string, string> = { note: PERMISSIONS.note.view, documents: PERMISSIONS.document.view };
-  const tabs = allTabs.filter((t) => !t.live || !tabNeeds[t.live] || reaches(tabNeeds[t.live]!, id));
+  // Work Type & Shift opens when any of its lists (requests, swaps, rotations) may be viewed for this employee.
+  const tabNeeds: Record<string, string[]> = { note: [PERMISSIONS.note.view], documents: [PERMISSIONS.document.view], 'work-type-shift': WORK_TYPE_SHIFT_PERMISSIONS };
+  const tabs = allTabs.filter((t) => !t.live || !tabNeeds[t.live] || tabNeeds[t.live]!.some((k) => reaches(k, id)));
   const tabId = tabs.some((t) => t.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   usePrefetchEmployees([prevId, nextId], tabId);
   const selectTab = (t: string) => setSearch(t === DEFAULT_PROFILE_TAB ? {} : { tab: t }, { replace: true });

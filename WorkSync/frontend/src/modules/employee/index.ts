@@ -32,3 +32,5 @@ export { rotationAssignService } from './submodules/work-schedules/services/rota
 export type * from './submodules/work-schedules/types/rotationAssign.types';
 export { shiftRosterService } from './submodules/work-schedules/services/shiftRoster.service';
 export type * from './submodules/work-schedules/types/shiftRoster.types';
+export { employeeDashboardService } from './submodules/dashboard/services/dashboard.service';
+export type * from './submodules/dashboard/types/dashboard.types';

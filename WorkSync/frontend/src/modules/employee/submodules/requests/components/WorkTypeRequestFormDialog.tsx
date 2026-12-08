@@ -11,13 +11,13 @@ export type WorkTypeRequestFormTarget = RequestFormTarget<WorkTypeRequest>;
 type Values = RequestFormValues & { work_type_id: string };
 
 /** Horilla "Work Type Request": Employee, Requesting Work Type, Requested Date / Till, Description and Permanent Request. */
-export function WorkTypeRequestFormDialog({ target, onClose }: { target: WorkTypeRequestFormTarget; onClose: () => void }) {
+export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: { target: WorkTypeRequestFormTarget; /** A new request is for this employee (their profile). */ lockedEmployee?: number; onClose: () => void }) {
   const { employeeId: me, isSuperAdmin } = usePermission();
   const { data: options } = useWorkTypeRequestOptions(!!target);
   const { save } = useWorkTypeRequestMutations();
   const { values, errors, set, submit, busy, row, editing } = useRequestForm<Values, WorkTypeRequest>({
     target, onClose, noun: 'work type request',
-    empty: () => ({ employee_id: me ? String(me) : '', work_type_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, description: '' }),
+    empty: () => ({ employee_id: lockedEmployee ? String(lockedEmployee) : me ? String(me) : '', work_type_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, description: '' }),
     fromRow: (r, mode) => ({
       employee_id: String(r.employee.id), work_type_id: String(r.work_type_id), requested_date: r.requested_date,
       requested_till: r.requested_till ?? r.requested_date, is_permanent: r.is_permanent, description: r.description,
@@ -47,7 +47,7 @@ export function WorkTypeRequestFormDialog({ target, onClose }: { target: WorkTyp
   return (
     <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(a) => void submit(a)} onClose={onClose}>
       <FormField type="select" name="employee_id" id="wtr-employee" label="Employee" required placeholder="---Choose Employee---"
-        options={employeeOptions} value={values.employee_id} error={errors.employee_id} onChange={(v) => set({ employee_id: v, work_type_id: '' })} />
+        options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee} onChange={(v) => set({ employee_id: v, work_type_id: '' })} />
       <FormField type="select" name="work_type_id" id="wtr-work-type" label="Requesting Work Type" required placeholder="Select option"
         options={workTypeOptions} value={values.work_type_id} error={errors.work_type_id} onChange={(v) => set({ work_type_id: v })} />
       <RequestPeriodFields idPrefix="wtr" values={values} errors={errors} set={set} />

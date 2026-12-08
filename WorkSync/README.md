@@ -138,6 +138,23 @@ Three tabs, each shown for its own view permission (Roles & permissions → Empl
 API: `/api/rotating-shift-assigns` and `/api/rotating-work-type-assigns` (list, options, create, update, `bulk-active`, `bulk-delete`),
 `/api/shift-roster` (grid, `entries` to edit, `export`, `options`).
 
+### Employee Dashboard (`/employee/dashboard`)
+
+One page, three dashboards: the **scope** of the *Employee Dashboard → View* permission picks which one (Roles & permissions):
+**all** → company (HR: request cards, work type / shift / department donuts, employees per manager, hire vs turnover, job positions by
+department, new employees, documents to expire), a **team** scope → the same for you and your reports (reporting managers), **own** →
+a personal page (my requests and swaps to answer, my next 7 days of shifts, my rotations, my documents to expire). Request cards only show
+for lists you may view and link to them. **Customize** shows, hides and drags widgets into order, saved per user.
+Charts use [Recharts](https://recharts.org); the building blocks (`StatCard`, `ChartCard`, `DonutChart`, `HorizontalBarChart`,
+`SeriesChart`, `ListCard`, `DashboardHeader`, `CustomizeDashboard`) are in `frontend/src/components/common/dashboard` for other dashboards.
+Turnover counts archived employees by the date they were archived.
+
+### Employee profile → Work Type & Shift
+
+The employee's own Work Type Request, Rotating Work Type, Shift Request, Shift Allocation and Rotating Shift lists, each with its count.
+They are the Requests and Work Schedules lists limited to that employee; each section shows only if you may view it for them, and Create /
+Edit / Approve / Archive / Delete follow your permissions and their reach (all, your team, or only you).
+
 Hovering **Employee** in the sidebar opens its submenu (Dashboard, Employees, Organization Chart, Requests, Work Schedules,
 Policies & Discipline, Configuration); items other than Employees show a placeholder until those modules are built.
 

@@ -60,22 +60,25 @@ const HIDDEN_BY_DEFAULT = ['description', 'comment', 'history'];
  * details window. Employees see their own requests; approvers get My Requests / Team Requests. What each row allows
  * comes from the server (`can`).
  */
-export function WorkTypeRequestsTab({ tab }: { tab: RequestTabConfig }) {
-  const { can, scopeOf, employeeId } = usePermission();
+export function WorkTypeRequestsTab({ tab, employeeId: pinned }: { tab: RequestTabConfig; employeeId?: number }) {
+  // `pinned`: shown inside one employee's profile: only that employee's requests, and new ones are for them.
+  const { can, scopeOf, employeeId, reaches } = usePermission();
   // Approvers linked to an employee: My Requests (manage their own, never decide them) and Team Requests (decide the others').
-  const views: WorkTypeRequestView[] = employeeId !== null && can(P.approve) ? ['mine', 'team'] : [];
+  const views: WorkTypeRequestView[] = employeeId !== null && pinned === undefined && can(P.approve) ? ['mine', 'team'] : [];
   const split = views.length > 0;
   const [chosenView, setView] = useState<WorkTypeRequestView>('mine');
   const view = split ? chosenView : undefined;
   const team = view === 'team';
   /** Team Requests: only actions whose scope reaches other employees. */
   const forView = (key: string) => (team ? !['own', null].includes(scopeOf(key)) : can(key));
-  const allowed = { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+  const allowed = pinned !== undefined
+    ? { create: reaches(P.create, pinned), edit: reaches(P.edit, pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
+    : { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
   const { data: lookups } = useEmployeeLookups();
   const m = useWorkTypeRequestMutations();
 
   const list = useRequestList<WorkTypeRequestSortKey>('created');
-  const params: WorkTypeRequestListParams = { ...list.serverFilters, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
+  const params: WorkTypeRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useWorkTypeRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const sections = useMemo(() => workTypeRequestFilterSections(lookups), [lookups]);
@@ -119,7 +122,7 @@ export function WorkTypeRequestsTab({ tab }: { tab: RequestTabConfig }) {
 
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={<MyWorkTypeBadge />} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
+      <RequestToolbar title={tab.title} titleExtra={pinned === undefined ? <MyWorkTypeBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
         onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,
@@ -154,7 +157,7 @@ export function WorkTypeRequestsTab({ tab }: { tab: RequestTabConfig }) {
       </div>
 
       <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...handlers} />
-      <WorkTypeRequestFormDialog target={form} onClose={() => setForm(null)} />
+      <WorkTypeRequestFormDialog target={form} lockedEmployee={pinned} onClose={() => setForm(null)} />
       <WorkTypeRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />

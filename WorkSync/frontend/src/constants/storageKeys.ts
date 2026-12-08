@@ -20,6 +20,8 @@ export const PREFERENCE_KEYS = {
   /** Employee → Requests → Shift Requests / Shift Allocations: columns shown and their order. */
   shiftRequestColumns: 'employee.shiftRequestColumns',
   shiftAllocationColumns: 'employee.shiftAllocationColumns',
+  /** Employee → Dashboard: which widgets are shown and in what order (one per dashboard view). */
+  employeeDashboardLayout: 'employee.dashboardLayout',
   /** Employee → Work Schedules: Rotating Shift / Work Type Assign columns. */
   rotatingShiftColumns: 'employee.rotatingShiftColumns',
   rotatingWorkTypeColumns: 'employee.rotatingWorkTypeColumns',

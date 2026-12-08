@@ -10,20 +10,20 @@ import { personLabel } from './personLabel';
 export type ShiftRequestFormTarget = RequestFormTarget<ShiftRequest>;
 type Values = RequestFormValues & { shift_id: string; reallocate_to: string };
 
-interface Props { target: ShiftRequestFormTarget; kind: ShiftRequestTabKind; onClose: () => void }
+interface Props { target: ShiftRequestFormTarget; kind: ShiftRequestTabKind; /** A new request is for this employee (their profile). */ lockedEmployee?: number; onClose: () => void }
 
 /**
  * Horilla "Create Shift Request" (Employee, Requesting Shift, Requested Date / Till, Description, Permanent Request) and,
  * on Shift Allocations, "Shift Swap Request" with Reallocate Employee (colleagues with the same reporting manager who work the requested shift).
  */
-export function ShiftRequestFormDialog({ target, kind, onClose }: Props) {
+export function ShiftRequestFormDialog({ target, kind, lockedEmployee, onClose }: Props) {
   const { employeeId: me, isSuperAdmin } = usePermission();
   const { data: options } = useShiftRequestOptions(!!target);
   const { save } = useShiftRequestMutations();
   const swap = target && target.mode !== 'create' ? !!target.row.reallocate : kind === 'allocations';
   const { values, errors, set, submit, busy, row, editing } = useRequestForm<Values, ShiftRequest>({
     target, onClose, noun: 'shift request',
-    empty: () => ({ employee_id: me ? String(me) : '', shift_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, reallocate_to: '', description: '' }),
+    empty: () => ({ employee_id: lockedEmployee ? String(lockedEmployee) : me ? String(me) : '', shift_id: '', requested_date: todayIso(), requested_till: todayIso(), is_permanent: false, reallocate_to: '', description: '' }),
     fromRow: (r, mode) => ({
       employee_id: String(r.employee.id), shift_id: String(r.shift_id), requested_date: r.requested_date, requested_till: r.requested_till ?? r.requested_date,
       is_permanent: r.is_permanent, reallocate_to: r.reallocate ? String(r.reallocate.id) : '', description: r.description,
@@ -62,7 +62,7 @@ export function ShiftRequestFormDialog({ target, kind, onClose }: Props) {
   return (
     <RequestFormDialog open={!!target} title={title} busy={busy} addAnother={target?.mode === 'create'} onSubmit={(a) => void submit(a)} onClose={onClose}>
       <FormField type="select" name="employee_id" id="sr-employee" label="Employee" required placeholder="---Choose Employee---"
-        options={employeeOptions} value={values.employee_id} error={errors.employee_id}
+        options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee}
         onChange={(v) => set({ employee_id: v, shift_id: '', reallocate_to: '' })} />
       <FormField type="select" name="shift_id" id="sr-shift" label="Requesting Shift" required placeholder="Select option"
         options={shiftOptions} value={values.shift_id} error={errors.shift_id} onChange={(v) => set({ shift_id: v, reallocate_to: '' })} />

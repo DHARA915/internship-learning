@@ -40,13 +40,13 @@ function validate(v: Values, editing: boolean, rotationWord: string, superAdmin:
   return e;
 }
 
-interface Props { kind: RotationKind; target: RotationFormTarget; onClose: () => void }
+interface Props { kind: RotationKind; target: RotationFormTarget; /** A new assignment is for this employee (their profile). */ lockedEmployee?: number; onClose: () => void }
 
 /**
  * Horilla "Assign Rotating Shift" / "Assign Rotating Work Type": Employees, the rotation (with "Create Rotating …" at the end of
  * the list), Start Date and Based On with the one field that goes with it. Server messages show under their field.
  */
-export function RotationAssignFormDialog({ kind, target, onClose }: Props) {
+export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose }: Props) {
   const c = ROTATION_CONFIG[kind];
   const { can, isSuperAdmin } = usePermission();
   const open = !!target;
@@ -54,7 +54,8 @@ export function RotationAssignFormDialog({ kind, target, onClose }: Props) {
   const editing = !!row;
   const { data: options } = useRotationOptions(kind, open);
   const { create, update } = useRotationAssignMutations(kind);
-  const [values, setValues] = useState<Values>(empty);
+  const blank = (): Values => ({ ...empty(), employee_ids: lockedEmployee ? [String(lockedEmployee)] : [] });
+  const [values, setValues] = useState<Values>(blank);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -65,9 +66,9 @@ export function RotationAssignFormDialog({ kind, target, onClose }: Props) {
     if (!key) filledFor.current = null;
     if (!key || filledFor.current === key) return;
     filledFor.current = key;
-    setValues(row ? fromRow(row) : empty());
+    setValues(row ? fromRow(row) : blank());
     setErrors({});
-  }, [target, row]);
+  }, [target, row]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<Values>) => {
     setValues((v) => ({ ...v, ...patch }));
@@ -102,7 +103,7 @@ export function RotationAssignFormDialog({ kind, target, onClose }: Props) {
         toast.success(made.created > 1 ? `${made.created} ${c.noun.toLowerCase()}s created successfully.` : `${c.noun} created successfully.`);
       }
       if (row) toast.success(`${c.noun} updated successfully.`);
-      if (another) { setValues(empty()); setErrors({}); } else onClose();
+      if (another) { setValues(blank()); setErrors({}); } else onClose();
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.errors).length) setErrors(err.errors as Errors);
       toast.error(err instanceof Error ? err.message : `Could not save the ${c.noun.toLowerCase()}`);
@@ -142,8 +143,8 @@ export function RotationAssignFormDialog({ kind, target, onClose }: Props) {
           <DialogContent size="md" title={editing ? `Edit ${c.noun}` : `Assign ${c.rotationLabel}`} footer={footer}>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <FormField type="multiselect" name="employee_ids" id="ra-employees" label="Employees" required placeholder="Search employees" className="sm:col-span-2"
-                options={employeeOptions} value={values.employee_ids} onChange={(v) => set({ employee_ids: editing ? values.employee_ids : v })}
-                error={errors.employee_ids} disabled={editing}
+                options={employeeOptions} value={values.employee_ids} onChange={(v) => set({ employee_ids: editing || lockedEmployee ? values.employee_ids : v })}
+                error={errors.employee_ids} disabled={editing || !!lockedEmployee}
                 helperText={editing ? 'The employee can\'t be changed. Delete this assignment to assign someone else.' : undefined} />
               <FormField type="select" name="rotation_id" id="ra-rotation" label={c.rotationLabel} required placeholder="Select option"
                 options={rotationOptions} value={values.rotation_id} error={errors.rotation_id}

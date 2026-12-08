@@ -38,7 +38,7 @@ const NOTE: Record<RotationAssignStatus, string> = {
  * (Archive, Un-Archive, Delete), Create, "Select (N)", Active / Archived tabs, the column chooser and Group By.
  * What each row allows comes from the server (`can`), so a manager only changes the team.
  */
-export function RotationAssignTab({ kind }: { kind: RotationKind }) {
+export function RotationAssignTab({ kind, employeeId: pinned }: { kind: RotationKind; /** Shown inside one employee's profile: only theirs, and a new one is for them. */ employeeId?: number }) {
   const c = ROTATION_CONFIG[kind];
   const { can } = usePermission();
   const allowed = { create: can(c.perms.create), edit: can(c.perms.edit), delete: can(c.perms.delete) };
@@ -48,7 +48,7 @@ export function RotationAssignTab({ kind }: { kind: RotationKind }) {
 
   const [status, setStatus] = useState<RotationAssignStatus>('active');
   const list = useRequestList<RotationSortKey>('created');
-  const params: RotationAssignListParams = { ...list.serverFilters, status, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
+  const params: RotationAssignListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), status, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useRotationAssigns(kind, params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const sections = useMemo(() => rotationFilterSections(kind, lookups, options), [kind, lookups, options]);
@@ -143,7 +143,7 @@ export function RotationAssignTab({ kind }: { kind: RotationKind }) {
               rowActions={showActions ? actions : undefined} actionsWidth={showActions ? 128 : undefined} maxHeight="calc(100dvh - 360px)" />
           )}
       </div>
-      <RotationAssignFormDialog kind={kind} target={form} onClose={() => setForm(null)} />
+      <RotationAssignFormDialog kind={kind} target={form} lockedEmployee={pinned} onClose={() => setForm(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${c.title}`} sections={sections} values={list.filters}
         onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />
       <ConfirmDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)} busy={busy} message={confirm?.message ?? ''}

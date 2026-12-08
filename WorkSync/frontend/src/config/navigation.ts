@@ -22,7 +22,7 @@ export const NAVIGATION: NavItem[] = [
     label: 'Employee',
     icon: Users,
     children: [
-      { label: 'Dashboard', to: '/employee/dashboard' },
+      { label: 'Dashboard', to: '/employee/dashboard', permission: P.dashboard.view },
       { label: 'Employees', to: '/employee/employee-view', match: ['/employee/employee-view-new', '/employee/employee-view-update'], permission: P.employee.view },
       { label: 'Organization Chart', to: '/employee/organisation-chart', permission: P.orgChart.view },
       { label: 'Requests', to: '/employee/requests', permission: REQUESTS_PERMISSION },

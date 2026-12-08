@@ -34,6 +34,7 @@ export const PERMISSIONS = {
     view: 'employee.employee.view', create: 'employee.employee.create', edit: 'employee.employee.edit',
     archive: 'employee.employee.archive', delete: 'employee.employee.delete', export: 'employee.employee.export',
   },
+  dashboard: { view: 'employee.dashboard.view' },
   note: { view: 'employee.note.view', create: 'employee.note.create', delete: 'employee.note.delete' },
   document: { view: 'employee.document.view', create: 'employee.document.create', delete: 'employee.document.delete' },
   orgChart: { view: 'employee.org_chart.view' },

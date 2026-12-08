@@ -61,6 +61,7 @@ export const orgKey = (type: OrgListType, action: string) => `settings.${ORG_FEA
 
 /** Every feature and its actions, grouped by module and submodule as in the sidebar (each tab is its own row). */
 export const FEATURES: FeatureDef[] = [
+  { module: 'employee', submodule: 'Dashboard', feature: 'dashboard', label: 'Employee Dashboard (scope: all = company, team = your reports, own = personal)', actions: ['view'] },
   { module: 'employee', submodule: 'Employees', feature: 'employee', label: 'Employees', actions: ['view', 'create', 'edit', 'archive', 'delete', 'export'] },
   { module: 'employee', submodule: 'Employees', feature: 'note', label: 'Notes (profile tab)', actions: ['view', 'create', 'delete'] },
   { module: 'employee', submodule: 'Employees', feature: 'document', label: 'Documents (profile tab)', actions: ['view', 'create', 'delete'] },
@@ -95,6 +96,7 @@ export const P = {
     view: 'employee.employee.view', create: 'employee.employee.create', edit: 'employee.employee.edit',
     archive: 'employee.employee.archive', delete: 'employee.employee.delete', export: 'employee.employee.export',
   },
+  dashboard: { view: 'employee.dashboard.view' },
   note: { view: 'employee.note.view', create: 'employee.note.create', delete: 'employee.note.delete' },
   document: { view: 'employee.document.view', create: 'employee.document.create', delete: 'employee.document.delete' },
   orgChart: { view: 'employee.org_chart.view' },
@@ -171,7 +173,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     description: 'Every account. Own profile, own requests, own schedule, policies and FAQ.',
     grants: {
       ...grant('own', [
-        P.employee.view, P.document.view, P.contract.view,
+        P.employee.view, P.document.view, P.contract.view, P.dashboard.view,
         'employee.shift_request.view', 'employee.shift_request.create', 'employee.shift_request.edit', 'employee.shift_request.delete',
         'employee.shift_allocation.view', 'employee.shift_allocation.create',
         'employee.work_type_request.view', 'employee.work_type_request.create', 'employee.work_type_request.edit', 'employee.work_type_request.delete',
@@ -187,7 +189,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     key: 'reporting_manager', name: 'Reporting Manager', parent: 'employee', autoRule: 'has_direct_reports',
     description: 'Anyone with direct reports. Sees the team, approves the team’s requests and handles the team’s disciplinary actions.',
     grants: grant('direct_reports', [
-      P.employee.view,
+      P.employee.view, P.dashboard.view,
       'employee.shift_request.view', 'employee.shift_request.approve',
       'employee.shift_allocation.view', 'employee.shift_allocation.approve',
       'employee.work_type_request.view', 'employee.work_type_request.approve',
@@ -201,7 +203,7 @@ export const SYSTEM_ROLES: RoleDef[] = [
     description: 'HR staff. Creates and edits employees, handles requests, documents and schedules.',
     grants: {
       ...grant('all', [
-        ...all('employee.employee', ['view', 'create', 'edit', 'export']),
+        P.dashboard.view, ...all('employee.employee', ['view', 'create', 'edit', 'export']),
         ...all('employee.note', ['view', 'create']), ...all('employee.document', ['view', 'create']),
         ...all('employee.shift_request', ['view', 'create', 'edit', 'approve', 'export']),
         ...all('employee.shift_allocation', ['view', 'create', 'approve']),

@@ -81,11 +81,12 @@ const HIDDEN_BY_DEFAULT: Record<ShiftRequestTabKind, string[]> = {
  * Actions, Create), "Select (N)", the status legend (filters by status), status-coloured rows, the column chooser,
  * Group By and Approve / Reject / Duplicate / Edit / Delete per row. What each row allows comes from the server (`can`).
  */
-export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: ShiftRequestTabKind }) {
-  const { can, scopeOf, employeeId } = usePermission();
+export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: RequestTabConfig; kind: ShiftRequestTabKind; employeeId?: number }) {
+  // `pinned`: shown inside one employee's profile: only that employee's requests, and new ones are for them.
+  const { can, scopeOf, employeeId, reaches } = usePermission();
   // Sub tabs for employees: My Requests (manage their own, never approve / reject them), Received Requests (swaps
   // asking them: accept or decline) and, for approvers, Team Requests (decide the others'). Admin (no employee) sees one list.
-  const views: ShiftRequestView[] = employeeId === null ? [] : [
+  const views: ShiftRequestView[] = employeeId === null || pinned !== undefined ? [] : [
     ...(kind === 'allocations' || can(P.approve) ? ['mine' as const] : []),
     ...(kind === 'allocations' ? ['received' as const] : []),
     ...(can(P.approve) ? ['team' as const] : []),
@@ -96,12 +97,14 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
   const team = view === 'team';
   /** Team Requests: only actions whose scope reaches other employees; Received Requests: only accept / decline. */
   const forView = (key: string) => (view === 'received' ? false : team ? !['own', null].includes(scopeOf(key)) : can(key));
-  const allowed = { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
+  const allowed = pinned !== undefined
+    ? { create: reaches(P.create, pinned), edit: reaches(P.edit, pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
+    : { create: forView(P.create), edit: forView(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
   const { data: lookups } = useEmployeeLookups();
   const m = useShiftRequestMutations();
 
   const list = useRequestList<ShiftRequestSortKey>('created');
-  const params: ShiftRequestListParams = { ...list.serverFilters, tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
+  const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const sections = useMemo(() => shiftRequestFilterSections(lookups), [lookups]);
@@ -175,7 +178,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
 
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={<MyShiftBadge />} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
+      <RequestToolbar title={tab.title} titleExtra={pinned === undefined ? <MyShiftBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
         onFilter={() => list.setFilterOpen(true)} onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,
@@ -209,7 +212,7 @@ export function ShiftRequestsTab({ tab, kind }: { tab: RequestTabConfig; kind: S
       </div>
 
       <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...handlers} />
-      <ShiftRequestFormDialog target={form} kind={kind} onClose={() => setForm(null)} />
+      <ShiftRequestFormDialog target={form} kind={kind} lockedEmployee={pinned} onClose={() => setForm(null)} />
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />
