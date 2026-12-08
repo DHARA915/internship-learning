@@ -19,6 +19,8 @@ const KEYS = { shift: P.rotatingShift, work_type: P.rotatingWorkType } as const;
 const FEATURE = { shift: 'rotating_shift', work_type: 'rotating_work_type' } as const;
 const SELF_MESSAGE = "You can't assign your own rotation. Your reporting manager or HR does that.";
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
+/** The day a rotation is checked from: its start date, or today when that has passed. */
+const laterOf = (start?: string) => (start && start > today() ? start : today());
 const ruleOf = (r: Pick<RotationAssignRow, 'start_date' | 'based_on' | 'rotate_after_days' | 'rotate_every'>): RotationRule => r;
 
 const audit = (kind: RotationKind, actor: Actor, what: string, id: number | null, details: Record<string, unknown> = {}) =>
@@ -30,6 +32,9 @@ export function rotationBlockMessage(kind: RotationKind, name: string, a: Pick<R
   return `${name} ${who} on the ${KINDS[kind].noun} rotation "${a.rotation.name}" (${describeRule(a).toLowerCase()}). `
     + `Archive or delete their ${title} Assign first (Employee → Work Schedules), then try again.`;
 }
+
+/** A rotation only fights a request whose days reach its start date (a permanent request has no end). */
+export const rotationOverlaps = (a: Pick<RotationAssignRow, 'start_date'>, till: string | null | undefined) => !till || till >= a.start_date;
 
 /** The step the rotation is on today, the next switch and the step after it. Before the start date nothing is current yet. */
 function derive(row: RotationAssignRow, date: string) {
@@ -93,7 +98,7 @@ export const rotationAssignService = {
    * Checks one employee for a new / edited / unarchived assignment. Returns the reason it can't be done (shown under the
    * Employees field), or null. `exceptId` is the assignment being edited.
    */
-  async problem(kind: RotationKind, employeeId: number, exceptId?: number): Promise<string | null> {
+  async problem(kind: RotationKind, employeeId: number, exceptId?: number, startDate?: string): Promise<string | null> {
     const emp = await repo.employee(employeeId);
     if (!emp) return 'This employee no longer exists';
     if (!emp.is_active) return `${emp.name} is no longer active`;
@@ -103,7 +108,8 @@ export const rotationAssignService = {
         + 'Archive or delete that assignment first.';
     }
     // An approved request is committed (it changes the shift), so it blocks; a pending one doesn't: assigning closes it.
-    const open = await repo.openRequest(kind, employeeId, today());
+    // Only a request still running when the rotation starts clashes with it (one that ends before the start date doesn't).
+    const open = await repo.openRequest(kind, employeeId, laterOf(startDate));
     if (open) {
       return `${emp.name} has an approved ${KINDS[kind].requestTitle} from ${formatDay(open.requested_date)} that would clash with a rotation. `
         + 'Reject it (Employee → Requests), then assign the rotation.';
@@ -125,7 +131,7 @@ export const rotationAssignService = {
       problems.push(SELF_MESSAGE);
     }
     for (const id of input.employee_ids.filter((x) => x !== actor.access.employeeId || actor.access.all)) {
-      const p = await this.problem(kind, id);
+      const p = await this.problem(kind, id, undefined, input.start_date);
       if (p) problems.push(p);
     }
     if (problems.length) errors.employee_ids = problems.join(' ');
@@ -140,7 +146,7 @@ export const rotationAssignService = {
         }, trx);
         created.push(id);
         await this.applyRow(kind, id, trx);
-        closed += await this.closePending(kind, employeeId, rotation!.name, actor, trx);
+        closed += await this.closePending(kind, employeeId, rotation!.name, actor, trx, input.start_date);
       }
       return created;
     });
@@ -150,8 +156,8 @@ export const rotationAssignService = {
 
   /** Applies today's step of a stored assignment to its employee's work info (inside the caller's transaction). True when it changed. */
   /** Closes the employee's pending requests (a rotation replaces them) with a note on each. Returns how many. */
-  async closePending(kind: RotationKind, employeeId: number, rotationName: string, actor: Actor, trx: Knex | Knex.Transaction) {
-    const ids = await repo.pendingRequestIds(kind, employeeId, today(), trx);
+  async closePending(kind: RotationKind, employeeId: number, rotationName: string, actor: Actor, trx: Knex | Knex.Transaction, startDate?: string) {
+    const ids = await repo.pendingRequestIds(kind, employeeId, laterOf(startDate), trx);
     await repo.closeRequests(kind, ids, actor.userId, `Closed automatically: the employee was put on the ${KINDS[kind].noun} rotation "${rotationName}".`, trx);
     return ids.length;
   },
@@ -198,14 +204,14 @@ export const rotationAssignService = {
       if (!full!.can.archive) { errors.push(`${row.employee.name}: you can't ${active ? 'unarchive' : 'archive'} this assignment`); continue; }
       if (row.is_active === active) continue;
       if (active) {
-        const p = await this.problem(kind, row.employee.id, id);
+        const p = await this.problem(kind, row.employee.id, id, row.start_date);
         if (p) { errors.push(p); continue; }
       }
       await repo.transaction(async (trx) => {
         await repo.update(kind, id, { is_active: active, archived_on: active ? null : today(), updated_by: actor.userId }, trx);
         if (active) {
           await this.applyRow(kind, id, trx);
-          await this.closePending(kind, row.employee.id, row.rotation.name, actor, trx);
+          await this.closePending(kind, row.employee.id, row.rotation.name, actor, trx, row.start_date);
         }
       });
       await audit(kind, actor, active ? 'unarchived' : 'archived', id, { employee_id: row.employee.id });

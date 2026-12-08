@@ -52,7 +52,7 @@ const person = (id: number, is_active = true) => ({ id, name: `E${id}`, badge_id
 const ROW = { id: 5, employee: person(11), shift_id: 2, requested_date: '2099-01-02', requested_till: '2099-01-03', reallocate: null, partner_response: null, status: 'requested' };
 const FORM = { employee_id: 9, shift_id: 2, requested_date: '2099-01-02', requested_till: '2099-01-03', description: 'Classes' };
 
-const ROTATION = { rotation: { id: 1, name: 'Morning / Night Rotation', steps: [] }, based_on: 'after', rotate_after_days: 7, rotate_every: null };
+const ROTATION = { start_date: '2000-01-01', rotation: { id: 1, name: 'Morning / Night Rotation', steps: [] }, based_on: 'after', rotate_after_days: 7, rotate_every: null };
 
 describe('/api/shift-requests', () => {
   beforeEach(() => {
@@ -65,6 +65,15 @@ describe('/api/shift-requests', () => {
     repo.conflict.mockResolvedValue(undefined);
     repo.inScope.mockImplementation(async (ids: number[]) => new Set(ids));
     inScope.mockResolvedValue(true);
+  });
+
+  it('a rotation only blocks requests whose days reach its start date', async () => {
+    rotation.activeFor.mockResolvedValue({ ...ROTATION, start_date: '2098-06-01' } as never);
+    const agent = await signedIn();
+    // FORM runs 2099-01-02..03: after the start, so it clashes; a request ending before the start does not.
+    expect((await agent.post('/api/shift-requests').send(FORM)).status).toBe(422);
+    expect((await agent.post('/api/shift-requests').send({ ...FORM, requested_date: '2098-01-02', requested_till: '2098-01-03' })).status).toBe(201);
+    expect((await agent.post('/api/shift-requests').send({ ...FORM, requested_date: '2098-01-02', requested_till: null, is_permanent: true })).status).toBe(422);
   });
 
   it('a rotation on the employee blocks a new request (message under Employee) and its approval', async () => {

@@ -90,7 +90,9 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
   const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
   // Sub tabs for employees: My Requests (manage their own, never approve / reject them), Received Requests (swaps
   // asking them: accept or decline) and, for approvers, Team Requests (decide the others'). Admin (no employee) sees one list.
-  const views: ShiftRequestView[] = employeeId === null || pinned !== undefined ? [] : [
+  // Your own profile's Shift Allocation splits like the page (My Requests, Received Requests); anyone else's profile is one list of theirs.
+  const ownAllocations = pinned !== undefined && isSelf(pinned) && kind === 'allocations';
+  const views: ShiftRequestView[] = ownAllocations ? ['mine', 'received'] : employeeId === null || pinned !== undefined ? [] : [
     ...(kind === 'allocations' || can(P.approve) ? ['mine' as const] : []),
     ...(kind === 'allocations' ? ['received' as const] : []),
     ...(can(P.approve) ? ['team' as const] : []),
@@ -104,13 +106,13 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
   // Requests are made and edited only by the employee themselves; approvers decide the team's, they never raise or rewrite them.
   const mineOnly = (key: string) => employeeId !== null && !team && forView(key);
   const allowed = pinned !== undefined
-    ? { create: reaches(P.create, pinned) && isSelf(pinned), edit: reaches(P.edit, pinned) && isSelf(pinned), delete: reaches(P.delete, pinned), approve: can(P.approve), export: can(P.export) }
+    ? { create: reaches(P.create, pinned) && isSelf(pinned) && view !== 'received', edit: reaches(P.edit, pinned) && isSelf(pinned) && view !== 'received', delete: reaches(P.delete, pinned) && view !== 'received', approve: can(P.approve) && view !== 'received', export: can(P.export) }
     : { create: mineOnly(P.create), edit: mineOnly(P.edit), delete: forView(P.delete), approve: can(P.approve) && (!split || team), export: can(P.export) };
   const { data: lookups } = useEmployeeLookups();
   const m = useShiftRequestMutations();
 
   const list = useRequestList<ShiftRequestSortKey>('created');
-  const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
+  const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && !split && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
   const sections = useMemo(() => (pinned === undefined ? (x: FilterSection[]) => x : forProfile)(shiftRequestFilterSections(lookups)), [lookups, pinned]);

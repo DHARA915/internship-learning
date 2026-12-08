@@ -92,6 +92,12 @@ describe('/api/rotating-shift-assigns', () => {
     expect(repo.create).toHaveBeenCalledWith('shift', expect.objectContaining({ employee_id: 11, rotation_id: 3, based_on: 'after', rotate_after_days: 7, rotate_every: null }), expect.anything());
   });
 
+  it('create: an approved request only clashes from the rotation start date (checked from that day)', async () => {
+    const agent = await signedIn();
+    await agent.post(URL).send(FORM);
+    expect(repo.openRequest).toHaveBeenLastCalledWith('shift', 11, FORM.start_date);
+  });
+
   it('create: says under Employees why someone cannot be assigned', async () => {
     const agent = await signedIn();
     repo.activeFor.mockResolvedValue(ROW as never);
