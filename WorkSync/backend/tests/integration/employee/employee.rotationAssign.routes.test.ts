@@ -149,6 +149,37 @@ describe('/api/rotating-shift-assigns', () => {
     expect((await (await signedIn(grants('own'))).get(URL)).status).toBe(403);
   });
 
+  it('nobody but Super Admin assigns or changes their own rotation (a manager sees their own row read only)', async () => {
+    const manager = await signedIn(grants('direct_reports', 'view', 'create', 'edit', 'delete')); // signed in as employee 9
+    const own = { ...ROW, employee: person(9) };
+    repo.list.mockResolvedValue([own, ROW] as never);
+    repo.findById.mockResolvedValue(own as never);
+    const rows = (await manager.get(URL)).body.data;
+    expect(rows.find((r: { employee: { id: number } }) => r.employee.id === 9).can).toEqual({ edit: false, archive: false, delete: false });
+    expect(rows.find((r: { employee: { id: number } }) => r.employee.id === 11).can).toEqual({ edit: true, archive: true, delete: true });
+    const res = await manager.post(URL).send({ ...FORM, employee_ids: [9] });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.employee_ids).toBe("You can't assign your own rotation. Your reporting manager or HR does that.");
+    expect(repo.create).not.toHaveBeenCalled();
+    expect((await manager.put(`${URL}/5`).send(FORM)).status).toBe(403);
+    expect((await manager.post(`${URL}/5/archive`)).status).toBe(409);
+    expect((await manager.delete(`${URL}/5`)).status).toBe(403);
+    // The form does not offer them either.
+    repo.options.mockResolvedValue({ employees: [{ id: 9 }, { id: 11 }], rotations: [] } as never);
+    expect((await manager.get(`${URL}/options`)).body.employees).toEqual([{ id: 11 }]);
+    // Super Admin may.
+    repo.findById.mockResolvedValue(own as never);
+    expect((await (await signedIn()).put(`${URL}/5`).send(FORM)).status).toBe(200);
+  });
+
+  it('view and status filters reach the repository (My / Team tabs, Active / Inactive pills)', async () => {
+    const agent = await signedIn(grants('direct_reports', 'view'));
+    await agent.get(`${URL}?view=mine&status=inactive`);
+    expect(repo.list).toHaveBeenLastCalledWith('shift', expect.objectContaining({ view: 'mine', status: 'inactive' }), expect.anything());
+    await agent.get(URL);
+    expect(repo.list.mock.calls.at(-1)![1].status).toBeUndefined(); // no status = both
+  });
+
   it('the job moves started rotations to today\'s step', async () => {
     const { rotationAssignService } = await import('../../../src/services/employee/employee.rotationAssign.service.js');
     repo.started.mockResolvedValue([ROW] as never);

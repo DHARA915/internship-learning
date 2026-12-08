@@ -66,6 +66,8 @@ export const shiftRosterService = {
     const scheduled = new Set(schedules.map((s) => s.shift_id));
     const override = new Map(overrides.map((o) => [`${o.employee_id}:${o.roster_date}`, o]));
     const editable = editCtxScope ? await repo.inScope(ids, { scope: editCtxScope, employeeId: access.employeeId }) : new Set<number>();
+    // Your own days are set by someone above you (Super Admin aside).
+    if (!access.all && access.employeeId) editable.delete(access.employeeId);
     const date0 = today();
 
     const rows: RosterRow[] = employees.map((e) => {
@@ -105,6 +107,7 @@ export const shiftRosterService = {
     const input = shiftRosterEntrySchema.parse(body);
     await accessService.requireReach(actor.access, R.edit, [input.employee_id]);
     const errors: Record<string, string> = {};
+    if (!actor.access.all && input.employee_id === actor.access.employeeId) errors.employee_id = "You can't change your own roster. Your reporting manager or HR does that.";
     const to = input.date_to ?? input.date_from;
     const emp = await repo.employee(input.employee_id);
     if (!emp) errors.employee_id = 'This employee no longer exists';

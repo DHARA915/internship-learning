@@ -27,6 +27,7 @@ export const shiftRosterRepository = {
       q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
     }
     if (f.employee_id) q.where('e.id', f.employee_id);
+    if (f.ids) q.whereIn('e.id', f.ids.split(',').map(Number));
     for (const k of WORK_FILTERS) if (f[k]) q.where(`w.${k}`, f[k]!);
     const [counted] = await q.clone().count<{ count: string }[]>('e.id as count');
     const rows = await q.orderByRaw(NAME('e')).orderBy('e.id').limit(f.per_page).offset((f.page - 1) * f.per_page)

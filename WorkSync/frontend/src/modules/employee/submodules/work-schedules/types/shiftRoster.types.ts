@@ -41,6 +41,8 @@ export interface ShiftRosterParams {
   shift_id?: string;
   work_type_id?: string;
   reporting_manager_id?: string;
+  /** Export: only these employees (comma-separated ids). */
+  ids?: string;
   page?: number;
   per_page?: number;
 }

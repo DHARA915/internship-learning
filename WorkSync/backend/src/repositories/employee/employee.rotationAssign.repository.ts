@@ -47,7 +47,9 @@ export const rotationAssignRepository = {
   async list(kind: RotationKind, f: RotationAssignQuery, ctx: ScopeCtx): Promise<RotationAssignRow[]> {
     const k = KINDS[kind];
     const q = applyEmployeeScope(base(k).select(...columns(k)), 'a.employee_id', ctx);
-    q.where('a.is_active', f.status !== 'archived');
+    if (f.status) q.where('a.is_active', f.status === 'active');
+    if (f.view === 'mine') q.where('a.employee_id', ctx.employeeId ?? 0);
+    if (f.view === 'team' && ctx.employeeId) q.whereNot('a.employee_id', ctx.employeeId);
     if (f.search) {
       const like = `%${f.search}%`;
       q.where((w) => w.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('r.name', like));

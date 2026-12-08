@@ -1,7 +1,9 @@
 /** Rotating Shift Assign (`shift`) or Rotating Work Type Assign (`work_type`). */
 export type RotationKind = 'shift' | 'work_type';
 export type BasedOn = 'after' | 'weekend' | 'monthly';
-export type RotationAssignStatus = 'active' | 'archived';
+export type RotationAssignStatus = 'active' | 'inactive';
+/** My = the signed-in employee's own (read only); Team = everyone else's, which they assign. */
+export type RotationAssignView = 'mine' | 'team';
 export type RotationSortKey = 'employee' | 'rotation' | 'start_date' | 'created';
 
 export interface RotationPerson {
@@ -33,6 +35,7 @@ export interface RotationAssign {
 
 export interface RotationAssignListParams {
   status?: RotationAssignStatus;
+  view?: RotationAssignView;
   search?: string;
   name_or_badge?: string;
   employee_id?: string;

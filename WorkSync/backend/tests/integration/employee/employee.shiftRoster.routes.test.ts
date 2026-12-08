@@ -97,6 +97,24 @@ describe('/api/shift-roster', () => {
     expect((await agent.put('/api/shift-roster/entries').send({ employee_id: 11, date_from: '2099-01-01', shift_id: 9 })).body.errors.shift_id).toMatch(/no longer exists/);
   });
 
+  it('your own days are not editable for you (set by someone above), except for Super Admin', async () => {
+    repo.employees.mockResolvedValue({ rows: [{ ...EMP, id: 9 }, EMP], total: 2 });
+    const manager = await signedIn(grants('direct_reports', 'view', 'edit')); // employee 9
+    expect((await manager.get(`/api/shift-roster?${WEEK}`)).body.editable_ids).toEqual([11]);
+    repo.employee.mockResolvedValue({ id: 9, name: 'Hannah', is_active: true });
+    const res = await manager.put('/api/shift-roster/entries').send({ employee_id: 9, date_from: '2099-01-01', shift_id: 2 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.employee_id).toMatch(/own roster/);
+    expect(repo.setEntries).not.toHaveBeenCalled();
+    expect((await (await signedIn()).put('/api/shift-roster/entries').send({ employee_id: 9, date_from: '2099-01-01', shift_id: 2 })).status).toBe(200);
+  });
+
+  it('export can be limited to the selected employees', async () => {
+    const hr = await signedIn(grants('all', 'view', 'export'));
+    await hr.get(`/api/shift-roster/export?${WEEK}&ids=11,12`);
+    expect(repo.employees).toHaveBeenLastCalledWith(expect.objectContaining({ ids: '11,12' }), expect.anything());
+  });
+
   it('roles: employees view their own only and cannot edit; a manager may edit; export needs its own grant', async () => {
     const employee = await signedIn(grants('own', 'view'));
     expect((await employee.get(`/api/shift-roster?${WEEK}`)).body.editable_ids).toEqual([]);

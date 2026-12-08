@@ -17,6 +17,7 @@ type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null
 
 const KEYS = { shift: P.rotatingShift, work_type: P.rotatingWorkType } as const;
 const FEATURE = { shift: 'rotating_shift', work_type: 'rotating_work_type' } as const;
+const SELF_MESSAGE = "You can't assign your own rotation. Your reporting manager or HR does that.";
 const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
 const ruleOf = (r: Pick<RotationAssignRow, 'start_date' | 'based_on' | 'rotate_after_days' | 'rotate_every'>): RotationRule => r;
 
@@ -52,11 +53,17 @@ export const rotationAssignService = {
     };
     const [edit, del] = await Promise.all([reach(k.edit), reach(k.delete)]);
     const date = today();
+    // Nobody (but Super Admin) changes their own rotation: it is set by someone above them.
+    const mine = (id: number) => !access.all && id === access.employeeId;
     return rows.map((r) => ({
       ...r,
       rotate: describeRule(r),
       ...derive(r, date),
-      can: { edit: r.is_active && edit.has(r.employee.id), archive: edit.has(r.employee.id), delete: del.has(r.employee.id) },
+      can: {
+        edit: r.is_active && edit.has(r.employee.id) && !mine(r.employee.id),
+        archive: edit.has(r.employee.id) && !mine(r.employee.id),
+        delete: del.has(r.employee.id) && !mine(r.employee.id),
+      },
     }));
   },
 
@@ -77,7 +84,9 @@ export const rotationAssignService = {
     const k = KEYS[kind];
     // The form's employees follow the create (else edit, else view) scope; the rotations are the same for everyone.
     const key = [k.create, k.edit].find((x) => accessService.can(access, x)) ?? k.view;
-    return repo.options(kind, accessService.require(access, key));
+    const options = await repo.options(kind, accessService.require(access, key));
+    // You can't assign yourself a rotation (Super Admin aside), so you aren't offered in the list.
+    return access.all || !access.employeeId ? options : { ...options, employees: options.employees.filter((e) => e.id !== access.employeeId) };
   },
 
   /**
@@ -112,7 +121,10 @@ export const rotationAssignService = {
     else if (!rotation.steps) errors.rotation_id = `This ${KINDS[kind].title.toLowerCase()} has no ${KINDS[kind].noun}s yet. Add them in Configuration first`;
     if (!actor.access.all && input.start_date < today()) errors.start_date = "The start date can't be in the past";
     const problems: string[] = [];
-    for (const id of input.employee_ids) {
+    if (!actor.access.all && actor.access.employeeId && input.employee_ids.includes(actor.access.employeeId)) {
+      problems.push(SELF_MESSAGE);
+    }
+    for (const id of input.employee_ids.filter((x) => x !== actor.access.employeeId || actor.access.all)) {
       const p = await this.problem(kind, id);
       if (p) problems.push(p);
     }

@@ -19,6 +19,8 @@ export const shiftRosterQuerySchema = z.object({
   shift_id: optionalId,
   work_type_id: optionalId,
   reporting_manager_id: optionalId,
+  /** Export: only these employees (comma-separated ids). */
+  ids: z.string().regex(/^\d+(,\d+)*$/).optional().catch(undefined),
   page: z.coerce.number().int().min(1).default(1).catch(1),
   per_page: z.coerce.number().int().min(1).max(200).default(25).catch(25),
 });

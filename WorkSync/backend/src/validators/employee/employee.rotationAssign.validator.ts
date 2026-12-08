@@ -40,8 +40,10 @@ export const rotationAssignUpdateSchema = z.object({ ...rule }).superRefine(chec
 export type RotationAssignUpdateInput = z.infer<typeof rotationAssignUpdateSchema>;
 
 export const rotationAssignQuerySchema = z.object({
-  /** Active / Archived tab. */
-  status: z.enum(['active', 'archived']).default('active').catch('active'),
+  /** Active / Inactive (archived) filter; none = both. */
+  status: z.enum(['active', 'inactive']).optional().catch(undefined),
+  /** mine = the viewer's own assignments (read only); team = everyone else's. */
+  view: z.enum(['mine', 'team']).optional().catch(undefined),
   search: z.string().trim().max(100).optional(),
   name_or_badge: z.string().trim().max(100).optional(),
   employee_id: idList,
