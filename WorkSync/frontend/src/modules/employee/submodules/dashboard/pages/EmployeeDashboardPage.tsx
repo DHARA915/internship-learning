@@ -35,7 +35,7 @@ const WIDGETS: Record<DashboardView, DashboardWidget[]> = {
   ],
   team: [
     { key: 'work_types', label: 'Work Type Distribution' }, { key: 'shifts', label: 'Shift Distribution' }, { key: 'departments', label: 'Department Distribution' },
-    { key: 'per_manager', label: 'Employees Per Reporting Manager' }, { key: 'turnover', label: 'Hire vs Turnover' }, { key: 'job_positions', label: 'Job Position Headcount by Department' },
+    { key: 'per_manager', label: 'Employees Per Reporting Manager' }, { key: 'turnover', label: 'Hire vs Turnover' }, { key: 'position_headcount', label: 'Headcount by Job Position' },
   ],
   personal: [{ key: 'my_week', label: 'My Week' }, { key: 'my_rotations', label: 'My Rotations' }],
 };
@@ -76,6 +76,15 @@ function chartFor(key: string, charts: DashboardCharts): ReactNode {
           groups={charts.job_positions.rows.map((r) => ({
             name: String(r.department),
             segments: charts.job_positions.positions.filter((p) => Number(r[p] ?? 0) > 0).map((p) => ({ name: p, value: Number(r[p]) })),
+          }))} />
+      </ChartCard>
+    );
+    case 'position_headcount': return (
+      <ChartCard title="Headcount by Job Position" subtitle="Active team members per job position, stacked by department">
+        <GroupedStackChart moreLabel={(n) => `+${n} Departments`} emptyText="No employees to show"
+          groups={charts.position_headcount.rows.map((r) => ({
+            name: String(r.position),
+            segments: charts.position_headcount.departments.filter((d) => Number(r[d] ?? 0) > 0).map((d) => ({ name: d, value: Number(r[d]) })),
           }))} />
       </ChartCard>
     );
@@ -138,7 +147,7 @@ export default function EmployeeDashboardPage() {
       )}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid gap-5 self-start lg:grid-cols-2">
-          {visible.map((w) => <div key={w.key} className={cn('min-w-0', (w.key === 'job_positions' || w.key === 'my_week') && 'lg:col-span-2')}>{body(w.key)}</div>)}
+          {visible.map((w) => <div key={w.key} className={cn('min-w-0', (w.key === 'job_positions' || w.key === 'position_headcount' || w.key === 'my_week') && 'lg:col-span-2')}>{body(w.key)}</div>)}
           {!visible.length && <p className="text-sm text-text-soft">All widgets are hidden. Use Customize to show them again.</p>}
         </div>
         <Side data={data} />

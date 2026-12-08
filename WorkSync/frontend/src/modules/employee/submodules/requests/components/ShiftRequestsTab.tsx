@@ -85,14 +85,15 @@ const HIDDEN_BY_DEFAULT: Record<ShiftRequestTabKind, string[]> = {
  * Actions, Create), "Select (N)", the status legend (filters by status), status-coloured rows, the column chooser,
  * Group By and Approve / Reject / Duplicate / Edit / Delete per row. What each row allows comes from the server (`can`).
  */
-export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: RequestTabConfig; kind: ShiftRequestTabKind; employeeId?: number }) {
+export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: RequestTabConfig; kind: ShiftRequestTabKind; employeeId?: number }) {
   // `pinned`: shown inside one employee's profile: only that employee's requests, and new ones are for them.
   const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
+  // On someone else's profile the list is that employee's. On your own profile it works exactly like the page: your requests and, for approvers, the team's.
+  const own = profileOf !== undefined && isSelf(profileOf);
+  const pinned = own ? undefined : profileOf;
   // Sub tabs for employees: My Requests (manage their own, never approve / reject them), Received Requests (swaps
   // asking them: accept or decline) and, for approvers, Team Requests (decide the others'). Admin (no employee) sees one list.
-  // Your own profile's Shift Allocation splits like the page (My Requests, Received Requests); anyone else's profile is one list of theirs.
-  const ownAllocations = pinned !== undefined && isSelf(pinned) && kind === 'allocations';
-  const views: ShiftRequestView[] = ownAllocations ? ['mine', 'received'] : employeeId === null || pinned !== undefined ? [] : [
+  const views: ShiftRequestView[] = employeeId === null || pinned !== undefined ? [] : [
     ...(kind === 'allocations' || can(P.approve) ? ['mine' as const] : []),
     ...(kind === 'allocations' ? ['received' as const] : []),
     ...(can(P.approve) ? ['team' as const] : []),
@@ -188,7 +189,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
 
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={pinned === undefined ? <MyShiftBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
+      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined ? <MyShiftBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
         onFilter={() => list.setFilterOpen(true)} onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,
@@ -222,7 +223,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: pinned }: { tab: Reque
       </div>
 
       <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...(shown ? handlersFor(shown) : handlers)} />
-      <ShiftRequestFormDialog target={form} kind={kind} lockedEmployee={pinned} onClose={() => setForm(null)} />
+      <ShiftRequestFormDialog target={form} kind={kind} lockedEmployee={profileOf} onClose={() => setForm(null)} />
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(v) => { list.setFilters(v); list.setFilterOpen(false); }} />

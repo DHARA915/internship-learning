@@ -53,9 +53,11 @@ const NOTE: Record<RotationAssignView, string> = {
  * (Archive, Un-Archive, Delete), Create, "Select (N)", Active / Inactive pills and My / Team tabs, the column chooser and Group By.
  * What each row allows comes from the server (`can`), so a manager only changes the team.
  */
-export function RotationAssignTab({ kind, employeeId: pinned }: { kind: RotationKind; /** Shown inside one employee's profile: only theirs, and a new one is for them. */ employeeId?: number }) {
+export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: RotationKind; /** Shown inside one employee's profile: only theirs, and a new one is for them. */ employeeId?: number }) {
   const c = ROTATION_CONFIG[kind];
   const { can, employeeId, reaches, isSelf, isSuperAdmin } = usePermission();
+  // On someone else's profile the list is that employee's. On your own profile it works like the page: Assign (the team) and My (yours).
+  const pinned = profileOf !== undefined && isSelf(profileOf) ? undefined : profileOf;
   // Anyone who can assign gets two tabs: Assign (the team, never themselves) and My (their own, read only; set by someone above them).
   const canManage = can(c.perms.create) || can(c.perms.edit) || can(c.perms.delete);
   const views: RotationAssignView[] = employeeId === null || pinned !== undefined || !canManage ? [] : ['team', 'mine'];

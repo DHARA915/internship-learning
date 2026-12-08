@@ -63,9 +63,10 @@ describe('/api/employee-dashboard', () => {
       ['Document Requests', 4], ['Work Type Requests', 3], ['Shift Requests', 1], ['Shift Allocation Requests', 2],
     ]);
     expect(res.body.total_employees).toBe(10);
-    expect(Object.keys(res.body.charts)).toEqual(['work_types', 'shifts', 'departments', 'per_manager', 'turnover', 'job_positions']);
+    expect(Object.keys(res.body.charts)).toEqual(['work_types', 'shifts', 'departments', 'per_manager', 'turnover', 'job_positions', 'position_headcount']);
     expect(res.body.charts.turnover.months).toHaveLength(6);
     expect(res.body.charts.job_positions.rows[0]).toMatchObject({ department: 'Eng', Dev: 3, QA: 1 });
+    expect(res.body.charts.position_headcount.rows[0]).toMatchObject({ position: 'Dev', Eng: 3 });
     expect(res.body.expiring_documents.rows[0].days_left).toBeGreaterThan(0);
   });
 

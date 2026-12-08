@@ -114,13 +114,26 @@ export const employeeDashboardService = {
       }),
     };
 
+    // Headcount by job position, each bar stacked by department (the team dashboard's chart; `jobs` is already limited to the viewer's scope).
+    const posAll = new Map<string, number>();
+    for (const r of jobs) posAll.set(r.position, (posAll.get(r.position) ?? 0) + r.value);
+    const topPos = [...posAll.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([p]) => p);
+    const positionHeadcount = {
+      departments: [...deptTotals.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => d),
+      rows: topPos.map((position) => {
+        const rec: Record<string, string | number> = { position };
+        for (const r of jobs.filter((x) => x.position === position)) rec[r.department] = ((rec[r.department] as number | undefined) ?? 0) + r.value;
+        return rec;
+      }),
+    };
+
     return {
       view, date, cards,
       total_employees: headcount,
       charts: {
         work_types: topSlices(workTypes), shifts: topSlices(shifts), departments: topSlices(departments), per_manager: perManager,
         turnover: { rate, months: monthly, by_department: byDepartment },
-        job_positions: jobPositions,
+        job_positions: jobPositions, position_headcount: positionHeadcount,
       },
       new_employees: joined, expiring_documents: expiringDocuments,
     };

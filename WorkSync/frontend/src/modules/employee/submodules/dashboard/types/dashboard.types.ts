@@ -17,6 +17,8 @@ export interface DashboardCharts {
   per_manager: Slice[];
   turnover: { rate: number; months: TurnoverMonth[]; by_department: { department: string; hires: number; leavers: number }[] };
   job_positions: { positions: string[]; rows: Record<string, string | number>[] };
+  /** Headcount per job position, stacked by department. */
+  position_headcount: { departments: string[]; rows: Record<string, string | number>[] };
 }
 
 export interface DashboardWeekDay { date: string; shift_name: string | null; off: boolean; source: RosterSource; start_time: string | null; end_time: string | null }
