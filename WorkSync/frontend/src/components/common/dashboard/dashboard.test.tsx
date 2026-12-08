@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { FileText } from 'lucide-react';
-import { DonutChart, GroupedStackChart, ListCard, StatCard, applyLayout } from '.';
+import { DonutChart, GroupedStackChart, ListCard, StatCard, applyLayout, wideRowKeys } from '.';
 
 describe('dashboard building blocks', () => {
   it('StatCard shows label, number and hint, and links when given a target', () => {
@@ -54,6 +54,15 @@ describe('dashboard building blocks', () => {
     expect(screen.queryByText('Finance')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '+2 Departments' }));
     expect(screen.getByText('Finance')).toBeInTheDocument();
+  });
+
+  it('wideRowKeys gives a wide widget a full row only when it starts one', () => {
+    const w = (...keys: string[]) => keys.map((key) => ({ key }));
+    const wide = new Set(['w']);
+    expect([...wideRowKeys(w('a', 'b', 'w'), wide)]).toEqual(['w']);
+    expect([...wideRowKeys(w('a', 'w', 'b'), wide)]).toEqual([]);
+    expect([...wideRowKeys(w('w', 'a', 'b'), wide)]).toEqual(['w']);
+    expect([...wideRowKeys(w('a', 'w', 'w'), new Set(['w']))]).toEqual(['w']);
   });
 
   it('GroupedStackChart ignores groups with nothing in them, and says so when all are empty', () => {

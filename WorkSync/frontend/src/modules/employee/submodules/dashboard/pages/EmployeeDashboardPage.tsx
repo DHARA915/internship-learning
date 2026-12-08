@@ -3,7 +3,7 @@ import { FileText } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
-import { CustomizeDashboard, DashboardHeader, StatCard, applyLayout, type DashboardLayout } from '@/components/common/dashboard';
+import { CustomizeDashboard, DashboardHeader, StatCard, applyLayout, wideRowKeys, type DashboardLayout } from '@/components/common/dashboard';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
@@ -38,17 +38,8 @@ export default function EmployeeDashboardPage() {
   const layout = layouts?.[view];
   const widgets = WIDGETS[view];
   const { visible } = useMemo(() => applyLayout(widgets, layout), [widgets, layout]);
-  // The wide charts take a whole row, but only when they start one: after an odd number of cards they sit in the open cell, so the order set in Customize is the order shown (no gaps, no cards jumping ahead).
-  const fullRow = useMemo(() => {
-    const set = new Set<string>();
-    let col = 0;
-    for (const w of visible) {
-      const wide = WIDE.has(w.key);
-      if (wide && col === 0) { set.add(w.key); continue; }
-      col = (col + 1) % 2;
-    }
-    return set;
-  }, [visible]);
+  // Wide charts take a whole row only when they start one, so the order set in Customize is the order shown.
+  const fullRow = useMemo(() => wideRowKeys(visible, WIDE), [visible]);
 
   if (error) return <EmptyState title={error.message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>;
   if (isLoading || !data) return <p className="p-6 text-sm text-text-soft">Loading…</p>;
