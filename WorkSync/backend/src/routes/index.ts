@@ -7,6 +7,7 @@ import { preferenceRouter } from './auth/auth.preference.routes.js';
 import { rotatingShiftAssignRouter, rotatingWorkTypeAssignRouter } from './employee/employee.rotationAssign.routes.js';
 import { shiftRosterRouter } from './employee/employee.shiftRoster.routes.js';
 import { employeeDashboardRouter } from './employee/employee.dashboard.routes.js';
+import { liveRouter } from './live.routes.js';
 import { employeeRouter } from './employee/employee.employees.routes.js';
 import { configurationRouter } from './employee/employee.configuration.routes.js';
 import { lookupRouter } from './employee/employee.lookup.routes.js';
@@ -26,6 +27,7 @@ const session = [authenticate, requirePasswordChanged];
 
 apiRouter.use('/auth', authRouter);
 apiRouter.use('/preferences', session, preferenceRouter);
+apiRouter.use('/live', session, liveRouter);
 apiRouter.use('/employee-dashboard', session, employeeDashboardRouter);
 apiRouter.use('/employees', session, employeeRouter);
 apiRouter.use('/lookups', session, lookupRouter);

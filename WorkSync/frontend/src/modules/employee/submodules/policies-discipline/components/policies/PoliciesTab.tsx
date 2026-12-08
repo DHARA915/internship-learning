@@ -10,8 +10,8 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { usePolicies, usePolicyMutations } from '@/hooks/queries/employee/usePolicies';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
-import { endpoints } from '@/services/http/endpoints';
 import { TOOLBAR_SEARCH_CLASS, type PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { PolicyListItem } from '../../types/policy.types';
 import { TabPanel } from '../TabPanel';
@@ -35,7 +35,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   const query = useDebounce(search.trim(), 300);
   const { data: policies = [], isLoading, error, refetch } = usePolicies({ search: query || undefined });
   // New, edited, published or deleted policies show up at once for everyone who has this page open.
-  useLiveRefresh(endpoints.policies.events, queryKeys.policies.all);
+  useLiveRefresh(LIVE_TOPICS.policies, queryKeys.policies.all);
   const { publish, remove } = usePolicyMutations();
 
   const [form, setForm] = useState<'new' | number | null>(null);

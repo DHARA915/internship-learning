@@ -1,7 +1,7 @@
 /** Every API path in one place. Module services import from here. */
 /** Rotating Shift Assign / Rotating Work Type Assign share one API shape. */
 const rotationEndpoints = (base: string) => ({
-  list: base, options: `${base}/options`, events: `${base}/events`, bulkActive: `${base}/bulk-active`, bulkDelete: `${base}/bulk-delete`,
+  list: base, options: `${base}/options`, bulkActive: `${base}/bulk-active`, bulkDelete: `${base}/bulk-delete`,
   byId: (id: number) => `${base}/${id}`, action: (id: number, action: 'archive' | 'unarchive') => `${base}/${id}/${action}`,
 });
 
@@ -72,7 +72,6 @@ export const endpoints = {
   orgChart: '/org-chart',
   policies: {
     list: '/policies',
-    events: '/policies/events',
     byId: (id: number) => `/policies/${id}`,
     publish: (id: number) => `/policies/${id}/publish`,
     attachments: (id: number) => `/policies/${id}/attachments`,
@@ -102,7 +101,6 @@ export const endpoints = {
     list: '/shift-requests',
     export: '/shift-requests/export',
     options: '/shift-requests/options',
-    events: '/shift-requests/events',
     myShift: '/shift-requests/my-shift',
     bulk: (action: 'approve' | 'reject' | 'delete') => `/shift-requests/bulk-${action}`,
     byId: (id: number) => `/shift-requests/${id}`,
@@ -111,13 +109,12 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
-  shiftRoster: { list: '/shift-roster', export: '/shift-roster/export', options: '/shift-roster/options', events: '/shift-roster/events', entries: '/shift-roster/entries' },
+  shiftRoster: { list: '/shift-roster', export: '/shift-roster/export', options: '/shift-roster/options', entries: '/shift-roster/entries' },
   workTypeRequests: {
     list: '/work-type-requests',
     export: '/work-type-requests/export',
     options: '/work-type-requests/options',
     myWorkType: '/work-type-requests/my-work-type',
-    events: '/work-type-requests/events',
     bulk: (action: 'approve' | 'reject' | 'delete') => `/work-type-requests/bulk-${action}`,
     byId: (id: number) => `/work-type-requests/${id}`,
     action: (id: number, action: 'approve' | 'reject' | 'comments') => `/work-type-requests/${id}/${action}`,
@@ -125,7 +122,6 @@ export const endpoints = {
   documentRequests: {
     list: '/document-requests',
     options: '/document-requests/options',
-    events: '/document-requests/events',
     bulkDelete: '/document-requests/bulk-delete',
     byId: (id: number) => `/document-requests/${id}`,
     item: (id: number) => `/document-requests/items/${id}`,

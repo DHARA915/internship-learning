@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
-import { endpoints } from '@/services/http/endpoints';
 import { TabbedCard } from '@/components/common/TabbedCard';
 import { REQUEST_TABS, type RequestTab } from '../constants/requests.tabs';
 import { ShiftRequestsTab } from '../components/ShiftRequestsTab';
@@ -16,9 +16,9 @@ export default function RequestsPage() {
   const { can } = usePermission();
   const tabs = useMemo(() => REQUEST_TABS.filter((t) => can(t.permission)), [can]);
   // Requests made, answered or decided by other users show up without a page reload.
-  useLiveRefresh(endpoints.shiftRequests.events, queryKeys.shiftRequests.all, can(PERMISSIONS.shiftRequest.view));
-  useLiveRefresh(endpoints.workTypeRequests.events, queryKeys.workTypeRequests.all, can(PERMISSIONS.workTypeRequest.view));
-  useLiveRefresh(endpoints.documentRequests.events, queryKeys.documentRequests.all, can(PERMISSIONS.documentRequest.view));
+  useLiveRefresh(LIVE_TOPICS.shiftRequests, queryKeys.shiftRequests.all, can(PERMISSIONS.shiftRequest.view));
+  useLiveRefresh(LIVE_TOPICS.workTypeRequests, queryKeys.workTypeRequests.all, can(PERMISSIONS.workTypeRequest.view));
+  useLiveRefresh(LIVE_TOPICS.documentRequests, queryKeys.documentRequests.all, can(PERMISSIONS.documentRequest.view));
 
   return (
     <TabbedCard<RequestTab> title="Requests" tabs={tabs} label="Requests">

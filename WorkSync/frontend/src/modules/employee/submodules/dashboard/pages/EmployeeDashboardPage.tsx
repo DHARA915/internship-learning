@@ -10,11 +10,11 @@ import {
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { usePreference } from '@/hooks/queries/auth/usePreference';
 import { useEmployeeDashboard } from '@/hooks/queries/employee/useEmployeeDashboard';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { endpoints } from '@/services/http/endpoints';
 import { formatDate } from '@/utils/date';
 import type { DashboardCharts, DashboardView, EmployeeDashboard } from '../types/dashboard.types';
 import { DocumentsToExpire } from '../components/DocumentsToExpire';
@@ -103,9 +103,9 @@ export default function EmployeeDashboardPage() {
   const { can } = usePermission();
   const { data, isLoading, error, refetch } = useEmployeeDashboard();
   // A request decided or a shift changed by someone else updates the numbers without a reload.
-  useLiveRefresh(endpoints.shiftRequests.events, queryKeys.employeeDashboard.all, can(PERMISSIONS.shiftRequest.view));
-  useLiveRefresh(endpoints.workTypeRequests.events, queryKeys.employeeDashboard.all, can(PERMISSIONS.workTypeRequest.view));
-  useLiveRefresh(endpoints.documentRequests.events, queryKeys.employeeDashboard.all, can(PERMISSIONS.documentRequest.view));
+  useLiveRefresh(LIVE_TOPICS.shiftRequests, queryKeys.employeeDashboard.all, can(PERMISSIONS.shiftRequest.view));
+  useLiveRefresh(LIVE_TOPICS.workTypeRequests, queryKeys.employeeDashboard.all, can(PERMISSIONS.workTypeRequest.view));
+  useLiveRefresh(LIVE_TOPICS.documentRequests, queryKeys.employeeDashboard.all, can(PERMISSIONS.documentRequest.view));
 
   const view = data?.view ?? 'company';
   const [layouts, saveLayouts] = usePreference<Partial<Record<DashboardView, DashboardLayout>>>(PREFERENCE_KEYS.employeeDashboardLayout);
