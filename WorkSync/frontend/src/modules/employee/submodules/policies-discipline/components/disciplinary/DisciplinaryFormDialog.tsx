@@ -25,7 +25,6 @@ interface Values { employee_ids: string[]; action_type_id: string; description: 
 type Errors = Partial<Record<keyof Values | 'attachment', string>>;
 
 const DESCRIPTION_MAX = 255;
-const CREATE_ACTION = '__create__';
 const today = () => new Date().toLocaleDateString('en-CA');
 const empty = (): Values => ({ employee_ids: [], action_type_id: '', description: '', start_date: today(), unit_in: 'days', days: '1', hours: '00:00' });
 
@@ -108,7 +107,6 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const canCreateType = can(P.configTab['disciplinary-action-types'].create);
   const typeOptions = [
     ...types.map((currentType) => ({ value: String(currentType.id), label: currentType.name })),
-    ...(canCreateType ? [{ value: CREATE_ACTION, label: 'Create Action' }] : []),
   ];
 
   const set = (patch: Partial<Values>) => {
@@ -183,7 +181,8 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
 
               <FormField type="select" name="action_type_id" id="da-action" label="Action" required placeholder="---Choose Action---"
                 options={typeOptions} value={values.action_type_id} error={errors.action_type_id}
-                onChange={(value) => (value === CREATE_ACTION ? setNewType(true) : set({ action_type_id: value }))} />
+                onCreate={canCreateType ? () => setNewType(true) : undefined} createLabel="Create New Action"
+                onChange={(value) => set({ action_type_id: value })} />
 
               <FormField type="textarea" name="description" id="da-description" label="Description" required rows={3} maxLength={DESCRIPTION_MAX}
                 placeholder="Description" value={values.description} onChange={(value) => set({ description: value })} error={errors.description} />

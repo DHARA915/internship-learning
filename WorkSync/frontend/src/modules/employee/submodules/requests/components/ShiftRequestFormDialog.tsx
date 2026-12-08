@@ -9,7 +9,6 @@ import { personLabel } from './personLabel';
 import { CreateConfigItemDialog } from '../../configuration/components/CreateConfigItemDialog';
 
 /** Last option of the Requesting Shift list: opens the Configuration "Create Shift" window. */
-const CREATE_SHIFT = '__create__';
 
 export type ShiftRequestFormTarget = RequestFormTarget<ShiftRequest>;
 type Values = RequestFormValues & { shift_id: string; reallocate_to: string };
@@ -58,7 +57,6 @@ export function ShiftRequestFormDialog({ target, kind, lockedEmployee, onClose }
   const current = employees.find((employee) => String(employee.id) === values.employee_id);
   const shiftOptions = [
     ...(options?.shifts ?? []).filter((value) => value.id !== current?.shift_id).map((value) => ({ value: String(value.id), label: value.name })),
-    ...(can(PERMISSIONS.configTab.shifts.create) ? [{ value: CREATE_SHIFT, label: 'Create Shift' }] : []),
   ];
   const partnerOptions = (options?.partners ?? [])
     // Same reporting manager (the server checks it too), on the requested shift.
@@ -74,7 +72,8 @@ export function ShiftRequestFormDialog({ target, kind, lockedEmployee, onClose }
         onChange={(value) => set({ employee_id: value, shift_id: '', reallocate_to: '' })} />
       <FormField type="select" name="shift_id" id="sr-shift" label="Requesting Shift" required placeholder="Select option"
         options={shiftOptions} value={values.shift_id} error={errors.shift_id}
-        onChange={(value) => (value === CREATE_SHIFT ? setCreatingShift(true) : set({ shift_id: value, reallocate_to: '' }))} />
+        onCreate={can(PERMISSIONS.configTab.shifts.create) ? () => setCreatingShift(true) : undefined} createLabel="Create New Shift"
+        onChange={(value) => set({ shift_id: value, reallocate_to: '' })} />
       <RequestPeriodFields idPrefix="sr" values={values} errors={errors} set={set} permanent={!swap}
         afterDate={swap && (
           <FormField type="select" name="reallocate_to" id="sr-partner" label="Reallocate Employee" required

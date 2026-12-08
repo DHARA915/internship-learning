@@ -8,7 +8,7 @@ import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useRotationAssignMutations, useRotationOptions } from '@/hooks/queries/employee/useRotationAssigns';
 import { CreateConfigItemDialog } from '../../configuration/components/CreateConfigItemDialog';
 import { personLabel } from '../../requests/components/personLabel';
-import { BASED_ON, CREATE_ROTATION, MONTH_DAYS, ROTATION_CONFIG, WEEKDAYS } from '../constants/rotationAssign.config';
+import { BASED_ON, MONTH_DAYS, ROTATION_CONFIG, WEEKDAYS } from '../constants/rotationAssign.config';
 import type { BasedOn, RotationAssign, RotationKind } from '../types/rotationAssign.types';
 
 export type RotationFormTarget = { mode: 'create' } | { mode: 'edit'; row: RotationAssign } | null;
@@ -78,10 +78,7 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
     return row && !list.some((currentList) => currentList.value === String(row.employee.id)) ? [...list, { value: String(row.employee.id), label: personLabel(row.employee) }] : list;
   }, [options, row]);
   const canCreateRotation = can(PERMISSIONS.configTab[rotationConfig.configTab].create);
-  const rotationOptions = [
-    ...(options?.rotations ?? []).map((currentRow) => ({ value: String(currentRow.id), label: currentRow.name })),
-    ...(canCreateRotation ? [{ value: CREATE_ROTATION, label: `Create ${rotationConfig.rotationLabel}` }] : []),
-  ];
+  const rotationOptions = (options?.rotations ?? []).map((currentRow) => ({ value: String(currentRow.id), label: currentRow.name }));
 
   const submit = async (another: boolean) => {
     const found = validate(values, editing, rotationConfig.rotationLabel, isSuperAdmin, !!row && values.start_date !== row.start_date);
@@ -129,7 +126,8 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
                 helperText={editing ? 'The employee can\'t be changed. Delete this assignment to assign someone else.' : undefined} />
               <FormField type="select" name="rotation_id" id="ra-rotation" label={rotationConfig.rotationLabel} required placeholder="Select option"
                 options={rotationOptions} value={values.rotation_id} error={errors.rotation_id}
-                onChange={(value) => (value === CREATE_ROTATION ? setCreating(true) : set({ rotation_id: value }))} />
+                onCreate={canCreateRotation ? () => setCreating(true) : undefined} createLabel={`Create New ${rotationConfig.rotationLabel}`}
+                onChange={(value) => set({ rotation_id: value })} />
               <FormField type="date" name="start_date" id="ra-start" label="Start Date" required value={values.start_date} error={errors.start_date} onChange={(value) => set({ start_date: value })} />
               <FormField type="select" name="based_on" id="ra-based" label="Based On" required clearable={false}
                 options={BASED_ON} value={values.based_on} error={errors.based_on}

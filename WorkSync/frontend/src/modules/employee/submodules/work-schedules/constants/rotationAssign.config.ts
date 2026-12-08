@@ -27,5 +27,3 @@ export const MONTH_DAYS = [
   { value: 'last', label: 'Last day' },
 ];
 
-/** Sentinel option at the end of the Rotating Shift list: opens the Create window (Horilla). */
-export const CREATE_ROTATION = '__create__';

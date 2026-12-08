@@ -9,7 +9,6 @@ import { personLabel } from './personLabel';
 import { CreateConfigItemDialog } from '../../configuration/components/CreateConfigItemDialog';
 
 /** Last option of the Requesting Work Type list: opens the Configuration "Create Work Type" window. */
-const CREATE_WORK_TYPE = '__create__';
 
 export type WorkTypeRequestFormTarget = RequestFormTarget<WorkTypeRequest>;
 type Values = RequestFormValues & { work_type_id: string };
@@ -48,7 +47,6 @@ export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: {
   // The employee's current work type isn't offered (the server refuses it too).
   const workTypeOptions = [
     ...(options?.workTypes ?? []).filter((value) => value.id !== current?.work_type_id).map((value) => ({ value: String(value.id), label: value.name })),
-    ...(can(PERMISSIONS.configTab['work-types'].create) ? [{ value: CREATE_WORK_TYPE, label: 'Create Work Type' }] : []),
   ];
 
   const title = editing ? 'Edit Work Type Request' : target?.mode === 'duplicate' ? 'Duplicate Work Type Request' : 'Work Type Request';
@@ -58,7 +56,8 @@ export function WorkTypeRequestFormDialog({ target, lockedEmployee, onClose }: {
         options={employeeOptions} value={values.employee_id} error={errors.employee_id} disabled={!!lockedEmployee} onChange={(value) => set({ employee_id: value, work_type_id: '' })} />
       <FormField type="select" name="work_type_id" id="wtr-work-type" label="Requesting Work Type" required placeholder="Select option"
         options={workTypeOptions} value={values.work_type_id} error={errors.work_type_id}
-        onChange={(value) => (value === CREATE_WORK_TYPE ? setCreatingWorkType(true) : set({ work_type_id: value }))} />
+        onCreate={can(PERMISSIONS.configTab['work-types'].create) ? () => setCreatingWorkType(true) : undefined} createLabel="Create New Work Type"
+        onChange={(value) => set({ work_type_id: value })} />
       <RequestPeriodFields idPrefix="wtr" values={values} errors={errors} set={set} />
       <CreateConfigItemDialog type="work-types" open={creatingWorkType} onClose={() => setCreatingWorkType(false)} onCreated={(id) => id && set({ work_type_id: String(id) })} />
     </RequestFormDialog>
