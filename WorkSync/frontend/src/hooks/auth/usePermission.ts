@@ -72,6 +72,7 @@ export const PERMISSIONS = {
   attendanceClock: { use: 'attendance.clock.use' },
   attendanceActivity: { view: 'attendance.activity.view' },
   attendanceDashboard: { view: 'attendance.dashboard.view' },
+  attendanceCalendar: { view: 'attendance.calendar.view' },
   myAttendance: { view: 'attendance.my_attendance.view' },
   attendance: {
     view: 'attendance.attendance.view', create: 'attendance.attendance.create', edit: 'attendance.attendance.edit', delete: 'attendance.attendance.delete',

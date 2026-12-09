@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { DataTable } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ACTIVITY_COLUMNS, ACTIVITY_PRIMARY_COLUMN } from '../constants/activity.columns';
+import { lookupsForView } from '../../../shared/workInfoFilters';
 import { activityFilterSections } from '../constants/activity.filters';
 import type { ActivityFilters, ActivityRow, ActivityView } from '../types/clock.types';
 
@@ -45,7 +46,7 @@ export default function ActivityLogPage() {
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const sections = useMemo(() => activityFilterSections(lookups), [lookups]);
+  const sections = useMemo(() => activityFilterSections(lookupsForView(lookups, view === 'team', employeeId)), [lookups, view, employeeId]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
 

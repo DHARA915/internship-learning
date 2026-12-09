@@ -1,6 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
-import { isCleanDay, summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
+import { isCleanDay, MIN_SESSION_MINUTES, MIN_SESSION_MS, summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
 import { dayOf, formatMoment, instantAt } from '../../utils/companyTime.js';
 import { pickShift } from '../../utils/effectiveShift.js';
 import { addDays, weekdayOf } from '../../utils/rotation.js';
@@ -133,6 +133,9 @@ export const attendanceClockService = {
       const open = await repo.openActivity(employeeId, trx, true);
       if (!open) throw AppError.conflict('You are not checked in');
       const at = now < open.check_in_at ? open.check_in_at : now;
+      if (at.getTime() - open.check_in_at.getTime() < MIN_SESSION_MS) {
+        throw AppError.conflict(`You checked in less than ${MIN_SESSION_MINUTES} minute ago. Wait a moment before checking out.`);
+      }
       await repo.closeActivity(open.id, at, 'clock', trx);
       await recompute(trx, open.attendance_id, at, 'closed');
     });

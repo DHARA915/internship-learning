@@ -22,6 +22,7 @@ const DEMO_NOTE = 'Demo data';
 export async function seed(knex: Knex): Promise<void> {
   if (!(await knex('attendances').where({ notes: DEMO_NOTE }).first('id'))) await fillDemoDays(knex);
   await addDemoOvertimeRequests(knex);
+  await addDemoConfirmationRequests(knex);
 }
 
 async function fillDemoDays(knex: Knex): Promise<void> {
@@ -102,12 +103,32 @@ async function addDemoOvertimeRequests(knex: Knex): Promise<void> {
       const decided = status !== 'requested';
       await trx('attendance_requests').insert({
         employee_id: day.employee_id, attendance_date: day.attendance_date, kind: 'overtime', overtime_minutes: day.overtime_minutes,
-        description: 'Worked beyond the shift (demo data)', status, decided_by: decided ? (admin?.id ?? null) : null, decided_at: decided ? trx.fn.now() : null,
-        decision_reason: status === 'rejected' ? 'Not planned overtime (demo data)' : null,
+        description: 'Worked beyond the shift', status, decided_by: decided ? (admin?.id ?? null) : null, decided_at: decided ? trx.fn.now() : null,
+        decision_reason: status === 'rejected' ? 'Not planned overtime' : null,
       });
       await trx('attendances').where({ id: day.id }).update({
         ot_status: status === 'requested' ? 'pending' : status, approved_overtime_minutes: status === 'approved' ? day.overtime_minutes : 0,
       });
     }
   });
+}
+
+/**
+ * A few Pending demo days (a problem, not yet reviewed) already have the employee's confirmation request waiting, so a manager opening
+ * Attendance Requests sees real ones to decide. Every third such day; days that already have a request are skipped, so this is safe to run again.
+ */
+async function addDemoConfirmationRequests(knex: Knex): Promise<void> {
+  // Once is enough: picking "every third" again after some were added would add more each run.
+  if (await knex('attendance_requests').where({ kind: 'confirmation' }).first('id')) return;
+  const reasonOf = (day: { late_minutes: number; early_out_minutes: number; short_minutes: number }) => (day.late_minutes > 0 ? 'I was delayed on the way to work'
+    : day.early_out_minutes > 0 ? 'I left early with my manager\'s permission' : 'I worked from another place for the rest of the day');
+  const days = await knex('attendances as t').where({ 't.notes': DEMO_NOTE, 't.is_validated': false, 't.clock_status': 'closed', 't.source': 'clock' })
+    .where((condition) => condition.where('t.late_minutes', '>', 0).orWhere('t.early_out_minutes', '>', 0).orWhere('t.short_minutes', '>', 0))
+    .whereNotExists(knex('attendance_requests as r').whereRaw('r.employee_id = t.employee_id and r.attendance_date = t.attendance_date').whereIn('r.kind', ['attendance', 'confirmation']))
+    .orderBy('t.id').select('t.employee_id', knex.raw("to_char(t.attendance_date, 'YYYY-MM-DD') as attendance_date"), 't.late_minutes', 't.early_out_minutes', 't.short_minutes');
+  const chosen = (days as { employee_id: number; attendance_date: string; late_minutes: number; early_out_minutes: number; short_minutes: number }[]).filter((_day, index) => index % 3 === 0);
+  if (!chosen.length) return;
+  await knex('attendance_requests').insert(chosen.map((day) => ({
+    employee_id: day.employee_id, attendance_date: day.attendance_date, kind: 'confirmation', description: reasonOf(day), status: 'requested', overtime_minutes: 0,
+  })));
 }

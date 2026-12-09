@@ -1,7 +1,16 @@
+import type { PendingReason } from '../../utils/attendanceReasons.js';
+
 /** Attendance → Attendances, My Attendances, Attendance Requests and Dashboard: the shapes the API returns. */
 
 /** What the signed-in user may do with one row (the screens show only these buttons). */
-export interface DayCan { validate: boolean; edit: boolean; delete: boolean }
+export interface DayCan {
+  /** Confirm / mark pending the day directly (not while a request for it is waiting). */
+  validate: boolean; edit: boolean; delete: boolean;
+  /** The employee may ask for this day to be confirmed or corrected (their own, closed, nothing waiting). */
+  request: boolean;
+  /** A waiting request for this day is theirs to decide: the screen offers "Review request" instead of "Confirm". */
+  review: boolean;
+}
 
 export interface AttendanceDay {
   id: number;
@@ -25,6 +34,10 @@ export interface AttendanceDay {
   is_validated: boolean;
   source: string;
   notes: string | null;
+  /** Why it is Pending, empty when Confirmed or still Working. */
+  pending_reasons: PendingReason[];
+  /** The time-correction or confirmation request waiting for this day, if any. */
+  open_request: { id: number; kind: 'attendance' | 'confirmation' } | null;
   can: DayCan;
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }
@@ -32,16 +45,21 @@ export interface AttendanceList { data: AttendanceDay[]; total: number; page: nu
 export interface AttendanceSession { id: number; check_in_at: string; check_out_at: string | null; check_in_date: string; check_in_time: string; check_out_date: string | null; check_out_time: string | null; source: string }
 export interface AttendanceDetail extends AttendanceDay { sessions: AttendanceSession[]; requests: AttendanceRequest[] }
 
+export type RequestKind = 'attendance' | 'overtime' | 'confirmation';
 export interface RequestCan { edit: boolean; delete: boolean; approve: boolean; reject: boolean }
 export interface AttendanceRequest {
   id: number;
   employee: { id: number; name: string; badge_id: string; photo_url: string | null };
-  kind: 'attendance' | 'overtime';
+  kind: RequestKind;
   attendance_date: string;
   shift: string | null;
   activity_id: number | null;
   check_in_date: string | null; check_in_time: string | null; check_out_date: string | null; check_out_time: string | null;
   overtime_minutes: number;
+  /** The day as it is now, so the approver sees what the request changes (company time, HH:MM). */
+  current_in: string | null; current_out: string | null;
+  /** Why the day is Pending (a confirmation request is about exactly these). */
+  pending_reasons: PendingReason[];
   /** The day's worked minutes and overtime available, so the approver sees what the request is about. */
   worked_minutes: number | null;
   day_overtime_minutes: number | null;
@@ -64,3 +82,30 @@ export interface DashboardData {
   trend: { date: string; present: number; late: number; worked_minutes: number }[];
   pending: { attendance_requests: number; overtime_requests: number; to_validate: number };
 }
+
+/** Attendance → Calendar: Confirmed days only. */
+export interface CalendarDay {
+  date: string;
+  /** How many Confirmed days that date has (one per employee). */
+  confirmed: number;
+  worked_minutes: number;
+  approved_overtime_minutes: number;
+  /** First check-in / last check-out (company time, HH:MM) when the cell is one person's day (own view or one employee chosen). */
+  check_in_time: string | null;
+  check_out_time: string | null;
+}
+export interface CalendarMonth { month: string; view: 'own' | 'team'; days: CalendarDay[] }
+
+export interface CalendarEntry {
+  employee: { id: number; name: string; badge_id: string; photo_url: string | null };
+  shift: string | null;
+  check_in_time: string | null;
+  check_out_time: string | null;
+  worked_minutes: number;
+  break_minutes: number;
+  late_minutes: number;
+  early_out_minutes: number;
+  short_minutes: number;
+  approved_overtime_minutes: number;
+}
+export interface CalendarDayDetail { date: string; entries: CalendarEntry[] }

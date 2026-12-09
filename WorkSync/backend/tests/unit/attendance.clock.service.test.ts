@@ -144,10 +144,22 @@ describe('check in and check out', () => {
     expect(fake.repo.state.attendances[0]).toMatchObject({ shift_id: null, worked_minutes: 600, late_minutes: 0, short_minutes: 0, overtime_minutes: 0 });
   });
 
-  it('a clock that runs behind never makes a negative session', async () => {
+  it('a clock that runs behind never makes a negative session: it is refused like any too-short one', async () => {
     await clock.checkIn(employeeAccess(), at('09:00'));
-    await clock.checkOut(employeeAccess(), at('08:59'));
-    expect(fake.repo.state.activities[0]!.check_out_at).toEqual(at('09:00'));
+    await expect(clock.checkOut(employeeAccess(), at('08:59'))).rejects.toMatchObject({ statusCode: 409 });
+    expect(fake.repo.state.activities[0]!.check_out_at).toBeNull();
+  });
+
+  it('a check-out seconds after the check-in is refused (a double click is not work); 1 and 5 minutes are real entries', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    const tooSoon = new Date(at('09:00').getTime() + 1000);
+    await expect(clock.checkOut(employeeAccess(), tooSoon)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('less than 1 minute') });
+    expect(fake.repo.state.activities[0]!.check_out_at).toBeNull(); // still running, nothing was saved
+    await clock.checkOut(employeeAccess(), at('09:05'));
+    expect(fake.repo.state.activities[0]!.check_out_at).toEqual(at('09:05'));
+    await clock.checkIn(employeeAccess(), at('09:10'));
+    await clock.checkOut(employeeAccess(), at('09:11'));
+    expect(fake.repo.state.activities[1]!.check_out_at).toEqual(at('09:11'));
   });
 });
 

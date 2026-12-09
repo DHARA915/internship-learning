@@ -11,8 +11,13 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   validate: vi.fn(),
   total: 1,
-  can: { validate: true, edit: true, delete: true },
+  confirmed: false,
+  can: { validate: true, edit: true, delete: true, request: false, review: false },
+  reasons: [] as { code: string; label: string }[],
+  openRequest: null as { id: number; kind: 'attendance' | 'confirmation' } | null,
+  navigate: vi.fn(),
 }));
+vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => state.navigate }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
@@ -24,6 +29,7 @@ vi.mock('@/hooks/queries/attendance/useAttendances', () => ({
     validate: { mutate: state.validate, isPending: false }, editSession: { mutate: vi.fn(), isPending: false }, create: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false },
   }),
 }));
+vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({ useAttendanceRequestMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false } }) }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: () => ({ data: undefined }) }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -31,11 +37,11 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
   id: 1, employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift' },
   check_in_time: '09:00:00', check_out_time: '18:00:00', worked_minutes: 540, break_minutes: 0, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, overtime_minutes: 60,
-  approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', is_validated: false, source: 'clock', notes: null, can: state.can, ...patch,
+  approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', pending_reasons: state.reasons, open_request: state.openRequest, is_validated: state.confirmed, source: 'clock', notes: null, can: state.can, ...patch,
 });
 const setup = () => render(<MemoryRouter><AttendancesPage /></MemoryRouter>);
 
-beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.can = { validate: true, edit: true, delete: true }; });
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.can = { validate: true, edit: true, delete: true, request: false, review: false }; state.confirmed = false; state.reasons = []; state.openRequest = null; });
 
 describe('Attendances page, by role', () => {
   it('an employee sees only My Attendances: no tabs, no team actions, and asks for their own view', () => {
@@ -51,30 +57,78 @@ describe('Attendances page, by role', () => {
   it('a manager gets My Attendances and Attendances tabs, validates the team’s days and cannot create or export', async () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' };
     setup();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendances', 'Attendances', 'To Confirm1']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendances', 'Attendances']);
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
     await userEvent.click(screen.getByRole('tab', { name: 'Attendances' }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
     expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm day 2026-12-08' }));
+    // Confirming is final, so it asks first and nothing is sent until "Yes".
+    expect(screen.getByText(/This action cannot be reverted/)).toBeInTheDocument();
+    expect(state.validate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, Confirm' }));
     expect(state.validate).toHaveBeenCalledWith({ ids: [1], validated: true }, expect.anything());
   });
 
-  it('To Confirm lists the team’s closed days waiting for confirmation, with the count on the tab and a bulk Confirm', async () => {
+  it('there is no To Confirm tab: managers and HR get My Attendances and Attendances only', () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' };
     setup();
-    await userEvent.click(screen.getByRole('tab', { name: /To Confirm/ }));
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', to_confirm: 'true' }));
-    expect(screen.queryByRole('button', { name: 'Pending' })).not.toBeInTheDocument(); // the Confirmed / Pending legend makes no sense here
-    await userEvent.click(screen.getByRole('button', { name: /Select \(1\)/ }));
-    await userEvent.click(screen.getAllByRole('button', { name: 'Confirm' }).at(-1)!);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendances', 'Attendances']);
+    expect(screen.queryByRole('tab', { name: /To Confirm/ })).not.toBeInTheDocument();
+  });
+
+  it('Confirm is a labelled button on a pending day and says what it means; overtime is pointed to Attendance Requests', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' };
+    setup();
+    await userEvent.click(screen.getByRole('tab', { name: 'Attendances' }));
+    expect(screen.getByText(/Overtime is not decided here/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm day 2026-12-08' }));
+    // Confirming is final, so it asks first and nothing is sent until "Yes".
+    expect(screen.getByText(/This action cannot be reverted/)).toBeInTheDocument();
+    expect(state.validate).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, Confirm' }));
     expect(state.validate).toHaveBeenCalledWith({ ids: [1], validated: true }, expect.anything());
   });
 
-  it('a viewer who cannot confirm gets no To Confirm tab', () => {
-    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports' };
+  it('a confirmed day has no Confirm button on its row', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' };
+    state.confirmed = true;
     setup();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendances', 'Attendances']);
+    await userEvent.click(screen.getByRole('tab', { name: 'Attendances' }));
+    expect(screen.queryByRole('button', { name: /Confirm day/ })).not.toBeInTheDocument();
+  });
+
+  it('an employee’s own Pending day offers "Ask to Confirm" (and opens the dialog with why it is Pending); no Confirm for themselves', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
+    state.can = { validate: false, edit: false, delete: false, request: true, review: false };
+    state.reasons = [{ code: 'late', label: 'Late check-in by 00:21' }];
+    setup();
+    expect(screen.queryByRole('button', { name: /Confirm day/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask to confirm day 2026-12-08' }));
+    expect(screen.getByRole('dialog', { name: 'Ask About This Day' })).toBeInTheDocument();
+    expect(screen.getByText('Late check-in by 00:21')).toBeInTheDocument();
+  });
+
+  it('a day with a waiting request shows "Request waiting"; the approver gets "Review Request" instead of Confirm, the employee no Ask button', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.attendance.validate': 'direct_reports', 'attendance.request.approve': 'direct_reports' };
+    state.openRequest = { id: 7, kind: 'confirmation' };
+    state.can = { validate: false, edit: false, delete: false, request: false, review: true };
+    setup();
+    await userEvent.click(screen.getByRole('tab', { name: 'Attendances' }));
+    expect(screen.getByText('Request waiting')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Confirm day/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ask to confirm/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Review request for day 2026-12-08' }));
+    expect(state.navigate).toHaveBeenCalledWith('/attendance/attendance-requests?view=team');
+  });
+
+  it('a confirmed day has no Ask button either', () => {
+    state.grants = { 'attendance.my_attendance.view': 'own' };
+    state.confirmed = true;
+    state.can = { validate: false, edit: false, delete: false, request: true, review: false };
+    setup();
+    expect(screen.queryByRole('button', { name: /Ask to confirm/ })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0);
   });
 
   it('HR also creates and exports; the validated day offers "Mark Pending"', async () => {
@@ -87,18 +141,18 @@ describe('Attendances page, by role', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   });
 
-  it('Super Admin (no employee record) has no My Attendances: the whole company’s days, and To Confirm', () => {
+  it('Super Admin (no employee record) sees one list with everyone and no tabs', () => {
     state.grants = { 'attendance.my_attendance.view': 'all', 'attendance.attendance.view': 'all', 'attendance.attendance.validate': 'all' };
     state.employeeId = null;
     setup();
     expect(screen.getByRole('heading', { name: 'Attendances' })).toBeInTheDocument();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendances', 'To Confirm1']);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
   });
 
   it('shows the day’s numbers and hides row buttons the server did not allow', () => {
     state.grants = { 'attendance.my_attendance.view': 'own' };
-    state.can = { validate: false, edit: false, delete: false };
+    state.can = { validate: false, edit: false, delete: false, request: false, review: false };
     setup();
     expect(screen.getByText('Priya Raman (EMP0003)')).toBeInTheDocument();
     expect(screen.getAllByText('09:00').length).toBeGreaterThan(0);

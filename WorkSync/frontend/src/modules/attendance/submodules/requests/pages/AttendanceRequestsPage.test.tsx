@@ -27,7 +27,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 
 const request = (patch: Partial<AttendanceRequest> = {}): AttendanceRequest => ({
   id: 7, employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, kind: 'overtime', attendance_date: '2026-12-08', shift: 'Regular Shift', activity_id: null,
-  check_in_date: null, check_in_time: null, check_out_date: null, check_out_time: null, overtime_minutes: 90, worked_minutes: 600, day_overtime_minutes: 120, description: 'Release night',
+  check_in_date: null, check_in_time: null, check_out_date: null, check_out_time: null, current_in: '09:00', current_out: '18:00', pending_reasons: [], overtime_minutes: 90, worked_minutes: 600, day_overtime_minutes: 120, description: 'Release night',
   status: state.status as AttendanceRequest['status'], decided_by: null, decided_at: null, decision_reason: null, created_at: '2026-12-09T08:00:00Z', can: state.can, ...patch,
 });
 const setup = () => render(<MemoryRouter><AttendanceRequestsPage /></MemoryRouter>);
@@ -40,7 +40,7 @@ describe('Attendance Requests page, by role', () => {
     state.can = { edit: true, delete: true, approve: false, reject: false };
     setup();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests', 'Overtime Requests']);
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own', kind: 'attendance' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own', kind: 'attendance,confirmation' }));
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
@@ -50,11 +50,11 @@ describe('Attendance Requests page, by role', () => {
   it('the Overtime Requests tab asks for the overtime list, with its own columns and Create', async () => {
     state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own' };
     setup();
-    expect(screen.queryByText('Check-In')).toBeInTheDocument();
+    expect(screen.getByText('Asked (In → Out)')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own', kind: 'overtime' }));
     expect(screen.getByText('Requested Overtime')).toBeInTheDocument();
-    expect(screen.queryByText('Check-In')).not.toBeInTheDocument();
+    expect(screen.queryByText('Asked (In → Out)')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByRole('dialog', { name: 'Overtime Request' })).toBeInTheDocument();
   });
@@ -73,9 +73,12 @@ describe('Attendance Requests page, by role', () => {
     setup();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests1', 'My Requests', 'Requests to Decide1']);
     await userEvent.click(screen.getByRole('tab', { name: /Requests to Decide/ }));
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance,confirmation' }));
 
-    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    // Deciding happens in the details window: open the request, then the button says what it approves.
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'View' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Approve (Overtime|Time Change|& Confirm Day)$/ }));
     expect(state.decide).not.toHaveBeenCalled();
     await userEvent.click(screen.getAllByRole('button', { name: 'Approve' }).at(-1)!);
     expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'approve' }, expect.anything());
@@ -86,6 +89,7 @@ describe('Attendance Requests page, by role', () => {
     state.employeeId = null;
     state.can = { edit: false, delete: false, approve: true, reject: true };
     setup();
+    await userEvent.click(screen.getByRole('button', { name: 'View' }));
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
     expect(screen.getByText('Reason is required')).toBeInTheDocument();
@@ -109,7 +113,7 @@ describe('Attendance Requests page, by role', () => {
     setup();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests1']);
     expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
-    expect(state.list).toHaveBeenCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance' }));
+    expect(state.list).toHaveBeenCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance,confirmation' }));
   });
 
   it('the status buttons filter the list and clear again', async () => {
@@ -119,5 +123,31 @@ describe('Attendance Requests page, by role', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'approved' }));
     await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
     expect(state.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ status: 'approved' }));
+  });
+
+  it('the Attendance Requests tab shows time changes and confirmations with a clear Type, the current and asked times, and why the day is Pending', () => {
+    state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own' };
+    setup();
+    for (const header of ['Type', 'Now (In → Out)', 'Asked (In → Out)', 'Why Pending', 'Reason']) expect(screen.getByText(header)).toBeInTheDocument();
+  });
+
+  it('Create opens the right dialog for the tab: "Ask About This Day" on Attendance Requests, "Overtime Request" on Overtime Requests', async () => {
+    state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own' };
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(screen.getByRole('dialog', { name: 'Ask About This Day' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(screen.getByRole('dialog', { name: 'Overtime Request' })).toBeInTheDocument();
+  });
+
+  it('a manager can approve confirmations and time changes without the overtime approval; the Overtime tab then has no Requests to Decide', async () => {
+    state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' };
+    state.can = { edit: false, delete: false, approve: true, reject: true };
+    setup();
+    expect(screen.getByRole('tab', { name: /Requests to Decide/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
+    expect(screen.queryByRole('tab', { name: /Requests to Decide/ })).not.toBeInTheDocument();
   });
 });

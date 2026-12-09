@@ -9,7 +9,8 @@ const row = (patch: Partial<RequestRow> = {}): RequestRow => ({
   id: 1, employee_id: 9, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, attendance_date: '2026-12-08', kind: 'attendance', activity_id: null,
   requested_in: new Date('2026-12-08T09:00:00Z'), requested_out: new Date('2026-12-08T18:00:00Z'), overtime_minutes: 0, description: 'x', status: 'requested',
   decided_by: null, decided_at: null, decision_reason: null, created_at: new Date('2026-12-09T08:00:00Z'), decided_by_name: null, shift_id: 1, shift_name: 'Regular',
-  worked_minutes: 480, minimum_minutes: 480, day_overtime_minutes: 0, ...patch,
+  worked_minutes: 480, minimum_minutes: 480, day_overtime_minutes: 0, day_first_in: null, day_last_out: null, day_late_minutes: 0, day_early_out_minutes: 0,
+  day_short_minutes: 0, day_source: 'clock', day_clock_status: 'closed', day_validated: false, ...patch,
 });
 const EMPLOYEE = access(9, { 'attendance.request.view': 'own', 'attendance.request.create': 'own', 'attendance.request.edit': 'own', 'attendance.request.delete': 'own' });
 const MANAGER = access(2, { 'attendance.request.view': 'direct_reports', 'attendance.request.approve': 'direct_reports', 'attendance.attendance.approve_ot': 'direct_reports' });
@@ -34,6 +35,24 @@ describe('who may decide a request', () => {
   });
   it('an employee without the approve permission never decides', () => {
     expect(mayDecide(EMPLOYEE, row({ employee_id: 3 }))).toBe(false);
+  });
+});
+
+describe('a confirmation request', () => {
+  const approverWithValidate = access(2, { 'attendance.request.approve': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' });
+  it('is decided by someone who can approve requests AND confirm days (the validate permission)', () => {
+    expect(mayDecide(approverWithValidate, row({ kind: 'confirmation' }))).toBe(true);
+    expect(mayDecide(APPROVER_WITHOUT_OT, row({ kind: 'confirmation' }))).toBe(false); // approve only, no validate
+    expect(mayDecide(MANAGER, row({ kind: 'confirmation' }))).toBe(false); // approve + overtime approval, still no validate
+  });
+  it('nobody decides their own, except Super Admin', () => {
+    expect(mayDecide(access(9, { 'attendance.request.approve': 'all', 'attendance.attendance.validate': 'all' }), row({ kind: 'confirmation' }))).toBe(false);
+    expect(mayDecide(access(9, {}, true), row({ kind: 'confirmation' }))).toBe(true);
+  });
+  it('shows why the day is Pending, to the approver', () => {
+    const request = toRequest(row({ kind: 'confirmation', requested_in: null, requested_out: null, day_late_minutes: 21 }), approverWithValidate);
+    expect(request.pending_reasons.map((reason) => reason.code)).toEqual(['late']);
+    expect(request).toMatchObject({ kind: 'confirmation', check_in_time: null, can: { approve: true, reject: true, edit: false } });
   });
 });
 

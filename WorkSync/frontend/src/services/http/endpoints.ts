@@ -124,6 +124,8 @@ export const endpoints = {
     requestDecision: (id: number, decision: 'approve' | 'reject') => `/attendance/requests/${id}/${decision}`,
     requestsBulk: (decision: 'approve' | 'reject') => `/attendance/requests/bulk-${decision}`,
     dashboard: '/attendance/dashboard',
+    calendar: '/attendance/calendar',
+    calendarDay: '/attendance/calendar/day',
   },
   shiftRoster: { list: '/shift-roster', export: '/shift-roster/export', options: '/shift-roster/options', entries: '/shift-roster/entries' },
   workTypeRequests: {

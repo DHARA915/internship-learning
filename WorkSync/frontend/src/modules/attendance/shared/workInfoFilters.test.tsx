@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopedLookups } from '@/modules/employee';
-import { workInfoSections } from './workInfoFilters';
+import { lookupsForView, workInfoSections } from './workInfoFilters';
 import { attendanceFilterSections } from '../submodules/attendances/constants/attendance.filters';
 import { requestFilterSections } from '../submodules/requests/constants/request.filters';
 
@@ -29,6 +29,15 @@ describe('Attendance filter drawers', () => {
     for (const key of ['name_or_badge', 'employee_id', 'department_id', 'date_from', 'is_validated', 'flag', 'ot_status']) expect(field(attendance, key)).toBeDefined();
     const requests = requestFilterSections(lookups);
     for (const key of ['name_or_badge', 'employee_id', 'status', 'date_from']) expect(field(requests, key)).toBeDefined();
-    expect(field(requests, 'kind')).toBeUndefined(); // the tab decides the kind
+    // Only the Attendance Requests tab has two types (time change / confirm day) to tell apart; Overtime has one.
+    expect(optionsOf(requests, 'kind').map((option) => option.value)).toEqual(['attendance', 'confirmation']);
+    expect(field(requestFilterSections(lookups, 'overtime'), 'kind')).toBeUndefined();
+  });
+
+  it('on a team list the viewer is not offered as an Employee (their own days are never in it)', () => {
+    expect(lookupsForView(lookups, true, 1)!.employees.map((employee) => employee.name)).toEqual(['Hannah']);
+    expect(lookupsForView(lookups, false, 1)!.employees.map((employee) => employee.name)).toEqual(['Daniel', 'Hannah']); // my own list: unchanged
+    expect(lookupsForView(lookups, true, null)!.employees).toHaveLength(2); // Super Admin has no employee record
+    expect(lookupsForView(undefined, true, 1)).toBeUndefined();
   });
 });

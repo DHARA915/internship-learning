@@ -27,3 +27,12 @@ export function workInfoSections(lookups: ScopedLookups | undefined): FilterSect
     },
   ];
 }
+
+/**
+ * On a team list ("Attendances", "Requests to Decide", "Team Log", "Team Calendar") the viewer's own days are never in the list, so the
+ * viewer is not offered in the Employee filter either (choosing them could only give an empty list).
+ */
+export function lookupsForView(lookups: ScopedLookups | undefined, team: boolean, viewerId: number | null): ScopedLookups | undefined {
+  if (!lookups || !team || viewerId === null) return lookups;
+  return { ...lookups, employees: lookups.employees.filter((person) => person.id !== viewerId) };
+}

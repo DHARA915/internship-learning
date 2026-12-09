@@ -1,0 +1,86 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import AttendanceCalendarPage from './AttendanceCalendarPage';
+import { currentMonth, shiftMonth } from '../utils/monthGrid';
+
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, employeeId: 9 as number | null, month: vi.fn(), day: vi.fn(), days: [] as unknown[] }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
+}));
+vi.mock('@/hooks/queries/attendance/useAttendanceCalendar', () => ({
+  useAttendanceCalendar: (params: unknown, enabled = true) => { if (enabled) state.month(params); return { data: { month: '', view: 'own', days: state.days }, isError: false }; },
+  useAttendanceCalendarDay: (date: string | null, params: unknown) => { if (date) state.day(date, params); return { data: date ? { date, entries: [{ employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, shift: 'Regular', check_in_time: '09:00', check_out_time: '18:00', worked_minutes: 480, break_minutes: 30, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, approved_overtime_minutes: 0 }] } : undefined, isPending: false, isError: false }; },
+}));
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({
+  useScopedLookups: (permission?: string) => ({ data: permission ? { employees: [{ id: 3, name: 'Priya Raman', department_id: 1 }], departments: [{ id: 1, name: 'Sales' }] } : undefined }),
+}));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
+
+const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, check_in_time: '09:00', check_out_time: '18:00', ...patch });
+const thisMonthDay = (dayNumber: number) => `${currentMonth()}-${String(dayNumber).padStart(2, '0')}`;
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.days = [day(thisMonthDay(3)), day(thisMonthDay(4), { worked_minutes: 600, approved_overtime_minutes: 90 })]; });
+
+describe('Attendance calendar, by role', () => {
+  it('an employee sees only My Calendar: no tabs, no team filters, asking for their own view', () => {
+    state.grants = { 'attendance.calendar.view': 'own' };
+    render(<AttendanceCalendarPage />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Employee')).not.toBeInTheDocument();
+    expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'own' });
+    expect(screen.getByText(/Only Confirmed days are shown/)).toBeInTheDocument();
+  });
+
+  it('shows the Confirmed days with their times and hours, and totals them', () => {
+    state.grants = { 'attendance.calendar.view': 'own' };
+    render(<AttendanceCalendarPage />);
+    expect(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`${thisMonthDay(4)}: 09:00 – 18:00, 10:00 worked · OT 01:30`)).toBeInTheDocument();
+    expect(screen.getByTestId('calendar-totals')).toHaveTextContent('2 Confirmed days · 18:00 worked');
+    // a day with nothing Confirmed shows no entry
+    expect(screen.queryByLabelText(new RegExp(`^${thisMonthDay(5)}:`))).not.toBeInTheDocument();
+  });
+
+  it('a manager gets My Calendar and Team Calendar; the team view shows counts per day and has Employee / Department filters', async () => {
+    state.grants = { 'attendance.calendar.view': 'direct_reports' };
+    state.days = [day(thisMonthDay(3), { confirmed: 5, worked_minutes: 2400, check_in_time: null, check_out_time: null })];
+    render(<AttendanceCalendarPage />);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Calendar', 'Team Calendar']);
+    await userEvent.click(screen.getByRole('tab', { name: 'Team Calendar' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'team' });
+    expect(screen.getByLabelText(`${thisMonthDay(3)}: 5 confirmed, 40:00 worked`)).toBeInTheDocument();
+    expect(screen.getByLabelText('Employee')).toBeInTheDocument();
+    expect(screen.getByLabelText('Department')).toBeInTheDocument();
+  });
+
+  it('opening a day lists who worked it, for the same view and filters', async () => {
+    state.grants = { 'attendance.calendar.view': 'direct_reports' };
+    render(<AttendanceCalendarPage />);
+    await userEvent.click(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked`));
+    expect(screen.getByRole('dialog', { name: `Confirmed attendance · ${thisMonthDay(3)}` })).toBeInTheDocument();
+    expect(screen.getByText('Priya Raman')).toBeInTheDocument();
+    expect(state.day).toHaveBeenCalledWith(thisMonthDay(3), { view: 'own' });
+  });
+
+  it('moves between months and back to today', async () => {
+    state.grants = { 'attendance.calendar.view': 'own' };
+    render(<AttendanceCalendarPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: shiftMonth(currentMonth(), -1), view: 'own' });
+    await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: shiftMonth(currentMonth(), 1), view: 'own' });
+    await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'own' });
+  });
+
+  it('Super Admin (no employee record) has only the company view', () => {
+    state.grants = { 'attendance.calendar.view': 'all' };
+    state.employeeId = null;
+    render(<AttendanceCalendarPage />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'team' });
+    expect(screen.getByLabelText('Employee')).toBeInTheDocument();
+  });
+});

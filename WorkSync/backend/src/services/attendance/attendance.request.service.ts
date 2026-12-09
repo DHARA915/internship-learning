@@ -9,7 +9,7 @@ import { attendanceRequestRepository as repo, type RequestRow } from '../../repo
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { AttendanceRequest, BulkResult, RequestList } from '../../types/attendance/attendance.types.js';
 import type { RequestBody, RequestQuery } from '../../validators/attendance/attendance.request.validator.js';
-import { assertSessionFits, instantsOf, writeSession } from './attendance.correction.js';
+import { assertSessionFits, instantsOf, planDayCorrection, writeSession, writeSessions } from './attendance.correction.js';
 import { toRequest } from './attendance.request.mapper.js';
 
 const keys = PERMISSION_KEYS;
@@ -18,20 +18,31 @@ const NOT_FOUND = 'Attendance request not found';
 
 export interface Actor { userId: number; access: ResolvedAccess }
 
-const alreadyOpen = (kind: string) => AppError.conflict(`You already have a pending ${kind === 'overtime' ? 'overtime' : 'attendance'} request for that day. Edit or delete it first.`);
+const alreadyOpen = (kind: string) => AppError.conflict(kind === 'overtime'
+  ? 'You already have a pending overtime request for that day. Edit or delete it first.'
+  : 'You already have a request waiting for that day (a time correction or a confirmation). Edit or delete it first.');
 
 /** Checks a request against the employee's real day before it is saved or approved (nothing is written). */
 async function checkAgainstDay(employeeId: number, body: RequestBody, excludeRequestId: number | null, now: Date, executor: Knex | Knex.Transaction) {
   const today = dayOf(now);
   if (body.attendance_date > today) throw AppError.unprocessable('The date cannot be in the future', { attendance_date: 'The date cannot be in the future' });
   const day = await repo.dayOf(employeeId, body.attendance_date, executor);
+  if (body.kind === 'confirmation') {
+    if (!day) throw AppError.unprocessable('There is no attendance on that day', { attendance_date: 'There is no attendance on that day' });
+    if (day.clock_status === 'working') throw AppError.conflict('You are still checked in on that day. Check out first, then ask for confirmation.');
+    if (day.is_validated) throw AppError.conflict('That day is already confirmed.');
+    return day;
+  }
   if (body.kind === 'attendance') {
     if (body.activity_id) {
+      // An older request that points at one session.
       const session = await dayRepo.sessionById(body.activity_id, executor);
       if (!session || session.employee_id !== employeeId || !day || session.attendance_id !== day.id) throw AppError.unprocessable('Choose a check-in of that day', { activity_id: 'Choose a check-in of that day' });
       if (!session.check_out_at) throw AppError.conflict('That session is still running. Check out first.');
+      await assertSessionFits(employeeId, body.attendance_date, instantsOf(body), body.activity_id, now, executor);
+    } else {
+      await planDayCorrection(employeeId, body.attendance_date, instantsOf(body), now, executor);
     }
-    await assertSessionFits(employeeId, body.attendance_date, instantsOf(body), body.activity_id ?? null, now, executor);
     return day;
   }
   if (!day || day.clock_status === 'working') throw AppError.unprocessable('There is no completed attendance on that day', { attendance_date: 'There is no completed attendance on that day' });
@@ -45,7 +56,9 @@ async function checkAgainstDay(employeeId: number, body: RequestBody, excludeReq
 
 const columnsOf = (body: RequestBody) => body.kind === 'attendance'
   ? { kind: 'attendance', activity_id: body.activity_id ?? null, ...(({ checkIn, checkOut }) => ({ requested_in: checkIn, requested_out: checkOut }))(instantsOf(body)), overtime_minutes: 0 }
-  : { kind: 'overtime', activity_id: null, requested_in: null, requested_out: null, overtime_minutes: body.overtime_minutes };
+  : body.kind === 'confirmation'
+    ? { kind: 'confirmation', activity_id: null, requested_in: null, requested_out: null, overtime_minutes: 0 }
+    : { kind: 'overtime', activity_id: null, requested_in: null, requested_out: null, overtime_minutes: body.overtime_minutes };
 
 async function mustFind(id: number): Promise<RequestRow> {
   const row = await repo.byId(id);
@@ -53,7 +66,7 @@ async function mustFind(id: number): Promise<RequestRow> {
   return row;
 }
 
-/** Attendance → Attendance Requests: corrections and overtime. The employee raises their own; someone above decides. */
+/** Attendance → Attendance Requests: time corrections, day confirmations and overtime. The employee raises their own; someone above decides. */
 export const attendanceRequestService = {
   /** `own` = My Requests, `team` = Requests to decide (the people my scope reaches, not me). */
   async list(access: ResolvedAccess, query: RequestQuery): Promise<RequestList> {
@@ -74,6 +87,8 @@ export const attendanceRequestService = {
     const employeeId = actor.access.employeeId;
     if (!employeeId) throw AppError.forbidden('Your account has no employee profile, so there is nothing to request for');
     const id = await dayRepo.transaction(async (trx) => {
+      // One waiting time-correction / confirmation per day: say so first, before judging the details of this one.
+      if (body.kind !== 'overtime' && await repo.hasOpenDayRequest(employeeId, body.attendance_date, null, trx)) throw alreadyOpen(body.kind);
       await checkAgainstDay(employeeId, body, null, now, trx);
       try {
         const created = await repo.insert({ employee_id: employeeId, attendance_date: body.attendance_date, description: body.description, status: 'requested', ...columnsOf(body) }, trx);
@@ -95,6 +110,7 @@ export const attendanceRequestService = {
     if (row.status !== 'requested') throw AppError.conflict('This request has already been decided');
     if (body.kind !== row.kind) throw AppError.unprocessable('The type of a request cannot be changed. Delete it and create a new one.');
     await dayRepo.transaction(async (trx) => {
+      if (body.kind !== 'overtime' && await repo.hasOpenDayRequest(row.employee_id, body.attendance_date, id, trx)) throw alreadyOpen(body.kind);
       await checkAgainstDay(row.employee_id, body, id, now, trx);
       try {
         await repo.update(id, { attendance_date: body.attendance_date, description: body.description, ...columnsOf(body) }, trx);
@@ -138,13 +154,21 @@ export const attendanceRequestService = {
       const fresh = await repo.byId(id, trx);
       if (!fresh || fresh.status !== 'requested') throw AppError.conflict('This request has already been decided');
       if (fresh.kind === 'attendance') {
-        const times = { checkIn: fresh.requested_in!, checkOut: fresh.requested_out! };
+        const wanted = { checkIn: fresh.requested_in!, checkOut: fresh.requested_out! };
         // The day moved on since the request was made (a new check-in overlaps): the approver has to see why.
-        await assertSessionFits(fresh.employee_id, fresh.attendance_date, times, fresh.activity_id, now, trx).catch((error: unknown) => {
-          throw error instanceof AppError ? AppError.conflict(`Cannot approve: ${error.message}`) : error;
-        });
-        const { checkIn, checkOut } = times;
-        await writeSession(trx, { employeeId: fresh.employee_id, date: fresh.attendance_date, sessionId: fresh.activity_id, checkIn, checkOut, source: 'request', now });
+        const cannot = (error: unknown) => { throw error instanceof AppError ? AppError.conflict(`Cannot approve: ${error.message}`) : error; };
+        if (fresh.activity_id) {
+          await assertSessionFits(fresh.employee_id, fresh.attendance_date, wanted, fresh.activity_id, now, trx).catch(cannot);
+          await writeSession(trx, { employeeId: fresh.employee_id, date: fresh.attendance_date, sessionId: fresh.activity_id, ...wanted, source: 'request', now, confirmedBy: actor.userId });
+        } else {
+          const steps = await planDayCorrection(fresh.employee_id, fresh.attendance_date, wanted, now, trx).catch(cannot);
+          // Approving the correction also confirms the day: the approver has looked at it.
+          await writeSessions(trx, { employeeId: fresh.employee_id, date: fresh.attendance_date, steps, source: 'request', now, confirmedBy: actor.userId });
+        }
+      } else if (fresh.kind === 'confirmation') {
+        const day = await repo.dayOf(fresh.employee_id, fresh.attendance_date, trx);
+        if (!day || day.clock_status === 'working') throw AppError.conflict('Cannot approve: the day has no completed attendance');
+        if (!day.is_validated) await dayRepo.setValidated([day.id], true, actor.userId, trx);
       } else {
         const day = await repo.dayOf(fresh.employee_id, fresh.attendance_date, trx);
         if (!day || day.clock_status === 'working') throw AppError.conflict('Cannot approve: the day has no completed attendance');
@@ -177,6 +201,8 @@ export const attendanceRequestService = {
     await accessService.requireReach(actor.access, keys.attendanceRequest.approve, [row.employee_id]);
     if (!actor.access.all && actor.access.employeeId === row.employee_id) throw AppError.forbidden('You cannot decide your own request');
     if (row.kind === 'overtime') accessService.require(actor.access, keys.attendance.approveOvertime);
+    // Approving a confirmation confirms the day, which is the validate permission's job, with its own scope.
+    if (row.kind === 'confirmation') await accessService.requireReach(actor.access, keys.attendance.validate, [row.employee_id]);
     if (row.status !== 'requested') throw AppError.conflict('This request has already been decided');
     return row;
   },

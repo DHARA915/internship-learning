@@ -1,4 +1,5 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
+import { pendingReasons } from '../../utils/attendanceReasons.js';
 import { AppError } from '../../utils/AppError.js';
 import { partsOf, dayOf } from '../../utils/companyTime.js';
 import { toCsv } from '../../utils/csv.js';
@@ -21,6 +22,9 @@ const mayActOn = (access: ResolvedAccess, employeeId: number) => access.all || a
 function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
   const running = row.clock_status === 'working';
   const others = mayActOn(access, row.employee_id);
+  const own = access.employeeId === row.employee_id;
+  const open = row.open_request_id && row.open_request_kind ? { id: row.open_request_id, kind: row.open_request_kind } : null;
+  const can = (key: string) => accessService.can(access, key);
   return {
     id: row.id, employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
     attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '' } : null,
@@ -28,11 +32,19 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
     worked_minutes: row.worked_minutes, break_minutes: row.break_minutes, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
     short_minutes: row.short_minutes, overtime_minutes: row.overtime_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
     ot_status: row.ot_status as AttendanceDay['ot_status'], clock_status: row.clock_status as AttendanceDay['clock_status'], is_validated: row.is_validated,
-    source: row.source, notes: row.notes,
+    source: row.source, notes: row.notes, open_request: open,
+    pending_reasons: pendingReasons({
+      clock_status: row.clock_status, is_validated: row.is_validated, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
+      short_minutes: row.short_minutes, source: row.source, request_waiting: !!open,
+    }),
     can: {
-      validate: others && !running && accessService.can(access, keys.attendance.validate),
-      edit: others && !running && !row.is_validated && accessService.can(access, keys.attendance.edit),
-      delete: others && !running && accessService.can(access, keys.attendance.delete),
+      // Confirming or un-confirming directly: not while a request for the day waits (that request is decided instead).
+      validate: others && !running && !open && can(keys.attendance.validate),
+      edit: others && !running && !row.is_validated && can(keys.attendance.edit),
+      delete: others && !running && can(keys.attendance.delete),
+      // The employee asks about their own closed day (to confirm it, or to correct its times) while nothing is waiting.
+      request: own && !running && !open && can(keys.attendanceRequest.create),
+      review: !!open && can(keys.attendanceRequest.approve) && (access.all || !own) && (open.kind !== 'confirmation' || can(keys.attendance.validate)),
     },
   };
 }
@@ -80,15 +92,18 @@ export const attendanceDayService = {
     };
   },
 
-  /** Validate (or un-validate) days: the approver confirms the hours are right. Never your own, never a running day. */
+  /** Confirm days: the approver says the hours are right. Final: a confirmed day is never set back to Pending. Never your own, never a running day. */
   async validate(access: ResolvedAccess, ids: number[], validated: boolean, userId: number) {
     accessService.require(access, keys.attendance.validate);
+    if (!validated) throw AppError.conflict('A confirmed day is final and cannot be set back to Pending');
     const days = await repo.byIds(ids);
     if (days.length !== new Set(ids).size) throw AppError.notFound(DAY_NOT_FOUND);
     await accessService.requireReach(access, keys.attendance.validate, [...new Set(days.map((day) => day.employee_id))]);
     if (days.some((day) => !mayActOn(access, day.employee_id))) throw AppError.forbidden('You cannot validate your own attendance');
     if (days.some((day) => day.clock_status === 'working')) throw AppError.conflict('A day with a running check-in cannot be validated yet');
-    await repo.setValidated(ids, validated, userId);
+    const waiting = await repo.daysWithOpenRequest(ids);
+    if (waiting.length) throw AppError.conflict(`${waiting.length === 1 ? 'A day has' : `${waiting.length} days have`} a request waiting. Decide the request in Attendance Requests instead of confirming the day directly.`);
+    await repo.setValidated(ids, true, userId);
     return { updated: ids.length };
   },
 
@@ -98,7 +113,7 @@ export const attendanceDayService = {
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);
     await accessService.requireReach(access, keys.attendance.edit, [row.employee_id]);
     if (!mayActOn(access, row.employee_id)) throw AppError.forbidden('You cannot edit your own attendance');
-    if (row.is_validated) throw AppError.conflict('This day is validated. Remove the validation first.');
+    if (row.is_validated) throw AppError.conflict('This day is confirmed and locked. Ask for a time change through Attendance Requests instead.');
     const session = await repo.sessionById(sessionId);
     if (!session || session.attendance_id !== id) throw AppError.notFound('Check-in / check-out not found');
     if (!session.check_out_at) throw AppError.conflict('This session is still running. The employee has to check out first.');

@@ -1,0 +1,121 @@
+import { useMemo, useRef, useState } from 'react';
+import FullCalendar from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import interactionPlugin from '@fullcalendar/interaction';
+import type { DatesSetArg, EventContentArg } from '@fullcalendar/core';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
+import { useAttendanceCalendar } from '@/hooks/queries/attendance/useAttendanceCalendar';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FormField } from '@/components/common/form-field';
+import { EmptyState } from '@/components/common/EmptyState';
+import { formatHoursMinutes } from '../../../shared/attendance.format';
+import { lookupsForView } from '../../../shared/workInfoFilters';
+import { CalendarDayDialog } from '../components/CalendarDayDialog';
+import { currentMonth, monthTitle } from '../utils/monthGrid';
+import type { CalendarDay, CalendarView } from '../types/calendar.types';
+
+const TAB_LABEL: Record<CalendarView, string> = { own: 'My Calendar', team: 'Team Calendar' };
+
+/**
+ * /attendance/calendar: a month, day by day, showing ONLY Confirmed attendance (a Pending day appears once a manager or HR confirms it).
+ * "My Calendar" is your own days; "Team Calendar" is the people your scope reaches (without you), with an Employee and a Department filter.
+ * An employee sees their own; a manager the team; HR everyone. Click a day to see who worked it.
+ */
+export default function AttendanceCalendarPage() {
+  useDocumentTitle('Attendance Calendar');
+  const { scopeOf, employeeId } = usePermission();
+  const mayOwn = employeeId !== null;
+  const mayTeam = ![null, 'own'].includes(scopeOf(P.attendanceCalendar.view));
+  const views: CalendarView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
+  const [chosenView, setChosenView] = useState<CalendarView>(views[0] ?? 'own');
+  const view: CalendarView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
+  const [month, setMonth] = useState(currentMonth());
+  const [employee, setEmployee] = useState('');
+  const [department, setDepartment] = useState('');
+  const [opened, setOpened] = useState<string | null>(null);
+  const calendar = useRef<FullCalendar>(null);
+
+  const team = view === 'team';
+  const filters = useMemo(() => ({ view, ...(team && employee && { employee_id: employee }), ...(team && department && { department_id: department }) }), [view, team, employee, department]);
+  const { data, isError, error, refetch } = useAttendanceCalendar({ month, ...filters }, views.length > 0);
+  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
+  const { data: scoped } = useScopedLookups(team ? P.attendanceCalendar.view : undefined);
+  const lookups = lookupsForView(scoped, team, employeeId);
+
+  const byDate = useMemo(() => new Map((data?.days ?? []).map((day) => [day.date, day])), [data]);
+  const totals = useMemo(() => (data?.days ?? []).reduce((sum, day) => ({ days: sum.days + day.confirmed, minutes: sum.minutes + day.worked_minutes }), { days: 0, minutes: 0 }), [data]);
+  // One person's days show their times; several people on one date show how many were confirmed.
+  const onePerson = !team || !!employee;
+
+  const cellText = (day: CalendarDay) => (onePerson
+    ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.approved_overtime_minutes > 0 ? ` · OT ${formatHoursMinutes(day.approved_overtime_minutes)}` : ''}` }
+    : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked` });
+
+  const events = useMemo(() => (data?.days ?? []).map((day) => ({ id: day.date, start: day.date, allDay: true, extendedProps: { day } })), [data]);
+  const renderEvent = ({ event }: EventContentArg) => {
+    const text = cellText(event.extendedProps.day as CalendarDay);
+    return (
+      <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}, ${text.sub}`}>
+        <span className="truncate font-medium tabular-nums">{text.main}</span><span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>
+      </span>
+    );
+  };
+  // The library owns the visible month; follow it so the data request matches what is on screen.
+  const onDatesSet = ({ view: shown }: DatesSetArg) => { const start = shown.currentStart; setMonth(`${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`); };
+  const move = (action: 'prev' | 'next' | 'today') => calendar.current?.getApi()[action]();
+
+  if (isError) return <EmptyState title={(error as Error).message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>;
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold">Attendance Calendar</h1>
+          <p className="mt-0.5 text-xs text-text-soft">Only Confirmed days are shown. A Pending day appears here once a manager or HR confirms it.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" aria-label="Previous month" onClick={() => move('prev')}><ChevronLeft className="size-4" /></Button>
+          <span className="min-w-[140px] text-center text-sm font-semibold" aria-live="polite">{monthTitle(month)}</span>
+          <Button variant="outline" size="sm" aria-label="Next month" onClick={() => move('next')}><ChevronRight className="size-4" /></Button>
+          <Button variant="outline" size="sm" onClick={() => move('today')}>Today</Button>
+        </div>
+      </div>
+
+      {views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as CalendarView); setEmployee(''); setDepartment(''); }} className="mb-3">
+          <TabsList look="sub" aria-label="Calendar view">{views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}</TabsList>
+        </Tabs>
+      )}
+
+      {team && (
+        <div className="mb-3 flex flex-wrap items-end gap-3">
+          <FormField type="select" name="employee" id="cal-employee" label="Employee" value={employee} className="w-[240px]" placeholder="Everyone"
+            options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={setEmployee} />
+          <FormField type="select" name="department" id="cal-department" label="Department" value={department} className="w-[220px]" placeholder="All departments"
+            options={(lookups?.departments ?? []).map((item) => ({ value: String(item.id), label: item.name }))} onChange={setDepartment} />
+          {(employee || department) && <Button variant="link" className="text-xs" onClick={() => { setEmployee(''); setDepartment(''); }}>Clear filters</Button>}
+        </div>
+      )}
+
+      <div className="rounded-md bg-card p-3 shadow-card">
+        <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
+          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked in {monthTitle(month)}
+        </p>
+        <div className="worksync-calendar">
+          <FullCalendar ref={calendar} plugins={[dayGridPlugin, interactionPlugin]} initialView="dayGridMonth" firstDay={1} headerToolbar={false} height="auto" fixedWeekCount={false}
+            showNonCurrentDates={false} events={events} eventContent={renderEvent} dayMaxEvents={1} datesSet={onDatesSet}
+            eventClassNames="cursor-pointer" eventClick={({ event }) => setOpened(event.id)}
+            dateClick={({ dateStr }) => { if (byDate.has(dateStr)) setOpened(dateStr); }} />
+        </div>
+      </div>
+
+      <CalendarDayDialog date={opened} params={filters} onClose={() => setOpened(null)} />
+    </div>
+  );
+}

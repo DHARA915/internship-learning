@@ -3,6 +3,9 @@ export type AttendanceView = 'own' | 'team';
 export type OvertimeStatus = 'none' | 'pending' | 'approved' | 'rejected';
 export type DayClockStatus = 'working' | 'closed' | 'auto_closed';
 
+/** Why a day is Pending (the server's wording, so every screen says the same). */
+export interface PendingReason { code: string; label: string }
+
 export interface AttendanceDay {
   id: number;
   employee: { id: number; name: string; badge_id: string; photo_url: string | null };
@@ -22,7 +25,18 @@ export interface AttendanceDay {
   is_validated: boolean;
   source: string;
   notes: string | null;
-  can: { validate: boolean; edit: boolean; delete: boolean };
+  /** Why it is Pending: empty when Confirmed or still Working. */
+  pending_reasons: PendingReason[];
+  /** The time-correction or confirmation request waiting for this day. */
+  open_request: { id: number; kind: 'attendance' | 'confirmation' } | null;
+  can: {
+    /** Confirm / mark pending directly (not while a request waits). */
+    validate: boolean; edit: boolean; delete: boolean;
+    /** The employee may ask about their own closed day. */
+    request: boolean;
+    /** A waiting request for this day is theirs to decide. */
+    review: boolean;
+  };
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }
 
@@ -35,8 +49,7 @@ export interface AttendanceFilters {
   name_or_badge?: string; employee_id?: string; company_id?: string; department_id?: string; job_position_id?: string; shift_id?: string;
   work_type_id?: string; reporting_manager_id?: string; date_from?: string; date_to?: string; is_validated?: string; ot_status?: string; flag?: string;
 }
-/** `to_confirm`: only closed days nobody has confirmed yet (the To Confirm tab). */
-export interface AttendanceListParams extends AttendanceFilters { view: AttendanceView; to_confirm?: 'true'; page: number; per_page: number }
+export interface AttendanceListParams extends AttendanceFilters { view: AttendanceView; page: number; per_page: number }
 
 /** One check-in → check-out pair as the forms send it (company time zone). */
 export interface SessionValues { check_in_date: string; check_in_time: string; check_out_date: string; check_out_time: string }

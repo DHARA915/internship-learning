@@ -41,6 +41,7 @@ const nobody = () => signedIn(grants('own', 'attendance.clock.use'));
 
 const correction = { kind: 'attendance', attendance_date: '2026-12-08', check_in_date: '2026-12-08', check_in_time: '09:00', check_out_date: '2026-12-08', check_out_time: '18:00', description: 'Forgot' };
 const overtime = { kind: 'overtime', attendance_date: '2026-12-08', overtime_minutes: 90, description: 'Release' };
+const confirmation = { kind: 'confirmation', attendance_date: '2026-12-08', description: 'I was stuck in traffic, the hours are right' };
 
 beforeEach(() => { vi.clearAllMocks(); });
 
@@ -50,8 +51,8 @@ describe('/api/attendance/attendances', () => {
     const agent = await signedIn(grants('own', 'attendance.my_attendance.view'));
     expect((await agent.get('/api/attendance/attendances?view=own&flag=late&is_validated=false&date_from=2026-12-01')).status).toBe(200);
     expect(days.list.mock.calls[0]![1]).toMatchObject({ view: 'own', flag: 'late', is_validated: 'false', date_from: '2026-12-01', page: 1, per_page: 20 });
-    await agent.get('/api/attendance/attendances?view=team&to_confirm=true');
-    expect(days.list.mock.calls[1]![1]).toMatchObject({ view: 'team', to_confirm: 'true' });
+    await agent.get('/api/attendance/attendances?view=team&is_validated=false');
+    expect(days.list.mock.calls[1]![1]).toMatchObject({ view: 'team', is_validated: 'false' });
     await agent.get('/api/attendance/attendances?view=nonsense&flag=bogus&per_page=9999');
     expect(days.list.mock.calls[2]![1]).toMatchObject({ view: 'team', flag: undefined, per_page: 20 });
   });
@@ -114,6 +115,7 @@ describe('/api/attendance/requests', () => {
     const agent = await signedIn(grants('own', 'attendance.request.view', 'attendance.request.create'));
     expect((await agent.post('/api/attendance/requests').send(correction)).status).toBe(201);
     expect((await agent.post('/api/attendance/requests').send(overtime)).status).toBe(201);
+    expect((await agent.post('/api/attendance/requests').send(confirmation)).status).toBe(201);
     expect((await agent.post('/api/attendance/requests/7/approve').send({})).status).toBe(403);
   });
 
@@ -122,8 +124,11 @@ describe('/api/attendance/requests', () => {
     expect((await agent.post('/api/attendance/requests').send({ ...correction, check_in_time: '25:00' })).status).toBe(422);
     expect((await agent.post('/api/attendance/requests').send({ ...correction, description: '  ' })).status).toBe(422);
     expect((await agent.post('/api/attendance/requests').send({ ...overtime, overtime_minutes: 0 })).status).toBe(422);
+    expect((await agent.post('/api/attendance/requests').send({ ...overtime, overtime_minutes: 29 })).status).toBe(422);
     expect((await agent.post('/api/attendance/requests').send({ ...overtime, overtime_minutes: 99999 })).status).toBe(422);
     expect((await agent.post('/api/attendance/requests').send({ ...overtime, kind: 'something' })).status).toBe(422);
+    expect((await agent.post('/api/attendance/requests').send({ ...confirmation, description: '   ' })).status).toBe(422);
+    expect((await agent.post('/api/attendance/requests').send({ kind: 'confirmation', description: 'x' })).status).toBe(422);
     expect(requests.create).not.toHaveBeenCalled();
   });
 
@@ -131,9 +136,11 @@ describe('/api/attendance/requests', () => {
     requests.list.mockResolvedValue({ data: [], total: 0, page: 1, per_page: 20, counts: { requested: 0 } });
     const agent = await signedIn(grants('direct_reports', 'attendance.request.view'));
     await agent.get('/api/attendance/requests?view=team&kind=overtime&status=requested&department_id=4');
-    expect(requests.list.mock.calls[0]![1]).toMatchObject({ view: 'team', kind: 'overtime', status: 'requested', department_id: 4 });
+    expect(requests.list.mock.calls[0]![1]).toMatchObject({ view: 'team', kind: ['overtime'], status: 'requested', department_id: 4 });
+    await agent.get('/api/attendance/requests?kind=attendance,confirmation,bogus');
+    expect(requests.list.mock.calls[1]![1]).toMatchObject({ kind: ['attendance', 'confirmation'] });
     await agent.get('/api/attendance/requests?view=x&kind=y&status=z');
-    expect(requests.list.mock.calls[1]![1]).toMatchObject({ view: 'own', kind: undefined, status: undefined });
+    expect(requests.list.mock.calls[2]![1]).toMatchObject({ view: 'own', kind: undefined, status: undefined });
   });
 
   it('an approver decides: approve with an optional note, reject needs a reason, bulk passes the ids', async () => {

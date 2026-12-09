@@ -1,5 +1,9 @@
-/** Attendance → Attendance Requests (corrections and overtime): the shapes the API returns. */
-export type RequestKind = 'attendance' | 'overtime';
+import type { PendingReason } from '../../attendances/types/attendance.types';
+
+/** Attendance → Attendance Requests: the shapes the API returns. `attendance` = change the day's check-in / check-out, `confirmation` = ask for a Pending day to be confirmed. */
+export type RequestKind = 'attendance' | 'overtime' | 'confirmation';
+/** The two main tabs: Attendance Requests (time corrections and confirmations) and Overtime Requests. */
+export type RequestTab = 'attendance' | 'overtime';
 export type RequestStatus = 'requested' | 'approved' | 'rejected';
 export type RequestView = 'own' | 'team';
 
@@ -12,6 +16,10 @@ export interface AttendanceRequest {
   activity_id: number | null;
   check_in_date: string | null; check_in_time: string | null; check_out_date: string | null; check_out_time: string | null;
   overtime_minutes: number;
+  /** The day as it is now (HH:MM), so the approver sees what the request changes. */
+  current_in: string | null; current_out: string | null;
+  /** For a confirmation request: why the day is Pending. */
+  pending_reasons: PendingReason[];
   worked_minutes: number | null;
   day_overtime_minutes: number | null;
   description: string;
@@ -32,6 +40,7 @@ export interface RequestListParams extends RequestFilters { view: RequestView; p
 
 /** What the request form sends; the server checks it against the real day. */
 export type RequestBody =
+  | { kind: 'confirmation'; attendance_date: string; description: string }
   | { kind: 'attendance'; attendance_date: string; activity_id?: number | null; check_in_date: string; check_in_time: string; check_out_date: string; check_out_time: string; description: string }
   | { kind: 'overtime'; attendance_date: string; overtime_minutes: number; description: string };
 

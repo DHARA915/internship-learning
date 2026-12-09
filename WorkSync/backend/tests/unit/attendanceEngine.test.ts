@@ -89,6 +89,11 @@ describe('short hours and overtime', () => {
     expect(summarizeDay([pair('09:00', '17:00')], shift, at('20:00'))).toMatchObject({ shortMinutes: 0, overtimeMinutes: 0 });
   });
 
+  it('less than 30 minutes beyond the minimum is not overtime, 30 is', () => {
+    expect(summarizeDay([pair('09:00', '17:29')], shift, at('21:00'))).toMatchObject({ workedMinutes: 509, overtimeMinutes: 0 });
+    expect(summarizeDay([pair('09:00', '17:30')], shift, at('21:00'))).toMatchObject({ overtimeMinutes: 30 });
+  });
+
   it('more than the minimum is overtime', () => {
     expect(summarizeDay([pair('09:00', '19:30')], shift, at('21:00'))).toMatchObject({ workedMinutes: 630, shortMinutes: 0, overtimeMinutes: 150 });
   });

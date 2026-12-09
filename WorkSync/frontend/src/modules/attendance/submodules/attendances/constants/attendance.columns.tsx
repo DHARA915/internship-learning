@@ -18,7 +18,7 @@ export const ATTENDANCE_PRIMARY_COLUMN: DataTableColumn<AttendanceDay> = {
   ),
 };
 
-export const OVERTIME_LABEL: Record<OvertimeStatus, string> = { none: 'None', pending: 'Requested', approved: 'Approved', rejected: 'Rejected' };
+export const OVERTIME_LABEL: Record<OvertimeStatus, string> = { none: 'None', pending: 'OT requested', approved: 'OT approved', rejected: 'OT rejected' };
 const OVERTIME_TONE = { none: 'neutral', pending: 'warning', approved: 'success', rejected: 'danger' } as const;
 
 const minutesOrDash = (minutes: number) => (minutes > 0 ? formatHoursMinutes(minutes) : '-');
@@ -35,7 +35,7 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   { key: 'early_out_minutes', header: 'Early Out', width: 100, text: (row) => minutesOrDash(row.early_out_minutes), cell: (row) => <span className={cn(row.early_out_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.early_out_minutes)}</span> },
   { key: 'short_minutes', header: 'Short', width: 80, text: (row) => minutesOrDash(row.short_minutes) },
   {
-    key: 'overtime', header: 'Overtime', width: 170,
+    key: 'overtime', header: 'Overtime', width: 190,
     text: (row) => (row.ot_status === 'approved' ? `${formatHoursMinutes(row.approved_overtime_minutes)} ${OVERTIME_LABEL.approved}` : row.ot_status === 'none' ? minutesOrDash(row.overtime_minutes) : OVERTIME_LABEL[row.ot_status]),
     cell: (row) => (
       <span className="flex items-center gap-1.5">
@@ -45,9 +45,18 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
     ),
   },
   {
-    key: 'status', header: 'Status', width: 130,
-    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : 'Pending'),
-    cell: (row) => (row.clock_status === 'working' ? <Badge tone="primary">Working</Badge> : row.is_validated ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Pending</Badge>),
+    key: 'status', header: 'Day Status', width: 250,
+    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : `Pending${row.open_request ? ' (request waiting)' : ''}`),
+    cell: (row) => {
+      if (row.clock_status === 'working') return <Badge tone="primary">Working</Badge>;
+      if (row.is_validated) return <Badge tone="success">Confirmed</Badge>;
+      return (
+        <span className="flex items-center gap-1.5">
+          <Badge tone="warning" title={row.pending_reasons.map((reason) => reason.label).join('\n')}>Pending</Badge>
+          {row.open_request && <Badge tone="neutral" title={row.open_request.kind === 'confirmation' ? 'A confirmation request is waiting for a decision' : 'A time change request is waiting for a decision'}>Request waiting</Badge>}
+        </span>
+      );
+    },
   },
 ];
 
@@ -61,5 +70,5 @@ export const ATTENDANCE_QUICK_FILTERS = [
   { key: 'flag', value: 'late', label: 'Late', dot: 'bg-red-500' },
   { key: 'flag', value: 'early_out', label: 'Early Out', dot: 'bg-orange-400' },
   { key: 'flag', value: 'short', label: 'Short Hours', dot: 'bg-purple-400' },
-  { key: 'ot_status', value: 'pending', label: 'Overtime Requested', dot: 'bg-blue-500' },
+  { key: 'ot_status', value: 'pending', label: 'OT Requested', dot: 'bg-blue-500' },
 ] as const;

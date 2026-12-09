@@ -7,7 +7,7 @@
  *  - late     = the first check-in is after the shift start + grace.
  *  - early out= the last check-out is before the shift end - grace (only once the day is closed).
  *  - short    = the shift's minimum working time - worked (only once closed).
- *  - overtime = worked - the shift's minimum working time (only once closed; it still needs approval).
+ *  - overtime = worked - the shift's minimum working time, once that is at least MIN_OVERTIME_MINUTES (only once closed; it still needs approval).
  * A day with no shift, or a shift with no minimum, gets no late / short / overtime.
  */
 export interface ActivityPair { checkIn: Date; checkOut: Date | null }
@@ -71,7 +71,8 @@ export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null,
   if (lastOut && lastOut.getTime() < shift.end.getTime() - grace) summary.earlyOutMinutes = wholeMinutes(shift.end.getTime() - lastOut.getTime());
   if (shift.minimumMinutes > 0) {
     summary.shortMinutes = Math.max(0, shift.minimumMinutes - workedMinutes);
-    summary.overtimeMinutes = Math.max(0, workedMinutes - shift.minimumMinutes);
+    const extra = Math.max(0, workedMinutes - shift.minimumMinutes);
+    summary.overtimeMinutes = extra >= MIN_OVERTIME_MINUTES ? extra : 0;
   }
   return summary;
 }
@@ -89,3 +90,12 @@ export function isCleanDay(summary: DaySummary, day: { closedNormally: boolean; 
   return day.closedNormally && day.clockOnly && !day.requestWaiting && !summary.isOpen
     && summary.lateMinutes === 0 && summary.earlyOutMinutes === 0 && summary.shortMinutes === 0;
 }
+
+/**
+ * The shortest check-in → check-out that counts as a real entry. A few seconds is a double click, not work, so it is refused
+ * (at check-out, in requests and in HR edits). 5 minutes, or even 1, is a valid entry.
+ */
+export const MIN_SESSION_MINUTES = 1;
+/** Extra time beyond the shift minimum only counts as overtime from this many minutes; less than that is just a few minutes over. */
+export const MIN_OVERTIME_MINUTES = 30;
+export const MIN_SESSION_MS = MIN_SESSION_MINUTES * 60_000;

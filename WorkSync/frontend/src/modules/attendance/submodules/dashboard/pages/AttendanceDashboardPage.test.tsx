@@ -45,7 +45,7 @@ describe('Attendance dashboard, by role', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendance', 'Team Attendance']);
     await userEvent.click(screen.getByRole('tab', { name: 'Team Attendance' }));
     expect(screen.getByText('6 / 8')).toBeInTheDocument();
-    expect(screen.getByText('To Confirm')).toBeInTheDocument();
+    expect(screen.getByText('Pending Days')).toBeInTheDocument();
     expect(screen.getByText('Zoe Anderson', { exact: false })).toBeInTheDocument();
     expect(state.asked).toHaveBeenCalledWith('team');
   });

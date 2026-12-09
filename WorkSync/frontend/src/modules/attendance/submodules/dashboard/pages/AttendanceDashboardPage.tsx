@@ -64,9 +64,9 @@ export default function AttendanceDashboardPage() {
             <StatCard label="Approved Overtime" value={formatHoursMinutes(month.approved_overtime_minutes)} icon={ClockPlus} tone="purple" hint="This month" />
           </>
         )}
-        <StatCard label="Attendance Requests" value={pending.attendance_requests} icon={FileClock} tone="amber" hint={team ? 'Waiting for a decision' : 'Waiting for approval'} to="/attendance/attendance-requests" />
-        <StatCard label="Overtime Requests" value={pending.overtime_requests} icon={ClockPlus} tone="purple" hint={team ? 'Waiting for a decision' : 'Waiting for approval'} to="/attendance/attendance-requests?kind=overtime" />
-        {team && <StatCard label="To Confirm" value={pending.to_validate} icon={ClipboardCheck} tone="blue" hint="Closed days waiting for you" to="/attendance/attendances?tab=confirm" />}
+        <StatCard label="Attendance Requests" value={pending.attendance_requests} icon={FileClock} tone="amber" hint={team ? 'Waiting for a decision' : 'Waiting for approval'} to={team ? '/attendance/attendance-requests?view=team' : '/attendance/attendance-requests'} />
+        <StatCard label="Overtime Requests" value={pending.overtime_requests} icon={ClockPlus} tone="purple" hint={team ? 'Waiting for a decision' : 'Waiting for approval'} to={team ? '/attendance/attendance-requests?kind=overtime&view=team' : '/attendance/attendance-requests?kind=overtime'} />
+        {team && <StatCard label="Pending Days" value={pending.to_validate} icon={ClipboardCheck} tone="blue" hint="Closed days waiting for confirmation" to="/attendance/attendances?pending=1" />}
         {team && <StatCard label="Approved Overtime" value={formatHoursMinutes(month.approved_overtime_minutes)} icon={ClockPlus} tone="green" hint="This month" />}
       </div>
 

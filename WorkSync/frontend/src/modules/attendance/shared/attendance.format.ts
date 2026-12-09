@@ -10,3 +10,6 @@ export function parseHoursMinutes(text: string): number | null {
   if (!match) return null;
   return Number(match[1]) * 60 + Number(match[2] ?? 0);
 }
+
+/** Extra time beyond the shift minimum only counts as overtime from this many minutes (the server enforces the same). */
+export const MIN_OVERTIME_MINUTES = 30;

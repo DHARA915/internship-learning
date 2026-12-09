@@ -43,6 +43,7 @@ beforeEach(() => {
 
 describe('/api/attendance/clock', () => {
   it('an employee checks in, sees the running clock, is refused a second check-in and a logout, then checks out and logs out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     const agent = await clockUser();
     const before = await agent.get('/api/attendance/clock');
     expect(before.status).toBe(200);
@@ -62,12 +63,19 @@ describe('/api/attendance/clock', () => {
     expect(logout.body.message).toBe('You are still checked in. Check out first, then log out.');
     expect((await agent.get('/api/attendance/clock')).status).toBe(200); // still signed in
 
+    // Seconds after the check-in it is a double click, not a session.
+    const tooSoon = await agent.post('/api/attendance/clock/check-out');
+    expect(tooSoon.status).toBe(409);
+    expect(tooSoon.body.message).toMatch(/less than 1 minute/);
+    vi.setSystemTime(Date.now() + 120_000);
+
     const checkedOut = await agent.post('/api/attendance/clock/check-out');
     expect(checkedOut.status).toBe(200);
     expect(checkedOut.body).toMatchObject({ status: 'checked_out', sessions: 1 });
     expect((await agent.post('/api/attendance/clock/check-out')).status).toBe(409);
 
     expect((await agent.post('/api/auth/logout')).status).toBe(204);
+    vi.useRealTimers();
   });
 
   it('without the clock permission every clock call is 403', async () => {

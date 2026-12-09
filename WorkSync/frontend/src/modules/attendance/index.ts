@@ -9,3 +9,5 @@ export { attendanceRequestService } from './submodules/requests/services/request
 export type * from './submodules/requests/types/request.types';
 export { attendanceDashboardService } from './submodules/dashboard/services/dashboard.service';
 export type * from './submodules/dashboard/types/dashboard.types';
+export { calendarService } from './submodules/calendar/services/calendar.service';
+export type * from './submodules/calendar/types/calendar.types';
