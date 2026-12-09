@@ -80,7 +80,7 @@ cd backend
 cp .env.example .env          # Windows: copy .env.example .env
 npm install
 npm run db:migrate            # creates the users table
-npm run db:seed               # admin user (admin / admin) + 30 demo employees and lookups
+npm run db:seed               # admin user (admin / admin) + 30 demo employees, lookups and a month of demo check-ins / check-outs
 npm run dev
 
 # 3. Frontend → http://localhost:5173

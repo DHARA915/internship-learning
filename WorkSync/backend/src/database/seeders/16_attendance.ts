@@ -1,0 +1,74 @@
+import type { Knex } from 'knex';
+import { buildDemoDay, type DemoShiftTimes } from '../demo-attendance.js';
+import { companyToday } from '../../utils/companyTime.js';
+import { addDays, weekdayOf } from '../../utils/rotation.js';
+
+/** How many days back the demo check-ins go (up to yesterday; today is left for you to use the clock). */
+const DEMO_DAYS = 30;
+/** Days older than this are shown as already validated, with their overtime approved. */
+const VALIDATED_AFTER_DAYS = 7;
+/** A few days where nobody checked out and the hourly job closed the day (employee position in the list, days ago). */
+const FORGOT = [[3, 6], [11, 12], [19, 20]] as const;
+const CHUNK = 200;
+
+/**
+ * Demo Attendance → Check-in / Check-out: about a month of check-ins and check-outs for every active employee, following their
+ * shift (week offs skipped). Skipped when attendance already exists, so real data is never touched. Nobody is left checked in.
+ */
+export async function seed(knex: Knex): Promise<void> {
+  if (await knex('attendances').first('id')) return;
+
+  const employees = await knex('employees as e').join('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true).orderBy('e.id')
+    .select('e.id', 'w.shift_id', knex.raw("to_char(w.date_joining, 'YYYY-MM-DD') as joined"));
+  const shifts = new Map<number, { grace: number; days: Map<string, DemoShiftTimes> }>();
+  for (const shift of await knex('shifts').select('id', 'grace_minutes')) shifts.set(shift.id, { grace: shift.grace_minutes ?? 0, days: new Map() });
+  for (const schedule of await knex('shift_schedules').select('shift_id', 'day', knex.raw("to_char(start_time, 'HH24:MI') as start_time"),
+    knex.raw("to_char(end_time, 'HH24:MI') as end_time"), 'minimum_working_minutes', 'is_night_shift')) {
+    shifts.get(schedule.shift_id)?.days.set(schedule.day, schedule);
+  }
+
+  const today = companyToday();
+  const forgot = new Set(FORGOT.map(([position, daysAgo]) => `${employees[position % employees.length]?.id}:${addDays(today, -daysAgo)}`));
+  const rows: Record<string, unknown>[] = [];
+  const sessionsOf = new Map<string, { checkIn: Date; checkOut: Date; source: string }[]>();
+
+  for (let daysAgo = DEMO_DAYS; daysAgo >= 1; daysAgo -= 1) {
+    const date = addDays(today, -daysAgo);
+    const weekday = weekdayOf(date);
+    for (const employee of employees) {
+      if (employee.joined && date < employee.joined) continue;
+      const shift = employee.shift_id ? shifts.get(employee.shift_id) : undefined;
+      let times: DemoShiftTimes | null = null;
+      if (shift?.days.size) {
+        times = shift.days.get(weekday) ?? null;
+        if (!times) continue; // the shift's week off
+      } else if (weekday === 'saturday' || weekday === 'sunday') continue; // no weekly schedule: Monday to Friday
+      const day = buildDemoDay({ employeeId: employee.id, date, times, graceMinutes: shift?.grace ?? 0, forgot: forgot.has(`${employee.id}:${date}`) });
+      if (!day) continue; // absent
+      const validated = daysAgo > VALIDATED_AFTER_DAYS;
+      const { summary } = day;
+      rows.push({
+        employee_id: employee.id, attendance_date: date, shift_id: employee.shift_id,
+        shift_start: day.shift?.start ?? null, shift_end: day.shift?.end ?? null, minimum_minutes: day.shift?.minimumMinutes ?? 0, grace_minutes: day.shift?.graceMinutes ?? 0,
+        first_in: summary.firstIn, last_out: summary.lastOut, worked_minutes: summary.workedMinutes, break_minutes: summary.breakMinutes,
+        late_minutes: summary.lateMinutes, early_out_minutes: summary.earlyOutMinutes, short_minutes: summary.shortMinutes, overtime_minutes: summary.overtimeMinutes,
+        ot_status: summary.overtimeMinutes > 0 ? (validated ? 'approved' : 'pending') : 'none', clock_status: day.clockStatus,
+        is_validated: validated, validated_at: validated ? knex.fn.now() : null, source: 'clock',
+      });
+      sessionsOf.set(`${employee.id}:${date}`, day.sessions);
+    }
+  }
+
+  await knex.transaction(async (trx) => {
+    const activities: Record<string, unknown>[] = [];
+    for (let from = 0; from < rows.length; from += CHUNK) {
+      const saved = await trx('attendances').insert(rows.slice(from, from + CHUNK)).returning(['id', 'employee_id', knex.raw("to_char(attendance_date, 'YYYY-MM-DD') as attendance_date")]);
+      for (const attendance of saved as { id: number; employee_id: number; attendance_date: string }[]) {
+        for (const session of sessionsOf.get(`${attendance.employee_id}:${attendance.attendance_date}`) ?? []) {
+          activities.push({ attendance_id: attendance.id, employee_id: attendance.employee_id, check_in_at: session.checkIn, check_out_at: session.checkOut, source: session.source });
+        }
+      }
+    }
+    for (let from = 0; from < activities.length; from += CHUNK) await trx('attendance_activities').insert(activities.slice(from, from + CHUNK));
+  });
+}
