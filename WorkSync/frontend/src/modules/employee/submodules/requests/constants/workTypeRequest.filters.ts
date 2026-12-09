@@ -1,5 +1,5 @@
 import type { FilterSection } from '@/components/common/FilterDrawer';
-import type { EmployeeLookups } from '@/modules/employee';
+import type { ScopedLookups } from '@/modules/employee';
 import type { WorkTypeRequest } from '../types/workTypeRequest.types';
 import { WORK_TYPE_STATUS_ORDER, WORK_TYPE_STATUS_STYLE } from './workTypeRequest.status';
 import { shiftRequestFilterSections } from './shiftRequest.filters';
@@ -7,7 +7,7 @@ import { shiftRequestFilterSections } from './shiftRequest.filters';
 const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
 
 /** Horilla work type request filter: Name or Badge ID and Work Info (as for shift requests), Work Type Request, Advanced and Group By. */
-export function workTypeRequestFilterSections(lookups: EmployeeLookups | undefined): FilterSection[] {
+export function workTypeRequestFilterSections(lookups: ScopedLookups | undefined): FilterSection[] {
   const [nameOrBadge, workInfo, , advanced] = shiftRequestFilterSections(lookups);
   return [
     nameOrBadge!, workInfo!,

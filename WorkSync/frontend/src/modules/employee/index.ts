@@ -5,7 +5,7 @@ export { PROFILE_TABS, LOCKED_PROFILE_TAB } from './submodules/employees/constan
 export { profileService } from './submodules/employees/services/profile.service';
 export type { EmployeeNote, EmployeeDocument, HistoryEntry, HistoryParams, HistorySort, FieldChange } from './submodules/employees/types/profile.types';
 export type {
-  EmployeeDetail, EmployeeFilters, PhotoChange, EmployeeListItem, EmployeeListParams, EmployeeLookups, EmployeePage, EmployeeSortKey, LookupType,
+  EmployeeDetail, EmployeeFilters, PhotoChange, EmployeeListItem, EmployeeListParams, EmployeeLookups, ScopedLookups, PersonOption, ScopedPeople, EmployeePage, EmployeeSortKey, LookupType,
 } from './submodules/employees/types/employee.types';
 export type { EmployeeFormValues } from './submodules/employees/schemas/employee.schema';
 export { configurationService } from './submodules/configuration/services/configuration.service';

@@ -141,6 +141,8 @@ export const attendanceClockRepository = {
       const like = `%${filters.name_or_badge}%`;
       query.where((condition) => condition.whereRaw(`${NAME('e')} ilike ?`, [like]).orWhereILike('e.badge_id', like));
     }
+    if (filters.view === 'own') query.where('e.id', ctx.employeeId ?? 0);
+    else if (filters.view === 'team' && ctx.employeeId) query.whereNot('e.id', ctx.employeeId);
     if (filters.employee_id) query.where('e.id', filters.employee_id);
     for (const filterKey of FILTERS) {
       if (!filters[filterKey]) continue;

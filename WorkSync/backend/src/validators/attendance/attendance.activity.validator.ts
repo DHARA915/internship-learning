@@ -13,6 +13,8 @@ export const activityQuerySchema = z.object({
   shift_id: optionalId,
   work_type_id: optionalId,
   reporting_manager_id: optionalId,
+  /** Manager / HR tabs: `own` = only my sessions, `team` = the people my scope reaches except me. Left out = everything my scope reaches. */
+  view: z.enum(['own', 'team']).optional().catch(undefined),
   /** The attendance day, from and to (inclusive). */
   date_from: isoDate,
   date_to: isoDate,

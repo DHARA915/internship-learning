@@ -3,7 +3,7 @@ import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type { EmployeeFormValues } from '../schemas/employee.schema';
 import { emptyEmployeeForm } from '../schemas/employee.schema';
-import type { EmployeeDetail, EmployeeFilters, EmployeeListParams, EmployeeLookups, LookupType, EmployeePage } from '../types/employee.types';
+import type { EmployeeDetail, EmployeeFilters, EmployeeListParams, EmployeeLookups, LookupType, EmployeePage, ScopedPeople } from '../types/employee.types';
 
 /** Form strings → API payload ('' → null, ids/numbers → numbers). */
 export function toPayload(values: EmployeeFormValues) {
@@ -82,6 +82,10 @@ export const employeeService = {
   /** "Create New …" from a dropdown: adds a department, work type, tag … and returns it. */
   async createLookup(type: LookupType, name: string, parentId?: string): Promise<{ id: number; name: string }> {
     const { data } = await httpClient.post<{ id: number; name: string }>(endpoints.lookups.create(type), { name, parent_id: parentId ? Number(parentId) : undefined });
+    return data;
+  },
+  async people(permission: string): Promise<ScopedPeople> {
+    const { data } = await httpClient.get<ScopedPeople>(endpoints.lookups.people, { params: { permission } });
     return data;
   },
   async lookups(): Promise<EmployeeLookups> {

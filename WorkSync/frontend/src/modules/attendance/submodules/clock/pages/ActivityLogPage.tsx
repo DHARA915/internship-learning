@@ -6,9 +6,11 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useActivities } from '@/hooks/queries/attendance/useActivities';
+import { usePermission } from '@/hooks/auth/usePermission';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -16,7 +18,7 @@ import { DataTable } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ACTIVITY_COLUMNS, ACTIVITY_PRIMARY_COLUMN } from '../constants/activity.columns';
 import { activityFilterSections } from '../constants/activity.filters';
-import type { ActivityFilters, ActivityRow } from '../types/clock.types';
+import type { ActivityFilters, ActivityRow, ActivityView } from '../types/clock.types';
 
 /** /attendance/check-in-check-out: Horilla "Check-in / Check-out Log". One row per session; you see your own, your team's or everyone's by your permission. */
 export default function ActivityLogPage() {
@@ -28,11 +30,18 @@ export default function ActivityLogPage() {
   const [perPage, setPerPage] = useState(DEFAULT_PAGE_SIZE);
   const [filterOpen, setFilterOpen] = useState(false);
 
-  const params = useMemo(() => ({ ...filters, name_or_badge: search || filters.name_or_badge || undefined, page, per_page: perPage }), [filters, search, page, perPage]);
-  useEffect(() => setPage(1), [filters, search, perPage]);
+  // Managers and HR (their scope reaches other people) get two tabs: My Log and Team Log. Employees see only their own
+  // log and Super Admin (no employee record) one list with everyone, so neither gets tabs.
+  const { scopeOf, employeeId } = usePermission();
+  const reachesOthers = employeeId !== null && !['own', null].includes(scopeOf('attendance.activity.view'));
+  const [chosenView, setChosenView] = useState<ActivityView>('own');
+  const view = reachesOthers ? chosenView : undefined;
+
+  const params = useMemo(() => ({ ...filters, name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, search, view, page, perPage]);
+  useEffect(() => setPage(1), [filters, search, perPage, view]);
   const list = useActivities(params);
   useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups('attendance.activity.view');
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -69,6 +78,15 @@ export default function ActivityLogPage() {
           </Button>
         </div>
       </div>
+
+      {reachesOthers && (
+        <Tabs value={chosenView} onValueChange={(tabValue) => setChosenView(tabValue as ActivityView)} className="mb-3">
+          <TabsList look="sub" aria-label="Check-in / Check-out Log view">
+            <TabsTrigger value="own" look="sub">My Log</TabsTrigger>
+            <TabsTrigger value="team" look="sub">Team Log</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
 
       <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} />
 

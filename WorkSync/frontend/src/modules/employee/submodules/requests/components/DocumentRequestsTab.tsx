@@ -6,7 +6,7 @@ import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useDocumentRequestMutations, useDocumentRequests } from '@/hooks/queries/employee/useDocumentRequests';
 import type { RequestTabConfig } from '../constants/requests.tabs';
 import { DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE, statusParams } from '../constants/documentRequest.status';
@@ -36,7 +36,7 @@ const has = (text: string, queryBuilder: string) => text.toLowerCase().includes(
 export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const { can, scopeOf, employeeId } = usePermission();
   const allowed = { create: can(documentRequestPermissions.create), upload: can(documentRequestPermissions.upload), approve: can(documentRequestPermissions.approve), delete: can(documentRequestPermissions.delete) && scopeOf(documentRequestPermissions.delete) !== 'own' };
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(documentRequestPermissions.view);
   const mutations = useDocumentRequestMutations();
 
   const list = useRequestList<'created'>('created');

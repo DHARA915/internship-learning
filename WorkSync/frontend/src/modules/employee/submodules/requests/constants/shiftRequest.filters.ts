@@ -1,17 +1,17 @@
 import type { FilterSection } from '@/components/common/FilterDrawer';
-import type { EmployeeLookups } from '@/modules/employee';
+import type { ScopedLookups } from '@/modules/employee';
 import type { ShiftRequest } from '../types/shiftRequest.types';
 import { STATUS_ORDER, STATUS_STYLE } from './shiftRequest.status';
 
 const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
 
 /** Horilla shift request filter: Name or Badge ID, Work Info, Shift Request, Advanced and Group By. */
-export function shiftRequestFilterSections(lookups: EmployeeLookups | undefined): FilterSection[] {
+export function shiftRequestFilterSections(lookups: ScopedLookups | undefined): FilterSection[] {
   return [
     { fields: [{ key: 'name_or_badge', label: 'Name or Badge ID', type: 'text', placeholder: 'Name or Badge ID' }] },
     {
       title: 'Work Info', defaultOpen: true, fields: [
-        { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.managers) },
+        { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.employees) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(lookups?.departments) },
         { key: 'job_position_id', label: 'Job Position', type: 'select', options: (filterValues) => opts(lookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
         { key: 'job_role_id', label: 'Job Role', type: 'select', options: (filterValues) => opts(lookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },

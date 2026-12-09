@@ -41,19 +41,22 @@ export function AttendanceClock() {
 
   return (
     <div className="flex items-center gap-2">
-      {!running && worked > 0 && (
-        <span className="hidden text-xs text-text-soft xl:block" title="Time worked today">Today {formatWorked(worked)}</span>
+      {!running && (
+        <span className="hidden items-center rounded-md bg-success-soft px-3 py-1.5 text-sm font-semibold tabular-nums text-success sm:inline-flex" title="Total working time today" aria-label={`Total working time today ${formatWorked(worked)}`}>
+          {formatClock(worked)}
+        </span>
       )}
       {running ? (
-        <Button size="toolbar" variant="destructive" disabled={busy} aria-label="Check out" title={`Checked in. Worked today ${formatWorked(worked)}`}
-          className="group min-w-[124px] tabular-nums"
+        <Button size="toolbar" variant="ghost" disabled={busy} aria-label="Check out" title={`Checked in. Worked today ${formatWorked(worked)}`}
+          className="group h-10 min-w-[140px] rounded-md bg-danger-soft px-4 text-sm font-semibold tabular-nums text-danger-text hover:opacity-80"
           onClick={() => checkOut.mutate(undefined, { onSuccess: (state) => toast.success(`Checked out. Worked today ${formatWorked(state.worked_seconds)}.`), onError: fail })}>
           <LogOut className="size-4" />
           <span className="group-hover:hidden group-focus-visible:hidden">{formatClock(worked)}</span>
           <span className="hidden group-hover:inline group-focus-visible:inline">Check Out</span>
         </Button>
       ) : (
-        <Button size="toolbar" disabled={busy} aria-label="Check in" className="bg-success hover:bg-success hover:opacity-90"
+        <Button size="toolbar" variant="ghost" disabled={busy} aria-label="Check in"
+          className="h-10 rounded-md bg-success-soft px-4 text-sm font-semibold text-success hover:opacity-80"
           onClick={() => checkIn.mutate(undefined, { onSuccess: () => toast.success('Checked in.'), onError: fail })}>
           <LogIn className="size-4" /> Check-in
         </Button>

@@ -44,6 +44,9 @@ export interface ActivityRow {
 
 export interface ActivityList { data: ActivityRow[]; total: number; page: number; per_page: number }
 
+/** Manager / HR tabs of the log: my own sessions, or my team's (everyone my scope reaches except me). */
+export type ActivityView = 'own' | 'team';
+
 export interface ActivityFilters {
   name_or_badge?: string;
   employee_id?: string;
@@ -56,4 +59,4 @@ export interface ActivityFilters {
   date_from?: string;
   date_to?: string;
 }
-export interface ActivityListParams extends ActivityFilters { page: number; per_page: number }
+export interface ActivityListParams extends ActivityFilters { view?: ActivityView; page: number; per_page: number }

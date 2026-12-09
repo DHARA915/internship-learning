@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { fetchContractIds, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
 import { contractListActions as A, DEFAULT_CONTRACT_FILTERS } from '@/store/slices/payroll/contractList.slice';
@@ -51,7 +51,7 @@ export default function ContractListPage() {
   const params = useMemo(() => ({ page: contractListState.page, per_page: contractListState.perPage, sort: contractListState.sort, order: contractListState.order, search: contractListState.search || undefined, ...contractListState.filters }),
     [contractListState.page, contractListState.perPage, contractListState.sort, contractListState.order, contractListState.search, contractListState.filters]);
   const list = useContracts(params);
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(P.contract.view);
   const mutations = useContractMutations();
   const { can, isSelf, isSuperAdmin } = usePermission();
   // Nobody changes their own contract (separation of duties), so own rows get no edit / delete.

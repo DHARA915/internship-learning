@@ -14,7 +14,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useDisciplinaryActionTypes, useDisciplinaryActions, useDisciplinaryMutations } from '@/hooks/queries/employee/useDisciplinaryActions';
 import { formatDate } from '@/utils/date';
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
@@ -37,13 +37,13 @@ const attachment = (disciplinaryAction: Row) => (disciplinaryAction.attachment_u
   : 'No file has been uploaded.');
 
 /** Horilla list filter: Disciplinary Action, then Work Information. */
-function filterSections(lookups: ReturnType<typeof useEmployeeLookups>['data'], actionTypes: { value: string; label: string }[]): FilterSection[] {
+function filterSections(lookups: ReturnType<typeof useScopedLookups>['data'], actionTypes: { value: string; label: string }[]): FilterSection[] {
   const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
   return [
     {
       title: 'Disciplinary Action', defaultOpen: true, fields: [
         { key: 'name_or_badge', label: 'Name or Badge ID', type: 'text', placeholder: 'Name or Badge ID' },
-        { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.managers) },
+        { key: 'employee_id', label: 'Employee', type: 'select', options: opts(lookups?.employees) },
         { key: 'action_type_id', label: 'Action Taken', type: 'select', options: actionTypes },
         { key: 'date_from', toKey: 'date_to', label: 'Date', type: 'dateRange' },
       ],
@@ -73,7 +73,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const allowed = { create: can(disciplinaryActionPermissions.create), edit: can(disciplinaryActionPermissions.edit), delete: can(disciplinaryActionPermissions.delete) };
   const canEdit = (disciplinaryAction: Row) => allowed.edit && whole(disciplinaryAction);
   const canDelete = (disciplinaryAction: Row) => allowed.delete && whole(disciplinaryAction);
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(disciplinaryActionPermissions.view);
 
   // List: search, filters, sort.
   const [searchText, setSearchText] = useState('');

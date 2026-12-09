@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { fetchEmployeeIds, useEmployeeLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
+import { fetchEmployeeIds, useScopedLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
 import { employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
@@ -53,7 +53,7 @@ export default function EmployeeListPage() {
   const params = useMemo(() => ({ page: employeeListState.page, per_page: employeeListState.perPage, sort: employeeListState.sort, order: employeeListState.order, search: employeeListState.search || undefined, ...employeeListState.filters }),
     [employeeListState.page, employeeListState.perPage, employeeListState.sort, employeeListState.order, employeeListState.search, employeeListState.filters]);
   const list = useEmployees(params);
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(P.employee.view);
   const mutations = useEmployeeMutations();
   const [filterOpen, setFilterOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);

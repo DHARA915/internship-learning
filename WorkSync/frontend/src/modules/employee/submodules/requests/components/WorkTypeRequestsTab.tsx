@@ -9,7 +9,7 @@ import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/comm
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useWorkTypeRequestMutations, useWorkTypeRequests } from '@/hooks/queries/employee/useWorkTypeRequests';
 import { workTypeRequestService } from '../services/workTypeRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
@@ -79,7 +79,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   const allowed = pinned !== undefined
     ? { create: reaches(workTypeRequestPermissions.create, pinned) && isSelf(pinned), edit: reaches(workTypeRequestPermissions.edit, pinned) && isSelf(pinned), delete: reaches(workTypeRequestPermissions.delete, pinned), approve: can(workTypeRequestPermissions.approve), export: can(workTypeRequestPermissions.export) }
     : { create: mineOnly(workTypeRequestPermissions.create), edit: mineOnly(workTypeRequestPermissions.edit), delete: forView(workTypeRequestPermissions.delete), approve: can(workTypeRequestPermissions.approve) && (!split || team), export: can(workTypeRequestPermissions.export) };
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(workTypeRequestPermissions.view);
   const mutations = useWorkTypeRequestMutations();
 
   const list = useRequestList<WorkTypeRequestSortKey>('created');

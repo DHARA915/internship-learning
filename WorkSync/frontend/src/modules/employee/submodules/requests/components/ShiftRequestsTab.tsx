@@ -11,7 +11,7 @@ import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection } fro
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useShiftRequestMutations, useShiftRequests } from '@/hooks/queries/employee/useShiftRequests';
 import { shiftRequestService } from '../services/shiftRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
@@ -109,7 +109,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   const allowed = pinned !== undefined
     ? { create: reaches(shiftRequestPermissions.create, pinned) && isSelf(pinned) && view !== 'received', edit: reaches(shiftRequestPermissions.edit, pinned) && isSelf(pinned) && view !== 'received', delete: reaches(shiftRequestPermissions.delete, pinned) && view !== 'received', approve: can(shiftRequestPermissions.approve) && view !== 'received', export: can(shiftRequestPermissions.export) }
     : { create: mineOnly(shiftRequestPermissions.create), edit: mineOnly(shiftRequestPermissions.edit), delete: forView(shiftRequestPermissions.delete), approve: can(shiftRequestPermissions.approve) && (!split || team), export: can(shiftRequestPermissions.export) };
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(shiftRequestPermissions.view);
   const mutations = useShiftRequestMutations();
 
   const list = useRequestList<ShiftRequestSortKey>('created');

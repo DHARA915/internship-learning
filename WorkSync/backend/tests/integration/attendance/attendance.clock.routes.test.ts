@@ -129,6 +129,16 @@ describe('/api/attendance/activities (the Check-in / Check-out Log)', () => {
     expect(activities).toHaveBeenCalledWith(expect.objectContaining({ department_id: 4, shift_id: undefined, date_from: '2026-12-01', date_to: undefined, name_or_badge: 'han', per_page: 20, page: 1 }), expect.anything());
   });
 
+  it('passes the My Log / Team Log tab to the query and ignores anything else', async () => {
+    const activities = vi.fn(async (..._args: unknown[]) => ({ rows: [], total: 0 }));
+    fake.repo.activities = activities;
+    const agent = await signedIn(grants('direct_reports', 'attendance.activity.view'));
+    await agent.get('/api/attendance/activities?view=team');
+    await agent.get('/api/attendance/activities?view=own');
+    await agent.get('/api/attendance/activities?view=everyone');
+    expect(activities.mock.calls.map(([query]) => (query as { view?: string }).view)).toEqual(['team', 'own', undefined]);
+  });
+
   it('a Super Admin sees everyone', async () => {
     const activities = vi.fn(async () => ({ rows: [], total: 0 }));
     fake.repo.activities = activities;

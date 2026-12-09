@@ -1,5 +1,8 @@
 import { lookupRepository } from '../../repositories/employee/employee.lookup.repository.js';
+import { PERMISSIONS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
+import { accessService } from '../access/access.service.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { LOOKUP_TYPES, type CreateLookupInput, type LookupType } from '../../validators/employee/employee.lookup.validator.js';
 
 const PARENT_TABLE: Record<string, [string, string]> = {
@@ -7,8 +10,19 @@ const PARENT_TABLE: Record<string, [string, string]> = {
   job_position_id: ['job_positions', 'Job Position'],
 };
 
+const KNOWN_PERMISSIONS = new Set(PERMISSIONS.map((permission) => permission.key));
+
 export const lookupService = {
   employeeLookups: () => lookupRepository.employeeLookups(),
+
+  /**
+   * Who a page's filters may offer: the employees (and the reporting managers among them) inside the viewer's scope for that page's
+   * permission. An employee sees only themselves and their manager, a manager their team, HR everyone. 403 when the viewer does not hold the permission.
+   */
+  async people(access: ResolvedAccess, permission: string) {
+    if (!KNOWN_PERMISSIONS.has(permission)) throw AppError.badRequest('Unknown permission');
+    return lookupRepository.peopleInScope(accessService.require(access, permission));
+  },
 
   /** Creates a lookup value ("Create New …" in dropdowns). Job positions need a department, job roles a job position. */
   async create(type: string, input: CreateLookupInput) {

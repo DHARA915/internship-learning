@@ -1,19 +1,19 @@
 import type { FilterSection } from '@/components/common/FilterDrawer';
-import type { EmployeeLookups } from '@/modules/employee';
+import type { ScopedLookups } from '@/modules/employee';
 import type { RotationAssign, RotationKind, RotationOptions } from '../types/rotationAssign.types';
 import { BASED_ON, BASED_ON_LABEL, ROTATION_CONFIG } from './rotationAssign.config';
 
 const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
 
 /** Horilla "Filter Rotating Shift Assigns": Name or Badge ID, the assignment, Work Info and Group By. */
-export function rotationFilterSections(kind: RotationKind, lookups: EmployeeLookups | undefined, options: RotationOptions | undefined): FilterSection[] {
+export function rotationFilterSections(kind: RotationKind, lookups: ScopedLookups | undefined, options: RotationOptions | undefined): FilterSection[] {
   const rotationConfig = ROTATION_CONFIG[kind];
   const items = kind === 'shift' ? lookups?.shifts : lookups?.workTypes;
   return [
     { fields: [{ key: 'name_or_badge', label: 'Name or Badge ID', type: 'text', placeholder: 'Name or Badge ID' }] },
     {
       title: rotationConfig.title.replace(/s$/, ''), defaultOpen: true, fields: [
-        { key: 'employee_id', label: 'Employee', type: 'multiselect', options: opts(lookups?.managers) },
+        { key: 'employee_id', label: 'Employee', type: 'multiselect', options: opts(lookups?.employees) },
         { key: 'rotation_id', label: rotationConfig.rotationLabel, type: 'multiselect', options: opts(options?.rotations) },
         { key: 'current_item_id', label: rotationConfig.currentLabel, type: 'multiselect', options: opts(items) },
         { key: 'next_item_id', label: rotationConfig.nextLabel, type: 'multiselect', options: opts(items) },

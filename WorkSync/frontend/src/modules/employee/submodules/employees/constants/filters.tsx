@@ -1,12 +1,12 @@
 import { Briefcase, User } from 'lucide-react';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
-import type { EmployeeLookups } from '../types/employee.types';
+import type { ScopedLookups } from '../types/employee.types';
 
 const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
 /** Filter drawer config for Employees ('search' is the Name or Badge ID text). */
-export function employeeFilterSections(employeeLookups: EmployeeLookups | undefined): FilterSection[] {
+export function employeeFilterSections(employeeLookups: ScopedLookups | undefined): FilterSection[] {
   return [
     { fields: [{ key: 'search', label: 'Name or Badge ID', type: 'text', placeholder: 'e.g. John, EMP0001, EMP0002' }] },
     {

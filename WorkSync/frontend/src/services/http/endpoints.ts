@@ -137,6 +137,7 @@ export const endpoints = {
   },
   lookups: {
     employee: '/lookups/employee',
+    people: '/lookups/people',
     create: (type: string) => `/lookups/${type}`,
   },
 } as const;

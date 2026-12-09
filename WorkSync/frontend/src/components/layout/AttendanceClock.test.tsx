@@ -50,7 +50,7 @@ describe('AttendanceClock', () => {
     hooks.clock = { data: state({ status: 'checked_out', worked_seconds: 29_100, sessions: 1 }), dataUpdatedAt: Date.now(), isError: false };
     render(<AttendanceClock />);
     expect(screen.getByRole('button', { name: 'Check in' })).toBeInTheDocument();
-    expect(screen.getByText('Today 8h 05m')).toBeInTheDocument();
+    expect(screen.getByText('08:05:00')).toBeInTheDocument();
   });
 
   it('shows nothing without the clock permission or without an employee profile', () => {

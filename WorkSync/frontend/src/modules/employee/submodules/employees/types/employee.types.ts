@@ -72,6 +72,12 @@ export interface EmployeeLookups {
   managers: (Named & { department_id: number | null })[];
 }
 
+/** Employee filter dropdowns: only the people (and their managers) the user's scope for one permission reaches. */
+export type PersonOption = Named & { department_id: number | null };
+export interface ScopedPeople { employees: PersonOption[]; managers: PersonOption[] }
+/** Lookups for a filter drawer: the usual lists, with `employees` and `managers` limited to the user's scope. */
+export type ScopedLookups = EmployeeLookups & { employees: PersonOption[] };
+
 type Nullable<T> = { [K in keyof T]: T[K] | null };
 
 export interface EmployeeDetail {

@@ -1,19 +1,19 @@
 import { Briefcase, FileText, SlidersHorizontal } from 'lucide-react';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
-import type { EmployeeLookups } from '@/modules/employee';
+import type { ScopedLookups } from '@/modules/employee';
 import { CONTRACT_STATUS_OPTIONS, FILING_STATUS_OPTIONS, PAY_FREQUENCY_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
 
 const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
 /** "Filter Contracts" drawer (Horilla): Name or Badge ID, Contract, Work Info, Advanced. */
-export function contractFilterSections(employeeLookups: EmployeeLookups | undefined): FilterSection[] {
+export function contractFilterSections(employeeLookups: ScopedLookups | undefined): FilterSection[] {
   return [
     { fields: [{ key: 'search', label: 'Name or Badge ID', type: 'text', placeholder: 'e.g. John, EMP0001, EMP0002' }] },
     {
       title: 'Contract', icon: <FileText className="size-4" />, defaultOpen: true,
       fields: [
-        { key: 'employee_id', label: 'Employee', type: 'select', placeholder: 'Search employee...', options: opts(employeeLookups?.managers) },
+        { key: 'employee_id', label: 'Employee', type: 'select', placeholder: 'Search employee...', options: opts(employeeLookups?.employees) },
         { key: 'wage_type', label: 'Wage Type', type: 'select', half: true, placeholder: '---------', options: [...WAGE_TYPE_OPTIONS] },
         { key: 'filing_status', label: 'Filing Status', type: 'select', half: true, placeholder: '---------', options: FILING_STATUS_OPTIONS },
         { key: 'pay_frequency', label: 'Pay Frequency', type: 'select', half: true, placeholder: '---------', options: [...PAY_FREQUENCY_OPTIONS] },

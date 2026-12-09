@@ -1,5 +1,6 @@
+import { useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { employeeService, type EmployeeFormValues, type EmployeeListParams, type LookupType, type PhotoChange } from '@/modules/employee';
+import { employeeService, type EmployeeFormValues, type EmployeeListParams, type LookupType, type ScopedLookups, type PhotoChange } from '@/modules/employee';
 import { queryKeys } from '../queryKeys';
 
 /** Paged list; keeps the previous page on screen while the next loads. */
@@ -16,6 +17,19 @@ export const useEmployee = (id: number | undefined, opts: { keepPrevious?: boole
 /** Dropdown data (departments, positions …). Rarely changes → cached for 10 minutes. */
 export const useEmployeeLookups = () =>
   useQuery({ queryKey: queryKeys.employees.lookups(), queryFn: employeeService.lookups, staleTime: 10 * 60_000 });
+
+/**
+ * Lookups for a filter drawer: the usual dropdown lists, but `employees` and `managers` are only the people the user's
+ * scope for `permission` reaches (own / direct reports / department …), never the whole company.
+ */
+export const useScopedLookups = (permission: string): { data: ScopedLookups | undefined } => {
+  const { data: lookups } = useEmployeeLookups();
+  const { data: people } = useQuery({
+    queryKey: queryKeys.employees.people(permission), queryFn: () => employeeService.people(permission), staleTime: 60_000,
+  });
+  const data = useMemo(() => (lookups && people ? { ...lookups, employees: people.employees, managers: people.managers } : undefined), [lookups, people]);
+  return { data };
+};
 
 /** Badge ID suggestion for a new employee (always fresh). */
 export const useNextBadge = (enabled: boolean) =>

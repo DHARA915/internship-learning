@@ -1,10 +1,10 @@
 import type { FilterSection } from '@/components/common/FilterDrawer';
-import type { EmployeeLookups } from '@/modules/employee';
+import type { ScopedLookups } from '@/modules/employee';
 import { shiftRequestFilterSections } from './shiftRequest.filters';
 import { DOCUMENT_STATUS_STYLE } from './documentRequest.status';
 
 /** Horilla document request filter: Name or Badge ID, Work Info (as for shift requests) and Document Request (Status, Document Request). */
-export function documentRequestFilterSections(lookups: EmployeeLookups | undefined, requests: { id: number; title: string }[]): FilterSection[] {
+export function documentRequestFilterSections(lookups: ScopedLookups | undefined, requests: { id: number; title: string }[]): FilterSection[] {
   const [nameOrBadge, workInfo] = shiftRequestFilterSections(lookups);
   return [
     nameOrBadge!, workInfo!,

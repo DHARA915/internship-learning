@@ -11,7 +11,7 @@ import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection } fro
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useRotationAssignMutations, useRotationAssigns, useRotationOptions } from '@/hooks/queries/employee/useRotationAssigns';
 import { formatDate } from '@/utils/date';
 import { useRequestList } from '../../requests/hooks/useRequestList';
@@ -69,7 +69,7 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
   const allowed = pinned !== undefined
     ? { create: reaches(rotationConfig.perms.create, pinned) && !ownProfile, edit: reaches(rotationConfig.perms.edit, pinned) && !ownProfile, delete: reaches(rotationConfig.perms.delete, pinned) && !ownProfile }
     : { create: can(rotationConfig.perms.create) && !mineOnly, edit: can(rotationConfig.perms.edit) && !mineOnly, delete: can(rotationConfig.perms.delete) && !mineOnly };
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(rotationConfig.perms.view);
   const { data: options } = useRotationOptions(kind, true);
   const mutations = useRotationAssignMutations(kind);
 

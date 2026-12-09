@@ -8,7 +8,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { AppliedFilters, FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useShiftRoster } from '@/hooks/queries/employee/useShiftRoster';
 import { formatDate } from '@/utils/date';
 import { PAGE_SIZES } from '@/constants/app';
@@ -49,7 +49,7 @@ function CellBody({ cell }: { cell: RosterCell }) {
  */
 export function ShiftRosterTab() {
   const { can, employeeId: employeeId } = usePermission();
-  const { data: lookups } = useEmployeeLookups();
+  const { data: lookups } = useScopedLookups(shiftRosterPermissions.view);
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim());
   const [filters, setFilters] = useState<FilterValues>({});
