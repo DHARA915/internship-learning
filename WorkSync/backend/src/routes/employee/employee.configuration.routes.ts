@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { configKey } from '../../constants/permissions.js';
+import { configKey } from '../../permissions/index.js';
 import { authorizeBy } from '../../middlewares/authorize.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
 import { configurationController as c } from '../../controllers/employee/employee.configuration.controller.js';

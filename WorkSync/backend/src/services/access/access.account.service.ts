@@ -1,4 +1,4 @@
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { TEMP_PASSWORD_TTL_HOURS } from '../../constants/auth.js';
 import { AppError } from '../../utils/AppError.js';
 import { generateTemporaryPassword } from '../../utils/password.js';

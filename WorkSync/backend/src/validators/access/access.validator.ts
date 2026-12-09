@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FIELD_ACCESS, FIELD_GROUPS, SCOPES } from '../../constants/permissions.js';
+import { FIELD_ACCESS, FIELD_GROUPS, SCOPES } from '../../permissions/index.js';
 
 const id = z.coerce.number().int().positive();
 /** One hand-picked role at most (Employee / Reporting Manager are automatic); [] = Employee only. */

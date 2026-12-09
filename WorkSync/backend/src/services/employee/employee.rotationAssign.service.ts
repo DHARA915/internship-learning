@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { formatDay, today } from '../../utils/date.js';
 import { describeRule, nextSwitchAfter, stepIndexOn, type RotationRule } from '../../utils/rotation.js';

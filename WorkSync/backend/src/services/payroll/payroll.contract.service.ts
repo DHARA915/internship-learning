@@ -6,7 +6,7 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { toCsv } from '../../utils/csv.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem } from '../../types/payroll/payroll.contract.types.js';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { Paged } from '../../types/employee/employee.employees.types.js';

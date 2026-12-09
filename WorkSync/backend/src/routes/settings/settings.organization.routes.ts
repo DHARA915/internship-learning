@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { orgKey } from '../../constants/permissions.js';
+import { orgKey } from '../../permissions/index.js';
 import { authorizeBy } from '../../middlewares/authorize.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
 import { organizationController as c } from '../../controllers/settings/settings.organization.controller.js';

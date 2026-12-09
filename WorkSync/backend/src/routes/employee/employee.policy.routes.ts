@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { authorize } from '../../middlewares/authorize.js';
 import { uploadPolicyFiles } from '../../middlewares/upload.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';

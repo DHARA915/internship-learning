@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { POLICY_MAX_FILES } from '../../config/uploads.js';
 import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';

@@ -176,6 +176,35 @@ Every list page should use these instead of writing its own table / filter:
 Example: `modules/employee/submodules/employees/constants/columns.tsx` and `constants/filters.tsx` are the only
 employee-specific pieces; `EmployeeListPage` wires them into the shared components.
 
+## Permissions (one registry for every module)
+
+Every permission lives in `backend/src/permissions`, the single source of truth:
+
+```
+backend/src/permissions/
+  permission.types.ts           # scopes, field access, actions (with column labels), module shape, helpers
+  roles.ts                      # the five system roles (name, parent, field access)
+  modules/
+    employee.permissions.ts     # each module: its features (role-editor rows), typed keys, default grants per role
+    payroll.permissions.ts
+    settings.permissions.ts
+    access.permissions.ts
+  registry.ts                   # joins the modules, checks them at start-up, exports the catalog
+  index.ts                      # import everything permission-related from here
+```
+
+- Keys are always `module.feature.action` (for example `employee.shift_request.approve`). Code checks keys, never role names.
+- Scopes: `own`, `direct_reports`, `all_reports`, `department`, `company`, `all` (the widest one wins when roles overlap).
+- `npm run db:seed` syncs the registry into the database: it adds new permissions and their default grants and never overwrites
+  changes made in **Settings → Roles & permissions**. No migration is needed for a new permission; write one only to rename or
+  remove a key (so existing grants move with it).
+- The role editor takes module and action labels from the server, so a new module appears there by itself.
+- `tests/unit/permissions.registry.test.ts` fails if a key is declared twice, a default grant or typed key points to a missing
+  permission, an action has no label, or any backend or frontend code uses a key the registry does not declare.
+
+**Adding a module:** create `modules/<module>.permissions.ts` (copy `payroll.permissions.ts`), add it to `MODULE_DEFS` in
+`registry.ts`, add the keys the UI checks to `frontend/src/hooks/auth/usePermission.ts`, then run `npm run db:seed`.
+
 ## Scripts
 
 | | Frontend | Backend |

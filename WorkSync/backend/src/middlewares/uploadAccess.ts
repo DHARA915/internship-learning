@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { PERMISSION_KEYS } from '../constants/permissions.js';
+import { PERMISSION_KEYS } from '../permissions/index.js';
 import { AppError } from '../utils/AppError.js';
 import { loadAccess } from './authorize.js';
 import { accessService } from '../services/access/access.service.js';

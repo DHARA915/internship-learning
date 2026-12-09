@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { PERMISSION_KEYS } from '../constants/permissions.js';
+import { PERMISSION_KEYS } from '../permissions/index.js';
 import { loadAccess } from '../middlewares/authorize.js';
 import { accessService } from '../services/access/access.service.js';
 import { LIVE_TOPICS, liveEvents } from '../utils/liveEvents.js';

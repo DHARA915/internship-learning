@@ -5,7 +5,7 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { employeeProfileRepository as repo } from '../../repositories/employee/employee.profile.repository.js';
 import type { Actor, FieldChange } from '../../types/employee/employee.profile.types.js';
 import type { HistoryQuery } from '../../validators/employee/employee.profile.validator.js';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 

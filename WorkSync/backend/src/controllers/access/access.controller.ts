@@ -6,7 +6,7 @@ import { accountService } from '../../services/access/access.account.service.js'
 import { roleService } from '../../services/access/access.role.service.js';
 import { auditService } from '../../services/audit/audit.log.service.js';
 import { accessService } from '../../services/access/access.service.js';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import type { AccountQueryInput, AuditQuery, CreateAccountInput, CreateRoleInput, UpdateRoleInput } from '../../validators/access/access.validator.js';
 
 const idParam = (req: Request, label: string) => {

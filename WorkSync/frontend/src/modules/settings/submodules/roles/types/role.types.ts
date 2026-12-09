@@ -19,7 +19,17 @@ export interface Role {
 
 /** One row of the role editor: a feature (usually a page or tab) of a sidebar submodule. */
 export interface FeatureDef { module: string; submodule: string; feature: string; label: string; actions: string[] }
-export interface RoleCatalog { features: FeatureDef[]; scopes: Scope[]; field_groups: FieldGroup[] }
+/** A module or an action with its label (from the server's permission registry). */
+export interface CatalogLabel { key: string; label: string }
+export interface RoleCatalog {
+  /** Modules in sidebar order. */
+  modules: CatalogLabel[];
+  /** Actions in column order. */
+  actions: CatalogLabel[];
+  features: FeatureDef[];
+  scopes: Scope[];
+  field_groups: FieldGroup[];
+}
 export interface RolesResponse { data: Role[]; catalog: RoleCatalog }
 
 export interface CreateRoleInput { name: string; description?: string; parent_role_id?: number | null }

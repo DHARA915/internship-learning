@@ -1,5 +1,5 @@
 import { ZodError } from 'zod';
-import { configKey } from '../../constants/permissions.js';
+import { configKey } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';

@@ -1,4 +1,4 @@
-import type { FieldAccess, FieldGroup, Scope } from '../../constants/permissions.js';
+import type { FieldAccess, FieldGroup, Scope } from '../../permissions/index.js';
 
 /** Signed-in user (never includes the password hash). */
 export interface AuthUser {

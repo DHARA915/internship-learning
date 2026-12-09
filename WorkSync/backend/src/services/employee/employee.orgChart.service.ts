@@ -1,5 +1,5 @@
 import { orgChartRepository } from '../../repositories/employee/employee.orgChart.repository.js';
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { OrgChart } from '../../types/employee/employee.orgChart.types.js';

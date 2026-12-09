@@ -28,7 +28,7 @@ const ORG_PAGE = {
   'job-roles': crud('settings.job_role'),
 };
 
-/** Permission keys the UI checks, e.g. PERMISSIONS.employee.create (mirrors backend constants/permissions.ts). */
+/** Permission keys the UI checks, e.g. PERMISSIONS.employee.create (every key must exist in the backend permission registry, backend/src/permissions; a backend test checks this). */
 export const PERMISSIONS = {
   employee: {
     view: 'employee.employee.view', create: 'employee.employee.create', edit: 'employee.employee.edit',

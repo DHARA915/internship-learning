@@ -1,4 +1,4 @@
-import type { FieldAccess, FieldGroup, Scope } from '../../constants/permissions.js';
+import type { FieldAccess, FieldGroup, Scope } from '../../permissions/index.js';
 
 /** A role the user holds (assigned, automatic or inherited). */
 export interface AccessRole { id: number; key: string; name: string; grants_all: boolean }

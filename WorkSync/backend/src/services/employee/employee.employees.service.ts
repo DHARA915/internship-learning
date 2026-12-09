@@ -7,7 +7,7 @@ import type { EmployeeListQuery, Paged, EmployeeListItem } from '../../types/emp
 import type { EmployeeInput } from '../../validators/employee/employee.employees.validator.js';
 import type { Actor } from '../../types/employee/employee.profile.types.js';
 import { employeeProfileService } from './employee.profile.service.js';
-import { PERMISSION_KEYS, type FieldAccess, type FieldGroup } from '../../constants/permissions.js';
+import { PERMISSION_KEYS, type FieldAccess, type FieldGroup } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import { rotationAssignRepository as rotationRepo } from '../../repositories/employee/employee.rotationAssign.repository.js';
 import { rotationBlockMessage } from './employee.rotationAssign.service.js';

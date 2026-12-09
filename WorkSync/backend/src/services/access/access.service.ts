@@ -1,4 +1,4 @@
-import { FIELD_ACCESS, FIELD_GROUPS, scopeRank, widerScope, type FieldAccess, type FieldGroup, type Scope } from '../../constants/permissions.js';
+import { FIELD_ACCESS, FIELD_GROUPS, scopeRank, widerScope, type FieldAccess, type FieldGroup, type Scope } from '../../permissions/index.js';
 import { accessRepository } from '../../repositories/access/access.repository.js';
 import { employeesInScope } from '../../repositories/access/access.scope.js';
 import { AppError } from '../../utils/AppError.js';

@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { ApiError } from '@/services/http/apiError';
 import { cn } from '@/lib/cn';
 import {
-  ACTION_LABEL, FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, MODULE_LABEL, SCOPE_LABEL, SCOPE_ORDER, scopeRank,
+  FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, SCOPE_LABEL, SCOPE_ORDER, scopeRank,
 } from '../constants/role.labels';
 import type { FeatureDef, Role, RoleCatalog } from '../types/role.types';
 
@@ -48,7 +48,10 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   const inherited = useMemo(() => inheritedOf(role, roles), [role, roles]);
   const parent = roles.find((currentRole) => currentRole.id === role.parent_role_id);
 
-  const actions = useMemo(() => Object.keys(ACTION_LABEL).filter((value) => catalog.features.some((feature) => feature.actions.includes(value))), [catalog]);
+  // Column and group labels come from the server's permission registry, so a new module or action needs no change here.
+  const actionLabel = useMemo(() => Object.fromEntries(catalog.actions.map((action) => [action.key, action.label])), [catalog]);
+  const moduleLabel = useMemo(() => Object.fromEntries(catalog.modules.map((moduleEntry) => [moduleEntry.key, moduleEntry.label])), [catalog]);
+  const actions = useMemo(() => catalog.actions.map((action) => action.key).filter((value) => catalog.features.some((feature) => feature.actions.includes(value))), [catalog]);
   // Module → submodule (as in the sidebar) → one row per feature / tab.
   const modules = useMemo(() => {
     const out = new Map<string, Map<string, FeatureDef[]>>();
@@ -89,7 +92,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
         const mine = maxScope(key);
         return (
           <td key={action} className="px-2 py-1.5">
-            <Select size="sm" aria-label={`${featureDef.label}: ${ACTION_LABEL[action]}`} value={grants[key] ?? ''} disabled={readOnly}
+            <Select size="sm" aria-label={`${featureDef.label}: ${actionLabel[action] ?? action}`} value={grants[key] ?? ''} disabled={readOnly}
               onChange={(event) => setGrant(key, event.target.value)}
               className={cn('min-w-[118px]', !grants[key] && 'text-muted-foreground', grants[key] && 'border-primary-line text-primary')}>
               <option value="">{from ? `${SCOPE_LABEL[from]} (inherited)` : '—'}</option>
@@ -148,14 +151,14 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
             <thead className="bg-muted text-left">
               <tr>
                 <th scope="col" className="sticky left-0 z-[1] bg-muted px-3 py-2 font-semibold">Feature</th>
-                {actions.map((action) => <th key={action} scope="col" className="px-2 py-2 font-semibold">{ACTION_LABEL[action]}</th>)}
+                {actions.map((action) => <th key={action} scope="col" className="px-2 py-2 font-semibold">{actionLabel[action] ?? action}</th>)}
               </tr>
             </thead>
             {modules.map(({ module: mod, subs }) => {
               const modOpen = open.has(mod);
               return (
                 <tbody key={mod}>
-                  <GroupRow level="module" label={MODULE_LABEL[mod] ?? mod} open={modOpen} onToggle={() => toggle(mod)} span={actions.length + 1}
+                  <GroupRow level="module" label={moduleLabel[mod] ?? mod} open={modOpen} onToggle={() => toggle(mod)} span={actions.length + 1}
                     count={countOf(subs.flatMap((sub) => sub.features))} />
                   {modOpen && subs.flatMap(({ name, features }) => {
                     // A submodule that is a single page (Organization Chart) is one row, without its own heading.

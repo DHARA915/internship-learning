@@ -19,8 +19,3 @@ export const FIELD_GROUP_LABEL: Record<FieldGroup, { label: string; help: string
 export const FIELD_ACCESS_ORDER: FieldAccess[] = ['hidden', 'view', 'edit'];
 export const FIELD_ACCESS_LABEL: Record<FieldAccess, string> = { hidden: 'Hidden', view: 'View', edit: 'Edit' };
 
-export const ACTION_LABEL: Record<string, string> = {
-  view: 'View', create: 'Create', edit: 'Edit', archive: 'Archive', delete: 'Delete', export: 'Export',
-  approve: 'Approve / Reject', publish: 'Publish', upload: 'Upload', login_block: 'Block login',
-};
-export const MODULE_LABEL: Record<string, string> = { employee: 'Employee', payroll: 'Payroll', settings: 'Settings', access: 'Access control' };

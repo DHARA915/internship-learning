@@ -1,8 +1,8 @@
 import type { Knex } from 'knex';
-import { PERMISSIONS, SYSTEM_ROLES } from '../../constants/permissions.js';
+import { PERMISSIONS, SYSTEM_ROLES } from '../../permissions/index.js';
 
 /**
- * Syncs the permission catalog and the five system roles from `constants/permissions.ts`.
+ * Syncs the permission catalog and the five system roles from the permission registry (`src/permissions`).
  * Default grants are written for a role that has none yet, and for permissions that are new in the catalog
  * (e.g. a new module), so changes made in the Roles & Permissions screen are never overwritten.
  */

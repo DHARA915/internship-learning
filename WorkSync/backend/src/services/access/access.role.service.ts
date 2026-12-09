@@ -1,4 +1,4 @@
-import { FEATURES, FIELD_GROUPS, PERMISSION_KEYS, SCOPES, type FieldAccess, type FieldGroup, type Scope } from '../../constants/permissions.js';
+import { ACTIONS, FEATURES, FIELD_GROUPS, MODULES, PERMISSION_KEYS, SCOPES, type FieldAccess, type FieldGroup, type Scope } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { roleRepository, type RoleRow } from '../../repositories/access/access.role.repository.js';
 import { accessService } from './access.service.js';
@@ -19,9 +19,9 @@ async function editBlock(actor: ResolvedAccess, role: RoleRow): Promise<string |
 }
 
 export const roleService = {
-  /** Feature × action catalog for the permission grid. */
+  /** Feature × action catalog for the permission grid, with module and action labels (all from the permission registry). */
   catalog() {
-    return { features: FEATURES, scopes: SCOPES, field_groups: FIELD_GROUPS };
+    return { modules: MODULES, actions: ACTIONS, features: FEATURES, scopes: SCOPES, field_groups: FIELD_GROUPS };
   },
 
   async list(access: ResolvedAccess) {

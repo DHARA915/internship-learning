@@ -1,4 +1,4 @@
-import { PERMISSION_KEYS } from '../../constants/permissions.js';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { today } from '../../utils/date.js';
 import { addDays } from '../../utils/rotation.js';
 import { accessService } from '../access/access.service.js';
