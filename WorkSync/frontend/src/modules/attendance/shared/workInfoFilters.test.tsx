@@ -24,11 +24,11 @@ describe('Attendance filter drawers', () => {
   it('is empty, not crashing, before the lookups arrive', () => {
     expect(optionsOf(workInfoSections(undefined), 'employee_id')).toEqual([]);
   });
-  it('Attendances adds the day, validation and overtime filters; Requests add type and status', () => {
+  it('Attendances adds the day, validation and overtime filters; Requests add status and day', () => {
     const attendance = attendanceFilterSections(lookups);
     for (const key of ['name_or_badge', 'employee_id', 'department_id', 'date_from', 'is_validated', 'flag', 'ot_status']) expect(field(attendance, key)).toBeDefined();
     const requests = requestFilterSections(lookups);
-    for (const key of ['name_or_badge', 'employee_id', 'kind', 'status', 'date_from']) expect(field(requests, key)).toBeDefined();
-    expect(optionsOf(requests, 'kind').map((option) => option.value)).toEqual(['attendance', 'overtime']);
+    for (const key of ['name_or_badge', 'employee_id', 'status', 'date_from']) expect(field(requests, key)).toBeDefined();
+    expect(field(requests, 'kind')).toBeUndefined(); // the tab decides the kind
   });
 });

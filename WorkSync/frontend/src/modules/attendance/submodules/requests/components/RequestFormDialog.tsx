@@ -8,7 +8,8 @@ import { useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAtt
 import { formatHoursMinutes, parseHoursMinutes } from '../../../shared/attendance.format';
 import type { AttendanceRequest, RequestBody, RequestKind } from '../types/request.types';
 
-export type RequestFormTarget = { mode: 'create' } | { mode: 'edit'; row: AttendanceRequest } | null;
+/** `create` says which list the request is made from (the tab decides its kind); `edit` keeps the request's own kind. */
+export type RequestFormTarget = { mode: 'create'; kind: RequestKind } | { mode: 'edit'; row: AttendanceRequest } | null;
 
 interface Values {
   kind: RequestKind; attendance_date: string; activity_id: string; check_in_date: string; check_in_time: string; check_out_date: string; check_out_time: string;
@@ -23,7 +24,7 @@ const fromRow = (row: AttendanceRequest): Values => ({
 });
 
 /**
- * Horilla "Attendance Request" form: pick the day, then either fix a check-in / check-out (or add a missed one) or ask for overtime hours.
+ * Horilla "Attendance Request" form: pick the day, then fix a check-in / check-out (or add a missed one) on the Attendance tab, or ask for overtime hours on the Overtime tab.
  * The day's real sessions and overtime are read from the server so the employee picks what exists; the server checks every rule again.
  */
 export function RequestFormDialog({ target, onClose }: { target: RequestFormTarget; onClose: () => void }) {
@@ -36,7 +37,7 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
   useEffect(() => {
     if (!target) return;
     setErrors({});
-    setValues(target.mode === 'edit' ? fromRow(target.row) : EMPTY);
+    setValues(target.mode === 'edit' ? fromRow(target.row) : { ...EMPTY, kind: target.kind });
   }, [target]);
 
   const dayList = useAttendances({ view: 'own', date_from: values.attendance_date, date_to: values.attendance_date, page: 1, per_page: 1 }, !!target && !!values.attendance_date);
@@ -71,18 +72,16 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
     if (Object.keys(found).length || !body) return;
     const done = (message: string) => () => { toast.success(message); onClose(); };
     const fail = (error: Error) => toast.error(error.message);
-    if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Attendance request updated.'), onError: fail });
-    else mutations.create.mutate(body, { onSuccess: done('Attendance request created.'), onError: fail });
+    if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done(`${values.kind === 'overtime' ? 'Overtime' : 'Attendance'} request updated.`), onError: fail });
+    else mutations.create.mutate(body, { onSuccess: done(`${values.kind === 'overtime' ? 'Overtime' : 'Attendance'} request created.`), onError: fail });
   };
 
   const sessionOptions = [{ value: ADD_NEW, label: 'Add a missed check-in / check-out' },
     ...sessions.map((session) => ({ value: String(session.id), label: `${session.check_in_time.slice(0, 5)} → ${session.check_out_time?.slice(0, 5)}` }))];
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent size="md" title={editing ? 'Update Attendance Request' : 'Attendance Request'} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>}>
+      <DialogContent size="md" title={`${editing ? 'Update ' : ''}${values.kind === 'overtime' ? 'Overtime' : 'Attendance'} Request`} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>}>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-          <FormField type="radio" name="kind" id="ar-kind" label="Request For" className="sm:col-span-2" value={values.kind} disabled={!!editing}
-            options={[{ label: 'Attendance (check-in / check-out)', value: 'attendance' }, { label: 'Overtime', value: 'overtime' }]} onChange={(value) => set({ kind: value as RequestKind })} />
           <FormField type="date" name="attendance_date" id="ar-date" label="Attendance Date" required value={values.attendance_date}
             onChange={(value) => set({ attendance_date: value, activity_id: '', ...(editing ? {} : { check_in_date: value, check_out_date: value }) })} error={errors.attendance_date} />
           {values.kind === 'attendance' ? (

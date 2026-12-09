@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, ListFilter, SquarePen, SquarePlus, Trash2, X } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
@@ -21,25 +22,33 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { DataTable, RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { REQUEST_COLUMNS, REQUEST_PRIMARY_COLUMN, STATUS_ORDER, STATUS_STYLE } from '../constants/request.columns';
+import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, STATUS_STYLE, requestColumns } from '../constants/request.columns';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { RejectDialog } from '../components/RejectDialog';
-import type { AttendanceRequest, RequestFilters, RequestView } from '../types/request.types';
+import type { AttendanceRequest, RequestFilters, RequestKind, RequestView } from '../types/request.types';
 
-const TAB_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
+const VIEW_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
+const KIND_LABEL: Record<RequestKind, string> = { attendance: 'Attendance Requests', overtime: 'Overtime Requests' };
+const KINDS: RequestKind[] = ['attendance', 'overtime'];
 type Confirm = { kind: 'delete' | 'approve'; ids: number[]; message: string } | null;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /**
- * /attendance/attendance-requests (Horilla "Attendance Requests"; overtime is a request type here, not a separate screen).
- * "My Requests": the employee raises, edits and deletes their own. "Requests to Decide": managers and HR approve or reject the
- * team's (never their own). Super Admin has no employee record and decides everyone's in one list.
+ * /attendance/attendance-requests (Horilla "Attendance Requests"; overtime is a request type of its own, not a separate screen).
+ * Two tabs keep the kinds apart: Attendance Requests (fix or add a check-in / check-out) and Overtime Requests (ask for extra hours).
+ * Inside each, "My Requests": the employee raises, edits and deletes their own; "Requests to Decide": managers and HR approve or
+ * reject the team's (never their own; overtime also needs the overtime approval). Super Admin has no employee record and decides everyone's.
  */
 export default function AttendanceRequestsPage() {
   const { can, scopeOf, employeeId } = usePermission();
+  const [searchParams] = useSearchParams();
+  const [chosenKind, setChosenKind] = useState<RequestKind>(searchParams.get('kind') === 'overtime' ? 'overtime' : 'attendance');
+  const kind = chosenKind;
   const mayOwn = can(P.attendanceRequest.view) && employeeId !== null;
-  const mayTeam = can(P.attendanceRequest.approve) && ![null, 'own'].includes(scopeOf(P.attendanceRequest.view));
+  const reachesOthers = ![null, 'own'].includes(scopeOf(P.attendanceRequest.view));
+  const mayDecide = (requestKind: RequestKind) => can(P.attendanceRequest.approve) && reachesOthers && (requestKind === 'attendance' || can(P.attendance.approveOvertime));
+  const mayTeam = mayDecide(kind);
   const views: RequestView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
   const [chosenView, setChosenView] = useState<RequestView>(views[0] ?? 'own');
   const view: RequestView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
@@ -56,10 +65,12 @@ export default function AttendanceRequestsPage() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [rejecting, setRejecting] = useState<number[] | null>(null);
 
-  const params = useMemo(() => ({ ...filters, name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, search, view, page, perPage]);
-  useEffect(() => setPage(1), [filters, search, perPage, view]);
+  const params = useMemo(() => ({ ...filters, kind, name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, kind, search, view, page, perPage]);
+  useEffect(() => setPage(1), [filters, search, perPage, view, kind]);
   const list = useAttendanceRequests(params, views.length > 0);
-  const waiting = useAttendanceRequests({ view: 'team', status: 'requested', page: 1, per_page: 1 }, mayTeam);
+  const waitingAttendance = useAttendanceRequests({ view: 'team', kind: 'attendance', status: 'requested', page: 1, per_page: 1 }, mayDecide('attendance'));
+  const waitingOvertime = useAttendanceRequests({ view: 'team', kind: 'overtime', status: 'requested', page: 1, per_page: 1 }, mayDecide('overtime'));
+  const waiting: Record<RequestKind, number> = { attendance: waitingAttendance.data?.total ?? 0, overtime: waitingOvertime.data?.total ?? 0 };
   useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
   const { data: lookups } = useScopedLookups(P.attendanceRequest.view);
   const mutations = useAttendanceRequestMutations();
@@ -90,6 +101,7 @@ export default function AttendanceRequestsPage() {
   const clearAll = () => applyFilters({});
   const toggleStatus = (status: string) => setFilters((previousFilters) => (previousFilters.status === status ? (({ status: _status, ...rest }) => rest)(previousFilters) : { ...previousFilters, status }));
 
+  const noun = kind === 'overtime' ? 'Overtime' : 'Attendance';
   const fail = (error: Error) => toast.error(error.message);
   const report = (decision: 'approved' | 'rejected') => (result: { done: number; skipped: { id: number; reason: string }[] }) => {
     if (result.done) toast.success(`${plural(result.done, 'request')} ${decision}.`);
@@ -97,16 +109,16 @@ export default function AttendanceRequestsPage() {
     selection.clear();
   };
   const approve = (ids: number[]) => ids.length === 1
-    ? mutations.decide.mutate({ id: ids[0]!, decision: 'approve' }, { onSuccess: () => toast.success('Attendance request approved.'), onError: fail, onSettled: () => setConfirm(null) })
+    ? mutations.decide.mutate({ id: ids[0]!, decision: 'approve' }, { onSuccess: () => toast.success(`${noun} request approved.`), onError: fail, onSettled: () => setConfirm(null) })
     : mutations.bulk.mutate({ decision: 'approve', ids }, { onSuccess: report('approved'), onError: fail, onSettled: () => setConfirm(null) });
   const reject = (reason: string) => {
     const ids = rejecting ?? [];
-    if (ids.length === 1) mutations.decide.mutate({ id: ids[0]!, decision: 'reject', reason }, { onSuccess: () => toast.success('Attendance request rejected.'), onError: fail, onSettled: () => setRejecting(null) });
+    if (ids.length === 1) mutations.decide.mutate({ id: ids[0]!, decision: 'reject', reason }, { onSuccess: () => toast.success(`${noun} request rejected.`), onError: fail, onSettled: () => setRejecting(null) });
     else mutations.bulk.mutate({ decision: 'reject', ids, reason }, { onSuccess: report('rejected'), onError: fail, onSettled: () => setRejecting(null) });
   };
   const remove = () => {
     if (confirm?.kind !== 'delete') return;
-    mutations.remove.mutate(confirm.ids[0]!, { onSuccess: () => toast.success('Attendance request deleted.'), onError: fail, onSettled: () => setConfirm(null) });
+    mutations.remove.mutate(confirm.ids[0]!, { onSuccess: () => toast.success(`${noun} request deleted.`), onError: fail, onSettled: () => setConfirm(null) });
   };
   const askApprove = (ids: number[]) => setConfirm({ kind: 'approve', ids, message: ids.length === 1 ? 'Approve this request? The day is updated right away.' : `Approve these ${ids.length} requests? The days are updated right away.` });
 
@@ -115,7 +127,7 @@ export default function AttendanceRequestsPage() {
       {row.can.approve && <RowActionButton tone="success" label="Approve" onClick={() => askApprove([row.id])}><Check /></RowActionButton>}
       {row.can.reject && <RowActionButton tone="danger" label="Reject" onClick={() => setRejecting([row.id])}><X /></RowActionButton>}
       {row.can.edit && <RowActionButton label="Edit" onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
-      {row.can.delete && <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', ids: [row.id], message: 'Are you sure you want to delete this attendance request?' })}><Trash2 /></RowActionButton>}
+      {row.can.delete && <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${noun.toLowerCase()} request?` })}><Trash2 /></RowActionButton>}
     </>
   );
 
@@ -129,18 +141,23 @@ export default function AttendanceRequestsPage() {
             <ListFilter className="size-4" /> Filter
             {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
           </Button>
-          {can(P.attendanceRequest.create) && employeeId !== null && <Button onClick={() => setForm({ mode: 'create' })}><SquarePlus className="size-4" /> Create</Button>}
+          {can(P.attendanceRequest.create) && employeeId !== null && <Button onClick={() => setForm({ mode: 'create', kind })}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>
 
+      <Tabs value={kind} onValueChange={(tabValue) => { setChosenKind(tabValue as RequestKind); selection.clear(); }} className="mb-3">
+        <TabsList look="sub" aria-label="Request type">
+          {KINDS.map((tabKind) => (
+            <TabsTrigger key={tabKind} value={tabKind} look="sub">
+              {KIND_LABEL[tabKind]}{waiting[tabKind] > 0 && <TabCount value={waiting[tabKind]} />}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       {views.length > 1 && (
         <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as RequestView); selection.clear(); }} className="mb-3">
-          <TabsList look="sub" aria-label="Attendance requests view">
-            {views.map((tabView) => (
-              <TabsTrigger key={tabView} value={tabView} look="sub">
-                {TAB_LABEL[tabView]}{tabView === 'team' && (waiting.data?.total ?? 0) > 0 && <TabCount value={waiting.data!.total} />}
-              </TabsTrigger>
-            ))}
+          <TabsList look="box" aria-label={`${KIND_LABEL[kind]} view`}>
+            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="box">{VIEW_LABEL[tabView]}</TabsTrigger>)}
           </TabsList>
         </Tabs>
       )}
@@ -168,10 +185,10 @@ export default function AttendanceRequestsPage() {
           <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
         ) : (
           <DataTable<AttendanceRequest>
-            rows={rows} loading={list.isPending} primaryColumn={REQUEST_PRIMARY_COLUMN} columns={REQUEST_COLUMNS} rowAccent={(row) => STATUS_STYLE[row.status].edge}
+            rows={rows} loading={list.isPending} primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(kind)} rowAccent={(row) => STATUS_STYLE[row.status].edge}
             rowActions={actions} actionsWidth={132}
             selection={team ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
-            empty={<EmptyState title="No attendance requests found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
+            empty={<EmptyState title={kind === 'overtime' ? 'No overtime requests found' : 'No attendance requests found'}>{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
           />
         )}
         {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}

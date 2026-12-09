@@ -14,7 +14,7 @@ vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
 }));
 vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
-  useAttendanceRequests: (params: unknown, enabled = true) => { if (enabled) state.list(params); return { data: { data: [request()], total: state.total, page: 1, per_page: 20, counts: { requested: 1 } }, isPending: false, isError: false }; },
+  useAttendanceRequests: (params: unknown, enabled = true) => { if (enabled && (params as { per_page: number }).per_page !== 1) state.list(params); return { data: enabled ? { data: [request()], total: state.total, page: 1, per_page: 20, counts: { requested: 1 } } : undefined, isPending: false, isError: false }; },
   useAttendanceRequestMutations: () => ({
     create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false },
     decide: { mutate: state.decide, isPending: false }, bulk: { mutate: state.bulk, isPending: false },
@@ -39,13 +39,24 @@ describe('Attendance Requests page, by role', () => {
     state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own', 'attendance.request.edit': 'own', 'attendance.request.delete': 'own' };
     state.can = { edit: true, delete: true, approve: false, reject: false };
     setup();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests', 'Overtime Requests']);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own', kind: 'attendance' }));
     expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
-    expect(screen.getAllByText('Overtime').length).toBeGreaterThan(0);
+  });
+
+  it('the Overtime Requests tab asks for the overtime list, with its own columns and Create', async () => {
+    state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own' };
+    setup();
+    expect(screen.queryByText('Check-In')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own', kind: 'overtime' }));
+    expect(screen.getByText('Requested Overtime')).toBeInTheDocument();
+    expect(screen.queryByText('Check-In')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(screen.getByRole('dialog', { name: 'Overtime Request' })).toBeInTheDocument();
   });
 
   it('a decided request has no edit or delete for the employee', () => {
@@ -57,12 +68,12 @@ describe('Attendance Requests page, by role', () => {
   });
 
   it('a manager gets My Requests and Requests to Decide; approving asks first, rejecting asks for a reason', async () => {
-    state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports' };
+    state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports', 'attendance.attendance.approve_ot': 'direct_reports' };
     state.can = { edit: false, delete: false, approve: true, reject: true };
     setup();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Requests', 'Requests to Decide1']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests1', 'My Requests', 'Requests to Decide']);
     await userEvent.click(screen.getByRole('tab', { name: /Requests to Decide/ }));
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(state.decide).not.toHaveBeenCalled();
@@ -84,13 +95,21 @@ describe('Attendance Requests page, by role', () => {
     expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'reject', reason: 'Not worked' }, expect.anything());
   });
 
+  it('an approver without the overtime approval decides corrections only: no "Requests to Decide" on the Overtime tab', async () => {
+    state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports' };
+    setup();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests', 'My Requests', 'Requests to Decide']);
+    await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
+    expect(screen.queryByRole('tab', { name: 'Requests to Decide' })).not.toBeInTheDocument();
+  });
+
   it('Super Admin (no employee record) decides everyone’s in one list: no tabs, no Create', () => {
-    state.grants = { 'attendance.request.view': 'all', 'attendance.request.approve': 'all', 'attendance.request.create': 'all' };
+    state.grants = { 'attendance.request.view': 'all', 'attendance.request.approve': 'all', 'attendance.request.create': 'all', 'attendance.attendance.approve_ot': 'all' };
     state.employeeId = null;
     setup();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests1']);
     expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
-    expect(state.list).toHaveBeenCalledWith(expect.objectContaining({ view: 'team' }));
+    expect(state.list).toHaveBeenCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance' }));
   });
 
   it('the status buttons filter the list and clear again', async () => {

@@ -20,8 +20,11 @@ const DEMO_NOTE = 'Demo data';
  * are left exactly as they are and only the empty days are filled. Once the demo days exist, running it again adds nothing.
  */
 export async function seed(knex: Knex): Promise<void> {
-  if (await knex('attendances').where({ notes: DEMO_NOTE }).first('id')) return;
+  if (!(await knex('attendances').where({ notes: DEMO_NOTE }).first('id'))) await fillDemoDays(knex);
+  await addDemoOvertimeRequests(knex);
+}
 
+async function fillDemoDays(knex: Knex): Promise<void> {
   const employees = await knex('employees as e').join('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true).orderBy('e.id')
     .select('e.id', 'w.shift_id', knex.raw("to_char(w.date_joining, 'YYYY-MM-DD') as joined"));
   const shifts = new Map<number, { grace: number; days: Map<string, DemoShiftTimes> }>();
@@ -59,7 +62,7 @@ export async function seed(knex: Knex): Promise<void> {
         shift_start: day.shift?.start ?? null, shift_end: day.shift?.end ?? null, minimum_minutes: day.shift?.minimumMinutes ?? 0, grace_minutes: day.shift?.graceMinutes ?? 0,
         first_in: summary.firstIn, last_out: summary.lastOut, worked_minutes: summary.workedMinutes, break_minutes: summary.breakMinutes,
         late_minutes: summary.lateMinutes, early_out_minutes: summary.earlyOutMinutes, short_minutes: summary.shortMinutes, overtime_minutes: summary.overtimeMinutes,
-        ot_status: summary.overtimeMinutes > 0 ? (validated ? 'approved' : 'pending') : 'none', clock_status: day.clockStatus,
+        ot_status: 'none', clock_status: day.clockStatus,
         is_validated: validated, validated_at: validated ? knex.fn.now() : null, source: 'clock', notes: DEMO_NOTE,
       });
       sessionsOf.set(`${employee.id}:${date}`, day.sessions);
@@ -77,5 +80,32 @@ export async function seed(knex: Knex): Promise<void> {
       }
     }
     for (let from = 0; from < activities.length; from += CHUNK) await trx('attendance_activities').insert(activities.slice(from, from + CHUNK));
+  });
+}
+
+/**
+ * Overtime is only ever "requested" or "approved" through an Attendance Request, so every demo day with overtime gets a real request:
+ * older (validated) days were decided (mostly approved), recent ones wait for the employee's manager. Days that already have an
+ * overtime request are skipped, so this is safe to run again.
+ */
+async function addDemoOvertimeRequests(knex: Knex): Promise<void> {
+  const days = await knex('attendances as t').where({ 't.notes': DEMO_NOTE }).where('t.overtime_minutes', '>', 0).whereNot('t.clock_status', 'working')
+    .whereNotExists(knex('attendance_requests as r').whereRaw('r.employee_id = t.employee_id and r.attendance_date = t.attendance_date').where('r.kind', 'overtime'))
+    .orderBy('t.id').select('t.id', 't.employee_id', knex.raw("to_char(t.attendance_date, 'YYYY-MM-DD') as attendance_date"), 't.overtime_minutes', 't.is_validated');
+  if (!days.length) return;
+  const admin = await knex('users').where({ username: 'admin' }).first('id');
+  await knex.transaction(async (trx) => {
+    for (const [position, day] of (days as { id: number; employee_id: number; attendance_date: string; overtime_minutes: number; is_validated: boolean }[]).entries()) {
+      const status = !day.is_validated ? 'requested' : position % 4 === 3 ? 'rejected' : 'approved';
+      const decided = status !== 'requested';
+      await trx('attendance_requests').insert({
+        employee_id: day.employee_id, attendance_date: day.attendance_date, kind: 'overtime', overtime_minutes: day.overtime_minutes,
+        description: 'Worked beyond the shift (demo data)', status, decided_by: decided ? (admin?.id ?? null) : null, decided_at: decided ? trx.fn.now() : null,
+        decision_reason: status === 'rejected' ? 'Not planned overtime (demo data)' : null,
+      });
+      await trx('attendances').where({ id: day.id }).update({
+        ot_status: status === 'requested' ? 'pending' : status, approved_overtime_minutes: status === 'approved' ? day.overtime_minutes : 0,
+      });
+    }
   });
 }
