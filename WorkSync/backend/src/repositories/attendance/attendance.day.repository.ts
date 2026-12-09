@@ -42,6 +42,7 @@ export const attendanceDayRepository = {
     if (filters.date_from) query.where('t.attendance_date', '>=', filters.date_from);
     if (filters.date_to) query.where('t.attendance_date', '<=', filters.date_to);
     if (filters.is_validated) query.where('t.is_validated', filters.is_validated === 'true');
+    if (filters.to_confirm === 'true') query.where('t.is_validated', false).whereNot('t.clock_status', 'working');
     if (filters.ot_status) query.where('t.ot_status', filters.ot_status);
     if (filters.flag === 'late') query.where('t.late_minutes', '>', 0);
     if (filters.flag === 'early_out') query.where('t.early_out_minutes', '>', 0);
@@ -103,6 +104,18 @@ export const attendanceDayRepository = {
     await db('attendances').whereIn('id', ids).update({
       is_validated: validated, validated_by: validated ? userId : null, validated_at: validated ? db.fn.now() : null, updated_at: db.fn.now(),
     });
+  },
+
+  /**
+   * Sweep: confirms every closed day on or before `cutoff` (the date, inclusive) that is still pending and has nothing to review: nobody changed it by hand (it is the
+   * employee's own clock), it ended normally, was not late / early / short, and has no request waiting. Returns how many.
+   */
+  async autoConfirmClean(cutoff: string): Promise<number> {
+    const updated = await db('attendances as t').where('t.is_validated', false).where('t.clock_status', 'closed').where('t.source', 'clock')
+      .where('t.attendance_date', '<=', cutoff).where({ 't.late_minutes': 0, 't.early_out_minutes': 0, 't.short_minutes': 0 })
+      .whereNotExists(db('attendance_requests as r').whereRaw('r.employee_id = t.employee_id and r.attendance_date = t.attendance_date').where('r.status', 'requested'))
+      .update({ is_validated: true, validated_by: null, validated_at: db.fn.now(), updated_at: db.fn.now() });
+    return updated;
   },
 
   async remove(id: number) {

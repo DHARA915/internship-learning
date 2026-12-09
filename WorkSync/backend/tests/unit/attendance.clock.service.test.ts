@@ -22,6 +22,61 @@ const at = (time: string, date = '2026-12-09') => new Date(`${date}T${time}:00Z`
 
 beforeEach(() => { fake.repo = createFakeClockRepository({ shift: dayShift() }); });
 
+describe('a clean day confirms itself when it closes', () => {
+  const day = () => fake.repo.state.attendances[0]!;
+
+  it('on time, full hours, own punches, no request waiting: confirmed at check-out', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    expect(day().is_validated).toBe(false); // still running
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    expect(day()).toMatchObject({ clock_status: 'closed', is_validated: true, validated_at: at('18:00'), validated_by: null });
+  });
+
+  it('late, early out or short: stays pending for a manager', async () => {
+    await clock.checkIn(employeeAccess(), at('09:30'));
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    expect(day()).toMatchObject({ late_minutes: 30, is_validated: false });
+    fake.repo = createFakeClockRepository({ shift: dayShift() });
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    await clock.checkOut(employeeAccess(), at('16:00'));
+    expect(day().is_validated).toBe(false);
+  });
+
+  it('overtime alone does not stop it: it only counts through its own request', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    await clock.checkOut(employeeAccess(), at('20:00'));
+    expect(day()).toMatchObject({ overtime_minutes: 180, is_validated: true });
+  });
+
+  it('a request waiting for the day, or hours changed by hand, keeps it pending', async () => {
+    fake.repo.state.waitingRequest = true;
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    expect(day().is_validated).toBe(false);
+    fake.repo = createFakeClockRepository({ shift: dayShift() });
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    day().source = 'request';
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    expect(day().is_validated).toBe(false);
+  });
+
+  it('checking in again reopens the day: it is pending until the next check-out decides', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    expect(day().is_validated).toBe(true);
+    await clock.checkIn(employeeAccess(), at('18:30'));
+    expect(day()).toMatchObject({ clock_status: 'working', is_validated: false, validated_at: null });
+    await clock.checkOut(employeeAccess(), at('19:00'));
+    expect(day().is_validated).toBe(true);
+  });
+
+  it('a day the hourly job closed (nobody checked out) always waits for a person', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00', '2026-12-08'));
+    await clock.closeForgotten(at('10:00', '2026-12-10'));
+    expect(day()).toMatchObject({ clock_status: 'auto_closed', is_validated: false });
+  });
+});
+
 describe('who may use the clock', () => {
   it('needs the clock permission and an employee profile (Super Admin has none)', async () => {
     await expect(clock.state(employeeAccess(9, {}))).rejects.toMatchObject({ statusCode: 403 });

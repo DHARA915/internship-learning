@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAttendanceRequests';
+import { formatWorked } from '@/utils/duration';
 import { formatHoursMinutes, parseHoursMinutes } from '../../../shared/attendance.format';
 import type { AttendanceRequest, RequestBody, RequestKind } from '../types/request.types';
 
@@ -89,8 +90,14 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
     else mutations.create.mutate(body, { onSuccess: done(`${values.kind === 'overtime' ? 'Overtime' : 'Attendance'} request created.`), onError: fail });
   };
 
-  const sessionOptions = [{ value: ADD_NEW, label: 'Add a missed check-in / check-out' },
-    ...sessions.map((session) => ({ value: String(session.id), label: `${session.check_in_time.slice(0, 5)} → ${session.check_out_time?.slice(0, 5)}` }))];
+  // Each option says which session it is, when it ran and for how long, so two similar punches can be told apart.
+  const sessionLabel = (session: (typeof sessions)[number], index: number) => {
+    const minutes = session.check_out_at ? Math.floor((new Date(session.check_out_at).getTime() - new Date(session.check_in_at).getTime()) / 60_000) : 0;
+    const nextDay = session.check_out_date && session.check_out_date !== session.check_in_date ? ` (${session.check_out_date})` : '';
+    return `${index + 1}. ${session.check_in_time.slice(0, 5)} → ${session.check_out_time?.slice(0, 5)}${nextDay} · ${minutes < 1 ? 'under 1 min' : minutes < 60 ? `${minutes} min` : formatWorked(minutes * 60)}`;
+  };
+  const sessionOptions = [{ value: ADD_NEW, label: 'Add a new check-in / check-out (nothing to change)' },
+    ...sessions.map((session, index) => ({ value: String(session.id), label: sessionLabel(session, index) }))];
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent size="md" title={`${editing ? 'Update ' : ''}${values.kind === 'overtime' ? 'Overtime' : 'Attendance'} Request`} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>}>
@@ -99,7 +106,7 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
             onChange={(value) => set({ attendance_date: value, activity_id: '', ...(editing ? {} : { check_in_date: value, check_out_date: value, check_in_time: '', check_out_time: '' }) })} error={errors.attendance_date} />
           {values.kind === 'attendance' ? (
             <>
-              <FormField type="select" name="activity_id" id="ar-activity" label="Check-in To Fix" options={sessionOptions} value={values.activity_id || ADD_NEW} onChange={pickSession}
+              <FormField type="select" name="activity_id" id="ar-activity" label="Which check-in to change" className="sm:col-span-2" options={sessionOptions} value={values.activity_id || ADD_NEW} onChange={pickSession}
                 helperText={values.attendance_date ? (day ? 'Pick the check-in to change (its time is replaced when approved), or add a missed one.' : 'No attendance on this day yet: the request adds one.') : undefined} />
               <FormField type="date" name="check_in_date" id="ar-in-date" label="Check-In Date" required value={values.check_in_date} onChange={(value) => set({ check_in_date: value })} error={errors.check_in_date} />
               <FormField type="time" name="check_in_time" id="ar-in-time" label="Check-In" required value={values.check_in_time} onChange={(value) => set({ check_in_time: value })} error={errors.check_in_time} />

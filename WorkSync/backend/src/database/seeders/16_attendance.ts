@@ -5,7 +5,7 @@ import { addDays, weekdayOf } from '../../utils/rotation.js';
 
 /** How many days back the demo check-ins go (up to yesterday; today is left for you to use the clock). */
 const DEMO_DAYS = 30;
-/** Days older than this are shown as already validated, with their overtime approved. */
+/** Days with a problem (late, early out, short, closed by the system) that are older than this were already reviewed; newer ones wait for a manager. */
 const VALIDATED_AFTER_DAYS = 7;
 /** A few days where nobody checked out and the hourly job closed the day (employee position in the list, days ago). */
 const FORGOT = [[3, 6], [11, 12], [19, 20]] as const;
@@ -55,8 +55,10 @@ async function fillDemoDays(knex: Knex): Promise<void> {
       } else if (weekday === 'saturday' || weekday === 'sunday') continue; // no weekly schedule: Monday to Friday
       const day = buildDemoDay({ employeeId: employee.id, date, times, graceMinutes: shift?.grace ?? 0, forgot: forgot.has(`${employee.id}:${date}`) });
       if (!day) continue; // absent
-      const validated = daysAgo > VALIDATED_AFTER_DAYS;
       const { summary } = day;
+      // Like the real rule: a clean day (on time, full hours, closed by the employee) confirmed itself when it closed; older days with a problem were reviewed.
+      const clean = day.clockStatus === 'closed' && !summary.lateMinutes && !summary.earlyOutMinutes && !summary.shortMinutes;
+      const validated = clean || daysAgo > VALIDATED_AFTER_DAYS;
       rows.push({
         employee_id: employee.id, attendance_date: date, shift_id: employee.shift_id,
         shift_start: day.shift?.start ?? null, shift_end: day.shift?.end ?? null, minimum_minutes: day.shift?.minimumMinutes ?? 0, grace_minutes: day.shift?.graceMinutes ?? 0,

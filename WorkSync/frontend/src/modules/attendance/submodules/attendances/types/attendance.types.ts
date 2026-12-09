@@ -35,7 +35,8 @@ export interface AttendanceFilters {
   name_or_badge?: string; employee_id?: string; company_id?: string; department_id?: string; job_position_id?: string; shift_id?: string;
   work_type_id?: string; reporting_manager_id?: string; date_from?: string; date_to?: string; is_validated?: string; ot_status?: string; flag?: string;
 }
-export interface AttendanceListParams extends AttendanceFilters { view: AttendanceView; page: number; per_page: number }
+/** `to_confirm`: only closed days nobody has confirmed yet (the To Confirm tab). */
+export interface AttendanceListParams extends AttendanceFilters { view: AttendanceView; to_confirm?: 'true'; page: number; per_page: number }
 
 /** One check-in → check-out pair as the forms send it (company time zone). */
 export interface SessionValues { check_in_date: string; check_in_time: string; check_out_date: string; check_out_time: string }

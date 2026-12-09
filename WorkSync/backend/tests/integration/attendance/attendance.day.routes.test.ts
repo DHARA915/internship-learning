@@ -50,8 +50,10 @@ describe('/api/attendance/attendances', () => {
     const agent = await signedIn(grants('own', 'attendance.my_attendance.view'));
     expect((await agent.get('/api/attendance/attendances?view=own&flag=late&is_validated=false&date_from=2026-12-01')).status).toBe(200);
     expect(days.list.mock.calls[0]![1]).toMatchObject({ view: 'own', flag: 'late', is_validated: 'false', date_from: '2026-12-01', page: 1, per_page: 20 });
+    await agent.get('/api/attendance/attendances?view=team&to_confirm=true');
+    expect(days.list.mock.calls[1]![1]).toMatchObject({ view: 'team', to_confirm: 'true' });
     await agent.get('/api/attendance/attendances?view=nonsense&flag=bogus&per_page=9999');
-    expect(days.list.mock.calls[1]![1]).toMatchObject({ view: 'team', flag: undefined, per_page: 20 });
+    expect(days.list.mock.calls[2]![1]).toMatchObject({ view: 'team', flag: undefined, per_page: 20 });
   });
 
   it('needs a view permission to list and the matching permission for every action', async () => {

@@ -23,6 +23,8 @@ export const attendanceQuerySchema = z.object({
   is_validated: flag,
   ot_status: z.enum(['none', 'pending', 'approved', 'rejected']).optional().catch(undefined),
   /** Quick filters: days that were late / left early / worked short / had overtime / still running or auto-closed. */
+  /** The "To Confirm" tab: closed days nobody has confirmed yet. */
+  to_confirm: flag,
   flag: z.enum(['late', 'early_out', 'short', 'overtime', 'running', 'auto_closed']).optional().catch(undefined),
   page: z.coerce.number().int().min(1).default(1).catch(1),
   per_page: z.coerce.number().int().min(1).max(200).default(20).catch(20),

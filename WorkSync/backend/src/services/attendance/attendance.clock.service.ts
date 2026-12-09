@@ -1,6 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
-import { summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
+import { isCleanDay, summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
 import { dayOf, formatMoment, instantAt } from '../../utils/companyTime.js';
 import { pickShift } from '../../utils/effectiveShift.js';
 import { addDays, weekdayOf } from '../../utils/rotation.js';
@@ -51,10 +51,13 @@ export async function recompute(trx: Knex.Transaction, attendanceId: number, now
   const summary = summarizeDay(await repo.pairs(attendanceId, trx), shiftDayOf(row), now);
   // `ot_status` belongs to the overtime request (Attendance Requests); the engine only reports the hours worked beyond the minimum.
   const otStatus = row.ot_status;
+  // A clean day confirms itself as it closes; a running, auto-closed or problem day waits for a manager or HR.
+  const confirmed = clockStatus === 'closed' && isCleanDay(summary, { closedNormally: true, clockOnly: row.source === 'clock', requestWaiting: await repo.hasWaitingRequest(row.employee_id, row.attendance_date, trx) });
   await repo.saveSummary(attendanceId, {
     first_in: summary.firstIn, last_out: summary.lastOut, worked_minutes: summary.workedMinutes, break_minutes: summary.breakMinutes,
     late_minutes: summary.lateMinutes, early_out_minutes: summary.earlyOutMinutes, short_minutes: summary.shortMinutes,
     overtime_minutes: summary.overtimeMinutes, ot_status: otStatus, clock_status: clockStatus,
+    is_validated: confirmed, validated_by: null, validated_at: confirmed ? now : null,
   }, trx);
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { Check, Eye, ListFilter, SquarePlus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
@@ -14,7 +15,7 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabCount, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -28,21 +29,27 @@ import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';
 import { SessionFormDialog, type SessionFormTarget } from '../components/SessionFormDialog';
 import type { AttendanceDay, AttendanceFilters, AttendanceView } from '../types/attendance.types';
 
-const TAB_LABEL: Record<AttendanceView, string> = { own: 'My Attendances', team: 'Attendances' };
+/** The tabs: my own days, the team's days, and the team's closed days still waiting for a confirmation. */
+type AttendanceTab = AttendanceView | 'confirm';
+const TAB_LABEL: Record<AttendanceTab, string> = { own: 'My Attendances', team: 'Attendances', confirm: 'To Confirm' };
 
 /**
  * /attendance/attendances (Horilla "My Attendances" and "Attendances"): one row per employee per day.
  * Everyone sees their own days; managers and HR get a second tab with the team's (or everyone's) days, where days are validated,
- * corrected and deleted. Super Admin has no employee record and sees one list with everyone.
+ * corrected and deleted. A clean day (on time, full hours, own punches, no request waiting) confirms itself as it closes; "To Confirm" lists the
+ * team's closed days that still need a person (late, early out, short, edited, closed by the system), with a count and a bulk Confirm. Super Admin has no employee record and sees one list with everyone.
  */
 export default function AttendancesPage() {
   const { can, scopeOf, employeeId } = usePermission();
   const mayOwn = can(P.myAttendance.view) && employeeId !== null;
   const mayTeam = ![null, 'own'].includes(scopeOf(P.attendance.view));
-  const views: AttendanceView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
-  const [chosenView, setChosenView] = useState<AttendanceView>(views[0] ?? 'own');
-  const view: AttendanceView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
-  const showTabs = views.length > 1;
+  const mayConfirm = mayTeam && can(P.attendance.validate);
+  const tabsAllowed: AttendanceTab[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : []), ...(mayConfirm ? ['confirm' as const] : [])];
+  const [searchParams] = useSearchParams();
+  const [chosenTab, setChosenTab] = useState<AttendanceTab>(searchParams.get('tab') === 'confirm' ? 'confirm' : (tabsAllowed[0] ?? 'own'));
+  const tab: AttendanceTab = tabsAllowed.includes(chosenTab) ? chosenTab : (tabsAllowed[0] ?? 'own');
+  const view: AttendanceView = tab === 'own' ? 'own' : 'team';
+  const showTabs = tabsAllowed.length > 1;
   const title = showTabs || view === 'team' ? 'Attendances' : 'My Attendances';
   useDocumentTitle(title);
 
@@ -56,9 +63,11 @@ export default function AttendancesPage() {
   const [form, setForm] = useState<SessionFormTarget>(null);
   const [confirm, setConfirm] = useState<{ kind: 'delete'; row: AttendanceDay } | null>(null);
 
-  const params = useMemo(() => ({ ...filters, name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, search, view, page, perPage]);
-  useEffect(() => setPage(1), [filters, search, perPage, view]);
-  const list = useAttendances(params, views.length > 0);
+  const toConfirm = tab === 'confirm';
+  const params = useMemo(() => ({ ...filters, name_or_badge: search || filters.name_or_badge || undefined, view, ...(toConfirm && { to_confirm: 'true' as const }), page, per_page: perPage }), [filters, search, view, toConfirm, page, perPage]);
+  useEffect(() => setPage(1), [filters, search, perPage, tab]);
+  const list = useAttendances(params, tabsAllowed.length > 0);
+  const waiting = useAttendances({ view: 'team', to_confirm: 'true', page: 1, per_page: 1 }, mayConfirm);
   useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
   const { data: lookups } = useScopedLookups(view === 'own' ? P.myAttendance.view : P.attendance.view);
   const mutations = useAttendanceMutations();
@@ -71,6 +80,7 @@ export default function AttendancesPage() {
   const chips = describeFilters(sections, filterValues);
   const team = view === 'team';
   const mayValidate = team && can(P.attendance.validate);
+  const waitingCount = waiting.data?.total ?? 0;
 
   const applyFilters = (values: FilterValues) => {
     const { name_or_badge: name = '', ...rest } = values;
@@ -97,7 +107,7 @@ export default function AttendancesPage() {
 
   const fail = (error: Error) => toast.error(error.message);
   const validate = (ids: number[], validated: boolean) => mutations.validate.mutate({ ids, validated }, {
-    onSuccess: ({ updated }) => { toast.success(`${updated} day${updated === 1 ? '' : 's'} ${validated ? 'validated' : 'marked not validated'}.`); selection.clear(); }, onError: fail,
+    onSuccess: ({ updated }) => { toast.success(`${updated} day${updated === 1 ? '' : 's'} ${validated ? 'confirmed' : 'marked pending'}.`); selection.clear(); }, onError: fail,
   });
   const remove = () => {
     if (!confirm) return;
@@ -107,8 +117,8 @@ export default function AttendancesPage() {
   const actions = (row: AttendanceDay) => (
     <>
       <RowActionButton label="View" onClick={() => setViewing(row.id)}><Eye /></RowActionButton>
-      {row.can.validate && !row.is_validated && <RowActionButton tone="success" label="Validate" onClick={() => validate([row.id], true)}><Check /></RowActionButton>}
-      {row.can.validate && row.is_validated && <RowActionButton tone="danger" label="Remove validation" onClick={() => validate([row.id], false)}><X /></RowActionButton>}
+      {row.can.validate && !row.is_validated && <RowActionButton tone="success" label="Confirm" onClick={() => validate([row.id], true)}><Check /></RowActionButton>}
+      {row.can.validate && row.is_validated && <RowActionButton tone="danger" label="Mark Pending" onClick={() => validate([row.id], false)}><X /></RowActionButton>}
       {row.can.delete && <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', row })}><Trash2 /></RowActionButton>}
     </>
   );
@@ -129,9 +139,13 @@ export default function AttendancesPage() {
       </div>
 
       {showTabs && (
-        <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as AttendanceView); selection.clear(); }} className="mb-3">
+        <Tabs value={tab} onValueChange={(tabValue) => { setChosenTab(tabValue as AttendanceTab); selection.clear(); }} className="mb-3">
           <TabsList look="sub" aria-label="Attendances view">
-            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
+            {tabsAllowed.map((allowedTab) => (
+              <TabsTrigger key={allowedTab} value={allowedTab} look="sub">
+                {TAB_LABEL[allowedTab]}{allowedTab === 'confirm' && waitingCount > 0 && <TabCount value={waitingCount} />}
+              </TabsTrigger>
+            ))}
           </TabsList>
         </Tabs>
       )}
@@ -142,12 +156,12 @@ export default function AttendancesPage() {
         <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           {mayValidate ? (
             <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-              <Button size="sm" className="h-[34px]" disabled={mutations.validate.isPending} onClick={() => validate(selection.picked, true)}>Validate</Button>
-              <Button size="sm" variant="outline" className="h-[34px]" disabled={mutations.validate.isPending} onClick={() => validate(selection.picked, false)}>Remove Validation</Button>
+              <Button size="sm" className="h-[34px]" disabled={mutations.validate.isPending} onClick={() => validate(selection.picked, true)}>Confirm</Button>
+              <Button size="sm" variant="outline" className="h-[34px]" disabled={mutations.validate.isPending} onClick={() => validate(selection.picked, false)}>Mark Pending</Button>
             </SelectionBar>
           ) : <span />}
           <div className="flex flex-wrap gap-2" role="group" aria-label="Quick filters">
-            {ATTENDANCE_QUICK_FILTERS.map((quick) => {
+            {ATTENDANCE_QUICK_FILTERS.filter((quick) => !(toConfirm && quick.key === 'is_validated')).map((quick) => {
               const active = (filters as Record<string, string | undefined>)[quick.key] === quick.value;
               return (
                 <Button key={`${quick.key}-${quick.value}`} variant="outline" size="sm" aria-pressed={active} onClick={() => toggleQuick(quick.key, quick.value)}
@@ -165,7 +179,7 @@ export default function AttendancesPage() {
             rows={rows} loading={list.isPending} primaryColumn={team ? ATTENDANCE_PRIMARY_COLUMN : { ...ATTENDANCE_PRIMARY_COLUMN, width: 200 }}
             columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={132} onRowClick={(row) => setViewing(row.id)}
             selection={mayValidate ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
-            empty={<EmptyState title="No attendance found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
+            empty={<EmptyState title={toConfirm ? 'Nothing to confirm. All closed days are confirmed.' : 'No attendance found'}>{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
           />
         )}
         {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}

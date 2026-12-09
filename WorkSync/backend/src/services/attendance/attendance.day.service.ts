@@ -55,7 +55,7 @@ export const attendanceDayService = {
       ['Check-in', (row) => (row.first_in ? partsOf(row.first_in).time : '')], ['Check-out', (row) => (row.last_out ? partsOf(row.last_out).time : '')],
       ['At work', (row) => minutes(row.worked_minutes)], ['Break', (row) => minutes(row.break_minutes)], ['Late (min)', (row) => row.late_minutes],
       ['Early out (min)', (row) => row.early_out_minutes], ['Short (min)', (row) => row.short_minutes], ['Overtime (min)', (row) => row.overtime_minutes],
-      ['Approved overtime (min)', (row) => row.approved_overtime_minutes], ['Overtime status', (row) => row.ot_status], ['Validated', (row) => (row.is_validated ? 'Yes' : 'No')],
+      ['Approved overtime (min)', (row) => row.approved_overtime_minutes], ['Overtime status', (row) => row.ot_status], ['Status', (row) => (row.is_validated ? 'Confirmed' : 'Pending')],
     ], rows);
   },
 
@@ -122,6 +122,14 @@ export const attendanceDayService = {
       return attendanceId;
     });
     return this.get(access, employee);
+  },
+
+  /**
+   * Hourly sweep: confirms any clean closed day that is still pending (a day closes clean and confirms itself at check-out; this catches
+   * the ones that predate that rule or whose waiting request was settled afterwards). Safe to run twice.
+   */
+  async autoConfirm(now = new Date()): Promise<number> {
+    return repo.autoConfirmClean(dayOf(now));
   },
 
   async remove(access: ResolvedAccess, id: number) {

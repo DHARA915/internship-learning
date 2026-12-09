@@ -78,3 +78,14 @@ export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null,
 
 /** Hours and minutes as "8h 05m" (for messages and the log). */
 export const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+
+/**
+ * A day with nothing for a manager to review confirms itself the moment it closes: it ended normally (the employee checked out, nobody
+ * closed it for them), it is the employee's own clock punches (not edited by hand or through a request), the employee was not late,
+ * did not leave early and did not work short, and no request is waiting for that day. Overtime does not stop it: it only counts through
+ * its own request.
+ */
+export function isCleanDay(summary: DaySummary, day: { closedNormally: boolean; clockOnly: boolean; requestWaiting: boolean }): boolean {
+  return day.closedNormally && day.clockOnly && !day.requestWaiting && !summary.isOpen
+    && summary.lateMinutes === 0 && summary.earlyOutMinutes === 0 && summary.shortMinutes === 0;
+}

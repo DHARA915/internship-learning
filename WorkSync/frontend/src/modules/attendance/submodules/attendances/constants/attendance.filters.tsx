@@ -3,7 +3,7 @@ import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { ScopedLookups } from '@/modules/employee';
 import { workInfoSections } from '../../../shared/workInfoFilters';
 
-/** "Filter Attendances" drawer: Name or Badge ID, Work Info, the day, validation and overtime. */
+/** "Filter Attendances" drawer: Name or Badge ID, Work Info, the day, confirmed or pending, and overtime. */
 export function attendanceFilterSections(lookups: ScopedLookups | undefined): FilterSection[] {
   const [search, workInfo] = workInfoSections(lookups) as [FilterSection, FilterSection];
   return [
@@ -12,7 +12,7 @@ export function attendanceFilterSections(lookups: ScopedLookups | undefined): Fi
       title: 'Attendance', icon: <CalendarDays className="size-4" />, defaultOpen: true,
       fields: [
         { key: 'date_from', label: 'Attendance Date', type: 'dateRange', toKey: 'date_to' },
-        { key: 'is_validated', label: 'Validation', type: 'select', options: [{ value: 'true', label: 'Validated' }, { value: 'false', label: 'Not Validated' }] },
+        { key: 'is_validated', label: 'Confirmed / Pending', type: 'select', options: [{ value: 'true', label: 'Confirmed' }, { value: 'false', label: 'Pending' }] },
         {
           key: 'flag', label: 'Day', type: 'select',
           options: [{ value: 'late', label: 'Late' }, { value: 'early_out', label: 'Early Out' }, { value: 'short', label: 'Short Hours' }, { value: 'overtime', label: 'Has Overtime' },

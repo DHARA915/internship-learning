@@ -46,19 +46,19 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   },
   {
     key: 'status', header: 'Status', width: 130,
-    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Validated' : 'Not Validated'),
-    cell: (row) => (row.clock_status === 'working' ? <Badge tone="primary">Working</Badge> : row.is_validated ? <Badge tone="success">Validated</Badge> : <Badge tone="danger">Not Validated</Badge>),
+    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : 'Pending'),
+    cell: (row) => (row.clock_status === 'working' ? <Badge tone="primary">Working</Badge> : row.is_validated ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Pending</Badge>),
   },
 ];
 
-/** Left edge colour of a row (Horilla): green validated, red not validated, blue still working. */
-export const attendanceAccent = (row: AttendanceDay) => (row.clock_status === 'working' ? 'border-l-primary' : row.is_validated ? 'border-l-success' : 'border-l-destructive');
+/** Left edge colour of a row (Horilla): green confirmed, amber pending (waiting for a manager or HR), blue still working. */
+export const attendanceAccent = (row: AttendanceDay) => (row.clock_status === 'working' ? 'border-l-primary' : row.is_validated ? 'border-l-success' : 'border-l-amber-400');
 
 /** The quick filters above the list (Horilla's legend): clicking one filters, again clears. */
 export const ATTENDANCE_QUICK_FILTERS = [
-  { key: 'is_validated', value: 'true', label: 'Validated', dot: 'bg-success' },
-  { key: 'is_validated', value: 'false', label: 'Not Validated', dot: 'bg-destructive' },
-  { key: 'flag', value: 'late', label: 'Late', dot: 'bg-amber-400' },
+  { key: 'is_validated', value: 'true', label: 'Confirmed', dot: 'bg-success' },
+  { key: 'is_validated', value: 'false', label: 'Pending', dot: 'bg-amber-400' },
+  { key: 'flag', value: 'late', label: 'Late', dot: 'bg-red-500' },
   { key: 'flag', value: 'early_out', label: 'Early Out', dot: 'bg-orange-400' },
   { key: 'flag', value: 'short', label: 'Short Hours', dot: 'bg-purple-400' },
   { key: 'ot_status', value: 'pending', label: 'Overtime Requested', dot: 'bg-blue-500' },
