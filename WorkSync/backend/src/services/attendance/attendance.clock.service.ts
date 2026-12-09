@@ -23,7 +23,7 @@ const requireEmployee = (access: ResolvedAccess): number => {
 const alreadyCheckedIn = (since: Date) => AppError.conflict(`You are already checked in (since ${formatMoment(since)}). Check out first.`);
 
 /** The shift (and its times) the employee works on a date, copied onto the day's row so a later shift edit never rewrites history. */
-async function shiftSnapshotOn(employeeId: number, date: string, executor: Knex | Knex.Transaction) {
+export async function shiftSnapshotOn(employeeId: number, date: string, executor: Knex | Knex.Transaction) {
   const none = { shift_id: null, shift_start: null, shift_end: null, minimum_minutes: 0, grace_minutes: 0 };
   const regularShiftId = await repo.regularShiftId(employeeId, executor);
   const [requests, rotations, overrides] = await Promise.all([
@@ -45,12 +45,12 @@ const shiftDayOf = (row: Pick<AttendanceRow, 'shift_start' | 'shift_end' | 'mini
   row.shift_start && row.shift_end ? { start: row.shift_start, end: row.shift_end, minimumMinutes: row.minimum_minutes, graceMinutes: row.grace_minutes } : null;
 
 /** Works the day's totals and flags out again from its check-in / check-out pairs and saves them on the day's row. */
-async function recompute(trx: Knex.Transaction, attendanceId: number, now: Date, clockStatus: 'working' | 'closed' | 'auto_closed') {
+export async function recompute(trx: Knex.Transaction, attendanceId: number, now: Date, clockStatus: 'working' | 'closed' | 'auto_closed') {
   const row = await repo.attendanceById(attendanceId, trx);
   if (!row) throw AppError.notFound('Attendance not found');
   const summary = summarizeDay(await repo.pairs(attendanceId, trx), shiftDayOf(row), now);
-  // Overtime waits for approval; a decision already made is kept, and "pending" goes away if the overtime does.
-  const otStatus = summary.overtimeMinutes > 0 ? (row.ot_status === 'none' ? 'pending' : row.ot_status) : (row.ot_status === 'pending' ? 'none' : row.ot_status);
+  // `ot_status` belongs to the overtime request (Attendance Requests); the engine only reports the hours worked beyond the minimum.
+  const otStatus = row.ot_status;
   await repo.saveSummary(attendanceId, {
     first_in: summary.firstIn, last_out: summary.lastOut, worked_minutes: summary.workedMinutes, break_minutes: summary.breakMinutes,
     late_minutes: summary.lateMinutes, early_out_minutes: summary.earlyOutMinutes, short_minutes: summary.shortMinutes,

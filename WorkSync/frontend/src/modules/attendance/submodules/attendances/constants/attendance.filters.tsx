@@ -1,0 +1,25 @@
+import { CalendarDays } from 'lucide-react';
+import type { FilterSection } from '@/components/common/FilterDrawer';
+import type { ScopedLookups } from '@/modules/employee';
+import { workInfoSections } from '../../../shared/workInfoFilters';
+
+/** "Filter Attendances" drawer: Name or Badge ID, Work Info, the day, validation and overtime. */
+export function attendanceFilterSections(lookups: ScopedLookups | undefined): FilterSection[] {
+  const [search, workInfo] = workInfoSections(lookups) as [FilterSection, FilterSection];
+  return [
+    search, workInfo,
+    {
+      title: 'Attendance', icon: <CalendarDays className="size-4" />, defaultOpen: true,
+      fields: [
+        { key: 'date_from', label: 'Attendance Date', type: 'dateRange', toKey: 'date_to' },
+        { key: 'is_validated', label: 'Validation', type: 'select', options: [{ value: 'true', label: 'Validated' }, { value: 'false', label: 'Not Validated' }] },
+        {
+          key: 'flag', label: 'Day', type: 'select',
+          options: [{ value: 'late', label: 'Late' }, { value: 'early_out', label: 'Early Out' }, { value: 'short', label: 'Short Hours' }, { value: 'overtime', label: 'Has Overtime' },
+            { value: 'running', label: 'Still Working' }, { value: 'auto_closed', label: 'Closed Automatically' }],
+        },
+        { key: 'ot_status', label: 'Overtime Request', type: 'select', options: [{ value: 'pending', label: 'Requested' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }] },
+      ],
+    },
+  ];
+}

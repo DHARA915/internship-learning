@@ -1,0 +1,104 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AttendanceRequest } from '../types/request.types';
+import AttendanceRequestsPage from './AttendanceRequestsPage';
+
+const state = vi.hoisted(() => ({
+  grants: {} as Record<string, string>, employeeId: 9 as number | null, list: vi.fn(), decide: vi.fn(), bulk: vi.fn(), remove: vi.fn(),
+  can: { edit: false, delete: false, approve: false, reject: false }, status: 'requested' as string, total: 1,
+}));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
+}));
+vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
+  useAttendanceRequests: (params: unknown, enabled = true) => { if (enabled) state.list(params); return { data: { data: [request()], total: state.total, page: 1, per_page: 20, counts: { requested: 1 } }, isPending: false, isError: false }; },
+  useAttendanceRequestMutations: () => ({
+    create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false },
+    decide: { mutate: state.decide, isPending: false }, bulk: { mutate: state.bulk, isPending: false },
+  }),
+}));
+vi.mock('@/hooks/queries/attendance/useAttendances', () => ({ useAttendances: () => ({ data: undefined }), useAttendanceDay: () => ({ data: undefined }) }));
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: () => ({ data: undefined }) }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
+
+const request = (patch: Partial<AttendanceRequest> = {}): AttendanceRequest => ({
+  id: 7, employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, kind: 'overtime', attendance_date: '2026-12-08', shift: 'Regular Shift', activity_id: null,
+  check_in_date: null, check_in_time: null, check_out_date: null, check_out_time: null, overtime_minutes: 90, worked_minutes: 600, day_overtime_minutes: 120, description: 'Release night',
+  status: state.status as AttendanceRequest['status'], decided_by: null, decided_at: null, decision_reason: null, created_at: '2026-12-09T08:00:00Z', can: state.can, ...patch,
+});
+const setup = () => render(<MemoryRouter><AttendanceRequestsPage /></MemoryRouter>);
+
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.can = { edit: false, delete: false, approve: false, reject: false }; state.status = 'requested'; state.total = 1; });
+
+describe('Attendance Requests page, by role', () => {
+  it('an employee has only My Requests, can create, and edits / deletes what the server allows', async () => {
+    state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own', 'attendance.request.edit': 'own', 'attendance.request.delete': 'own' };
+    state.can = { edit: true, delete: true, approve: false, reject: false };
+    setup();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Overtime').length).toBeGreaterThan(0);
+  });
+
+  it('a decided request has no edit or delete for the employee', () => {
+    state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own' };
+    state.status = 'approved';
+    setup();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('a manager gets My Requests and Requests to Decide; approving asks first, rejecting asks for a reason', async () => {
+    state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports' };
+    state.can = { edit: false, delete: false, approve: true, reject: true };
+    setup();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Requests', 'Requests to Decide1']);
+    await userEvent.click(screen.getByRole('tab', { name: /Requests to Decide/ }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(state.decide).not.toHaveBeenCalled();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Approve' }).at(-1)!);
+    expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'approve' }, expect.anything());
+  });
+
+  it('rejecting needs a reason before anything is sent', async () => {
+    state.grants = { 'attendance.request.view': 'all', 'attendance.request.approve': 'all' };
+    state.employeeId = null;
+    state.can = { edit: false, delete: false, approve: true, reject: true };
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
+    expect(screen.getByText('Reason is required')).toBeInTheDocument();
+    expect(state.decide).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByRole('textbox', { name: /Reject Reason/ }), 'Not worked');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
+    expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'reject', reason: 'Not worked' }, expect.anything());
+  });
+
+  it('Super Admin (no employee record) decides everyone’s in one list: no tabs, no Create', () => {
+    state.grants = { 'attendance.request.view': 'all', 'attendance.request.approve': 'all', 'attendance.request.create': 'all' };
+    state.employeeId = null;
+    setup();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
+    expect(state.list).toHaveBeenCalledWith(expect.objectContaining({ view: 'team' }));
+  });
+
+  it('the status buttons filter the list and clear again', async () => {
+    state.grants = { 'attendance.request.view': 'own' };
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'approved' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Approved' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ status: 'approved' }));
+  });
+});

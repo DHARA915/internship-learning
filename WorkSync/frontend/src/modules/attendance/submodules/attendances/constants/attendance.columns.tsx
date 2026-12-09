@@ -1,0 +1,65 @@
+import type { DataTableColumn } from '@/components/common/DataTable';
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/cn';
+import { formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
+import type { AttendanceDay, OvertimeStatus } from '../types/attendance.types';
+
+const nameWithBadge = (row: AttendanceDay) => `${row.employee.name}${row.employee.badge_id ? ` (${row.employee.badge_id})` : ''}`;
+
+/** Pinned first column: avatar + "Name (Badge ID)". */
+export const ATTENDANCE_PRIMARY_COLUMN: DataTableColumn<AttendanceDay> = {
+  key: 'employee', header: 'Employee', width: 220, text: nameWithBadge,
+  cell: (row) => (
+    <span className="flex items-center gap-2">
+      <Avatar size="xs" src={row.employee.photo_url} alt={row.employee.name} />
+      <span className="truncate">{nameWithBadge(row)}</span>
+    </span>
+  ),
+};
+
+export const OVERTIME_LABEL: Record<OvertimeStatus, string> = { none: 'None', pending: 'Requested', approved: 'Approved', rejected: 'Rejected' };
+const OVERTIME_TONE = { none: 'neutral', pending: 'warning', approved: 'success', rejected: 'danger' } as const;
+
+const minutesOrDash = (minutes: number) => (minutes > 0 ? formatHoursMinutes(minutes) : '-');
+
+/** Horilla "My Attendances" columns: Date, Check-In, Check-Out, Shift, At Work, then the day's flags and overtime. */
+export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
+  { key: 'attendance_date', header: 'Date', width: 110 },
+  { key: 'check_in_time', header: 'Check-In', width: 100, text: (row) => shortTime(row.check_in_time) ?? '-' },
+  { key: 'check_out_time', header: 'Check-Out', width: 100, text: (row) => (row.clock_status === 'working' ? 'Running' : (shortTime(row.check_out_time) ?? '-')) },
+  { key: 'shift', header: 'Shift', width: 140, text: (row) => row.shift?.name ?? '-' },
+  { key: 'worked_minutes', header: 'At Work', width: 90, text: (row) => formatHoursMinutes(row.worked_minutes) },
+  { key: 'break_minutes', header: 'Break', width: 80, text: (row) => minutesOrDash(row.break_minutes) },
+  { key: 'late_minutes', header: 'Late', width: 80, text: (row) => minutesOrDash(row.late_minutes), cell: (row) => <span className={cn(row.late_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.late_minutes)}</span> },
+  { key: 'early_out_minutes', header: 'Early Out', width: 100, text: (row) => minutesOrDash(row.early_out_minutes), cell: (row) => <span className={cn(row.early_out_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.early_out_minutes)}</span> },
+  { key: 'short_minutes', header: 'Short', width: 80, text: (row) => minutesOrDash(row.short_minutes) },
+  {
+    key: 'overtime', header: 'Overtime', width: 170,
+    text: (row) => (row.ot_status === 'approved' ? `${formatHoursMinutes(row.approved_overtime_minutes)} ${OVERTIME_LABEL.approved}` : row.ot_status === 'none' ? minutesOrDash(row.overtime_minutes) : OVERTIME_LABEL[row.ot_status]),
+    cell: (row) => (
+      <span className="flex items-center gap-1.5">
+        <span className="tabular-nums">{row.ot_status === 'approved' ? formatHoursMinutes(row.approved_overtime_minutes) : minutesOrDash(row.overtime_minutes)}</span>
+        {row.ot_status !== 'none' && <Badge tone={OVERTIME_TONE[row.ot_status]}>{OVERTIME_LABEL[row.ot_status]}</Badge>}
+      </span>
+    ),
+  },
+  {
+    key: 'status', header: 'Status', width: 130,
+    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Validated' : 'Not Validated'),
+    cell: (row) => (row.clock_status === 'working' ? <Badge tone="primary">Working</Badge> : row.is_validated ? <Badge tone="success">Validated</Badge> : <Badge tone="danger">Not Validated</Badge>),
+  },
+];
+
+/** Left edge colour of a row (Horilla): green validated, red not validated, blue still working. */
+export const attendanceAccent = (row: AttendanceDay) => (row.clock_status === 'working' ? 'border-l-primary' : row.is_validated ? 'border-l-success' : 'border-l-destructive');
+
+/** The quick filters above the list (Horilla's legend): clicking one filters, again clears. */
+export const ATTENDANCE_QUICK_FILTERS = [
+  { key: 'is_validated', value: 'true', label: 'Validated', dot: 'bg-success' },
+  { key: 'is_validated', value: 'false', label: 'Not Validated', dot: 'bg-destructive' },
+  { key: 'flag', value: 'late', label: 'Late', dot: 'bg-amber-400' },
+  { key: 'flag', value: 'early_out', label: 'Early Out', dot: 'bg-orange-400' },
+  { key: 'flag', value: 'short', label: 'Short Hours', dot: 'bg-purple-400' },
+  { key: 'ot_status', value: 'pending', label: 'Overtime Requested', dot: 'bg-blue-500' },
+] as const;

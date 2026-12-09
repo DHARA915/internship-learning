@@ -19,6 +19,7 @@ import { shiftRequestRouter } from './employee/employee.shiftRequest.routes.js';
 import { workTypeRequestRouter } from './employee/employee.workTypeRequest.routes.js';
 import { documentRequestRouter } from './employee/employee.documentRequest.routes.js';
 import { attendanceActivityRouter, attendanceClockRouter } from './attendance/attendance.clock.routes.js';
+import { attendanceDashboardRouter, attendanceDayRouter, attendanceRequestRouter } from './attendance/attendance.day.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
 import { organizationRouter } from './settings/settings.organization.routes.js';
 
@@ -44,6 +45,9 @@ apiRouter.use('/shift-roster', session, shiftRosterRouter);
 apiRouter.use('/document-requests', session, documentRequestRouter);
 apiRouter.use('/attendance/clock', session, attendanceClockRouter);
 apiRouter.use('/attendance/activities', session, attendanceActivityRouter);
+apiRouter.use('/attendance/attendances', session, attendanceDayRouter);
+apiRouter.use('/attendance/requests', session, attendanceRequestRouter);
+apiRouter.use('/attendance/dashboard', session, attendanceDashboardRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

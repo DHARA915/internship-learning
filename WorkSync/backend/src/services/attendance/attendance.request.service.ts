@@ -1,0 +1,205 @@
+import type { Knex } from 'knex';
+import { PERMISSION_KEYS } from '../../permissions/index.js';
+import { AppError } from '../../utils/AppError.js';
+import { formatDuration } from '../../utils/attendanceEngine.js';
+import { dayOf } from '../../utils/companyTime.js';
+import { addDays } from '../../utils/rotation.js';
+import { accessService } from '../access/access.service.js';
+import { attendanceDayRepository as dayRepo } from '../../repositories/attendance/attendance.day.repository.js';
+import { attendanceRequestRepository as repo, type RequestRow } from '../../repositories/attendance/attendance.request.repository.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { AttendanceRequest, BulkResult, RequestList } from '../../types/attendance/attendance.types.js';
+import type { RequestBody, RequestQuery } from '../../validators/attendance/attendance.request.validator.js';
+import { assertSessionFits, instantsOf, writeSession } from './attendance.correction.js';
+import { toRequest } from './attendance.request.mapper.js';
+
+const keys = PERMISSION_KEYS;
+const POSTGRES_UNIQUE_VIOLATION = '23505';
+/** How far back a request may reach. */
+const MAX_DAYS_BACK = 60;
+const NOT_FOUND = 'Attendance request not found';
+
+export interface Actor { userId: number; access: ResolvedAccess }
+
+const alreadyOpen = (kind: string) => AppError.conflict(`You already have a pending ${kind === 'overtime' ? 'overtime' : 'attendance'} request for that day. Edit or delete it first.`);
+
+/** Checks a request against the employee's real day before it is saved or approved (nothing is written). */
+async function checkAgainstDay(employeeId: number, body: RequestBody, excludeRequestId: number | null, now: Date, executor: Knex | Knex.Transaction) {
+  const today = dayOf(now);
+  if (body.attendance_date > today) throw AppError.unprocessable('The date cannot be in the future', { attendance_date: 'The date cannot be in the future' });
+  if (body.attendance_date < addDays(today, -MAX_DAYS_BACK)) throw AppError.unprocessable(`Requests can go back ${MAX_DAYS_BACK} days only`, { attendance_date: `Requests can go back ${MAX_DAYS_BACK} days only` });
+  const day = await repo.dayOf(employeeId, body.attendance_date, executor);
+  if (body.kind === 'attendance') {
+    if (body.activity_id) {
+      const session = await dayRepo.sessionById(body.activity_id, executor);
+      if (!session || session.employee_id !== employeeId || !day || session.attendance_id !== day.id) throw AppError.unprocessable('Choose a check-in of that day', { activity_id: 'Choose a check-in of that day' });
+      if (!session.check_out_at) throw AppError.conflict('That session is still running. Check out first.');
+    }
+    await assertSessionFits(employeeId, body.attendance_date, instantsOf(body), body.activity_id ?? null, now, executor);
+    return day;
+  }
+  if (!day || day.clock_status === 'working') throw AppError.unprocessable('There is no completed attendance on that day', { attendance_date: 'There is no completed attendance on that day' });
+  if (day.ot_status === 'approved' && !excludeRequestId) throw AppError.conflict('Overtime for that day is already approved');
+  if (day.overtime_minutes <= 0) throw AppError.unprocessable('There is no overtime on that day (hours beyond the shift minimum)', { overtime_minutes: 'There is no overtime on that day' });
+  if (body.overtime_minutes > day.overtime_minutes) {
+    throw AppError.unprocessable(`Only ${formatDuration(day.overtime_minutes)} of overtime is available on that day`, { overtime_minutes: `At most ${formatDuration(day.overtime_minutes)}` });
+  }
+  return day;
+}
+
+const columnsOf = (body: RequestBody) => body.kind === 'attendance'
+  ? { kind: 'attendance', activity_id: body.activity_id ?? null, ...(({ checkIn, checkOut }) => ({ requested_in: checkIn, requested_out: checkOut }))(instantsOf(body)), overtime_minutes: 0 }
+  : { kind: 'overtime', activity_id: null, requested_in: null, requested_out: null, overtime_minutes: body.overtime_minutes };
+
+async function mustFind(id: number): Promise<RequestRow> {
+  const row = await repo.byId(id);
+  if (!row) throw AppError.notFound(NOT_FOUND);
+  return row;
+}
+
+/** Attendance → Attendance Requests: corrections and overtime. The employee raises their own; someone above decides. */
+export const attendanceRequestService = {
+  /** `own` = My Requests, `team` = Requests to decide (the people my scope reaches, not me). */
+  async list(access: ResolvedAccess, query: RequestQuery): Promise<RequestList> {
+    const ctx = accessService.require(access, keys.attendanceRequest.view);
+    const { rows, total, counts } = await repo.list(query, ctx);
+    return { data: rows.map((row) => toRequest(row, access)), total, page: query.page, per_page: query.per_page, counts };
+  },
+
+  async get(access: ResolvedAccess, id: number): Promise<AttendanceRequest> {
+    const row = await mustFind(id);
+    if (access.employeeId !== row.employee_id) await accessService.requireReach(access, keys.attendanceRequest.view, [row.employee_id]);
+    else accessService.require(access, keys.attendanceRequest.view);
+    return toRequest(row, access);
+  },
+
+  async create(actor: Actor, body: RequestBody, now = new Date()): Promise<AttendanceRequest> {
+    accessService.require(actor.access, keys.attendanceRequest.create);
+    const employeeId = actor.access.employeeId;
+    if (!employeeId) throw AppError.forbidden('Your account has no employee profile, so there is nothing to request for');
+    const id = await dayRepo.transaction(async (trx) => {
+      await checkAgainstDay(employeeId, body, null, now, trx);
+      try {
+        const created = await repo.insert({ employee_id: employeeId, attendance_date: body.attendance_date, description: body.description, status: 'requested', ...columnsOf(body) }, trx);
+        if (body.kind === 'overtime') await dayRepo.patchDay((await repo.dayOf(employeeId, body.attendance_date, trx))!.id, { ot_status: 'pending' }, trx);
+        return created;
+      } catch (error) {
+        if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) throw alreadyOpen(body.kind);
+        throw error;
+      }
+    });
+    return toRequest(await mustFind(id), actor.access);
+  },
+
+  /** Only the employee's own request, only while it is waiting; the kind cannot change. */
+  async update(actor: Actor, id: number, body: RequestBody, now = new Date()): Promise<AttendanceRequest> {
+    accessService.require(actor.access, keys.attendanceRequest.edit);
+    const row = await mustFind(id);
+    if (actor.access.employeeId !== row.employee_id) throw AppError.forbidden('You can only change your own requests');
+    if (row.status !== 'requested') throw AppError.conflict('This request has already been decided');
+    if (body.kind !== row.kind) throw AppError.unprocessable('The type of a request cannot be changed. Delete it and create a new one.');
+    await dayRepo.transaction(async (trx) => {
+      await checkAgainstDay(row.employee_id, body, id, now, trx);
+      try {
+        await repo.update(id, { attendance_date: body.attendance_date, description: body.description, ...columnsOf(body) }, trx);
+      } catch (error) {
+        if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) throw alreadyOpen(body.kind);
+        throw error;
+      }
+      if (body.kind === 'overtime') {
+        // The request moved to another day: the old day has nothing pending any more, the new one has.
+        if (row.attendance_date !== body.attendance_date) await this.releaseOvertime(row.employee_id, row.attendance_date, trx);
+        const day = await repo.dayOf(row.employee_id, body.attendance_date, trx);
+        if (day) await dayRepo.patchDay(day.id, { ot_status: 'pending' }, trx);
+      }
+    });
+    return toRequest(await mustFind(id), actor.access);
+  },
+
+  /** A pending overtime request that goes away (deleted, moved) leaves its day without "pending". */
+  async releaseOvertime(employeeId: number, date: string, trx: Knex.Transaction) {
+    const day = await repo.dayOf(employeeId, date, trx);
+    if (day?.ot_status === 'pending') await dayRepo.patchDay(day.id, { ot_status: 'none' }, trx);
+  },
+
+  /** The employee deletes their waiting request; HR with delete rights may remove anyone's that is not approved. */
+  async remove(access: ResolvedAccess, id: number): Promise<void> {
+    const row = await mustFind(id);
+    const own = access.employeeId === row.employee_id;
+    if (own) accessService.require(access, keys.attendanceRequest.delete);
+    else await accessService.requireReach(access, keys.attendanceRequest.delete, [row.employee_id]);
+    if (row.status === 'approved') throw AppError.conflict('An approved request cannot be deleted');
+    if (own && row.status !== 'requested') throw AppError.conflict('A decided request cannot be deleted');
+    await dayRepo.transaction(async (trx) => {
+      await repo.remove(id, trx);
+      if (row.kind === 'overtime' && row.status === 'requested') await this.releaseOvertime(row.employee_id, row.attendance_date, trx);
+    });
+  },
+
+  async approve(actor: Actor, id: number, reason: string | undefined, now = new Date()): Promise<AttendanceRequest> {
+    await this.decidable(actor, id);
+    await dayRepo.transaction(async (trx) => {
+      const fresh = await repo.byId(id, trx);
+      if (!fresh || fresh.status !== 'requested') throw AppError.conflict('This request has already been decided');
+      if (fresh.kind === 'attendance') {
+        const times = { checkIn: fresh.requested_in!, checkOut: fresh.requested_out! };
+        // The day moved on since the request was made (a new check-in overlaps): the approver has to see why.
+        await assertSessionFits(fresh.employee_id, fresh.attendance_date, times, fresh.activity_id, now, trx).catch((error: unknown) => {
+          throw error instanceof AppError ? AppError.conflict(`Cannot approve: ${error.message}`) : error;
+        });
+        const { checkIn, checkOut } = times;
+        await writeSession(trx, { employeeId: fresh.employee_id, date: fresh.attendance_date, sessionId: fresh.activity_id, checkIn, checkOut, source: 'request', now });
+      } else {
+        const day = await repo.dayOf(fresh.employee_id, fresh.attendance_date, trx);
+        if (!day || day.clock_status === 'working') throw AppError.conflict('Cannot approve: the day has no completed attendance');
+        if (fresh.overtime_minutes > day.overtime_minutes) throw AppError.conflict(`Cannot approve: only ${formatDuration(day.overtime_minutes)} of overtime is left on that day`);
+        await dayRepo.patchDay(day.id, { approved_overtime_minutes: fresh.overtime_minutes, ot_status: 'approved' }, trx);
+      }
+      await repo.update(id, { status: 'approved', decided_by: actor.userId, decided_at: now, decision_reason: reason ?? null }, trx);
+    });
+    return toRequest(await mustFind(id), actor.access);
+  },
+
+  async reject(actor: Actor, id: number, reason: string, now = new Date()): Promise<AttendanceRequest> {
+    await this.decidable(actor, id);
+    await dayRepo.transaction(async (trx) => {
+      const fresh = await repo.byId(id, trx);
+      if (!fresh || fresh.status !== 'requested') throw AppError.conflict('This request has already been decided');
+      await repo.update(id, { status: 'rejected', decided_by: actor.userId, decided_at: now, decision_reason: reason }, trx);
+      if (fresh.kind === 'overtime') {
+        const day = await repo.dayOf(fresh.employee_id, fresh.attendance_date, trx);
+        if (day && day.ot_status === 'pending') await dayRepo.patchDay(day.id, { ot_status: 'rejected' }, trx);
+      }
+    });
+    return toRequest(await mustFind(id), actor.access);
+  },
+
+  /** Loads a request and checks the actor may decide it (permission, scope, not their own, overtime approval). */
+  async decidable(actor: Actor, id: number): Promise<RequestRow> {
+    accessService.require(actor.access, keys.attendanceRequest.approve);
+    const row = await mustFind(id);
+    await accessService.requireReach(actor.access, keys.attendanceRequest.approve, [row.employee_id]);
+    if (!actor.access.all && actor.access.employeeId === row.employee_id) throw AppError.forbidden('You cannot decide your own request');
+    if (row.kind === 'overtime') accessService.require(actor.access, keys.attendance.approveOvertime);
+    if (row.status !== 'requested') throw AppError.conflict('This request has already been decided');
+    return row;
+  },
+
+  /** Approves / rejects many at once; the ones that cannot be decided are listed with the reason, the rest go through. */
+  async bulk(actor: Actor, ids: number[], decision: 'approve' | 'reject', reason: string | undefined, now = new Date()): Promise<BulkResult> {
+    accessService.require(actor.access, keys.attendanceRequest.approve);
+    if (decision === 'reject' && !reason) throw AppError.unprocessable('Enter the reason for rejecting', { reason: 'Enter the reason for rejecting' });
+    const result: BulkResult = { done: 0, skipped: [] };
+    for (const id of [...new Set(ids)]) {
+      try {
+        if (decision === 'approve') await this.approve(actor, id, reason, now);
+        else await this.reject(actor, id, reason!, now);
+        result.done += 1;
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        result.skipped.push({ id, reason: error.message });
+      }
+    }
+    return result;
+  },
+};

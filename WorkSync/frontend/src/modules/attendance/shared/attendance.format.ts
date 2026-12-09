@@ -1,0 +1,12 @@
+/** 375 → "06:15" (Horilla's "At Work" hours:minutes). */
+export const formatHoursMinutes = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+/** "09:00:00" → "09:00" for lists; empty stays empty. */
+export const shortTime = (time: string | null) => (time ? time.slice(0, 5) : null);
+
+/** Hours and minutes typed as "1:30" or "01:30" (or just "2") → minutes; null when it is not a time. */
+export function parseHoursMinutes(text: string): number | null {
+  const match = /^(\d{1,2})(?::([0-5]\d))?$/.exec(text.trim());
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2] ?? 0);
+}

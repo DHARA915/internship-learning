@@ -35,6 +35,9 @@ export const NAVIGATION: NavItem[] = [
     label: 'Attendance',
     icon: CircleCheckBig,
     children: [
+      { label: 'Dashboard', to: '/attendance/dashboard', permission: P.attendanceDashboard.view },
+      { label: 'Attendances', to: '/attendance/attendances', permission: [P.myAttendance.view, P.attendance.view] },
+      { label: 'Attendance Requests', to: '/attendance/attendance-requests', permission: P.attendanceRequest.view },
       { label: 'Check-in / Check-out', to: '/attendance/check-in-check-out', permission: P.attendanceActivity.view },
     ],
   },

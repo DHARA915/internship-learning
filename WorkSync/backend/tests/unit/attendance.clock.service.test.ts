@@ -45,7 +45,7 @@ describe('check in and check out', () => {
 
     const closed = await clock.checkOut(employeeAccess(), at('17:30'));
     expect(closed).toMatchObject({ status: 'checked_out', since: null, worked_seconds: 8.5 * 3600, last_out: at('17:30').toISOString() });
-    expect(fake.repo.state.attendances[0]).toMatchObject({ worked_minutes: 510, break_minutes: 0, late_minutes: 0, early_out_minutes: 30, short_minutes: 0, overtime_minutes: 30, ot_status: 'pending', clock_status: 'closed' });
+    expect(fake.repo.state.attendances[0]).toMatchObject({ worked_minutes: 510, break_minutes: 0, late_minutes: 0, early_out_minutes: 30, short_minutes: 0, overtime_minutes: 30, ot_status: 'none', clock_status: 'closed' });
   });
 
   it('copies the shift onto the day and flags a late check-in', async () => {
