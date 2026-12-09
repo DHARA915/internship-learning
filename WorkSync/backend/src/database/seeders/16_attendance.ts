@@ -11,12 +11,16 @@ const VALIDATED_AFTER_DAYS = 7;
 const FORGOT = [[3, 6], [11, 12], [19, 20]] as const;
 const CHUNK = 200;
 
+/** Marks the demo days, so a second run knows they are already there. */
+const DEMO_NOTE = 'Demo data';
+
 /**
  * Demo Attendance → Check-in / Check-out: about a month of check-ins and check-outs for every active employee, following their
- * shift (week offs skipped). Skipped when attendance already exists, so real data is never touched. Nobody is left checked in.
+ * shift (week offs skipped). Nobody is left checked in. Days that already have attendance (for example your own test check-ins)
+ * are left exactly as they are and only the empty days are filled. Once the demo days exist, running it again adds nothing.
  */
 export async function seed(knex: Knex): Promise<void> {
-  if (await knex('attendances').first('id')) return;
+  if (await knex('attendances').where({ notes: DEMO_NOTE }).first('id')) return;
 
   const employees = await knex('employees as e').join('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true).orderBy('e.id')
     .select('e.id', 'w.shift_id', knex.raw("to_char(w.date_joining, 'YYYY-MM-DD') as joined"));
@@ -28,6 +32,8 @@ export async function seed(knex: Knex): Promise<void> {
   }
 
   const today = companyToday();
+  const taken = new Set((await knex('attendances').select('employee_id', knex.raw("to_char(attendance_date, 'YYYY-MM-DD') as attendance_date")))
+    .map((row: { employee_id: number; attendance_date: string }) => `${row.employee_id}:${row.attendance_date}`));
   const forgot = new Set(FORGOT.map(([position, daysAgo]) => `${employees[position % employees.length]?.id}:${addDays(today, -daysAgo)}`));
   const rows: Record<string, unknown>[] = [];
   const sessionsOf = new Map<string, { checkIn: Date; checkOut: Date; source: string }[]>();
@@ -37,6 +43,7 @@ export async function seed(knex: Knex): Promise<void> {
     const weekday = weekdayOf(date);
     for (const employee of employees) {
       if (employee.joined && date < employee.joined) continue;
+      if (taken.has(`${employee.id}:${date}`)) continue; // a day that already has attendance stays as it is
       const shift = employee.shift_id ? shifts.get(employee.shift_id) : undefined;
       let times: DemoShiftTimes | null = null;
       if (shift?.days.size) {
@@ -53,7 +60,7 @@ export async function seed(knex: Knex): Promise<void> {
         first_in: summary.firstIn, last_out: summary.lastOut, worked_minutes: summary.workedMinutes, break_minutes: summary.breakMinutes,
         late_minutes: summary.lateMinutes, early_out_minutes: summary.earlyOutMinutes, short_minutes: summary.shortMinutes, overtime_minutes: summary.overtimeMinutes,
         ot_status: summary.overtimeMinutes > 0 ? (validated ? 'approved' : 'pending') : 'none', clock_status: day.clockStatus,
-        is_validated: validated, validated_at: validated ? knex.fn.now() : null, source: 'clock',
+        is_validated: validated, validated_at: validated ? knex.fn.now() : null, source: 'clock', notes: DEMO_NOTE,
       });
       sessionsOf.set(`${employee.id}:${date}`, day.sessions);
     }
