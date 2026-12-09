@@ -8,7 +8,7 @@ import type { RequestHandler } from 'express';
  */
 /** Topics, one per module that streams live changes. */
 export const LIVE_TOPICS = { shiftRequests: 'shift_requests', policies: 'policies', workTypeRequests: 'work_type_requests', documentRequests: 'document_requests',
-  rotatingShifts: 'rotating_shifts', rotatingWorkTypes: 'rotating_work_types', shiftRoster: 'shift_roster' } as const;
+  rotatingShifts: 'rotating_shifts', rotatingWorkTypes: 'rotating_work_types', shiftRoster: 'shift_roster', attendance: 'attendance' } as const;
 
 const bus = new EventEmitter();
 bus.setMaxListeners(0);

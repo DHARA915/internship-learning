@@ -7,6 +7,7 @@ import { passwordProblem } from '../../utils/password.js';
 import { userRepository } from '../../repositories/auth/auth.user.repository.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
+import { attendanceClockService } from '../attendance/attendance.clock.service.js';
 import type { AuthAccess, AuthUser, TokenPayload } from '../../types/auth/auth.types.js';
 import type { UserRecord } from '../../types/auth/auth.user.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -69,6 +70,12 @@ export const authService = {
   },
 
   /** The active user for a token, or null if it is invalid, expired or revoked (session version changed). */
+  /** Signing out is refused while the Attendance clock is running (check out first). A missing or expired session can always sign out. */
+  async assertCanLogout(token: string | undefined) {
+    const user = token ? await this.userFromToken(token) : null;
+    await attendanceClockService.assertCanLogout(user?.employeeId ?? null);
+  },
+
   async userFromToken(token: string): Promise<AuthUser | null> {
     try {
       const { sub, sv: sessionVersion } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;

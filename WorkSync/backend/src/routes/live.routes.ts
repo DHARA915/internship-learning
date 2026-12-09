@@ -13,6 +13,7 @@ export const TOPIC_PERMISSION: Record<string, string> = {
   [LIVE_TOPICS.rotatingShifts]: PERMISSION_KEYS.rotatingShift.view,
   [LIVE_TOPICS.rotatingWorkTypes]: PERMISSION_KEYS.rotatingWorkType.view,
   [LIVE_TOPICS.shiftRoster]: PERMISSION_KEYS.shiftRoster.view,
+  [LIVE_TOPICS.attendance]: PERMISSION_KEYS.attendanceActivity.view,
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */

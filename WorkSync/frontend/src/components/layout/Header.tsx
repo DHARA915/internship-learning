@@ -5,7 +5,10 @@ import { cn } from '@/lib/cn';
 import { APP_NAME } from '@/constants/app';
 import { useTheme } from '@/hooks/common/useTheme';
 import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
-import { useLogout } from '@/hooks/queries/auth/useLogout';
+import { useLogout, isCheckedInBlock } from '@/hooks/queries/auth/useLogout';
+import { useAttendanceClock } from '@/hooks/queries/attendance/useAttendanceClock';
+import { AttendanceClock } from './AttendanceClock';
+import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { toggleSidebar } from '@/store/slices/ui.slice';
 import { paths } from '@/routes/paths';
@@ -43,7 +46,9 @@ export function Header() {
   const { theme, toggle } = useTheme();
   const { data: session } = useCurrentUser();
   const user = session?.user;
-  const { can, roles } = usePermission();
+  const { can, roles, employeeId } = usePermission();
+  // Signing out is refused while the clock runs (the server checks it too).
+  const checkedIn = useAttendanceClock(can(P.attendanceClock.use) && employeeId !== null).data?.status === 'running';
   const settingsTo = visibleSettings(can).length ? '/settings' : null;
   const roleLabel = roles.filter((role) => role.key !== 'employee').map((role) => role.name).at(-1) ?? 'Employee';
   const logout = useLogout();
@@ -57,6 +62,7 @@ export function Header() {
         <Breadcrumbs />
       </div>
       <div className="flex items-center gap-2">
+        <AttendanceClock />
         <Button variant="bare" type="button" className={chip} onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" fill="currentColor" />}
         </Button>
@@ -85,7 +91,13 @@ export function Header() {
               <DropdownMenuItem onSelect={() => navigate(paths.settings.roles())}><ShieldCheck className="size-4" /> Roles & permissions</DropdownMenuItem>
             )}
             <DropdownMenuItem tone="danger" disabled={logout.isPending}
-              onSelect={() => logout.mutate(undefined, { onSettled: () => navigate(paths.login(), { replace: true }) })}>
+              onSelect={() => {
+                if (checkedIn) { toast.error('You are still checked in. Check out first, then log out.'); return; }
+                logout.mutate(undefined, {
+                  onSuccess: () => navigate(paths.login(), { replace: true }),
+                  onError: (error) => (isCheckedInBlock(error) ? toast.error(error.message) : navigate(paths.login(), { replace: true })),
+                });
+              }}>
               <LogOut className="size-4" /> Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -26,6 +26,13 @@ export function dayOf(instant: Date, timeZone = COMPANY_TIMEZONE): string {
   return `${wall.year}-${String(wall.month).padStart(2, '0')}-${String(wall.day).padStart(2, '0')}`;
 }
 
+/** The company-zone calendar day and clock time (HH:MM:SS) of an instant, e.g. { date: '2026-12-09', time: '14:05:32' }. */
+export function partsOf(instant: Date, timeZone = COMPANY_TIMEZONE): { date: string; time: string } {
+  const wall = partsIn(instant, timeZone);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return { date: dayOf(instant, timeZone), time: `${pad(wall.hour)}:${pad(wall.minute)}:${pad(wall.second)}` };
+}
+
 /** Today in the company's time zone. */
 export const companyToday = (now = new Date()) => dayOf(now);
 
@@ -40,3 +47,7 @@ export function instantAt(date: string, time: string, timeZone = COMPANY_TIMEZON
   if (settled.getTime() !== instant.getTime()) instant = settled;
   return instant;
 }
+
+const MOMENT = new Intl.DateTimeFormat('en-GB', { timeZone: COMPANY_TIMEZONE, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+/** "9 Dec, 14:05": an instant in the company's time zone, for messages. */
+export const formatMoment = (instant: Date) => MOMENT.format(instant);

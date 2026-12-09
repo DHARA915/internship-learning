@@ -16,7 +16,8 @@ export const authController = {
     res.json({ user, access: await authService.access(user) });
   },
 
-  logout(_req: Request, res: Response) {
+  async logout(req: Request, res: Response) {
+    await authService.assertCanLogout(req.cookies?.[env.AUTH_COOKIE_NAME] as string | undefined);
     const { maxAge: _maxAge, ...opts } = sessionCookieOptions();
     res.clearCookie(env.AUTH_COOKIE_NAME, opts);
     res.status(HTTP_STATUS.NO_CONTENT).end();

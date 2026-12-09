@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, instantAt } from '../../src/utils/companyTime.js';
+import { dayOf, instantAt, partsOf } from '../../src/utils/companyTime.js';
 
 describe('company time zone helpers', () => {
   it('dayOf gives the calendar day in the zone, not in UTC', () => {
@@ -21,6 +21,12 @@ describe('company time zone helpers', () => {
     expect(instantAt('2026-03-07', '09:00', 'America/New_York').toISOString()).toBe('2026-03-07T14:00:00.000Z');
     expect(instantAt('2026-03-08', '09:00', 'America/New_York').toISOString()).toBe('2026-03-08T13:00:00.000Z');
     expect(instantAt('2026-11-01', '09:00', 'America/New_York').toISOString()).toBe('2026-11-01T14:00:00.000Z');
+  });
+
+  it('partsOf gives the date and clock time in the zone', () => {
+    expect(partsOf(new Date('2026-12-09T20:00:05Z'), 'Asia/Kolkata')).toEqual({ date: '2026-12-10', time: '01:30:05' });
+    expect(partsOf(new Date('2026-12-09T00:00:00Z'), 'UTC')).toEqual({ date: '2026-12-09', time: '00:00:00' });
+    expect(partsOf(new Date('2026-12-09T23:59:59Z'), 'America/New_York')).toEqual({ date: '2026-12-09', time: '18:59:59' });
   });
 
   it('dayOf and instantAt agree with each other', () => {

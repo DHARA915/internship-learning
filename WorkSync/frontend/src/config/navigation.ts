@@ -31,7 +31,13 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Configuration', to: '/employee/employee-settings-view', permission: P.configurationAny },
     ],
   },
-  { label: 'Attendance', icon: CircleCheckBig },
+  {
+    label: 'Attendance',
+    icon: CircleCheckBig,
+    children: [
+      { label: 'Check-in / Check-out', to: '/attendance/check-in-check-out', permission: P.attendanceActivity.view },
+    ],
+  },
   { label: 'Leave', icon: CircleX },
   {
     label: 'Payroll',

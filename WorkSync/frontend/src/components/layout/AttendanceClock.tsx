@@ -1,0 +1,63 @@
+import { useEffect } from 'react';
+import { toast } from 'sonner';
+import { LogIn, LogOut } from 'lucide-react';
+import { useAttendanceClock, useAttendanceClockMutations } from '@/hooks/queries/attendance/useAttendanceClock';
+import { useWorkedSeconds } from '@/hooks/common/useWorkedSeconds';
+import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
+import { formatClock, formatWorked } from '@/utils/duration';
+import { Button } from '@/components/ui/button';
+import type { ClockState } from '@/modules/attendance';
+
+const NOTICE_KEY = 'ws.attendance.autoClosedNotice';
+/** Tells the employee once that an earlier day was closed for them. */
+function useAutoClosedNotice(clockState: ClockState | undefined) {
+  const notice = clockState?.auto_closed;
+  useEffect(() => {
+    if (!notice) return;
+    try {
+      if (sessionStorage.getItem(NOTICE_KEY) === notice.closed_at) return;
+      sessionStorage.setItem(NOTICE_KEY, notice.closed_at);
+    } catch { /* private window: show it again next time */ }
+    toast.warning(`Your clock on ${notice.attendance_date} was closed automatically at ${notice.closed_label}. If that is wrong, ask your manager or HR to correct it.`, { duration: 15_000 });
+  }, [notice]);
+}
+
+/**
+ * The Check-in / Check-out clock in the top bar (Horilla): "Check-in" when idle; while a session runs it shows the time
+ * worked today and turns into "Check Out" on hover. Only for people who hold the clock permission and have an employee profile.
+ */
+export function AttendanceClock() {
+  const { can, employeeId } = usePermission();
+  const enabled = can(P.attendanceClock.use) && employeeId !== null;
+  const { data: clockState, dataUpdatedAt, isError } = useAttendanceClock(enabled);
+  const { checkIn, checkOut } = useAttendanceClockMutations();
+  const worked = useWorkedSeconds(clockState, dataUpdatedAt);
+  useAutoClosedNotice(clockState);
+  if (!enabled || (!clockState && !isError)) return null;
+
+  const running = clockState?.status === 'running';
+  const busy = checkIn.isPending || checkOut.isPending;
+  const fail = (error: Error) => toast.error(error.message);
+
+  return (
+    <div className="flex items-center gap-2">
+      {!running && worked > 0 && (
+        <span className="hidden text-xs text-text-soft xl:block" title="Time worked today">Today {formatWorked(worked)}</span>
+      )}
+      {running ? (
+        <Button size="toolbar" variant="destructive" disabled={busy} aria-label="Check out" title={`Checked in. Worked today ${formatWorked(worked)}`}
+          className="group min-w-[124px] tabular-nums"
+          onClick={() => checkOut.mutate(undefined, { onSuccess: (state) => toast.success(`Checked out. Worked today ${formatWorked(state.worked_seconds)}.`), onError: fail })}>
+          <LogOut className="size-4" />
+          <span className="group-hover:hidden group-focus-visible:hidden">{formatClock(worked)}</span>
+          <span className="hidden group-hover:inline group-focus-visible:inline">Check Out</span>
+        </Button>
+      ) : (
+        <Button size="toolbar" disabled={busy} aria-label="Check in" className="bg-success hover:bg-success hover:opacity-90"
+          onClick={() => checkIn.mutate(undefined, { onSuccess: () => toast.success('Checked in.'), onError: fail })}>
+          <LogIn className="size-4" /> Check-in
+        </Button>
+      )}
+    </div>
+  );
+}

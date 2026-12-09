@@ -109,6 +109,12 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
+  attendance: {
+    clock: '/attendance/clock',
+    checkIn: '/attendance/clock/check-in',
+    checkOut: '/attendance/clock/check-out',
+    activities: '/attendance/activities',
+  },
   shiftRoster: { list: '/shift-roster', export: '/shift-roster/export', options: '/shift-roster/options', entries: '/shift-roster/entries' },
   workTypeRequests: {
     list: '/work-type-requests',

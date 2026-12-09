@@ -2,7 +2,8 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { toCsv } from '../../utils/csv.js';
 import { formatDay, today } from '../../utils/date.js';
-import { addDays, stepIndexOn, weekdayOf } from '../../utils/rotation.js';
+import { addDays, weekdayOf } from '../../utils/rotation.js';
+import { pickShift } from '../../utils/effectiveShift.js';
 import { accessService } from '../access/access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { shiftRosterRepository as repo, type RosterEmployee } from '../../repositories/employee/employee.shiftRoster.repository.js';
@@ -75,19 +76,11 @@ export const shiftRosterService = {
       const myRequests = requests.filter((request) => request.employee_id === employee.id || request.reallocate_to === employee.id);
       const myRotations = rotations.filter((rotation) => rotation.employee_id === employee.id);
       const cells = days.map((date): RosterCell => {
-        let shiftId: number | null = regular;
-        let source: RosterSource = 'regular';
         const own = override.get(`${employee.id}:${date}`);
-        if (own) { shiftId = own.shift_id; source = 'roster'; } else {
-          const req = myRequests.find((myRequest) => myRequest.requested_date <= date && (myRequest.is_permanent || (myRequest.requested_till ?? '') >= date));
-          const rot = myRotations.find((myRotation) => date >= myRotation.start_date && (!myRotation.archived_on || date < myRotation.archived_on) && myRotation.steps.length);
-          if (req) { shiftId = req.employee_id === employee.id ? req.shift_id : req.previous_shift_id; source = 'request'; } else if (rot) {
-            shiftId = rot.steps[stepIndexOn(rot, date, rot.steps.length)] ?? regular; source = 'rotation';
-          }
-        }
+        const { shiftId, source, overridden } = pickShift({ employeeId: employee.id, regularShiftId: regular, date, requests: myRequests, rotations: myRotations, override: own });
         const sched = shiftId ? times.get(`${shiftId}:${weekdayOf(date)}`) : undefined;
         // A shift with a weekly schedule is off on the days it has none; no shift (or no schedule at all) never shows OFF by itself.
-        const off = own ? shiftId === null : !!shiftId && scheduled.has(shiftId) && !sched;
+        const off = overridden ? shiftId === null : !!shiftId && scheduled.has(shiftId) && !sched;
         return {
           date, shift_id: off ? null : shiftId, shift_name: off ? null : (shiftId ? (shiftName.get(shiftId) ?? null) : null), off, source,
           start_time: sched?.start_time ?? null, end_time: sched?.end_time ?? null,
