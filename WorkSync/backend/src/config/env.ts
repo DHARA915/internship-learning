@@ -13,6 +13,12 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').default(DEV_SECRET),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(24),
   AUTH_COOKIE_NAME: z.string().default('ws_session'),
+  // The company's IANA time zone (e.g. Asia/Kolkata). Attendance days, shift times and "late" are judged in it; punches are stored in UTC.
+  // Unset = the server's own time zone.
+  COMPANY_TIMEZONE: z.string().optional().refine((zone) => {
+    if (!zone) return true;
+    try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true; } catch { return false; }
+  }, 'COMPANY_TIMEZONE must be an IANA time zone such as Asia/Kolkata'),
   // File storage: 'local' keeps uploads in backend/uploads; 's3' keeps them in a private S3-compatible bucket
   // (Backblaze B2, Cloudflare R2, AWS S3...). Secrets live in .env only.
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),

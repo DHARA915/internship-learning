@@ -1,0 +1,80 @@
+/**
+ * Attendance maths: from a day's check-in / check-out pairs and the day's shift, work out the totals and flags.
+ * Pure (no database, no clock): `now` is passed in, so the same input always gives the same answer and it is easy to test.
+ *
+ *  - worked   = the sum of every check-in → check-out pair (an open pair counts up to `now`).
+ *  - break    = the gaps between one pair's check-out and the next pair's check-in.
+ *  - late     = the first check-in is after the shift start + grace.
+ *  - early out= the last check-out is before the shift end - grace (only once the day is closed).
+ *  - short    = the shift's minimum working time - worked (only once closed).
+ *  - overtime = worked - the shift's minimum working time (only once closed; it still needs approval).
+ * A day with no shift, or a shift with no minimum, gets no late / short / overtime.
+ */
+export interface ActivityPair { checkIn: Date; checkOut: Date | null }
+
+export interface ShiftDay {
+  start: Date;
+  end: Date;
+  minimumMinutes: number;
+  graceMinutes: number;
+}
+
+export interface DaySummary {
+  firstIn: Date | null;
+  /** The last check-out; empty while a session is still running. */
+  lastOut: Date | null;
+  /** A session is running now. */
+  isOpen: boolean;
+  workedSeconds: number;
+  workedMinutes: number;
+  breakMinutes: number;
+  lateMinutes: number;
+  earlyOutMinutes: number;
+  shortMinutes: number;
+  overtimeMinutes: number;
+}
+
+const MINUTE = 60_000;
+const wholeMinutes = (milliseconds: number) => Math.max(0, Math.floor(milliseconds / MINUTE));
+
+export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null, now: Date): DaySummary {
+  const pairs = [...activities].sort((first, second) => first.checkIn.getTime() - second.checkIn.getTime());
+  const empty: DaySummary = {
+    firstIn: null, lastOut: null, isOpen: false, workedSeconds: 0, workedMinutes: 0, breakMinutes: 0,
+    lateMinutes: 0, earlyOutMinutes: 0, shortMinutes: 0, overtimeMinutes: 0,
+  };
+  if (!pairs.length) return empty;
+
+  const last = pairs[pairs.length - 1]!;
+  const isOpen = last.checkOut === null;
+  let workedMilliseconds = 0;
+  let breakMilliseconds = 0;
+  pairs.forEach((pair, index) => {
+    const end = pair.checkOut ?? now;
+    workedMilliseconds += Math.max(0, end.getTime() - pair.checkIn.getTime());
+    const previous = pairs[index - 1];
+    if (previous?.checkOut) breakMilliseconds += Math.max(0, pair.checkIn.getTime() - previous.checkOut.getTime());
+  });
+
+  const firstIn = pairs[0]!.checkIn;
+  const lastOut = isOpen ? null : last.checkOut;
+  const workedMinutes = wholeMinutes(workedMilliseconds);
+  const summary: DaySummary = {
+    ...empty, firstIn, lastOut, isOpen, workedSeconds: Math.floor(workedMilliseconds / 1000), workedMinutes, breakMinutes: wholeMinutes(breakMilliseconds),
+  };
+  if (!shift) return summary;
+
+  const grace = shift.graceMinutes * MINUTE;
+  if (firstIn.getTime() > shift.start.getTime() + grace) summary.lateMinutes = wholeMinutes(firstIn.getTime() - shift.start.getTime());
+  if (isOpen) return summary;
+
+  if (lastOut && lastOut.getTime() < shift.end.getTime() - grace) summary.earlyOutMinutes = wholeMinutes(shift.end.getTime() - lastOut.getTime());
+  if (shift.minimumMinutes > 0) {
+    summary.shortMinutes = Math.max(0, shift.minimumMinutes - workedMinutes);
+    summary.overtimeMinutes = Math.max(0, workedMinutes - shift.minimumMinutes);
+  }
+  return summary;
+}
+
+/** Hours and minutes as "8h 05m" (for messages and the log). */
+export const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;

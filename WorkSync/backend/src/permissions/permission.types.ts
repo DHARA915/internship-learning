@@ -31,9 +31,12 @@ export const ACTIONS = [
   { key: 'delete', label: 'Delete' },
   { key: 'export', label: 'Export' },
   { key: 'approve', label: 'Approve / Reject' },
+  { key: 'validate', label: 'Validate' },
+  { key: 'approve_ot', label: 'Approve overtime' },
   { key: 'publish', label: 'Publish' },
   { key: 'upload', label: 'Upload' },
   { key: 'login_block', label: 'Block login' },
+  { key: 'use', label: 'Use' },
 ] as const;
 export type Action = (typeof ACTIONS)[number]['key'];
 

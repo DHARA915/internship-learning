@@ -14,12 +14,13 @@
 import { ACTIONS, type FeatureDef, type Grants, type ModuleDef, type PermissionDef, type SystemRoleKey } from './permission.types.js';
 import { SYSTEM_ROLE_BASES, type SystemRoleBase } from './roles.js';
 import { employeePermissions } from './modules/employee.permissions.js';
+import { attendancePermissions } from './modules/attendance.permissions.js';
 import { payrollPermissions } from './modules/payroll.permissions.js';
 import { settingsPermissions } from './modules/settings.permissions.js';
 import { accessPermissions } from './modules/access.permissions.js';
 
 /** Every module, in sidebar order (the role editor shows them in this order). */
-const MODULE_DEFS = [employeePermissions, payrollPermissions, settingsPermissions, accessPermissions] as const satisfies readonly ModuleDef<object>[];
+const MODULE_DEFS = [employeePermissions, attendancePermissions, payrollPermissions, settingsPermissions, accessPermissions] as const satisfies readonly ModuleDef<object>[];
 
 /** Module key and label, for the role editor. */
 export const MODULES = MODULE_DEFS.map((moduleDef) => ({ key: moduleDef.key, label: moduleDef.label }));
@@ -33,6 +34,7 @@ export const PERMISSIONS: PermissionDef[] = FEATURES.flatMap((featureDef) =>
 /** Typed keys used by routes and services, e.g. PERMISSION_KEYS.shiftRequest.approve → 'employee.shift_request.approve'. */
 export const PERMISSION_KEYS = {
   ...employeePermissions.keys,
+  ...attendancePermissions.keys,
   ...payrollPermissions.keys,
   ...accessPermissions.keys,
 } as const;
