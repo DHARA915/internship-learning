@@ -3,7 +3,6 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { formatDuration } from '../../utils/attendanceEngine.js';
 import { dayOf } from '../../utils/companyTime.js';
-import { addDays } from '../../utils/rotation.js';
 import { accessService } from '../access/access.service.js';
 import { attendanceDayRepository as dayRepo } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as repo, type RequestRow } from '../../repositories/attendance/attendance.request.repository.js';
@@ -15,8 +14,6 @@ import { toRequest } from './attendance.request.mapper.js';
 
 const keys = PERMISSION_KEYS;
 const POSTGRES_UNIQUE_VIOLATION = '23505';
-/** How far back a request may reach. */
-const MAX_DAYS_BACK = 60;
 const NOT_FOUND = 'Attendance request not found';
 
 export interface Actor { userId: number; access: ResolvedAccess }
@@ -27,7 +24,6 @@ const alreadyOpen = (kind: string) => AppError.conflict(`You already have a pend
 async function checkAgainstDay(employeeId: number, body: RequestBody, excludeRequestId: number | null, now: Date, executor: Knex | Knex.Transaction) {
   const today = dayOf(now);
   if (body.attendance_date > today) throw AppError.unprocessable('The date cannot be in the future', { attendance_date: 'The date cannot be in the future' });
-  if (body.attendance_date < addDays(today, -MAX_DAYS_BACK)) throw AppError.unprocessable(`Requests can go back ${MAX_DAYS_BACK} days only`, { attendance_date: `Requests can go back ${MAX_DAYS_BACK} days only` });
   const day = await repo.dayOf(employeeId, body.attendance_date, executor);
   if (body.kind === 'attendance') {
     if (body.activity_id) {

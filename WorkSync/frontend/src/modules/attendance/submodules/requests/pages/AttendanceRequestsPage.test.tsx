@@ -71,7 +71,7 @@ describe('Attendance Requests page, by role', () => {
     state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports', 'attendance.attendance.approve_ot': 'direct_reports' };
     state.can = { edit: false, delete: false, approve: true, reject: true };
     setup();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests1', 'My Requests', 'Requests to Decide']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests1', 'My Requests', 'Requests to Decide1']);
     await userEvent.click(screen.getByRole('tab', { name: /Requests to Decide/ }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance' }));
 
@@ -98,9 +98,9 @@ describe('Attendance Requests page, by role', () => {
   it('an approver without the overtime approval decides corrections only: no "Requests to Decide" on the Overtime tab', async () => {
     state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports' };
     setup();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests', 'My Requests', 'Requests to Decide']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Attendance Requests1', 'Overtime Requests', 'My Requests', 'Requests to Decide1']);
     await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
-    expect(screen.queryByRole('tab', { name: 'Requests to Decide' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Requests to Decide/ })).not.toBeInTheDocument();
   });
 
   it('Super Admin (no employee record) decides everyone’s in one list: no tabs, no Create', () => {

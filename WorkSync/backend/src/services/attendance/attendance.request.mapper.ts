@@ -27,7 +27,9 @@ export function toRequest(row: RequestRow, access: ResolvedAccess): AttendanceRe
     decision_reason: row.decision_reason, created_at: row.created_at.toISOString(),
     can: {
       edit: own && open && accessService.can(access, keys.edit),
-      delete: accessService.can(access, keys.delete) && row.status !== 'approved' && (own ? open : true),
+      // Your own waiting request: the delete permission is enough. Someone else's (not approved): the permission must reach beyond "own"
+      // (HR); a manager who only holds delete for their own requests gets no button that would only answer "no access".
+      delete: row.status !== 'approved' && (own ? open && accessService.can(access, keys.delete) : !['own', null].includes(accessService.scopeOf(access, keys.delete))),
       approve: decide, reject: decide,
     },
   };

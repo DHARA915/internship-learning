@@ -145,32 +145,37 @@ export default function AttendanceRequestsPage() {
         </div>
       </div>
 
-      <Tabs value={kind} onValueChange={(tabValue) => { setChosenKind(tabValue as RequestKind); selection.clear(); }} className="mb-3">
-        <TabsList look="sub" aria-label="Request type">
+      {/* Two main tabs: the kind of request. Whose requests (mine / to decide) is a switch inside the list below. */}
+      <Tabs value={kind} onValueChange={(tabValue) => { setChosenKind(tabValue as RequestKind); selection.clear(); }} className="mb-4">
+        <TabsList look="pill" aria-label="Request type">
           {KINDS.map((tabKind) => (
-            <TabsTrigger key={tabKind} value={tabKind} look="sub">
-              {KIND_LABEL[tabKind]}{waiting[tabKind] > 0 && <TabCount value={waiting[tabKind]} />}
+            <TabsTrigger key={tabKind} value={tabKind} look="pill" className="group gap-2.5 px-5 py-2 text-sm font-medium">
+              {KIND_LABEL[tabKind]}
+              {waiting[tabKind] > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-none text-white group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
+                  {waiting[tabKind]}
+                </span>
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
-      {views.length > 1 && (
-        <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as RequestView); selection.clear(); }} className="mb-3">
-          <TabsList look="box" aria-label={`${KIND_LABEL[kind]} view`}>
-            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="box">{VIEW_LABEL[tabView]}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
-      )}
 
       <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} />
 
       <div className="rounded-md bg-card p-2 shadow-card">
-        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
-          {team ? (
-            <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-              <Button size="sm" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => askApprove(selection.picked)}>Approve</Button>
-              <Button size="sm" variant="destructive" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => setRejecting(selection.picked)}>Reject</Button>
-            </SelectionBar>
+        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-3">
+          {views.length > 1 ? (
+            <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as RequestView); selection.clear(); }}>
+              <TabsList look="box" aria-label={`${KIND_LABEL[kind]} list`} className="rounded-md border border-border bg-muted/60 p-1">
+                {views.map((tabView) => (
+                  <TabsTrigger key={tabView} value={tabView} look="box" className="gap-2 rounded-[5px] border-transparent bg-transparent px-3.5 py-1.5 text-[13px] data-[state=active]:bg-card data-[state=active]:shadow-sm">
+                    {VIEW_LABEL[tabView]}
+                    {tabView === 'team' && waiting[kind] > 0 && <TabCount value={waiting[kind]} />}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           ) : <span />}
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
             {STATUS_ORDER.map((status) => (
@@ -181,6 +186,14 @@ export default function AttendanceRequestsPage() {
             ))}
           </div>
         </div>
+        {team && (
+          <div className="mx-1 mb-3">
+            <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
+              <Button size="sm" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => askApprove(selection.picked)}>Approve</Button>
+              <Button size="sm" variant="destructive" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => setRejecting(selection.picked)}>Reject</Button>
+            </SelectionBar>
+          </div>
+        )}
         {list.isError ? (
           <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
         ) : (

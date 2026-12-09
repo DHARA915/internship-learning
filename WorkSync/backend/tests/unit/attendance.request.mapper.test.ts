@@ -48,6 +48,20 @@ describe('what a row lets the viewer do', () => {
   it('a manager sees approve / reject on the team’s request, and no edit', () => {
     expect(toRequest(row(), MANAGER).can).toEqual({ edit: false, delete: false, approve: true, reject: true });
   });
+  it('delete on someone else’s request needs a delete permission beyond "own" (HR), never for a manager who holds only the employee’s own delete', () => {
+    const managerAsEmployee = access(2, { ...MANAGER.grants, 'attendance.request.delete': 'own' });
+    const hr = access(7, { 'attendance.request.view': 'all', 'attendance.request.delete': 'all' });
+    expect(toRequest(row({ status: 'rejected' }), managerAsEmployee).can.delete).toBe(false);
+    expect(toRequest(row({ status: 'requested' }), managerAsEmployee).can.delete).toBe(false);
+    expect(toRequest(row({ status: 'rejected' }), hr).can.delete).toBe(true);
+    expect(toRequest(row({ status: 'requested' }), hr).can.delete).toBe(true);
+    expect(toRequest(row({ status: 'approved' }), hr).can.delete).toBe(false);
+  });
+  it('the manager still deletes their own waiting request', () => {
+    const managerAsEmployee = access(2, { ...MANAGER.grants, 'attendance.request.delete': 'own' });
+    expect(toRequest(row({ employee_id: 2 }), managerAsEmployee).can.delete).toBe(true);
+    expect(toRequest(row({ employee_id: 2, status: 'rejected' }), managerAsEmployee).can.delete).toBe(false);
+  });
   it('shows the times in the company zone, and an overtime request has none', () => {
     expect(toRequest(row(), EMPLOYEE)).toMatchObject({ check_in_time: expect.stringMatching(/^\d\d:\d\d$/), check_out_date: '2026-12-08', overtime_minutes: 0 });
     expect(toRequest(row({ kind: 'overtime', requested_in: null, requested_out: null, overtime_minutes: 90 }), EMPLOYEE)).toMatchObject({ kind: 'overtime', check_in_time: null, overtime_minutes: 90 });

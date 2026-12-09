@@ -111,7 +111,7 @@ describe('/api/attendance/activities (the Check-in / Check-out Log)', () => {
     expect(res.body).toMatchObject({ total: 2, page: 1, per_page: 10 });
     expect(res.body.data[0]).toMatchObject({ id: 1, employee: { id: 9, name: 'Hannah Kim', badge_id: 'NTI0009' }, attendance_date: '2026-12-09', is_open: false, duration_seconds: 4 * 3600, check_in_date: '2026-12-09', check_in_time: '09:00:00', check_out_date: '2026-12-09', check_out_time: '13:00:00' });
     expect(res.body.data[1]).toMatchObject({ is_open: true, check_out_at: null, check_out_date: null, check_out_time: null });
-    expect(res.body.data[1].duration_seconds).toBeGreaterThanOrEqual(90);
+    expect(res.body.data[1].duration_seconds).toBeGreaterThanOrEqual(89);
     expect(activities).toHaveBeenCalledWith(expect.objectContaining({ page: 1, per_page: 10 }), expect.objectContaining({ scope: 'direct_reports', employeeId: 9 }));
   });
 

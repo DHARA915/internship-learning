@@ -41,9 +41,22 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
   }, [target]);
 
   const dayList = useAttendances({ view: 'own', date_from: values.attendance_date, date_to: values.attendance_date, page: 1, per_page: 1 }, !!target && !!values.attendance_date);
-  const day = dayList.data?.data[0];
+  // The list keeps the previous day on screen while the next loads: only use it when it is the chosen date's day.
+  const found = dayList.data?.data[0];
+  const day = found?.attendance_date === values.attendance_date ? found : undefined;
   const { data: detail } = useAttendanceDay(day?.id);
   const sessions = useMemo(() => (detail?.sessions ?? []).filter((session) => session.check_out_at), [detail]);
+
+  // A day that already has a check-in: start from it, so approving the request changes that timing instead of adding an overlapping one.
+  const firstSessionId = sessions[0]?.id;
+  useEffect(() => {
+    if (!target || values.kind !== 'attendance' || values.activity_id !== '' || !firstSessionId) return;
+    const session = sessions[0]!;
+    setValues((previous) => (previous.activity_id !== '' ? previous : {
+      ...previous, activity_id: String(session.id), check_in_date: session.check_in_date, check_in_time: session.check_in_time.slice(0, 5),
+      check_out_date: session.check_out_date ?? '', check_out_time: session.check_out_time?.slice(0, 5) ?? '',
+    }));
+  }, [target, values.kind, values.activity_id, firstSessionId, sessions]);
 
   if (!target) return null;
   const set = (patch: Partial<Values>) => setValues((previous) => ({ ...previous, ...patch }));
@@ -83,11 +96,11 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
       <DialogContent size="md" title={`${editing ? 'Update ' : ''}${values.kind === 'overtime' ? 'Overtime' : 'Attendance'} Request`} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>}>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <FormField type="date" name="attendance_date" id="ar-date" label="Attendance Date" required value={values.attendance_date}
-            onChange={(value) => set({ attendance_date: value, activity_id: '', ...(editing ? {} : { check_in_date: value, check_out_date: value }) })} error={errors.attendance_date} />
+            onChange={(value) => set({ attendance_date: value, activity_id: '', ...(editing ? {} : { check_in_date: value, check_out_date: value, check_in_time: '', check_out_time: '' }) })} error={errors.attendance_date} />
           {values.kind === 'attendance' ? (
             <>
               <FormField type="select" name="activity_id" id="ar-activity" label="Check-in To Fix" options={sessionOptions} value={values.activity_id || ADD_NEW} onChange={pickSession}
-                helperText={values.attendance_date && !day ? 'No attendance on this day yet: the request adds one.' : undefined} />
+                helperText={values.attendance_date ? (day ? 'Pick the check-in to change (its time is replaced when approved), or add a missed one.' : 'No attendance on this day yet: the request adds one.') : undefined} />
               <FormField type="date" name="check_in_date" id="ar-in-date" label="Check-In Date" required value={values.check_in_date} onChange={(value) => set({ check_in_date: value })} error={errors.check_in_date} />
               <FormField type="time" name="check_in_time" id="ar-in-time" label="Check-In" required value={values.check_in_time} onChange={(value) => set({ check_in_time: value })} error={errors.check_in_time} />
               <FormField type="date" name="check_out_date" id="ar-out-date" label="Check-Out Date" required value={values.check_out_date} onChange={(value) => set({ check_out_date: value })} error={errors.check_out_date} />
