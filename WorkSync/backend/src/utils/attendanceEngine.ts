@@ -72,7 +72,8 @@ export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null,
   if (lastOut && lastOut.getTime() < shift.end.getTime() - grace) summary.earlyOutMinutes = wholeMinutes(shift.end.getTime() - lastOut.getTime());
   if (shift.minimumMinutes > 0) {
     const shortBy = Math.max(0, shift.minimumMinutes - workedMinutes);
-    summary.shortMinutes = shortBy > MINOR_MINUTES ? shortBy : 0;
+    // Short uses the same tolerance as late / early out and Day Credit, so a day is never flagged Short and still credited a Full Day.
+    summary.shortMinutes = shortBy > grace / MINUTE ? shortBy : 0;
     const extra = Math.max(0, workedMinutes - shift.minimumMinutes);
     summary.overtimeMinutes = extra >= MIN_OVERTIME_MINUTES ? extra : 0;
   }

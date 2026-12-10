@@ -85,6 +85,12 @@ describe('short hours and overtime', () => {
     expect(summary).toMatchObject({ workedMinutes: 420, shortMinutes: 60, overtimeMinutes: 0 });
   });
 
+  it('short follows the same tolerance as Day Credit: the shift grace when it is larger than 10 minutes', () => {
+    const wideGrace: ShiftDay = { ...shift, graceMinutes: 15 };
+    expect(summarizeDay([pair('09:00', '17:00')].map((day) => ({ ...day, checkOut: at('16:46') })), wideGrace, at('20:00'))).toMatchObject({ workedMinutes: 466, shortMinutes: 0 });
+    expect(summarizeDay([pair('09:00', '16:44')], wideGrace, at('20:00'))).toMatchObject({ workedMinutes: 464, shortMinutes: 16 });
+  });
+
   it('exactly the minimum is neither short nor overtime', () => {
     expect(summarizeDay([pair('09:00', '17:00')], shift, at('20:00'))).toMatchObject({ shortMinutes: 0, overtimeMinutes: 0 });
   });
