@@ -1,4 +1,6 @@
-import { useEmployeeLookups, useScopedLookups } from '@/hooks/queries/employee/useEmployees';
+import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
+import { employeeLabel } from '@/components/common/EmployeesField';
 import { useHoliday } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import type { Holiday } from '../../../shared/leave.types';
@@ -9,12 +11,12 @@ const namesOf = (ids: number[], list: { id: number; name: string }[] | undefined
 export function HolidayAudience({ holiday }: { holiday: Holiday }) {
   const detail = useHoliday(holiday.is_for_all ? null : holiday.id);
   const { data: lookups } = useEmployeeLookups();
-  const { data: people } = useScopedLookups(holiday.is_for_all ? undefined : P.holiday.view);
+  const people = usePickerEmployees(holiday.is_for_all ? undefined : P.holiday.view);
   const audience = detail.data?.id === holiday.id ? detail.data : null;
   const groups = audience ? [
     { label: 'Departments', ids: audience.department_ids, list: lookups?.departments },
     { label: 'Job Positions', ids: audience.job_position_ids, list: lookups?.jobPositions },
-    { label: 'Employees', ids: audience.employee_ids, list: people?.employees },
+    { label: 'Employees', ids: audience.employee_ids, list: people.map((person) => ({ id: person.id, name: employeeLabel(person) })) },
   ].filter((group) => group.ids.length > 0) : [];
   return (
     <>

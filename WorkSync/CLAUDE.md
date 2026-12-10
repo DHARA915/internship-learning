@@ -56,6 +56,11 @@
 - Screenshots and scratch files go in the scratchpad folder, never in the repo.
 - Commit messages end with the `Co-Authored-By` and `Claude-Session` lines given by the session. Do not merge into `dev` or `main` unless the user says so.
 
+## Choosing several employees (strict)
+- Whenever a form needs more than one employee, use `EmployeesField` (`frontend/src/components/common/EmployeesField`): a searchable multiselect plus the **Filter** button that opens the employee picker (name or badge, work info, joining date, tick or select all) and an avatar stack of the chosen people, as in Policies & Discipline → Take An Action. Never a bare multiselect of employees.
+- Feed it with `usePickerEmployees(<the page's permission>)`: the employees the viewer's scope reaches, with the work info the picker filters on. When the server already decides who may be chosen, keep that list and add the work info with `withWorkInfo(list, scoped)`.
+- The server still checks that every chosen employee is in the user's scope.
+
 ## Add (create) rules
 - Every "Create" / "Add" / "Apply" opens the shared `Dialog` with `FormField` inputs (never a bare `<input>`/`<select>`), a primary `Button` to submit and an outline `Button` to cancel; the dialog title says what is created ("Create Attendance", "Request Overtime").
 - Show a Create button only when the user has the `create` permission (and, for rows, the server's `can` flag). A user creates only inside their scope: employees for themselves, managers for their reports, HR for everyone.

@@ -19,8 +19,7 @@ import { useDisciplinaryActionTypes, useDisciplinaryActions, useDisciplinaryMuta
 import { formatDate } from '@/utils/date';
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { DisciplinaryAction, DisciplinaryListParams, DisciplinarySortKey } from '../../types/disciplinary.types';
-import { AvatarStack } from './AvatarStack';
-import { employeeLabel } from './employeeLabel';
+import { AvatarStack, employeeLabel } from '@/components/common/EmployeesField';
 import { DisciplinaryDetailDialog } from './DisciplinaryDetailDialog';
 import { DisciplinaryFormDialog, type DisciplinaryFormTarget } from './DisciplinaryFormDialog';
 import { inDepartment } from '@/utils/people';

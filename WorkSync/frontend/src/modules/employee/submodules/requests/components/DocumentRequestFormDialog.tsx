@@ -1,12 +1,14 @@
 import { useCallback, useMemo } from 'react';
 import { FormField } from '@/components/common/form-field';
+import { EmployeesField } from '@/components/common/EmployeesField';
+import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { usePickerEmployees, withWorkInfo } from '@/hooks/queries/employee/usePickerEmployees';
 import { ApiError } from '@/services/http/apiError';
 import { useDocumentRequestMutations, useDocumentRequestOptions } from '@/hooks/queries/employee/useDocumentRequests';
 import { DOCUMENT_FORMATS } from '../constants/documentRequest.status';
 import type { DocumentFormat, DocumentRequest } from '../types/documentRequest.types';
 import { useRequestForm, type FormErrors, type RequestFormTarget } from '../hooks/useRequestForm';
 import { RequestFormDialog } from './RequestFormDialog';
-import { personLabel } from './personLabel';
 
 export type DocumentRequestFormTarget = RequestFormTarget<DocumentRequest>;
 interface Values { title: string; employee_ids: string[]; format: DocumentFormat; max_size_mb: string; description: string }
@@ -45,19 +47,19 @@ export function DocumentRequestFormDialog({ target, onClose }: { target: Documen
   }, [mutations.save, target, onClose]);
   const form = useRequestForm<Values, DocumentRequest>({ target, empty, fromRow, validate, save, noun: 'document request', onClose });
 
+  const scopedEmployees = usePickerEmployees(target ? PERMISSIONS.documentRequest.create : undefined);
   // Employees already in the request stay listed even if they are now out of the options (archived).
-  const options = useMemo(() => {
-    const list = (data?.employees ?? []).map((event) => ({ value: String(event.id), label: personLabel(event) }));
-    const known = new Set(list.map((currentList) => currentList.value));
-    const kept = target?.mode === 'edit' ? target.row.items.filter((documentRequestItem) => !known.has(String(documentRequestItem.employee.id))).map((documentRequestItem) => ({ value: String(documentRequestItem.employee.id), label: personLabel(documentRequestItem.employee) })) : [];
-    return [...list, ...kept];
-  }, [data, target]);
+  const employees = useMemo(() => {
+    const list = withWorkInfo(data?.employees ?? [], scopedEmployees);
+    const known = new Set(list.map((employee) => employee.id));
+    const kept = target?.mode === 'edit' ? target.row.items.filter((documentRequestItem) => !known.has(documentRequestItem.employee.id)).map((documentRequestItem) => documentRequestItem.employee) : [];
+    return [...list, ...withWorkInfo(kept, scopedEmployees)];
+  }, [data, target, scopedEmployees]);
 
   return (
     <RequestFormDialog open={!!target} title={form.editing ? 'Edit Document Request' : 'Document Request'} busy={form.busy} addAnother={!form.editing} onSubmit={(value) => void form.submit(value)} onClose={onClose}>
       <FormField type="text" name="title" id="dr-title" label="Title" required className="sm:col-span-2" value={form.values.title} onChange={(value) => form.set({ title: value })} error={form.errors.title} />
-      <FormField type="multiselect" name="employee_ids" id="dr-employees" label="Employees" required placeholder="Search employees" className="sm:col-span-2"
-        options={options} value={form.values.employee_ids} onChange={(values) => form.set({ employee_ids: values })} error={form.errors.employee_ids}
+      <EmployeesField id="dr-employees" required className="sm:col-span-2" employees={employees} value={form.values.employee_ids} error={form.errors.employee_ids} onChange={(ids) => form.set({ employee_ids: ids })}
         helperText={form.editing ? 'An employee whose document is already approved or rejected cannot be removed.' : undefined} />
       <FormField type="select" name="format" id="dr-format" label="Format" required options={DOCUMENT_FORMATS.map((format) => ({ value: format.value, label: format.label }))}
         value={form.values.format} onChange={(value) => form.set({ format: value as DocumentFormat })} error={form.errors.format} />

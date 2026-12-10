@@ -4,7 +4,9 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
-import { useEmployeeLookups, useScopedLookups } from '@/hooks/queries/employee/useEmployees';
+import { EmployeesField } from '@/components/common/EmployeesField';
+import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useHoliday, useHolidayMutations } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { fieldErrors } from '../../../shared/leave.format';
 import type { Holiday, HolidayBody } from '../../../shared/leave.types';
@@ -37,7 +39,7 @@ export function HolidayFormDialog({ target, onClose }: { target: HolidayFormTarg
   const editing = target?.mode === 'edit' ? target.row : null;
   const detail = useHoliday(editing?.id ?? null);
   const { data: lookups } = useEmployeeLookups();
-  const { data: people } = useScopedLookups(target ? P.holiday.edit : undefined);
+  const employees = usePickerEmployees(target ? P.holiday.edit : undefined);
 
   useEffect(() => {
     if (!target) return;
@@ -96,8 +98,7 @@ export function HolidayFormDialog({ target, onClose }: { target: HolidayFormTarg
                 onChange={(value) => set({ department_ids: value })} />
               <FormField type="multiselect" name="job_position_ids" id="hd-positions" label="Job Positions" options={options(lookups?.jobPositions)} value={values.job_position_ids} error={errors.job_position_ids}
                 onChange={(value) => set({ job_position_ids: value })} />
-              <FormField type="multiselect" name="employee_ids" id="hd-employees" label="Employees" className="sm:col-span-2" options={options(people?.employees)} value={values.employee_ids} error={errors.employee_ids}
-                onChange={(value) => set({ employee_ids: value })} />
+              <EmployeesField id="hd-employees" className="sm:col-span-2" employees={employees} value={values.employee_ids} error={errors.employee_ids} onChange={(ids) => set({ employee_ids: ids })} />
             </>
           )}
           <FormField type="textarea" name="description" id="hd-description" label="Description" rows={3} maxLength={500} className="sm:col-span-2" value={values.description} error={errors.description}

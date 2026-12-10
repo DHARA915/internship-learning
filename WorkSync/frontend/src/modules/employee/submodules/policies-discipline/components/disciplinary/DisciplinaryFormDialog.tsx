@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Filter } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -13,10 +12,8 @@ import { useConfigurationMutations } from '@/hooks/queries/employee/useConfigura
 import { useDisciplinaryMutations, useDisciplinaryOptions } from '@/hooks/queries/employee/useDisciplinaryActions';
 import { CONFIG, toBody, toFormValues } from '../../../configuration/constants/configuration.config';
 import type { DisciplinaryAction, DisciplinaryEmployee, DisciplinaryInput } from '../../types/disciplinary.types';
-import { AvatarStack } from './AvatarStack';
 import { AttachmentDrop } from './AttachmentDrop';
-import { EmployeePickerDialog } from './EmployeePickerDialog';
-import { employeeLabel } from './employeeLabel';
+import { EmployeesField } from '@/components/common/EmployeesField';
 
 /** What the form is doing: Take An Action, Duplicate (a copy of `row`) or Edit Action. */
 export type DisciplinaryFormTarget = { mode: 'create' } | { mode: 'duplicate' | 'edit'; row: DisciplinaryAction } | null;
@@ -70,7 +67,6 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [keepSaved, setKeepSaved] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
-  const [picker, setPicker] = useState(false);
   const [newType, setNewType] = useState(false);
 
   // Fill once per opening; a background refresh never wipes typing.
@@ -92,8 +88,6 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
     row?.employees.forEach((employee) => { if (!map.has(employee.id)) map.set(employee.id, employee); });
     return [...map.values()];
   }, [options, row]);
-  const employeeOptions = people.map((disciplinaryEmployee) => ({ value: String(disciplinaryEmployee.id), label: employeeLabel(disciplinaryEmployee) }));
-  const chosen = people.filter((disciplinaryEmployee) => values.employee_ids.includes(String(disciplinaryEmployee.id)));
 
   const types = useMemo(() => {
     const list = options?.action_types ?? [];
@@ -166,18 +160,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
         {target && (
           <DialogContent size="lg" className="sm:w-[700px]" title={title} footer={footer}>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <FieldWrapper id="da-employees" label="Employees" required error={errors.employee_ids}>
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <FormField type="multiselect" name="employee_ids" id="da-employees" aria-label="Employees" placeholder="Search employees" showError={false}
-                      options={employeeOptions} value={values.employee_ids} onChange={(currentValues) => set({ employee_ids: currentValues })} error={errors.employee_ids} />
-                  </div>
-                  <Button type="button" variant="outlinePrimary" size="sm" className="h-9 shrink-0" onClick={() => setPicker(true)}>
-                    <Filter className="size-3.5" /> Filter
-                  </Button>
-                </div>
-                {chosen.length > 0 && <div className="mt-2"><AvatarStack people={chosen} max={5} /></div>}
-              </FieldWrapper>
+              <EmployeesField id="da-employees" required employees={people} value={values.employee_ids} error={errors.employee_ids} onChange={(ids) => set({ employee_ids: ids })} />
 
               <FormField type="select" name="action_type_id" id="da-action" label="Action" required placeholder="---Choose Action---"
                 options={typeOptions} value={values.action_type_id} error={errors.action_type_id}
@@ -212,8 +195,6 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
         )}
       </Dialog>
 
-      <EmployeePickerDialog open={picker} onOpenChange={setPicker} employees={options?.employees ?? []}
-        value={values.employee_ids.map(Number)} onAdd={(ids) => set({ employee_ids: ids.map(String) })} />
 
       <SettingsFormDialog open={newType} onClose={() => setNewType(false)} resetKey="da-new-type" idPrefix="da-type" title="Create Disciplinary Action Type"
         fields={typeFields} initialValues={toFormValues(typeFields)} onSubmit={createActionType} />

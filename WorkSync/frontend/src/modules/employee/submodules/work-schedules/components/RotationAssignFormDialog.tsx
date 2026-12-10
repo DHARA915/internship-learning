@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { ApiError } from '@/services/http/apiError';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
+import { EmployeesField } from '@/components/common/EmployeesField';
+import { usePickerEmployees, withWorkInfo } from '@/hooks/queries/employee/usePickerEmployees';
 import { useRotationAssignMutations, useRotationOptions } from '@/hooks/queries/employee/useRotationAssigns';
 import { CreateConfigItemDialog } from '../../configuration/components/CreateConfigItemDialog';
-import { personLabel } from '../../requests/components/personLabel';
 import { BASED_ON, MONTH_DAYS, ROTATION_CONFIG, WEEKDAYS } from '../constants/rotationAssign.config';
 import type { BasedOn, RotationAssign, RotationKind } from '../types/rotationAssign.types';
 
@@ -72,11 +73,12 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
     setErrors((previousErrors) => { const next = { ...previousErrors }; for (const key of Object.keys(patch) as (keyof Values)[]) delete next[key]; return next; });
   };
 
-  const employeeOptions = useMemo(() => {
-    const list = (options?.employees ?? []).map((event) => ({ value: String(event.id), label: personLabel(event) }));
+  const scopedEmployees = usePickerEmployees(open ? (kind === 'shift' ? PERMISSIONS.rotatingShift.create : PERMISSIONS.rotatingWorkType.create) : undefined);
+  const employees = useMemo(() => {
+    const list = withWorkInfo(options?.employees ?? [], scopedEmployees);
     // The employee being edited stays listed even if they fell out of the options.
-    return row && !list.some((currentList) => currentList.value === String(row.employee.id)) ? [...list, { value: String(row.employee.id), label: personLabel(row.employee) }] : list;
-  }, [options, row]);
+    return row && !list.some((employee) => employee.id === row.employee.id) ? [...list, ...withWorkInfo([row.employee], scopedEmployees)] : list;
+  }, [options, row, scopedEmployees]);
   const canCreateRotation = can(PERMISSIONS.configTab[rotationConfig.configTab].create);
   const rotationOptions = (options?.rotations ?? []).map((currentRow) => ({ value: String(currentRow.id), label: currentRow.name }));
 
@@ -120,10 +122,9 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
         {open && (
           <DialogContent size="md" title={editing ? `Edit ${rotationConfig.noun}` : `Assign ${rotationConfig.rotationLabel}`} footer={footer}>
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <FormField type="multiselect" name="employee_ids" id="ra-employees" label="Employees" required placeholder="Search employees" className="sm:col-span-2"
-                options={employeeOptions} value={values.employee_ids} onChange={(currentValues) => set({ employee_ids: editing || lockedEmployee ? values.employee_ids : currentValues })}
-                error={errors.employee_ids} disabled={editing || !!lockedEmployee}
-                helperText={editing ? 'The employee can\'t be changed. Delete this assignment to assign someone else.' : undefined} />
+              <EmployeesField id="ra-employees" required className="sm:col-span-2" employees={employees} value={values.employee_ids} error={errors.employee_ids} disabled={editing || !!lockedEmployee}
+                helperText={editing ? 'The employee can\'t be changed. Delete this assignment to assign someone else.' : undefined}
+                onChange={(ids) => set({ employee_ids: editing || lockedEmployee ? values.employee_ids : ids })} />
               <FormField type="select" name="rotation_id" id="ra-rotation" label={rotationConfig.rotationLabel} required placeholder="Select option"
                 options={rotationOptions} value={values.rotation_id} error={errors.rotation_id}
                 onCreate={canCreateRotation ? () => setCreating(true) : undefined} createLabel={`Create New ${rotationConfig.rotationLabel}`}

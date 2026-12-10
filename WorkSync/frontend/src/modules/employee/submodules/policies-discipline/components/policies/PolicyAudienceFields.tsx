@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 import { Lock } from 'lucide-react';
 import { FormField } from '@/components/common/form-field';
+import { EmployeesField } from '@/components/common/EmployeesField';
+import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import type { AudienceIds } from '../../types/policy.types';
 import { AudiencePreview } from './AudiencePreview';
@@ -24,10 +27,10 @@ const toIds = (values: string[]) => values.map(Number);
  */
 export function PolicyAudienceFields({ value, onChange, errors, locked }: Props) {
   const { data: lookups } = useEmployeeLookups();
+  const employees = usePickerEmployees(PERMISSIONS.policy.create);
   const options = useMemo(() => {
     const departments = new Map((lookups?.departments ?? []).map((data) => [data.id, data.name]));
     return {
-      employees: (lookups?.managers ?? []).map((event) => ({ value: String(event.id), label: event.name })),
       departments: (lookups?.departments ?? []).map((data) => ({ value: String(data.id), label: data.name })),
       // Names repeat across departments ("Manager"), so the department is part of the label.
       jobPositions: (lookups?.jobPositions ?? []).map((item) => ({
@@ -52,8 +55,7 @@ export function PolicyAudienceFields({ value, onChange, errors, locked }: Props)
       {!value.is_visible_to_all && (
         <fieldset disabled={locked} className="space-y-3 rounded-md border border-border p-3">
           <legend className="px-1 text-xs text-muted-foreground">Visible to anyone who matches at least one selection</legend>
-          <FormField type="multiselect" name="employee_ids" label="Employees" placeholder="Choose employees"
-            options={options.employees} value={toStrings(value.employee_ids)} onChange={(values) => set({ employee_ids: toIds(values) })} error={errors.employee_ids} />
+          <EmployeesField id="policy-employees" employees={employees} value={toStrings(value.employee_ids)} error={errors.employee_ids} onChange={(values) => set({ employee_ids: toIds(values) })} />
           <FormField type="multiselect" name="department_ids" label="Department" placeholder="Choose departments" helperText="Everyone currently in these departments"
             options={options.departments} value={toStrings(value.department_ids)} onChange={(values) => set({ department_ids: toIds(values) })} error={errors.department_ids} />
           <FormField type="multiselect" name="job_position_ids" label="Job Position" placeholder="Choose job positions" helperText="Everyone currently in these job positions"
