@@ -14,6 +14,7 @@
 ## Commit and push (strict)
 - Before every `git commit` and every `git push`, on any branch (feature branches and `dev` alike), ask the user for permission and wait for the answer.
 - When asking, list the changed files, any new dependencies, and the checks that were run.
+- Every time (when asking, and again in the report after "commit and push") give the file list as a table: **created** files (count) and **updated** files (count) with the total, one line each saying what it is for, and a second list of the **reusable components, hooks and helpers** the work used (common / ui components, shared hooks, shared module files) and which new reusable pieces were added. Never skip this, even for a small change.
 - An earlier approval does not cover later commits or pushes; ask again each time.
 - Never commit `.env`, uploads, or `WorkSync/docs/` (kept untracked on purpose).
 
