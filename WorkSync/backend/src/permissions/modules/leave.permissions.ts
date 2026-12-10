@@ -3,6 +3,7 @@ import { grant, moduleHelpers, type ModuleDef } from '../permission.types.js';
 const { features, feature, keysOf } = moduleHelpers('leave');
 
 // Rows of the role editor, in sidebar order. The configuration pages (Leave Types, Holidays ...) are what every later leave page relies on.
+feature('My Leave Requests', 'my_leave_request', 'My Leave Requests (always your own: apply, change, cancel, delete)', ['view', 'create', 'edit', 'delete']);
 feature('Leave Balance', 'leave_balance', 'Leave Balance (scope: own = my balance, direct_reports = my team too, all = everyone)', ['view']);
 feature('Assigned Leave', 'assigned_leave', 'Assigned Leave (HR: give leave days to employees, change or remove them)', ['view', 'create', 'edit', 'delete']);
 feature('Leave Types', 'leave_type', 'Leave Types (configuration)', ['view', 'create', 'edit', 'delete']);
@@ -12,6 +13,7 @@ feature('Restricted Leave', 'restricted_period', 'Restricted Leave Periods', ['v
 
 /** Typed keys used by routes and services, e.g. LEAVE_KEYS.holiday.create → 'leave.holiday.create'. */
 const LEAVE_KEYS = {
+  myLeaveRequest: { view: 'leave.my_leave_request.view', create: 'leave.my_leave_request.create', edit: 'leave.my_leave_request.edit', delete: 'leave.my_leave_request.delete' },
   leaveBalance: { view: 'leave.leave_balance.view' },
   assignedLeave: { view: 'leave.assigned_leave.view', create: 'leave.assigned_leave.create', edit: 'leave.assigned_leave.edit', delete: 'leave.assigned_leave.delete' },
   leaveType: { view: 'leave.leave_type.view', create: 'leave.leave_type.create', edit: 'leave.leave_type.edit', delete: 'leave.leave_type.delete' },
@@ -33,7 +35,7 @@ export const leavePermissions: ModuleDef<typeof LEAVE_KEYS> = {
     // Everyone reads the configuration (they need it to apply for leave) and sees their own balance.
     employee: {
       ...grant('all', [...keysOf('leave_type', ['view']), ...keysOf('holiday', ['view']), ...keysOf('company_leave', ['view']), ...keysOf('restricted_period', ['view'])]),
-      ...grant('own', keysOf('leave_balance')),
+      ...grant('own', [...keysOf('leave_balance'), ...keysOf('my_leave_request')]),
     },
     // The team: sees their reports' balances too (the Team Balance tab).
     reporting_manager: grant('direct_reports', keysOf('leave_balance')),

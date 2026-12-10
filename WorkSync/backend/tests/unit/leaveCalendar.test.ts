@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eachDate, isHolidayOn, isoWeekday, isWeeklyOff, rangesOverlap, weekOfMonth } from '../../src/utils/leaveCalendar.js';
+import { addDays, countLeaveDays, eachDate, isHolidayOn, isoWeekday, isWeeklyOff, rangesOverlap, spansConflict, weekOfMonth } from '../../src/utils/leaveCalendar.js';
 
 describe('weekday and week of the month', () => {
   it('numbers weekdays from Monday = 1 to Sunday = 7', () => {
@@ -62,5 +62,60 @@ describe('date ranges', () => {
   it('overlap includes the shared edge day', () => {
     expect(rangesOverlap({ start: '2026-12-01', end: '2026-12-05' }, { start: '2026-12-05', end: '2026-12-09' })).toBe(true);
     expect(rangesOverlap({ start: '2026-12-01', end: '2026-12-04' }, { start: '2026-12-05', end: '2026-12-09' })).toBe(false);
+  });
+});
+
+describe('counting leave days', () => {
+  const span = (start: string, end: string, startBreakdown: 'full' | 'first_half' | 'second_half' = 'full', endBreakdown: 'full' | 'first_half' | 'second_half' = 'full') => ({ start, end, startBreakdown, endBreakdown });
+  const none = () => false;
+  const weekend = (date: string) => [6, 7].includes(isoWeekday(date));
+
+  it('counts every date as a day, ends included', () => {
+    expect(countLeaveDays(span('2026-12-07', '2026-12-09'), none)).toBe(3);
+    expect(countLeaveDays(span('2026-12-07', '2026-12-07'), none)).toBe(1);
+  });
+
+  it('skips the dates that are not working days', () => {
+    // Fri 11 Dec to Mon 14 Dec: the weekend is off, so 2 days.
+    expect(countLeaveDays(span('2026-12-11', '2026-12-14'), weekend)).toBe(2);
+    expect(countLeaveDays(span('2026-12-12', '2026-12-13'), weekend)).toBe(0);
+  });
+
+  it('a half day counts 0.5, on its own and at the ends of a longer leave', () => {
+    expect(countLeaveDays(span('2026-12-07', '2026-12-07', 'first_half'), none)).toBe(0.5);
+    expect(countLeaveDays(span('2026-12-07', '2026-12-07', 'second_half', 'full'), none)).toBe(0.5); // one day: the start breakdown rules
+    expect(countLeaveDays(span('2026-12-07', '2026-12-09', 'second_half', 'first_half'), none)).toBe(2);
+    expect(countLeaveDays(span('2026-12-07', '2026-12-09', 'full', 'first_half'), none)).toBe(2.5);
+  });
+
+  it('a half day on a day off counts nothing', () => {
+    expect(countLeaveDays(span('2026-12-12', '2026-12-12', 'first_half'), weekend)).toBe(0);
+  });
+});
+
+describe('leave that clashes', () => {
+  const span = (start: string, end: string, startBreakdown: 'full' | 'first_half' | 'second_half' = 'full', endBreakdown: 'full' | 'first_half' | 'second_half' = 'full') => ({ start, end, startBreakdown, endBreakdown });
+
+  it('any shared whole day is a clash', () => {
+    expect(spansConflict(span('2026-12-07', '2026-12-09'), span('2026-12-09', '2026-12-10'))).toBe(true);
+    expect(spansConflict(span('2026-12-07', '2026-12-08'), span('2026-12-09', '2026-12-10'))).toBe(false);
+  });
+
+  it('a morning and an afternoon leave on the same day do not clash, two mornings do', () => {
+    expect(spansConflict(span('2026-12-07', '2026-12-07', 'first_half'), span('2026-12-07', '2026-12-07', 'second_half'))).toBe(false);
+    expect(spansConflict(span('2026-12-07', '2026-12-07', 'first_half'), span('2026-12-07', '2026-12-07', 'first_half'))).toBe(true);
+  });
+
+  it('a leave that starts in the afternoon leaves the morning of its first day free', () => {
+    expect(spansConflict(span('2026-12-07', '2026-12-09', 'second_half'), span('2026-12-07', '2026-12-07', 'first_half'))).toBe(false);
+    expect(spansConflict(span('2026-12-07', '2026-12-09', 'second_half'), span('2026-12-07', '2026-12-07', 'second_half'))).toBe(true);
+  });
+});
+
+describe('adding days to a date', () => {
+  it('moves forward and back across months and years', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+    expect(addDays('2026-12-10', 0)).toBe('2026-12-10');
   });
 });

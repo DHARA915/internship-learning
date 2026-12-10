@@ -1,5 +1,5 @@
 /**
- * The colour of every state in Attendance, decided once so that a colour always means one thing:
+ * The colour of every state in Attendance and Leave, decided once so that a colour always means one thing:
  *
  *   green  — Confirmed / Approved (a time change or confirmation) / Full Day
  *   amber  — Pending: the day or the request is waiting for a decision (also Half Day)
@@ -11,11 +11,11 @@
  *
  * Use `StateBadge` (StateBadge.tsx) for a badge, and `STATE_LOOK[state]` for a text colour, a legend dot or a row's left edge.
  */
-export type AttendanceState = 'confirmed' | 'pending' | 'waiting' | 'overtime' | 'working' | 'rejected' | 'none';
+export type StateName = 'confirmed' | 'pending' | 'waiting' | 'overtime' | 'working' | 'rejected' | 'none';
 
 interface StateLook { badge: string; text: string; dot: string; edge: string }
 
-export const STATE_LOOK: Record<AttendanceState, StateLook> = {
+export const STATE_LOOK: Record<StateName, StateLook> = {
   confirmed: { badge: 'bg-success-soft text-success', text: 'text-success', dot: 'bg-online', edge: 'border-l-online' },
   pending: { badge: 'bg-warning-soft text-warning', text: 'text-warning', dot: 'bg-warning', edge: 'border-l-warning' },
   waiting: { badge: 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300', text: 'text-purple-600 dark:text-purple-400', dot: 'bg-purple-500', edge: 'border-l-purple-500' },

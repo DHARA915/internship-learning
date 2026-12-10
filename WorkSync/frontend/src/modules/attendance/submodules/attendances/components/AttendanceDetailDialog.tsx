@@ -1,7 +1,7 @@
 import { SquarePen } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { StateBadge } from '../../../shared/StateBadge';
+import { StateBadge } from '@/components/common/StateBadge';
 import { statusLook } from '../../requests/constants/request.columns';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Button } from '@/components/ui/button';

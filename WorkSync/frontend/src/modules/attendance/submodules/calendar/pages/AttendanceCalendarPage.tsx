@@ -17,7 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { lookupsForView } from '../../../shared/workInfoFilters';
 import { PageTitle } from '../../../shared/PageTitle';
-import { STATE_LOOK } from '../../../shared/stateColors';
+import { STATE_LOOK } from '@/components/common/stateColors';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import { currentMonth, monthTitle } from '../utils/monthGrid';
 import type { CalendarDay, CalendarView } from '../types/calendar.types';

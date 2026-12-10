@@ -22,7 +22,7 @@ import { SelectionBar } from '@/components/common/SelectionBar';
 import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, statusLook, requestColumns } from '../constants/request.columns';
-import { STATE_LOOK } from '../../../shared/stateColors';
+import { STATE_LOOK } from '@/components/common/stateColors';
 import { lookupsForView } from '../../../shared/workInfoFilters';
 import { PageTitle } from '../../../shared/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';

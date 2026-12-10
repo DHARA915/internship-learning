@@ -7,7 +7,7 @@ import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/use
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { formatDurationText, shortTime } from '../../../shared/attendance.format';
 import { ShiftBadge } from '../../../shared/ShiftBadge';
-import { StateBadge } from '../../../shared/StateBadge';
+import { StateBadge } from '@/components/common/StateBadge';
 import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
 

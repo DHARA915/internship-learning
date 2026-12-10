@@ -29,3 +29,18 @@ export interface LeaveBalance {
   can: { edit: boolean; delete: boolean };
 }
 export interface LeaveLedgerEntry { id: number; change_days: number; reason: string; balance_after: number; note: string | null; actor_name: string | null; created_at: string }
+
+export type LeaveRequestStatus = 'requested' | 'approved' | 'rejected' | 'cancelled';
+export type LeaveBreakdown = 'full' | 'first_half' | 'second_half';
+
+export interface LeaveRequestRow {
+  id: number; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null; leave_type_id: number; leave_type_name: string; payment: 'paid' | 'unpaid';
+  start_date: string; end_date: string; start_breakdown: LeaveBreakdown; end_breakdown: LeaveBreakdown; days: number; description: string;
+  attachment_url: string | null; attachment_name: string | null; status: LeaveRequestStatus; decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string;
+}
+/** A request as the API returns it, with what the viewer may do with it (the server decides). */
+export interface LeaveRequest extends Omit<LeaveRequestRow, 'employee_name' | 'badge_id' | 'photo_url' | 'leave_type_id' | 'leave_type_name' | 'payment' | 'employee_id'> {
+  employee: { id: number; name: string; badge_id: string | null; photo_url: string | null };
+  leave_type: { id: number; name: string; payment: 'paid' | 'unpaid' };
+  can: { edit: boolean; cancel: boolean; delete: boolean };
+}

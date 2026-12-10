@@ -32,6 +32,8 @@ interface LeaveConfigPageProps<T extends { id: number }> {
   emptyTitle: string;
   /** The legend chips above the grid (`QuickFilters`), on the right. */
   quickFilters?: ReactNode;
+  /** A strip of cards under the title bar (My Leave Requests: the balances). */
+  summary?: ReactNode;
   /** Tabs between the title bar and the grid (Leave Balance: My Balance / Team Balance). */
   tabs?: ReactNode;
   /** Below the grid, for a paged list. */
@@ -45,7 +47,7 @@ interface LeaveConfigPageProps<T extends { id: number }> {
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function LeaveConfigPage<T extends { id: number }>({
-  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, tabs, quickFilters, pagination, children,
+  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, pagination, children,
 }: LeaveConfigPageProps<T>) {
   useDocumentTitle(title);
   return (
@@ -63,6 +65,7 @@ export function LeaveConfigPage<T extends { id: number }>({
           {onCreate && <Button onClick={onCreate}><SquarePlus className="size-4" /> {createLabel ?? 'Create'}</Button>}
         </div>
       </div>
+      {summary}
       {tabs}
       {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} />}
       <div className="rounded-md bg-card p-2 shadow-card">

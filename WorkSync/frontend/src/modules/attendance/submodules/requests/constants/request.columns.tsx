@@ -1,7 +1,7 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { Avatar } from '@/components/ui/avatar';
-import { type AttendanceState } from '../../../shared/stateColors';
-import { StateBadge } from '../../../shared/StateBadge';
+import { type StateName } from '@/components/common/stateColors';
+import { StateBadge } from '@/components/common/StateBadge';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
 import type { AttendanceRequest, RequestKind, RequestStatus, RequestTab } from '../types/request.types';
 
@@ -21,7 +21,7 @@ export const REQUEST_PRIMARY_COLUMN: DataTableColumn<AttendanceRequest> = {
  * A request's status, in the colours of stateColors: waiting = amber "Pending", approved = green, rejected = red. An approved OVERTIME
  * request is blue, the overtime colour everywhere, so the two kinds of "Approved" are never mixed up.
  */
-export type RequestLook = { label: string; state: AttendanceState };
+export type RequestLook = { label: string; state: StateName };
 export const STATUS_STYLE: Record<RequestStatus, RequestLook> = {
   requested: { label: 'Pending', state: 'pending' },
   approved: { label: 'Approved', state: 'confirmed' },

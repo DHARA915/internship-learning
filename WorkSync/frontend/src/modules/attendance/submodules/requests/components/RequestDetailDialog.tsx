@@ -6,7 +6,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DetailNav } from '@/components/common/DetailNav';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
-import { StateBadge } from '../../../shared/StateBadge';
+import { StateBadge } from '@/components/common/StateBadge';
 import { KIND_LABEL, statusLook } from '../constants/request.columns';
 import type { AttendanceRequest } from '../types/request.types';
 

@@ -2,7 +2,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useAttendanceCalendarDay } from '@/hooks/queries/attendance/useAttendanceCalendar';
-import { StateBadge } from '../../../shared/StateBadge';
+import { StateBadge } from '@/components/common/StateBadge';
 import { CREDIT_LABEL, CREDIT_TONE, formatDurationText } from '../../../shared/attendance.format';
 import type { CalendarParams } from '../types/calendar.types';
 

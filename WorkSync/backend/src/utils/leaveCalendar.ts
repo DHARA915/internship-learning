@@ -44,3 +44,35 @@ export const eachDate = (from: string, to: string): string[] => {
 
 /** True when two inclusive date ranges share at least one day (a restricted period against a leave request). */
 export const rangesOverlap = (first: { start: string; end: string }, second: { start: string; end: string }): boolean => first.start <= second.end && second.start <= first.end;
+
+/** Which part of a day a leave takes: the whole day, the morning only, or the afternoon only. */
+export type Breakdown = 'full' | 'first_half' | 'second_half';
+/** A leave's dates. A one-day span uses the start breakdown; a longer one uses it for its first day and the end breakdown for its last. */
+export interface LeaveSpan { start: string; end: string; startBreakdown: Breakdown; endBreakdown: Breakdown }
+type Slot = 'AM' | 'PM';
+
+const SLOTS: Record<Breakdown, Slot[]> = { full: ['AM', 'PM'], first_half: ['AM'], second_half: ['PM'] };
+
+/** The parts of `date` the span takes (none when the date is outside it). */
+const slotsOn = (span: LeaveSpan, date: string): Slot[] => {
+  if (date < span.start || date > span.end) return [];
+  if (span.start === span.end) return SLOTS[span.startBreakdown];
+  if (date === span.start) return SLOTS[span.startBreakdown];
+  if (date === span.end) return SLOTS[span.endBreakdown];
+  return SLOTS.full;
+};
+
+/**
+ * The leave days a span counts: every date takes 1 (or 0.5 for a half day), except the dates the caller says are not working days
+ * (weekly offs and holidays, when the leave type skips them).
+ */
+export const countLeaveDays = (span: LeaveSpan, isNonWorking: (date: string) => boolean): number =>
+  eachDate(span.start, span.end).reduce((total, date) => (isNonWorking(date) ? total : total + slotsOn(span, date).length / 2), 0);
+
+/** True when two spans take the same part of any day (a morning leave and an afternoon leave on one day do not clash). */
+export const spansConflict = (first: LeaveSpan, second: LeaveSpan): boolean =>
+  eachDate(first.start > second.start ? first.start : second.start, first.end < second.end ? first.end : second.end)
+    .some((date) => slotsOn(first, date).some((slot) => slotsOn(second, date).includes(slot)));
+
+/** The date `count` days after (or, negative, before) `date`. */
+export const addDays = (date: string, count: number): string => format(new Date(toUtc(date).getTime() + count * MS_PER_DAY));

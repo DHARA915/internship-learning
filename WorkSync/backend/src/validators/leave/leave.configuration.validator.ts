@@ -1,12 +1,9 @@
 import { z } from 'zod';
+import { halfDays, id, isoDate } from './leave.fields.js';
 
-const isRealDate = (value: string) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
-const isoDate = (label: string) => z.string({ error: `${label} is required` }).regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').refine(isRealDate, 'Enter a valid date');
-const id = z.coerce.number().int().positive();
 const ids = (label: string) => z.array(id, { error: `Choose valid ${label}` }).max(500, `Choose at most 500 ${label}`).default([]).transform((chosen) => [...new Set(chosen)]);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
-const days = (label: string) => z.number({ error: `${label} must be a number` }).min(0, `${label} cannot be negative`).max(366, `${label} cannot be more than 366`)
-  .refine((value) => Number.isInteger(value * 2), 'Use whole or half days (for example 1 or 1.5)');
+const days = halfDays;
 const flag = z.enum(['true', 'false']).optional().catch(undefined);
 const year = z.coerce.number().int().min(2000).max(2100).optional().catch(undefined);
 

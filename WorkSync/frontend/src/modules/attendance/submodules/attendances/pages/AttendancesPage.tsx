@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { STATE_LOOK } from '../../../shared/stateColors';
+import { STATE_LOOK } from '@/components/common/stateColors';
 import { SearchInput } from '@/components/common/SearchInput';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { Pagination } from '@/components/common/Pagination';

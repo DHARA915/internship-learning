@@ -3,8 +3,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { CREDIT_LABEL, CREDIT_TONE, formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
-import { STATE_LOOK } from '../../../shared/stateColors';
-import { StateBadge } from '../../../shared/StateBadge';
+import { STATE_LOOK } from '@/components/common/stateColors';
+import { StateBadge } from '@/components/common/StateBadge';
 import type { AttendanceDay, OvertimeStatus } from '../types/attendance.types';
 
 const nameWithBadge = (row: AttendanceDay) => `${row.employee.name}${row.employee.badge_id ? ` (${row.employee.badge_id})` : ''}`;

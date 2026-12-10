@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STATE_LOOK } from './stateColors';
+import { STATE_LOOK } from '@/components/common/stateColors';
 import { statusLook } from '../submodules/requests/constants/request.columns';
 
 describe('attendance state colours', () => {
