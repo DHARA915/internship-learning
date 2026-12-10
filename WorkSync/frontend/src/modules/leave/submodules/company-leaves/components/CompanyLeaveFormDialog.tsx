@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useCompanyLeaveMutations } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { WEEKDAY_OPTIONS, WEEK_OF_MONTH_OPTIONS, fieldErrors } from '../../../shared/leave.format';
-import type { CompanyLeave } from '../../../shared/leave.types';
+import { WEEKDAY_OPTIONS, WEEK_OF_MONTH_OPTIONS } from '../constants/companyLeave.options';
+import { fieldErrors } from '../../../shared/leave.format';
+import type { CompanyLeave } from '../types/companyLeave.types';
 
 export type CompanyLeaveFormTarget = { mode: 'create' } | { mode: 'edit'; row: CompanyLeave } | null;
 interface Values { weekday: string; week_of_month: string; company_id: string }

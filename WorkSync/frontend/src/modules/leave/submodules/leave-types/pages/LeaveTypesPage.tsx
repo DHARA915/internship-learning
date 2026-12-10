@@ -10,7 +10,7 @@ import { FilterDrawer, describeFilters, type FilterValues } from '@/components/c
 import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
-import type { LeaveType, LeaveTypeParams } from '../../../shared/leave.types';
+import type { LeaveType, LeaveTypeParams } from '../types/leaveType.types';
 import { LEAVE_TYPE_COLUMNS, LEAVE_TYPE_FILTER_SECTIONS, LEAVE_TYPE_PRIMARY_COLUMN } from '../constants/leaveType.columns';
 import { LeaveTypeFormDialog, type LeaveTypeFormTarget } from '../components/LeaveTypeFormDialog';
 

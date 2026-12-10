@@ -3,7 +3,7 @@ import type { FilterSection } from '@/components/common/FilterDrawer';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
 import { formatDays, yearOptions } from '../../../shared/leave.format';
-import type { Holiday } from '../../../shared/leave.types';
+import type { Holiday } from '../types/holiday.types';
 
 export const HOLIDAY_PRIMARY_COLUMN: DataTableColumn<Holiday> = { key: 'name', header: 'Holiday', width: 200 };
 

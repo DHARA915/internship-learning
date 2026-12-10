@@ -3,10 +3,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import LeaveTypesPage from './leave-types/pages/LeaveTypesPage';
-import HolidaysPage from './holidays/pages/HolidaysPage';
-import CompanyLeavesPage from './company-leaves/pages/CompanyLeavesPage';
-import RestrictedLeavePage from './restricted-leave/pages/RestrictedLeavePage';
+import LeaveTypesPage from '../submodules/leave-types/pages/LeaveTypesPage';
+import HolidaysPage from '../submodules/holidays/pages/HolidaysPage';
+import CompanyLeavesPage from '../submodules/company-leaves/pages/CompanyLeavesPage';
+import RestrictedLeavePage from '../submodules/restricted-leave/pages/RestrictedLeavePage';
 
 const state = vi.hoisted(() => ({
   grants: new Set<string>(),

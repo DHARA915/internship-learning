@@ -1,7 +1,7 @@
 import type { Option } from '@/components/common/form-field/fields/Types';
 import { STATE_LOOK, type StateName } from '@/components/common/stateColors';
 import type { QuickFilter } from '@/components/common/QuickFilters';
-import type { Breakdown, LeaveRequestStatus } from './leave.types';
+import type { Breakdown, LeaveRequestStatus } from '../types/leaveRequest.types';
 
 /**
  * A request's status and the colour it always has (the same colours as Attendance): Requested is amber (waiting for a decision), Approved green,

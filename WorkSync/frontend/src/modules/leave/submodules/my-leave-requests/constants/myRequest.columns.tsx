@@ -4,8 +4,9 @@ import type { FilterSection } from '@/components/common/FilterDrawer';
 import { StateBadge } from '@/components/common/StateBadge';
 import { formatDate } from '@/utils/date';
 import { formatDays } from '../../../shared/leave.format';
-import { BREAKDOWN_LABEL, LEAVE_STATUS } from '../../../shared/leaveStatus';
-import type { LeaveRequest, LeaveType } from '../../../shared/leave.types';
+import { BREAKDOWN_LABEL, LEAVE_STATUS } from './leaveStatus';
+import type { LeaveRequest } from '../types/leaveRequest.types';
+import type { LeaveType } from '../../leave-types/types/leaveType.types';
 
 /** "Dec. 7, 2026", or "Dec. 7, 2026 (Second Half)" when only part of that day is taken. */
 const dateWithPart = (date: string, breakdown: LeaveRequest['start_breakdown']) => `${formatDate(date)}${breakdown === 'full' ? '' : ` (${BREAKDOWN_LABEL[breakdown]})`}`;

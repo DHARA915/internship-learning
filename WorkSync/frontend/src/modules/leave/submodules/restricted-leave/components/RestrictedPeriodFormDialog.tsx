@@ -6,7 +6,7 @@ import { FormField } from '@/components/common/form-field';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useLeaveTypes, useRestrictedPeriodMutations } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { fieldErrors } from '../../../shared/leave.format';
-import type { RestrictedPeriod, RestrictedPeriodBody } from '../../../shared/leave.types';
+import type { RestrictedPeriod, RestrictedPeriodBody } from '../types/restrictedPeriod.types';
 
 export type RestrictedPeriodFormTarget = { mode: 'create' } | { mode: 'edit'; row: RestrictedPeriod } | null;
 interface Values { title: string; start_date: string; end_date: string; description: string; department_ids: string[]; job_position_ids: string[]; allowed_leave_type_ids: string[] }

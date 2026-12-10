@@ -9,7 +9,7 @@ import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees'
 import { useAssignedLeaveMutations } from '@/hooks/queries/leave/useLeaveBalances';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { fieldErrors, formatDays } from '../../../shared/leave.format';
-import type { LeaveBalance } from '../../../shared/leave.types';
+import type { LeaveBalance } from '../../leave-balance/types/leaveBalance.types';
 
 export type AssignLeaveTarget = { mode: 'assign' } | { mode: 'edit'; row: LeaveBalance } | null;
 

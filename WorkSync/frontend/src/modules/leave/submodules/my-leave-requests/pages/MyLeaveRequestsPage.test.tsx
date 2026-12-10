@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import MyLeaveRequestsPage from './my-leave-requests/pages/MyLeaveRequestsPage';
+import MyLeaveRequestsPage from './MyLeaveRequestsPage';
 
 const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,

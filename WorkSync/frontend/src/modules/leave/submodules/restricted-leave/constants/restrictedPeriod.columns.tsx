@@ -2,7 +2,7 @@ import type { DataTableColumn } from '@/components/common/DataTable';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import { formatDate } from '@/utils/date';
 import { yearOptions } from '../../../shared/leave.format';
-import type { RestrictedPeriod } from '../../../shared/leave.types';
+import type { RestrictedPeriod } from '../types/restrictedPeriod.types';
 
 const list = (names: string[], whenEmpty: string) => (names.length ? names.join(', ') : whenEmpty);
 

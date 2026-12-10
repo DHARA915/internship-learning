@@ -8,10 +8,10 @@ import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer'
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
-import { BalanceLedger } from '../../../shared/BalanceLedger';
-import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections, leaveTypeQuickFilters } from '../../../shared/balance.columns';
-import { useBalanceListState } from '../../../shared/useBalanceListState';
-import type { LeaveBalance } from '../../../shared/leave.types';
+import { BalanceLedger } from '../components/BalanceLedger';
+import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections, leaveTypeQuickFilters } from '../constants/balance.columns';
+import { useBalanceListState } from '../hooks/useBalanceListState';
+import type { LeaveBalance } from '../types/leaveBalance.types';
 
 type BalanceView = 'own' | 'team';
 const TAB_LABEL: Record<BalanceView, string> = { own: 'My Balance', team: 'Team Balance' };

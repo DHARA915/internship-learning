@@ -3,7 +3,7 @@ import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees'
 import { employeeLabel } from '@/components/common/EmployeesField';
 import { useHoliday } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
-import type { Holiday } from '../../../shared/leave.types';
+import type { Holiday } from '../types/holiday.types';
 
 const namesOf = (ids: number[], list: { id: number; name: string }[] | undefined) => ids.map((id) => list?.find((item) => item.id === id)?.name ?? `#${id}`).join(', ');
 

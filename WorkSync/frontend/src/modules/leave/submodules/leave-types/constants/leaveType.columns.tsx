@@ -1,8 +1,9 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import { Badge } from '@/components/ui/badge';
-import { describeReset, formatDays } from '../../../shared/leave.format';
-import type { LeaveType } from '../../../shared/leave.types';
+import { describeReset } from './leaveType.options';
+import { formatDays } from '../../../shared/leave.format';
+import type { LeaveType } from '../types/leaveType.types';
 
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 

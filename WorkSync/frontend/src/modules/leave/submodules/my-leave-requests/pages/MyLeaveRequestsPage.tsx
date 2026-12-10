@@ -13,9 +13,9 @@ import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer'
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import { formatDays } from '../../../shared/leave.format';
-import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../../../shared/leaveStatus';
+import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../constants/leaveStatus';
 import { useListFilters } from '../../../shared/useListFilters';
-import type { LeaveRequest } from '../../../shared/leave.types';
+import type { LeaveRequest } from '../types/leaveRequest.types';
 import { LeaveBalanceCards } from '../components/LeaveBalanceCards';
 import { ApplyLeaveDialog, type ApplyLeaveTarget } from '../components/ApplyLeaveDialog';
 import { MY_REQUEST_COLUMNS, MY_REQUEST_PRIMARY_COLUMN, myRequestFilterSections } from '../constants/myRequest.columns';

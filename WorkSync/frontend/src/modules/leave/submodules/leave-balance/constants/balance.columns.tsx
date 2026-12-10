@@ -5,8 +5,9 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
 import { employeeLabel } from '@/components/common/EmployeesField';
-import { formatDays } from './leave.format';
-import type { LeaveBalance, LeaveType } from './leave.types';
+import { formatDays } from '../../../shared/leave.format';
+import type { LeaveBalance } from '../types/leaveBalance.types';
+import type { LeaveType } from '../../leave-types/types/leaveType.types';
 
 const personLabel = (row: LeaveBalance) => employeeLabel({ name: row.employee.name, badge_id: row.employee.badge_id });
 

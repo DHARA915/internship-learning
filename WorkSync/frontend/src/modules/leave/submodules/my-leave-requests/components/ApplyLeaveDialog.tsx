@@ -10,9 +10,9 @@ import { useLeaveBalances } from '@/hooks/queries/leave/useLeaveBalances';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { useLeavePreview, useLeaveRequestMutations } from '@/hooks/queries/leave/useLeaveRequests';
 import { fieldErrors, formatDays } from '../../../shared/leave.format';
-import { BREAKDOWN_OPTIONS } from '../../../shared/leaveStatus';
-import { LEAVE_FILE_ACCEPT, LEAVE_FILE_MAX_BYTES, LEAVE_FILE_TYPES } from '../../../shared/leave.upload';
-import type { Breakdown, LeaveRequest } from '../../../shared/leave.types';
+import { BREAKDOWN_OPTIONS } from '../constants/leaveStatus';
+import { LEAVE_FILE_ACCEPT, LEAVE_FILE_MAX_BYTES, LEAVE_FILE_TYPES } from '../constants/leaveRequest.upload';
+import type { Breakdown, LeaveRequest } from '../types/leaveRequest.types';
 
 export type ApplyLeaveTarget = { mode: 'apply' } | { mode: 'edit'; row: LeaveRequest } | null;
 

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import { HolidayAudience } from '../components/HolidayAudience';
-import type { Holiday } from '../../../shared/leave.types';
+import type { Holiday } from '../types/holiday.types';
 import { HOLIDAY_COLUMNS, HOLIDAY_PRIMARY_COLUMN, holidayFilterSections } from '../constants/holiday.columns';
 import { HolidayFormDialog, type HolidayFormTarget } from '../components/HolidayFormDialog';
 

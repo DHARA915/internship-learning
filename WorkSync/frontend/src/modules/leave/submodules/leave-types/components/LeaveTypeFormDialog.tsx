@@ -4,8 +4,9 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useLeaveTypeMutations } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { CARRYFORWARD_OPTIONS, MONTH_OPTIONS, PAYMENT_OPTIONS, RESET_DAY_OPTIONS, RESET_OPTIONS, fieldErrors } from '../../../shared/leave.format';
-import type { LeaveType, LeaveTypeBody } from '../../../shared/leave.types';
+import { CARRYFORWARD_OPTIONS, MONTH_OPTIONS, PAYMENT_OPTIONS, RESET_DAY_OPTIONS, RESET_OPTIONS } from '../constants/leaveType.options';
+import { fieldErrors } from '../../../shared/leave.format';
+import type { LeaveType, LeaveTypeBody } from '../types/leaveType.types';
 
 export type LeaveTypeFormTarget = { mode: 'create' } | { mode: 'edit'; row: LeaveType } | null;
 

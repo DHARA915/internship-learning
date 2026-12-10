@@ -8,8 +8,8 @@ import { RowActionButton } from '@/components/common/DataTable';
 import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
-import { describeWeeklyOff } from '../../../shared/leave.format';
-import type { CompanyLeave } from '../../../shared/leave.types';
+import { describeWeeklyOff } from '../constants/companyLeave.options';
+import type { CompanyLeave } from '../types/companyLeave.types';
 import { COMPANY_LEAVE_COLUMNS, COMPANY_LEAVE_PRIMARY_COLUMN } from '../constants/companyLeave.columns';
 import { CompanyLeaveFormDialog, type CompanyLeaveFormTarget } from '../components/CompanyLeaveFormDialog';
 

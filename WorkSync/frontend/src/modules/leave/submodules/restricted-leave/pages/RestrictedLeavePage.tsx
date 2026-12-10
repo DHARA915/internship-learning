@@ -10,7 +10,7 @@ import { FilterDrawer, describeFilters, type FilterValues } from '@/components/c
 import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
-import type { RestrictedPeriod } from '../../../shared/leave.types';
+import type { RestrictedPeriod } from '../types/restrictedPeriod.types';
 import { RESTRICTED_PERIOD_COLUMNS, RESTRICTED_PERIOD_PRIMARY_COLUMN, restrictedPeriodFilterSections } from '../constants/restrictedPeriod.columns';
 import { RestrictedPeriodFormDialog, type RestrictedPeriodFormTarget } from '../components/RestrictedPeriodFormDialog';
 

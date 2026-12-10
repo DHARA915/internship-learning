@@ -3,8 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import LeaveBalancePage from './leave-balance/pages/LeaveBalancePage';
-import AssignedLeavePage from './assigned-leave/pages/AssignedLeavePage';
+import LeaveBalancePage from './LeaveBalancePage';
 
 const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,
@@ -93,79 +92,5 @@ describe('Leave Balance page, by role', () => {
     expect(screen.getByText('History')).toBeInTheDocument();
     expect(screen.getByText(/Olivia Bennett/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-  });
-});
-
-describe('Assigned Leave page, by role', () => {
-  const VIEW = 'leave.assigned_leave.view';
-
-  it('a viewer reads the list and has no Assign, Edit or Delete', () => {
-    state.grants = { [VIEW]: 'all' };
-    show(<AssignedLeavePage />);
-    expect(screen.getByRole('heading', { name: 'Assigned Leave' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Assign Leave/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Edit Annual Leave|Delete Annual Leave/ })).not.toBeInTheDocument();
-  });
-
-  it('has a chip per leave type that filters the list like the Filter drawer does', async () => {
-    state.grants = { [VIEW]: 'all' };
-    show(<AssignedLeavePage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Annual Leave' }));
-    expect(state.listAssigned).toHaveBeenLastCalledWith(expect.objectContaining({ leave_type_id: '2' }));
-  });
-
-  it('Assign Leave opens the form with the Filter employee picker', async () => {
-    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.create': 'all' };
-    show(<AssignedLeavePage />);
-    await userEvent.click(screen.getByRole('button', { name: /Assign Leave/ }));
-    expect(screen.getByRole('dialog', { name: 'Assign Leave' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Filter/ })).toBeInTheDocument();
-  });
-
-  it('Assign Leave refuses an empty form under the fields and sends nothing', async () => {
-    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.create': 'all' };
-    show(<AssignedLeavePage />);
-    await userEvent.click(screen.getByRole('button', { name: /Assign Leave/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByText('Choose at least one employee')).toBeInTheDocument();
-    expect(screen.getByText('Choose a leave type')).toBeInTheDocument();
-    expect(state.assign).not.toHaveBeenCalled();
-  });
-
-  it('Edit opens the balance with its person and what was already taken', async () => {
-    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.edit': 'all' };
-    show(<AssignedLeavePage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Edit Annual Leave of Priya Raman' }));
-    expect(screen.getByRole('dialog', { name: 'Update Leave Balance' })).toBeInTheDocument();
-    expect(screen.getByText(/4 days already taken/)).toBeInTheDocument();
-  });
-
-  it('Delete asks first, and only sends the request after "Delete"', async () => {
-    state.usedDays = 0;
-    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.delete': 'all' };
-    show(<AssignedLeavePage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Annual Leave of Priya Raman' }));
-    expect(screen.getByText(/delete the Annual Leave balance of Priya Raman/)).toBeInTheDocument();
-    expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
-  });
-
-  it('the row icons follow the server flags: no Delete for a balance the server says cannot be deleted, none at all for your own', () => {
-    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.edit': 'all', 'leave.assigned_leave.delete': 'all' };
-    state.can = { edit: true, delete: false };
-    show(<AssignedLeavePage />);
-    expect(screen.getByRole('button', { name: /Edit Annual Leave/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Delete Annual Leave/ })).not.toBeInTheDocument();
-  });
-
-  it('a row opens the details with History and the Edit button the viewer may use', async () => {
-    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.edit': 'all' };
-    show(<AssignedLeavePage />);
-    await userEvent.click(screen.getByText('Priya Raman (EMP0003)'));
-    expect(screen.getByRole('dialog', { name: 'Priya Raman · Annual Leave' })).toBeInTheDocument();
-    expect(screen.getByText('History')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    expect(screen.getByRole('dialog', { name: 'Update Leave Balance' })).toBeInTheDocument();
   });
 });

@@ -9,7 +9,7 @@ import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useHoliday, useHolidayMutations } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { fieldErrors } from '../../../shared/leave.format';
-import type { Holiday, HolidayBody } from '../../../shared/leave.types';
+import type { Holiday, HolidayBody } from '../types/holiday.types';
 
 export type HolidayFormTarget = { mode: 'create' } | { mode: 'edit'; row: Holiday } | null;
 

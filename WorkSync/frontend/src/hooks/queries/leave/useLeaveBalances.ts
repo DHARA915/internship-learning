@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { leaveBalanceService } from '@/modules/leave';
+import { assignedLeaveService, leaveBalanceService } from '@/modules/leave';
 import type { AdjustBalanceBody, AssignLeaveBody, LeaveBalanceParams } from '@/modules/leave';
 import { queryKeys } from '../queryKeys';
 
@@ -9,7 +9,7 @@ export const useLeaveBalances = (params: LeaveBalanceParams, enabled = true) =>
 
 /** Assigned Leave page: every balance the HR scope reaches. */
 export const useAssignedLeaves = (params: LeaveBalanceParams, enabled = true) =>
-  useQuery({ queryKey: queryKeys.leave.assigned(params), queryFn: () => leaveBalanceService.listAssigned(params), placeholderData: keepPreviousData, enabled });
+  useQuery({ queryKey: queryKeys.leave.assigned(params), queryFn: () => assignedLeaveService.list(params), placeholderData: keepPreviousData, enabled });
 
 /** The history of one balance (opened from the details window). */
 export const useBalanceLedger = (id: number | null) =>
@@ -20,8 +20,8 @@ export function useAssignedLeaveMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.leave.all });
   return {
-    assign: useMutation({ mutationFn: (body: AssignLeaveBody) => leaveBalanceService.assign(body), onSuccess: refresh }),
-    adjust: useMutation({ mutationFn: (input: { id: number; body: AdjustBalanceBody }) => leaveBalanceService.adjust(input.id, input.body), onSuccess: refresh }),
-    remove: useMutation({ mutationFn: (id: number) => leaveBalanceService.remove(id), onSuccess: refresh }),
+    assign: useMutation({ mutationFn: (body: AssignLeaveBody) => assignedLeaveService.assign(body), onSuccess: refresh }),
+    adjust: useMutation({ mutationFn: (input: { id: number; body: AdjustBalanceBody }) => assignedLeaveService.adjust(input.id, input.body), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: number) => assignedLeaveService.remove(id), onSuccess: refresh }),
   };
 }

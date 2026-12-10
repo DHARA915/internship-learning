@@ -1,6 +1,6 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { describeWeeklyOff, WEEKDAY_OPTIONS } from '../../../shared/leave.format';
-import type { CompanyLeave } from '../../../shared/leave.types';
+import { describeWeeklyOff, WEEKDAY_OPTIONS } from './companyLeave.options';
+import type { CompanyLeave } from '../types/companyLeave.types';
 
 export const COMPANY_LEAVE_PRIMARY_COLUMN: DataTableColumn<CompanyLeave> = { key: 'rule', header: 'Weekly Off', width: 200, text: describeWeeklyOff };
 

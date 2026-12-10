@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import type { LeaveBalanceParams } from './leave.types';
-import { useListFilters } from './useListFilters';
+import type { LeaveBalanceParams } from '../types/leaveBalance.types';
+import { useListFilters } from '../../../shared/useListFilters';
 
 /**
  * What the two balance lists (Leave Balance, Assigned Leave) share: a search box next to the common list filters; together they become the request's
