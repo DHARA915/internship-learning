@@ -114,6 +114,7 @@ export const endpoints = {
     myRequestsPreview: '/leave/my-requests/preview',
     myRequest: (id: number) => `/leave/my-requests/${id}`,
     myRequestCancel: (id: number) => `/leave/my-requests/${id}/cancel`,
+    dashboard: '/leave/dashboard',
     requests: '/leave/requests',
     request: (id: number) => `/leave/requests/${id}`,
     requestAction: (id: number, action: 'approve' | 'reject' | 'cancel') => `/leave/requests/${id}/${action}`,

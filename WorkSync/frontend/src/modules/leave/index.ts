@@ -16,3 +16,5 @@ export { leaveRequestService } from './submodules/my-leave-requests/services/lea
 export type * from './submodules/my-leave-requests/types/leaveRequest.types';
 export { leaveApprovalService } from './submodules/leave-requests/services/leaveApproval.service';
 export type * from './submodules/leave-requests/types/leaveApproval.types';
+export { leaveDashboardService } from './submodules/dashboard/services/dashboard.service';
+export type * from './submodules/dashboard/types/dashboard.types';

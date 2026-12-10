@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router';
+import { leaveDashboardRoutes } from './submodules/dashboard/dashboard.routes';
 import { myLeaveRequestRoutes } from './submodules/my-leave-requests/my-leave-requests.routes';
 import { leaveRequestRoutes } from './submodules/leave-requests/leave-requests.routes';
 import { leaveBalanceRoutes } from './submodules/leave-balance/leave-balance.routes';
@@ -11,9 +12,10 @@ import { restrictedLeaveRoutes } from './submodules/restricted-leave/restricted-
 /** Leave module base route: /leave/* (Horilla leave menu). The pages built so far are the configuration the other leave pages rely on. */
 export const leaveRoutes: RouteObject = {
   path: 'leave',
-  handle: { crumb: 'Leave', to: '/leave/my-leave-requests' },
+  handle: { crumb: 'Leave', to: '/leave/dashboard' },
   children: [
-    { index: true, element: <Navigate to="my-leave-requests" replace /> },
+    { index: true, element: <Navigate to="dashboard" replace /> },
+    ...leaveDashboardRoutes,
     ...myLeaveRequestRoutes,
     ...leaveRequestRoutes,
     ...leaveBalanceRoutes,

@@ -3,6 +3,7 @@ import { grant, moduleHelpers, type ModuleDef } from '../permission.types.js';
 const { features, feature, keysOf } = moduleHelpers('leave');
 
 // Rows of the role editor, in sidebar order. The configuration pages (Leave Types, Holidays ...) are what every later leave page relies on.
+feature('Dashboard', 'dashboard', 'Leave Dashboard (scope: own = my leave, direct_reports = my team too, all = everyone)', ['view']);
 feature('My Leave Requests', 'my_leave_request', 'My Leave Requests (always your own: apply, change, cancel, delete)', ['view', 'create', 'edit', 'delete']);
 feature('Leave Requests', 'leave_request', 'Leave Requests (your team or everyone): approve, reject; HR cancels', ['view', 'approve', 'edit']);
 feature('Leave Balance', 'leave_balance', 'Leave Balance (scope: own = my balance, direct_reports = my team too, all = everyone)', ['view']);
@@ -14,6 +15,7 @@ feature('Restricted Leave', 'restricted_period', 'Restricted Leave Periods', ['v
 
 /** Typed keys used by routes and services, e.g. LEAVE_KEYS.holiday.create → 'leave.holiday.create'. */
 const LEAVE_KEYS = {
+  leaveDashboard: { view: 'leave.dashboard.view' },
   myLeaveRequest: { view: 'leave.my_leave_request.view', create: 'leave.my_leave_request.create', edit: 'leave.my_leave_request.edit', delete: 'leave.my_leave_request.delete' },
   leaveRequest: { view: 'leave.leave_request.view', approve: 'leave.leave_request.approve', edit: 'leave.leave_request.edit' },
   leaveBalance: { view: 'leave.leave_balance.view' },
@@ -37,19 +39,19 @@ export const leavePermissions: ModuleDef<typeof LEAVE_KEYS> = {
     // Everyone reads the configuration (they need it to apply for leave) and sees their own balance.
     employee: {
       ...grant('all', [...keysOf('leave_type', ['view']), ...keysOf('holiday', ['view']), ...keysOf('company_leave', ['view']), ...keysOf('restricted_period', ['view'])]),
-      ...grant('own', [...keysOf('leave_balance'), ...keysOf('my_leave_request')]),
+      ...grant('own', [...keysOf('leave_balance'), ...keysOf('my_leave_request'), ...keysOf('dashboard')]),
     },
     // The team: sees their reports' balances too (the Team Balance tab).
-    reporting_manager: grant('direct_reports', [...keysOf('leave_balance'), ...keysOf('leave_request', ['view', 'approve'])]),
+    reporting_manager: grant('direct_reports', [...keysOf('dashboard'), ...keysOf('leave_balance'), ...keysOf('leave_request', ['view', 'approve'])]),
     // HR staff keep the calendar of holidays, weekly offs and restricted periods, and assign leave; the leave types (policy) and deleting balances are the HR Manager's.
     hr_executive: {
       ...grant('all', [
         ...keysOf('holiday', ['create', 'edit']), ...keysOf('company_leave', ['create', 'edit']), ...keysOf('restricted_period', ['create', 'edit']),
-        ...keysOf('leave_balance'), ...keysOf('assigned_leave', ['view', 'create', 'edit']), ...keysOf('leave_request'),
+        ...keysOf('dashboard'), ...keysOf('leave_balance'), ...keysOf('assigned_leave', ['view', 'create', 'edit']), ...keysOf('leave_request'),
       ]),
     },
     hr_manager: grant('all', [
-      ...keysOf('leave_request'), ...keysOf('leave_type'), ...keysOf('holiday'), ...keysOf('company_leave'), ...keysOf('restricted_period'), ...keysOf('assigned_leave'),
+      ...keysOf('dashboard'), ...keysOf('leave_request'), ...keysOf('leave_type'), ...keysOf('holiday'), ...keysOf('company_leave'), ...keysOf('restricted_period'), ...keysOf('assigned_leave'),
     ]),
   },
 };

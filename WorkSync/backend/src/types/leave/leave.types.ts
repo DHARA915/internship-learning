@@ -53,3 +53,26 @@ export interface LeaveApprovalDetail extends LeaveApprovalRequest {
   /** Colleagues of the same department on approved leave at the same time (a few names). */
   on_leave_too: string[];
 }
+
+/** One person on leave, in the dashboard's lists. */
+export interface DashboardLeave { employee_name: string; badge_id: string | null; leave_type: string; start_date: string; end_date: string; days: number }
+/** Leave → Dashboard: my own leave (`own`), or my team's / everyone's (`team`, depending on the scope). */
+export interface LeaveDashboard {
+  view: 'own' | 'team';
+  today: string;
+  /** People in the view (team) or 1 (own). */
+  headcount: number;
+  /** Approved leave that covers today. `count` is the people, `people` the first few. */
+  on_leave_today: { count: number; people: DashboardLeave[] };
+  /** Approved leave starting in the next 30 days, soonest first; `starting_this_week` counts the next 7 days. */
+  upcoming: DashboardLeave[];
+  starting_this_week: number;
+  /** Requests waiting for a decision: mine (own) or the ones this approver may decide (team). */
+  waiting_requests: number;
+  /** Approved days this year, by leave type and by the month the leave starts. */
+  year: { year: number; days_taken: number; by_type: { name: string; days: number }[]; by_month: { month: number; days: number }[] };
+  /** My balance per leave type (own only). */
+  balances: { leave_type: string; total_days: number; used_days: number; available_days: number }[];
+  /** The next company-wide holidays. */
+  holidays: { name: string; start_date: string; end_date: string }[];
+}
