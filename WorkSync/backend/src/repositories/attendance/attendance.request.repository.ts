@@ -81,6 +81,12 @@ export const attendanceRequestRepository = {
     await executor('attendance_requests').where({ id }).update({ ...patch, updated_at: db.fn.now() });
   },
 
+  /** Overtime requests of that day still waiting for a decision. */
+  async openOvertimeCount(employeeId: number, date: string, executor: Executor = db): Promise<number> {
+    const [row] = await executor('attendance_requests').where({ employee_id: employeeId, attendance_date: date, kind: 'overtime', status: 'requested' }).count({ total: '*' });
+    return Number(row?.total ?? 0);
+  },
+
   async shiftName(shiftId: number): Promise<string | undefined> {
     return (await db('shifts').where({ id: shiftId }).first('name'))?.name;
   },

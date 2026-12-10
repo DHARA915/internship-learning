@@ -36,6 +36,8 @@ async function checkAgainstDay(employeeId: number, body: RequestBody, excludeReq
     return day;
   }
   if (body.kind === 'attendance') {
+    // A confirmed day is final: the time change is for a Pending day (or a day with no attendance yet).
+    if (day?.is_validated) throw AppError.conflict('That day is already confirmed, so its times cannot be changed.');
     if (body.activity_id) {
       // An older request that points at one session.
       const session = await dayRepo.sessionById(body.activity_id, executor);
@@ -119,13 +121,14 @@ export const attendanceRequestService = {
     accessService.require(actor.access, keys.attendanceRequest.edit);
     const row = await mustFind(id);
     if (actor.access.employeeId !== row.employee_id) throw AppError.forbidden('You can only change your own requests');
-    if (row.status !== 'requested') throw AppError.conflict('This request has already been decided');
+    if (row.status === 'approved') throw AppError.conflict('An approved request cannot be changed');
     if (body.kind !== row.kind) throw AppError.unprocessable('The type of a request cannot be changed. Delete it and create a new one.');
     await dayRepo.transaction(async (trx) => {
       if (body.kind !== 'overtime' && await repo.hasOpenDayRequest(row.employee_id, body.attendance_date, id, trx)) throw alreadyOpen(body.kind);
       await checkAgainstDay(row.employee_id, body, id, now, trx);
       try {
-        await repo.update(id, { attendance_date: body.attendance_date, description: body.description, ...columnsOf(body) }, trx);
+        // A rejected request that is corrected goes back to waiting for a decision.
+        await repo.update(id, { attendance_date: body.attendance_date, description: body.description, ...columnsOf(body), status: 'requested', decided_by: null, decided_at: null, decision_reason: null }, trx);
       } catch (error) {
         if ((error as { code?: string }).code === POSTGRES_UNIQUE_VIOLATION) throw alreadyOpen(body.kind);
         throw error;
@@ -143,7 +146,7 @@ export const attendanceRequestService = {
   /** A pending overtime request that goes away (deleted, moved) leaves its day without "pending". */
   async releaseOvertime(employeeId: number, date: string, trx: Knex.Transaction) {
     const day = await repo.dayOf(employeeId, date, trx);
-    if (day?.ot_status === 'pending') await dayRepo.patchDay(day.id, { ot_status: 'none' }, trx);
+    if (day && (day.ot_status === 'pending' || day.ot_status === 'rejected') && !(await repo.openOvertimeCount(employeeId, date, trx))) await dayRepo.patchDay(day.id, { ot_status: 'none' }, trx);
   },
 
   /** The employee deletes their waiting request; HR with delete rights may remove anyone's that is not approved. */
@@ -153,10 +156,9 @@ export const attendanceRequestService = {
     if (own) accessService.require(access, keys.attendanceRequest.delete);
     else await accessService.requireReach(access, keys.attendanceRequest.delete, [row.employee_id]);
     if (row.status === 'approved') throw AppError.conflict('An approved request cannot be deleted');
-    if (own && row.status !== 'requested') throw AppError.conflict('A decided request cannot be deleted');
     await dayRepo.transaction(async (trx) => {
       await repo.remove(id, trx);
-      if (row.kind === 'overtime' && row.status === 'requested') await this.releaseOvertime(row.employee_id, row.attendance_date, trx);
+      if (row.kind === 'overtime') await this.releaseOvertime(row.employee_id, row.attendance_date, trx);
     });
   },
 

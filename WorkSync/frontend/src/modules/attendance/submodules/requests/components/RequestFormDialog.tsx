@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
-import { MIN_OVERTIME_MINUTES, formatHoursMinutes, parseHoursMinutes } from '../../../shared/attendance.format';
+import { MIN_OVERTIME_MINUTES, formatHoursMinutes, maskHoursMinutes, parseHoursMinutes } from '../../../shared/attendance.format';
 import { ShiftBadge } from '../../../shared/ShiftBadge';
 import type { AttendanceRequest } from '../types/request.types';
 
@@ -83,7 +83,7 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
           <FormField type="date" name="attendance_date" id="ar-date" label="Attendance Date" required value={values.date} error={errors.date}
             onChange={(value) => { setOvertimeEdited(false); set({ date: value, ...(editing ? {} : { overtime: '' }) }); }} />
           <FormField type="text" name="overtime" id="ar-overtime" label="Overtime Hours (HH:MM)" required placeholder="01:30" value={values.overtime} error={errors.overtime}
-            onChange={(value) => { setOvertimeEdited(true); set({ overtime: value }); }}
+            onChange={(value) => { setOvertimeEdited(true); set({ overtime: maskHoursMinutes(value) }); }} maxLength={5}
             helperText={values.date ? (day ? (available > 0 ? `Overtime on this day: ${formatHoursMinutes(available)}. You can lower it (at least ${MIN_OVERTIME_MINUTES} minutes), not raise it.` : `There is no overtime on this day (it counts from ${MIN_OVERTIME_MINUTES} minutes beyond the shift).`) : 'No attendance on this day.') : 'Pick the day first: the hours are filled from your attendance.'} />
           <FormField type="textarea" name="description" id="ar-description" label="Request Description" required rows={3} maxLength={1000} className="sm:col-span-2"
             value={values.description} onChange={(value) => set({ description: value })} error={errors.description} />

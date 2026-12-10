@@ -25,8 +25,8 @@ export const attendanceDayController = {
     res.send(await dayService.exportCsv(await loadAccess(req), res.locals.query as AttendanceQuery));
   },
   async get(req: Request, res: Response) { res.json(await dayService.get(await loadAccess(req), idParam(req))); },
-  async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await dayService.create(await loadAccess(req), req.body)); },
-  async editSession(req: Request, res: Response) { res.json(await dayService.editSession(await loadAccess(req), idParam(req), idParam(req, 'sessionId'), req.body)); },
+  async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await dayService.create(await loadAccess(req), req.body, req.user!.id)); },
+  async editSession(req: Request, res: Response) { res.json(await dayService.editSession(await loadAccess(req), idParam(req), idParam(req, 'sessionId'), req.body, req.user!.id)); },
   async remove(req: Request, res: Response) { await dayService.remove(await loadAccess(req), idParam(req)); res.status(HTTP_STATUS.NO_CONTENT).end(); },
   async dashboard(req: Request, res: Response) { res.json(await dashboardService.get(await loadAccess(req), res.locals.query as DashboardQuery)); },
 };

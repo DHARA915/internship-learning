@@ -27,7 +27,6 @@ import { attendanceService } from '../services/attendance.service';
 import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';
 import { SessionFormDialog, type SessionFormTarget } from '../components/SessionFormDialog';
 import { RequestFormDialog, type RequestFormTarget } from '../../requests/components/RequestFormDialog';
-import { MIN_OVERTIME_MINUTES } from '../../../shared/attendance.format';
 import { OpenRequestDialog } from '../../requests/components/OpenRequestDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../../requests/components/DayRequestDialog';
 import type { AttendanceDay, AttendanceFilters, AttendanceView } from '../types/attendance.types';
@@ -114,8 +113,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
 
   // A day is confirmed only by deciding a request, so there is no Confirm button: when the employee has asked, the icon opens that
   // request (Approve / Reject inside). One icon per situation, each in its own column so every row lines up.
-  const mayAskOvertime = (row: AttendanceDay) => employeeId === row.employee.id && can(P.attendanceRequest.create) && row.clock_status !== 'working'
-    && row.overtime_minutes >= MIN_OVERTIME_MINUTES && (row.ot_status === 'none' || row.ot_status === 'rejected');
+  const mayAskOvertime = (row: AttendanceDay) => row.can.request_overtime;
   const slotAsk = (row: AttendanceDay) => (row.can.request && !row.is_validated) || (row.can.review && !!row.open_request);
   const slotOvertime = (row: AttendanceDay) => mayAskOvertime(row) || (row.can.review_overtime && !!row.open_overtime);
   const slots = { ask: rows.some(slotAsk), overtime: rows.some(slotOvertime), remove: rows.some((row) => row.can.delete) };
@@ -195,7 +193,9 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
 
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendances" sections={sections} values={filterValues} onApply={applyFilters} />
       <AttendanceDetailDialog dayId={viewing} dayIds={rows.map((row) => row.id)} onNavigate={setViewing} onClose={() => setViewing(null)} onEdit={setForm}
-        onAsk={(day) => { setViewing(null); setDayForm({ mode: 'create', day }); }} onReview={(requestId) => { setViewing(null); setOpenRequest(requestId); }} />
+        onAsk={(day) => { setViewing(null); setDayForm({ mode: 'create', day }); }}
+        onApplyOvertime={(day) => { setViewing(null); setOvertimeForm({ mode: 'create', date: day.attendance_date }); }}
+        onEditOvertime={(request) => { setViewing(null); setOvertimeForm({ mode: 'edit', row: request }); }} onReview={(requestId) => { setViewing(null); setOpenRequest(requestId); }} />
       <OpenRequestDialog requestId={openRequest} onClose={() => setOpenRequest(null)} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
       <RequestFormDialog target={overtimeForm} onClose={() => setOvertimeForm(null)} />

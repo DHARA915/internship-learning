@@ -37,6 +37,18 @@ describe('Overtime request form', () => {
     expect(await screen.findByDisplayValue('00:45')).toBeInTheDocument();
   });
 
+  it('keeps the hours in HH:MM by itself: typing digits adds the colon, nobody types ":"', async () => {
+    open();
+    pickDate('2026-12-03');
+    await screen.findByDisplayValue('02:36');
+    await userEvent.clear(document.getElementById('ar-overtime')!);
+    await userEvent.type(document.getElementById('ar-overtime')!, '0145');
+    expect(hours()).toBe('01:45');
+    await userEvent.clear(document.getElementById('ar-overtime')!);
+    await userEvent.type(document.getElementById('ar-overtime')!, '9a8');
+    expect(hours()).toBe('98');
+  });
+
   it('lets the employee lower the hours and sends what they typed', async () => {
     open();
     pickDate('2026-12-03');

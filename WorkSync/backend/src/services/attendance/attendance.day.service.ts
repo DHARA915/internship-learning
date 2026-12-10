@@ -3,7 +3,7 @@ import { pendingReasons } from '../../utils/attendanceReasons.js';
 import { AppError } from '../../utils/AppError.js';
 import { partsOf, dayOf } from '../../utils/companyTime.js';
 import { toCsv } from '../../utils/csv.js';
-import { dayCredit, formatDuration, type DayCredit } from '../../utils/attendanceEngine.js';
+import { dayCredit, formatDuration, MIN_OVERTIME_MINUTES, type DayCredit } from '../../utils/attendanceEngine.js';
 import { accessService } from '../access/access.service.js';
 import { attendanceDayRepository as repo, type DayRow } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as requestRepo } from '../../repositories/attendance/attendance.request.repository.js';
@@ -15,6 +15,7 @@ import { toRequest } from './attendance.request.mapper.js';
 
 const CREDIT_LABEL: Record<DayCredit, string> = { full: 'Full Day', half: 'Half Day', absent: 'Absent' };
 const keys = PERMISSION_KEYS;
+const WAITING_REQUEST = 'The employee has a request for this day waiting. Decide it in Attendance Requests instead of changing the times here.';
 const DAY_NOT_FOUND = 'Attendance not found';
 
 /** Nobody validates, edits or deletes their own day, except Super Admin. */
@@ -39,10 +40,13 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
       short_minutes: row.short_minutes, source: row.source, request_waiting: !!open,
     }),
     can: {
-      edit: others && !running && !row.is_validated && can(keys.attendance.edit),
+      // Not while the employee's request for the day waits: that request is decided instead (an edit would confirm the day under it).
+      edit: others && !running && !row.is_validated && !open && can(keys.attendance.edit),
       delete: others && !running && can(keys.attendance.delete),
-      // The employee asks about their own closed day (to confirm it, or to correct its times) while nothing is waiting.
-      request: own && !running && !open && can(keys.attendanceRequest.create),
+      // The employee asks about their own Pending day (to confirm it, or to correct its times) while nothing is waiting. A Confirmed day is final.
+      request: own && !running && !open && !row.is_validated && can(keys.attendanceRequest.create),
+      // The employee applies for the overtime of their own closed day: from 30 minutes, with no request waiting or already approved.
+      request_overtime: own && !running && row.overtime_minutes >= MIN_OVERTIME_MINUTES && (row.ot_status === 'none' || row.ot_status === 'rejected') && can(keys.attendanceRequest.create),
       // A day is only ever confirmed by deciding a request: the employee's confirmation / time change, or (for overtime) the overtime request.
       review: !!open && can(keys.attendanceRequest.approve) && (access.all || !own) && (open.kind !== 'confirmation' || can(keys.attendance.validate)),
       review_overtime: !!row.open_overtime_id && can(keys.attendanceRequest.approve) && can(keys.attendance.approveOvertime) && (access.all || !own),
@@ -93,8 +97,8 @@ export const attendanceDayService = {
     };
   },
 
-  /** HR corrects one session of a day directly (no request). */
-  async editSession(access: ResolvedAccess, id: number, sessionId: number, input: SessionInput, now = new Date()) {
+  /** HR corrects one session of a day directly (no request). HR entering the times is the review: the day is Confirmed by them. */
+  async editSession(access: ResolvedAccess, id: number, sessionId: number, input: SessionInput, userId: number, now = new Date()) {
     const row = await repo.byId(id);
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);
     await accessService.requireReach(access, keys.attendance.edit, [row.employee_id]);
@@ -104,22 +108,24 @@ export const attendanceDayService = {
     if (!session || session.attendance_id !== id) throw AppError.notFound('Check-in / check-out not found');
     if (!session.check_out_at) throw AppError.conflict('This session is still running. The employee has to check out first.');
     await repo.transaction(async (trx) => {
+      if (await requestRepo.hasOpenDayRequest(row.employee_id, row.attendance_date, null, trx)) throw AppError.conflict(WAITING_REQUEST);
       const { checkIn, checkOut } = await assertSessionFits(row.employee_id, row.attendance_date, instantsOf(input), sessionId, now, trx);
-      await writeSession(trx, { employeeId: row.employee_id, date: row.attendance_date, sessionId, checkIn, checkOut, source: 'manual', now });
+      await writeSession(trx, { employeeId: row.employee_id, date: row.attendance_date, sessionId, checkIn, checkOut, source: 'manual', now, confirmedBy: userId });
     });
     return this.get(access, id);
   },
 
-  /** HR adds a missed day / session for an employee. */
-  async create(access: ResolvedAccess, input: CreateDayInput, now = new Date()) {
+  /** HR adds a missed day / session for an employee. Like an edit, it is Confirmed by the HR user who entered it. */
+  async create(access: ResolvedAccess, input: CreateDayInput, userId: number, now = new Date()) {
     await accessService.requireReach(access, keys.attendance.create, [input.employee_id]);
     if (!mayActOn(access, input.employee_id)) throw AppError.forbidden('You cannot add your own attendance');
     if (input.attendance_date > dayOf(now)) throw AppError.unprocessable('The date cannot be in the future', { attendance_date: 'The date cannot be in the future' });
     const employee = await repo.transaction(async (trx) => {
       const person = await trx('employees').where({ id: input.employee_id }).first('id', 'is_active');
       if (!person?.is_active) throw AppError.unprocessable('Choose an active employee', { employee_id: 'Choose an active employee' });
+      if (await requestRepo.hasOpenDayRequest(input.employee_id, input.attendance_date, null, trx)) throw AppError.conflict(WAITING_REQUEST);
       const { checkIn, checkOut } = await assertSessionFits(input.employee_id, input.attendance_date, instantsOf(input), null, now, trx);
-      const attendanceId = await writeSession(trx, { employeeId: input.employee_id, date: input.attendance_date, sessionId: null, checkIn, checkOut, source: 'manual', now, notes: input.notes });
+      const attendanceId = await writeSession(trx, { employeeId: input.employee_id, date: input.attendance_date, sessionId: null, checkIn, checkOut, source: 'manual', now, notes: input.notes, confirmedBy: userId });
       return attendanceId;
     });
     return this.get(access, employee);

@@ -17,8 +17,9 @@ export const REQUEST_PRIMARY_COLUMN: DataTableColumn<AttendanceRequest> = {
 };
 
 export const STATUS_STYLE: Record<RequestStatus, { label: string; dot: string; edge: string; tone: 'warning' | 'success' | 'danger' }> = {
-  requested: { label: 'Requested', dot: 'bg-amber-400', edge: 'border-l-amber-400', tone: 'warning' },
-  approved: { label: 'Approved', dot: 'bg-success', edge: 'border-l-success', tone: 'success' },
+  // The project's request colours (Work Type, Shift ...): waiting = amber, approved = green, rejected = red.
+  requested: { label: 'Pending', dot: 'bg-warning', edge: 'border-l-warning', tone: 'warning' },
+  approved: { label: 'Approved', dot: 'bg-online', edge: 'border-l-online', tone: 'success' },
   rejected: { label: 'Rejected', dot: 'bg-destructive', edge: 'border-l-destructive', tone: 'danger' },
 };
 export const STATUS_ORDER: RequestStatus[] = ['requested', 'approved', 'rejected'];
@@ -52,7 +53,7 @@ const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceRequest>[] = [
 /** Overtime Requests tab: the hours asked for, against the overtime the day really has. */
 const OVERTIME_COLUMNS: DataTableColumn<AttendanceRequest>[] = [
   { key: 'attendance_date', header: 'Date', width: 110 },
-  { key: 'overtime_minutes', header: 'Requested Overtime', width: 150, text: (row) => formatHoursMinutes(row.overtime_minutes) },
+  { key: 'overtime_minutes', header: 'Overtime Asked', width: 150, text: (row) => formatHoursMinutes(row.overtime_minutes) },
   { key: 'day_overtime_minutes', header: 'Overtime Worked', width: 140, text: (row) => (row.day_overtime_minutes === null ? '-' : formatHoursMinutes(row.day_overtime_minutes)) },
   ...dayColumns,
   { key: 'description', header: 'Description', width: 240 },

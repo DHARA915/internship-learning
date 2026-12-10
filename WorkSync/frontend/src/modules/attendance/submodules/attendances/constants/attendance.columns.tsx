@@ -18,7 +18,7 @@ export const ATTENDANCE_PRIMARY_COLUMN: DataTableColumn<AttendanceDay> = {
   ),
 };
 
-export const OVERTIME_LABEL: Record<OvertimeStatus, string> = { none: 'None', pending: 'OT requested', approved: 'OT approved', rejected: 'OT rejected' };
+export const OVERTIME_LABEL: Record<OvertimeStatus, string> = { none: 'None', pending: 'OT pending', approved: 'OT approved', rejected: 'OT rejected' };
 const OVERTIME_TONE = { none: 'neutral', pending: 'warning', approved: 'success', rejected: 'danger' } as const;
 
 const minutesOrDash = (minutes: number) => (minutes > 0 ? formatHoursMinutes(minutes) : '-');
@@ -52,7 +52,7 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
     key: 'status', header: 'Day Status', width: 250,
     text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : `Pending${row.open_request ? ' (request waiting)' : ''}`),
     cell: (row) => {
-      if (row.clock_status === 'working') return <Badge tone="primary">Working</Badge>;
+      if (row.clock_status === 'working') return <Badge tone="neutral" className="bg-blue-50 text-blue-700">Working</Badge>;
       if (row.is_validated) return <Badge tone="success">Confirmed</Badge>;
       return (
         <span className="flex items-center gap-1.5">
@@ -64,15 +64,18 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   },
 ];
 
-/** Left edge colour of a row (Horilla): green confirmed, amber pending (waiting for a manager or HR), blue still working. */
-export const attendanceAccent = (row: AttendanceDay) => (row.clock_status === 'working' ? 'border-l-primary' : row.is_validated ? 'border-l-success' : 'border-l-amber-400');
+/**
+ * Colours of a day's state, the same everywhere in the project: green = Confirmed / Approved, amber = Pending (waiting for a decision),
+ * red = Rejected / Late, blue = still working. Left edge of a row.
+ */
+export const attendanceAccent = (row: AttendanceDay) => (row.clock_status === 'working' ? 'border-l-blue-500' : row.is_validated ? 'border-l-online' : 'border-l-warning');
 
 /** The quick filters above the list (Horilla's legend): clicking one filters, again clears. */
 export const ATTENDANCE_QUICK_FILTERS = [
-  { key: 'is_validated', value: 'true', label: 'Confirmed', dot: 'bg-success' },
-  { key: 'is_validated', value: 'false', label: 'Pending', dot: 'bg-amber-400' },
-  { key: 'flag', value: 'late', label: 'Late', dot: 'bg-red-500' },
-  { key: 'flag', value: 'early_out', label: 'Early Out', dot: 'bg-orange-400' },
+  { key: 'is_validated', value: 'true', label: 'Confirmed', dot: 'bg-online' },
+  { key: 'is_validated', value: 'false', label: 'Pending', dot: 'bg-warning' },
+  { key: 'flag', value: 'late', label: 'Late', dot: 'bg-destructive' },
+  { key: 'flag', value: 'early_out', label: 'Early Out', dot: 'bg-pink-500' },
   { key: 'flag', value: 'short', label: 'Short Hours', dot: 'bg-purple-400' },
-  { key: 'ot_status', value: 'pending', label: 'OT Requested', dot: 'bg-blue-500' },
+  { key: 'ot_status', value: 'pending', label: 'OT Pending', dot: 'bg-warning' },
 ] as const;

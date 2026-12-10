@@ -7,6 +7,7 @@ import { DetailNav } from '../../../shared/DetailNav';
 import { useAttendanceDay } from '@/hooks/queries/attendance/useAttendances';
 import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { OVERTIME_LABEL } from '../constants/attendance.columns';
+import type { AttendanceRequest } from '../../requests/types/request.types';
 import type { AttendanceDay } from '../types/attendance.types';
 import type { SessionFormTarget } from './SessionFormDialog';
 
@@ -16,17 +17,21 @@ const Fact = ({ label, value }: { label: string; value: string }) => (
 const REQUEST_TONE = { requested: 'warning', approved: 'success', rejected: 'danger' } as const;
 
 /** One day: its totals, every check-in / check-out (HR may edit a closed one) and the requests made for it. */
-export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onEdit, onAsk, onReview }: {
+export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onEdit, onAsk, onApplyOvertime, onEditOvertime, onReview }: {
   dayId: number | null; /** The days of the list behind this window, for ‹ ›. */ dayIds: number[]; onNavigate: (id: number) => void; onClose: () => void; onEdit: (target: SessionFormTarget) => void;
   /** The employee asks about this day (confirm it or change its times). */
-  onAsk: (day: AttendanceDay) => void; /** Opens a waiting request (confirmation / time change, or overtime) to approve or reject it. */ onReview: (requestId: number) => void;
+  onAsk: (day: AttendanceDay) => void; /** The employee applies for this day's overtime / changes their pending overtime request. */ onApplyOvertime: (day: AttendanceDay) => void; onEditOvertime: (request: AttendanceRequest) => void; /** Opens a waiting request (confirmation / time change, or overtime) to approve or reject it. */ onReview: (requestId: number) => void;
 }) {
   const { data: day, isPending, isError } = useAttendanceDay(dayId ?? undefined);
   if (!dayId) return null;
   // Every button says what it does; which ones show depends on who is looking at which day (the server decides, `can`).
+  // The employee's own overtime request that still waits (or was rejected) can be changed from here.
+  const pendingOvertime = day?.requests.find((request) => request.kind === 'overtime' && request.can.edit);
   const footer = day ? (
     <>
-      {day.can.request && <Button variant="outline" onClick={() => onAsk(day)}>{day.is_validated ? 'Request a Time Change' : 'Ask About This Day'}</Button>}
+      {day.can.request && <Button variant="outline" onClick={() => onAsk(day)}>Ask About This Day</Button>}
+      {day.can.request_overtime && <Button variant="outline" onClick={() => onApplyOvertime(day)}>Apply Overtime Request</Button>}
+      {pendingOvertime && <Button variant="outline" onClick={() => onEditOvertime(pendingOvertime)}>Edit Overtime Request</Button>}
       {day.can.review && day.open_request && <Button variant="outline" onClick={() => onReview(day.open_request!.id)}>Review Request</Button>}
       {day.can.review_overtime && day.open_overtime && <Button variant="outline" onClick={() => onReview(day.open_overtime!.id)}>Review Overtime Request</Button>}
     </>
@@ -82,7 +87,7 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
                   {day.requests.map((request) => (
                     <li key={request.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
                       <span>{request.kind === 'overtime' ? `Overtime ${formatHoursMinutes(request.overtime_minutes)}` : request.kind === 'confirmation' ? 'Confirm day' : `Time change ${request.check_in_time}–${request.check_out_time}`} · {request.description}</span>
-                      <Badge tone={REQUEST_TONE[request.status]}>{request.status === 'requested' ? 'Requested' : request.status === 'approved' ? 'Approved' : 'Rejected'}</Badge>
+                      <Badge tone={REQUEST_TONE[request.status]}>{request.status === 'requested' ? 'Pending' : request.status === 'approved' ? 'Approved' : 'Rejected'}</Badge>
                     </li>
                   ))}
                 </ul>

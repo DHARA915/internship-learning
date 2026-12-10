@@ -60,9 +60,9 @@ describe('what a row lets the viewer do', () => {
   it('the employee edits and deletes their own waiting request', () => {
     expect(toRequest(row(), EMPLOYEE).can).toEqual({ edit: true, delete: true, approve: false, reject: false });
   });
-  it('after the decision the employee can do nothing with it', () => {
+  it('once approved the employee can do nothing with it; a rejected one can still be corrected or withdrawn', () => {
     expect(toRequest(row({ status: 'approved' }), EMPLOYEE).can).toEqual({ edit: false, delete: false, approve: false, reject: false });
-    expect(toRequest(row({ status: 'rejected' }), EMPLOYEE).can).toEqual({ edit: false, delete: false, approve: false, reject: false });
+    expect(toRequest(row({ status: 'rejected' }), EMPLOYEE).can).toEqual({ edit: true, delete: true, approve: false, reject: false });
   });
   it('a manager sees approve / reject on the team’s request, and no edit', () => {
     expect(toRequest(row(), MANAGER).can).toEqual({ edit: false, delete: false, approve: true, reject: true });
@@ -76,10 +76,10 @@ describe('what a row lets the viewer do', () => {
     expect(toRequest(row({ status: 'requested' }), hr).can.delete).toBe(true);
     expect(toRequest(row({ status: 'approved' }), hr).can.delete).toBe(false);
   });
-  it('the manager still deletes their own waiting request', () => {
+  it('the manager still deletes their own request until it is approved', () => {
     const managerAsEmployee = access(2, { ...MANAGER.grants, 'attendance.request.delete': 'own' });
     expect(toRequest(row({ employee_id: 2 }), managerAsEmployee).can.delete).toBe(true);
-    expect(toRequest(row({ employee_id: 2, status: 'rejected' }), managerAsEmployee).can.delete).toBe(false);
+    expect(toRequest(row({ employee_id: 2, status: 'approved' }), managerAsEmployee).can.delete).toBe(false);
   });
   it('shows the times in the company zone, and an overtime request has none', () => {
     expect(toRequest(row(), EMPLOYEE)).toMatchObject({ check_in_time: expect.stringMatching(/^\d\d:\d\d$/), check_out_date: '2026-12-08', overtime_minutes: 0 });

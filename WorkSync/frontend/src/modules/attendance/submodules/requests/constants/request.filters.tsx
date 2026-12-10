@@ -14,7 +14,7 @@ export function requestFilterSections(lookups: ScopedLookups | undefined, tab: R
       fields: [
         // Only the Attendance Requests tab has two types to tell apart.
         ...(tab === 'attendance' ? [{ key: 'kind', label: 'Type', type: 'select' as const, options: [{ value: 'attendance', label: 'Time change' }, { value: 'confirmation', label: 'Confirm day' }] }] : []),
-        { key: 'status', label: 'Status', type: 'select', options: [{ value: 'requested', label: 'Requested' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }] },
+        { key: 'status', label: 'Status', type: 'select', options: [{ value: 'requested', label: 'Pending' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }] },
         { key: 'date_from', label: 'Attendance Date', type: 'dateRange', toKey: 'date_to' },
       ],
     },

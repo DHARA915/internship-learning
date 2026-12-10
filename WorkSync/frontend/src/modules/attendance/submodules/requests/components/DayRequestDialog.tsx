@@ -103,7 +103,8 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
     if (!values.reason.trim()) found.reason = 'Reason is required';
     if (!editing && waiting) found.date = 'A request for this day is already waiting.';
     if (!editing && running) found.date = 'You are still checked in on this day. Check out first.';
-    if (values.type === 'confirmation' && !editing && day && !pending && !found.date) found.type = confirmed ? 'This day is already confirmed.' : 'This day cannot be confirmed yet.';
+    if (!editing && confirmed && !found.date) found.date = 'This day is already confirmed and cannot be changed.';
+    if (values.type === 'confirmation' && !editing && day && !pending && !confirmed && !found.date) found.type = 'This day cannot be confirmed yet.';
     if (values.type === 'confirmation' && !editing && !day && !found.date) found.type = 'There is no attendance on this day to confirm.';
     let body: RequestBody | null = null;
     if (values.type === 'attendance') {
@@ -149,7 +150,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
                     <span>{day.shift?.name ?? 'No shift'}</span>
                     <span className="tabular-nums">{shortTime(day.check_in_time) ?? '-'} → {running ? 'Running' : (shortTime(day.check_out_time) ?? '-')}</span>
                     <span>Worked {formatDurationText(day.worked_minutes)}</span>
-                    {running ? <Badge tone="primary">Working</Badge> : confirmed ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Pending</Badge>}
+                    {running ? <Badge tone="neutral" className="bg-blue-50 text-blue-700">Working</Badge> : confirmed ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Pending</Badge>}
                   </p>
                   {pending && (
                     <div className="mt-2">
@@ -157,7 +158,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
                       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-text-soft">{reasons.map((reason) => <li key={reason.code}>{reason.label}</li>)}</ul>
                     </div>
                   )}
-                  {confirmed && <p className="mt-2 text-text-soft">This day is already Confirmed. You can still ask for a time change if a time is wrong.</p>}
+                  {confirmed && <p className="mt-2 text-destructive">This day is already Confirmed and cannot be changed.</p>}
                   {running && <p className="mt-2 text-destructive">You are still checked in on this day. Check out first.</p>}
                   {waiting && <p className="mt-2 text-destructive">A {waiting.kind === 'confirmation' ? 'confirmation' : 'time change'} request for this day is already waiting. Edit or delete it from Attendance Requests.</p>}
                 </>

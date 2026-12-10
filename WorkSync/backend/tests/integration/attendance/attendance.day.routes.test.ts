@@ -78,6 +78,17 @@ describe('/api/attendance/attendances', () => {
     expect((await agent.post('/api/attendance/attendances').send({ employee_id: 3, attendance_date: 'x' })).status).toBe(422);
   });
 
+  it('HR entering or editing a day passes their user id, so the day is Confirmed by them', async () => {
+    days.create.mockResolvedValue({ id: 1 } as never);
+    days.editSession.mockResolvedValue({ id: 1 } as never);
+    const agent = await signedIn(grants('all', 'attendance.attendance.edit', 'attendance.attendance.create'));
+    const times = { check_in_date: '2026-12-08', check_in_time: '09:00', check_out_date: '2026-12-08', check_out_time: '18:00' };
+    expect((await agent.post('/api/attendance/attendances').send({ employee_id: 3, attendance_date: '2026-12-08', ...times })).status).toBe(201);
+    expect(days.create.mock.calls[0]![2]).toBe(5);
+    expect((await agent.put('/api/attendance/attendances/1/sessions/2').send(times)).status).toBe(200);
+    expect(days.editSession.mock.calls[0]![4]).toBe(5);
+  });
+
   it('a bad id is a 404 and delete answers 204', async () => {
     days.remove.mockResolvedValue(undefined);
     const agent = await signedIn();

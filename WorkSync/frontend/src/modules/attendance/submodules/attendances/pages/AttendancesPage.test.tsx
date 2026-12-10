@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
   decide: vi.fn(),
   total: 1,
   confirmed: false,
-  can: { edit: true, delete: true, request: false, review: false, review_overtime: false },
+  can: { edit: true, delete: true, request: false, review: false, review_overtime: false, request_overtime: false },
   reasons: [] as { code: string; label: string }[],
   openRequest: null as { id: number; kind: 'attendance' | 'confirmation' } | null,
   request: null as unknown,
@@ -47,7 +47,7 @@ const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
 });
 const setup = (profileOf?: number) => render(<MemoryRouter><AttendancesPage employeeId={profileOf} /></MemoryRouter>);
 
-beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.overtime = 60; state.can = { edit: true, delete: true, request: false, review: false, review_overtime: false }; state.confirmed = false; state.openOvertime = null; state.request = undefined; state.reasons = []; state.openRequest = null; });
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.overtime = 60; state.can = { edit: true, delete: true, request: false, review: false, review_overtime: false, request_overtime: false }; state.confirmed = false; state.openOvertime = null; state.request = undefined; state.reasons = []; state.openRequest = null; });
 
 describe('Attendances page, by role', () => {
   it('an employee sees only My Attendances: no tabs, no team actions, and asks for their own view', () => {
@@ -89,27 +89,23 @@ describe('Attendances page, by role', () => {
     expect(screen.getByText(/A Pending day is confirmed when its employee asks/)).toBeInTheDocument();
   });
 
-  it('an employee’s own day with 30+ minutes of overtime offers the overtime icon; no icon for a day without it or for someone else’s day', async () => {
+  it('an employee’s own day the server says can apply for overtime offers the overtime icon, and opens the OT form with the day', async () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
-    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: false };
-    state.employeeId = 3;
-    state.overtime = 90;
+    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: false, request_overtime: true };
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Request overtime for day 2026-12-08' }));
     expect(screen.getByRole('dialog', { name: 'Overtime Request' })).toBeInTheDocument();
   });
 
-  it('a day with less than 30 minutes of overtime has no overtime icon', () => {
+  it('a day the server does not allow overtime for has no overtime icon', () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
-    state.employeeId = 3;
-    state.overtime = 20;
     setup();
     expect(screen.queryByRole('button', { name: /Request overtime/ })).not.toBeInTheDocument();
   });
 
   it('an employee’s own Pending day offers "Ask to Confirm" (and opens the dialog with why it is Pending); no Confirm for themselves', async () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
-    state.can = { edit: false, delete: false, request: true, review: false, review_overtime: false };
+    state.can = { edit: false, delete: false, request: true, review: false, review_overtime: false, request_overtime: false };
     state.reasons = [{ code: 'late', label: 'Late check-in by 00:21' }];
     setup();
     expect(screen.queryByRole('button', { name: /Confirm day/ })).not.toBeInTheDocument();
@@ -121,7 +117,7 @@ describe('Attendances page, by role', () => {
   it('a day with a waiting request shows "Request waiting"; the approver’s icon opens that request, where it is approved or rejected', async () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.request.approve': 'direct_reports' };
     state.openRequest = { id: 7, kind: 'confirmation' };
-    state.can = { edit: false, delete: false, request: false, review: true, review_overtime: false };
+    state.can = { edit: false, delete: false, request: false, review: true, review_overtime: false, request_overtime: false };
     state.request = {
       id: 7, employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, kind: 'confirmation', attendance_date: '2026-12-08', shift: 'Regular', activity_id: null,
       check_in_date: null, check_in_time: null, check_out_date: null, check_out_time: null, overtime_minutes: 0, current_in: '09:40', current_out: '18:00', pending_reasons: [],
@@ -144,7 +140,7 @@ describe('Attendances page, by role', () => {
   it('a waiting overtime request on a day gets its own review icon for the approver', async () => {
     state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.request.approve': 'direct_reports', 'attendance.attendance.approve_ot': 'direct_reports' };
     state.openOvertime = { id: 11 };
-    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: true };
+    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: true, request_overtime: false };
     setup();
     await userEvent.click(screen.getByRole('tab', { name: 'Attendances' }));
     expect(screen.getByRole('button', { name: 'Review overtime request for day 2026-12-08' })).toBeInTheDocument();
@@ -154,7 +150,7 @@ describe('Attendances page, by role', () => {
   it('a confirmed day has no Ask button either', () => {
     state.grants = { 'attendance.my_attendance.view': 'own' };
     state.confirmed = true;
-    state.can = { edit: false, delete: false, request: true, review: false, review_overtime: false };
+    state.can = { edit: false, delete: false, request: true, review: false, review_overtime: false, request_overtime: false };
     setup();
     expect(screen.queryByRole('button', { name: /Ask to confirm/ })).not.toBeInTheDocument();
     expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0);
@@ -181,7 +177,7 @@ describe('Attendances page, by role', () => {
 
   it('shows the day’s numbers and hides row buttons the server did not allow', () => {
     state.grants = { 'attendance.my_attendance.view': 'own' };
-    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: false };
+    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: false, request_overtime: false };
     setup();
     expect(screen.getByText('Priya Raman (EMP0003)')).toBeInTheDocument();
     expect(screen.getAllByText('09:00').length).toBeGreaterThan(0);
@@ -204,7 +200,7 @@ describe('Attendances inside an employee profile', () => {
 
   it('a viewer who can only view gets the list with View only', () => {
     state.grants = { 'attendance.attendance.view': 'direct_reports' };
-    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: false };
+    state.can = { edit: false, delete: false, request: false, review: false, review_overtime: false, request_overtime: false };
     setup(3);
     expect(screen.queryByRole('button', { name: /Confirm day/ })).not.toBeInTheDocument();
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', employee_id: '3' }));

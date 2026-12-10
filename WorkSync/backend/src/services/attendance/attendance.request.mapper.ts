@@ -17,7 +17,8 @@ export const mayDecide = (access: ResolvedAccess, row: Pick<RequestRow, 'employe
 
 export function toRequest(row: RequestRow, access: ResolvedAccess): AttendanceRequest {
   const own = access.employeeId === row.employee_id;
-  const open = row.status === 'requested';
+  // The employee may change or withdraw their own request until it is approved (a rejected one can be corrected and sent again).
+  const changeable = row.status === 'requested' || row.status === 'rejected' || row.status === 'cancelled';
   const checkedIn = row.requested_in ? partsOf(row.requested_in) : null;
   const checkedOut = row.requested_out ? partsOf(row.requested_out) : null;
   const decide = mayDecide(access, row);
@@ -35,10 +36,10 @@ export function toRequest(row: RequestRow, access: ResolvedAccess): AttendanceRe
     description: row.description, status: row.status === 'cancelled' ? 'rejected' : row.status, decided_by: row.decided_by_name, decided_at: row.decided_at?.toISOString() ?? null,
     decision_reason: row.decision_reason, created_at: row.created_at.toISOString(),
     can: {
-      edit: own && open && accessService.can(access, keys.edit),
+      edit: own && changeable && accessService.can(access, keys.edit),
       // Your own waiting request: the delete permission is enough. Someone else's (not approved): the permission must reach beyond "own"
       // (HR); a manager who only holds delete for their own requests gets no button that would only answer "no access".
-      delete: row.status !== 'approved' && (own ? open && accessService.can(access, keys.delete) : !['own', null].includes(accessService.scopeOf(access, keys.delete))),
+      delete: row.status !== 'approved' && (own ? changeable && accessService.can(access, keys.delete) : !['own', null].includes(accessService.scopeOf(access, keys.delete))),
       approve: decide, reject: decide,
     },
   };

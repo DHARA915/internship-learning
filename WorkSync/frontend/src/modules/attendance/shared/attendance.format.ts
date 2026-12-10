@@ -12,6 +12,15 @@ export const formatDurationText = (minutes: number) => (minutes < 60 ? `${minute
 /** "09:00:00" → "09:00" for lists; empty stays empty. */
 export const shortTime = (time: string | null) => (time ? time.slice(0, 5) : null);
 
+/**
+ * Keeps a hours:minutes field in the HH:MM shape as the person types: only digits count and the colon is added by itself ("130" → "13:0",
+ * "1530" → "15:30"), so nobody has to type ":".
+ */
+export function maskHoursMinutes(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 4);
+  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+}
+
 /** Hours and minutes typed as "1:30" or "01:30" (or just "2") → minutes; null when it is not a time. */
 export function parseHoursMinutes(text: string): number | null {
   const match = /^(\d{1,2})(?::([0-5]\d))?$/.exec(text.trim());

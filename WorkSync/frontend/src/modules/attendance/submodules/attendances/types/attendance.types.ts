@@ -46,6 +46,8 @@ export interface AttendanceDay {
     review: boolean;
     /** The waiting overtime request for this day is theirs to decide. */
     review_overtime: boolean;
+    /** The employee may apply for this day's overtime (from 30 minutes, nothing waiting or approved yet). */
+    request_overtime: boolean;
   };
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }

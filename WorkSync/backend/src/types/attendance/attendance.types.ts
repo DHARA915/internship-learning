@@ -11,6 +11,8 @@ export interface DayCan {
   review: boolean;
   /** The overtime request waiting for this day is theirs to decide. */
   review_overtime: boolean;
+  /** The employee may apply for this day's overtime (from 30 minutes, nothing waiting or approved yet). */
+  request_overtime: boolean;
 }
 
 export interface AttendanceDay {

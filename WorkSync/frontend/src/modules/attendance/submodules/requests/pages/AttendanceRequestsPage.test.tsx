@@ -57,7 +57,7 @@ describe('Attendance Requests page, by role', () => {
     expect(screen.getByText('Asked (In → Out)')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own', kind: 'overtime' }));
-    expect(screen.getByText('Requested Overtime')).toBeInTheDocument();
+    expect(screen.getByText('Overtime Asked')).toBeInTheDocument();
     expect(screen.queryByText('Asked (In → Out)')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(screen.getByRole('dialog', { name: 'Overtime Request' })).toBeInTheDocument();

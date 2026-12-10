@@ -75,8 +75,7 @@ export async function planDayCorrection(
 
 /**
  * Saves sessions on the employee's day (creating the day with its shift snapshot when it does not exist yet), works the day's totals out
- * again and sets the day's confirmation: Pending after a hand edit (`confirmedBy` empty), Confirmed by the approver after an approved
- * request. Keeps an approved overtime inside the hours the corrected day really has.
+ * again and sets the day's confirmation: Confirmed by whoever approved the request or entered the times (`confirmedBy`), Pending when nobody did. Keeps an approved overtime inside the hours the corrected day really has.
  */
 export async function writeSessions(trx: Knex.Transaction, args: {
   employeeId: number; date: string; steps: SessionStep[]; source: 'request' | 'manual'; now: Date; notes?: string; confirmedBy?: number;

@@ -19,7 +19,7 @@ const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
   id: 1, day_credit: 'full', employee: { id: 9, name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null }, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift', start_time: '09:00', end_time: '18:00' },
   check_in_time: '09:40:00', check_out_time: '18:00:00', worked_minutes: 500, break_minutes: 0, late_minutes: 40, early_out_minutes: 0, short_minutes: 0, overtime_minutes: 0,
   approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', is_validated: false, source: 'clock', notes: null, open_request: null,
-  pending_reasons: [{ code: 'late', label: 'Late check-in by 00:40' }], open_overtime: null, can: { edit: false, delete: false, request: true, review: false, review_overtime: false }, ...patch,
+  pending_reasons: [{ code: 'late', label: 'Late check-in by 00:40' }], open_overtime: null, can: { edit: false, delete: false, request: true, review: false, review_overtime: false, request_overtime: false }, ...patch,
 });
 const session = (inTime: string, outTime: string) => ({ id: 1, check_in_at: '', check_out_at: 'x', check_in_date: '2026-12-08', check_in_time: `${inTime}:00`, check_out_date: '2026-12-08', check_out_time: `${outTime}:00`, source: 'clock' });
 const open = (target: DayRequestTarget) => render(<DayRequestDialog target={target} onClose={vi.fn()} />);
@@ -89,11 +89,12 @@ describe('Ask about a Pending day', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('a Confirmed day can only ask for a time change: confirming it is not offered', () => {
+  it('a Confirmed day is final: it says so and nothing can be sent for it', async () => {
     open({ mode: 'create', day: day({ is_validated: true, pending_reasons: [] }) });
-    expect(screen.getByText(/already Confirmed/)).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Confirm this day as it is/ })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: /Change the check-in/ })).toBeChecked();
+    expect(screen.getAllByText(/already Confirmed and cannot be changed/).length).toBeGreaterThan(0);
+    await userEvent.type(field('dr-reason'), 'Wrong time');
+    await userEvent.click(screen.getByRole('button', { name: 'Send Request' }));
+    expect(state.create).not.toHaveBeenCalled();
   });
 
   it('a running day and a day that already has a waiting request cannot be asked about', async () => {
