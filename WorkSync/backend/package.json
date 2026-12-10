@@ -19,6 +19,7 @@
     "db:rollback": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:rollback",
     "db:make-migration": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:make -x ts",
     "db:seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:run",
+    "db:reset-attendance": "tsx src/database/scripts/resetAttendance.ts",
     "db:make-seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:make -x ts",
     "storage:check": "tsx scripts/storage.ts check",
     "storage:migrate": "tsx scripts/storage.ts migrate"

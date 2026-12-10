@@ -19,7 +19,7 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { DataTable, RowActionButton } from '@/components/common/DataTable';
+import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ATTENDANCE_COLUMNS, ATTENDANCE_PRIMARY_COLUMN, ATTENDANCE_QUICK_FILTERS, attendanceAccent } from '../constants/attendance.columns';
 import { lookupsForView } from '../../../shared/workInfoFilters';
@@ -129,14 +129,20 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
   // the approver reviews the waiting request or confirms the day. The server's `can` decides which show.
   const mayAskOvertime = (row: AttendanceDay) => employeeId === row.employee.id && can(P.attendanceRequest.create) && row.clock_status !== 'working'
     && row.overtime_minutes >= MIN_OVERTIME_MINUTES && (row.ot_status === 'none' || row.ot_status === 'rejected');
+  const slotAsk = (row: AttendanceDay) => (row.can.request && !row.is_validated) || row.can.review;
+  const slotConfirm = (row: AttendanceDay) => row.can.validate && !row.is_validated;
+  // The icons keep one column each (an empty slot where a row has no such action), so every row lines up; a column nobody on this page can use is left out.
+  const slots = { ask: rows.some(slotAsk), overtime: rows.some(mayAskOvertime), confirm: rows.some(slotConfirm), remove: rows.some((row) => row.can.delete) };
+  const actionsWidth = 20 + (1 + Object.values(slots).filter(Boolean).length) * 32;
   const actions = (row: AttendanceDay) => (
     <>
       <RowActionButton label="View" onClick={() => setViewing(row.id)}><Eye /></RowActionButton>
-      {row.can.request && !row.is_validated && <RowActionButton label={`Ask to confirm day ${row.attendance_date}`} onClick={() => setDayForm({ mode: 'create', day: row })}><MessageCircleQuestion /></RowActionButton>}
-      {mayAskOvertime(row) && <RowActionButton label={`Request overtime for day ${row.attendance_date}`} onClick={() => setOvertimeForm({ mode: 'create', date: row.attendance_date })}><AlarmClockPlus /></RowActionButton>}
-      {row.can.review && <RowActionButton label={`Review request for day ${row.attendance_date}`} onClick={reviewRequest}><ClipboardCheck /></RowActionButton>}
-      {row.can.validate && !row.is_validated && <RowActionButton tone="success" label={`Confirm day ${row.attendance_date}`} onClick={() => setConfirm({ kind: 'lock', ids: [row.id] })}><CircleCheckBig /></RowActionButton>}
-      {row.can.delete && <RowActionButton tone="danger" label="Delete" onClick={() => setConfirm({ kind: 'delete', row })}><Trash2 /></RowActionButton>}
+      {slots.ask && (row.can.review
+        ? <RowActionButton label={`Review request for day ${row.attendance_date}`} onClick={reviewRequest}><ClipboardCheck /></RowActionButton>
+        : slotAsk(row) ? <RowActionButton label={`Ask to confirm day ${row.attendance_date}`} onClick={() => setDayForm({ mode: 'create', day: row })}><MessageCircleQuestion /></RowActionButton> : <RowActionSpacer />)}
+      {slots.overtime && (mayAskOvertime(row) ? <RowActionButton label={`Request overtime for day ${row.attendance_date}`} onClick={() => setOvertimeForm({ mode: 'create', date: row.attendance_date })}><AlarmClockPlus /></RowActionButton> : <RowActionSpacer />)}
+      {slots.confirm && (slotConfirm(row) ? <RowActionButton tone="success" label={`Confirm day ${row.attendance_date}`} onClick={() => setConfirm({ kind: 'lock', ids: [row.id] })}><CircleCheckBig /></RowActionButton> : <RowActionSpacer />)}
+      {slots.remove && (row.can.delete ? <RowActionButton tone="danger" label="Delete" onClick={() => setConfirm({ kind: 'delete', row })}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
     </>
   );
 
@@ -196,7 +202,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
         ) : (
           <DataTable<AttendanceDay>
             rows={rows} loading={list.isPending} primaryColumn={team ? ATTENDANCE_PRIMARY_COLUMN : { ...ATTENDANCE_PRIMARY_COLUMN, width: 200 }}
-            columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={170} onRowClick={(row) => setViewing(row.id)}
+            columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}
             selection={mayValidate ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
             empty={<EmptyState title="No attendance found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
           />

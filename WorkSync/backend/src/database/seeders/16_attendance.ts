@@ -6,7 +6,7 @@ import { addDays, weekdayOf } from '../../utils/rotation.js';
 /** How many days back the demo check-ins go (up to yesterday; today is left for you to use the clock). */
 const DEMO_DAYS = 30;
 /** Days with a problem (late, early out, short, closed by the system) that are older than this were already reviewed; newer ones wait for a manager. */
-const VALIDATED_AFTER_DAYS = 7;
+const VALIDATED_AFTER_DAYS = 14;
 /** A few days where nobody checked out and the hourly job closed the day (employee position in the list, days ago). */
 const FORGOT = [[3, 6], [11, 12], [19, 20]] as const;
 const CHUNK = 200;
@@ -87,8 +87,8 @@ async function fillDemoDays(knex: Knex): Promise<void> {
 }
 
 /**
- * Overtime is only ever "requested" or "approved" through an Attendance Request, so every demo day with overtime gets a real request:
- * older (validated) days were decided (mostly approved), recent ones wait for the employee's manager. Days that already have an
+ * Overtime is only ever "requested" or "approved" through an Attendance Request, so every demo day with overtime gets a real request,
+ * and every one is left Requested (Pending) until a manager or HR decides it. Days that already have an
  * overtime request are skipped, so this is safe to run again.
  */
 async function addDemoOvertimeRequests(knex: Knex): Promise<void> {
@@ -96,19 +96,14 @@ async function addDemoOvertimeRequests(knex: Knex): Promise<void> {
     .whereNotExists(knex('attendance_requests as r').whereRaw('r.employee_id = t.employee_id and r.attendance_date = t.attendance_date').where('r.kind', 'overtime'))
     .orderBy('t.id').select('t.id', 't.employee_id', knex.raw("to_char(t.attendance_date, 'YYYY-MM-DD') as attendance_date"), 't.overtime_minutes', 't.is_validated');
   if (!days.length) return;
-  const admin = await knex('users').where({ username: 'admin' }).first('id');
   await knex.transaction(async (trx) => {
-    for (const [position, day] of (days as { id: number; employee_id: number; attendance_date: string; overtime_minutes: number; is_validated: boolean }[]).entries()) {
-      const status = !day.is_validated ? 'requested' : position % 4 === 3 ? 'rejected' : 'approved';
-      const decided = status !== 'requested';
+    for (const day of days as { id: number; employee_id: number; attendance_date: string; overtime_minutes: number; is_validated: boolean }[]) {
+      // Every overtime request starts as Requested (Pending), so approving and rejecting can be tried by hand.
       await trx('attendance_requests').insert({
         employee_id: day.employee_id, attendance_date: day.attendance_date, kind: 'overtime', overtime_minutes: day.overtime_minutes,
-        description: 'Worked beyond the shift', status, decided_by: decided ? (admin?.id ?? null) : null, decided_at: decided ? trx.fn.now() : null,
-        decision_reason: status === 'rejected' ? 'Not planned overtime' : null,
+        description: 'Worked beyond the shift', status: 'requested',
       });
-      await trx('attendances').where({ id: day.id }).update({
-        ot_status: status === 'requested' ? 'pending' : status, approved_overtime_minutes: status === 'approved' ? day.overtime_minutes : 0,
-      });
+      await trx('attendances').where({ id: day.id }).update({ ot_status: 'pending', approved_overtime_minutes: 0 });
     }
   });
 }

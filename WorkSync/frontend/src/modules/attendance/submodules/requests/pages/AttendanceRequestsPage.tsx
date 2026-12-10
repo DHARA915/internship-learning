@@ -19,7 +19,7 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { DataTable, RowActionButton } from '@/components/common/DataTable';
+import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, STATUS_STYLE, requestColumns } from '../constants/request.columns';
 import { lookupsForView } from '../../../shared/workInfoFilters';
@@ -135,11 +135,14 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const askApprove = (ids: number[]) => setConfirm({ kind: 'approve', ids, message: ids.length === 1 ? APPROVE_MESSAGE[tab] : `Approve these ${ids.length} requests? ${tab === 'overtime' ? 'The approved hours are saved on the days.' : 'The days become Confirmed.'}` });
 
   // Deciding happens inside the details window (Approve / Reject say what they approve); the row only opens it, edits or deletes your own.
+  // View, Edit and Delete keep one column each (an empty slot where a row has no such action), so the icons of every row line up.
+  const slots = { edit: rows.some((row) => row.can.edit), remove: rows.some((row) => row.can.delete) };
+  const actionsWidth = 20 + (1 + Object.values(slots).filter(Boolean).length) * 32;
   const actions = (row: AttendanceRequest) => (
     <>
       <RowActionButton label="View" onClick={() => setViewing(row.id)}><Eye /></RowActionButton>
-      {row.can.edit && <RowActionButton label="Edit" onClick={() => (row.kind === 'overtime' ? setForm({ mode: 'edit', row }) : setDayForm({ mode: 'edit', row }))}><SquarePen /></RowActionButton>}
-      {row.can.delete && <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${tab === 'overtime' ? 'overtime request' : 'request'}?` })}><Trash2 /></RowActionButton>}
+      {slots.edit && (row.can.edit ? <RowActionButton label="Edit" onClick={() => (row.kind === 'overtime' ? setForm({ mode: 'edit', row }) : setDayForm({ mode: 'edit', row }))}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
+      {slots.remove && (row.can.delete ? <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${tab === 'overtime' ? 'overtime request' : 'request'}?` })}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
     </>
   );
   const viewed = viewing === null ? null : (rows.find((row) => row.id === viewing) ?? null);
@@ -213,7 +216,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
         ) : (
           <DataTable<AttendanceRequest>
             rows={rows} loading={list.isPending} primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(tab)} rowAccent={(row) => STATUS_STYLE[row.status].edge}
-            rowActions={actions} actionsWidth={132} onRowClick={(row) => setViewing(row.id)}
+            rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}
             selection={team ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
             empty={<EmptyState title={tab === 'overtime' ? 'No overtime requests found' : 'No attendance requests found'}>{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
           />
