@@ -194,7 +194,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
               const active = (filters as Record<string, string | undefined>)[quick.key] === quick.value;
               return (
                 <Button key={`${quick.key}-${quick.value}`} variant="outline" size="sm" aria-pressed={active} onClick={() => toggleQuick(quick.key, quick.value)}
-                  className={cn('h-[34px] px-4', 'state' in quick && STATE_LOOK[quick.state].text, active && ('state' in quick ? STATE_LOOK[quick.state].chip : 'border-primary text-primary'))}>
+                  className={cn('h-[34px] px-4', active ? 'border-primary text-primary' : 'state' in quick && STATE_LOOK[quick.state].text)}>
                   <span className={cn('size-3 rounded-full', quick.dot)} /> {quick.label}
                 </Button>
               );
