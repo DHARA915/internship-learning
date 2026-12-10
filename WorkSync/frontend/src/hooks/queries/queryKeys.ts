@@ -91,6 +91,8 @@ export const queryKeys = {
     all: ['leave'] as const,
     myRequests: (params: object) => [...queryKeys.leave.all, 'my-requests', params] as const,
     dashboard: (view: string) => [...queryKeys.leave.all, 'dashboard', view] as const,
+    calendar: (params: object) => [...queryKeys.leave.all, 'calendar', params] as const,
+    calendarDay: (params: object) => [...queryKeys.leave.all, 'calendar-day', params] as const,
     approvals: (params: object) => [...queryKeys.leave.all, 'approvals', params] as const,
     approval: (id: number) => [...queryKeys.leave.all, 'approval', id] as const,
     preview: (params: object) => [...queryKeys.leave.all, 'preview', params] as const,

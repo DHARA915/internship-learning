@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { leaveDashboardRoutes } from './submodules/dashboard/dashboard.routes';
 import { myLeaveRequestRoutes } from './submodules/my-leave-requests/my-leave-requests.routes';
+import { leaveCalendarRoutes } from './submodules/calendar/calendar.routes';
 import { leaveRequestRoutes } from './submodules/leave-requests/leave-requests.routes';
 import { leaveBalanceRoutes } from './submodules/leave-balance/leave-balance.routes';
 import { assignedLeaveRoutes } from './submodules/assigned-leave/assigned-leave.routes';
@@ -18,6 +19,7 @@ export const leaveRoutes: RouteObject = {
     ...leaveDashboardRoutes,
     ...myLeaveRequestRoutes,
     ...leaveRequestRoutes,
+    ...leaveCalendarRoutes,
     ...leaveBalanceRoutes,
     ...assignedLeaveRoutes,
     ...leaveTypeRoutes,

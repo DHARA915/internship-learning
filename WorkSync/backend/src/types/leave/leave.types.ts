@@ -54,6 +54,24 @@ export interface LeaveApprovalDetail extends LeaveApprovalRequest {
   on_leave_too: string[];
 }
 
+/** One person's leave on a day of the Leave Calendar: approved, or still waiting for a decision. */
+export interface CalendarLeave { status: 'approved' | 'requested'; leave_type: string; payment: 'paid' | 'unpaid'; part: 'full' | 'first_half' | 'second_half' }
+/** One date of the Leave Calendar. */
+export interface LeaveCalendarDay {
+  date: string;
+  /** People with approved leave that date, and people whose leave still waits for a decision. */
+  on_leave: number;
+  waiting: number;
+  /** That person's leave when the cell is one person's day (mine, or one employee chosen). */
+  leave: CalendarLeave | null;
+  /** Company holidays (names) and whether the date is a weekly off. */
+  holidays: string[];
+  weekly_off: boolean;
+}
+export interface LeaveCalendarMonth { month: string; view: 'own' | 'team'; days: LeaveCalendarDay[] }
+export interface LeaveCalendarEntry { employee: { id: number; name: string; badge_id: string; photo_url: string | null }; leave: CalendarLeave }
+export interface LeaveCalendarDayDetail { date: string; holidays: string[]; weekly_off: boolean; entries: LeaveCalendarEntry[] }
+
 /** One person on leave, in the dashboard's lists. */
 export interface DashboardLeave { employee_name: string; badge_id: string | null; leave_type: string; start_date: string; end_date: string; days: number }
 /** Leave → Dashboard: my own leave (`own`), or my team's / everyone's (`team`, depending on the scope). */

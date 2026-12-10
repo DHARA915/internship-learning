@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AttendanceCalendarPage from './AttendanceCalendarPage';
-import { currentMonth } from '../utils/monthGrid';
+import { currentMonth } from '@/components/common/calendar';
 
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, employeeId: 9 as number | null, month: vi.fn(), day: vi.fn(), days: [] as unknown[] }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({

@@ -1,8 +1,8 @@
 import { eachDate, isHolidayOn, isWeeklyOff, partOn, type Breakdown } from '../../utils/leaveCalendar.js';
-import { leaveAttendanceRepository as repo, type LeaveWho } from '../../repositories/leave/leave.attendance.repository.js';
+import { leaveAttendanceRepository as repo, type LeaveStatus, type LeaveWho } from '../../repositories/leave/leave.attendance.repository.js';
 
 /** One person's approved leave on one date: what it is and which part of the day it takes. */
-export interface LeaveDay { date: string; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null; leave_type: string; payment: 'paid' | 'unpaid'; part: Breakdown }
+export interface LeaveDay { status: LeaveStatus; date: string; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null; leave_type: string; payment: 'paid' | 'unpaid'; part: Breakdown }
 
 /**
  * What Attendance asks of Leave. Leave stays the only source of truth: approved leave is read when it is needed, never copied into attendance rows, so
@@ -10,8 +10,8 @@ export interface LeaveDay { date: string; employee_id: number; employee_name: st
  * type says so, the same rule as counting the request's days).
  */
 export const leaveAttendanceService = {
-  async daysBetween(from: string, to: string, who: LeaveWho): Promise<LeaveDay[]> {
-    const requests = await repo.approvedLeave(from, to, who);
+  async daysBetween(from: string, to: string, who: LeaveWho, statuses: LeaveStatus[] = ['approved']): Promise<LeaveDay[]> {
+    const requests = await repo.approvedLeave(from, to, who, statuses);
     if (!requests.length) return [];
     const [weeklyOffs, holidays] = await Promise.all([repo.weeklyOffs(), repo.holidaysForAll()]);
     return requests.flatMap((request) => {
@@ -22,7 +22,7 @@ export const leaveAttendanceService = {
         if (request.exclude_company_leaves && isWeeklyOff(date, offs)) return [];
         if (request.exclude_holidays && companyHolidays.some((holiday) => isHolidayOn(date, holiday))) return [];
         const part = partOn(span, date);
-        return part ? [{ date, employee_id: request.employee_id, employee_name: request.employee_name, badge_id: request.badge_id, photo_url: request.photo_url, leave_type: request.leave_type, payment: request.payment, part }] : [];
+        return part ? [{ status: request.status, date, employee_id: request.employee_id, employee_name: request.employee_name, badge_id: request.badge_id, photo_url: request.photo_url, leave_type: request.leave_type, payment: request.payment, part }] : [];
       });
     });
   },

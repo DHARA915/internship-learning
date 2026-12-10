@@ -18,7 +18,7 @@ import { DataTable } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ACTIVITY_COLUMNS, ACTIVITY_PRIMARY_COLUMN } from '../constants/activity.columns';
 import { PageTitle } from '../../../shared/PageTitle';
-import { lookupsForView } from '../../../shared/workInfoFilters';
+import { lookupsForView } from '@/utils/people';
 import { activityFilterSections } from '../constants/activity.filters';
 import type { ActivityFilters, ActivityRow, ActivityView } from '../types/clock.types';
 

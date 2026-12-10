@@ -311,7 +311,7 @@
 .rich-text .selectedCell { background: color-mix(in oklab, var(--primary) 12%, transparent); }
 .rich-text p:empty::before { content: '\200b'; }
 
-/* Attendance calendar (FullCalendar), dressed in the app's colours. */
+/* Month calendars (Attendance, Leave; FullCalendar), dressed in the app's colours. */
 .worksync-calendar {
   --fc-border-color: var(--border);
   --fc-page-bg-color: var(--card);
@@ -327,3 +327,8 @@
 .worksync-calendar .fc-day-today .fc-daygrid-day-number { color: var(--primary); }
 .worksync-calendar .fc-daygrid-day-frame { min-height: 88px; }
 .worksync-calendar .fc-daygrid-event { margin: 1px 4px; border-radius: 6px; border-left-width: 3px; }
+
+/* A calendar cell's colour (MonthGrid `tone`): the same state colours as the badges. */
+.worksync-calendar .fc-tone-leave { --fc-event-bg-color: color-mix(in oklab, var(--color-indigo-500) 14%, var(--card)); --fc-event-border-color: var(--color-indigo-500); }
+.worksync-calendar .fc-tone-pending { --fc-event-bg-color: var(--warning-soft); --fc-event-border-color: var(--warning); }
+.worksync-calendar .fc-tone-muted { --fc-event-bg-color: var(--muted); --fc-event-border-color: var(--border); }

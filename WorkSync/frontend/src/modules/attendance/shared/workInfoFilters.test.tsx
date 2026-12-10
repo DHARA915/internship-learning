@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopedLookups } from '@/modules/employee';
-import { lookupsForView, workInfoSections } from './workInfoFilters';
+import { lookupsForView } from '@/utils/people';
+import { workInfoSections } from './workInfoFilters';
 import { attendanceFilterSections } from '../submodules/attendances/constants/attendance.filters';
 import { requestFilterSections } from '../submodules/requests/constants/request.filters';
 

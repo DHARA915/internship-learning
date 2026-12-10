@@ -23,7 +23,7 @@ import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, statusLook, requestColumns } from '../constants/request.columns';
 import { STATE_LOOK } from '@/components/common/stateColors';
-import { lookupsForView } from '../../../shared/workInfoFilters';
+import { lookupsForView } from '@/utils/people';
 import { PageTitle } from '../../../shared/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';

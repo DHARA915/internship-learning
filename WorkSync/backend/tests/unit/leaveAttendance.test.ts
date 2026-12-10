@@ -27,7 +27,7 @@ describe('applyLeaveToShift', () => {
 
 describe('leaveAttendanceService', () => {
   const REQUEST = {
-    employee_id: 9, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, company_id: null, leave_type: 'Annual Leave', payment: 'paid' as const,
+    status: 'approved' as const, employee_id: 9, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, company_id: null, leave_type: 'Annual Leave', payment: 'paid' as const,
     exclude_company_leaves: true, exclude_holidays: true, start_date: '2027-03-04', end_date: '2027-03-08', start_breakdown: 'full' as const, end_breakdown: 'first_half' as const,
   };
   beforeEach(() => {
@@ -46,7 +46,7 @@ describe('leaveAttendanceService', () => {
     expect((await leaveAttendanceService.daysBetween('2027-03-01', '2027-03-31', { employeeIds: [9] })).map((day) => day.date)).toEqual(['2027-03-04', '2027-03-05', '2027-03-06', '2027-03-07', '2027-03-08']);
   });
   it('skips a company holiday inside the leave', async () => {
-    repo.holidaysForAll.mockResolvedValue([{ start_date: '2027-03-05', end_date: '2027-03-05', is_recurring: false, company_id: null }]);
+    repo.holidaysForAll.mockResolvedValue([{ name: 'Founders Day', start_date: '2027-03-05', end_date: '2027-03-05', is_recurring: false, company_id: null }]);
     expect((await leaveAttendanceService.daysBetween('2027-03-01', '2027-03-31', { employeeIds: [9] })).map((day) => day.date)).toEqual(['2027-03-04', '2027-03-08']);
   });
   it('only returns the dates asked for', async () => {

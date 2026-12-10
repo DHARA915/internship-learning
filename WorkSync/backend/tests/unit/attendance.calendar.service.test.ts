@@ -45,7 +45,7 @@ describe('Attendance calendar service', () => {
 });
 
 describe('leave on the calendar', () => {
-  const leave = (employeeId: number, date: string) => ({ date, employee_id: employeeId, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, leave_type: 'Annual Leave', payment: 'paid' as const, part: 'full' as const });
+  const leave = (employeeId: number, date: string) => ({ status: 'approved' as const, date, employee_id: employeeId, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, leave_type: 'Annual Leave', payment: 'paid' as const, part: 'full' as const });
   it('a date with leave but no confirmed day still gets a cell, with the leave on it', async () => {
     repo.attendanceCalendarRepository.month.mockResolvedValue([]);
     vi.mocked(leaveAttendanceService.daysBetween).mockResolvedValue([leave(9, '2026-12-09')]);

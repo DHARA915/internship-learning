@@ -18,3 +18,5 @@ export { leaveApprovalService } from './submodules/leave-requests/services/leave
 export type * from './submodules/leave-requests/types/leaveApproval.types';
 export { leaveDashboardService } from './submodules/dashboard/services/dashboard.service';
 export type * from './submodules/dashboard/types/dashboard.types';
+export { leaveCalendarService } from './submodules/calendar/services/leaveCalendar.service';
+export type * from './submodules/calendar/types/leaveCalendar.types';

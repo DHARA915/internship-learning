@@ -28,15 +28,3 @@ export function workInfoSections(lookups: ScopedLookups | undefined): FilterSect
     },
   ];
 }
-
-/**
- * The filter options that fit the viewer: on a team list the viewer's own days are never in the list, so they are not offered in Employee,
- * and only the departments of the people the viewer's scope reaches are offered (a department nobody in scope belongs to could only give an empty list).
- */
-export function lookupsForView(lookups: ScopedLookups | undefined, team: boolean, viewerId: number | null): ScopedLookups | undefined {
-  if (!lookups) return lookups;
-  const employees = team && viewerId !== null ? lookups.employees.filter((person) => person.id !== viewerId) : lookups.employees;
-  const departmentIds = new Set(lookups.employees.map((person) => person.department_id));
-  const departments = lookups.employees.length ? lookups.departments.filter((department) => departmentIds.has(department.id)) : lookups.departments;
-  return { ...lookups, employees, departments };
-}
