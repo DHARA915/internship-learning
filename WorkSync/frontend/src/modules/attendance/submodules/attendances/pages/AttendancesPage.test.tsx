@@ -147,6 +147,15 @@ describe('Attendances page, by role', () => {
     expect(screen.queryByRole('button', { name: /Review request for day/ })).not.toBeInTheDocument();
   });
 
+  it('once a request has been made the day says only "Request waiting" (not Pending as well)', () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
+    state.openRequest = { id: 7, kind: 'confirmation' };
+    setup();
+    expect(screen.getByText('Request waiting')).toBeInTheDocument();
+    // the only "Pending" left on screen is the legend button above the table
+    expect(screen.getAllByText('Pending')).toHaveLength(1);
+  });
+
   it('a confirmed day has no Ask button either', () => {
     state.grants = { 'attendance.my_attendance.view': 'own' };
     state.confirmed = true;
@@ -212,6 +221,13 @@ describe('Attendances inside an employee profile', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
     expect(state.list).not.toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: expect.anything() }));
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendances', 'Attendances']);
+  });
+
+  it('on a manager’s own profile the Team tab keeps its name search (there are many people to find)', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports' };
+    setup(9);
+    await userEvent.click(screen.getByRole('tab', { name: 'Attendances' }));
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
   it('someone with no reach to that employee gets no list at all', () => {

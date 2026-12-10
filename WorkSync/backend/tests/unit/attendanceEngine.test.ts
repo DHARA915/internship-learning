@@ -155,3 +155,25 @@ describe('day credit (full day, half day, absent)', () => {
     expect((['full', 'half', 'absent', 'full'] as const).reduce((sum, credit) => sum + CREDIT_VALUE[credit], 0)).toBe(2.5);
   });
 });
+
+describe('a few minutes either way is on time (10 minutes or less)', () => {
+  it('late by 10 minutes is on time, by 11 is late', () => {
+    expect(summarizeDay([pair('09:10', '17:10')], shift, at('20:00')).lateMinutes).toBe(0);
+    expect(summarizeDay([pair('09:11', '17:11')], shift, at('20:00')).lateMinutes).toBe(11);
+  });
+
+  it('leaving 10 minutes early is on time, 11 is early out', () => {
+    expect(summarizeDay([pair('09:00', '17:50')], shift, at('20:00')).earlyOutMinutes).toBe(0);
+    expect(summarizeDay([pair('09:00', '17:49')], shift, at('20:00')).earlyOutMinutes).toBe(11);
+  });
+
+  it('7 minutes short of the minimum is not short; 11 minutes short is', () => {
+    expect(summarizeDay([pair('09:00', '16:53')], shift, at('20:00')).shortMinutes).toBe(0);
+    expect(summarizeDay([pair('09:00', '16:49')], shift, at('20:00')).shortMinutes).toBe(11);
+  });
+
+  it('the credit uses the same tolerance: 10 minutes short is still a Full Day, 11 is a Half Day', () => {
+    expect(dayCredit(470, 480, 0)).toBe('full');
+    expect(dayCredit(469, 480, 0)).toBe('half');
+  });
+});

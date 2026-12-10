@@ -20,7 +20,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ATTENDANCE_COLUMNS, ATTENDANCE_PRIMARY_COLUMN, ATTENDANCE_QUICK_FILTERS, attendanceAccent } from '../constants/attendance.columns';
-import { lookupsForView } from '../../../shared/workInfoFilters';
+import { lockedFilterValues, lookupsForView, withLocked, withoutLocked } from '../../../shared/workInfoFilters';
 import { PageTitle } from '../../../shared/PageTitle';
 import { attendanceFilterSections } from '../constants/attendance.filters';
 import { attendanceService } from '../services/attendance.service';
@@ -78,13 +78,14 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const sections = useMemo(() => attendanceFilterSections(lookupsForView(lookups, view === 'team', employeeId), embedded), [lookups, view, employeeId, embedded]);
+  const sections = useMemo(() => attendanceFilterSections(lookupsForView(lookups, view === 'team', employeeId), pinned !== undefined), [lookups, view, employeeId, pinned]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
+  const locked = lockedFilterValues(lookups, view === 'team', employeeId);
   const team = view === 'team';
 
   const applyFilters = (values: FilterValues) => {
-    const { name_or_badge: name = '', ...rest } = values;
+    const { name_or_badge: name = '', ...rest } = withoutLocked(values, locked);
     setFilters(rest as AttendanceFilters);
     setSearchText(name);
     setFilterOpen(false);
@@ -137,7 +138,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
       <div className={cn('flex flex-wrap items-center justify-between gap-3', embedded ? 'mb-3' : 'mb-6')}>
         {!embedded ? <h1 className="text-lg font-semibold">{title}</h1> : <span />}
         <div className="flex flex-wrap items-center gap-2">
-          {!embedded && <SearchInput value={searchText} onChange={setSearchText} />}
+          {pinned === undefined && <SearchInput value={searchText} onChange={setSearchText} />}
           <Button variant="outline" onClick={() => setFilterOpen(true)}>
             <ListFilter className="size-4" /> Filter
             {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
@@ -191,7 +192,8 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
         {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
       </div>
 
-      <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendances" sections={sections} values={filterValues} onApply={applyFilters} />
+      {/* The drawer keeps its own copy of the values, so it starts again when the locked ones (the person's own name and department) arrive. */}
+      <FilterDrawer key={Object.values(locked).join('-')} open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendances" sections={sections} values={withLocked(filterValues, locked)} onApply={applyFilters} />
       <AttendanceDetailDialog dayId={viewing} dayIds={rows.map((row) => row.id)} onNavigate={setViewing} onClose={() => setViewing(null)} onEdit={setForm}
         onAsk={(day) => { setViewing(null); setDayForm({ mode: 'create', day }); }}
         onApplyOvertime={(day) => { setViewing(null); setOvertimeForm({ mode: 'create', date: day.attendance_date }); }}

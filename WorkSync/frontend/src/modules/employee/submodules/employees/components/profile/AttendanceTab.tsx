@@ -7,10 +7,11 @@ import { ATTENDANCE_SUBS, type AttendanceSub } from '../../constants/attendanceT
 const AttendancesPage = lazy(() => import('@/modules/attendance/submodules/attendances/pages/AttendancesPage'));
 const AttendanceRequestsPage = lazy(() => import('@/modules/attendance/submodules/requests/pages/AttendanceRequestsPage'));
 const AttendanceCalendarPage = lazy(() => import('@/modules/attendance/submodules/calendar/pages/AttendanceCalendarPage'));
+const ActivityLogPage = lazy(() => import('@/modules/attendance/submodules/clock/pages/ActivityLogPage'));
 
 /**
- * Employee profile → Attendance (Horilla): the Attendance module for this employee. It is the same Attendances, Attendance Requests and
- * Calendar as in the Attendance menu, limited to this employee, so what you may see, confirm, request, approve or delete follows your
+ * Employee profile → Attendance (Horilla): the Attendance module for this employee. It is the same Attendances, Attendance Requests,
+ * Calendar and Check-in / Check-out Log as in the Attendance menu, limited to this employee, so what you may see, confirm, request, approve or delete follows your
  * permissions and how far each reaches (all, your team, or only you). On your own profile it works exactly like the module's pages.
  */
 export function AttendanceTab({ employeeId }: { employeeId: number }) {
@@ -30,6 +31,7 @@ export function AttendanceTab({ employeeId }: { employeeId: number }) {
           {sub === 'attendances' && <AttendancesPage employeeId={employeeId} />}
           {sub === 'requests' && <AttendanceRequestsPage employeeId={employeeId} />}
           {sub === 'calendar' && <AttendanceCalendarPage employeeId={employeeId} />}
+          {sub === 'log' && <ActivityLogPage employeeId={employeeId} />}
         </Suspense>
       </TabsContent>
     </Tabs>

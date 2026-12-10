@@ -30,7 +30,7 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
   const footer = day ? (
     <>
       {day.can.request && <Button variant="outline" onClick={() => onAsk(day)}>Ask About This Day</Button>}
-      {day.can.request_overtime && <Button variant="outline" onClick={() => onApplyOvertime(day)}>Apply Overtime Request</Button>}
+      {day.can.request_overtime && !pendingOvertime && <Button variant="outline" onClick={() => onApplyOvertime(day)}>Apply Overtime Request</Button>}
       {pendingOvertime && <Button variant="outline" onClick={() => onEditOvertime(pendingOvertime)}>Edit Overtime Request</Button>}
       {day.can.review && day.open_request && <Button variant="outline" onClick={() => onReview(day.open_request!.id)}>Review Request</Button>}
       {day.can.review_overtime && day.open_overtime && <Button variant="outline" onClick={() => onReview(day.open_overtime!.id)}>Review Overtime Request</Button>}

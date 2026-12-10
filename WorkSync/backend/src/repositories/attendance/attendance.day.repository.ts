@@ -25,7 +25,7 @@ export interface DayRow {
 
 /** Narrows a query on `employees as e` to my own days (`own`) or my team's, without my own (`team`); `ctx` carries the permission's scope. */
 /** A closed day's credit in SQL, the same rule as `dayCredit` in the engine. */
-export const CREDIT_SQL = "(case when t.minimum_minutes <= 0 then null when t.worked_minutes >= t.minimum_minutes - t.grace_minutes then 'full' when t.worked_minutes * 2 >= t.minimum_minutes then 'half' else 'absent' end)";
+export const CREDIT_SQL = "(case when t.minimum_minutes <= 0 then null when t.worked_minutes >= t.minimum_minutes - greatest(t.grace_minutes, 10) then 'full' when t.worked_minutes * 2 >= t.minimum_minutes then 'half' else 'absent' end)";
 
 export function applyView(query: Knex.QueryBuilder, view: 'own' | 'team', ctx: ScopeCtx): Knex.QueryBuilder {
   if (view === 'own') return query.where('e.id', ctx.employeeId ?? 0);

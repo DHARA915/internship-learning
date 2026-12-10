@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopedLookups } from '@/modules/employee';
-import { lookupsForView, workInfoSections } from './workInfoFilters';
+import { lockedFilterValues, lookupsForView, withLocked, withoutLocked, workInfoSections } from './workInfoFilters';
 import { attendanceFilterSections } from '../submodules/attendances/constants/attendance.filters';
 import { requestFilterSections } from '../submodules/requests/constants/request.filters';
 
@@ -49,5 +49,28 @@ describe('Attendance filter drawers', () => {
     expect(lookupsForView(lookups, false, 1)!.employees.map((employee) => employee.name)).toEqual(['Daniel', 'Hannah']); // my own list: unchanged
     expect(lookupsForView(lookups, true, null)!.employees).toHaveLength(2); // Super Admin has no employee record
     expect(lookupsForView(undefined, true, 1)).toBeUndefined();
+  });
+});
+
+describe('filters for someone who reaches only themselves', () => {
+  const mine = { ...lookups, employees: [{ id: 9, name: 'Hannah Kim', department_id: 4 }], managers: [], departments: [{ id: 4, name: 'Sales' }, { id: 5, name: 'Engineering' }] } as ScopedLookups;
+
+  it('only their own department is offered (not every department of the company)', () => {
+    expect(lookupsForView(mine, false, 9)!.departments.map((department) => department.name)).toEqual(['Sales']);
+  });
+
+  it('Employee and Department are filled in with their own and cannot be anything else', () => {
+    expect(lockedFilterValues(mine, false, 9)).toEqual({ employee_id: '9', department_id: '4' });
+    const locked = lockedFilterValues(mine, false, 9);
+    // they are shown in the drawer but never saved as a filter
+    expect(withLocked({ flag: 'late' }, locked)).toEqual({ flag: 'late', employee_id: '9', department_id: '4' });
+    expect(withoutLocked({ flag: 'late', employee_id: '9', department_id: '4' }, locked)).toEqual({ flag: 'late' });
+  });
+
+  it('nothing is locked on a list of several people, on a team list, or for someone else’s only person', () => {
+    expect(lockedFilterValues(lookups, false, 1)).toEqual({});
+    expect(lockedFilterValues(mine, true, 9)).toEqual({});
+    expect(lockedFilterValues(mine, false, 3)).toEqual({});
+    expect(lockedFilterValues(undefined, false, 9)).toEqual({});
   });
 });

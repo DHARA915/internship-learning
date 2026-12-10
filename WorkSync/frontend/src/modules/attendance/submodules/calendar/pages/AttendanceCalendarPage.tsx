@@ -57,16 +57,21 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   // One person's days show their times; several people on one date show how many were confirmed.
   const onePerson = !team || !!employee;
 
-  const cellText = (day: CalendarDay) => (onePerson
-    ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}${day.approved_overtime_minutes > 0 ? ` · OT ${formatHoursMinutes(day.approved_overtime_minutes)}` : ''}` }
-    : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked` });
+  // Approved overtime has its own labelled line (it only appears here once it was approved).
+  const cellText = (day: CalendarDay) => {
+    const overtime = day.approved_overtime_minutes > 0 ? `Overtime ${formatHoursMinutes(day.approved_overtime_minutes)} approved` : null;
+    return onePerson
+      ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}`, overtime }
+      : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime };
+  };
 
   const events = useMemo(() => (data?.days ?? []).map((day) => ({ id: day.date, start: day.date, allDay: true, extendedProps: { day } })), [data]);
   const renderEvent = ({ event }: EventContentArg) => {
     const text = cellText(event.extendedProps.day as CalendarDay);
     return (
-      <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}, ${text.sub}`}>
+      <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}, ${text.sub}${text.overtime ? `, ${text.overtime}` : ''}`}>
         <span className="truncate font-medium tabular-nums">{text.main}</span><span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>
+        {text.overtime && <span className="truncate text-[11px] font-semibold text-success">{text.overtime}</span>}
       </span>
     );
   };

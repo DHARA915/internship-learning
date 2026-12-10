@@ -33,7 +33,7 @@ export function CalendarDayDialog({ date, params, onClose }: { date: string | nu
                 {entry.late_minutes > 0 && <Badge tone="danger">Late {formatDurationText(entry.late_minutes)}</Badge>}
                 {entry.early_out_minutes > 0 && <Badge tone="warning">Early out {formatDurationText(entry.early_out_minutes)}</Badge>}
                 {entry.short_minutes > 0 && <Badge tone="warning">Short {formatDurationText(entry.short_minutes)}</Badge>}
-                {entry.approved_overtime_minutes > 0 && <Badge tone="success">OT {formatDurationText(entry.approved_overtime_minutes)}</Badge>}
+                {entry.approved_overtime_minutes > 0 && <Badge tone="success">Overtime {formatDurationText(entry.approved_overtime_minutes)} approved</Badge>}
               </span>
             </li>
           ))}

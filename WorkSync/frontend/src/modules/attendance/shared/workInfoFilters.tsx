@@ -1,5 +1,5 @@
 import { Briefcase } from 'lucide-react';
-import type { FilterSection } from '@/components/common/FilterDrawer';
+import type { FilterSection, FilterValues } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
 import type { ScopedLookups } from '@/modules/employee';
 import { inDepartment } from '@/utils/people';
@@ -30,10 +30,26 @@ export function workInfoSections(lookups: ScopedLookups | undefined): FilterSect
 }
 
 /**
- * On a team list ("Attendances", "Requests to Decide", "Team Log", "Team Calendar") the viewer's own days are never in the list, so the
- * viewer is not offered in the Employee filter either (choosing them could only give an empty list).
+ * The filter options that fit the viewer: on a team list the viewer's own days are never in the list, so they are not offered in Employee,
+ * and only the departments of the people the viewer's scope reaches are offered (a department nobody in scope belongs to could only give an empty list).
  */
 export function lookupsForView(lookups: ScopedLookups | undefined, team: boolean, viewerId: number | null): ScopedLookups | undefined {
-  if (!lookups || !team || viewerId === null) return lookups;
-  return { ...lookups, employees: lookups.employees.filter((person) => person.id !== viewerId) };
+  if (!lookups) return lookups;
+  const employees = team && viewerId !== null ? lookups.employees.filter((person) => person.id !== viewerId) : lookups.employees;
+  const departmentIds = new Set(lookups.employees.map((person) => person.department_id));
+  const departments = lookups.employees.length ? lookups.departments.filter((department) => departmentIds.has(department.id)) : lookups.departments;
+  return { ...lookups, employees, departments };
 }
+
+/**
+ * An employee who reaches only themselves (their own lists) has nobody else to filter by: Employee and Department are filled in with
+ * their own, and nothing else can be chosen. Nothing is locked on a list of several people.
+ */
+export function lockedFilterValues(lookups: ScopedLookups | undefined, team: boolean, viewerId: number | null): FilterValues {
+  const only = lookups?.employees.length === 1 ? lookups.employees[0] : undefined;
+  if (!only || team || only.id !== viewerId) return {};
+  return { employee_id: String(only.id), ...(only.department_id !== null && { department_id: String(only.department_id) }) };
+}
+export const withLocked = (values: FilterValues, locked: FilterValues): FilterValues => ({ ...values, ...locked });
+/** The locked values are always there, so they are not saved as filters the person chose. */
+export const withoutLocked = (values: FilterValues, locked: FilterValues): FilterValues => Object.fromEntries(Object.entries(values).filter(([key]) => !(key in locked)));

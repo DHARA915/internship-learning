@@ -50,16 +50,15 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   },
   {
     key: 'status', header: 'Day Status', width: 250,
-    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : `Pending${row.open_request ? ' (request waiting)' : ''}`),
+    text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : row.open_request ? 'Request waiting' : 'Pending'),
     cell: (row) => {
       if (row.clock_status === 'working') return <Badge tone="neutral" className="bg-blue-50 text-blue-700">Working</Badge>;
       if (row.is_validated) return <Badge tone="success">Confirmed</Badge>;
-      return (
-        <span className="flex items-center gap-1.5">
-          <Badge tone="warning" title={row.pending_reasons.map((reason) => reason.label).join('\n')}>Pending</Badge>
-          {row.open_request && <Badge tone="neutral" title={row.open_request.kind === 'confirmation' ? 'A confirmation request is waiting for a decision' : 'A time change request is waiting for a decision'}>Request waiting</Badge>}
-        </span>
-      );
+      // Once a request has been made, that is all there is to say: it is waiting for a decision (hover for why the day was Pending).
+      const why = row.pending_reasons.map((reason) => reason.label).join('\n');
+      return row.open_request
+        ? <Badge tone="warning" title={`${row.open_request.kind === 'confirmation' ? 'A confirmation request' : 'A time change request'} is waiting for a decision${why ? `\n${why}` : ''}`}>Request waiting</Badge>
+        : <Badge tone="warning" title={why}>Pending</Badge>;
     },
   },
 ];
