@@ -126,8 +126,25 @@ export const attendanceDayRepository = {
     return updated;
   },
 
+  /** Deletes a day with everything that belongs to it: its check-ins / check-outs go with it, and so do the requests made for that day (none is left pointing at a day that is gone). */
   async remove(id: number) {
-    await db('attendances').where({ id }).del();
+    await db.transaction(async (trx) => {
+      const day = await trx('attendances').where({ id }).first('employee_id', 'attendance_date');
+      if (!day) return;
+      await trx('attendance_requests').where({ employee_id: day.employee_id, attendance_date: day.attendance_date }).del();
+      await trx('attendances').where({ id }).del();
+    });
+  },
+
+  /**
+   * Approved overtime per employee between two dates (both included), counting only Confirmed days: the figure other modules (payroll ...)
+   * should use. The day's `approved_overtime_minutes` is the source of truth; it never exceeds the overtime the day really has.
+   */
+  async approvedOvertime(from: string, to: string, employeeIds?: number[]): Promise<{ employee_id: number; minutes: number }[]> {
+    const query = db('attendances').whereBetween('attendance_date', [from, to]).where({ is_validated: true, ot_status: 'approved' })
+      .groupBy('employee_id').select('employee_id', db.raw('sum(approved_overtime_minutes)::int as minutes'));
+    if (employeeIds?.length) query.whereIn('employee_id', employeeIds);
+    return query as Promise<{ employee_id: number; minutes: number }[]>;
   },
 
   /** Employees (active, in scope) for the dashboard, and who checked in today, was late, or is running now. */

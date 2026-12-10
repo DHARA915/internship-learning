@@ -36,8 +36,9 @@ describe('Attendance calendar, by role', () => {
     state.grants = { 'attendance.calendar.view': 'own' };
     render(<AttendanceCalendarPage />);
     expect(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked · Full Day`)).toBeInTheDocument();
-    expect(screen.getByLabelText(`${thisMonthDay(4)}: 09:00 – 18:00, 10:00 worked · Full Day, Overtime 01:30 approved`)).toBeInTheDocument();
-    expect(screen.getByTestId('calendar-totals')).toHaveTextContent('2 Confirmed days · 2 days counted (Full 1, Half ½) · 18:00 worked');
+    expect(screen.getByLabelText(`${thisMonthDay(4)}: 09:00 – 18:00, 10:00 worked · Full Day, Overtime 01:30`)).toBeInTheDocument();
+    expect(screen.getByTestId('calendar-totals')).toHaveTextContent('2 Confirmed days · 2 days counted (Full 1, Half ½) · 18:00 worked · Overtime 01:30');
+    expect(screen.queryByText(/approved/i)).not.toBeInTheDocument();
     // a day with nothing Confirmed shows no entry
     expect(screen.queryByLabelText(new RegExp(`^${thisMonthDay(5)}:`))).not.toBeInTheDocument();
   });

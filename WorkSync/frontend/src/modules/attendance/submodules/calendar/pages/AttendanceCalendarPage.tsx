@@ -53,13 +53,13 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   const lookups = lookupsForView(scoped, team, employeeId);
 
   const byDate = useMemo(() => new Map((data?.days ?? []).map((day) => [day.date, day])), [data]);
-  const totals = useMemo(() => (data?.days ?? []).reduce((sum, day) => ({ days: sum.days + day.confirmed, minutes: sum.minutes + day.worked_minutes, credit: sum.credit + day.credit_days }), { days: 0, minutes: 0, credit: 0 }), [data]);
+  const totals = useMemo(() => (data?.days ?? []).reduce((sum, day) => ({ days: sum.days + day.confirmed, minutes: sum.minutes + day.worked_minutes, credit: sum.credit + day.credit_days, overtime: sum.overtime + day.approved_overtime_minutes }), { days: 0, minutes: 0, credit: 0, overtime: 0 }), [data]);
   // One person's days show their times; several people on one date show how many were confirmed.
   const onePerson = !team || !!employee;
 
-  // Approved overtime has its own labelled line (it only appears here once it was approved).
+  // Only approved overtime is ever counted here, so the line just says "Overtime" (in blue, apart from the green of a Confirmed day).
   const cellText = (day: CalendarDay) => {
-    const overtime = day.approved_overtime_minutes > 0 ? `Overtime ${formatHoursMinutes(day.approved_overtime_minutes)} approved` : null;
+    const overtime = day.approved_overtime_minutes > 0 ? `Overtime ${formatHoursMinutes(day.approved_overtime_minutes)}` : null;
     return onePerson
       ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}`, overtime }
       : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime };
@@ -71,7 +71,7 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
     return (
       <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}, ${text.sub}${text.overtime ? `, ${text.overtime}` : ''}`}>
         <span className="truncate font-medium tabular-nums">{text.main}</span><span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>
-        {text.overtime && <span className="truncate text-[11px] font-semibold text-success">{text.overtime}</span>}
+        {text.overtime && <span className="truncate text-[11px] font-semibold text-blue-600 dark:text-blue-400">{text.overtime}</span>}
       </span>
     );
   };
@@ -122,7 +122,7 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
 
       <div className="rounded-md bg-card p-3 shadow-card">
         <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
-          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked in {monthTitle(month)}
+          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked{totals.overtime > 0 && <> · <span className="font-semibold text-blue-600 dark:text-blue-400">Overtime {formatHoursMinutes(totals.overtime)}</span></>} in {monthTitle(month)}
         </p>
         <div className="worksync-calendar">
           <FullCalendar ref={calendar} plugins={[dayGridPlugin, interactionPlugin]} initialView="dayGridMonth" firstDay={1} headerToolbar={false} height="auto" fixedWeekCount={false}
