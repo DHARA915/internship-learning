@@ -63,6 +63,20 @@ describe('Leave Balance page, by role', () => {
     expect(screen.getAllByText('Priya Raman (EMP0003)').length).toBeGreaterThan(0);
   });
 
+  it('My Balance has no leave type chips; Team Balance has one per leave type, and clicking sets then clears the filter', async () => {
+    state.grants = { 'leave.leave_balance.view': 'direct_reports' };
+    show(<LeaveBalancePage />);
+    expect(screen.queryByRole('button', { name: 'Annual Leave' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Team Balance' }));
+    const chip = screen.getByRole('button', { name: 'Annual Leave' });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(chip);
+    expect(screen.getByRole('button', { name: 'Annual Leave' })).toHaveAttribute('aria-pressed', 'true');
+    expect(state.listBalances).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', leave_type_id: '2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annual Leave' }));
+    expect(state.listBalances).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', leave_type_id: undefined }));
+  });
+
   it('admin without an employee record sees one list with everyone and no tabs', () => {
     state.employeeId = null;
     state.grants = { 'leave.leave_balance.view': 'all' };
@@ -91,6 +105,13 @@ describe('Assigned Leave page, by role', () => {
     expect(screen.getByRole('heading', { name: 'Assigned Leave' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Assign Leave/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit Annual Leave|Delete Annual Leave/ })).not.toBeInTheDocument();
+  });
+
+  it('has a chip per leave type that filters the list like the Filter drawer does', async () => {
+    state.grants = { [VIEW]: 'all' };
+    show(<AssignedLeavePage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Annual Leave' }));
+    expect(state.listAssigned).toHaveBeenLastCalledWith(expect.objectContaining({ leave_type_id: '2' }));
   });
 
   it('Assign Leave opens the form with the Filter employee picker', async () => {
@@ -141,7 +162,7 @@ describe('Assigned Leave page, by role', () => {
   it('a row opens the details with History and the Edit button the viewer may use', async () => {
     state.grants = { [VIEW]: 'all', 'leave.assigned_leave.edit': 'all' };
     show(<AssignedLeavePage />);
-    await userEvent.click(screen.getAllByText('Annual Leave')[0] as HTMLElement);
+    await userEvent.click(screen.getByText('Priya Raman (EMP0003)'));
     expect(screen.getByRole('dialog', { name: 'Priya Raman · Annual Leave' })).toBeInTheDocument();
     expect(screen.getByText('History')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));

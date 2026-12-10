@@ -9,10 +9,11 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { QuickFilters } from '@/components/common/QuickFilters';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import { BalanceLedger } from '../../../shared/BalanceLedger';
-import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections } from '../../../shared/balance.columns';
+import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections, leaveTypeQuickFilters } from '../../../shared/balance.columns';
 import { useBalanceListState } from '../../../shared/useBalanceListState';
 import type { LeaveBalance } from '../../../shared/leave.types';
 import { AssignLeaveDialog, type AssignLeaveTarget } from '../components/AssignLeaveDialog';
@@ -52,7 +53,8 @@ export default function AssignedLeavePage() {
       onRemoveFilter={(key) => state.setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { state.setFilters({}); state.setSearchText(''); }}
       createLabel="Assign Leave" onCreate={can(P.assignedLeave.create) ? () => setForm({ mode: 'assign' }) : undefined}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={BALANCE_EMPLOYEE_COLUMN} columns={COLUMNS} emptyTitle="No assigned leave found" onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={BALANCE_EMPLOYEE_COLUMN} columns={COLUMNS} quickFilters={<QuickFilters label="Leave types" items={leaveTypeQuickFilters(leaveTypes.data)} values={state.filters} onToggle={state.toggleFilter} />}
+      emptyTitle="No assigned leave found" onRowClick={(row) => setViewing(row.id)}
       actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32}
       rowActions={(row) => (
         <>

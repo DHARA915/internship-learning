@@ -5,10 +5,11 @@ import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { QuickFilters } from '@/components/common/QuickFilters';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import { BalanceLedger } from '../../../shared/BalanceLedger';
-import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections } from '../../../shared/balance.columns';
+import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections, leaveTypeQuickFilters } from '../../../shared/balance.columns';
 import { useBalanceListState } from '../../../shared/useBalanceListState';
 import type { LeaveBalance } from '../../../shared/leave.types';
 
@@ -41,6 +42,7 @@ export default function LeaveBalancePage() {
       onRemoveFilter={(key) => state.setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { state.setFilters({}); state.setSearchText(''); }}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={team ? BALANCE_EMPLOYEE_COLUMN : BALANCE_TYPE_COLUMN} columns={team ? [BALANCE_TYPE_COLUMN, ...BALANCE_COLUMNS] : BALANCE_COLUMNS}
+      quickFilters={team && <QuickFilters label="Leave types" items={leaveTypeQuickFilters(leaveTypes.data)} values={state.filters} onToggle={state.toggleFilter} />}
       emptyTitle={team ? 'No leave balances found for your team' : 'You have no leave balance yet'} onRowClick={(row) => setViewing(row.id)}
       tabs={views.length > 1 && (
         <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as BalanceView)} className="mb-3">

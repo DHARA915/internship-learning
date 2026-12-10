@@ -33,6 +33,7 @@
 - Approve is a green check, Reject a red X, both on the row and both ask "Are you sure?" first (reject asks for a reason). Irreversible actions always confirm.
 - A filter field with exactly one option (single shift, one department, ...) is shown as fixed selected text, no dropdown. Filter lists only offer values inside the viewer's permission scope.
 - One colour means one thing (see `modules/attendance/shared/stateColors.ts` and `StateBadge`): green Confirmed/Approved, amber Pending, purple Request waiting, blue Overtime approved, teal Working, red Rejected/Late, pink Early Out, slate Short. A tab, chip, badge, dot and cell for the same state share its colour; an active chip/tab looks like every other active one.
+- Legend / quick filter chips above a list use `QuickFilters` (`frontend/src/components/common/QuickFilters.tsx`): one click filters, a second clears, an active chip looks like every other one. A list with several rows per person per category (for example leave types) gets one chip per category. Chips and the Filter drawer share the same values.
 - Phone and tablet widths must work. Time inputs are HH:MM masked; the user never types ":".
 - Never change a shared/common component without the user's permission (see Common components).
 

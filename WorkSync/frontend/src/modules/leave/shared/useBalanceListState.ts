@@ -17,5 +17,7 @@ export function useBalanceListState(view: 'own' | 'team' | undefined, resetKey =
   const [perPage, setPerPage] = useState(DEFAULT_PAGE_SIZE);
   useEffect(() => setPage(1), [search, filters, perPage, resetKey]);
   const params: LeaveBalanceParams = { view, name_or_badge: search || filters.name_or_badge || undefined, leave_type_id: filters.leave_type_id || undefined, page, per_page: perPage };
-  return { searchText, setSearchText, filters, setFilters, filterOpen, setFilterOpen, page, setPage, perPage, setPerPage, params };
+  // A chip sets (or, clicked again, clears) the same filter the Filter drawer edits.
+  const toggleFilter = (key: string, value: string) => setFilters((previous) => ({ ...previous, [key]: previous[key] === value ? undefined : value }));
+  return { toggleFilter, searchText, setSearchText, filters, setFilters, filterOpen, setFilterOpen, page, setPage, perPage, setPerPage, params };
 }

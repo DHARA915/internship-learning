@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { STATE_LOOK } from '../../../shared/stateColors';
 import { SearchInput } from '@/components/common/SearchInput';
+import { QuickFilters } from '@/components/common/QuickFilters';
 import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
 import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
@@ -189,17 +190,8 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
       <div className="rounded-md bg-card p-2 shadow-card">
         <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <span />
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick filters">
-            {ATTENDANCE_QUICK_FILTERS.filter((quick) => quick.key !== 'waiting' || mayDecide).map((quick) => {
-              const active = (filters as Record<string, string | undefined>)[quick.key] === quick.value;
-              return (
-                <Button key={`${quick.key}-${quick.value}`} variant="outline" size="sm" aria-pressed={active} onClick={() => toggleQuick(quick.key, quick.value)}
-                  className={cn('h-[34px] px-4', active ? 'border-primary text-primary' : 'state' in quick && STATE_LOOK[quick.state].text)}>
-                  <span className={cn('size-3 rounded-full', quick.dot)} /> {quick.label}
-                </Button>
-              );
-            })}
-          </div>
+          <QuickFilters values={filters as Record<string, string | undefined>} onToggle={toggleQuick}
+            items={ATTENDANCE_QUICK_FILTERS.filter((quick) => quick.key !== 'waiting' || mayDecide).map((quick) => ({ ...quick, text: 'state' in quick ? STATE_LOOK[quick.state].text : undefined }))} />
         </div>
         {list.isError ? (
           <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>

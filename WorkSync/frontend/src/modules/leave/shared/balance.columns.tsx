@@ -1,5 +1,6 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { FilterSection } from '@/components/common/FilterDrawer';
+import type { QuickFilter } from '@/components/common/QuickFilters';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
@@ -42,3 +43,8 @@ export function balanceFilterSections(leaveTypes: LeaveType[] | undefined, withE
     ],
   }];
 }
+
+/** One chip per leave type that has balances (a yearly limit) and is not archived: a new type HR adds appears here by itself. */
+export const leaveTypeQuickFilters = (leaveTypes: LeaveType[] | undefined): QuickFilter[] => (leaveTypes ?? [])
+  .filter((leaveType) => leaveType.is_active && leaveType.total_days > 0)
+  .map((leaveType) => ({ key: 'leave_type_id', value: String(leaveType.id), label: leaveType.name, dot: 'bg-muted-foreground' }));

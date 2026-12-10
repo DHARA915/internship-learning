@@ -30,6 +30,8 @@ interface LeaveConfigPageProps<T extends { id: number }> {
   /** Clicking a row opens its details window. */
   onRowClick?: (row: T) => void;
   emptyTitle: string;
+  /** The legend chips above the grid (`QuickFilters`), on the right. */
+  quickFilters?: ReactNode;
   /** Tabs between the title bar and the grid (Leave Balance: My Balance / Team Balance). */
   tabs?: ReactNode;
   /** Below the grid, for a paged list. */
@@ -43,7 +45,7 @@ interface LeaveConfigPageProps<T extends { id: number }> {
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function LeaveConfigPage<T extends { id: number }>({
-  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, tabs, pagination, children,
+  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, tabs, quickFilters, pagination, children,
 }: LeaveConfigPageProps<T>) {
   useDocumentTitle(title);
   return (
@@ -64,6 +66,7 @@ export function LeaveConfigPage<T extends { id: number }>({
       {tabs}
       {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} />}
       <div className="rounded-md bg-card p-2 shadow-card">
+        {quickFilters && <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2"><span />{quickFilters}</div>}
         {error ? (
           <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>
         ) : (
