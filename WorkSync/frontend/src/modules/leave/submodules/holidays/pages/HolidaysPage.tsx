@@ -7,7 +7,10 @@ import { useHolidayMutations, useHolidays } from '@/hooks/queries/leave/useLeave
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { HolidayAudience } from '../components/HolidayAudience';
 import type { Holiday } from '../../../shared/leave.types';
 import { HOLIDAY_COLUMNS, HOLIDAY_PRIMARY_COLUMN, holidayFilterSections } from '../constants/holiday.columns';
 import { HolidayFormDialog, type HolidayFormTarget } from '../components/HolidayFormDialog';
@@ -20,6 +23,7 @@ export default function HolidaysPage() {
   const [filters, setFilters] = useState<FilterValues>({});
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<HolidayFormTarget>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Holiday | null>(null);
   const mutations = useHolidayMutations();
   const sections = useMemo(holidayFilterSections, []);
@@ -43,7 +47,7 @@ export default function HolidaysPage() {
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.holiday.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={HOLIDAY_PRIMARY_COLUMN} columns={HOLIDAY_COLUMNS} emptyTitle="No holidays found" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32}
+      primaryColumn={HOLIDAY_PRIMARY_COLUMN} columns={HOLIDAY_COLUMNS} emptyTitle="No holidays found" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
@@ -52,6 +56,16 @@ export default function HolidaysPage() {
       )}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Holidays" sections={sections} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
+      <LeaveDetailDialog<Holiday>
+        rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={(row) => row.name} primaryColumn={HOLIDAY_PRIMARY_COLUMN} columns={HOLIDAY_COLUMNS}
+        extra={(row) => <HolidayAudience holiday={row} />}
+        footer={(row) => (
+          <>
+            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
+            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
+          </>
+        )}
+      />
       <HolidayFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the holiday ${deleting.name}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

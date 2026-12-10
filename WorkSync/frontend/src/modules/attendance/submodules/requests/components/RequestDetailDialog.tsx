@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { DetailNav } from '../../../shared/DetailNav';
+import { DetailNav } from '@/components/common/DetailNav';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
 import { StateBadge } from '../../../shared/StateBadge';
 import { KIND_LABEL, statusLook } from '../constants/request.columns';

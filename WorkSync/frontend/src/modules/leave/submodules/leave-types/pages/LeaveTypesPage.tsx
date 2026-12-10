@@ -7,7 +7,9 @@ import { useLeaveTypeMutations, useLeaveTypes } from '@/hooks/queries/leave/useL
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import type { LeaveType, LeaveTypeParams } from '../../../shared/leave.types';
 import { LEAVE_TYPE_COLUMNS, LEAVE_TYPE_FILTER_SECTIONS, LEAVE_TYPE_PRIMARY_COLUMN } from '../constants/leaveType.columns';
 import { LeaveTypeFormDialog, type LeaveTypeFormTarget } from '../components/LeaveTypeFormDialog';
@@ -23,6 +25,7 @@ export default function LeaveTypesPage() {
   const [filters, setFilters] = useState<FilterValues>({});
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<LeaveTypeFormTarget>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<LeaveType | null>(null);
   const mutations = useLeaveTypeMutations();
 
@@ -48,7 +51,7 @@ export default function LeaveTypesPage() {
       createLabel="Create" onCreate={can(P.leaveType.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={LEAVE_TYPE_COLUMNS} emptyTitle="No leave types found"
-      actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32}
+      actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
@@ -62,6 +65,16 @@ export default function LeaveTypesPage() {
       )}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Leave Types" sections={LEAVE_TYPE_FILTER_SECTIONS} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
+      <LeaveDetailDialog<LeaveType>
+        rows={rows} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={(row) => row.name} primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={LEAVE_TYPE_COLUMNS}
+        extra={(row) => row.description && <section aria-label="Description"><h3 className="mb-1 text-sm font-semibold">Description</h3><p className="text-sm text-text-soft">{row.description}</p></section>}
+        footer={(row) => (
+          <>
+            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
+            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
+          </>
+        )}
+      />
       <LeaveTypeFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the leave type ${deleting.name}? This cannot be undone. Archive it instead to keep past leave.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

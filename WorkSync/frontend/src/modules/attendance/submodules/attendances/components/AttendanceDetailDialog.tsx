@@ -5,7 +5,7 @@ import { StateBadge } from '../../../shared/StateBadge';
 import { statusLook } from '../../requests/constants/request.columns';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Button } from '@/components/ui/button';
-import { DetailNav } from '../../../shared/DetailNav';
+import { DetailNav } from '@/components/common/DetailNav';
 import { useAttendanceDay } from '@/hooks/queries/attendance/useAttendances';
 import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { OVERTIME_LABEL } from '../constants/attendance.columns';

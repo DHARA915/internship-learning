@@ -7,7 +7,9 @@ import { useRestrictedPeriodMutations, useRestrictedPeriods } from '@/hooks/quer
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import type { RestrictedPeriod } from '../../../shared/leave.types';
 import { RESTRICTED_PERIOD_COLUMNS, RESTRICTED_PERIOD_PRIMARY_COLUMN, restrictedPeriodFilterSections } from '../constants/restrictedPeriod.columns';
 import { RestrictedPeriodFormDialog, type RestrictedPeriodFormTarget } from '../components/RestrictedPeriodFormDialog';
@@ -20,6 +22,7 @@ export default function RestrictedLeavePage() {
   const [filters, setFilters] = useState<FilterValues>({});
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<RestrictedPeriodFormTarget>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<RestrictedPeriod | null>(null);
   const mutations = useRestrictedPeriodMutations();
   const sections = useMemo(restrictedPeriodFilterSections, []);
@@ -43,7 +46,7 @@ export default function RestrictedLeavePage() {
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.restrictedPeriod.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={RESTRICTED_PERIOD_PRIMARY_COLUMN} columns={RESTRICTED_PERIOD_COLUMNS} emptyTitle="No restricted leave periods found" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32}
+      primaryColumn={RESTRICTED_PERIOD_PRIMARY_COLUMN} columns={RESTRICTED_PERIOD_COLUMNS} emptyTitle="No restricted leave periods found" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.title}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
@@ -52,6 +55,15 @@ export default function RestrictedLeavePage() {
       )}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Restricted Leave" sections={sections} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
+      <LeaveDetailDialog<RestrictedPeriod>
+        rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={(row) => row.title} primaryColumn={RESTRICTED_PERIOD_PRIMARY_COLUMN} columns={RESTRICTED_PERIOD_COLUMNS}
+        footer={(row) => (
+          <>
+            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
+            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
+          </>
+        )}
+      />
       <RestrictedPeriodFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the restricted leave period ${deleting.title}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

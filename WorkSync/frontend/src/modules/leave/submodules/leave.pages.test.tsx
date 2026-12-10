@@ -42,6 +42,8 @@ vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+/** The row's name in the list (a name can also appear in a dialog, so take the first). */
+const firstMatch = (text: string) => screen.getAllByText(text).at(0) as HTMLElement;
 const show = (page: ReactElement) => render(<MemoryRouter>{page}</MemoryRouter>);
 beforeEach(() => { vi.clearAllMocks(); state.grants = new Set(); });
 
@@ -86,6 +88,43 @@ describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove,
     expect(remove()).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(remove()).toHaveBeenCalledWith(id, expect.anything());
+  });
+});
+
+describe.each(PAGES)('$name details window', ({ page, feature, row, dialog, confirm }) => {
+  const detailsName = (title: string) => new RegExp(`^${title}$`);
+  it('clicking a row opens its details with ‹ › and no Edit or Delete for a viewer', async () => {
+    state.grants = new Set([`leave.${feature}.view`]);
+    show(page());
+    await userEvent.click(firstMatch(row));
+    expect(screen.getByRole('dialog', { name: detailsName(row) })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+
+  it('Edit in the details opens the same form, filled', async () => {
+    state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.edit`]);
+    show(page());
+    await userEvent.click(firstMatch(row));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: dialog.replace('Create', 'Update') })).toBeInTheDocument();
+  });
+
+  it('Delete in the details asks first', async () => {
+    state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.delete`]);
+    show(page());
+    await userEvent.click(firstMatch(row));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByText(confirm)).toBeInTheDocument();
+  });
+
+  it('the row’s own action icons do not open the details', async () => {
+    state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.edit`]);
+    show(page());
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`Edit ${row}`) }));
+    expect(screen.queryByRole('dialog', { name: detailsName(row) })).not.toBeInTheDocument();
   });
 });
 

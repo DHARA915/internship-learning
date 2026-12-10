@@ -5,7 +5,9 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useCompanyLeaveMutations, useCompanyLeaves } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
+import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
 import { describeWeeklyOff } from '../../../shared/leave.format';
 import type { CompanyLeave } from '../../../shared/leave.types';
 import { COMPANY_LEAVE_COLUMNS, COMPANY_LEAVE_PRIMARY_COLUMN } from '../constants/companyLeave.columns';
@@ -15,6 +17,7 @@ import { CompanyLeaveFormDialog, type CompanyLeaveFormTarget } from '../componen
 export default function CompanyLeavesPage() {
   const { can } = usePermission();
   const [form, setForm] = useState<CompanyLeaveFormTarget>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<CompanyLeave | null>(null);
   const list = useCompanyLeaves(can(P.companyLeave.view));
   const mutations = useCompanyLeaveMutations();
@@ -33,7 +36,7 @@ export default function CompanyLeavesPage() {
     <LeaveConfigPage<CompanyLeave>
       title="Company Leaves" createLabel="Create" onCreate={can(P.companyLeave.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={COMPANY_LEAVE_PRIMARY_COLUMN} columns={COMPANY_LEAVE_COLUMNS} emptyTitle="No weekly offs yet" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32}
+      primaryColumn={COMPANY_LEAVE_PRIMARY_COLUMN} columns={COMPANY_LEAVE_COLUMNS} emptyTitle="No weekly offs yet" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${describeWeeklyOff(row)}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
@@ -41,6 +44,15 @@ export default function CompanyLeavesPage() {
         </>
       )}
     >
+      <LeaveDetailDialog<CompanyLeave>
+        rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={describeWeeklyOff} columns={COMPANY_LEAVE_COLUMNS}
+        footer={(row) => (
+          <>
+            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
+            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
+          </>
+        )}
+      />
       <CompanyLeaveFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the weekly off ${describeWeeklyOff(deleting)}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

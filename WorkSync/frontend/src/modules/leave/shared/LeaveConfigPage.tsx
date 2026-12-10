@@ -27,6 +27,8 @@ interface LeaveConfigPageProps<T extends { id: number }> {
   primaryColumn?: DataTableColumn<T>;
   rowActions?: (row: T) => ReactNode;
   actionsWidth?: number;
+  /** Clicking a row opens its details window. */
+  onRowClick?: (row: T) => void;
   emptyTitle: string;
   /** Dialogs and drawers of the page. */
   children?: ReactNode;
@@ -37,7 +39,7 @@ interface LeaveConfigPageProps<T extends { id: number }> {
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function LeaveConfigPage<T extends { id: number }>({
-  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, emptyTitle, children,
+  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, children,
 }: LeaveConfigPageProps<T>) {
   useDocumentTitle(title);
   return (
@@ -60,7 +62,7 @@ export function LeaveConfigPage<T extends { id: number }>({
         {error ? (
           <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>
         ) : (
-          <DataTable<T> rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth}
+          <DataTable<T> rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick}
             empty={<EmptyState title={emptyTitle}>{filters.length > 0 && onClearFilters && <Button variant="link" className="text-xs" onClick={onClearFilters}>Clear filters</Button>}</EmptyState>} />
         )}
       </div>
