@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentMonth, monthTitle, shiftMonth } from './monthGrid';
+import { currentMonth, monthTitle, shiftMonth } from './monthMath';
 
 describe('month helpers', () => {
   it('moves between months across the year end and names them', () => {

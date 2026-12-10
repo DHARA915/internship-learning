@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type FullCalendar from '@fullcalendar/react';
 import type { DatesSetArg } from '@fullcalendar/core';
-import { currentMonth } from './monthGrid';
+import { currentMonth } from './monthMath';
 
 /**
  * The state every month calendar shares: the month on screen ("YYYY-MM"), a ref to the calendar, `goTo` to jump to a month, and `onDatesSet`, which

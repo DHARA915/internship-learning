@@ -89,6 +89,7 @@
 - Data access is scoped in the repository/service for every read and write; never trust ids sent by the client.
 - A module's folder layout: `<module>/<module>.routes.tsx`, `index.ts` (public API), `submodules/<name>/{components,constants,hooks,pages,services,types}` and a small `shared/` only for what several submodules use. Do not park a submodule's own types, services or constants in `shared`.
 - Styling uses the Tailwind tokens (`bg-card`, `text-text-soft`, `border-border`, ...) and `cn()`; no hard-coded hex colours or inline styles. State colours come from `stateColors`.
+- File names: two files in one folder must differ by more than letter case or extension (never `monthGrid.ts` next to `MonthGrid.tsx`). Windows and macOS file systems ignore case, so `./MonthGrid` then resolves to the wrong file and the app crashes there while it works on Linux. Name helpers by what they do (`monthMath.ts`) and components by what they are.
 - Comments explain why, not what; no commented-out code; no `console.log`.
 - Every new feature ships with tests (backend rules, frontend behaviour per role) and keeps all existing tests green; update a test only when the behaviour change is intended.
 

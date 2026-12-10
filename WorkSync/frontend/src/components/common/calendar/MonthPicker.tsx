@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
-import { currentMonth, monthTitle } from './monthGrid';
+import { currentMonth, monthTitle } from './monthMath';
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_month, index) => ({ value: String(index + 1), label: monthTitle(`2026-${String(index + 1).padStart(2, '0')}`).split(' ')[0]! }));
 
