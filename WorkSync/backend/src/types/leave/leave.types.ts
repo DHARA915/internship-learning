@@ -44,3 +44,12 @@ export interface LeaveRequest extends Omit<LeaveRequestRow, 'employee_name' | 'b
   leave_type: { id: number; name: string; payment: 'paid' | 'unpaid' };
   can: { edit: boolean; cancel: boolean; delete: boolean };
 }
+
+/** A request in Leave Requests (the approver's list): what the approver may do with it, the employee's balance of that leave type, and who else is off. */
+export interface LeaveApprovalRequest extends Omit<LeaveRequest, 'can'> { can: { approve: boolean; reject: boolean; cancel: boolean } }
+export interface LeaveApprovalDetail extends LeaveApprovalRequest {
+  /** The employee's balance of this leave type (null for a type without a yearly limit). `waiting_days` is what their other waiting requests hold back. */
+  balance: { total_days: number; used_days: number; available_days: number; waiting_days: number } | null;
+  /** Colleagues of the same department on approved leave at the same time (a few names). */
+  on_leave_too: string[];
+}

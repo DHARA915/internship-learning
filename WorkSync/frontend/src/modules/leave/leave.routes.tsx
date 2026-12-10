@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { myLeaveRequestRoutes } from './submodules/my-leave-requests/my-leave-requests.routes';
+import { leaveRequestRoutes } from './submodules/leave-requests/leave-requests.routes';
 import { leaveBalanceRoutes } from './submodules/leave-balance/leave-balance.routes';
 import { assignedLeaveRoutes } from './submodules/assigned-leave/assigned-leave.routes';
 import { leaveTypeRoutes } from './submodules/leave-types/leave-types.routes';
@@ -14,6 +15,7 @@ export const leaveRoutes: RouteObject = {
   children: [
     { index: true, element: <Navigate to="my-leave-requests" replace /> },
     ...myLeaveRequestRoutes,
+    ...leaveRequestRoutes,
     ...leaveBalanceRoutes,
     ...assignedLeaveRoutes,
     ...leaveTypeRoutes,

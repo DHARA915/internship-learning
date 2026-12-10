@@ -47,6 +47,7 @@ export const NAVIGATION: NavItem[] = [
     icon: CircleX,
     children: [
       { label: 'My Leave Requests', to: '/leave/my-leave-requests', permission: P.myLeaveRequest.view },
+      { label: 'Leave Requests', to: '/leave/leave-requests', permission: P.leaveRequest.view },
       { label: 'Leave Balance', to: '/leave/leave-balance', permission: P.leaveBalance.view },
       { label: 'Assigned Leave', to: '/leave/assigned-leave', permission: P.assignedLeave.view },
       { label: 'Leave Types', to: '/leave/leave-types', permission: P.leaveType.view },

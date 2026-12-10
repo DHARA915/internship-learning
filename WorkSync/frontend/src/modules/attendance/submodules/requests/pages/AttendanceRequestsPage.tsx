@@ -28,7 +28,7 @@ import { PageTitle } from '../../../shared/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';
-import { RejectDialog } from '../components/RejectDialog';
+import { RejectDialog } from '@/components/common/RejectDialog';
 import { AttendanceRequestDetailDialog } from '../components/RequestDetailDialog';
 import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from '../types/request.types';
 

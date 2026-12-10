@@ -90,6 +90,8 @@ export const queryKeys = {
   leave: {
     all: ['leave'] as const,
     myRequests: (params: object) => [...queryKeys.leave.all, 'my-requests', params] as const,
+    approvals: (params: object) => [...queryKeys.leave.all, 'approvals', params] as const,
+    approval: (id: number) => [...queryKeys.leave.all, 'approval', id] as const,
     preview: (params: object) => [...queryKeys.leave.all, 'preview', params] as const,
     balances: (params: object) => [...queryKeys.leave.all, 'balances', params] as const,
     assigned: (params: object) => [...queryKeys.leave.all, 'assigned', params] as const,

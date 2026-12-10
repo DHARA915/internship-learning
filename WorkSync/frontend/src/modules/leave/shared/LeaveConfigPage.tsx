@@ -7,6 +7,9 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 
+/** Row checkboxes of the grid: the selected ids, the toggles, and the label a screen reader hears. */
+interface RowSelection<T extends { id: number }> { selected: Set<number>; onToggle: (id: number) => void; onTogglePage: () => void; label?: (row: T) => string }
+
 interface LeaveConfigPageProps<T extends { id: number }> {
   title: string;
   searchText?: string;
@@ -36,6 +39,10 @@ interface LeaveConfigPageProps<T extends { id: number }> {
   summary?: ReactNode;
   /** Tabs between the title bar and the grid (Leave Balance: My Balance / Team Balance). */
   tabs?: ReactNode;
+  /** Row checkboxes (pinned left) for the lists that decide many at once. */
+  selection?: RowSelection<T>;
+  /** The "Select (N)" bar above the grid, with its bulk buttons. */
+  selectionBar?: ReactNode;
   /** Below the grid, for a paged list. */
   pagination?: ReactNode;
   /** Dialogs and drawers of the page. */
@@ -47,7 +54,7 @@ interface LeaveConfigPageProps<T extends { id: number }> {
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function LeaveConfigPage<T extends { id: number }>({
-  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, pagination, children,
+  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, selection, selectionBar, pagination, children,
 }: LeaveConfigPageProps<T>) {
   useDocumentTitle(title);
   return (
@@ -70,10 +77,11 @@ export function LeaveConfigPage<T extends { id: number }>({
       {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} />}
       <div className="rounded-md bg-card p-2 shadow-card">
         {quickFilters && <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2"><span />{quickFilters}</div>}
+        {selectionBar && <div className="mx-1 mb-3">{selectionBar}</div>}
         {error ? (
           <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>
         ) : (
-          <DataTable<T> rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick}
+          <DataTable<T> rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick} selection={selection}
             empty={<EmptyState title={emptyTitle}>{filters.length > 0 && onClearFilters && <Button variant="link" className="text-xs" onClick={onClearFilters}>Clear filters</Button>}</EmptyState>} />
         )}
         {pagination}

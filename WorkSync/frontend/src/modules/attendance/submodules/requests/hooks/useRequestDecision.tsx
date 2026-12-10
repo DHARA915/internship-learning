@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAttendanceRequests';
-import { RejectDialog } from '../components/RejectDialog';
+import { RejectDialog } from '@/components/common/RejectDialog';
 import type { RequestKind } from '../types/request.types';
 
 export const APPROVE_MESSAGE: Record<RequestKind, string> = {

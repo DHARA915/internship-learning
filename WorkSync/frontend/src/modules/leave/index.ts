@@ -14,3 +14,5 @@ export { assignedLeaveService } from './submodules/assigned-leave/services/assig
 export type * from './submodules/assigned-leave/types/assignedLeave.types';
 export { leaveRequestService } from './submodules/my-leave-requests/services/leaveRequest.service';
 export type * from './submodules/my-leave-requests/types/leaveRequest.types';
+export { leaveApprovalService } from './submodules/leave-requests/services/leaveApproval.service';
+export type * from './submodules/leave-requests/types/leaveApproval.types';

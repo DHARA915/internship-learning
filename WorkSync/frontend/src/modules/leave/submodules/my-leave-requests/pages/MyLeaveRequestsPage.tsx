@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Ban, FileText, SquarePen, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { Ban, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
@@ -17,26 +17,11 @@ import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../constants/leaveStatus';
 import { useListFilters } from '../../../shared/useListFilters';
 import type { LeaveRequest } from '../types/leaveRequest.types';
 import { LeaveBalanceCards } from '../components/LeaveBalanceCards';
+import { RequestExtra } from '../components/RequestExtra';
 import { ApplyLeaveDialog, type ApplyLeaveTarget } from '../components/ApplyLeaveDialog';
 import { MY_REQUEST_COLUMNS, MY_REQUEST_PRIMARY_COLUMN, myRequestFilterSections } from '../constants/myRequest.columns';
 
 const STATUS_FILTER = { key: 'status', label: 'Status', type: 'select' as const, options: Object.entries(LEAVE_STATUS).map(([value, status]) => ({ value, label: status.label })) };
-
-/** In a request's details: why it was decided that way, what the employee wrote, and the attached file. */
-function RequestExtra({ row }: { row: LeaveRequest }): ReactNode {
-  return (
-    <>
-      {row.decision_reason && <section aria-label="Decision"><h3 className="mb-1 text-sm font-semibold">{row.status === 'rejected' ? 'Reason for rejection' : 'Decision'}</h3><p className="text-sm text-text-soft">{row.decision_reason}</p></section>}
-      <section aria-label="Description"><h3 className="mb-1 text-sm font-semibold">Description</h3><p className="text-sm whitespace-pre-line text-text-soft">{row.description}</p></section>
-      {row.attachment_url && (
-        <section aria-label="Attachment">
-          <h3 className="mb-1 text-sm font-semibold">Attachment</h3>
-          <a href={row.attachment_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"><FileText className="size-4" />{row.attachment_name ?? 'Attachment'}</a>
-        </section>
-      )}
-    </>
-  );
-}
 
 /**
  * Leave → My Leave Requests: the signed-in employee's own leave. The balances sit above the list; Apply opens the form (with a live check of the days and

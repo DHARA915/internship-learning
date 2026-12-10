@@ -11,6 +11,7 @@ import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.
 import { leaveRequestSchema, type LeaveRequestInput, type MyRequestQuery, type PreviewQuery } from '../../validators/leave/leave.request.validator.js';
 import type { LeaveRequest, LeaveRequestRow, LeaveTypeRow as LeaveType } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import { shapeRequest } from './leave.request.mapper.js';
 import { audit, invalid, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS.myLeaveRequest;
@@ -33,11 +34,10 @@ function ownerOf(access: ResolvedAccess): number {
 }
 
 function toRequest(row: LeaveRequestRow, access: ResolvedAccess): LeaveRequest {
-  const { employee_id: employeeId, employee_name: name, badge_id: badgeId, photo_url: photoUrl, leave_type_id: leaveTypeId, leave_type_name: leaveTypeName, payment, ...rest } = row;
   const can = (key: string) => accessService.can(access, key);
   const started = row.start_date <= companyToday();
   return {
-    ...rest, employee: { id: employeeId, name, badge_id: badgeId, photo_url: photoUrl }, leave_type: { id: leaveTypeId, name: leaveTypeName, payment },
+    ...shapeRequest(row),
     can: {
       edit: can(keys.edit) && (row.status === 'requested' || row.status === 'rejected'),
       // A waiting request can always be withdrawn; an approved one only before it starts (after that HR cancels it).
@@ -208,11 +208,15 @@ export const leaveRequestService = {
     return { id };
   },
 
-  /** Download check for an attachment: the employee who made the request (Super Admin too). Approvers are added with Leave Requests. */
+  /** Download check for an attachment: the employee who made the request, and whoever may see that employee's leave requests (their manager, HR); Super Admin too. */
   async requireFileAccess(access: ResolvedAccess, url: string) {
     const owner = await repo.attachmentOwner(url);
     if (owner === undefined) throw AppError.notFound();
     if (access.all || (owner === access.employeeId && accessService.can(access, keys.view))) return;
+    if (owner !== access.employeeId && accessService.can(access, PERMISSION_KEYS.leaveRequest.view)) {
+      await accessService.requireReach(access, PERMISSION_KEYS.leaveRequest.view, [owner]);
+      return;
+    }
     throw AppError.forbidden();
   },
 };

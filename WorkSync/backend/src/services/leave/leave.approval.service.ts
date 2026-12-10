@@ -1,0 +1,128 @@
+import { PERMISSION_KEYS } from '../../permissions/index.js';
+import { AppError } from '../../utils/AppError.js';
+import { accessService } from '../access/access.service.js';
+import { leaveRequestRepository as repo } from '../../repositories/leave/leave.request.repository.js';
+import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.leaveType.repository.js';
+import type { ApprovalQuery } from '../../validators/leave/leave.approval.validator.js';
+import type { LeaveApprovalDetail, LeaveApprovalRequest, LeaveRequestRow } from '../../types/leave/leave.types.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+import { shapeRequest } from './leave.request.mapper.js';
+import { audit, type Actor } from './leave.shared.js';
+
+const keys = PERMISSION_KEYS.leaveRequest;
+const NOT_FOUND = 'Leave request not found';
+const plural = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
+
+/** Nobody decides their own leave, except Super Admin. */
+const decidesOwn = (access: ResolvedAccess, employeeId: number) => !access.all && access.employeeId === employeeId;
+
+function toApproval(row: LeaveRequestRow, access: ResolvedAccess): LeaveApprovalRequest {
+  const others = !decidesOwn(access, row.employee_id);
+  const waiting = row.status === 'requested';
+  return {
+    ...shapeRequest(row),
+    can: {
+      approve: others && waiting && accessService.can(access, keys.approve), reject: others && waiting && accessService.can(access, keys.approve),
+      // HR takes approved leave back (also leave that has already started); the employee can only do that before it starts.
+      cancel: others && row.status === 'approved' && accessService.can(access, keys.edit),
+    },
+  };
+}
+
+/** The request, if the signed-in approver's scope reaches its employee (anything else is "not found"). Leave of the approver's own is never here. */
+async function findInScope(access: ResolvedAccess, id: number, key: string): Promise<LeaveRequestRow> {
+  accessService.require(access, key);
+  const request = await repo.findById(id);
+  if (!request || decidesOwn(access, request.employee_id)) throw AppError.notFound(NOT_FOUND);
+  try { await accessService.requireReach(access, key, [request.employee_id]); } catch { throw AppError.notFound(NOT_FOUND); }
+  return request;
+}
+
+/**
+ * Leave → Leave Requests: whoever holds the approve permission for the employee (their reporting manager, HR) decides. Approving spends the days from the
+ * balance in one transaction with the row locked, and checks the balance again at that moment (HR may have lowered it since the request was made).
+ * Rejecting needs a reason. HR can also cancel approved leave, which gives its days back.
+ */
+export const leaveApprovalService = {
+  async list(access: ResolvedAccess, query: ApprovalQuery) {
+    const ctx = accessService.require(access, keys.view);
+    const { rows, total } = await repo.listInScope(query, ctx, access.employeeId);
+    return { data: rows.map((row) => toApproval(row, access)), total, page: query.page, per_page: query.per_page };
+  },
+
+  /** One request with what a decision needs: the employee's balance of this type, and who else is off. */
+  async get(access: ResolvedAccess, id: number): Promise<LeaveApprovalDetail> {
+    const request = await findInScope(access, id, keys.view);
+    const leaveType = await typeRepo.findById(request.leave_type_id);
+    const [balance, waiting, onLeaveToo] = await Promise.all([
+      leaveType && leaveType.total_days > 0 ? repo.balanceOf(request.employee_id, request.leave_type_id) : undefined,
+      repo.waitingDays(request.employee_id, request.leave_type_id, request.id),
+      repo.onLeaveToo(request.employee_id, request.start_date, request.end_date),
+    ]);
+    return {
+      ...toApproval(request, access),
+      balance: balance ? { total_days: balance.total_days, used_days: balance.used_days, available_days: balance.total_days - balance.used_days, waiting_days: waiting } : null,
+      on_leave_too: onLeaveToo,
+    };
+  },
+
+  /** Approve a waiting request: its days come off the balance (the balance must still cover them). */
+  async approve(actor: Actor, id: number, note: string | null = null) {
+    const request = await findInScope(actor.access, id, keys.approve);
+    await repo.transaction(async (trx) => {
+      if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
+      const leaveType = await typeRepo.findById(request.leave_type_id);
+      if (leaveType && leaveType.total_days > 0) {
+        const balance = await repo.lockBalance(request.employee_id, leaveType.id, trx);
+        if (!balance) throw AppError.conflict(`${request.employee_name} has no ${leaveType.name} balance. Add days in Assigned Leave first.`);
+        const free = balance.total_days - balance.used_days;
+        if (request.days > free) throw AppError.conflict(`${request.employee_name} has only ${plural(free)} left of ${leaveType.name}, so ${plural(request.days)} cannot be approved. Reject it, or add days in Assigned Leave.`);
+      }
+      await repo.deduct(request, actor.userId, trx);
+      await repo.update(id, { status: 'approved', decided_by: actor.userId, decided_at: new Date(), decision_reason: note }, trx);
+    });
+    await audit(actor, 'request', 'approve', id, { employee_id: request.employee_id, days: request.days, leave_type: request.leave_type_name });
+    return this.get(actor.access, id);
+  },
+
+  /** Reject a waiting request with a reason. Nothing was taken from the balance, so nothing goes back. */
+  async reject(actor: Actor, id: number, reason: string) {
+    const request = await findInScope(actor.access, id, keys.approve);
+    await repo.transaction(async (trx) => {
+      if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
+      await repo.update(id, { status: 'rejected', decided_by: actor.userId, decided_at: new Date(), decision_reason: reason }, trx);
+    });
+    await audit(actor, 'request', 'reject', id, { employee_id: request.employee_id, leave_type: request.leave_type_name });
+    return this.get(actor.access, id);
+  },
+
+  /** HR cancels approved leave (also leave that has started): its days go back to the balance. */
+  async cancel(actor: Actor, id: number, reason: string | null) {
+    const request = await findInScope(actor.access, id, keys.edit);
+    await repo.transaction(async (trx) => {
+      if ((await repo.lockStatus(id, trx)) !== 'approved') throw AppError.conflict('Only approved leave can be cancelled here. Reject a waiting request instead.');
+      await repo.refund(request, actor.userId, trx);
+      await repo.update(id, { status: 'cancelled', decided_by: actor.userId, decided_at: new Date(), decision_reason: reason }, trx);
+    });
+    await audit(actor, 'request', 'cancel', id, { employee_id: request.employee_id, days: request.days, leave_type: request.leave_type_name });
+    return this.get(actor.access, id);
+  },
+
+  /** Decide many: each one on its own, so one that cannot be approved (for example not enough balance) does not stop the rest. */
+  async bulk(actor: Actor, ids: number[], decision: 'approve' | 'reject', reason: string | null) {
+    if (decision === 'reject' && !reason) throw AppError.unprocessable('Reason is required', { reason: 'Reason is required' });
+    const skipped: { id: number; reason: string }[] = [];
+    let done = 0;
+    for (const id of ids) {
+      try {
+        if (decision === 'approve') await this.approve(actor, id, reason);
+        else await this.reject(actor, id, reason as string);
+        done += 1;
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        skipped.push({ id, reason: error.message });
+      }
+    }
+    return { done, skipped };
+  },
+};

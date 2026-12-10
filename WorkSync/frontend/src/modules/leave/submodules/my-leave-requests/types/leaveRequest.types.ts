@@ -8,6 +8,8 @@ export interface LeaveRequest {
   employee: { id: number; name: string; badge_id: string | null; photo_url: string | null }; leave_type: { id: number; name: string; payment: 'paid' | 'unpaid' };
   can: { edit: boolean; cancel: boolean; delete: boolean };
 }
+/** What a request is, whoever looks at it (the columns and details are written once on this; `can` differs per list). */
+export type LeaveRequestFacts = Omit<LeaveRequest, 'can'>;
 export interface LeaveRequestPage { data: LeaveRequest[]; total: number; page: number; per_page: number }
 export interface MyRequestParams { status?: string; leave_type_id?: string; date_from?: string; date_to?: string; page: number; per_page: number }
 export interface LeaveRequestBody {

@@ -1,7 +1,10 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
+import { applyEmployeeScope } from '../access/access.scope.js';
+import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { HolidayDates, WeeklyOffRule } from '../../utils/leaveCalendar.js';
 import type { LeaveBreakdown, LeaveRequestRow, LeaveRequestStatus } from '../../types/leave/leave.types.js';
+import type { ApprovalQuery } from '../../validators/leave/leave.approval.validator.js';
 import type { MyRequestQuery } from '../../validators/leave/leave.request.validator.js';
 
 /** A query runs on the plain connection, or inside a transaction when a rule must read and write under one lock. */
@@ -44,6 +47,38 @@ export const leaveRequestRepository = {
       query.clone().select(COLUMNS()).orderBy('r.start_date', 'desc').orderBy('r.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
     ]);
     return { rows: (rows as RawRequest[]).map(shape), total: Number(counted?.count ?? 0) };
+  },
+
+  /**
+   * Leave Requests (the approver's list): the requests of the people the scope reaches, never the approver's own (those are in My Leave Requests).
+   * Waiting requests come first, then the newest dates.
+   */
+  async listInScope(filters: ApprovalQuery, ctx: ScopeCtx, selfId: number | null): Promise<{ rows: LeaveRequestRow[]; total: number }> {
+    const query = applyEmployeeScope(base(db).where('e.is_active', true), 'e.id', ctx);
+    if (selfId !== null) query.whereNot('r.employee_id', selfId);
+    if (filters.status) query.where('r.status', filters.status);
+    if (filters.leave_type_id) query.where('r.leave_type_id', filters.leave_type_id);
+    if (filters.employee_id) query.where('r.employee_id', filters.employee_id);
+    if (filters.name_or_badge) {
+      const like = `%${filters.name_or_badge}%`;
+      query.where((condition) => condition.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like));
+    }
+    if (filters.date_from) query.where('r.end_date', '>=', filters.date_from);
+    if (filters.date_to) query.where('r.start_date', '<=', filters.date_to);
+    const [[counted], rows] = await Promise.all([
+      query.clone().count<{ count: string }[]>('r.id as count'),
+      query.clone().select(COLUMNS()).orderByRaw("(r.status = 'requested') desc").orderBy('r.start_date', 'desc').orderBy('r.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
+    ]);
+    return { rows: (rows as RawRequest[]).map(shape), total: Number(counted?.count ?? 0) };
+  },
+
+  /** Colleagues of the employee's department on approved leave while this one runs (their names, a few). */
+  async onLeaveToo(employeeId: number, from: string, to: string, limit = 5): Promise<string[]> {
+    const rows = await db('leave_requests as r').join('employees as e', 'e.id', 'r.employee_id').join('employee_work_info as w', 'w.employee_id', 'e.id')
+      .where('r.status', 'approved').whereNot('r.employee_id', employeeId).where('r.start_date', '<=', to).andWhere('r.end_date', '>=', from).where('e.is_active', true)
+      .whereRaw('w.department_id is not null and w.department_id = (select department_id from employee_work_info where employee_id = ?)', [employeeId])
+      .distinct(db.raw(`${NAME} as name`)).orderBy('name').limit(limit);
+    return rows.map((row) => row.name as string);
   },
 
   async findById(id: number, executor: Executor = db): Promise<LeaveRequestRow | undefined> {
