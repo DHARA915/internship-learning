@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import { SquarePen } from 'lucide-react';
-import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { DetailNav } from '../../../shared/DetailNav';
-import { useAttendanceDay, useAttendanceMutations } from '@/hooks/queries/attendance/useAttendances';
+import { useAttendanceDay } from '@/hooks/queries/attendance/useAttendances';
 import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { OVERTIME_LABEL } from '../constants/attendance.columns';
 import type { AttendanceDay } from '../types/attendance.types';
@@ -22,26 +19,19 @@ const REQUEST_TONE = { requested: 'warning', approved: 'success', rejected: 'dan
 export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onEdit, onAsk, onReview }: {
   dayId: number | null; /** The days of the list behind this window, for ‹ ›. */ dayIds: number[]; onNavigate: (id: number) => void; onClose: () => void; onEdit: (target: SessionFormTarget) => void;
   /** The employee asks about this day (confirm it or change its times). */
-  onAsk: (day: AttendanceDay) => void; onReview: () => void;
+  onAsk: (day: AttendanceDay) => void; /** Opens a waiting request (confirmation / time change, or overtime) to approve or reject it. */ onReview: (requestId: number) => void;
 }) {
   const { data: day, isPending, isError } = useAttendanceDay(dayId ?? undefined);
-  const mutations = useAttendanceMutations();
-  const [locking, setLocking] = useState(false);
   if (!dayId) return null;
-  // Confirming is about the day's hours only; overtime has its own request. Shown to people who may confirm this day.
-  const lock = () => day && mutations.validate.mutate({ ids: [day.id], validated: true }, {
-    onSuccess: () => { toast.success('Day confirmed.'); setLocking(false); }, onError: (error) => { toast.error(error.message); setLocking(false); },
-  });
   // Every button says what it does; which ones show depends on who is looking at which day (the server decides, `can`).
   const footer = day ? (
     <>
       {day.can.request && <Button variant="outline" onClick={() => onAsk(day)}>{day.is_validated ? 'Request a Time Change' : 'Ask About This Day'}</Button>}
-      {day.can.review && <Button variant="outline" onClick={onReview}>Review Request</Button>}
-      {day.can.validate && day.clock_status !== 'working' && !day.is_validated && <Button disabled={mutations.validate.isPending} onClick={() => setLocking(true)}>Confirm Day</Button>}
+      {day.can.review && day.open_request && <Button variant="outline" onClick={() => onReview(day.open_request!.id)}>Review Request</Button>}
+      {day.can.review_overtime && day.open_overtime && <Button variant="outline" onClick={() => onReview(day.open_overtime!.id)}>Review Overtime Request</Button>}
     </>
   ) : undefined;
   return (
-    <>
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="lg" title={day ? `${day.employee.name} · ${day.attendance_date}` : 'Attendance'} footer={footer} headerActions={<DetailNav ids={dayIds} current={dayId} onNavigate={onNavigate} />}>
         {isPending && <p className="text-sm text-text-soft">Loading…</p>}
@@ -102,8 +92,5 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
         )}
       </DialogContent>
     </Dialog>
-      <ConfirmDialog open={locking} title="Confirm and lock?" message={<>Are you sure? This day will be confirmed and locked. <strong>This action cannot be reverted.</strong></>}
-        confirmLabel="Yes, Confirm" busy={mutations.validate.isPending} onConfirm={lock} onOpenChange={setLocking} />
-    </>
   );
 }

@@ -21,8 +21,9 @@ interface Props {
   onClose: () => void;
   onApprove: (row: AttendanceRequest) => void;
   onReject: (row: AttendanceRequest) => void;
-  onEdit: (row: AttendanceRequest) => void;
-  onDelete: (row: AttendanceRequest) => void;
+  /** Left out where the window is only for deciding (opened from a day's row). */
+  onEdit?: (row: AttendanceRequest) => void;
+  onDelete?: (row: AttendanceRequest) => void;
 }
 
 /**
@@ -44,7 +45,7 @@ export function AttendanceRequestDetailDialog({ row, rows, onNavigate, onClose, 
     ...(row.decided_by ? [['Decided by', `${row.decided_by}${row.decision_reason ? `: ${row.decision_reason}` : ''}`] as [string, ReactNode]] : []),
   ];
   const wide = new Set(['Reason', 'Why the Day is Pending', 'Decided by']);
-  const buttons = row.can.approve || row.can.reject || row.can.edit || row.can.delete;
+  const buttons = row.can.approve || row.can.reject || (onEdit && row.can.edit) || (onDelete && row.can.delete);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title="Details" size="md" headerActions={<DetailNav ids={rows.map((item) => item.id)} current={row.id} onNavigate={(id) => { const target = rows.find((item) => item.id === id); if (target) onNavigate(target); }} />}
@@ -52,8 +53,8 @@ export function AttendanceRequestDetailDialog({ row, rows, onNavigate, onClose, 
           <div className="grid w-full grid-cols-2 gap-2 sm:flex">
             {row.can.approve && <Button className="flex-1 bg-success hover:bg-success/90" onClick={() => onApprove(row)}><Check className="size-3.5" /> {APPROVE_LABEL[row.kind]}</Button>}
             {row.can.reject && <Button variant="destructive" className="flex-1" onClick={() => onReject(row)}><CircleX className="size-3.5" /> Reject</Button>}
-            {row.can.edit && <Button variant="secondary" className="flex-1" onClick={() => onEdit(row)}><SquarePen className="size-3.5" /> Edit</Button>}
-            {row.can.delete && <Button variant="destructive" className="flex-1" onClick={() => onDelete(row)}><Trash2 className="size-3.5" /> Delete</Button>}
+            {onEdit && row.can.edit && <Button variant="secondary" className="flex-1" onClick={() => onEdit(row)}><SquarePen className="size-3.5" /> Edit</Button>}
+            {onDelete && row.can.delete && <Button variant="destructive" className="flex-1" onClick={() => onDelete(row)}><Trash2 className="size-3.5" /> Delete</Button>}
           </div>
         ) : undefined}>
         <div className="flex items-center gap-3">

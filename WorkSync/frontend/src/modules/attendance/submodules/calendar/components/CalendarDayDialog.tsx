@@ -2,7 +2,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useAttendanceCalendarDay } from '@/hooks/queries/attendance/useAttendanceCalendar';
-import { CREDIT_LABEL, CREDIT_TONE, formatHoursMinutes } from '../../../shared/attendance.format';
+import { CREDIT_LABEL, CREDIT_TONE, formatDurationText } from '../../../shared/attendance.format';
 import type { CalendarParams } from '../types/calendar.types';
 
 /** One day of the calendar: the people who worked it and were Confirmed, with their times. */
@@ -27,13 +27,13 @@ export function CalendarDayDialog({ date, params, onClose }: { date: string | nu
               <span className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-text-soft">
                 <span>{entry.shift ?? 'No shift'}</span>
                 <span>{entry.check_in_time ?? '-'} → {entry.check_out_time ?? '-'}</span>
-                <span>Worked {formatHoursMinutes(entry.worked_minutes)}</span>
+                <span>Worked {formatDurationText(entry.worked_minutes)}</span>
                 {entry.day_credit && <Badge tone={CREDIT_TONE[entry.day_credit]}>{CREDIT_LABEL[entry.day_credit]}</Badge>}
-                {entry.break_minutes > 0 && <span>Break {formatHoursMinutes(entry.break_minutes)}</span>}
-                {entry.late_minutes > 0 && <Badge tone="danger">Late {formatHoursMinutes(entry.late_minutes)}</Badge>}
-                {entry.early_out_minutes > 0 && <Badge tone="warning">Early out {formatHoursMinutes(entry.early_out_minutes)}</Badge>}
-                {entry.short_minutes > 0 && <Badge tone="warning">Short {formatHoursMinutes(entry.short_minutes)}</Badge>}
-                {entry.approved_overtime_minutes > 0 && <Badge tone="success">OT {formatHoursMinutes(entry.approved_overtime_minutes)}</Badge>}
+                {entry.break_minutes > 0 && <span>Break {formatDurationText(entry.break_minutes)}</span>}
+                {entry.late_minutes > 0 && <Badge tone="danger">Late {formatDurationText(entry.late_minutes)}</Badge>}
+                {entry.early_out_minutes > 0 && <Badge tone="warning">Early out {formatDurationText(entry.early_out_minutes)}</Badge>}
+                {entry.short_minutes > 0 && <Badge tone="warning">Short {formatDurationText(entry.short_minutes)}</Badge>}
+                {entry.approved_overtime_minutes > 0 && <Badge tone="success">OT {formatDurationText(entry.approved_overtime_minutes)}</Badge>}
               </span>
             </li>
           ))}

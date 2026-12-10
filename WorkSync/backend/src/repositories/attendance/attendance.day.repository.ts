@@ -10,6 +10,9 @@ const WORK_INFO_FILTERS = ['company_id', 'department_id', 'job_position_id', 'wo
 /** The time-correction or confirmation request waiting for the day (the Attendances lists show it and hide "Confirm" while it waits). */
 const OPEN_REQUEST = (field: 'id' | 'kind') => db.raw(`(select r.${field} from attendance_requests r where r.employee_id = t.employee_id and r.attendance_date = t.attendance_date
   and r.status = 'requested' and r.kind in ('attendance', 'confirmation') order by r.id desc limit 1) as open_request_${field}`);
+/** The overtime request waiting for the day (the approver opens it from the row). */
+const OPEN_OVERTIME = db.raw(`(select r.id from attendance_requests r where r.employee_id = t.employee_id and r.attendance_date = t.attendance_date
+  and r.status = 'requested' and r.kind = 'overtime' order by r.id desc limit 1) as open_overtime_id`);
 const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD') as ${alias}`);
 
 export interface DayRow {
@@ -17,7 +20,7 @@ export interface DayRow {
   shift_id: number | null; shift_name: string | null; shift_start: Date | null; shift_end: Date | null; first_in: Date | null; last_out: Date | null;
   worked_minutes: number; break_minutes: number; late_minutes: number; early_out_minutes: number; short_minutes: number; overtime_minutes: number;
   approved_overtime_minutes: number; ot_status: string; clock_status: string; is_validated: boolean; source: string; notes: string | null; minimum_minutes: number; grace_minutes: number;
-  open_request_id: number | null; open_request_kind: 'attendance' | 'confirmation' | null;
+  open_request_id: number | null; open_request_kind: 'attendance' | 'confirmation' | null; open_overtime_id: number | null;
 }
 
 /** Narrows a query on `employees as e` to my own days (`own`) or my team's, without my own (`team`); `ctx` carries the permission's scope. */
@@ -63,7 +66,7 @@ export const attendanceDayRepository = {
       .select('t.id', 't.employee_id', db.raw(`${NAME('e')} as employee_name`), 'e.badge_id', 'e.photo_url', DATE('t.attendance_date', 'attendance_date'),
         't.shift_id', 's.name as shift_name', 't.shift_start', 't.shift_end', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
         't.short_minutes', 't.overtime_minutes', 't.approved_overtime_minutes', 't.ot_status', 't.clock_status', 't.is_validated', 't.source', 't.notes', 't.minimum_minutes', 't.grace_minutes',
-        OPEN_REQUEST('id'), OPEN_REQUEST('kind'));
+        OPEN_REQUEST('id'), OPEN_REQUEST('kind'), OPEN_OVERTIME);
     return { rows: rows as DayRow[], total: Number(counted?.count ?? 0) };
   },
 
@@ -72,11 +75,7 @@ export const attendanceDayRepository = {
       .first('t.id', 't.employee_id', db.raw(`${NAME('e')} as employee_name`), 'e.badge_id', 'e.photo_url', DATE('t.attendance_date', 'attendance_date'),
         't.shift_id', 's.name as shift_name', 't.shift_start', 't.shift_end', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
         't.short_minutes', 't.overtime_minutes', 't.approved_overtime_minutes', 't.ot_status', 't.clock_status', 't.is_validated', 't.source', 't.notes', 't.minimum_minutes', 't.grace_minutes',
-        OPEN_REQUEST('id'), OPEN_REQUEST('kind'));
-  },
-
-  async byIds(ids: number[]): Promise<Pick<DayRow, 'id' | 'employee_id' | 'attendance_date' | 'clock_status' | 'is_validated'>[]> {
-    return db('attendances').whereIn('id', ids).select('id', 'employee_id', DATE('attendance_date', 'attendance_date'), 'clock_status', 'is_validated');
+        OPEN_REQUEST('id'), OPEN_REQUEST('kind'), OPEN_OVERTIME);
   },
 
   sessions(attendanceId: number, executor: Executor = db) {
@@ -107,13 +106,6 @@ export const attendanceDayRepository = {
 
   async patchDay(id: number, patch: Record<string, unknown>, executor: Executor = db) {
     await executor('attendances').where({ id }).update({ ...patch, updated_at: db.fn.now() });
-  },
-
-  /** Which of these days have a time-correction or confirmation request waiting (they are decided as requests, not confirmed directly). */
-  async daysWithOpenRequest(ids: number[]): Promise<number[]> {
-    const rows = await db('attendance_requests as r').join('attendances as t', (join) => join.on('t.employee_id', 'r.employee_id').andOn('t.attendance_date', 'r.attendance_date'))
-      .whereIn('t.id', ids).where('r.status', 'requested').whereIn('r.kind', ['attendance', 'confirmation']).distinct('t.id');
-    return rows.map((row: { id: number }) => row.id);
   },
 
   async setValidated(ids: number[], validated: boolean, userId: number, executor: Executor = db) {

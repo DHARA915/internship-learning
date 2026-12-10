@@ -12,7 +12,7 @@ vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (a
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/services/attendance/attendance.day.service.js', () => ({
-  attendanceDayService: { list: vi.fn(), exportCsv: vi.fn(), get: vi.fn(), validate: vi.fn(), create: vi.fn(), editSession: vi.fn(), remove: vi.fn() },
+  attendanceDayService: { list: vi.fn(), exportCsv: vi.fn(), get: vi.fn(), create: vi.fn(), editSession: vi.fn(), remove: vi.fn() },
 }));
 vi.mock('../../../src/services/attendance/attendance.request.service.js', () => ({
   attendanceRequestService: { list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), approve: vi.fn(), reject: vi.fn(), bulk: vi.fn() },
@@ -62,23 +62,20 @@ describe('/api/attendance/attendances', () => {
     expect((await agent.get('/api/attendance/attendances')).status).toBe(403);
     expect((await agent.get('/api/attendance/attendances/1')).status).toBe(403);
     expect((await agent.get('/api/attendance/attendances/export')).status).toBe(403);
-    expect((await agent.post('/api/attendance/attendances/validate').send({ ids: [1], validated: true })).status).toBe(403);
     expect((await agent.put('/api/attendance/attendances/1/sessions/2').send({ check_in_date: '2026-12-08', check_in_time: '09:00', check_out_date: '2026-12-08', check_out_time: '18:00' })).status).toBe(403);
     expect((await agent.delete('/api/attendance/attendances/1')).status).toBe(403);
     expect(days.list).not.toHaveBeenCalled();
   });
 
-  it('validates the bodies (ids, HH:MM times) before reaching the service', async () => {
-    const agent = await signedIn(grants('all', 'attendance.attendance.validate', 'attendance.attendance.edit', 'attendance.attendance.create'));
-    expect((await agent.post('/api/attendance/attendances/validate').send({ ids: [], validated: true })).status).toBe(422);
-    expect((await agent.post('/api/attendance/attendances/validate').send({ ids: [1] })).status).toBe(422);
+  it('there is no direct confirm: a day is only confirmed by deciding a request', async () => {
+    const agent = await signedIn(grants('all', 'attendance.attendance.validate', 'attendance.attendance.edit'));
+    expect((await agent.post('/api/attendance/attendances/validate').send({ ids: [1], validated: true })).status).toBe(404);
+  });
+
+  it('validates the bodies (HH:MM times) before reaching the service', async () => {
+    const agent = await signedIn(grants('all', 'attendance.attendance.edit', 'attendance.attendance.create'));
     expect((await agent.put('/api/attendance/attendances/1/sessions/2').send({ check_in_date: '2026-12-08', check_in_time: '9am', check_out_date: '2026-12-08', check_out_time: '18:00' })).status).toBe(422);
     expect((await agent.post('/api/attendance/attendances').send({ employee_id: 3, attendance_date: 'x' })).status).toBe(422);
-    expect(days.validate).not.toHaveBeenCalled();
-    days.validate.mockResolvedValue({ updated: 2 });
-    const done = await agent.post('/api/attendance/attendances/validate').send({ ids: [1, 2], validated: true });
-    expect(done.status).toBe(200);
-    expect(days.validate.mock.calls[0]).toEqual([expect.anything(), [1, 2], true, 5]);
   });
 
   it('a bad id is a 404 and delete answers 204', async () => {

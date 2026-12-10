@@ -21,6 +21,16 @@ describe('Attendance filter drawers', () => {
     expect(optionsOf(sections, 'employee_id').map((option) => option.label)).toEqual(['Daniel', 'Hannah']);
     expect(optionsOf(sections, 'reporting_manager_id').map((option) => option.label)).toEqual(['Daniel']);
   });
+  it('Reporting Manager (and Employee) follow the chosen Department: only that department’s people are offered', () => {
+    const inSales = { ...lookups, departments: [{ id: 4, name: 'Sales' }, { id: 5, name: 'Engineering' }],
+      managers: [{ id: 1, name: 'Daniel', department_id: 5 }, { id: 7, name: 'Olivia', department_id: 4 }], employees: [{ id: 1, name: 'Daniel', department_id: 5 }, { id: 8, name: 'Ava', department_id: 4 }] } as ScopedLookups;
+    const sections = workInfoSections(inSales);
+    const optionsFor = (key: string, values: Record<string, string>) => ((field(sections, key) as { options: (filterValues: Record<string, string>) => { label: string }[] }).options(values)).map((option) => option.label);
+    expect(optionsFor('reporting_manager_id', {})).toEqual(['Daniel', 'Olivia']);
+    expect(optionsFor('reporting_manager_id', { department_id: '4' })).toEqual(['Olivia']);
+    expect(optionsFor('reporting_manager_id', { department_id: '5' })).toEqual(['Daniel']);
+    expect(optionsFor('employee_id', { department_id: '4' })).toEqual(['Ava']);
+  });
   it('is empty, not crashing, before the lookups arrive', () => {
     expect(optionsOf(workInfoSections(undefined), 'employee_id')).toEqual([]);
   });

@@ -33,19 +33,19 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
     worked_minutes: row.worked_minutes, break_minutes: row.break_minutes, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
     short_minutes: row.short_minutes, overtime_minutes: row.overtime_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
     ot_status: row.ot_status as AttendanceDay['ot_status'], clock_status: row.clock_status as AttendanceDay['clock_status'], is_validated: row.is_validated,
-    source: row.source, notes: row.notes, open_request: open,
+    source: row.source, notes: row.notes, open_request: open, open_overtime: row.open_overtime_id ? { id: row.open_overtime_id } : null,
     pending_reasons: pendingReasons({
       clock_status: row.clock_status, is_validated: row.is_validated, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
       short_minutes: row.short_minutes, source: row.source, request_waiting: !!open,
     }),
     can: {
-      // Confirming or un-confirming directly: not while a request for the day waits (that request is decided instead).
-      validate: others && !running && !open && can(keys.attendance.validate),
       edit: others && !running && !row.is_validated && can(keys.attendance.edit),
       delete: others && !running && can(keys.attendance.delete),
       // The employee asks about their own closed day (to confirm it, or to correct its times) while nothing is waiting.
       request: own && !running && !open && can(keys.attendanceRequest.create),
+      // A day is only ever confirmed by deciding a request: the employee's confirmation / time change, or (for overtime) the overtime request.
       review: !!open && can(keys.attendanceRequest.approve) && (access.all || !own) && (open.kind !== 'confirmation' || can(keys.attendance.validate)),
+      review_overtime: !!row.open_overtime_id && can(keys.attendanceRequest.approve) && can(keys.attendance.approveOvertime) && (access.all || !own),
     },
   };
 }
@@ -91,23 +91,6 @@ export const attendanceDayService = {
       }),
       requests: requests.map((request) => toRequest(request, access)),
     };
-  },
-
-  /** Confirm days: the approver says the hours are right. Final: a confirmed day is never set back to Pending. Never your own, never a running day. */
-  async validate(access: ResolvedAccess, ids: number[], validated: boolean, userId: number) {
-    accessService.require(access, keys.attendance.validate);
-    if (!validated) throw AppError.conflict('A confirmed day is final and cannot be set back to Pending');
-    const days = await repo.byIds(ids);
-    if (days.length !== new Set(ids).size) throw AppError.notFound(DAY_NOT_FOUND);
-    await accessService.requireReach(access, keys.attendance.validate, [...new Set(days.map((day) => day.employee_id))]);
-    if (days.some((day) => !mayActOn(access, day.employee_id))) throw AppError.forbidden('You cannot validate your own attendance');
-    if (days.some((day) => day.clock_status === 'working')) throw AppError.conflict('A day with a running check-in cannot be validated yet');
-    const waiting = await repo.daysWithOpenRequest(ids);
-    if (waiting.length) throw AppError.conflict(`${waiting.length === 1 ? 'A day has' : `${waiting.length} days have`} a request waiting. Decide the request in Attendance Requests instead of confirming the day directly.`);
-    // A day that is already confirmed keeps who confirmed it and when: only the days still Pending are written.
-    const pending = days.filter((day) => !day.is_validated).map((day) => day.id);
-    if (pending.length) await repo.setValidated(pending, true, userId);
-    return { updated: pending.length };
   },
 
   /** HR corrects one session of a day directly (no request). */

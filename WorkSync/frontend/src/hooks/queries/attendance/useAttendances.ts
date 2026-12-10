@@ -10,12 +10,11 @@ export const useAttendances = (params: AttendanceListParams, enabled = true) =>
 export const useAttendanceDay = (id: number | undefined) =>
   useQuery({ queryKey: queryKeys.attendance.day(id ?? 0), queryFn: () => attendanceService.get(id!), enabled: !!id });
 
-/** Validate, edit a session, add a day, delete: every attendance list, dashboard and request refreshes. */
+/** Edit a session, add a day, delete: every attendance list, dashboard and request refreshes. */
 export function useAttendanceMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.attendance.all });
   return {
-    validate: useMutation({ mutationFn: (input: { ids: number[]; validated: boolean }) => attendanceService.validate(input.ids, input.validated), onSuccess: refresh }),
     editSession: useMutation({ mutationFn: (input: { id: number; sessionId: number; values: SessionValues }) => attendanceService.editSession(input.id, input.sessionId, input.values), onSuccess: refresh }),
     create: useMutation({ mutationFn: (values: CreateDayValues) => attendanceService.create(values), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (id: number) => attendanceService.remove(id), onSuccess: refresh }),

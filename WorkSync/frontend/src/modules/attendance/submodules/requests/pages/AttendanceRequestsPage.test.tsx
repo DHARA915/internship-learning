@@ -79,12 +79,11 @@ describe('Attendance Requests page, by role', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Requests to Decide/ }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', kind: 'attendance,confirmation' }));
 
-    // Deciding happens in the details window: open the request, then the button says what it approves.
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'View' }));
-    await userEvent.click(screen.getByRole('button', { name: /^Approve (Overtime|Time Change|& Confirm Day)$/ }));
+    // Approve and Reject are row actions, like the other request lists; the details window has them too.
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(state.decide).not.toHaveBeenCalled();
-    await userEvent.click(screen.getAllByRole('button', { name: 'Approve' }).at(-1)!);
+    expect(screen.getByText(/Are you sure you want to approve this/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, Approve' }));
     expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'approve' }, expect.anything());
   });
 
@@ -93,13 +92,16 @@ describe('Attendance Requests page, by role', () => {
     state.employeeId = null;
     state.can = { edit: false, delete: false, approve: true, reject: true };
     setup();
-    await userEvent.click(screen.getByRole('button', { name: 'View' }));
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
     await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
     expect(screen.getByText('Reason is required')).toBeInTheDocument();
     expect(state.decide).not.toHaveBeenCalled();
     await userEvent.type(screen.getByRole('textbox', { name: /Reject Reason/ }), 'Not worked');
     await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
+    // "Are you sure?" comes before anything is sent
+    expect(screen.getByText(/Are you sure you want to reject this request/)).toBeInTheDocument();
+    expect(state.decide).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, Reject' }));
     expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'reject', reason: 'Not worked' }, expect.anything());
   });
 

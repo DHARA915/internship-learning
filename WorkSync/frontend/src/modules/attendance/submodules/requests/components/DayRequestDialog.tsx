@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
-import { formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
+import { formatDurationText, shortTime } from '../../../shared/attendance.format';
 import { ShiftBadge } from '../../../shared/ShiftBadge';
 import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
@@ -148,7 +148,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
                     <strong>{day.attendance_date}</strong>
                     <span>{day.shift?.name ?? 'No shift'}</span>
                     <span className="tabular-nums">{shortTime(day.check_in_time) ?? '-'} → {running ? 'Running' : (shortTime(day.check_out_time) ?? '-')}</span>
-                    <span>Worked {formatHoursMinutes(day.worked_minutes)}</span>
+                    <span>Worked {formatDurationText(day.worked_minutes)}</span>
                     {running ? <Badge tone="primary">Working</Badge> : confirmed ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Pending</Badge>}
                   </p>
                   {pending && (

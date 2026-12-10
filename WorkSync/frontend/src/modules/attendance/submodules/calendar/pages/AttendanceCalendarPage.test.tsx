@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AttendanceCalendarPage from './AttendanceCalendarPage';
-import { currentMonth, shiftMonth } from '../utils/monthGrid';
+import { currentMonth } from '../utils/monthGrid';
 
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, employeeId: 9 as number | null, month: vi.fn(), day: vi.fn(), days: [] as unknown[] }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
@@ -64,14 +64,17 @@ describe('Attendance calendar, by role', () => {
     expect(state.day).toHaveBeenCalledWith(thisMonthDay(3), { view: 'own' });
   });
 
-  it('moves between months and back to today', async () => {
+  it('picks the month and the year from lists (no previous / next buttons) and goes back to today', async () => {
     state.grants = { 'attendance.calendar.view': 'own' };
     render(<AttendanceCalendarPage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Previous month' }));
-    expect(state.month).toHaveBeenLastCalledWith({ month: shiftMonth(currentMonth(), -1), view: 'own' });
-    await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Next month' }));
-    expect(state.month).toHaveBeenLastCalledWith({ month: shiftMonth(currentMonth(), 1), view: 'own' });
+    expect(screen.queryByRole('button', { name: /Previous month|Next month/ })).not.toBeInTheDocument();
+    const year = String(new Date().getFullYear() - 1);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Year' }));
+    await userEvent.click(screen.getByRole('option', { name: year }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: `${year}-${currentMonth().slice(5)}`, view: 'own' });
+    await userEvent.click(screen.getByRole('combobox', { name: 'Month' }));
+    await userEvent.click(screen.getByRole('option', { name: 'March' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: `${year}-03`, view: 'own' });
     await userEvent.click(screen.getByRole('button', { name: 'Today' }));
     expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'own' });
   });

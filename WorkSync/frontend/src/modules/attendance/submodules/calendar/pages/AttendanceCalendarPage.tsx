@@ -3,7 +3,6 @@ import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import type { DatesSetArg, EventContentArg } from '@fullcalendar/core';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
@@ -21,6 +20,7 @@ import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import { currentMonth, monthTitle } from '../utils/monthGrid';
 import type { CalendarDay, CalendarView } from '../types/calendar.types';
 
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_month, index) => ({ value: String(index + 1), label: monthTitle(`2026-${String(index + 1).padStart(2, '0')}`).split(' ')[0]! }));
 const TAB_LABEL: Record<CalendarView, string> = { own: 'My Calendar', team: 'Team Calendar' };
 
 /**
@@ -72,7 +72,13 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   };
   // The library owns the visible month; follow it so the data request matches what is on screen.
   const onDatesSet = ({ view: shown }: DatesSetArg) => { const start = shown.currentStart; setMonth(`${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`); };
-  const move = (action: 'prev' | 'next' | 'today') => calendar.current?.getApi()[action]();
+  const goTo = (target: string) => calendar.current?.getApi().gotoDate(`${target}-01`);
+  const thisYear = new Date().getFullYear();
+  const yearOptions = useMemo(() => {
+    const shown = Number(month.slice(0, 4));
+    const first = Math.min(thisYear - 5, shown), last = Math.max(thisYear + 1, shown);
+    return Array.from({ length: last - first + 1 }, (_year, index) => ({ value: String(last - index), label: String(last - index) }));
+  }, [month, thisYear]);
 
   if (isError) return <EmptyState title={(error as Error).message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>;
   return (
@@ -83,11 +89,13 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
           {!embedded && <h1 className="text-lg font-semibold">Attendance Calendar</h1>}
           <p className="mt-0.5 text-xs text-text-soft">Only Confirmed days are shown. A Pending day appears here once a manager or HR confirms it.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" aria-label="Previous month" onClick={() => move('prev')}><ChevronLeft className="size-4" /></Button>
-          <span className="min-w-[140px] text-center text-sm font-semibold" aria-live="polite">{monthTitle(month)}</span>
-          <Button variant="outline" size="sm" aria-label="Next month" onClick={() => move('next')}><ChevronRight className="size-4" /></Button>
-          <Button variant="outline" size="sm" onClick={() => move('today')}>Today</Button>
+        {/* Pick the month and the year directly (no stepping through months one by one). */}
+        <div className="flex items-end gap-2">
+          <FormField type="select" name="calendar-month" id="cal-month" label="Month" value={String(Number(month.slice(5)))} className="w-[150px]"
+            options={MONTH_OPTIONS} onChange={(value) => value && goTo(`${month.slice(0, 4)}-${String(value).padStart(2, '0')}`)} />
+          <FormField type="select" name="calendar-year" id="cal-year" label="Year" value={month.slice(0, 4)} className="w-[100px]"
+            options={yearOptions} onChange={(value) => value && goTo(`${value}-${month.slice(5)}`)} />
+          <Button variant="outline" onClick={() => goTo(currentMonth())}>Today</Button>
         </div>
       </div>
 

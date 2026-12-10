@@ -15,10 +15,6 @@ export const attendanceService = {
     const { data } = await httpClient.get<AttendanceDetail>(endpoints.attendance.attendance(id));
     return data;
   },
-  async validate(ids: number[], validated: boolean): Promise<{ updated: number }> {
-    const { data } = await httpClient.post<{ updated: number }>(endpoints.attendance.attendanceValidate, { ids, validated });
-    return data;
-  },
   async editSession(id: number, sessionId: number, values: SessionValues): Promise<AttendanceDetail> {
     const { data } = await httpClient.put<AttendanceDetail>(endpoints.attendance.attendanceSession(id, sessionId), values);
     return data;

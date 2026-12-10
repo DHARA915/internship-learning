@@ -11,7 +11,8 @@ export interface DayFacts {
   source: string; request_waiting: boolean;
 }
 
-const hm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+/** A length of time in words ("57 min", "1 h 15 min"), so a sentence never leaves it unclear whether 00:57 is minutes or seconds. */
+const hm = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
 
 export function pendingReasons(day: DayFacts): PendingReason[] {
   if (day.is_validated || day.clock_status === 'working') return [];

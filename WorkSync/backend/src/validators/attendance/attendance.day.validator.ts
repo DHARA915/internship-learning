@@ -30,11 +30,6 @@ export const attendanceQuerySchema = z.object({
 });
 export type AttendanceQuery = z.infer<typeof attendanceQuerySchema>;
 
-export const validateDaysSchema = z.object({
-  ids: z.array(z.number().int().positive()).min(1, 'Select at least one day').max(200),
-  validated: z.boolean(),
-});
-
 /** One check-in → check-out pair, in the company's time zone. */
 const sessionShape = {
   check_in_date: isoDate, check_in_time: time, check_out_date: isoDate, check_out_time: time,

@@ -2,6 +2,7 @@ import { Briefcase, CalendarDays } from 'lucide-react';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
 import type { ScopedLookups } from '@/modules/employee';
+import { inDepartment } from '@/utils/people';
 
 const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
@@ -15,7 +16,7 @@ export function activityFilterSections(employeeLookups: ScopedLookups | undefine
         { key: 'employee_id', label: 'Employee', type: 'select', placeholder: 'Search employee...', options: opts(employeeLookups?.employees) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(employeeLookups?.departments) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(employeeLookups?.shifts) },
-        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(employeeLookups?.managers) },
+        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: (filterValues) => opts(inDepartment(employeeLookups?.managers, filterValues.department_id)) },
         { key: 'company_id', label: 'Company', type: 'select', options: opts(employeeLookups?.companies) },
         { key: 'job_position_id', label: 'Job Position', type: 'select',
           options: (filterValues) => opts(employeeLookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },

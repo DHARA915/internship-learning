@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, ListFilter, SquarePen, SquarePlus, Trash2 } from 'lucide-react';
+import { Check, Eye, ListFilter, SquarePen, SquarePlus, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
@@ -36,7 +36,7 @@ const TAB_LABEL: Record<RequestTab, string> = { attendance: 'Attendance Requests
 const TABS: RequestTab[] = ['attendance', 'overtime'];
 /** What each tab lists: time changes and confirmations together, or overtime. */
 const TAB_KINDS: Record<RequestTab, string> = { attendance: 'attendance,confirmation', overtime: 'overtime' };
-const APPROVE_MESSAGE = { attendance: 'Approve this request? A time change updates the check-in / check-out, and the day becomes Confirmed either way.', overtime: 'Approve this overtime request? The approved hours are saved on the day.' } as const;
+const APPROVE_MESSAGE = { attendance: 'Are you sure you want to approve this request? A time change updates the check-in / check-out, and the day becomes Confirmed either way.', overtime: 'Are you sure you want to approve this overtime request? The approved hours are saved on the day.' } as const;
 type Confirm = { kind: 'delete' | 'approve'; ids: number[]; message: string } | null;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -132,17 +132,19 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
     if (confirm?.kind !== 'delete') return;
     mutations.remove.mutate(confirm.ids[0]!, { onSuccess: () => toast.success(`${noun} deleted.`), onError: fail, onSettled: () => setConfirm(null) });
   };
-  const askApprove = (ids: number[]) => setConfirm({ kind: 'approve', ids, message: ids.length === 1 ? APPROVE_MESSAGE[tab] : `Approve these ${ids.length} requests? ${tab === 'overtime' ? 'The approved hours are saved on the days.' : 'The days become Confirmed.'}` });
+  const askApprove = (ids: number[]) => setConfirm({ kind: 'approve', ids, message: ids.length === 1 ? APPROVE_MESSAGE[tab] : `Are you sure you want to approve these ${ids.length} requests? ${tab === 'overtime' ? 'The approved hours are saved on the days.' : 'The days become Confirmed.'}` });
 
-  // Deciding happens inside the details window (Approve / Reject say what they approve); the row only opens it, edits or deletes your own.
-  // View, Edit and Delete keep one column each (an empty slot where a row has no such action), so the icons of every row line up.
-  const slots = { edit: rows.some((row) => row.can.edit), remove: rows.some((row) => row.can.delete) };
+  // The same row actions as the other request lists (Work Type, Shift): View, then Approve and Reject for someone who may decide it, then Edit and
+  // Delete for your own. Each keeps one column (an empty slot where a row has no such action), so the icons of every row line up.
+  const slots = { approve: rows.some((row) => row.can.approve), reject: rows.some((row) => row.can.reject), edit: rows.some((row) => row.can.edit), remove: rows.some((row) => row.can.delete) };
   const actionsWidth = 20 + (1 + Object.values(slots).filter(Boolean).length) * 32;
   const actions = (row: AttendanceRequest) => (
     <>
       <RowActionButton label="View" onClick={() => setViewing(row.id)}><Eye /></RowActionButton>
+      {slots.approve && (row.can.approve ? <RowActionButton tone="success" label="Approve" onClick={() => askApprove([row.id])}><Check /></RowActionButton> : <RowActionSpacer />)}
+      {slots.reject && (row.can.reject ? <RowActionButton tone="danger" label="Reject" onClick={() => setRejecting([row.id])}><X /></RowActionButton> : <RowActionSpacer />)}
       {slots.edit && (row.can.edit ? <RowActionButton label="Edit" onClick={() => (row.kind === 'overtime' ? setForm({ mode: 'edit', row }) : setDayForm({ mode: 'edit', row }))}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
-      {slots.remove && (row.can.delete ? <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${tab === 'overtime' ? 'overtime request' : 'request'}?` })}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
+      {slots.remove && (row.can.delete ? <RowActionButton tone="danger" label="Delete" onClick={() => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${tab === 'overtime' ? 'overtime request' : 'request'}?` })}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
     </>
   );
   const viewed = viewing === null ? null : (rows.find((row) => row.id === viewing) ?? null);
@@ -232,7 +234,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
       <RequestFormDialog target={form} onClose={() => setForm(null)} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
       <RejectDialog open={!!rejecting} count={rejecting?.length ?? 0} busy={mutations.decide.isPending || mutations.bulk.isPending} onSubmit={reject} onClose={() => setRejecting(null)} />
-      <ConfirmDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
+      <ConfirmDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Yes, Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
         onConfirm={() => (confirm?.kind === 'delete' ? remove() : confirm && approve(confirm.ids))} onOpenChange={(open) => !open && setConfirm(null)} />
     </div>
   );

@@ -56,6 +56,7 @@ async function fillDemoDays(knex: Knex): Promise<void> {
       } else if (weekday === 'saturday' || weekday === 'sunday') continue; // no weekly schedule: Monday to Friday
       const day = buildDemoDay({ employeeId: employee.id, date, times, graceMinutes: shift?.grace ?? 0, forgot: forgot.has(`${employee.id}:${date}`) });
       if (!day) continue; // absent
+      if (day.sessions.at(-1)!.checkOut.getTime() > Date.now()) continue; // a night shift that has not ended yet: nobody has checked out, so there is no finished day to show
       const { summary } = day;
       // Like the real rule: a clean day (on time, full hours, closed by the employee) confirmed itself when it closed; older days with a problem were reviewed.
       const clean = day.clockStatus === 'closed' && !summary.lateMinutes && !summary.earlyOutMinutes && !summary.shortMinutes;

@@ -13,9 +13,9 @@ describe('why a day is Pending', () => {
   it('names every cause with its size, in a fixed order', () => {
     const reasons = pendingReasons(day({ clock_status: 'auto_closed', late_minutes: 21, early_out_minutes: 60, short_minutes: 75, source: 'request', request_waiting: true }));
     expect(reasons.map((reason) => reason.code)).toEqual(['closed_automatically', 'late', 'early_out', 'short', 'changed_by_hand', 'request_waiting']);
-    expect(reasons.find((reason) => reason.code === 'late')!.label).toBe('Late check-in by 00:21');
-    expect(reasons.find((reason) => reason.code === 'early_out')!.label).toBe('Left 01:00 before the shift ended');
-    expect(reasons.find((reason) => reason.code === 'short')!.label).toBe("Worked 01:15 less than the shift's minimum");
+    expect(reasons.find((reason) => reason.code === 'late')!.label).toBe('Late check-in by 21 min');
+    expect(reasons.find((reason) => reason.code === 'early_out')!.label).toBe('Left 1 h before the shift ended');
+    expect(reasons.find((reason) => reason.code === 'short')!.label).toBe("Worked 1 h 15 min less than the shift's minimum");
   });
 
   it('one cause at a time', () => {

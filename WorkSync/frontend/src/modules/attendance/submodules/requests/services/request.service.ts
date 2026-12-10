@@ -9,6 +9,10 @@ export const attendanceRequestService = {
     const { data } = await httpClient.get<RequestList>(endpoints.attendance.requests + toQueryString({ ...params }));
     return data;
   },
+  async get(id: number): Promise<AttendanceRequest> {
+    const { data } = await httpClient.get<AttendanceRequest>(endpoints.attendance.request(id));
+    return data;
+  },
   async create(body: RequestBody): Promise<AttendanceRequest> {
     const { data } = await httpClient.post<AttendanceRequest>(endpoints.attendance.requests, body);
     return data;

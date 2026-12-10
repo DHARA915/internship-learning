@@ -6,6 +6,10 @@ import { queryKeys } from '../queryKeys';
 export const useAttendanceRequests = (params: RequestListParams, enabled = true) =>
   useQuery({ queryKey: queryKeys.attendance.requests(params), queryFn: () => attendanceRequestService.list(params), placeholderData: keepPreviousData, enabled });
 
+/** One request (opened from a day's row). */
+export const useAttendanceRequest = (id: number | null) =>
+  useQuery({ queryKey: [...queryKeys.attendance.all, 'request', id], queryFn: () => attendanceRequestService.get(id!), enabled: id !== null });
+
 /** The shift the signed-in employee works on a date (for the request forms). Off until a date is picked. */
 export const useShiftOn = (date: string, enabled = true) =>
   useQuery({ queryKey: [...queryKeys.attendance.all, 'shift-on', date], queryFn: () => attendanceRequestService.shiftOn(date), enabled: enabled && !!date });

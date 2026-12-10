@@ -36,13 +36,16 @@ export interface AttendanceDay {
   pending_reasons: PendingReason[];
   /** The time-correction or confirmation request waiting for this day. */
   open_request: { id: number; kind: 'attendance' | 'confirmation' } | null;
+  /** The overtime request waiting for this day. */
+  open_overtime: { id: number } | null;
   can: {
-    /** Confirm / mark pending directly (not while a request waits). */
-    validate: boolean; edit: boolean; delete: boolean;
+    edit: boolean; delete: boolean;
     /** The employee may ask about their own closed day. */
     request: boolean;
-    /** A waiting request for this day is theirs to decide. */
+    /** The waiting confirmation / time change request for this day is theirs to decide. */
     review: boolean;
+    /** The waiting overtime request for this day is theirs to decide. */
+    review_overtime: boolean;
   };
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }

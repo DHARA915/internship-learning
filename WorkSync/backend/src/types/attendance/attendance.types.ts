@@ -4,12 +4,13 @@ import type { PendingReason } from '../../utils/attendanceReasons.js';
 
 /** What the signed-in user may do with one row (the screens show only these buttons). */
 export interface DayCan {
-  /** Confirm / mark pending the day directly (not while a request for it is waiting). */
-  validate: boolean; edit: boolean; delete: boolean;
+  edit: boolean; delete: boolean;
   /** The employee may ask for this day to be confirmed or corrected (their own, closed, nothing waiting). */
   request: boolean;
-  /** A waiting request for this day is theirs to decide: the screen offers "Review request" instead of "Confirm". */
+  /** A waiting confirmation / time change request for this day is theirs to decide: the screen offers "Review request". */
   review: boolean;
+  /** The overtime request waiting for this day is theirs to decide. */
+  review_overtime: boolean;
 }
 
 export interface AttendanceDay {
@@ -41,6 +42,8 @@ export interface AttendanceDay {
   pending_reasons: PendingReason[];
   /** The time-correction or confirmation request waiting for this day, if any. */
   open_request: { id: number; kind: 'attendance' | 'confirmation' } | null;
+  /** The overtime request waiting for this day, if any. */
+  open_overtime: { id: number } | null;
   can: DayCan;
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }

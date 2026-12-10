@@ -116,7 +116,6 @@ export const endpoints = {
     activities: '/attendance/activities',
     attendances: '/attendance/attendances',
     attendancesExport: '/attendance/attendances/export',
-    attendanceValidate: '/attendance/attendances/validate',
     attendance: (id: number) => `/attendance/attendances/${id}`,
     attendanceSession: (id: number, sessionId: number) => `/attendance/attendances/${id}/sessions/${sessionId}`,
     requests: '/attendance/requests',

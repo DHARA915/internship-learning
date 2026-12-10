@@ -4,7 +4,7 @@ import { authorize } from '../../middlewares/authorize.js';
 import { validate, validateQuery } from '../../middlewares/validate.js';
 import { LIVE_TOPICS, liveEvents } from '../../utils/liveEvents.js';
 import { attendanceDayController as day, attendanceRequestController as request } from '../../controllers/attendance/attendance.day.controller.js';
-import { attendanceQuerySchema, createDaySchema, editSessionSchema, validateDaysSchema } from '../../validators/attendance/attendance.day.validator.js';
+import { attendanceQuerySchema, createDaySchema, editSessionSchema } from '../../validators/attendance/attendance.day.validator.js';
 import { dashboardQuerySchema } from '../../validators/attendance/attendance.dashboard.validator.js';
 import { bulkDecideSchema, rejectSchema, requestBodySchema, requestQuerySchema, decideSchema, shiftOnQuerySchema } from '../../validators/attendance/attendance.request.validator.js';
 
@@ -17,7 +17,6 @@ attendanceDayRouter.use(liveEvents.publishOnChange(LIVE_TOPICS.attendance));
 attendanceDayRouter.get('/', authorize(keys.myAttendance.view, keys.attendance.view), validateQuery(attendanceQuerySchema), day.list);
 attendanceDayRouter.get('/export', authorize(keys.attendance.export), validateQuery(attendanceQuerySchema), day.exportCsv);
 attendanceDayRouter.post('/', authorize(keys.attendance.create), validate(createDaySchema), day.create);
-attendanceDayRouter.post('/validate', authorize(keys.attendance.validate), validate(validateDaysSchema), day.validate);
 attendanceDayRouter.get('/:id', authorize(keys.myAttendance.view, keys.attendance.view), day.get);
 attendanceDayRouter.put('/:id/sessions/:sessionId', authorize(keys.attendance.edit), validate(editSessionSchema), day.editSession);
 attendanceDayRouter.delete('/:id', authorize(keys.attendance.delete), day.remove);
