@@ -11,14 +11,14 @@ vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
 }));
 vi.mock('@/hooks/queries/attendance/useAttendanceCalendar', () => ({
   useAttendanceCalendar: (params: unknown, enabled = true) => { if (enabled) state.month(params); return { data: { month: '', view: 'own', days: state.days }, isError: false }; },
-  useAttendanceCalendarDay: (date: string | null, params: unknown) => { if (date) state.day(date, params); return { data: date ? { date, entries: [{ employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, shift: 'Regular', check_in_time: '09:00', check_out_time: '18:00', worked_minutes: 480, break_minutes: 30, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, approved_overtime_minutes: 0 }] } : undefined, isPending: false, isError: false }; },
+  useAttendanceCalendarDay: (date: string | null, params: unknown) => { if (date) state.day(date, params); return { data: date ? { date, entries: [{ employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, shift: 'Regular', check_in_time: '09:00', check_out_time: '18:00', worked_minutes: 480, break_minutes: 30, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, approved_overtime_minutes: 0, day_credit: 'half' }] } : undefined, isPending: false, isError: false }; },
 }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({
   useScopedLookups: (permission?: string) => ({ data: permission ? { employees: [{ id: 3, name: 'Priya Raman', department_id: 1 }], departments: [{ id: 1, name: 'Sales' }] } : undefined }),
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 
-const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, check_in_time: '09:00', check_out_time: '18:00', ...patch });
+const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, credit_days: 1, check_in_time: '09:00', check_out_time: '18:00', ...patch });
 const thisMonthDay = (dayNumber: number) => `${currentMonth()}-${String(dayNumber).padStart(2, '0')}`;
 beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.days = [day(thisMonthDay(3)), day(thisMonthDay(4), { worked_minutes: 600, approved_overtime_minutes: 90 })]; });
 
@@ -35,16 +35,16 @@ describe('Attendance calendar, by role', () => {
   it('shows the Confirmed days with their times and hours, and totals them', () => {
     state.grants = { 'attendance.calendar.view': 'own' };
     render(<AttendanceCalendarPage />);
-    expect(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked`)).toBeInTheDocument();
-    expect(screen.getByLabelText(`${thisMonthDay(4)}: 09:00 – 18:00, 10:00 worked · OT 01:30`)).toBeInTheDocument();
-    expect(screen.getByTestId('calendar-totals')).toHaveTextContent('2 Confirmed days · 18:00 worked');
+    expect(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked · Full Day`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`${thisMonthDay(4)}: 09:00 – 18:00, 10:00 worked · Full Day · OT 01:30`)).toBeInTheDocument();
+    expect(screen.getByTestId('calendar-totals')).toHaveTextContent('2 Confirmed days · 2 days counted (Full 1, Half ½) · 18:00 worked');
     // a day with nothing Confirmed shows no entry
     expect(screen.queryByLabelText(new RegExp(`^${thisMonthDay(5)}:`))).not.toBeInTheDocument();
   });
 
   it('a manager gets My Calendar and Team Calendar; the team view shows counts per day and has Employee / Department filters', async () => {
     state.grants = { 'attendance.calendar.view': 'direct_reports' };
-    state.days = [day(thisMonthDay(3), { confirmed: 5, worked_minutes: 2400, check_in_time: null, check_out_time: null })];
+    state.days = [day(thisMonthDay(3), { confirmed: 5, credit_days: 4.5, worked_minutes: 2400, check_in_time: null, check_out_time: null })];
     render(<AttendanceCalendarPage />);
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Calendar', 'Team Calendar']);
     await userEvent.click(screen.getByRole('tab', { name: 'Team Calendar' }));
@@ -57,9 +57,10 @@ describe('Attendance calendar, by role', () => {
   it('opening a day lists who worked it, for the same view and filters', async () => {
     state.grants = { 'attendance.calendar.view': 'direct_reports' };
     render(<AttendanceCalendarPage />);
-    await userEvent.click(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked`));
+    await userEvent.click(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked · Full Day`));
     expect(screen.getByRole('dialog', { name: `Confirmed attendance · ${thisMonthDay(3)}` })).toBeInTheDocument();
     expect(screen.getByText('Priya Raman')).toBeInTheDocument();
+    expect(screen.getByText('Half Day')).toBeInTheDocument();
     expect(state.day).toHaveBeenCalledWith(thisMonthDay(3), { view: 'own' });
   });
 

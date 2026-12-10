@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, BulkResult, RequestBody, RequestList, RequestListParams } from '../types/request.types';
 
 export const attendanceRequestService = {
@@ -19,6 +20,11 @@ export const attendanceRequestService = {
   async remove(id: number): Promise<void> {
     await httpClient.delete(endpoints.attendance.request(id));
   },
+  async shiftOn(date: string): Promise<{ shift: DayShift | null }> {
+    const { data } = await httpClient.get<{ shift: DayShift | null }>(endpoints.attendance.requestShift + toQueryString({ date }));
+    return data;
+  },
+
   async decide(id: number, decision: 'approve' | 'reject', reason?: string): Promise<AttendanceRequest> {
     const { data } = await httpClient.post<AttendanceRequest>(endpoints.attendance.requestDecision(id, decision), { reason });
     return data;

@@ -7,7 +7,7 @@ export interface FakeAttendance {
   id: number; employee_id: number; attendance_date: string; shift_id: number | null; shift_start: Date | null; shift_end: Date | null; minimum_minutes: number;
   grace_minutes: number; first_in: Date | null; last_out: Date | null; worked_minutes: number; break_minutes: number; late_minutes: number; early_out_minutes: number;
   short_minutes: number; overtime_minutes: number; ot_status: string; clock_status: string; source: string; is_validated: boolean;
-  validated_at?: Date | null; validated_by?: null;
+  validated_at?: Date | null; validated_by?: number | null;
 }
 
 export interface FakeShift {

@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
-import { formatHoursMinutes } from '../../../shared/attendance.format';
+import { CREDIT_LABEL, creditOfDays, formatHoursMinutes } from '../../../shared/attendance.format';
 import { lookupsForView } from '../../../shared/workInfoFilters';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import { currentMonth, monthTitle } from '../utils/monthGrid';
@@ -50,12 +50,12 @@ export default function AttendanceCalendarPage() {
   const lookups = lookupsForView(scoped, team, employeeId);
 
   const byDate = useMemo(() => new Map((data?.days ?? []).map((day) => [day.date, day])), [data]);
-  const totals = useMemo(() => (data?.days ?? []).reduce((sum, day) => ({ days: sum.days + day.confirmed, minutes: sum.minutes + day.worked_minutes }), { days: 0, minutes: 0 }), [data]);
+  const totals = useMemo(() => (data?.days ?? []).reduce((sum, day) => ({ days: sum.days + day.confirmed, minutes: sum.minutes + day.worked_minutes, credit: sum.credit + day.credit_days }), { days: 0, minutes: 0, credit: 0 }), [data]);
   // One person's days show their times; several people on one date show how many were confirmed.
   const onePerson = !team || !!employee;
 
   const cellText = (day: CalendarDay) => (onePerson
-    ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.approved_overtime_minutes > 0 ? ` · OT ${formatHoursMinutes(day.approved_overtime_minutes)}` : ''}` }
+    ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked · ${CREDIT_LABEL[creditOfDays(day.credit_days)]}${day.approved_overtime_minutes > 0 ? ` · OT ${formatHoursMinutes(day.approved_overtime_minutes)}` : ''}` }
     : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked` });
 
   const events = useMemo(() => (data?.days ?? []).map((day) => ({ id: day.date, start: day.date, allDay: true, extendedProps: { day } })), [data]);
@@ -105,7 +105,7 @@ export default function AttendanceCalendarPage() {
 
       <div className="rounded-md bg-card p-3 shadow-card">
         <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
-          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked in {monthTitle(month)}
+          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked in {monthTitle(month)}
         </p>
         <div className="worksync-calendar">
           <FullCalendar ref={calendar} plugins={[dayGridPlugin, interactionPlugin]} initialView="dayGridMonth" firstDay={1} headerToolbar={false} height="auto" fixedWeekCount={false}

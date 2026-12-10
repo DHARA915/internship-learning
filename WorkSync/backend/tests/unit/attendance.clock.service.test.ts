@@ -219,3 +219,20 @@ describe('the hourly job', () => {
     expect(fake.repo.state.attendances[0]!.clock_status).toBe('closed');
   });
 });
+
+describe('a confirmed day is locked', () => {
+  it('cannot be reopened by checking in again once a manager (or an approved request) confirmed it', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    Object.assign(fake.repo.state.attendances[0]!, { is_validated: true, validated_by: 4 });
+    await expect(clock.checkIn(employeeAccess(), at('19:00'))).rejects.toThrow(/already confirmed/);
+    expect(fake.repo.state.attendances[0]).toMatchObject({ is_validated: true, validated_by: 4 });
+  });
+
+  it('a day that confirmed itself at check-out can still be continued (no person confirmed it)', async () => {
+    await clock.checkIn(employeeAccess(), at('09:00'));
+    await clock.checkOut(employeeAccess(), at('18:00'));
+    await clock.checkIn(employeeAccess(), at('19:00'));
+    expect(fake.repo.state.attendances[0]).toMatchObject({ clock_status: 'working', is_validated: false });
+  });
+});

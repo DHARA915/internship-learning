@@ -2,7 +2,8 @@ import type { Knex } from 'knex';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { formatDuration } from '../../utils/attendanceEngine.js';
-import { dayOf } from '../../utils/companyTime.js';
+import { dayOf, partsOf } from '../../utils/companyTime.js';
+import { db } from '../../config/database.js';
 import { accessService } from '../access/access.service.js';
 import { attendanceDayRepository as dayRepo } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as repo, type RequestRow } from '../../repositories/attendance/attendance.request.repository.js';
@@ -10,6 +11,7 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { AttendanceRequest, BulkResult, RequestList } from '../../types/attendance/attendance.types.js';
 import type { RequestBody, RequestQuery } from '../../validators/attendance/attendance.request.validator.js';
 import { assertSessionFits, instantsOf, planDayCorrection, writeSession, writeSessions } from './attendance.correction.js';
+import { shiftSnapshotOn } from './attendance.clock.service.js';
 import { toRequest } from './attendance.request.mapper.js';
 
 const keys = PERMISSION_KEYS;
@@ -73,6 +75,16 @@ export const attendanceRequestService = {
     const ctx = accessService.require(access, keys.attendanceRequest.view);
     const { rows, total, counts } = await repo.list(query, ctx);
     return { data: rows.map((row) => toRequest(row, access)), total, page: query.page, per_page: query.per_page, counts };
+  },
+
+  /** The shift the employee works on a date (name and hours), so the request form can show it. Nothing about other people. */
+  async shiftOn(access: ResolvedAccess, date: string) {
+    accessService.require(access, keys.attendanceRequest.create);
+    const employeeId = access.employeeId;
+    if (!employeeId) return { shift: null };
+    const snapshot = await shiftSnapshotOn(employeeId, date, db);
+    if (!snapshot.shift_id) return { shift: null };
+    return { shift: { id: snapshot.shift_id, name: (await repo.shiftName(snapshot.shift_id)) ?? '', start_time: snapshot.shift_start ? partsOf(snapshot.shift_start).time.slice(0, 5) : null, end_time: snapshot.shift_end ? partsOf(snapshot.shift_end).time.slice(0, 5) : null } };
   },
 
   async get(access: ResolvedAccess, id: number): Promise<AttendanceRequest> {

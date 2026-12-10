@@ -91,6 +91,9 @@ export default function AttendanceDashboardPage() {
               <li className="flex justify-between py-2"><span>Early out days</span><span className="tabular-nums">{month.early_out_days}</span></li>
               <li className="flex justify-between py-2"><span>Short hours days</span><span className="tabular-nums">{month.short_days}</span></li>
               <li className="flex justify-between py-2"><span>Late days</span><span className="tabular-nums">{month.late_days}</span></li>
+              <li className="flex justify-between py-2"><span>Full days (Confirmed)</span><span className="tabular-nums">{month.full_days}</span></li>
+              <li className="flex justify-between py-2"><span>Half days (Confirmed)</span><span className="tabular-nums">{month.half_days}</span></li>
+              <li className="flex justify-between py-2"><span>Absent days (Confirmed)</span><span className="tabular-nums">{month.absent_days}</span></li>
             </ul>
           </ListCard>
         )}

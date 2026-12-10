@@ -59,6 +59,8 @@ export const requestBodySchema = z.discriminatedUnion('kind', [
 ]);
 export type RequestBody = z.infer<typeof requestBodySchema>;
 
+export const shiftOnQuerySchema = z.object({ date: isoDate });
+
 export const decideSchema = z.object({ reason: z.string().trim().max(500).optional() });
 export const rejectSchema = z.object({ reason: z.string({ error: 'Enter the reason for rejecting' }).trim().min(1, 'Enter the reason for rejecting').max(500) });
 export const bulkDecideSchema = z.object({

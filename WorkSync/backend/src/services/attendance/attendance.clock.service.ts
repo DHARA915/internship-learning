@@ -115,6 +115,8 @@ export const attendanceClockService = {
         if (open) throw alreadyCheckedIn(open.check_in_at);
         const date = dayOf(now);
         const existing = await repo.attendanceOn(employeeId, date, trx);
+        // A day a manager, HR or an approved request confirmed is locked: clocking in again would silently undo that confirmation.
+        if (existing?.is_validated && existing.validated_by !== null) throw AppError.conflict('Today is already confirmed. Ask for a time change in Attendance Requests if something is missing.');
         const attendanceId = existing?.id ?? await repo.ensureAttendance({ employee_id: employeeId, attendance_date: date, ...(await shiftSnapshotOn(employeeId, date, trx)) }, trx);
         await repo.insertActivity({ attendance_id: attendanceId, employee_id: employeeId, check_in_at: now, source: 'clock' }, trx);
         await recompute(trx, attendanceId, now, 'working');

@@ -81,6 +81,10 @@ export const attendanceRequestRepository = {
     await executor('attendance_requests').where({ id }).update({ ...patch, updated_at: db.fn.now() });
   },
 
+  async shiftName(shiftId: number): Promise<string | undefined> {
+    return (await db('shifts').where({ id: shiftId }).first('name'))?.name;
+  },
+
   async remove(id: number, executor: Executor = db) {
     await executor('attendance_requests').where({ id }).del();
   },

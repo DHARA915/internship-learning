@@ -37,6 +37,8 @@ export interface AttendanceRow {
   /** clock = only the employee's own punches; request / manual = changed by hand. */
   source: string;
   is_validated: boolean;
+  /** The person who confirmed the day; empty while Pending or when the day confirmed itself at check-out. */
+  validated_by: number | null;
 }
 
 export interface OpenActivity { id: number; attendance_id: number; employee_id: number; check_in_at: Date; attendance_date: string }
@@ -45,7 +47,7 @@ export interface SummaryPatch {
   first_in: Date | null; last_out: Date | null; worked_minutes: number; break_minutes: number; late_minutes: number; early_out_minutes: number;
   short_minutes: number; overtime_minutes: number; ot_status: string; clock_status: string;
   /** Set when the day closes clean (confirmed by itself) or reopens / is not clean (back to pending). */
-  is_validated: boolean; validated_by: null; validated_at: Date | null;
+  is_validated: boolean; validated_by: number | null; validated_at: Date | null;
 }
 
 /** Attendance → Check-in / Check-out: the day row, its check-in / check-out pairs, and the log list. */
@@ -173,6 +175,6 @@ export const attendanceClockRepository = {
 function ATTENDANCE_COLUMNS(executor: Executor) {
   return [
     'id', 'employee_id', executor.raw("to_char(attendance_date, 'YYYY-MM-DD') as attendance_date"), 'shift_id', 'shift_start', 'shift_end', 'minimum_minutes',
-    'grace_minutes', 'first_in', 'last_out', 'worked_minutes', 'break_minutes', 'ot_status', 'clock_status', 'source', 'is_validated',
+    'grace_minutes', 'first_in', 'last_out', 'worked_minutes', 'break_minutes', 'ot_status', 'clock_status', 'source', 'is_validated', 'validated_by',
   ];
 }

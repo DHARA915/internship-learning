@@ -37,6 +37,7 @@ export const attendanceDayController = {
 
 export const attendanceRequestController = {
   async list(req: Request, res: Response) { res.json(await requestService.list(await loadAccess(req), res.locals.query as RequestQuery)); },
+  async shiftOn(req: Request, res: Response) { res.json(await requestService.shiftOn(await loadAccess(req), (res.locals.query as { date: string }).date)); },
   async get(req: Request, res: Response) { res.json(await requestService.get(await loadAccess(req), idParam(req))); },
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await requestService.create(await actor(req), req.body as RequestBody)); },
   async update(req: Request, res: Response) { res.json(await requestService.update(await actor(req), idParam(req), req.body as RequestBody)); },

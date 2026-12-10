@@ -43,8 +43,8 @@ describe('changing a day’s check-in and check-out', () => {
   it('refuses a check-in after the first check-out and a check-out before the last check-in', async () => {
     state.day = { id: 1, clock_status: 'closed' };
     state.sessions = [session(5, '09:40', '13:00'), session(6, '14:00', '17:30')];
-    await expect(plan('13:30', '18:00')).rejects.toMatchObject({ statusCode: 422, message: expect.stringContaining('before the first check-out (13:00)') });
-    await expect(plan('09:00', '13:30')).rejects.toMatchObject({ statusCode: 422, message: expect.stringContaining('after the last check-in (14:00)') });
+    await expect(plan('13:30', '18:00')).rejects.toMatchObject({ statusCode: 422, message: expect.stringMatching(/before the first check-out \(.*13:00\)/) });
+    await expect(plan('09:00', '13:30')).rejects.toMatchObject({ statusCode: 422, message: expect.stringMatching(/after the last check-in \(.*14:00\)/) });
   });
 
   it('refuses while the employee is still checked in, and any overlap with another session', async () => {

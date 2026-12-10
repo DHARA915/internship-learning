@@ -14,13 +14,16 @@ const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY
 
 export interface DayRow {
   id: number; employee_id: number; employee_name: string; badge_id: string; photo_url: string | null; attendance_date: string;
-  shift_id: number | null; shift_name: string | null; first_in: Date | null; last_out: Date | null;
+  shift_id: number | null; shift_name: string | null; shift_start: Date | null; shift_end: Date | null; first_in: Date | null; last_out: Date | null;
   worked_minutes: number; break_minutes: number; late_minutes: number; early_out_minutes: number; short_minutes: number; overtime_minutes: number;
   approved_overtime_minutes: number; ot_status: string; clock_status: string; is_validated: boolean; source: string; notes: string | null; minimum_minutes: number;
   open_request_id: number | null; open_request_kind: 'attendance' | 'confirmation' | null;
 }
 
 /** Narrows a query on `employees as e` to my own days (`own`) or my team's, without my own (`team`); `ctx` carries the permission's scope. */
+/** A closed day's credit in SQL, the same rule as `dayCredit` in the engine. */
+export const CREDIT_SQL = "(case when t.short_minutes = 0 then 'full' when t.worked_minutes >= t.short_minutes then 'half' else 'absent' end)";
+
 export function applyView(query: Knex.QueryBuilder, view: 'own' | 'team', ctx: ScopeCtx): Knex.QueryBuilder {
   if (view === 'own') return query.where('e.id', ctx.employeeId ?? 0);
   const scoped = applyEmployeeScope(query, 'e.id', ctx);
@@ -47,6 +50,7 @@ export const attendanceDayRepository = {
     if (filters.date_to) query.where('t.attendance_date', '<=', filters.date_to);
     if (filters.is_validated) query.where('t.is_validated', filters.is_validated === 'true');
     if (filters.ot_status) query.where('t.ot_status', filters.ot_status);
+    if (filters.day_credit) query.whereNot('t.clock_status', 'working').whereRaw(`${CREDIT_SQL} = ?`, [filters.day_credit]);
     if (filters.flag === 'late') query.where('t.late_minutes', '>', 0);
     if (filters.flag === 'early_out') query.where('t.early_out_minutes', '>', 0);
     if (filters.flag === 'short') query.where('t.short_minutes', '>', 0);
@@ -57,7 +61,7 @@ export const attendanceDayRepository = {
     const rows = await query.orderBy('t.attendance_date', 'desc').orderBy('e.first_name').orderBy('t.id', 'desc')
       .limit(filters.per_page).offset((filters.page - 1) * filters.per_page)
       .select('t.id', 't.employee_id', db.raw(`${NAME('e')} as employee_name`), 'e.badge_id', 'e.photo_url', DATE('t.attendance_date', 'attendance_date'),
-        't.shift_id', 's.name as shift_name', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
+        't.shift_id', 's.name as shift_name', 't.shift_start', 't.shift_end', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
         't.short_minutes', 't.overtime_minutes', 't.approved_overtime_minutes', 't.ot_status', 't.clock_status', 't.is_validated', 't.source', 't.notes', 't.minimum_minutes',
         OPEN_REQUEST('id'), OPEN_REQUEST('kind'));
     return { rows: rows as DayRow[], total: Number(counted?.count ?? 0) };
@@ -66,7 +70,7 @@ export const attendanceDayRepository = {
   async byId(id: number, executor: Executor = db): Promise<DayRow | undefined> {
     return executor('attendances as t').join('employees as e', 'e.id', 't.employee_id').leftJoin('shifts as s', 's.id', 't.shift_id').where('t.id', id)
       .first('t.id', 't.employee_id', db.raw(`${NAME('e')} as employee_name`), 'e.badge_id', 'e.photo_url', DATE('t.attendance_date', 'attendance_date'),
-        't.shift_id', 's.name as shift_name', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
+        't.shift_id', 's.name as shift_name', 't.shift_start', 't.shift_end', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
         't.short_minutes', 't.overtime_minutes', 't.approved_overtime_minutes', 't.ot_status', 't.clock_status', 't.is_validated', 't.source', 't.notes', 't.minimum_minutes',
         OPEN_REQUEST('id'), OPEN_REQUEST('kind'));
   },
@@ -160,7 +164,8 @@ export const attendanceDayRepository = {
       db.raw('count(*)::int as days'), db.raw('coalesce(sum(t.worked_minutes), 0)::int as worked_minutes'),
       db.raw('count(*) filter (where t.late_minutes > 0)::int as late_days'), db.raw('count(*) filter (where t.early_out_minutes > 0)::int as early_out_days'),
       db.raw('count(*) filter (where t.short_minutes > 0)::int as short_days'), db.raw('coalesce(sum(t.approved_overtime_minutes), 0)::int as approved_overtime_minutes'),
-      db.raw('count(*) filter (where not t.is_validated and t.clock_status <> \'working\')::int as to_validate')) as Record<string, number>[];
+      db.raw('count(*) filter (where not t.is_validated and t.clock_status <> \'working\')::int as to_validate'),
+      ...(['full', 'half', 'absent'] as const).map((credit) => db.raw(`count(*) filter (where t.is_validated and ${CREDIT_SQL} = '${credit}')::int as ${credit}_days`))) as Record<string, number>[];
     return totals!;
   },
 };

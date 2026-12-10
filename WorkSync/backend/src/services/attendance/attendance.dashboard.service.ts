@@ -31,6 +31,7 @@ export const attendanceDashboardService = {
       month: {
         from: monthStart, to: today, days: totals.days ?? 0, worked_minutes: totals.worked_minutes ?? 0, late_days: totals.late_days ?? 0, early_out_days: totals.early_out_days ?? 0,
         short_days: totals.short_days ?? 0, approved_overtime_minutes: totals.approved_overtime_minutes ?? 0,
+        full_days: totals.full_days ?? 0, half_days: totals.half_days ?? 0, absent_days: totals.absent_days ?? 0,
       },
       trend,
       pending: { attendance_requests: attendanceRequests, overtime_requests: overtimeRequests, to_validate: view === 'team' && accessService.can(access, PERMISSION_KEYS.attendance.validate) ? totals.to_validate ?? 0 : 0 },

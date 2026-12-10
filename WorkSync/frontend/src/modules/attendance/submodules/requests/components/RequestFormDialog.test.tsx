@@ -9,6 +9,7 @@ vi.mock('@/hooks/queries/attendance/useAttendances', () => ({
   useAttendances: (params: { date_from: string }) => ({ data: { data: state.days[params.date_from] ? [state.days[params.date_from]] : [], total: 1, page: 1, per_page: 1 } }),
   }));
 vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
+  useShiftOn: () => ({ data: { shift: null }, isPending: false }),
   useAttendanceRequestMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

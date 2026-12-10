@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, summarizeDay, type ActivityPair, type ShiftDay } from '../../src/utils/attendanceEngine.js';
+import { formatDuration, summarizeDay, type ActivityPair, type ShiftDay, dayCredit, CREDIT_VALUE } from '../../src/utils/attendanceEngine.js';
 
 const at = (time: string) => new Date(`2026-12-09T${time}:00Z`);
 const pair = (checkIn: string, checkOut: string | null): ActivityPair => ({ checkIn: at(checkIn), checkOut: checkOut ? at(checkOut) : null });
@@ -126,5 +126,27 @@ describe('formatDuration', () => {
     expect(formatDuration(0)).toBe('0h 00m');
     expect(formatDuration(485)).toBe('8h 05m');
     expect(formatDuration(630)).toBe('10h 30m');
+  });
+});
+
+describe('day credit (full day, half day, absent)', () => {
+  it('the minimum or more is a Full Day, also when the shift has no minimum (short is 0)', () => {
+    expect(dayCredit(480, 0)).toBe('full');
+    expect(dayCredit(600, 0)).toBe('full');
+  });
+
+  it('half of the minimum up to just under the minimum is a Half Day', () => {
+    // minimum 480: worked 240 (short 240) is exactly half, worked 479 is nearly full
+    expect(dayCredit(240, 240)).toBe('half');
+    expect(dayCredit(479, 1)).toBe('half');
+  });
+
+  it('less than half of the minimum is Absent', () => {
+    expect(dayCredit(239, 241)).toBe('absent');
+    expect(dayCredit(1, 479)).toBe('absent');
+  });
+
+  it('adds up as days worked: Full 1, Half 0.5, Absent 0', () => {
+    expect((['full', 'half', 'absent', 'full'] as const).reduce((sum, credit) => sum + CREDIT_VALUE[credit], 0)).toBe(2.5);
   });
 });

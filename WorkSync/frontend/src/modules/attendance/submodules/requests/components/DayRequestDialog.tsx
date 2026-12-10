@@ -5,9 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/useAttendances';
-import { useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAttendanceRequests';
+import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
-import type { AttendanceDay } from '../../attendances/types/attendance.types';
+import { ShiftBadge } from '../../../shared/ShiftBadge';
+import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
 
 /** `create` from a row knows the day; `create` from the Create button picks a date; `edit` keeps the request's own type. */
@@ -15,6 +16,14 @@ export type DayRequestTarget = { mode: 'create'; day?: AttendanceDay } | { mode:
 
 type AskType = 'confirmation' | 'attendance';
 interface Values { date: string; type: AskType; reason: string; inDate: string; inTime: string; outDate: string; outTime: string }
+/** Times other than the shift's are allowed (a forgotten or late punch is the usual reason); the note says how they will count. */
+function shiftNote(shift: DayShift | null, values: Values): string {
+  if (!shift?.start_time || !shift.end_time) return 'You can ask for any times that really happened. The manager sees your reason.';
+  const base = `Your shift is ${shift.start_time}–${shift.end_time}. You can ask for other times if that is what happened; the manager sees your reason.`;
+  if (shift.end_time <= shift.start_time || !values.inTime || !values.outTime) return base;
+  const flags = [values.inTime > shift.start_time && 'late', values.outDate === values.inDate && values.outTime < shift.end_time && 'early out'].filter(Boolean);
+  return flags.length ? `${base} These times are outside the shift, so the day will show ${flags.join(' and ')}.` : base;
+}
 const EMPTY: Values = { date: '', type: 'attendance', reason: '', inDate: '', inTime: '', outDate: '', outTime: '' };
 
 /** Quick reasons per cause (tap to fill the reason, then add detail): the same causes the list gives for a Pending day. */
@@ -56,6 +65,9 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
   const found = lookup.data?.data[0];
   const day: AttendanceDay | undefined = givenDay ?? (found?.attendance_date === values.date ? found : undefined);
   const { data: detail } = useAttendanceDay(day?.id);
+  // A day with no attendance yet has no shift on record: ask for the one the employee works on that date.
+  const shiftLookup = useShiftOn(values.date, !!target && !day);
+  const shift = day ? day.shift : (shiftLookup.data?.shift ?? null);
   const firstIn = detail?.sessions[0];
   const lastOut = [...(detail?.sessions ?? [])].reverse().find((session) => session.check_out_at);
 
@@ -114,7 +126,13 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
   const title = editing ? 'Update Request' : 'Ask About This Day';
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent size="lg" title={title} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : editing ? 'Save' : 'Send Request'}</Button>}>
+      <DialogContent size="lg" title={title} footer={(
+        <>
+          {values.date && <ShiftBadge shift={shift} loading={!day && shiftLookup.isPending} />}
+          <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : editing ? 'Save' : 'Send Request'}</Button>
+        </>
+      )}>
         <div className="space-y-4">
           {!givenDay && !editing && (
             <FormField type="date" name="date" id="dr-date" label="Attendance Date" required value={values.date} className="max-w-[240px]"
@@ -163,6 +181,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
               <FormField type="date" name="outDate" id="dr-out-date" label="Check-Out Date" required value={values.outDate} onChange={(value) => { setTouched((previous) => ({ ...previous, times: true })); set({ outDate: value }); }} error={errors.outDate} />
               <FormField type="time" name="outTime" id="dr-out-time" label="Check-Out" required value={values.outTime} onChange={(value) => { setTouched((previous) => ({ ...previous, times: true })); set({ outTime: value }); }} error={errors.outTime}
                 helperText="Only the first check-in and the last check-out of the day change. Check-ins in between stay." />
+              <p className="text-xs text-text-soft sm:col-span-2" data-testid="shift-note">{shiftNote(shift, values)}</p>
             </div>
           )}
 

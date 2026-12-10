@@ -1,12 +1,14 @@
 import type { Knex } from 'knex';
 import { AppError } from '../../utils/AppError.js';
 import { MIN_SESSION_MINUTES, MIN_SESSION_MS } from '../../utils/attendanceEngine.js';
-import { dayOf, formatMoment, instantAt, partsOf } from '../../utils/companyTime.js';
+import { dayOf, formatMoment, instantAt } from '../../utils/companyTime.js';
 import { attendanceClockRepository as clockRepo } from '../../repositories/attendance/attendance.clock.repository.js';
 import { attendanceDayRepository as dayRepo } from '../../repositories/attendance/attendance.day.repository.js';
 import { recompute, shiftSnapshotOn } from './attendance.clock.service.js';
 
-const MAX_SESSION_MS = 24 * 3_600_000;
+/** One check-in / check-out longer than this is almost certainly a forgotten check-out, so it is refused (the usual limit in attendance systems). */
+const MAX_SESSION_HOURS = 16;
+const MAX_SESSION_MS = MAX_SESSION_HOURS * 3_600_000;
 
 export interface SessionTimes { check_in_date: string; check_in_time: string; check_out_date: string; check_out_time: string }
 
@@ -15,7 +17,7 @@ export const instantsOf = (input: SessionTimes) => ({ checkIn: instantAt(input.c
 
 /**
  * One rule set for every way a session is written by hand (an approved request, an HR edit, an HR-created day): the pair must be in the
- * past, in order, at least a minute and at most a day long, start on the attendance day (unless the check-in is left as it was) and not
+ * past, in order, at least a minute and at most 16 hours long, start on the attendance day (unless the check-in is left as it was) and not
  * overlap any other session of the employee.
  */
 export async function assertSessionFits(
@@ -27,7 +29,7 @@ export async function assertSessionFits(
   if (checkOut <= checkIn) throw AppError.unprocessable('Check-out must be after check-in', { check_out_time: 'Check-out must be after check-in' });
   if (checkOut > now) throw AppError.unprocessable('Check-out cannot be in the future', { check_out_time: 'Check-out cannot be in the future' });
   if (checkOut.getTime() - checkIn.getTime() < MIN_SESSION_MS) throw AppError.unprocessable(`A check-in / check-out must be at least ${MIN_SESSION_MINUTES} minute long`, { check_out_time: `Must be at least ${MIN_SESSION_MINUTES} minute after check-in` });
-  if (checkOut.getTime() - checkIn.getTime() > MAX_SESSION_MS) throw AppError.unprocessable('A session cannot be longer than 24 hours', { check_out_time: 'A session cannot be longer than 24 hours' });
+  if (checkOut.getTime() - checkIn.getTime() > MAX_SESSION_MS) throw AppError.unprocessable(`A session cannot be longer than ${MAX_SESSION_HOURS} hours`, { check_out_time: `A session cannot be longer than ${MAX_SESSION_HOURS} hours` });
   if (options.checkInOnDate !== false && dayOf(checkIn) !== date) throw AppError.unprocessable('Check-in must be on the attendance date', { check_in_date: 'Check-in must be on the attendance date' });
   const clash = await dayRepo.overlapping(employeeId, checkIn, checkOut, excludeSessionId, executor);
   if (clash) {
@@ -61,10 +63,10 @@ export async function planDayCorrection(
   const last = sessions[sessions.length - 1]!;
   const firstEnd = first.check_out_at!;
   if (wanted.checkIn.getTime() > firstEnd.getTime() - MIN_SESSION_MS) {
-    throw AppError.unprocessable(`The check-in must be before the first check-out (${partsOf(firstEnd).time.slice(0, 5)})`, { check_in_time: `Must be before ${partsOf(firstEnd).time.slice(0, 5)}` });
+    throw AppError.unprocessable(`The check-in must be before the first check-out (${formatMoment(firstEnd)})`, { check_in_time: `Must be before ${formatMoment(firstEnd)}` });
   }
   if (wanted.checkOut.getTime() < last.check_in_at.getTime() + MIN_SESSION_MS) {
-    throw AppError.unprocessable(`The check-out must be after the last check-in (${partsOf(last.check_in_at).time.slice(0, 5)})`, { check_out_time: `Must be after ${partsOf(last.check_in_at).time.slice(0, 5)}` });
+    throw AppError.unprocessable(`The check-out must be after the last check-in (${formatMoment(last.check_in_at)})`, { check_out_time: `Must be after ${formatMoment(last.check_in_at)}` });
   }
   await assertSessionFits(employeeId, date, { checkIn: wanted.checkIn, checkOut: firstEnd }, first.id, now, executor);
   await assertSessionFits(employeeId, date, { checkIn: last.check_in_at, checkOut: wanted.checkOut }, last.id, now, executor, { checkInOnDate: false });

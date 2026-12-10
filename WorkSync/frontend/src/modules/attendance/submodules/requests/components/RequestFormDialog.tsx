@@ -4,11 +4,12 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendances } from '@/hooks/queries/attendance/useAttendances';
-import { useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAttendanceRequests';
+import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { MIN_OVERTIME_MINUTES, formatHoursMinutes, parseHoursMinutes } from '../../../shared/attendance.format';
+import { ShiftBadge } from '../../../shared/ShiftBadge';
 import type { AttendanceRequest } from '../types/request.types';
 
-export type RequestFormTarget = { mode: 'create' } | { mode: 'edit'; row: AttendanceRequest } | null;
+export type RequestFormTarget = { mode: 'create'; /** Start on this day (from an Attendances row). */ date?: string } | { mode: 'edit'; row: AttendanceRequest } | null;
 
 interface Values { date: string; overtime: string; description: string }
 const EMPTY: Values = { date: '', overtime: '', description: '' };
@@ -31,7 +32,7 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
     if (!target) return;
     setErrors({});
     setOvertimeEdited(target.mode === 'edit');
-    setValues(target.mode === 'edit' ? { date: target.row.attendance_date, overtime: formatHoursMinutes(target.row.overtime_minutes), description: target.row.description } : EMPTY);
+    setValues(target.mode === 'edit' ? { date: target.row.attendance_date, overtime: formatHoursMinutes(target.row.overtime_minutes), description: target.row.description } : { ...EMPTY, date: target.date ?? '' });
   }, [target]);
 
   const dayList = useAttendances({ view: 'own', date_from: values.date, date_to: values.date, page: 1, per_page: 1 }, !!target && !!values.date);
@@ -39,6 +40,8 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
   const found = dayList.data?.data[0];
   const day = found?.attendance_date === values.date ? found : undefined;
   const available = day?.overtime_minutes ?? 0;
+  const shiftLookup = useShiftOn(values.date, !!target && !day);
+  const shift = day ? day.shift : (shiftLookup.data?.shift ?? null);
 
   useEffect(() => {
     if (!target || overtimeEdited || !day || available <= 0) return;
@@ -69,7 +72,13 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent size="md" title={editing ? 'Update Overtime Request' : 'Overtime Request'} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>}>
+      <DialogContent size="md" title={editing ? 'Update Overtime Request' : 'Overtime Request'} footer={(
+        <>
+          {values.date && <ShiftBadge shift={shift} loading={!day && shiftLookup.isPending} />}
+          <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>
+      )}>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <FormField type="date" name="attendance_date" id="ar-date" label="Attendance Date" required value={values.date} error={errors.date}
             onChange={(value) => { setOvertimeEdited(false); set({ date: value, ...(editing ? {} : { overtime: '' }) }); }} />

@@ -14,9 +14,12 @@ export interface DayCan {
 
 export interface AttendanceDay {
   id: number;
+  /** Full Day / Half Day / Absent from the time worked against the shift minimum; empty while the day is still running. */
+  day_credit: 'full' | 'half' | 'absent' | null;
   employee: { id: number; name: string; badge_id: string; photo_url: string | null };
   attendance_date: string;
-  shift: { id: number; name: string } | null;
+  /** The shift the day was worked under, with its hours in company time (HH:MM). */
+  shift: { id: number; name: string; start_time: string | null; end_time: string | null } | null;
   /** First check-in / last check-out in the company's time zone, "HH:MM:SS". */
   check_in_time: string | null;
   check_out_time: string | null;
@@ -78,7 +81,8 @@ export interface BulkResult { done: number; skipped: { id: number; reason: strin
 export interface DashboardData {
   view: 'own' | 'team';
   today: { date: string; headcount: number; present: number; late: number; running: number; not_checked_in: number; late_people: { name: string; badge_id: string; late_minutes: number }[] };
-  month: { from: string; to: string; days: number; worked_minutes: number; late_days: number; early_out_days: number; short_days: number; approved_overtime_minutes: number };
+  month: { from: string; to: string; days: number; worked_minutes: number; late_days: number; early_out_days: number; short_days: number; approved_overtime_minutes: number;
+    /** Confirmed days this month by credit. */ full_days: number; half_days: number; absent_days: number };
   trend: { date: string; present: number; late: number; worked_minutes: number }[];
   pending: { attendance_requests: number; overtime_requests: number; to_validate: number };
 }
@@ -90,6 +94,8 @@ export interface CalendarDay {
   confirmed: number;
   worked_minutes: number;
   approved_overtime_minutes: number;
+  /** Confirmed days of the cell counted as days worked: a Full Day is 1, a Half Day 0.5, Absent 0. */
+  credit_days: number;
   /** First check-in / last check-out (company time, HH:MM) when the cell is one person's day (own view or one employee chosen). */
   check_in_time: string | null;
   check_out_time: string | null;
@@ -107,5 +113,6 @@ export interface CalendarEntry {
   early_out_minutes: number;
   short_minutes: number;
   approved_overtime_minutes: number;
+  day_credit: 'full' | 'half' | 'absent';
 }
 export interface CalendarDayDetail { date: string; entries: CalendarEntry[] }

@@ -3,7 +3,7 @@ import { pendingReasons } from '../../utils/attendanceReasons.js';
 import { AppError } from '../../utils/AppError.js';
 import { partsOf, dayOf } from '../../utils/companyTime.js';
 import { toCsv } from '../../utils/csv.js';
-import { formatDuration } from '../../utils/attendanceEngine.js';
+import { dayCredit, formatDuration, type DayCredit } from '../../utils/attendanceEngine.js';
 import { accessService } from '../access/access.service.js';
 import { attendanceDayRepository as repo, type DayRow } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as requestRepo } from '../../repositories/attendance/attendance.request.repository.js';
@@ -13,6 +13,7 @@ import type { AttendanceQuery, CreateDayInput, SessionInput } from '../../valida
 import { assertSessionFits, instantsOf, writeSession } from './attendance.correction.js';
 import { toRequest } from './attendance.request.mapper.js';
 
+const CREDIT_LABEL: Record<DayCredit, string> = { full: 'Full Day', half: 'Half Day', absent: 'Absent' };
 const keys = PERMISSION_KEYS;
 const DAY_NOT_FOUND = 'Attendance not found';
 
@@ -26,8 +27,8 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
   const open = row.open_request_id && row.open_request_kind ? { id: row.open_request_id, kind: row.open_request_kind } : null;
   const can = (key: string) => accessService.can(access, key);
   return {
-    id: row.id, employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
-    attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '' } : null,
+    id: row.id, day_credit: row.clock_status === 'working' ? null : dayCredit(row.worked_minutes, row.short_minutes), employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
+    attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '', start_time: row.shift_start ? partsOf(row.shift_start).time.slice(0, 5) : null, end_time: row.shift_end ? partsOf(row.shift_end).time.slice(0, 5) : null } : null,
     check_in_time: row.first_in ? partsOf(row.first_in).time : null, check_out_time: row.last_out ? partsOf(row.last_out).time : null,
     worked_minutes: row.worked_minutes, break_minutes: row.break_minutes, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
     short_minutes: row.short_minutes, overtime_minutes: row.overtime_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
@@ -67,7 +68,7 @@ export const attendanceDayService = {
       ['Check-in', (row) => (row.first_in ? partsOf(row.first_in).time : '')], ['Check-out', (row) => (row.last_out ? partsOf(row.last_out).time : '')],
       ['At work', (row) => minutes(row.worked_minutes)], ['Break', (row) => minutes(row.break_minutes)], ['Late (min)', (row) => row.late_minutes],
       ['Early out (min)', (row) => row.early_out_minutes], ['Short (min)', (row) => row.short_minutes], ['Overtime (min)', (row) => row.overtime_minutes],
-      ['Approved overtime (min)', (row) => row.approved_overtime_minutes], ['Overtime status', (row) => row.ot_status], ['Status', (row) => (row.is_validated ? 'Confirmed' : 'Pending')],
+      ['Approved overtime (min)', (row) => row.approved_overtime_minutes], ['Overtime status', (row) => row.ot_status], ['Day credit', (row) => (row.clock_status === 'working' ? '' : CREDIT_LABEL[dayCredit(row.worked_minutes, row.short_minutes)])], ['Status', (row) => (row.is_validated ? 'Confirmed' : 'Pending')],
     ], rows);
   },
 
@@ -103,8 +104,10 @@ export const attendanceDayService = {
     if (days.some((day) => day.clock_status === 'working')) throw AppError.conflict('A day with a running check-in cannot be validated yet');
     const waiting = await repo.daysWithOpenRequest(ids);
     if (waiting.length) throw AppError.conflict(`${waiting.length === 1 ? 'A day has' : `${waiting.length} days have`} a request waiting. Decide the request in Attendance Requests instead of confirming the day directly.`);
-    await repo.setValidated(ids, true, userId);
-    return { updated: ids.length };
+    // A day that is already confirmed keeps who confirmed it and when: only the days still Pending are written.
+    const pending = days.filter((day) => !day.is_validated).map((day) => day.id);
+    if (pending.length) await repo.setValidated(pending, true, userId);
+    return { updated: pending.length };
   },
 
   /** HR corrects one session of a day directly (no request). */

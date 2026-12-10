@@ -2,7 +2,7 @@ import type { DataTableColumn } from '@/components/common/DataTable';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
-import { formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
+import { CREDIT_LABEL, CREDIT_TONE, formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
 import type { AttendanceDay, OvertimeStatus } from '../types/attendance.types';
 
 const nameWithBadge = (row: AttendanceDay) => `${row.employee.name}${row.employee.badge_id ? ` (${row.employee.badge_id})` : ''}`;
@@ -34,6 +34,10 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   { key: 'late_minutes', header: 'Late', width: 80, text: (row) => minutesOrDash(row.late_minutes), cell: (row) => <span className={cn(row.late_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.late_minutes)}</span> },
   { key: 'early_out_minutes', header: 'Early Out', width: 100, text: (row) => minutesOrDash(row.early_out_minutes), cell: (row) => <span className={cn(row.early_out_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.early_out_minutes)}</span> },
   { key: 'short_minutes', header: 'Short', width: 80, text: (row) => minutesOrDash(row.short_minutes) },
+  {
+    key: 'day_credit', header: 'Day Credit', width: 110, text: (row) => (row.day_credit ? CREDIT_LABEL[row.day_credit] : '-'),
+    cell: (row) => (row.day_credit ? <Badge tone={CREDIT_TONE[row.day_credit]}>{CREDIT_LABEL[row.day_credit]}</Badge> : <span>-</span>),
+  },
   {
     key: 'overtime', header: 'Overtime', width: 190,
     text: (row) => (row.ot_status === 'approved' ? `${formatHoursMinutes(row.approved_overtime_minutes)} ${OVERTIME_LABEL.approved}` : row.ot_status === 'none' ? minutesOrDash(row.overtime_minutes) : OVERTIME_LABEL[row.ot_status]),

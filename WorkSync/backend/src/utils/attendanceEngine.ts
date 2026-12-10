@@ -77,6 +77,17 @@ export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null,
   return summary;
 }
 
+/**
+ * How much of a working day a closed day counts for, from the time actually worked (first check-in to last check-out, breaks taken out)
+ * against the shift's minimum working time: the full minimum or more is a Full Day, at least half of it a Half Day, less is Absent.
+ * `shortMinutes` is the minimum minus the time worked (0 when the minimum was reached or the shift has none), so the minimum is
+ * worked + short and the maths needs no shift lookup. A day whose shift has no minimum counts as a Full Day once anything was worked.
+ */
+export type DayCredit = 'full' | 'half' | 'absent';
+export const dayCredit = (workedMinutes: number, shortMinutes: number): DayCredit => (shortMinutes === 0 ? 'full' : workedMinutes >= shortMinutes ? 'half' : 'absent');
+/** What each credit is worth when days are added up (a Half Day is half a day). */
+export const CREDIT_VALUE: Record<DayCredit, number> = { full: 1, half: 0.5, absent: 0 };
+
 /** Hours and minutes as "8h 05m" (for messages and the log). */
 export const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
 

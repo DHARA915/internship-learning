@@ -120,6 +120,7 @@ export const endpoints = {
     attendance: (id: number) => `/attendance/attendances/${id}`,
     attendanceSession: (id: number, sessionId: number) => `/attendance/attendances/${id}/sessions/${sessionId}`,
     requests: '/attendance/requests',
+    requestShift: '/attendance/requests/shift',
     request: (id: number) => `/attendance/requests/${id}`,
     requestDecision: (id: number, decision: 'approve' | 'reject') => `/attendance/requests/${id}/${decision}`,
     requestsBulk: (decision: 'approve' | 'reject') => `/attendance/requests/bulk-${decision}`,

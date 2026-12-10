@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceMutations } from '@/hooks/queries/attendance/useAttendances';
-import type { SessionValues } from '../types/attendance.types';
+import { ShiftBadge } from '../../../shared/ShiftBadge';
+import type { DayShift, SessionValues } from '../types/attendance.types';
 
 export type SessionFormTarget =
-  | { mode: 'edit'; dayId: number; sessionId: number; values: SessionValues }
+  | { mode: 'edit'; dayId: number; sessionId: number; values: SessionValues; /** The day's shift, shown in the footer. */ shift?: DayShift | null }
   | { mode: 'create' }
   | null;
 
@@ -50,7 +51,13 @@ export function SessionFormDialog({ target, onClose }: { target: SessionFormTarg
   const employeeOptions = (lookups?.employees ?? []).map((employee) => ({ value: String(employee.id), label: employee.name }));
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent size="md" title={target.mode === 'edit' ? 'Edit Check-in / Check-out' : 'Create Attendance'} footer={<Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>}>
+      <DialogContent size="md" title={target.mode === 'edit' ? 'Update Attendance' : 'Create Attendance'} footer={(
+        <>
+          {target.mode === 'edit' && <ShiftBadge shift={target.shift} />}
+          <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>
+      )}>
         <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
           {target.mode === 'create' && (
             <>

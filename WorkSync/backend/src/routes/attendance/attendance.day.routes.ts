@@ -6,7 +6,7 @@ import { LIVE_TOPICS, liveEvents } from '../../utils/liveEvents.js';
 import { attendanceDayController as day, attendanceRequestController as request } from '../../controllers/attendance/attendance.day.controller.js';
 import { attendanceQuerySchema, createDaySchema, editSessionSchema, validateDaysSchema } from '../../validators/attendance/attendance.day.validator.js';
 import { dashboardQuerySchema } from '../../validators/attendance/attendance.dashboard.validator.js';
-import { bulkDecideSchema, rejectSchema, requestBodySchema, requestQuerySchema, decideSchema } from '../../validators/attendance/attendance.request.validator.js';
+import { bulkDecideSchema, rejectSchema, requestBodySchema, requestQuerySchema, decideSchema, shiftOnQuerySchema } from '../../validators/attendance/attendance.request.validator.js';
 
 const keys = PERMISSION_KEYS;
 
@@ -29,6 +29,7 @@ attendanceRequestRouter.get('/', authorize(keys.attendanceRequest.view), validat
 attendanceRequestRouter.post('/', authorize(keys.attendanceRequest.create), validate(requestBodySchema), request.create);
 attendanceRequestRouter.post('/bulk-approve', authorize(keys.attendanceRequest.approve), validate(bulkDecideSchema), request.bulkApprove);
 attendanceRequestRouter.post('/bulk-reject', authorize(keys.attendanceRequest.approve), validate(bulkDecideSchema), request.bulkReject);
+attendanceRequestRouter.get('/shift', authorize(keys.attendanceRequest.create), validateQuery(shiftOnQuerySchema), request.shiftOn);
 attendanceRequestRouter.get('/:id', authorize(keys.attendanceRequest.view), request.get);
 attendanceRequestRouter.put('/:id', authorize(keys.attendanceRequest.edit), validate(requestBodySchema), request.update);
 attendanceRequestRouter.delete('/:id', authorize(keys.attendanceRequest.delete), request.remove);

@@ -1,3 +1,5 @@
+import type { DayCredit } from '../../../shared/attendance.format';
+
 /** Attendance → Calendar: the shapes the API returns (Confirmed days only). */
 export type CalendarView = 'own' | 'team';
 
@@ -6,6 +8,8 @@ export interface CalendarDay {
   confirmed: number;
   worked_minutes: number;
   approved_overtime_minutes: number;
+  /** Days worked in the cell: Full Day 1, Half Day 0.5, Absent 0 (added up when several people were confirmed). */
+  credit_days: number;
   /** Only when the cell is one person's day. */
   check_in_time: string | null;
   check_out_time: string | null;
@@ -23,6 +27,7 @@ export interface CalendarEntry {
   early_out_minutes: number;
   short_minutes: number;
   approved_overtime_minutes: number;
+  day_credit: DayCredit;
 }
 export interface CalendarDayDetail { date: string; entries: CalendarEntry[] }
 

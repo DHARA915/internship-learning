@@ -14,6 +14,7 @@ vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
 }));
 vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
+  useShiftOn: () => ({ data: { shift: null }, isPending: false }),
   useAttendanceRequests: (params: unknown, enabled = true) => { if (enabled && (params as { per_page: number }).per_page !== 1) state.list(params); return { data: enabled ? { data: [request()], total: state.total, page: 1, per_page: 20, counts: { requested: 1 } } : undefined, isPending: false, isError: false }; },
   useAttendanceRequestMutations: () => ({
     create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false },

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { DetailNav } from '../../../shared/DetailNav';
 import { useAttendanceDay, useAttendanceMutations } from '@/hooks/queries/attendance/useAttendances';
-import { formatHoursMinutes } from '../../../shared/attendance.format';
+import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { OVERTIME_LABEL } from '../constants/attendance.columns';
 import type { AttendanceDay } from '../types/attendance.types';
 import type { SessionFormTarget } from './SessionFormDialog';
@@ -55,6 +55,7 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
               <Fact label="Late" value={formatHoursMinutes(day.late_minutes)} />
               <Fact label="Early Out" value={formatHoursMinutes(day.early_out_minutes)} />
               <Fact label="Short" value={formatHoursMinutes(day.short_minutes)} />
+              <Fact label="Day Credit" value={day.day_credit ? CREDIT_LABEL[day.day_credit] : '-'} />
               <Fact label="Overtime Worked" value={formatHoursMinutes(day.overtime_minutes)} />
               <Fact label="Overtime Approved" value={day.ot_status === 'approved' ? formatHoursMinutes(day.approved_overtime_minutes) : OVERTIME_LABEL[day.ot_status]} />
             </dl>
@@ -75,7 +76,7 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
                       {session.source !== 'clock' && <Badge>{session.source}</Badge>}
                       {day.can.edit && session.check_out_at && session.check_out_date && (
                         <RowActionButton label="Edit check-in / check-out" onClick={() => onEdit({
-                          mode: 'edit', dayId: day.id, sessionId: session.id,
+                          mode: 'edit', dayId: day.id, sessionId: session.id, shift: day.shift,
                           values: { check_in_date: session.check_in_date, check_in_time: session.check_in_time.slice(0, 5), check_out_date: session.check_out_date!, check_out_time: session.check_out_time!.slice(0, 5) },
                         })}><SquarePen /></RowActionButton>
                       )}

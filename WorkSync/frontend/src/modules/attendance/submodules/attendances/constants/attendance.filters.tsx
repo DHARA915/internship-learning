@@ -18,6 +18,7 @@ export function attendanceFilterSections(lookups: ScopedLookups | undefined): Fi
           options: [{ value: 'late', label: 'Late' }, { value: 'early_out', label: 'Early Out' }, { value: 'short', label: 'Short Hours' }, { value: 'overtime', label: 'Has Overtime' },
             { value: 'running', label: 'Still Working' }, { value: 'auto_closed', label: 'Closed Automatically' }],
         },
+        { key: 'day_credit', label: 'Day Credit', type: 'select', options: [{ value: 'full', label: 'Full Day' }, { value: 'half', label: 'Half Day' }, { value: 'absent', label: 'Absent' }] },
         { key: 'ot_status', label: 'Overtime Request', type: 'select', options: [{ value: 'pending', label: 'Requested' }, { value: 'approved', label: 'Approved' }, { value: 'rejected', label: 'Rejected' }] },
       ],
     },

@@ -22,7 +22,7 @@ vi.mock('recharts', async () => {
 const dashboard = (view: 'own' | 'team'): AttendanceDashboard => ({
   view,
   today: { date: '2026-12-09', headcount: 8, present: 6, late: 2, running: 3, not_checked_in: 2, late_people: [{ name: 'Zoe Anderson', badge_id: 'EMP0012', late_minutes: 25 }] },
-  month: { from: '2026-12-01', to: '2026-12-09', days: 7, worked_minutes: 3150, late_days: 1, early_out_days: 0, short_days: 0, approved_overtime_minutes: 90 },
+  month: { from: '2026-12-01', to: '2026-12-09', days: 7, worked_minutes: 3150, late_days: 1, early_out_days: 0, short_days: 0, approved_overtime_minutes: 90, full_days: 5, half_days: 1, absent_days: 1 },
   trend: [{ date: '2026-12-08', present: 6, late: 2, worked_minutes: 3000 }],
   pending: { attendance_requests: 4, overtime_requests: 1, to_validate: 5 },
 });

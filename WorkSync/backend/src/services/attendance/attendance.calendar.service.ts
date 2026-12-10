@@ -26,7 +26,7 @@ export const attendanceCalendarService = {
     return {
       month: query.month, view: query.view,
       days: rows.map((row) => ({
-        date: row.date, confirmed: row.confirmed, worked_minutes: row.worked_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
+        date: row.date, confirmed: row.confirmed, worked_minutes: row.worked_minutes, approved_overtime_minutes: row.approved_overtime_minutes, credit_days: row.credit_days,
         check_in_time: single && row.confirmed === 1 ? hm(row.first_in) : null, check_out_time: single && row.confirmed === 1 ? hm(row.last_out) : null,
       })),
     };
@@ -40,7 +40,7 @@ export const attendanceCalendarService = {
       entries: rows.map((row) => ({
         employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url }, shift: row.shift_name,
         check_in_time: hm(row.first_in), check_out_time: hm(row.last_out), worked_minutes: row.worked_minutes, break_minutes: row.break_minutes, late_minutes: row.late_minutes,
-        early_out_minutes: row.early_out_minutes, short_minutes: row.short_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
+        early_out_minutes: row.early_out_minutes, short_minutes: row.short_minutes, approved_overtime_minutes: row.approved_overtime_minutes, day_credit: row.day_credit,
       })),
     };
   },

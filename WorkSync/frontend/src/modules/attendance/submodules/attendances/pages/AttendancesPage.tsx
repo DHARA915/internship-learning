@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Eye, ListFilter, SquarePlus, Trash2 } from 'lucide-react';
+import { AlarmClockPlus, CircleCheckBig, ClipboardCheck, Eye, ListFilter, MessageCircleQuestion, SquarePlus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
@@ -28,6 +28,8 @@ import { attendanceFilterSections } from '../constants/attendance.filters';
 import { attendanceService } from '../services/attendance.service';
 import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';
 import { SessionFormDialog, type SessionFormTarget } from '../components/SessionFormDialog';
+import { RequestFormDialog, type RequestFormTarget } from '../../requests/components/RequestFormDialog';
+import { MIN_OVERTIME_MINUTES } from '../../../shared/attendance.format';
 import { DayRequestDialog, type DayRequestTarget } from '../../requests/components/DayRequestDialog';
 import type { AttendanceDay, AttendanceFilters, AttendanceView } from '../types/attendance.types';
 
@@ -64,6 +66,7 @@ export default function AttendancesPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [form, setForm] = useState<SessionFormTarget>(null);
   const [dayForm, setDayForm] = useState<DayRequestTarget>(null);
+  const [overtimeForm, setOvertimeForm] = useState<RequestFormTarget>(null);
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState<{ kind: 'delete'; row: AttendanceDay } | { kind: 'lock'; ids: number[] } | null>(null);
 
@@ -76,7 +79,7 @@ export default function AttendancesPage() {
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const selection = useRowSelection(rows, (row) => row.can.validate);
+  const selection = useRowSelection(rows, (row) => row.can.validate && !row.is_validated);
   const sections = useMemo(() => attendanceFilterSections(lookupsForView(lookups, view === 'team', employeeId)), [lookups, view, employeeId]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
@@ -120,20 +123,18 @@ export default function AttendancesPage() {
   };
 
   const reviewRequest = () => navigate('/attendance/attendance-requests?view=team');
-  // One action per situation, so nobody has to guess: the employee asks (own Pending day), the approver reviews the waiting request or confirms the day.
+  // One icon per situation (hover for its name), so nobody has to guess: the employee asks (own Pending day) or asks for overtime,
+  // the approver reviews the waiting request or confirms the day. The server's `can` decides which show.
+  const mayAskOvertime = (row: AttendanceDay) => employeeId === row.employee.id && can(P.attendanceRequest.create) && row.clock_status !== 'working'
+    && row.overtime_minutes >= MIN_OVERTIME_MINUTES && (row.ot_status === 'none' || row.ot_status === 'rejected');
   const actions = (row: AttendanceDay) => (
     <>
       <RowActionButton label="View" onClick={() => setViewing(row.id)}><Eye /></RowActionButton>
-      {row.can.request && !row.is_validated && (
-        <Button size="sm" variant="outlinePrimary" className="h-7 px-2.5 text-xs" title="Ask your manager to confirm this day, with a reason" aria-label={`Ask to confirm day ${row.attendance_date}`} onClick={() => setDayForm({ mode: 'create', day: row })}>Ask to Confirm</Button>
-      )}
-      {row.can.review && (
-        <Button size="sm" variant="outlinePrimary" className="h-7 px-2.5 text-xs" title="A request for this day is waiting: decide it in Attendance Requests" aria-label={`Review request for day ${row.attendance_date}`} onClick={reviewRequest}>Review Request</Button>
-      )}
-      {row.can.validate && !row.is_validated && (
-        <Button size="sm" variant="outlinePrimary" className="h-7 px-2.5 text-xs" title="Confirm that this day's hours are correct" aria-label={`Confirm day ${row.attendance_date}`} onClick={() => setConfirm({ kind: 'lock', ids: [row.id] })}>Confirm</Button>
-      )}
-      {row.can.delete && <RowActionButton label="Delete" onClick={() => setConfirm({ kind: 'delete', row })}><Trash2 /></RowActionButton>}
+      {row.can.request && !row.is_validated && <RowActionButton label={`Ask to confirm day ${row.attendance_date}`} onClick={() => setDayForm({ mode: 'create', day: row })}><MessageCircleQuestion /></RowActionButton>}
+      {mayAskOvertime(row) && <RowActionButton label={`Request overtime for day ${row.attendance_date}`} onClick={() => setOvertimeForm({ mode: 'create', date: row.attendance_date })}><AlarmClockPlus /></RowActionButton>}
+      {row.can.review && <RowActionButton label={`Review request for day ${row.attendance_date}`} onClick={reviewRequest}><ClipboardCheck /></RowActionButton>}
+      {row.can.validate && !row.is_validated && <RowActionButton tone="success" label={`Confirm day ${row.attendance_date}`} onClick={() => setConfirm({ kind: 'lock', ids: [row.id] })}><CircleCheckBig /></RowActionButton>}
+      {row.can.delete && <RowActionButton tone="danger" label="Delete" onClick={() => setConfirm({ kind: 'delete', row })}><Trash2 /></RowActionButton>}
     </>
   );
 
@@ -192,7 +193,7 @@ export default function AttendancesPage() {
         ) : (
           <DataTable<AttendanceDay>
             rows={rows} loading={list.isPending} primaryColumn={team ? ATTENDANCE_PRIMARY_COLUMN : { ...ATTENDANCE_PRIMARY_COLUMN, width: 200 }}
-            columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={210} onRowClick={(row) => setViewing(row.id)}
+            columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={170} onRowClick={(row) => setViewing(row.id)}
             selection={mayValidate ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
             empty={<EmptyState title="No attendance found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
           />
@@ -204,6 +205,7 @@ export default function AttendancesPage() {
       <AttendanceDetailDialog dayId={viewing} dayIds={rows.map((row) => row.id)} onNavigate={setViewing} onClose={() => setViewing(null)} onEdit={setForm}
         onAsk={(day) => { setViewing(null); setDayForm({ mode: 'create', day }); }} onReview={() => { setViewing(null); reviewRequest(); }} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
+      <RequestFormDialog target={overtimeForm} onClose={() => setOvertimeForm(null)} />
       <SessionFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!confirm} title={confirm?.kind === 'lock' ? 'Confirm and lock?' : undefined}
         message={confirm?.kind === 'lock' ? <LockMessage count={confirm.ids.length} /> : confirm ? `Delete the attendance of ${confirm.row.employee.name} on ${confirm.row.attendance_date}? Its check-ins and check-outs are removed too.` : ''}

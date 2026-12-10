@@ -8,6 +8,7 @@ import AttendancesPage from './AttendancesPage';
 const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,
   employeeId: 9 as number | null,
+  overtime: 60,
   list: vi.fn(),
   validate: vi.fn(),
   total: 1,
@@ -29,19 +30,20 @@ vi.mock('@/hooks/queries/attendance/useAttendances', () => ({
     validate: { mutate: state.validate, isPending: false }, editSession: { mutate: vi.fn(), isPending: false }, create: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false },
   }),
 }));
-vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({ useAttendanceRequestMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false } }) }));
+vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
+  useShiftOn: () => ({ data: { shift: null }, isPending: false }), useAttendanceRequestMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false } }) }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: () => ({ data: undefined }) }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
-  id: 1, employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift' },
-  check_in_time: '09:00:00', check_out_time: '18:00:00', worked_minutes: 540, break_minutes: 0, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, overtime_minutes: 60,
+  id: 1, day_credit: 'full', employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift', start_time: '09:00', end_time: '18:00' },
+  check_in_time: '09:00:00', check_out_time: '18:00:00', worked_minutes: 540, break_minutes: 0, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, overtime_minutes: state.overtime,
   approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', pending_reasons: state.reasons, open_request: state.openRequest, is_validated: state.confirmed, source: 'clock', notes: null, can: state.can, ...patch,
 });
 const setup = () => render(<MemoryRouter><AttendancesPage /></MemoryRouter>);
 
-beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.can = { validate: true, edit: true, delete: true, request: false, review: false }; state.confirmed = false; state.reasons = []; state.openRequest = null; });
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.overtime = 60; state.can = { validate: true, edit: true, delete: true, request: false, review: false }; state.confirmed = false; state.reasons = []; state.openRequest = null; });
 
 describe('Attendances page, by role', () => {
   it('an employee sees only My Attendances: no tabs, no team actions, and asks for their own view', () => {
@@ -52,6 +54,8 @@ describe('Attendances page, by role', () => {
     expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Export' })).not.toBeInTheDocument();
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    // the day's credit (Full Day / Half Day / Absent) is shown for a closed day
+    expect(screen.getByText('Full Day')).toBeInTheDocument();
   });
 
   it('a manager gets My Attendances and Attendances tabs, validates the team’s days and cannot create or export', async () => {
@@ -88,6 +92,24 @@ describe('Attendances page, by role', () => {
     expect(state.validate).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Yes, Confirm' }));
     expect(state.validate).toHaveBeenCalledWith({ ids: [1], validated: true }, expect.anything());
+  });
+
+  it('an employee’s own day with 30+ minutes of overtime offers the overtime icon; no icon for a day without it or for someone else’s day', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
+    state.can = { validate: false, edit: false, delete: false, request: false, review: false };
+    state.employeeId = 3;
+    state.overtime = 90;
+    setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Request overtime for day 2026-12-08' }));
+    expect(screen.getByRole('dialog', { name: 'Overtime Request' })).toBeInTheDocument();
+  });
+
+  it('a day with less than 30 minutes of overtime has no overtime icon', () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.request.create': 'own' };
+    state.employeeId = 3;
+    state.overtime = 20;
+    setup();
+    expect(screen.queryByRole('button', { name: /Request overtime/ })).not.toBeInTheDocument();
   });
 
   it('a confirmed day has no Confirm button on its row', async () => {
