@@ -1,0 +1,115 @@
+import type { ReactElement } from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import LeaveTypesPage from './leave-types/pages/LeaveTypesPage';
+import HolidaysPage from './holidays/pages/HolidaysPage';
+import CompanyLeavesPage from './company-leaves/pages/CompanyLeavesPage';
+import RestrictedLeavePage from './restricted-leave/pages/RestrictedLeavePage';
+
+const state = vi.hoisted(() => ({
+  grants: new Set<string>(),
+  removeType: vi.fn(), setActive: vi.fn(), removeHoliday: vi.fn(), removeWeeklyOff: vi.fn(), removePeriod: vi.fn(),
+}));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  usePermission: () => ({ can: (key: string) => state.grants.has(key), scopeOf: () => 'all', employeeId: 9, isSelf: () => false, reaches: () => true }),
+}));
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({
+  useEmployeeLookups: () => ({ data: { companies: [], departments: [{ id: 1, name: 'Engineering' }], jobPositions: [] } }),
+  useScopedLookups: () => ({ data: { employees: [] } }),
+}));
+const LEAVE_TYPE = {
+  id: 1, name: 'Annual Leave', payment: 'paid', total_days: 20, require_approval: true, require_attachment: false, exclude_company_leaves: true, exclude_holidays: true,
+  max_days_per_request: null, reset_period: 'yearly', reset_month: 1, reset_day: 1, carryforward: 'none', carryforward_max: null, carryforward_expire_months: null, description: null, is_active: true,
+};
+const HOLIDAY = { id: 3, name: 'Labour Day', start_date: '2027-05-01', end_date: '2027-05-01', is_recurring: true, is_for_all: true, company_id: null, company_name: null, description: null, days: 1, audience_count: 0 };
+const WEEKLY_OFF = { id: 4, weekday: 7, week_of_month: null, company_id: null, company_name: null };
+const PERIOD = { id: 5, title: 'Year end freeze', start_date: '2026-12-20', end_date: '2026-12-31', description: null, department_ids: [], job_position_ids: [], allowed_leave_type_ids: [], department_names: [], job_position_names: [], allowed_leave_type_names: [] };
+const result = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
+const mutation = (mutate: unknown) => ({ mutate, isPending: false });
+vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
+  useLeaveTypes: () => result([LEAVE_TYPE]),
+  useLeaveTypeMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), setActive: mutation(state.setActive), remove: mutation(state.removeType) }),
+  useHolidays: () => result([HOLIDAY]),
+  useHoliday: () => result(undefined),
+  useHolidayMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removeHoliday) }),
+  useCompanyLeaves: () => result([WEEKLY_OFF]),
+  useCompanyLeaveMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removeWeeklyOff) }),
+  useRestrictedPeriods: () => result([PERIOD]),
+  useRestrictedPeriodMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removePeriod) }),
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const show = (page: ReactElement) => render(<MemoryRouter>{page}</MemoryRouter>);
+beforeEach(() => { vi.clearAllMocks(); state.grants = new Set(); });
+
+/** [page, feature key, the row's name, how its Edit / Delete icons are labelled, the remove mock, the create dialog title] */
+const PAGES = [
+  { name: 'Leave Types', page: () => <LeaveTypesPage />, feature: 'leave_type', row: 'Annual Leave', remove: () => state.removeType, dialog: 'Create Leave Type', id: 1, confirm: /delete the leave type Annual Leave/ },
+  { name: 'Holidays', page: () => <HolidaysPage />, feature: 'holiday', row: 'Labour Day', remove: () => state.removeHoliday, dialog: 'Create Holiday', id: 3, confirm: /delete the holiday Labour Day/ },
+  { name: 'Company Leaves', page: () => <CompanyLeavesPage />, feature: 'company_leave', row: 'Every Sunday', remove: () => state.removeWeeklyOff, dialog: 'Create Weekly Off', id: 4, confirm: /delete the weekly off Every Sunday/ },
+  { name: 'Restricted Leave', page: () => <RestrictedLeavePage />, feature: 'restricted_period', row: 'Year end freeze', remove: () => state.removePeriod, dialog: 'Create Restricted Leave Period', id: 5, confirm: /delete the restricted leave period Year end freeze/ },
+] as const;
+
+describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove, dialog, id, confirm }) => {
+  it('a viewer reads the list and has no Create, Edit or Delete', () => {
+    state.grants = new Set([`leave.${feature}.view`]);
+    show(page());
+    expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    expect(screen.getAllByText(row).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Create/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(`Edit ${row}`) })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(`Delete ${row}`) })).not.toBeInTheDocument();
+  });
+
+  it('Create opens its dialog for someone who may create', async () => {
+    state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.create`]);
+    show(page());
+    await userEvent.click(screen.getByRole('button', { name: /Create/ }));
+    expect(screen.getByRole('dialog', { name: dialog })).toBeInTheDocument();
+  });
+
+  it('Edit opens the same dialog filled with the row', async () => {
+    state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.edit`]);
+    show(page());
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`Edit ${row}`) }));
+    expect(screen.getByRole('dialog', { name: dialog.replace('Create', 'Update') })).toBeInTheDocument();
+  });
+
+  it('Delete asks first, and only sends the request after "Delete"', async () => {
+    state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.delete`]);
+    show(page());
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`Delete ${row}`) }));
+    expect(screen.getByText(confirm)).toBeInTheDocument();
+    expect(remove()).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(remove()).toHaveBeenCalledWith(id, expect.anything());
+  });
+});
+
+describe('Leave Types', () => {
+  it('archives a type from its row (with the edit permission) without deleting it', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.edit']);
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Archive Annual Leave' }));
+    expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: false }, expect.anything());
+    expect(state.removeType).not.toHaveBeenCalled();
+  });
+
+  it('shows what the type allows in plain words', () => {
+    state.grants = new Set(['leave.leave_type.view']);
+    show(<LeaveTypesPage />);
+    expect(screen.getByText('20 days')).toBeInTheDocument();
+    expect(screen.getByText('Every year on 1 January')).toBeInTheDocument();
+  });
+});
+
+describe('Company Leaves', () => {
+  it('reads the weekly off as a sentence', () => {
+    state.grants = new Set(['leave.company_leave.view']);
+    show(<CompanyLeavesPage />);
+    expect(screen.getAllByText('Every Sunday').length).toBeGreaterThan(0);
+  });
+});

@@ -109,6 +109,17 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
+  leave: {
+    leaveTypes: '/leave/leave-types',
+    leaveType: (id: number) => `/leave/leave-types/${id}`,
+    leaveTypeActive: (id: number) => `/leave/leave-types/${id}/active`,
+    holidays: '/leave/holidays',
+    holiday: (id: number) => `/leave/holidays/${id}`,
+    companyLeaves: '/leave/company-leaves',
+    companyLeave: (id: number) => `/leave/company-leaves/${id}`,
+    restrictedPeriods: '/leave/restricted-periods',
+    restrictedPeriod: (id: number) => `/leave/restricted-periods/${id}`,
+  },
   attendance: {
     clock: '/attendance/clock',
     checkIn: '/attendance/clock/check-in',

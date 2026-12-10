@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react';
+import { SquarePen, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { useDebounce } from '@/hooks/common/useDebounce';
+import { useRestrictedPeriodMutations, useRestrictedPeriods } from '@/hooks/queries/leave/useLeaveConfiguration';
+import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { RowActionButton } from '@/components/common/DataTable';
+import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import type { RestrictedPeriod } from '../../../shared/leave.types';
+import { RESTRICTED_PERIOD_COLUMNS, RESTRICTED_PERIOD_PRIMARY_COLUMN, restrictedPeriodFilterSections } from '../constants/restrictedPeriod.columns';
+import { RestrictedPeriodFormDialog, type RestrictedPeriodFormTarget } from '../components/RestrictedPeriodFormDialog';
+
+/** Leave → Restricted Leave: dates when leave cannot be taken, for everyone or for chosen departments and job positions. Everyone reads them; HR maintains them. */
+export default function RestrictedLeavePage() {
+  const { can } = usePermission();
+  const [searchText, setSearchText] = useState('');
+  const search = useDebounce(searchText, 300);
+  const [filters, setFilters] = useState<FilterValues>({});
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [form, setForm] = useState<RestrictedPeriodFormTarget>(null);
+  const [deleting, setDeleting] = useState<RestrictedPeriod | null>(null);
+  const mutations = useRestrictedPeriodMutations();
+  const sections = useMemo(restrictedPeriodFilterSections, []);
+
+  const list = useRestrictedPeriods(useMemo(() => ({ search: search || undefined, year: filters.year || undefined }), [search, filters]), can(P.restrictedPeriod.view));
+  const chips = describeFilters(sections, filters);
+  const mayEdit = can(P.restrictedPeriod.edit);
+  const mayDelete = can(P.restrictedPeriod.delete);
+
+  const remove = () => {
+    if (!deleting) return;
+    mutations.remove.mutate(deleting.id, {
+      onSuccess: () => { toast.success('Restricted leave period deleted.'); setDeleting(null); },
+      onError: (error) => { toast.error(error.message); setDeleting(null); },
+    });
+  };
+
+  return (
+    <LeaveConfigPage<RestrictedPeriod>
+      title="Restricted Leave" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips}
+      onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
+      createLabel="Create" onCreate={can(P.restrictedPeriod.create) ? () => setForm({ mode: 'create' }) : undefined}
+      rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={RESTRICTED_PERIOD_PRIMARY_COLUMN} columns={RESTRICTED_PERIOD_COLUMNS} emptyTitle="No restricted leave periods found" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32}
+      rowActions={(row) => (
+        <>
+          {mayEdit && <RowActionButton label={`Edit ${row.title}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
+          {mayDelete && <RowActionButton tone="danger" label={`Delete ${row.title}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
+        </>
+      )}
+    >
+      <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Restricted Leave" sections={sections} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
+      <RestrictedPeriodFormDialog target={form} onClose={() => setForm(null)} />
+      <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the restricted leave period ${deleting.title}? This cannot be undone.` : ''}
+        confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
+    </LeaveConfigPage>
+  );
+}

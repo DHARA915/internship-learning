@@ -42,7 +42,16 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Check-in / Check-out', to: '/attendance/check-in-check-out', permission: P.attendanceActivity.view },
     ],
   },
-  { label: 'Leave', icon: CircleX },
+  {
+    label: 'Leave',
+    icon: CircleX,
+    children: [
+      { label: 'Leave Types', to: '/leave/leave-types', permission: P.leaveType.view },
+      { label: 'Holidays', to: '/leave/holidays', permission: P.holiday.view },
+      { label: 'Company Leaves', to: '/leave/company-leaves', permission: P.companyLeave.view },
+      { label: 'Restricted Leave', to: '/leave/restricted-leave', permission: P.restrictedPeriod.view },
+    ],
+  },
   {
     label: 'Payroll',
     icon: Wallet,

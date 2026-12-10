@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { ListFilter, SquarePlus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
+import { EmptyState } from '@/components/common/EmptyState';
+import { SearchInput } from '@/components/common/SearchInput';
+import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
+import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+
+interface LeaveConfigPageProps<T extends { id: number }> {
+  title: string;
+  searchText?: string;
+  onSearch?: (text: string) => void;
+  /** Filter button with the number of applied filters; the drawer itself is passed as a child. */
+  onOpenFilter?: () => void;
+  filters?: AppliedFilter[];
+  onRemoveFilter?: (key: string) => void;
+  onClearFilters?: () => void;
+  /** Shown only to people who may create. */
+  createLabel?: string;
+  onCreate?: () => void;
+  rows: T[];
+  loading: boolean;
+  error?: Error | null;
+  onRetry?: () => void;
+  columns: DataTableColumn<T>[];
+  primaryColumn?: DataTableColumn<T>;
+  rowActions?: (row: T) => ReactNode;
+  actionsWidth?: number;
+  emptyTitle: string;
+  /** Dialogs and drawers of the page. */
+  children?: ReactNode;
+}
+
+/**
+ * The shell every leave configuration page shares: title, search, filter and create buttons, applied filters, the Horilla data grid with its row
+ * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
+ */
+export function LeaveConfigPage<T extends { id: number }>({
+  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, emptyTitle, children,
+}: LeaveConfigPageProps<T>) {
+  useDocumentTitle(title);
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-semibold">{title}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          {onSearch && <SearchInput value={searchText ?? ''} onChange={onSearch} />}
+          {onOpenFilter && (
+            <Button variant="outline" onClick={onOpenFilter}>
+              <ListFilter className="size-4" /> Filter
+              {filters.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{filters.length}</span>}
+            </Button>
+          )}
+          {onCreate && <Button onClick={onCreate}><SquarePlus className="size-4" /> {createLabel ?? 'Create'}</Button>}
+        </div>
+      </div>
+      {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} />}
+      <div className="rounded-md bg-card p-2 shadow-card">
+        {error ? (
+          <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>
+        ) : (
+          <DataTable<T> rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth}
+            empty={<EmptyState title={emptyTitle}>{filters.length > 0 && onClearFilters && <Button variant="link" className="text-xs" onClick={onClearFilters}>Clear filters</Button>}</EmptyState>} />
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}

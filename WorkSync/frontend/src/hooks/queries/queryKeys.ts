@@ -87,6 +87,14 @@ export const queryKeys = {
     tagList: (params: object) => [...queryKeys.faq.all, 'tags', params] as const,
     templates: () => [...queryKeys.faq.all, 'templates'] as const,
   },
+  leave: {
+    all: ['leave'] as const,
+    leaveTypes: (params: object) => [...queryKeys.leave.all, 'leave-types', params] as const,
+    holidays: (params: object) => [...queryKeys.leave.all, 'holidays', params] as const,
+    holiday: (id: number) => [...queryKeys.leave.all, 'holiday', id] as const,
+    companyLeaves: () => [...queryKeys.leave.all, 'company-leaves'] as const,
+    restrictedPeriods: (params: object) => [...queryKeys.leave.all, 'restricted-periods', params] as const,
+  },
   attendance: {
     all: ['attendance'] as const,
     clock: () => [...queryKeys.attendance.all, 'clock'] as const,

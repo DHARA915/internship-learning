@@ -68,6 +68,11 @@ export const PERMISSIONS = {
     view: 'employee.document_request.view', create: 'employee.document_request.create', edit: 'employee.document_request.edit',
     delete: 'employee.document_request.delete', approve: 'employee.document_request.approve', upload: 'employee.document_request.upload',
   },
+  /** Leave (mirrors the backend registry; a backend test checks every key exists). */
+  leaveType: { view: 'leave.leave_type.view', create: 'leave.leave_type.create', edit: 'leave.leave_type.edit', delete: 'leave.leave_type.delete' },
+  holiday: { view: 'leave.holiday.view', create: 'leave.holiday.create', edit: 'leave.holiday.edit', delete: 'leave.holiday.delete' },
+  companyLeave: { view: 'leave.company_leave.view', create: 'leave.company_leave.create', edit: 'leave.company_leave.edit', delete: 'leave.company_leave.delete' },
+  restrictedPeriod: { view: 'leave.restricted_period.view', create: 'leave.restricted_period.create', edit: 'leave.restricted_period.edit', delete: 'leave.restricted_period.delete' },
   /** Attendance (mirrors the backend registry; a backend test checks every key exists). */
   attendanceClock: { use: 'attendance.clock.use' },
   attendanceActivity: { view: 'attendance.activity.view' },

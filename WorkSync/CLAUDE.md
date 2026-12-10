@@ -82,3 +82,9 @@
 - Styling uses the Tailwind tokens (`bg-card`, `text-text-soft`, `border-border`, ...) and `cn()`; no hard-coded hex colours or inline styles. State colours come from `stateColors`.
 - Comments explain why, not what; no commented-out code; no `console.log`.
 - Every new feature ships with tests (backend rules, frontend behaviour per role) and keeps all existing tests green; update a test only when the behaviour change is intended.
+
+## Leave module (configuration first)
+- Branch `feature/leave-module`. Phase 1 is the configuration the other leave pages rely on: Leave Types (archive rather than delete), Holidays (one-off or yearly, for everyone or chosen departments / positions / employees), Company Leaves (weekly offs by ISO weekday, every week or the n-th of the month), Restricted Leave Periods (dates when leave is blocked, with leave types still allowed). Every one has its own permission feature (`leave.<feature>.view/create/edit/delete`): everyone views, HR executive creates/edits holidays, weekly offs and restricted periods, HR manager does the rest.
+- Date rules shared by later leave pages live in `backend/src/utils/leaveCalendar.ts` (`isWeeklyOff`, `isHolidayOn`, `eachDate`, `rangesOverlap`); count leave days with them, never re-implement.
+- Next pages, in this order: Assigned Leave (balances + ledger), My Leave Requests, Leave Requests (approve / reject), Dashboard. A leave type, holiday or period that leave data depends on must be archived or blocked from deletion with a clear message.
+- Frontend pages share `modules/leave/shared/LeaveConfigPage.tsx` (title, search, filter, create, grid); add new config-style pages with it.

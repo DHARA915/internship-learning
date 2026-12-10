@@ -3,6 +3,7 @@ import { accountRoutes, authRoutes } from '@/modules/auth';
 import { settingsRoutes } from '@/modules/settings';
 import { employeeRoutes } from '@/modules/employee';
 import { attendanceRoutes } from '@/modules/attendance';
+import { leaveRoutes } from '@/modules/leave';
 import { payrollRoutes } from '@/modules/payroll';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { GuestRoute } from './guards/GuestRoute';
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
           { path: 'dashboard', handle: { crumb: 'Dashboard' }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }) },
           employeeRoutes,
           attendanceRoutes,
+          leaveRoutes,
           payrollRoutes,
           settingsRoutes,
         ],
