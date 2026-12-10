@@ -83,7 +83,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
       {dataTableProps.columns.map((column) => cell(column, row))}
       {dataTableProps.rowActions && (
         <td className={cn(cellClasses, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
-          <div className="flex items-center justify-center gap-1">{dataTableProps.rowActions(row)}</div>
+          <div className="flex items-center justify-start gap-1">{dataTableProps.rowActions(row)}</div>
         </td>
       )}
     </tr>
@@ -113,7 +113,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
             {dataTableProps.columns.map((column) => header(column))}
             {dataTableProps.rowActions && (
               <th className={cn(headerCellClasses, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
-                <div className="flex items-center justify-between pl-2"><span className="flex-1 text-center">Actions</span>{dataTableProps.actionsHeader}</div>
+                <div className="flex items-center justify-between"><span className="flex-1 text-left">Actions</span>{dataTableProps.actionsHeader}</div>
               </th>
             )}
           </tr>

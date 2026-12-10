@@ -19,6 +19,9 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<ty
   label: string;
 }
 
+/** An empty 28px slot where a row has no such action, so the icons of every row line up in the same columns. */
+export const RowActionSpacer = () => <span aria-hidden className="size-7 shrink-0" />;
+
 /** 28px square row action (Horilla): light, red (danger) or green (success). */
 export function RowActionButton({ label, tone, className, ...props }: Props) {
   return <Button variant="bare" type="button" title={label} aria-label={label} className={cn(rowActionVariants({ tone }), className)} {...props} />;

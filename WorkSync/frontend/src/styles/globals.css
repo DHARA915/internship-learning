@@ -310,3 +310,20 @@
 .rich-text th { background: var(--muted); font-weight: 600; text-align: left; }
 .rich-text .selectedCell { background: color-mix(in oklab, var(--primary) 12%, transparent); }
 .rich-text p:empty::before { content: '\200b'; }
+
+/* Attendance calendar (FullCalendar), dressed in the app's colours. */
+.worksync-calendar {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-today-bg-color: color-mix(in oklab, var(--primary) 8%, transparent);
+  --fc-event-bg-color: var(--success-soft);
+  --fc-event-border-color: var(--success);
+  --fc-event-text-color: var(--foreground);
+  --fc-small-font-size: 0.75rem;
+}
+.worksync-calendar .fc-col-header-cell-cushion { padding: 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--text-soft); }
+.worksync-calendar .fc-daygrid-day-number { font-size: 0.8125rem; font-weight: 600; color: var(--foreground); }
+.worksync-calendar .fc-day-today .fc-daygrid-day-number { color: var(--primary); }
+.worksync-calendar .fc-daygrid-day-frame { min-height: 88px; }
+.worksync-calendar .fc-daygrid-event { margin: 1px 4px; border-radius: 6px; border-left-width: 3px; }

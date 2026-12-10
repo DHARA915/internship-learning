@@ -1,7 +1,7 @@
 import type { StaticTabConfig } from '../components/profile/StaticTab';
 
 /** Built in this module (real data). */
-export type LiveTab = 'about' | 'work-type-shift' | 'groups-permissions' | 'note' | 'documents' | 'history' | 'bonus-points';
+export type LiveTab = 'about' | 'work-type-shift' | 'groups-permissions' | 'note' | 'documents' | 'history' | 'bonus-points' | 'attendance';
 
 export interface ProfileTab { id: string; label: string; live?: LiveTab; static?: StaticTabConfig }
 
@@ -19,7 +19,7 @@ export const PROFILE_TABS: ProfileTab[] = [
   { id: 'performance', label: 'Performance', static: { subTabs: ['Objectives', 'Feedback'], columns: ['Title', 'Managers', 'Key Results', 'Duration', 'Progress', 'Status'] } },
   { id: 'onboarding', label: 'Onboarding', static: { empty: 'No onboarding record found.', hint: 'This employee was not onboarded through a recruitment candidate.' } },
   { id: 'asset', label: 'Asset', static: { subTabs: ['Assets', 'Asset Request'], columns: ['Asset', 'Category', 'Warranty Expiry Date', 'Status', 'Assigned Date'] } },
-  { id: 'attendance', label: 'Attendance', static: { subTabs: ['Requested Attendances', 'Validate Attendances', 'All Attendances'], toolbar: true, columns: ['Employee', 'Date', 'Check-In', 'Check-Out', 'Shift', 'At Work'] } },
+  { id: 'attendance', label: 'Attendance', live: 'attendance' },
   { id: 'penalty-account', label: 'Penalty Account', static: { columns: ['Leave Type', 'Minus Leaves', 'Deducted Amount', 'Penalty Amount', 'Created Date'] } },
   { id: 'payroll', label: 'Payroll', static: { columns: ['Employee', 'Start date', 'End date', 'Batch', 'Gross Pay', 'Deduction', 'Net Pay', 'Status'], empty: 'No payslips have been generated' } },
   { id: 'allowance-deduction', label: 'Allowance & Deduction', static: { subTabs: ['Allowances', 'Deductions'], columns: ['Title', 'Is Taxable', 'Is Condition Based', 'Is Fixed', 'Amount', 'Based On'] } },

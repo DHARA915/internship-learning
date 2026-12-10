@@ -71,6 +71,16 @@ export const PERMISSIONS = {
   /** Attendance (mirrors the backend registry; a backend test checks every key exists). */
   attendanceClock: { use: 'attendance.clock.use' },
   attendanceActivity: { view: 'attendance.activity.view' },
+  attendanceDashboard: { view: 'attendance.dashboard.view' },
+  attendanceCalendar: { view: 'attendance.calendar.view' },
+  myAttendance: { view: 'attendance.my_attendance.view' },
+  attendance: {
+    view: 'attendance.attendance.view', create: 'attendance.attendance.create', edit: 'attendance.attendance.edit', delete: 'attendance.attendance.delete',
+    validate: 'attendance.attendance.validate', approveOvertime: 'attendance.attendance.approve_ot', export: 'attendance.attendance.export',
+  },
+  attendanceRequest: {
+    view: 'attendance.request.view', create: 'attendance.request.create', edit: 'attendance.request.edit', delete: 'attendance.request.delete', approve: 'attendance.request.approve',
+  },
   penalty: { view: 'employee.penalty.view', create: 'employee.penalty.create', edit: 'employee.penalty.edit', delete: 'employee.penalty.delete' },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',

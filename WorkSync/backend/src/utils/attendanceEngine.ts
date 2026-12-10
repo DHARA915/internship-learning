@@ -4,10 +4,10 @@
  *
  *  - worked   = the sum of every check-in → check-out pair (an open pair counts up to `now`).
  *  - break    = the gaps between one pair's check-out and the next pair's check-in.
- *  - late     = the first check-in is after the shift start + grace.
- *  - early out= the last check-out is before the shift end - grace (only once the day is closed).
- *  - short    = the shift's minimum working time - worked (only once closed).
- *  - overtime = worked - the shift's minimum working time (only once closed; it still needs approval).
+ *  - late     = the first check-in is after the shift start + grace (at least 10 minutes: a few minutes late is on time).
+ *  - early out= the last check-out is before the shift end - grace (same tolerance; only once the day is closed).
+ *  - short    = the shift's minimum working time - worked, when more than 10 minutes (only once closed).
+ *  - overtime = worked - the shift's minimum working time, once that is at least MIN_OVERTIME_MINUTES (only once closed; it still needs approval).
  * A day with no shift, or a shift with no minimum, gets no late / short / overtime.
  */
 export interface ActivityPair { checkIn: Date; checkOut: Date | null }
@@ -64,17 +64,59 @@ export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null,
   };
   if (!shift) return summary;
 
-  const grace = shift.graceMinutes * MINUTE;
+  // A few minutes either way is not a problem: up to MINOR_MINUTES (or the shift's own grace, if larger) counts as on time.
+  const grace = Math.max(shift.graceMinutes, MINOR_MINUTES) * MINUTE;
   if (firstIn.getTime() > shift.start.getTime() + grace) summary.lateMinutes = wholeMinutes(firstIn.getTime() - shift.start.getTime());
   if (isOpen) return summary;
 
   if (lastOut && lastOut.getTime() < shift.end.getTime() - grace) summary.earlyOutMinutes = wholeMinutes(shift.end.getTime() - lastOut.getTime());
   if (shift.minimumMinutes > 0) {
-    summary.shortMinutes = Math.max(0, shift.minimumMinutes - workedMinutes);
-    summary.overtimeMinutes = Math.max(0, workedMinutes - shift.minimumMinutes);
+    const shortBy = Math.max(0, shift.minimumMinutes - workedMinutes);
+    summary.shortMinutes = shortBy > MINOR_MINUTES ? shortBy : 0;
+    const extra = Math.max(0, workedMinutes - shift.minimumMinutes);
+    summary.overtimeMinutes = extra >= MIN_OVERTIME_MINUTES ? extra : 0;
   }
   return summary;
 }
 
+/**
+ * How much of a working day a closed day counts for, from the time actually worked (first check-in to last check-out, breaks taken out)
+ * against the shift's minimum working time, as most attendance systems do it:
+ *  - Full Day: the minimum, less the shift's grace minutes (the same tolerance late and early out already get);
+ *  - Half Day: at least half of the minimum;
+ *  - Absent: less than half.
+ * A day with no shift minimum (no shift, or a day off) has no credit: there is nothing to measure it against.
+ */
+export type DayCredit = 'full' | 'half' | 'absent';
+export const dayCredit = (workedMinutes: number, minimumMinutes: number, graceMinutes: number): DayCredit | null => {
+  if (minimumMinutes <= 0) return null;
+  if (workedMinutes >= minimumMinutes - Math.max(graceMinutes, MINOR_MINUTES)) return 'full';
+  return workedMinutes * 2 >= minimumMinutes ? 'half' : 'absent';
+};
+/** What each credit is worth when days are added up (a Half Day is half a day). */
+export const CREDIT_VALUE: Record<DayCredit, number> = { full: 1, half: 0.5, absent: 0 };
+
 /** Hours and minutes as "8h 05m" (for messages and the log). */
 export const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+
+/**
+ * A day with nothing for a manager to review confirms itself the moment it closes: it ended normally (the employee checked out, nobody
+ * closed it for them), it is the employee's own clock punches (not edited by hand or through a request), the employee was not late,
+ * did not leave early and did not work short, and no request is waiting for that day. Overtime does not stop it: it only counts through
+ * its own request.
+ */
+export function isCleanDay(summary: DaySummary, day: { closedNormally: boolean; clockOnly: boolean; requestWaiting: boolean }): boolean {
+  return day.closedNormally && day.clockOnly && !day.requestWaiting && !summary.isOpen
+    && summary.lateMinutes === 0 && summary.earlyOutMinutes === 0 && summary.shortMinutes === 0;
+}
+
+/**
+ * The shortest check-in → check-out that counts as a real entry. A few seconds is a double click, not work, so it is refused
+ * (at check-out, in requests and in HR edits). 5 minutes, or even 1, is a valid entry.
+ */
+export const MIN_SESSION_MINUTES = 1;
+/** Extra time beyond the shift minimum only counts as overtime from this many minutes; less than that is just a few minutes over. */
+export const MIN_OVERTIME_MINUTES = 30;
+/** Late, early out and short by this many minutes or fewer is not counted: it is on time. */
+export const MINOR_MINUTES = 10;
+export const MIN_SESSION_MS = MIN_SESSION_MINUTES * 60_000;

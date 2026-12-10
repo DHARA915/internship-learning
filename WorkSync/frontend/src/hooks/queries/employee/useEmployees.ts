@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { employeeService, type EmployeeFormValues, type EmployeeListParams, type LookupType, type ScopedLookups, type PhotoChange } from '@/modules/employee';
+import { narrowToPeople } from '@/utils/people';
 import { queryKeys } from '../queryKeys';
 
 /** Paged list; keeps the previous page on screen while the next loads. */
@@ -20,14 +21,14 @@ export const useEmployeeLookups = () =>
 
 /**
  * Lookups for a filter drawer: the usual dropdown lists, but `employees` and `managers` are only the people the user's
- * scope for `permission` reaches (own / direct reports / department …), never the whole company.
+ * scope for `permission` reaches (own / direct reports / department …), never the whole company. No permission (a closed dialog) = nothing is asked.
  */
-export const useScopedLookups = (permission: string): { data: ScopedLookups | undefined } => {
+export const useScopedLookups = (permission: string | undefined): { data: ScopedLookups | undefined } => {
   const { data: lookups } = useEmployeeLookups();
   const { data: people } = useQuery({
-    queryKey: queryKeys.employees.people(permission), queryFn: () => employeeService.people(permission), staleTime: 60_000,
+    queryKey: queryKeys.employees.people(permission ?? ''), queryFn: () => employeeService.people(permission!), staleTime: 60_000, enabled: !!permission,
   });
-  const data = useMemo(() => (lookups && people ? { ...lookups, employees: people.employees, managers: people.managers } : undefined), [lookups, people]);
+  const data = useMemo(() => (lookups && people ? { ...narrowToPeople(lookups, people.employees), employees: people.employees, managers: people.managers } : undefined), [lookups, people]);
   return { data };
 };
 

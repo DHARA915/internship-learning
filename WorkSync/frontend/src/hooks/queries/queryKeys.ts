@@ -91,6 +91,12 @@ export const queryKeys = {
     all: ['attendance'] as const,
     clock: () => [...queryKeys.attendance.all, 'clock'] as const,
     activities: (params: object) => [...queryKeys.attendance.all, 'activities', params] as const,
+    days: (params: object) => [...queryKeys.attendance.all, 'days', params] as const,
+    day: (id: number) => [...queryKeys.attendance.all, 'day', id] as const,
+    requests: (params: object) => [...queryKeys.attendance.all, 'requests', params] as const,
+    dashboard: (view: string) => [...queryKeys.attendance.all, 'dashboard', view] as const,
+    calendar: (params: object) => [...queryKeys.attendance.all, 'calendar', params] as const,
+    calendarDay: (params: object) => [...queryKeys.attendance.all, 'calendar-day', params] as const,
   },
   contracts: {
     all: ['contracts'] as const,

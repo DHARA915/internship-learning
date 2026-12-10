@@ -74,9 +74,11 @@ export interface EmployeeLookups {
 
 /** Employee filter dropdowns: only the people (and their managers) the user's scope for one permission reaches. */
 export type PersonOption = Named & { department_id: number | null };
-export interface ScopedPeople { employees: PersonOption[]; managers: PersonOption[] }
+/** An employee in a filter's scope with the work info that decides which filter options apply to them. */
+export type ScopedEmployee = PersonOption & Partial<{ shift_id: number | null; company_id: number | null; job_position_id: number | null; job_role_id: number | null; work_type_id: number | null; employee_type_id: number | null }>;
+export interface ScopedPeople { employees: ScopedEmployee[]; managers: PersonOption[] }
 /** Lookups for a filter drawer: the usual lists, with `employees` and `managers` limited to the user's scope. */
-export type ScopedLookups = EmployeeLookups & { employees: PersonOption[] };
+export type ScopedLookups = EmployeeLookups & { employees: ScopedEmployee[] };
 
 type Nullable<T> = { [K in keyof T]: T[K] | null };
 

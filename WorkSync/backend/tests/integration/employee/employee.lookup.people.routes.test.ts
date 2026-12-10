@@ -30,7 +30,7 @@ async function signedIn(grant?: ReturnType<typeof grants>, employeeId: number | 
   return agent;
 }
 
-const PEOPLE = { employees: [{ id: 9, department_id: 1, name: 'Hannah Kim (EMP0009)' }], managers: [{ id: 2, department_id: 1, name: 'Daniel Nguyen (EMP0002)' }] };
+const PEOPLE = { employees: [{ id: 9, department_id: 1, name: 'Hannah Kim (EMP0009)', shift_id: 3, company_id: 1, job_position_id: 7, job_role_id: null, work_type_id: 2, employee_type_id: 1 }], managers: [{ id: 2, department_id: 1, name: 'Daniel Nguyen (EMP0002)' }] };
 
 beforeEach(() => {
   vi.clearAllMocks();

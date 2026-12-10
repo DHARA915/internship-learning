@@ -1,3 +1,3 @@
 export { DataTable } from './DataTable';
-export { RowActionButton } from './RowActionButton';
+export { RowActionButton, RowActionSpacer } from './RowActionButton';
 export type { DataTableColumn, SortOrder } from './types';

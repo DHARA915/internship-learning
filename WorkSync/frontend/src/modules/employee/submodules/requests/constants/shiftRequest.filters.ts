@@ -2,6 +2,7 @@ import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { ScopedLookups } from '@/modules/employee';
 import type { ShiftRequest } from '../types/shiftRequest.types';
 import { STATUS_ORDER, STATUS_STYLE } from './shiftRequest.status';
+import { inDepartment } from '@/utils/people';
 
 const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
 
@@ -17,7 +18,7 @@ export function shiftRequestFilterSections(lookups: ScopedLookups | undefined): 
         { key: 'job_role_id', label: 'Job Role', type: 'select', options: (filterValues) => opts(lookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
-        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
+        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: (filterValues) => opts(inDepartment(lookups?.managers, filterValues.department_id)) },
         { key: 'company_id', label: 'Company', type: 'select', options: opts(lookups?.companies) },
         { key: 'is_active', label: 'Active?', type: 'segmented', options: [{ value: '', label: 'Any' }, { value: 'true', label: 'Yes' }, { value: 'false', label: 'No' }] },
         { key: 'gender', label: 'Gender', type: 'select', options: ['Male', 'Female', 'Other'].map((group) => ({ value: group, label: group })) },

@@ -2,6 +2,7 @@ import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { ScopedLookups } from '@/modules/employee';
 import type { RotationAssign, RotationKind, RotationOptions } from '../types/rotationAssign.types';
 import { BASED_ON, BASED_ON_LABEL, ROTATION_CONFIG } from './rotationAssign.config';
+import { inDepartment } from '@/utils/people';
 
 const opts = (list?: { id: number; name: string }[]) => (list ?? []).map((item) => ({ value: String(item.id), label: item.name }));
 
@@ -29,7 +30,7 @@ export function rotationFilterSections(kind: RotationKind, lookups: ScopedLookup
         { key: 'job_role_id', label: 'Job Role', type: 'select', options: (filterValues) => opts(lookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
         { key: 'shift_id', label: 'Shift', type: 'select', options: opts(lookups?.shifts) },
         { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(lookups?.workTypes) },
-        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: opts(lookups?.managers) },
+        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', options: (filterValues) => opts(inDepartment(lookups?.managers, filterValues.department_id)) },
       ],
     },
     { title: 'Group By', fields: [{ key: 'group_by', label: 'Group By', type: 'select', options: Object.entries(GROUP_BY).map(([value, currentValue]) => ({ value, label: currentValue.label })) }] },

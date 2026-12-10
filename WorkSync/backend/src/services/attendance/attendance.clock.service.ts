@@ -1,6 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
-import { summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
+import { isCleanDay, MIN_SESSION_MINUTES, MIN_SESSION_MS, summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
 import { dayOf, formatMoment, instantAt } from '../../utils/companyTime.js';
 import { pickShift } from '../../utils/effectiveShift.js';
 import { addDays, weekdayOf } from '../../utils/rotation.js';
@@ -23,7 +23,7 @@ const requireEmployee = (access: ResolvedAccess): number => {
 const alreadyCheckedIn = (since: Date) => AppError.conflict(`You are already checked in (since ${formatMoment(since)}). Check out first.`);
 
 /** The shift (and its times) the employee works on a date, copied onto the day's row so a later shift edit never rewrites history. */
-async function shiftSnapshotOn(employeeId: number, date: string, executor: Knex | Knex.Transaction) {
+export async function shiftSnapshotOn(employeeId: number, date: string, executor: Knex | Knex.Transaction) {
   const none = { shift_id: null, shift_start: null, shift_end: null, minimum_minutes: 0, grace_minutes: 0 };
   const regularShiftId = await repo.regularShiftId(employeeId, executor);
   const [requests, rotations, overrides] = await Promise.all([
@@ -45,16 +45,19 @@ const shiftDayOf = (row: Pick<AttendanceRow, 'shift_start' | 'shift_end' | 'mini
   row.shift_start && row.shift_end ? { start: row.shift_start, end: row.shift_end, minimumMinutes: row.minimum_minutes, graceMinutes: row.grace_minutes } : null;
 
 /** Works the day's totals and flags out again from its check-in / check-out pairs and saves them on the day's row. */
-async function recompute(trx: Knex.Transaction, attendanceId: number, now: Date, clockStatus: 'working' | 'closed' | 'auto_closed') {
+export async function recompute(trx: Knex.Transaction, attendanceId: number, now: Date, clockStatus: 'working' | 'closed' | 'auto_closed') {
   const row = await repo.attendanceById(attendanceId, trx);
   if (!row) throw AppError.notFound('Attendance not found');
   const summary = summarizeDay(await repo.pairs(attendanceId, trx), shiftDayOf(row), now);
-  // Overtime waits for approval; a decision already made is kept, and "pending" goes away if the overtime does.
-  const otStatus = summary.overtimeMinutes > 0 ? (row.ot_status === 'none' ? 'pending' : row.ot_status) : (row.ot_status === 'pending' ? 'none' : row.ot_status);
+  // `ot_status` belongs to the overtime request (Attendance Requests); the engine only reports the hours worked beyond the minimum.
+  const otStatus = row.ot_status;
+  // A clean day confirms itself as it closes; a running, auto-closed or problem day waits for a manager or HR.
+  const confirmed = clockStatus === 'closed' && isCleanDay(summary, { closedNormally: true, clockOnly: row.source === 'clock', requestWaiting: await repo.hasWaitingRequest(row.employee_id, row.attendance_date, trx) });
   await repo.saveSummary(attendanceId, {
     first_in: summary.firstIn, last_out: summary.lastOut, worked_minutes: summary.workedMinutes, break_minutes: summary.breakMinutes,
     late_minutes: summary.lateMinutes, early_out_minutes: summary.earlyOutMinutes, short_minutes: summary.shortMinutes,
     overtime_minutes: summary.overtimeMinutes, ot_status: otStatus, clock_status: clockStatus,
+    is_validated: confirmed, validated_by: null, validated_at: confirmed ? now : null,
   }, trx);
 }
 
@@ -112,6 +115,8 @@ export const attendanceClockService = {
         if (open) throw alreadyCheckedIn(open.check_in_at);
         const date = dayOf(now);
         const existing = await repo.attendanceOn(employeeId, date, trx);
+        // A day a manager, HR or an approved request confirmed is locked: clocking in again would silently undo that confirmation.
+        if (existing?.is_validated && existing.validated_by !== null) throw AppError.conflict('Today is already confirmed. Ask for a time change in Attendance Requests if something is missing.');
         const attendanceId = existing?.id ?? await repo.ensureAttendance({ employee_id: employeeId, attendance_date: date, ...(await shiftSnapshotOn(employeeId, date, trx)) }, trx);
         await repo.insertActivity({ attendance_id: attendanceId, employee_id: employeeId, check_in_at: now, source: 'clock' }, trx);
         await recompute(trx, attendanceId, now, 'working');
@@ -130,6 +135,9 @@ export const attendanceClockService = {
       const open = await repo.openActivity(employeeId, trx, true);
       if (!open) throw AppError.conflict('You are not checked in');
       const at = now < open.check_in_at ? open.check_in_at : now;
+      if (at.getTime() - open.check_in_at.getTime() < MIN_SESSION_MS) {
+        throw AppError.conflict(`You checked in less than ${MIN_SESSION_MINUTES} minute ago. Wait a moment before checking out.`);
+      }
       await repo.closeActivity(open.id, at, 'clock', trx);
       await recompute(trx, open.attendance_id, at, 'closed');
     });

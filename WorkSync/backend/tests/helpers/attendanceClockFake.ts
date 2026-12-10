@@ -6,7 +6,8 @@ export interface FakeActivity { id: number; attendance_id: number; employee_id: 
 export interface FakeAttendance {
   id: number; employee_id: number; attendance_date: string; shift_id: number | null; shift_start: Date | null; shift_end: Date | null; minimum_minutes: number;
   grace_minutes: number; first_in: Date | null; last_out: Date | null; worked_minutes: number; break_minutes: number; late_minutes: number; early_out_minutes: number;
-  short_minutes: number; overtime_minutes: number; ot_status: string; clock_status: string;
+  short_minutes: number; overtime_minutes: number; ot_status: string; clock_status: string; source: string; is_validated: boolean;
+  validated_at?: Date | null; validated_by?: number | null;
 }
 
 export interface FakeShift {
@@ -15,7 +16,7 @@ export interface FakeShift {
 }
 
 export function createFakeClockRepository(options: { shift?: FakeShift | null; regularShiftId?: number | null; employeeActive?: boolean } = {}) {
-  const state = { attendances: [] as FakeAttendance[], activities: [] as FakeActivity[], nextId: 1, shift: options.shift ?? null };
+  const state = { attendances: [] as FakeAttendance[], activities: [] as FakeActivity[], nextId: 1, shift: options.shift ?? null, waitingRequest: false };
   const id = () => state.nextId++;
   const asRow = (attendance: FakeAttendance) => ({ ...attendance });
   const repo = {
@@ -41,7 +42,7 @@ export function createFakeClockRepository(options: { shift?: FakeShift | null; r
     ensureAttendance: async (row: Pick<FakeAttendance, 'employee_id' | 'attendance_date' | 'shift_id' | 'shift_start' | 'shift_end' | 'minimum_minutes' | 'grace_minutes'>) => {
       const attendance: FakeAttendance = {
         id: id(), ...row, first_in: null, last_out: null, worked_minutes: 0, break_minutes: 0, late_minutes: 0, early_out_minutes: 0, short_minutes: 0,
-        overtime_minutes: 0, ot_status: 'none', clock_status: 'working',
+        overtime_minutes: 0, ot_status: 'none', clock_status: 'working', source: 'clock', is_validated: false,
       };
       state.attendances.push(attendance);
       return attendance.id;
@@ -56,6 +57,7 @@ export function createFakeClockRepository(options: { shift?: FakeShift | null; r
     },
     pairs: async (attendanceId: number) => state.activities.filter((activity) => activity.attendance_id === attendanceId)
       .map((activity) => ({ checkIn: activity.check_in_at, checkOut: activity.check_out_at })),
+    hasWaitingRequest: async () => state.waitingRequest,
     saveSummary: async (attendanceId: number, patch: Partial<FakeAttendance>) => {
       Object.assign(state.attendances.find((attendance) => attendance.id === attendanceId)!, patch);
     },

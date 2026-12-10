@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, summarizeDay, type ActivityPair, type ShiftDay } from '../../src/utils/attendanceEngine.js';
+import { formatDuration, summarizeDay, type ActivityPair, type ShiftDay, dayCredit, CREDIT_VALUE } from '../../src/utils/attendanceEngine.js';
 
 const at = (time: string) => new Date(`2026-12-09T${time}:00Z`);
 const pair = (checkIn: string, checkOut: string | null): ActivityPair => ({ checkIn: at(checkIn), checkOut: checkOut ? at(checkOut) : null });
@@ -89,6 +89,11 @@ describe('short hours and overtime', () => {
     expect(summarizeDay([pair('09:00', '17:00')], shift, at('20:00'))).toMatchObject({ shortMinutes: 0, overtimeMinutes: 0 });
   });
 
+  it('less than 30 minutes beyond the minimum is not overtime, 30 is', () => {
+    expect(summarizeDay([pair('09:00', '17:29')], shift, at('21:00'))).toMatchObject({ workedMinutes: 509, overtimeMinutes: 0 });
+    expect(summarizeDay([pair('09:00', '17:30')], shift, at('21:00'))).toMatchObject({ overtimeMinutes: 30 });
+  });
+
   it('more than the minimum is overtime', () => {
     expect(summarizeDay([pair('09:00', '19:30')], shift, at('21:00'))).toMatchObject({ workedMinutes: 630, shortMinutes: 0, overtimeMinutes: 150 });
   });
@@ -121,5 +126,54 @@ describe('formatDuration', () => {
     expect(formatDuration(0)).toBe('0h 00m');
     expect(formatDuration(485)).toBe('8h 05m');
     expect(formatDuration(630)).toBe('10h 30m');
+  });
+});
+
+describe('day credit (full day, half day, absent)', () => {
+  // minimum 480 minutes, grace 15
+  it('the minimum, less the grace, is a Full Day (07:45 and more)', () => {
+    expect(dayCredit(480, 480, 15)).toBe('full');
+    expect(dayCredit(465, 480, 15)).toBe('full');
+    expect(dayCredit(600, 480, 15)).toBe('full');
+  });
+
+  it('below that but at least half of the minimum is a Half Day', () => {
+    expect(dayCredit(464, 480, 15)).toBe('half');
+    expect(dayCredit(240, 480, 15)).toBe('half');
+  });
+
+  it('less than half of the minimum is Absent', () => {
+    expect(dayCredit(239, 480, 15)).toBe('absent');
+    expect(dayCredit(1, 480, 15)).toBe('absent');
+  });
+
+  it('a day with no shift minimum has no credit', () => {
+    expect(dayCredit(500, 0, 0)).toBeNull();
+  });
+
+  it('adds up as days worked: Full 1, Half 0.5, Absent 0', () => {
+    expect((['full', 'half', 'absent', 'full'] as const).reduce((sum, credit) => sum + CREDIT_VALUE[credit], 0)).toBe(2.5);
+  });
+});
+
+describe('a few minutes either way is on time (10 minutes or less)', () => {
+  it('late by 10 minutes is on time, by 11 is late', () => {
+    expect(summarizeDay([pair('09:10', '17:10')], shift, at('20:00')).lateMinutes).toBe(0);
+    expect(summarizeDay([pair('09:11', '17:11')], shift, at('20:00')).lateMinutes).toBe(11);
+  });
+
+  it('leaving 10 minutes early is on time, 11 is early out', () => {
+    expect(summarizeDay([pair('09:00', '17:50')], shift, at('20:00')).earlyOutMinutes).toBe(0);
+    expect(summarizeDay([pair('09:00', '17:49')], shift, at('20:00')).earlyOutMinutes).toBe(11);
+  });
+
+  it('7 minutes short of the minimum is not short; 11 minutes short is', () => {
+    expect(summarizeDay([pair('09:00', '16:53')], shift, at('20:00')).shortMinutes).toBe(0);
+    expect(summarizeDay([pair('09:00', '16:49')], shift, at('20:00')).shortMinutes).toBe(11);
+  });
+
+  it('the credit uses the same tolerance: 10 minutes short is still a Full Day, 11 is a Half Day', () => {
+    expect(dayCredit(470, 480, 0)).toBe('full');
+    expect(dayCredit(469, 480, 0)).toBe('half');
   });
 });

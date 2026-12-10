@@ -2,6 +2,7 @@ import { Briefcase, User } from 'lucide-react';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
 import type { ScopedLookups } from '../types/employee.types';
+import { inDepartment } from '@/utils/people';
 
 const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
@@ -16,7 +17,7 @@ export function employeeFilterSections(employeeLookups: ScopedLookups | undefine
       fields: [
         { key: 'email', label: 'Email', type: 'text' },
         { key: 'company_id', label: 'Company', type: 'select', options: opts(employeeLookups?.companies) },
-        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', placeholder: 'Search employee...', options: opts(employeeLookups?.managers) },
+        { key: 'reporting_manager_id', label: 'Reporting Manager', type: 'select', placeholder: 'Search employee...', options: (filterValues) => opts(inDepartment(employeeLookups?.managers, filterValues.department_id)) },
         { key: 'department_id', label: 'Department', type: 'select', options: opts(employeeLookups?.departments) },
         { key: 'job_position_id', label: 'Job Position', type: 'select',
           options: (filterValues) => opts(employeeLookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
