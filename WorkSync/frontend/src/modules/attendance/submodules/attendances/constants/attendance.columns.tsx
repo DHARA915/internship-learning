@@ -35,8 +35,8 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   { key: 'worked_minutes', header: 'At Work', width: 90, text: (row) => formatHoursMinutes(row.worked_minutes) },
   { key: 'break_minutes', header: 'Break', width: 80, text: (row) => minutesOrDash(row.break_minutes) },
   { key: 'late_minutes', header: 'Late', width: 80, text: (row) => minutesOrDash(row.late_minutes), cell: (row) => <span className={cn(row.late_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.late_minutes)}</span> },
-  { key: 'early_out_minutes', header: 'Early Out', width: 100, text: (row) => minutesOrDash(row.early_out_minutes), cell: (row) => <span className={cn(row.early_out_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.early_out_minutes)}</span> },
-  { key: 'short_minutes', header: 'Short', width: 80, text: (row) => minutesOrDash(row.short_minutes) },
+  { key: 'early_out_minutes', header: 'Early Out', width: 100, text: (row) => minutesOrDash(row.early_out_minutes), cell: (row) => <span className={cn(row.early_out_minutes > 0 && 'text-pink-600 dark:text-pink-400')}>{minutesOrDash(row.early_out_minutes)}</span> },
+  { key: 'short_minutes', header: 'Short', width: 80, text: (row) => minutesOrDash(row.short_minutes), cell: (row) => <span className={cn(row.short_minutes > 0 && 'text-slate-600 dark:text-slate-400')}>{minutesOrDash(row.short_minutes)}</span> },
   {
     key: 'day_credit', header: 'Day Credit', width: 110, text: (row) => (row.day_credit ? CREDIT_LABEL[row.day_credit] : '-'),
     cell: (row) => (row.day_credit ? <Badge tone={CREDIT_TONE[row.day_credit]}>{CREDIT_LABEL[row.day_credit]}</Badge> : <span>-</span>),
