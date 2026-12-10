@@ -1,6 +1,8 @@
 import { SquarePen } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { StateBadge } from '../../../shared/StateBadge';
+import { statusLook } from '../../requests/constants/request.columns';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Button } from '@/components/ui/button';
 import { DetailNav } from '../../../shared/DetailNav';
@@ -14,7 +16,6 @@ import type { SessionFormTarget } from './SessionFormDialog';
 const Fact = ({ label, value }: { label: string; value: string }) => (
   <div><dt className="text-xs text-text-soft">{label}</dt><dd className="text-sm font-medium tabular-nums">{value}</dd></div>
 );
-const REQUEST_TONE = { requested: 'warning', approved: 'success', rejected: 'danger' } as const;
 
 /** One day: its totals, every check-in / check-out (HR may edit a closed one) and the requests made for it. */
 export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onEdit, onAsk, onApplyOvertime, onEditOvertime, onReview }: {
@@ -52,7 +53,13 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
               <Fact label="Short" value={formatHoursMinutes(day.short_minutes)} />
               <Fact label="Day Credit" value={day.day_credit ? CREDIT_LABEL[day.day_credit] : '-'} />
               <Fact label="Overtime Worked" value={formatHoursMinutes(day.overtime_minutes)} />
-              <Fact label="Overtime Approved" value={day.ot_status === 'approved' ? formatHoursMinutes(day.approved_overtime_minutes) : OVERTIME_LABEL[day.ot_status]} />
+              <div>
+                <dt className="text-xs text-text-soft">Overtime Approved</dt>
+                <dd className="mt-0.5 text-sm font-medium">
+                  {day.ot_status === 'approved' ? <StateBadge state="overtime">{formatHoursMinutes(day.approved_overtime_minutes)}</StateBadge>
+                    : <StateBadge state={day.ot_status === 'pending' ? 'pending' : day.ot_status === 'rejected' ? 'rejected' : 'none'}>{OVERTIME_LABEL[day.ot_status]}</StateBadge>}
+                </dd>
+              </div>
             </dl>
             {day.pending_reasons.length > 0 && (
               <section aria-label="Why this day is Pending" className="rounded-md border border-border bg-muted/40 px-4 py-3">
@@ -87,7 +94,7 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
                   {day.requests.map((request) => (
                     <li key={request.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
                       <span>{request.kind === 'overtime' ? `Overtime ${formatHoursMinutes(request.overtime_minutes)}` : request.kind === 'confirmation' ? 'Confirm day' : `Time change ${request.check_in_time}–${request.check_out_time}`} · {request.description}</span>
-                      <Badge tone={REQUEST_TONE[request.status]}>{request.status === 'requested' ? 'Pending' : request.status === 'approved' ? 'Approved' : 'Rejected'}</Badge>
+                      <StateBadge state={statusLook(request.status, request.kind).state}>{statusLook(request.status, request.kind).label}</StateBadge>
                     </li>
                   ))}
                 </ul>

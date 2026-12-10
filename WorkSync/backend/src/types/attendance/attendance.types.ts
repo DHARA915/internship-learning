@@ -13,6 +13,8 @@ export interface DayCan {
   review_overtime: boolean;
   /** The employee may apply for this day's overtime (from 30 minutes, nothing waiting or approved yet). */
   request_overtime: boolean;
+  /** The employee may change / withdraw their own overtime request for this day (until it is approved). */
+  edit_overtime: boolean; delete_overtime: boolean;
 }
 
 export interface AttendanceDay {
@@ -46,6 +48,8 @@ export interface AttendanceDay {
   open_request: { id: number; kind: 'attendance' | 'confirmation' } | null;
   /** The overtime request waiting for this day, if any. */
   open_overtime: { id: number } | null;
+  /** The day's latest overtime request, whatever its status. */
+  overtime_request: { id: number; status: 'requested' | 'approved' | 'rejected' } | null;
   can: DayCan;
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }

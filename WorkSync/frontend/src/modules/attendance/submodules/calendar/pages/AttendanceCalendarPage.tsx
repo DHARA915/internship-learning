@@ -9,6 +9,7 @@ import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceCalendar } from '@/hooks/queries/attendance/useAttendanceCalendar';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FormField } from '@/components/common/form-field';
@@ -16,6 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { lookupsForView } from '../../../shared/workInfoFilters';
 import { PageTitle } from '../../../shared/PageTitle';
+import { STATE_LOOK } from '../../../shared/stateColors';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import { currentMonth, monthTitle } from '../utils/monthGrid';
 import type { CalendarDay, CalendarView } from '../types/calendar.types';
@@ -71,7 +73,7 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
     return (
       <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}, ${text.sub}${text.overtime ? `, ${text.overtime}` : ''}`}>
         <span className="truncate font-medium tabular-nums">{text.main}</span><span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>
-        {text.overtime && <span className="truncate text-[11px] font-semibold text-blue-600 dark:text-blue-400">{text.overtime}</span>}
+        {text.overtime && <span className={cn('truncate text-[11px] font-semibold', STATE_LOOK.overtime.text)}>{text.overtime}</span>}
       </span>
     );
   };
@@ -122,7 +124,7 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
 
       <div className="rounded-md bg-card p-3 shadow-card">
         <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
-          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked{totals.overtime > 0 && <> · <span className="font-semibold text-blue-600 dark:text-blue-400">Overtime {formatHoursMinutes(totals.overtime)}</span></>} in {monthTitle(month)}
+          <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked{totals.overtime > 0 && <> · <span className={cn('font-semibold', STATE_LOOK.overtime.text)}>Overtime {formatHoursMinutes(totals.overtime)}</span></>} in {monthTitle(month)}
         </p>
         <div className="worksync-calendar">
           <FullCalendar ref={calendar} plugins={[dayGridPlugin, interactionPlugin]} initialView="dayGridMonth" firstDay={1} headerToolbar={false} height="auto" fixedWeekCount={false}

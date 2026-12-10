@@ -1,5 +1,5 @@
 import { Briefcase } from 'lucide-react';
-import type { FilterSection, FilterValues } from '@/components/common/FilterDrawer';
+import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
 import type { ScopedLookups } from '@/modules/employee';
 import { inDepartment } from '@/utils/people';
@@ -40,16 +40,3 @@ export function lookupsForView(lookups: ScopedLookups | undefined, team: boolean
   const departments = lookups.employees.length ? lookups.departments.filter((department) => departmentIds.has(department.id)) : lookups.departments;
   return { ...lookups, employees, departments };
 }
-
-/**
- * An employee who reaches only themselves (their own lists) has nobody else to filter by: Employee and Department are filled in with
- * their own, and nothing else can be chosen. Nothing is locked on a list of several people.
- */
-export function lockedFilterValues(lookups: ScopedLookups | undefined, team: boolean, viewerId: number | null): FilterValues {
-  const only = lookups?.employees.length === 1 ? lookups.employees[0] : undefined;
-  if (!only || team || only.id !== viewerId) return {};
-  return { employee_id: String(only.id), ...(only.department_id !== null && { department_id: String(only.department_id) }) };
-}
-export const withLocked = (values: FilterValues, locked: FilterValues): FilterValues => ({ ...values, ...locked });
-/** The locked values are always there, so they are not saved as filters the person chose. */
-export const withoutLocked = (values: FilterValues, locked: FilterValues): FilterValues => Object.fromEntries(Object.entries(values).filter(([key]) => !(key in locked)));

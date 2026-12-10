@@ -13,6 +13,9 @@ const OPEN_REQUEST = (field: 'id' | 'kind') => db.raw(`(select r.${field} from a
 /** The overtime request waiting for the day (the approver opens it from the row). */
 const OPEN_OVERTIME = db.raw(`(select r.id from attendance_requests r where r.employee_id = t.employee_id and r.attendance_date = t.attendance_date
   and r.status = 'requested' and r.kind = 'overtime' order by r.id desc limit 1) as open_overtime_id`);
+/** The day's latest overtime request (any status): the employee may still change or withdraw it until it is approved. */
+const LATEST_OVERTIME = (field: 'id' | 'status') => db.raw(`(select r.${field} from attendance_requests r where r.employee_id = t.employee_id and r.attendance_date = t.attendance_date
+  and r.kind = 'overtime' order by r.id desc limit 1) as latest_overtime_${field}`);
 const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD') as ${alias}`);
 
 export interface DayRow {
@@ -20,7 +23,7 @@ export interface DayRow {
   shift_id: number | null; shift_name: string | null; shift_start: Date | null; shift_end: Date | null; first_in: Date | null; last_out: Date | null;
   worked_minutes: number; break_minutes: number; late_minutes: number; early_out_minutes: number; short_minutes: number; overtime_minutes: number;
   approved_overtime_minutes: number; ot_status: string; clock_status: string; is_validated: boolean; source: string; notes: string | null; minimum_minutes: number; grace_minutes: number;
-  open_request_id: number | null; open_request_kind: 'attendance' | 'confirmation' | null; open_overtime_id: number | null;
+  open_request_id: number | null; open_request_kind: 'attendance' | 'confirmation' | null; open_overtime_id: number | null; latest_overtime_id: number | null; latest_overtime_status: string | null;
 }
 
 /** Narrows a query on `employees as e` to my own days (`own`) or my team's, without my own (`team`); `ctx` carries the permission's scope. */
@@ -53,6 +56,7 @@ export const attendanceDayRepository = {
     if (filters.date_to) query.where('t.attendance_date', '<=', filters.date_to);
     if (filters.is_validated) query.where('t.is_validated', filters.is_validated === 'true');
     if (filters.ot_status) query.where('t.ot_status', filters.ot_status);
+    if (filters.waiting === 'true') query.whereExists(db('attendance_requests as r').select(db.raw('1')).whereRaw('r.employee_id = t.employee_id and r.attendance_date = t.attendance_date').where('r.status', 'requested'));
     if (filters.day_credit) query.whereNot('t.clock_status', 'working').whereRaw(`${CREDIT_SQL} = ?`, [filters.day_credit]);
     if (filters.flag === 'late') query.where('t.late_minutes', '>', 0);
     if (filters.flag === 'early_out') query.where('t.early_out_minutes', '>', 0);
@@ -66,7 +70,7 @@ export const attendanceDayRepository = {
       .select('t.id', 't.employee_id', db.raw(`${NAME('e')} as employee_name`), 'e.badge_id', 'e.photo_url', DATE('t.attendance_date', 'attendance_date'),
         't.shift_id', 's.name as shift_name', 't.shift_start', 't.shift_end', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
         't.short_minutes', 't.overtime_minutes', 't.approved_overtime_minutes', 't.ot_status', 't.clock_status', 't.is_validated', 't.source', 't.notes', 't.minimum_minutes', 't.grace_minutes',
-        OPEN_REQUEST('id'), OPEN_REQUEST('kind'), OPEN_OVERTIME);
+        OPEN_REQUEST('id'), OPEN_REQUEST('kind'), OPEN_OVERTIME, LATEST_OVERTIME('id'), LATEST_OVERTIME('status'));
     return { rows: rows as DayRow[], total: Number(counted?.count ?? 0) };
   },
 
@@ -75,7 +79,7 @@ export const attendanceDayRepository = {
       .first('t.id', 't.employee_id', db.raw(`${NAME('e')} as employee_name`), 'e.badge_id', 'e.photo_url', DATE('t.attendance_date', 'attendance_date'),
         't.shift_id', 's.name as shift_name', 't.shift_start', 't.shift_end', 't.first_in', 't.last_out', 't.worked_minutes', 't.break_minutes', 't.late_minutes', 't.early_out_minutes',
         't.short_minutes', 't.overtime_minutes', 't.approved_overtime_minutes', 't.ot_status', 't.clock_status', 't.is_validated', 't.source', 't.notes', 't.minimum_minutes', 't.grace_minutes',
-        OPEN_REQUEST('id'), OPEN_REQUEST('kind'), OPEN_OVERTIME);
+        OPEN_REQUEST('id'), OPEN_REQUEST('kind'), OPEN_OVERTIME, LATEST_OVERTIME('id'), LATEST_OVERTIME('status'));
   },
 
   sessions(attendanceId: number, executor: Executor = db) {

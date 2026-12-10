@@ -11,6 +11,14 @@ import type { FilterField, FilterSection, FilterValues } from './types';
 const labelCls = 'mb-1.5 block text-[10.5px] font-bold tracking-wide text-text-label uppercase';
 const inputCls = 'h-[38px] rounded-lg border-line-filter text-[13px]';
 
+/** A filter with a single possible value: shown as already selected, without a dropdown (and nothing to apply, it fits everyone in the list). */
+const Fixed = ({ label, text }: { label: string; text: string }) => (
+  <div>
+    <span className={labelCls}>{label}</span>
+    <p className="flex h-[38px] items-center rounded-lg border border-line-filter bg-muted/50 px-3 text-[13px] text-foreground" aria-label={`${label}: ${text}`}>{text}</p>
+  </div>
+);
+
 interface FilterDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,6 +52,7 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
           <Input id={id} type="number" min={0} inputMode="decimal" className={inputCls} placeholder={filterField.placeholder ?? filterField.label} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
         </>);
       case 'multiselect':
+        if (filterField.options.length === 1) return wrap(<Fixed label={filterField.label} text={filterField.options[0]!.label} />);
         return wrap(<>
           <label htmlFor={id} className={labelCls}>{filterField.label}</label>
           <MultiCombobox id={id} aria-label={filterField.label} value={(draft[filterField.key] ?? '').split(',').filter(Boolean)} onChange={(currentValues) => set(filterField.key, currentValues.join(','))}
@@ -58,6 +67,8 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         );
       case 'select': {
         const options = typeof filterField.options === 'function' ? filterField.options(draft) : filterField.options;
+        // Only one value fits (one employee in scope, one shift ...): there is nothing to choose, so it is shown as the selected value, not as a dropdown.
+        if (options.length === 1) return wrap(<Fixed label={filterField.label} text={options[0]!.label} />);
         return wrap(
           <div>
             <label htmlFor={id} className={labelCls}>{filterField.label}</label>

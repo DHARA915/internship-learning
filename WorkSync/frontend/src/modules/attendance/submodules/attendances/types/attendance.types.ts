@@ -38,6 +38,8 @@ export interface AttendanceDay {
   open_request: { id: number; kind: 'attendance' | 'confirmation' } | null;
   /** The overtime request waiting for this day. */
   open_overtime: { id: number } | null;
+  /** The day's latest overtime request, whatever its status. */
+  overtime_request: { id: number; status: 'requested' | 'approved' | 'rejected' } | null;
   can: {
     edit: boolean; delete: boolean;
     /** The employee may ask about their own closed day. */
@@ -48,6 +50,8 @@ export interface AttendanceDay {
     review_overtime: boolean;
     /** The employee may apply for this day's overtime (from 30 minutes, nothing waiting or approved yet). */
     request_overtime: boolean;
+    /** The employee may change / withdraw their own overtime request until it is approved. */
+    edit_overtime: boolean; delete_overtime: boolean;
   };
 }
 export interface AttendanceList { data: AttendanceDay[]; total: number; page: number; per_page: number }
@@ -59,7 +63,7 @@ export interface AttendanceSession {
 
 export interface AttendanceFilters {
   name_or_badge?: string; employee_id?: string; company_id?: string; department_id?: string; job_position_id?: string; shift_id?: string;
-  work_type_id?: string; reporting_manager_id?: string; date_from?: string; date_to?: string; is_validated?: string; ot_status?: string; flag?: string; day_credit?: string;
+  work_type_id?: string; reporting_manager_id?: string; date_from?: string; date_to?: string; is_validated?: string; ot_status?: string; waiting?: string; flag?: string; day_credit?: string;
 }
 export interface AttendanceListParams extends AttendanceFilters { view: AttendanceView; page: number; per_page: number }
 

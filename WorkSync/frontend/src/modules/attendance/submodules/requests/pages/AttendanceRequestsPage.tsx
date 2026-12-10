@@ -21,8 +21,9 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, STATUS_STYLE, requestColumns } from '../constants/request.columns';
-import { lockedFilterValues, lookupsForView, withLocked, withoutLocked } from '../../../shared/workInfoFilters';
+import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, statusLook, requestColumns } from '../constants/request.columns';
+import { STATE_LOOK } from '../../../shared/stateColors';
+import { lookupsForView } from '../../../shared/workInfoFilters';
 import { PageTitle } from '../../../shared/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
@@ -93,10 +94,9 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const sections = useMemo(() => requestFilterSections(lookupsForView(lookups, team, employeeId), tab, pinned !== undefined), [lookups, tab, team, employeeId, pinned]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
-  const locked = lockedFilterValues(lookups, team, employeeId);
 
   const applyFilters = (values: FilterValues) => {
-    const { name_or_badge: name = '', ...rest } = withoutLocked(values, locked);
+    const { name_or_badge: name = '', ...rest } = values;
     setFilters(rest as RequestFilters);
     setSearchText(name);
     setFilterOpen(false);
@@ -201,7 +201,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
             {STATUS_ORDER.map((status) => (
               <Button key={status} variant="outline" size="sm" aria-pressed={filters.status === status} onClick={() => toggleStatus(status)}
                 className={cn('h-[34px] px-4', filters.status === status && 'border-primary text-primary')}>
-                <span className={cn('size-3 rounded-full', STATUS_STYLE[status].dot)} /> {STATUS_STYLE[status].label}
+                <span className={cn('size-3 rounded-full', STATE_LOOK[statusLook(status, tab).state].dot)} /> {statusLook(status, tab).label}
               </Button>
             ))}
           </div>
@@ -218,7 +218,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
           <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
         ) : (
           <DataTable<AttendanceRequest>
-            rows={rows} loading={list.isPending} primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(tab)} rowAccent={(row) => STATUS_STYLE[row.status].edge}
+            rows={rows} loading={list.isPending} primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(tab)} rowAccent={(row) => STATE_LOOK[statusLook(row.status, row.kind).state].edge}
             rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}
             selection={team ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
             empty={<EmptyState title={tab === 'overtime' ? 'No overtime requests found' : 'No attendance requests found'}>{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
@@ -227,8 +227,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
         {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
       </div>
 
-      {/* The drawer keeps its own copy of the values, so it starts again when the locked ones (the person's own name and department) arrive. */}
-      <FilterDrawer key={Object.values(locked).join('-')} open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendance Requests" sections={sections} values={withLocked(filterValues, locked)} onApply={applyFilters} />
+      <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendance Requests" sections={sections} values={filterValues} onApply={applyFilters} />
       <AttendanceRequestDetailDialog row={viewed} rows={rows} onNavigate={(row) => setViewing(row.id)} onClose={() => setViewing(null)}
         onApprove={(row) => askApprove([row.id])} onReject={(row) => setRejecting([row.id])}
         onEdit={(row) => { setViewing(null); if (row.kind === 'overtime') setForm({ mode: 'edit', row }); else setDayForm({ mode: 'edit', row }); }}

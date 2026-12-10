@@ -1,6 +1,7 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { type AttendanceState } from '../../../shared/stateColors';
+import { StateBadge } from '../../../shared/StateBadge';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
 import type { AttendanceRequest, RequestKind, RequestStatus, RequestTab } from '../types/request.types';
 
@@ -16,12 +17,17 @@ export const REQUEST_PRIMARY_COLUMN: DataTableColumn<AttendanceRequest> = {
   ),
 };
 
-export const STATUS_STYLE: Record<RequestStatus, { label: string; dot: string; edge: string; tone: 'warning' | 'success' | 'danger' }> = {
-  // The project's request colours (Work Type, Shift ...): waiting = amber, approved = green, rejected = red.
-  requested: { label: 'Pending', dot: 'bg-warning', edge: 'border-l-warning', tone: 'warning' },
-  approved: { label: 'Approved', dot: 'bg-online', edge: 'border-l-online', tone: 'success' },
-  rejected: { label: 'Rejected', dot: 'bg-destructive', edge: 'border-l-destructive', tone: 'danger' },
+/**
+ * A request's status, in the colours of stateColors: waiting = amber "Pending", approved = green, rejected = red. An approved OVERTIME
+ * request is blue, the overtime colour everywhere, so the two kinds of "Approved" are never mixed up.
+ */
+export type RequestLook = { label: string; state: AttendanceState };
+export const STATUS_STYLE: Record<RequestStatus, RequestLook> = {
+  requested: { label: 'Pending', state: 'pending' },
+  approved: { label: 'Approved', state: 'confirmed' },
+  rejected: { label: 'Rejected', state: 'rejected' },
 };
+export const statusLook = (status: RequestStatus, kind: RequestKind | RequestTab): RequestLook => (status === 'approved' && kind === 'overtime' ? { label: 'Approved', state: 'overtime' } : STATUS_STYLE[status]);
 export const STATUS_ORDER: RequestStatus[] = ['requested', 'approved', 'rejected'];
 
 /** What each kind of request is called, everywhere. */
@@ -29,8 +35,8 @@ export const KIND_LABEL: Record<RequestKind, string> = { attendance: 'Time chang
 
 const decisionText = (row: AttendanceRequest) => (row.decided_by ? `${row.decided_by}${row.decision_reason ? `: ${row.decision_reason}` : ''}` : '-');
 const statusColumn: DataTableColumn<AttendanceRequest> = {
-  key: 'status', header: 'Status', width: 120, text: (row) => STATUS_STYLE[row.status].label,
-  cell: (row) => <Badge tone={STATUS_STYLE[row.status].tone}>{STATUS_STYLE[row.status].label}</Badge>,
+  key: 'status', header: 'Status', width: 120, text: (row) => statusLook(row.status, row.kind).label,
+  cell: (row) => <StateBadge state={statusLook(row.status, row.kind).state}>{statusLook(row.status, row.kind).label}</StateBadge>,
 };
 const dayColumns: DataTableColumn<AttendanceRequest>[] = [
   { key: 'shift', header: 'Shift', width: 140, text: (row) => row.shift ?? '-' },

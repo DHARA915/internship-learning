@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ScopedLookups } from '@/modules/employee';
-import { lockedFilterValues, lookupsForView, withLocked, withoutLocked, workInfoSections } from './workInfoFilters';
+import { lookupsForView, workInfoSections } from './workInfoFilters';
 import { attendanceFilterSections } from '../submodules/attendances/constants/attendance.filters';
 import { requestFilterSections } from '../submodules/requests/constants/request.filters';
 
@@ -59,18 +59,8 @@ describe('filters for someone who reaches only themselves', () => {
     expect(lookupsForView(mine, false, 9)!.departments.map((department) => department.name)).toEqual(['Sales']);
   });
 
-  it('Employee and Department are filled in with their own and cannot be anything else', () => {
-    expect(lockedFilterValues(mine, false, 9)).toEqual({ employee_id: '9', department_id: '4' });
-    const locked = lockedFilterValues(mine, false, 9);
-    // they are shown in the drawer but never saved as a filter
-    expect(withLocked({ flag: 'late' }, locked)).toEqual({ flag: 'late', employee_id: '9', department_id: '4' });
-    expect(withoutLocked({ flag: 'late', employee_id: '9', department_id: '4' }, locked)).toEqual({ flag: 'late' });
-  });
-
-  it('nothing is locked on a list of several people, on a team list, or for someone else’s only person', () => {
-    expect(lockedFilterValues(lookups, false, 1)).toEqual({});
-    expect(lockedFilterValues(mine, true, 9)).toEqual({});
-    expect(lockedFilterValues(mine, false, 3)).toEqual({});
-    expect(lockedFilterValues(undefined, false, 9)).toEqual({});
+  it('Employee has just them: a single option, which the drawer shows as selected instead of a dropdown', () => {
+    expect(optionsOf(workInfoSections(lookupsForView(mine, false, 9)), 'employee_id').map((option) => option.label)).toEqual(['Hannah Kim']);
+    expect(optionsOf(workInfoSections(lookupsForView(mine, false, 9)), 'department_id').map((option) => option.label)).toEqual(['Sales']);
   });
 });

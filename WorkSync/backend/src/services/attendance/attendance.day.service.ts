@@ -27,6 +27,7 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
   const own = access.employeeId === row.employee_id;
   const open = row.open_request_id && row.open_request_kind ? { id: row.open_request_id, kind: row.open_request_kind } : null;
   const can = (key: string) => accessService.can(access, key);
+  const changeableOvertime = !!row.latest_overtime_id && row.latest_overtime_status !== 'approved';
   return {
     id: row.id, day_credit: row.clock_status === 'working' ? null : dayCredit(row.worked_minutes, row.minimum_minutes, row.grace_minutes), employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
     attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '', start_time: row.shift_start ? partsOf(row.shift_start).time.slice(0, 5) : null, end_time: row.shift_end ? partsOf(row.shift_end).time.slice(0, 5) : null } : null,
@@ -35,6 +36,7 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
     short_minutes: row.short_minutes, overtime_minutes: row.overtime_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
     ot_status: row.ot_status as AttendanceDay['ot_status'], clock_status: row.clock_status as AttendanceDay['clock_status'], is_validated: row.is_validated,
     source: row.source, notes: row.notes, open_request: open, open_overtime: row.open_overtime_id ? { id: row.open_overtime_id } : null,
+    overtime_request: row.latest_overtime_id && row.latest_overtime_status ? { id: row.latest_overtime_id, status: row.latest_overtime_status === 'cancelled' ? 'rejected' : row.latest_overtime_status as 'requested' | 'approved' | 'rejected' } : null,
     pending_reasons: pendingReasons({
       clock_status: row.clock_status, is_validated: row.is_validated, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
       short_minutes: row.short_minutes, source: row.source, request_waiting: !!open,
@@ -49,6 +51,9 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
       request_overtime: own && !running && row.overtime_minutes >= MIN_OVERTIME_MINUTES && (row.ot_status === 'none' || row.ot_status === 'rejected') && can(keys.attendanceRequest.create),
       // A day is only ever confirmed by deciding a request: the employee's confirmation / time change, or (for overtime) the overtime request.
       review: !!open && can(keys.attendanceRequest.approve) && (access.all || !own) && (open.kind !== 'confirmation' || can(keys.attendance.validate)),
+      // The employee's own overtime request can be changed or withdrawn until it is approved (a rejected one too: it can be corrected and sent again).
+      edit_overtime: own && changeableOvertime && can(keys.attendanceRequest.edit),
+      delete_overtime: own && changeableOvertime && can(keys.attendanceRequest.delete),
       review_overtime: !!row.open_overtime_id && can(keys.attendanceRequest.approve) && can(keys.attendance.approveOvertime) && (access.all || !own),
     },
   };

@@ -22,6 +22,8 @@ export const attendanceQuerySchema = z.object({
   date_to: optionalDate,
   is_validated: flag,
   ot_status: z.enum(['none', 'pending', 'approved', 'rejected']).optional().catch(undefined),
+  /** 'true': days with a request (time change, confirmation or overtime) waiting for a decision. */
+  waiting: flag,
   /** Quick filters: days that were late / left early / worked short / had overtime / still running or auto-closed. */
   day_credit: z.enum(['full', 'half', 'absent']).optional().catch(undefined),
   flag: z.enum(['late', 'early_out', 'short', 'overtime', 'running', 'auto_closed']).optional().catch(undefined),

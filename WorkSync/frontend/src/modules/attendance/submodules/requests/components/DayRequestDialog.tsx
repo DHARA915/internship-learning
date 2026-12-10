@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { formatDurationText, shortTime } from '../../../shared/attendance.format';
 import { ShiftBadge } from '../../../shared/ShiftBadge';
+import { StateBadge } from '../../../shared/StateBadge';
 import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
 
@@ -150,7 +150,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
                     <span>{day.shift?.name ?? 'No shift'}</span>
                     <span className="tabular-nums">{shortTime(day.check_in_time) ?? '-'} → {running ? 'Running' : (shortTime(day.check_out_time) ?? '-')}</span>
                     <span>Worked {formatDurationText(day.worked_minutes)}</span>
-                    {running ? <Badge tone="neutral" className="bg-blue-50 text-blue-700">Working</Badge> : confirmed ? <Badge tone="success">Confirmed</Badge> : <Badge tone="warning">Pending</Badge>}
+                    {running ? <StateBadge state="working">Working</StateBadge> : confirmed ? <StateBadge state="confirmed">Confirmed</StateBadge> : <StateBadge state="pending">Pending</StateBadge>}
                   </p>
                   {pending && (
                     <div className="mt-2">

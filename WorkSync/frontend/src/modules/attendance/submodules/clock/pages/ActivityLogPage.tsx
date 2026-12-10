@@ -18,7 +18,7 @@ import { DataTable } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ACTIVITY_COLUMNS, ACTIVITY_PRIMARY_COLUMN } from '../constants/activity.columns';
 import { PageTitle } from '../../../shared/PageTitle';
-import { lockedFilterValues, lookupsForView, withLocked, withoutLocked } from '../../../shared/workInfoFilters';
+import { lookupsForView } from '../../../shared/workInfoFilters';
 import { activityFilterSections } from '../constants/activity.filters';
 import type { ActivityFilters, ActivityRow, ActivityView } from '../types/clock.types';
 
@@ -52,10 +52,9 @@ export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?
   const sections = useMemo(() => activityFilterSections(lookupsForView(lookups, view === 'team', employeeId), pinned !== undefined), [lookups, view, employeeId, pinned]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
-  const locked = lockedFilterValues(lookups, view === 'team', employeeId);
 
   const applyFilters = (values: FilterValues) => {
-    const { name_or_badge: name = '', ...rest } = withoutLocked(values, locked);
+    const { name_or_badge: name = '', ...rest } = values;
     setFilters(rest as ActivityFilters);
     setSearchText(name);
     setFilterOpen(false);
@@ -111,8 +110,7 @@ export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?
         {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
       </div>
 
-      {/* The drawer keeps its own copy of the values, so it starts again when the locked ones (the person's own name and department) arrive. */}
-      <FilterDrawer key={Object.values(locked).join('-')} open={filterOpen} onOpenChange={setFilterOpen} title="Filter Check-in / Check-out Log" sections={sections} values={withLocked(filterValues, locked)} onApply={applyFilters} />
+      <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Check-in / Check-out Log" sections={sections} values={filterValues} onApply={applyFilters} />
     </div>
   );
 }

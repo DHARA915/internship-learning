@@ -3,11 +3,11 @@ import { Check, CircleX, SquarePen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DetailNav } from '../../../shared/DetailNav';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
-import { KIND_LABEL, STATUS_STYLE } from '../constants/request.columns';
+import { StateBadge } from '../../../shared/StateBadge';
+import { KIND_LABEL, statusLook } from '../constants/request.columns';
 import type { AttendanceRequest } from '../types/request.types';
 
 const APPROVE_LABEL = { attendance: 'Approve Time Change', confirmation: 'Approve & Confirm Day', overtime: 'Approve Overtime' } as const;
@@ -41,7 +41,7 @@ export function AttendanceRequestDetailDialog({ row, rows, onNavigate, onClose, 
       : [['Now (In → Out)', `${row.current_in ?? '-'} → ${row.current_out ?? '-'}`], ['Asked (In → Out)', row.kind === 'attendance' ? `${row.check_in_time ?? '-'} → ${row.check_out_time ?? '-'}` : 'Same as now']] as [string, ReactNode][]),
     ...(row.kind === 'confirmation' && row.pending_reasons.length ? [['Why the Day is Pending', <ul key="why" className="list-disc pl-4">{row.pending_reasons.map((reason) => <li key={reason.code}>{reason.label}</li>)}</ul>] as [string, ReactNode]] : []),
     ['Reason', row.description],
-    ['Status', <Badge key="status" tone={STATUS_STYLE[row.status].tone}>{STATUS_STYLE[row.status].label}</Badge>],
+    ['Status', <StateBadge key="status" state={statusLook(row.status, row.kind).state}>{statusLook(row.status, row.kind).label}</StateBadge>],
     ...(row.decided_by ? [['Decided by', `${row.decided_by}${row.decision_reason ? `: ${row.decision_reason}` : ''}`] as [string, ReactNode]] : []),
   ];
   const wide = new Set(['Reason', 'Why the Day is Pending', 'Decided by']);

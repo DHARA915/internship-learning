@@ -2,6 +2,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useAttendanceCalendarDay } from '@/hooks/queries/attendance/useAttendanceCalendar';
+import { StateBadge } from '../../../shared/StateBadge';
 import { CREDIT_LABEL, CREDIT_TONE, formatDurationText } from '../../../shared/attendance.format';
 import type { CalendarParams } from '../types/calendar.types';
 
@@ -33,7 +34,7 @@ export function CalendarDayDialog({ date, params, onClose }: { date: string | nu
                 {entry.late_minutes > 0 && <Badge tone="danger">Late {formatDurationText(entry.late_minutes)}</Badge>}
                 {entry.early_out_minutes > 0 && <Badge tone="warning">Early out {formatDurationText(entry.early_out_minutes)}</Badge>}
                 {entry.short_minutes > 0 && <Badge tone="warning">Short {formatDurationText(entry.short_minutes)}</Badge>}
-                {entry.approved_overtime_minutes > 0 && <Badge tone="neutral" className="bg-blue-50 text-blue-700">Overtime {formatDurationText(entry.approved_overtime_minutes)}</Badge>}
+                {entry.approved_overtime_minutes > 0 && <StateBadge state="overtime">Overtime {formatDurationText(entry.approved_overtime_minutes)}</StateBadge>}
               </span>
             </li>
           ))}
