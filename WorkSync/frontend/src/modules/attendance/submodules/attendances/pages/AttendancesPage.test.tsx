@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
 vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => state.navigate }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
+  usePermission: () => ({
+    can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId,
+    isSelf: (id: number) => id === state.employeeId, reaches: (key: string, id: number) => (state.grants[key] ?? null) !== null && (state.grants[key] !== 'own' || id === state.employeeId),
+  }),
 }));
 vi.mock('@/hooks/queries/attendance/useAttendances', () => ({
   useAttendances: (params: unknown, enabled = true) => { if (enabled && (params as { per_page: number }).per_page !== 1) state.list(params); return { data: enabled ? { data: [day()], total: state.total, page: 1, per_page: 20 } : undefined, isPending: false, isError: false }; },
@@ -41,7 +44,7 @@ const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
   check_in_time: '09:00:00', check_out_time: '18:00:00', worked_minutes: 540, break_minutes: 0, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, overtime_minutes: state.overtime,
   approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', pending_reasons: state.reasons, open_request: state.openRequest, is_validated: state.confirmed, source: 'clock', notes: null, can: state.can, ...patch,
 });
-const setup = () => render(<MemoryRouter><AttendancesPage /></MemoryRouter>);
+const setup = (profileOf?: number) => render(<MemoryRouter><AttendancesPage employeeId={profileOf} /></MemoryRouter>);
 
 beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.overtime = 60; state.can = { validate: true, edit: true, delete: true, request: false, review: false }; state.confirmed = false; state.reasons = []; state.openRequest = null; });
 
@@ -181,5 +184,39 @@ describe('Attendances page, by role', () => {
     expect(screen.getAllByText('Pending').length).toBeGreaterThan(1);
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Attendances inside an employee profile', () => {
+  it('on someone else’s profile it lists only that employee’s days (team view, employee_id), without the page header, tabs or name search', () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports', 'attendance.attendance.validate': 'direct_reports' };
+    setup(3);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', employee_id: '3' }));
+    expect(screen.queryByRole('heading', { name: /Attendances/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirm day 2026-12-08' })).toBeInTheDocument();
+  });
+
+  it('a viewer who can only view (no confirm permission) gets the list without Confirm', () => {
+    state.grants = { 'attendance.attendance.view': 'direct_reports' };
+    state.can = { validate: false, edit: false, delete: false, request: false, review: false };
+    setup(3);
+    expect(screen.queryByRole('button', { name: /Confirm day/ })).not.toBeInTheDocument();
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', employee_id: '3' }));
+  });
+
+  it('on your own profile it works exactly like the page: your days, and the team tab for a manager', async () => {
+    state.grants = { 'attendance.my_attendance.view': 'own', 'attendance.attendance.view': 'direct_reports' };
+    setup(9);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    expect(state.list).not.toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: expect.anything() }));
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['My Attendances', 'Attendances']);
+  });
+
+  it('someone with no reach to that employee gets no list at all', () => {
+    state.grants = { 'attendance.attendance.view': 'own' };
+    setup(3);
+    expect(state.list).not.toHaveBeenCalledWith(expect.objectContaining({ view: 'team' }));
   });
 });

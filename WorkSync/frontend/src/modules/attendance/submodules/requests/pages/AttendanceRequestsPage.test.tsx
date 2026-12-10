@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId }),
+  usePermission: () => ({
+    can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: state.employeeId,
+    isSelf: (id: number) => id === state.employeeId, reaches: (key: string, id: number) => (state.grants[key] ?? null) !== null && (state.grants[key] !== 'own' || id === state.employeeId),
+  }),
 }));
 vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
   useShiftOn: () => ({ data: { shift: null }, isPending: false }),
@@ -31,7 +34,7 @@ const request = (patch: Partial<AttendanceRequest> = {}): AttendanceRequest => (
   check_in_date: null, check_in_time: null, check_out_date: null, check_out_time: null, current_in: '09:00', current_out: '18:00', pending_reasons: [], overtime_minutes: 90, worked_minutes: 600, day_overtime_minutes: 120, description: 'Release night',
   status: state.status as AttendanceRequest['status'], decided_by: null, decided_at: null, decision_reason: null, created_at: '2026-12-09T08:00:00Z', can: state.can, ...patch,
 });
-const setup = () => render(<MemoryRouter><AttendanceRequestsPage /></MemoryRouter>);
+const setup = (profileOf?: number) => render(<MemoryRouter><AttendanceRequestsPage employeeId={profileOf} /></MemoryRouter>);
 
 beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.can = { edit: false, delete: false, approve: false, reject: false }; state.status = 'requested'; state.total = 1; });
 
@@ -150,5 +153,24 @@ describe('Attendance Requests page, by role', () => {
     expect(screen.getByRole('tab', { name: /Requests to Decide/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Overtime Requests' }));
     expect(screen.queryByRole('tab', { name: /Requests to Decide/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Attendance Requests inside an employee profile', () => {
+  it('on someone else’s profile it lists only that employee’s requests to decide: no header, no Create, no My Requests', () => {
+    state.grants = { 'attendance.request.view': 'direct_reports', 'attendance.request.create': 'own', 'attendance.request.approve': 'direct_reports', 'attendance.attendance.approve_ot': 'direct_reports' };
+    state.can = { edit: false, delete: false, approve: true, reject: true };
+    setup(3);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', employee_id: '3' }));
+    expect(screen.queryByRole('heading', { name: 'Attendance Requests' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /My Requests/ })).not.toBeInTheDocument();
+  });
+
+  it('on your own profile it works exactly like the page: My Requests and Create', () => {
+    state.grants = { 'attendance.request.view': 'own', 'attendance.request.create': 'own' };
+    setup(9);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
   });
 });

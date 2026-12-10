@@ -6,7 +6,6 @@ import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
@@ -24,6 +23,7 @@ import { DataTable, RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, STATUS_STYLE, requestColumns } from '../constants/request.columns';
 import { lookupsForView } from '../../../shared/workInfoFilters';
+import { PageTitle } from '../../../shared/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';
@@ -48,20 +48,22 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  * reject the team's (never their own; overtime also needs the overtime approval, a confirmation the confirm permission). An approved
  * time change or confirmation makes the day Confirmed. Super Admin has no employee record and decides everyone's.
  */
-export default function AttendanceRequestsPage() {
-  const { can, scopeOf, employeeId } = usePermission();
+export default function AttendanceRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
+  const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
+  // Inside an employee's profile: on your own profile it works exactly like this page; on someone else's it lists only that employee's requests.
+  const embedded = profileOf !== undefined;
+  const pinned = embedded && !isSelf(profileOf) ? profileOf : undefined;
   const [searchParams] = useSearchParams();
   const [chosenTab, setChosenTab] = useState<RequestTab>(searchParams.get('kind') === 'overtime' ? 'overtime' : 'attendance');
   const tab = chosenTab;
-  const mayOwn = can(P.attendanceRequest.view) && employeeId !== null;
+  const mayOwn = pinned === undefined && can(P.attendanceRequest.view) && employeeId !== null;
   const reachesOthers = ![null, 'own'].includes(scopeOf(P.attendanceRequest.view));
   const mayDecide = (requestTab: RequestTab) => can(P.attendanceRequest.approve) && reachesOthers && (requestTab === 'attendance' || can(P.attendance.approveOvertime));
-  const mayTeam = mayDecide(tab);
+  const mayTeam = pinned !== undefined ? reaches(P.attendanceRequest.view, pinned) : mayDecide(tab);
   const views: RequestView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
   const [chosenView, setChosenView] = useState<RequestView>(searchParams.get('view') === 'team' && mayTeam ? 'team' : (views[0] ?? 'own'));
   const view: RequestView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const team = view === 'team';
-  useDocumentTitle('Attendance Requests');
 
   const [filters, setFilters] = useState<RequestFilters>({});
   const [searchText, setSearchText] = useState('');
@@ -75,11 +77,11 @@ export default function AttendanceRequestsPage() {
   const [rejecting, setRejecting] = useState<number[] | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
 
-  const params = useMemo(() => ({ ...filters, kind: filters.kind || TAB_KINDS[tab], name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, tab, search, view, page, perPage]);
+  const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), kind: filters.kind || TAB_KINDS[tab], name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, tab, search, view, page, perPage]);
   useEffect(() => setPage(1), [filters, search, perPage, view, tab]);
   const list = useAttendanceRequests(params, views.length > 0);
-  const waitingAttendance = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.attendance, status: 'requested', page: 1, per_page: 1 }, mayDecide('attendance'));
-  const waitingOvertime = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.overtime, status: 'requested', page: 1, per_page: 1 }, mayDecide('overtime'));
+  const waitingAttendance = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.attendance, status: 'requested', ...(pinned !== undefined && { employee_id: String(pinned) }), page: 1, per_page: 1 }, mayDecide('attendance') && (pinned === undefined || mayTeam));
+  const waitingOvertime = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.overtime, status: 'requested', ...(pinned !== undefined && { employee_id: String(pinned) }), page: 1, per_page: 1 }, mayDecide('overtime') && (pinned === undefined || mayTeam));
   const waiting: Record<RequestTab, number> = { attendance: waitingAttendance.data?.total ?? 0, overtime: waitingOvertime.data?.total ?? 0 };
   useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
   const { data: lookups } = useScopedLookups(P.attendanceRequest.view);
@@ -88,7 +90,7 @@ export default function AttendanceRequestsPage() {
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
   const selection = useRowSelection(rows, (row) => team && row.can.approve);
-  const sections = useMemo(() => requestFilterSections(lookupsForView(lookups, team, employeeId), tab), [lookups, tab, team, employeeId]);
+  const sections = useMemo(() => requestFilterSections(lookupsForView(lookups, team, employeeId), tab, embedded), [lookups, tab, team, employeeId, embedded]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
 
@@ -144,15 +146,16 @@ export default function AttendanceRequestsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Attendance Requests</h1>
+      {!embedded && <PageTitle value="Attendance Requests" />}
+      <div className={cn('flex flex-wrap items-center justify-between gap-3', embedded ? 'mb-3' : 'mb-6')}>
+        {!embedded ? <h1 className="text-lg font-semibold">Attendance Requests</h1> : <span />}
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={searchText} onChange={setSearchText} />
+          {!embedded && <SearchInput value={searchText} onChange={setSearchText} />}
           <Button variant="outline" onClick={() => setFilterOpen(true)}>
             <ListFilter className="size-4" /> Filter
             {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
           </Button>
-          {can(P.attendanceRequest.create) && employeeId !== null && <Button onClick={() => (tab === 'overtime' ? setForm({ mode: 'create' }) : setDayForm({ mode: 'create' }))}><SquarePlus className="size-4" /> Create</Button>}
+          {pinned === undefined && can(P.attendanceRequest.create) && employeeId !== null && <Button onClick={() => (tab === 'overtime' ? setForm({ mode: 'create' }) : setDayForm({ mode: 'create' }))}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>
 

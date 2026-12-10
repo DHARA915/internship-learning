@@ -10,7 +10,7 @@ import type { DayShift, SessionValues } from '../types/attendance.types';
 
 export type SessionFormTarget =
   | { mode: 'edit'; dayId: number; sessionId: number; values: SessionValues; /** The day's shift, shown in the footer. */ shift?: DayShift | null }
-  | { mode: 'create' }
+  | { mode: 'create'; /** Start on this employee (from their profile). */ employeeId?: number }
   | null;
 
 const EMPTY: SessionValues & { employee_id: string; attendance_date: string; notes: string } = {
@@ -27,7 +27,7 @@ export function SessionFormDialog({ target, onClose }: { target: SessionFormTarg
   useEffect(() => {
     if (!target) return;
     setErrors({});
-    setValues(target.mode === 'edit' ? { ...EMPTY, ...target.values } : EMPTY);
+    setValues(target.mode === 'edit' ? { ...EMPTY, ...target.values } : { ...EMPTY, employee_id: target.employeeId ? String(target.employeeId) : '' });
   }, [target]);
   if (!target) return null;
   const set = (patch: Partial<typeof EMPTY>) => setValues((previous) => ({ ...previous, ...patch }));

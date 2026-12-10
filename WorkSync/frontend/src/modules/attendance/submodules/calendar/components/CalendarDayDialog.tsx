@@ -28,7 +28,7 @@ export function CalendarDayDialog({ date, params, onClose }: { date: string | nu
                 <span>{entry.shift ?? 'No shift'}</span>
                 <span>{entry.check_in_time ?? '-'} → {entry.check_out_time ?? '-'}</span>
                 <span>Worked {formatHoursMinutes(entry.worked_minutes)}</span>
-                <Badge tone={CREDIT_TONE[entry.day_credit]}>{CREDIT_LABEL[entry.day_credit]}</Badge>
+                {entry.day_credit && <Badge tone={CREDIT_TONE[entry.day_credit]}>{CREDIT_LABEL[entry.day_credit]}</Badge>}
                 {entry.break_minutes > 0 && <span>Break {formatHoursMinutes(entry.break_minutes)}</span>}
                 {entry.late_minutes > 0 && <Badge tone="danger">Late {formatHoursMinutes(entry.late_minutes)}</Badge>}
                 {entry.early_out_minutes > 0 && <Badge tone="warning">Early out {formatHoursMinutes(entry.early_out_minutes)}</Badge>}

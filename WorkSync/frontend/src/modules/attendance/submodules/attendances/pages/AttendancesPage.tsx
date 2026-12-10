@@ -6,7 +6,6 @@ import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
@@ -24,6 +23,7 @@ import { DataTable, RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ATTENDANCE_COLUMNS, ATTENDANCE_PRIMARY_COLUMN, ATTENDANCE_QUICK_FILTERS, attendanceAccent } from '../constants/attendance.columns';
 import { lookupsForView } from '../../../shared/workInfoFilters';
+import { PageTitle } from '../../../shared/PageTitle';
 import { attendanceFilterSections } from '../constants/attendance.filters';
 import { attendanceService } from '../services/attendance.service';
 import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';
@@ -43,10 +43,13 @@ const TAB_LABEL: Record<AttendanceView, string> = { own: 'My Attendances', team:
  * Pending until a manager or HR confirms it ("Confirm" = the day's hours are correct). Overtime is not decided here: that is Attendance Requests.
  * Super Admin has no employee record and sees one list with everyone.
  */
-export default function AttendancesPage() {
-  const { can, scopeOf, employeeId } = usePermission();
-  const mayOwn = can(P.myAttendance.view) && employeeId !== null;
-  const mayTeam = ![null, 'own'].includes(scopeOf(P.attendance.view));
+export default function AttendancesPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
+  const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
+  // Inside an employee's profile: on your own profile it works exactly like this page; on someone else's it lists only that employee's days.
+  const embedded = profileOf !== undefined;
+  const pinned = embedded && !isSelf(profileOf) ? profileOf : undefined;
+  const mayOwn = pinned === undefined && can(P.myAttendance.view) && employeeId !== null;
+  const mayTeam = pinned !== undefined ? reaches(P.attendance.view, pinned) : ![null, 'own'].includes(scopeOf(P.attendance.view));
   const [searchParams] = useSearchParams();
   // The dashboard's "Pending Days" card opens the team's list already filtered to the days still Pending.
   const fromDashboard = searchParams.get('pending') === '1';
@@ -55,7 +58,6 @@ export default function AttendancesPage() {
   const view: AttendanceView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const showTabs = views.length > 1;
   const title = showTabs || view === 'team' ? 'Attendances' : 'My Attendances';
-  useDocumentTitle(title);
 
   const [filters, setFilters] = useState<AttendanceFilters>(fromDashboard && mayTeam ? { is_validated: 'false' } : {});
   const [searchText, setSearchText] = useState('');
@@ -70,7 +72,7 @@ export default function AttendancesPage() {
   const navigate = useNavigate();
   const [confirm, setConfirm] = useState<{ kind: 'delete'; row: AttendanceDay } | { kind: 'lock'; ids: number[] } | null>(null);
 
-  const params = useMemo(() => ({ ...filters, name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, search, view, page, perPage]);
+  const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, search, view, page, perPage]);
   useEffect(() => setPage(1), [filters, search, perPage, view]);
   const list = useAttendances(params, views.length > 0);
   useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
@@ -80,7 +82,7 @@ export default function AttendancesPage() {
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
   const selection = useRowSelection(rows, (row) => row.can.validate && !row.is_validated);
-  const sections = useMemo(() => attendanceFilterSections(lookupsForView(lookups, view === 'team', employeeId)), [lookups, view, employeeId]);
+  const sections = useMemo(() => attendanceFilterSections(lookupsForView(lookups, view === 'team', employeeId), embedded), [lookups, view, employeeId, embedded]);
   const filterValues: FilterValues = useMemo(() => ({ ...filters, name_or_badge: searchText || filters.name_or_badge }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
   const team = view === 'team';
@@ -140,16 +142,17 @@ export default function AttendancesPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">{title}</h1>
+      {!embedded && <PageTitle value={title} />}
+      <div className={cn('flex flex-wrap items-center justify-between gap-3', embedded ? 'mb-3' : 'mb-6')}>
+        {!embedded ? <h1 className="text-lg font-semibold">{title}</h1> : <span />}
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={searchText} onChange={setSearchText} />
+          {!embedded && <SearchInput value={searchText} onChange={setSearchText} />}
           <Button variant="outline" onClick={() => setFilterOpen(true)}>
             <ListFilter className="size-4" /> Filter
             {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
           </Button>
           {team && can(P.attendance.export) && <Button variant="outline" onClick={() => attendanceService.exportCsv({ ...params, view: 'team' })}>Export</Button>}
-          {team && can(P.attendance.create) && <Button onClick={() => setForm({ mode: 'create' })}><SquarePlus className="size-4" /> Create</Button>}
+          {team && can(P.attendance.create) && <Button onClick={() => setForm({ mode: 'create', employeeId: pinned })}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>
 

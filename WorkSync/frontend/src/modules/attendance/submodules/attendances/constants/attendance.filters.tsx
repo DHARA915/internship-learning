@@ -4,10 +4,11 @@ import type { ScopedLookups } from '@/modules/employee';
 import { workInfoSections } from '../../../shared/workInfoFilters';
 
 /** "Filter Attendances" drawer: Name or Badge ID, Work Info, the day, confirmed or pending, and overtime. */
-export function attendanceFilterSections(lookups: ScopedLookups | undefined): FilterSection[] {
+export function attendanceFilterSections(lookups: ScopedLookups | undefined, onePerson = false): FilterSection[] {
   const [search, workInfo] = workInfoSections(lookups) as [FilterSection, FilterSection];
   return [
-    search, workInfo,
+    // Inside one employee's profile there is no one to search for or narrow down by department.
+    ...(onePerson ? [] : [search, workInfo]),
     {
       title: 'Attendance', icon: <CalendarDays className="size-4" />, defaultOpen: true,
       fields: [

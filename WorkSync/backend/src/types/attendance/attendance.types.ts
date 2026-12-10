@@ -96,6 +96,8 @@ export interface CalendarDay {
   approved_overtime_minutes: number;
   /** Confirmed days of the cell counted as days worked: a Full Day is 1, a Half Day 0.5, Absent 0. */
   credit_days: number;
+  /** That person's credit when the cell is one person's day (empty when there is no shift minimum to judge it by). */
+  day_credit: 'full' | 'half' | 'absent' | null;
   /** First check-in / last check-out (company time, HH:MM) when the cell is one person's day (own view or one employee chosen). */
   check_in_time: string | null;
   check_out_time: string | null;
@@ -113,6 +115,6 @@ export interface CalendarEntry {
   early_out_minutes: number;
   short_minutes: number;
   approved_overtime_minutes: number;
-  day_credit: 'full' | 'half' | 'absent';
+  day_credit: 'full' | 'half' | 'absent' | null;
 }
 export interface CalendarDayDetail { date: string; entries: CalendarEntry[] }

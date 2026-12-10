@@ -130,20 +130,25 @@ describe('formatDuration', () => {
 });
 
 describe('day credit (full day, half day, absent)', () => {
-  it('the minimum or more is a Full Day, also when the shift has no minimum (short is 0)', () => {
-    expect(dayCredit(480, 0)).toBe('full');
-    expect(dayCredit(600, 0)).toBe('full');
+  // minimum 480 minutes, grace 15
+  it('the minimum, less the grace, is a Full Day (07:45 and more)', () => {
+    expect(dayCredit(480, 480, 15)).toBe('full');
+    expect(dayCredit(465, 480, 15)).toBe('full');
+    expect(dayCredit(600, 480, 15)).toBe('full');
   });
 
-  it('half of the minimum up to just under the minimum is a Half Day', () => {
-    // minimum 480: worked 240 (short 240) is exactly half, worked 479 is nearly full
-    expect(dayCredit(240, 240)).toBe('half');
-    expect(dayCredit(479, 1)).toBe('half');
+  it('below that but at least half of the minimum is a Half Day', () => {
+    expect(dayCredit(464, 480, 15)).toBe('half');
+    expect(dayCredit(240, 480, 15)).toBe('half');
   });
 
   it('less than half of the minimum is Absent', () => {
-    expect(dayCredit(239, 241)).toBe('absent');
-    expect(dayCredit(1, 479)).toBe('absent');
+    expect(dayCredit(239, 480, 15)).toBe('absent');
+    expect(dayCredit(1, 480, 15)).toBe('absent');
+  });
+
+  it('a day with no shift minimum has no credit', () => {
+    expect(dayCredit(500, 0, 0)).toBeNull();
   });
 
   it('adds up as days worked: Full 1, Half 0.5, Absent 0', () => {

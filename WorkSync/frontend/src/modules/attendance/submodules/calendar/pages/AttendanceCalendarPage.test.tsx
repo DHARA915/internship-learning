@@ -18,7 +18,7 @@ vi.mock('@/hooks/queries/employee/useEmployees', () => ({
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 
-const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, credit_days: 1, check_in_time: '09:00', check_out_time: '18:00', ...patch });
+const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, credit_days: 1, day_credit: 'full', check_in_time: '09:00', check_out_time: '18:00', ...patch });
 const thisMonthDay = (dayNumber: number) => `${currentMonth()}-${String(dayNumber).padStart(2, '0')}`;
 beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.days = [day(thisMonthDay(3)), day(thisMonthDay(4), { worked_minutes: 600, approved_overtime_minutes: 90 })]; });
 

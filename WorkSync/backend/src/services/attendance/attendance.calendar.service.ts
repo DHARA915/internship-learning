@@ -26,7 +26,7 @@ export const attendanceCalendarService = {
     return {
       month: query.month, view: query.view,
       days: rows.map((row) => ({
-        date: row.date, confirmed: row.confirmed, worked_minutes: row.worked_minutes, approved_overtime_minutes: row.approved_overtime_minutes, credit_days: row.credit_days,
+        date: row.date, confirmed: row.confirmed, worked_minutes: row.worked_minutes, approved_overtime_minutes: row.approved_overtime_minutes, credit_days: row.credit_days, day_credit: single && row.confirmed === 1 ? row.day_credit : null,
         check_in_time: single && row.confirmed === 1 ? hm(row.first_in) : null, check_out_time: single && row.confirmed === 1 ? hm(row.last_out) : null,
       })),
     };

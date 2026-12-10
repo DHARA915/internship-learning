@@ -27,7 +27,7 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
   const open = row.open_request_id && row.open_request_kind ? { id: row.open_request_id, kind: row.open_request_kind } : null;
   const can = (key: string) => accessService.can(access, key);
   return {
-    id: row.id, day_credit: row.clock_status === 'working' ? null : dayCredit(row.worked_minutes, row.short_minutes), employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
+    id: row.id, day_credit: row.clock_status === 'working' ? null : dayCredit(row.worked_minutes, row.minimum_minutes, row.grace_minutes), employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
     attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '', start_time: row.shift_start ? partsOf(row.shift_start).time.slice(0, 5) : null, end_time: row.shift_end ? partsOf(row.shift_end).time.slice(0, 5) : null } : null,
     check_in_time: row.first_in ? partsOf(row.first_in).time : null, check_out_time: row.last_out ? partsOf(row.last_out).time : null,
     worked_minutes: row.worked_minutes, break_minutes: row.break_minutes, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
@@ -68,7 +68,7 @@ export const attendanceDayService = {
       ['Check-in', (row) => (row.first_in ? partsOf(row.first_in).time : '')], ['Check-out', (row) => (row.last_out ? partsOf(row.last_out).time : '')],
       ['At work', (row) => minutes(row.worked_minutes)], ['Break', (row) => minutes(row.break_minutes)], ['Late (min)', (row) => row.late_minutes],
       ['Early out (min)', (row) => row.early_out_minutes], ['Short (min)', (row) => row.short_minutes], ['Overtime (min)', (row) => row.overtime_minutes],
-      ['Approved overtime (min)', (row) => row.approved_overtime_minutes], ['Overtime status', (row) => row.ot_status], ['Day credit', (row) => (row.clock_status === 'working' ? '' : CREDIT_LABEL[dayCredit(row.worked_minutes, row.short_minutes)])], ['Status', (row) => (row.is_validated ? 'Confirmed' : 'Pending')],
+      ['Approved overtime (min)', (row) => row.approved_overtime_minutes], ['Overtime status', (row) => row.ot_status], ['Day credit', (row) => { const credit = row.clock_status === 'working' ? null : dayCredit(row.worked_minutes, row.minimum_minutes, row.grace_minutes); return credit ? CREDIT_LABEL[credit] : ''; }], ['Status', (row) => (row.is_validated ? 'Confirmed' : 'Pending')],
     ], rows);
   },
 

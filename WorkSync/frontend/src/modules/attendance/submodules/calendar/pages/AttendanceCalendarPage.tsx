@@ -6,7 +6,6 @@ import type { DatesSetArg, EventContentArg } from '@fullcalendar/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceCalendar } from '@/hooks/queries/attendance/useAttendanceCalendar';
@@ -15,8 +14,9 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
-import { CREDIT_LABEL, creditOfDays, formatHoursMinutes } from '../../../shared/attendance.format';
+import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { lookupsForView } from '../../../shared/workInfoFilters';
+import { PageTitle } from '../../../shared/PageTitle';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import { currentMonth, monthTitle } from '../utils/monthGrid';
 import type { CalendarDay, CalendarView } from '../types/calendar.types';
@@ -28,16 +28,19 @@ const TAB_LABEL: Record<CalendarView, string> = { own: 'My Calendar', team: 'Tea
  * "My Calendar" is your own days; "Team Calendar" is the people your scope reaches (without you), with an Employee and a Department filter.
  * An employee sees their own; a manager the team; HR everyone. Click a day to see who worked it.
  */
-export default function AttendanceCalendarPage() {
-  useDocumentTitle('Attendance Calendar');
-  const { scopeOf, employeeId } = usePermission();
-  const mayOwn = employeeId !== null;
-  const mayTeam = ![null, 'own'].includes(scopeOf(P.attendanceCalendar.view));
+export default function AttendanceCalendarPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
+  const { scopeOf, employeeId, reaches, isSelf } = usePermission();
+  // Inside an employee's profile: on your own profile it works exactly like this page; on someone else's it shows only that employee.
+  const embedded = profileOf !== undefined;
+  const pinned = embedded && !isSelf(profileOf) ? profileOf : undefined;
+  const mayOwn = pinned === undefined && employeeId !== null;
+  const mayTeam = pinned !== undefined ? reaches(P.attendanceCalendar.view, pinned) : ![null, 'own'].includes(scopeOf(P.attendanceCalendar.view));
   const views: CalendarView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
   const [chosenView, setChosenView] = useState<CalendarView>(views[0] ?? 'own');
   const view: CalendarView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const [month, setMonth] = useState(currentMonth());
-  const [employee, setEmployee] = useState('');
+  const [chosenEmployee, setEmployee] = useState('');
+  const employee = pinned !== undefined ? String(pinned) : chosenEmployee;
   const [department, setDepartment] = useState('');
   const [opened, setOpened] = useState<string | null>(null);
   const calendar = useRef<FullCalendar>(null);
@@ -55,7 +58,7 @@ export default function AttendanceCalendarPage() {
   const onePerson = !team || !!employee;
 
   const cellText = (day: CalendarDay) => (onePerson
-    ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked · ${CREDIT_LABEL[creditOfDays(day.credit_days)]}${day.approved_overtime_minutes > 0 ? ` · OT ${formatHoursMinutes(day.approved_overtime_minutes)}` : ''}` }
+    ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}${day.approved_overtime_minutes > 0 ? ` · OT ${formatHoursMinutes(day.approved_overtime_minutes)}` : ''}` }
     : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked` });
 
   const events = useMemo(() => (data?.days ?? []).map((day) => ({ id: day.date, start: day.date, allDay: true, extendedProps: { day } })), [data]);
@@ -74,9 +77,10 @@ export default function AttendanceCalendarPage() {
   if (isError) return <EmptyState title={(error as Error).message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>;
   return (
     <div>
+      {!embedded && <PageTitle value="Attendance Calendar" />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Attendance Calendar</h1>
+          {!embedded && <h1 className="text-lg font-semibold">Attendance Calendar</h1>}
           <p className="mt-0.5 text-xs text-text-soft">Only Confirmed days are shown. A Pending day appears here once a manager or HR confirms it.</p>
         </div>
         <div className="flex items-center gap-2">
@@ -87,13 +91,13 @@ export default function AttendanceCalendarPage() {
         </div>
       </div>
 
-      {views.length > 1 && (
+      {views.length > 1 && pinned === undefined && (
         <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as CalendarView); setEmployee(''); setDepartment(''); }} className="mb-3">
           <TabsList look="sub" aria-label="Calendar view">{views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}</TabsList>
         </Tabs>
       )}
 
-      {team && (
+      {team && pinned === undefined && (
         <div className="mb-3 flex flex-wrap items-end gap-3">
           <FormField type="select" name="employee" id="cal-employee" label="Employee" value={employee} className="w-[240px]" placeholder="Everyone"
             options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={setEmployee} />

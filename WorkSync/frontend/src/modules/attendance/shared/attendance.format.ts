@@ -2,8 +2,6 @@
 export type DayCredit = 'full' | 'half' | 'absent';
 export const CREDIT_LABEL: Record<DayCredit, string> = { full: 'Full Day', half: 'Half Day', absent: 'Absent' };
 export const CREDIT_TONE = { full: 'success', half: 'warning', absent: 'danger' } as const;
-/** A cell's days worked from its credit (1 = Full Day, 0.5 = Half Day, 0 = Absent), when it is one person's day. */
-export const creditOfDays = (credit: number): DayCredit => (credit >= 1 ? 'full' : credit > 0 ? 'half' : 'absent');
 
 /** 375 → "06:15" (Horilla's "At Work" hours:minutes). */
 export const formatHoursMinutes = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

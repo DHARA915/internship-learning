@@ -79,12 +79,18 @@ export function summarizeDay(activities: ActivityPair[], shift: ShiftDay | null,
 
 /**
  * How much of a working day a closed day counts for, from the time actually worked (first check-in to last check-out, breaks taken out)
- * against the shift's minimum working time: the full minimum or more is a Full Day, at least half of it a Half Day, less is Absent.
- * `shortMinutes` is the minimum minus the time worked (0 when the minimum was reached or the shift has none), so the minimum is
- * worked + short and the maths needs no shift lookup. A day whose shift has no minimum counts as a Full Day once anything was worked.
+ * against the shift's minimum working time, as most attendance systems do it:
+ *  - Full Day: the minimum, less the shift's grace minutes (the same tolerance late and early out already get);
+ *  - Half Day: at least half of the minimum;
+ *  - Absent: less than half.
+ * A day with no shift minimum (no shift, or a day off) has no credit: there is nothing to measure it against.
  */
 export type DayCredit = 'full' | 'half' | 'absent';
-export const dayCredit = (workedMinutes: number, shortMinutes: number): DayCredit => (shortMinutes === 0 ? 'full' : workedMinutes >= shortMinutes ? 'half' : 'absent');
+export const dayCredit = (workedMinutes: number, minimumMinutes: number, graceMinutes: number): DayCredit | null => {
+  if (minimumMinutes <= 0) return null;
+  if (workedMinutes >= minimumMinutes - graceMinutes) return 'full';
+  return workedMinutes * 2 >= minimumMinutes ? 'half' : 'absent';
+};
 /** What each credit is worth when days are added up (a Half Day is half a day). */
 export const CREDIT_VALUE: Record<DayCredit, number> = { full: 1, half: 0.5, absent: 0 };
 

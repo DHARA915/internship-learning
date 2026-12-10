@@ -5,10 +5,10 @@ import { workInfoSections } from '../../../shared/workInfoFilters';
 import type { RequestTab } from '../types/request.types';
 
 /** "Filter Attendance Requests" drawer: Name or Badge ID, Work Info, the request's status and day. */
-export function requestFilterSections(lookups: ScopedLookups | undefined, tab: RequestTab = 'attendance'): FilterSection[] {
+export function requestFilterSections(lookups: ScopedLookups | undefined, tab: RequestTab = 'attendance', onePerson = false): FilterSection[] {
   const [search, workInfo] = workInfoSections(lookups) as [FilterSection, FilterSection];
   return [
-    search, workInfo,
+    ...(onePerson ? [] : [search, workInfo]),
     {
       title: 'Request', icon: <ClipboardList className="size-4" />, defaultOpen: true,
       fields: [
