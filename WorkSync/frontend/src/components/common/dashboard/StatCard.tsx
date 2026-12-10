@@ -1,15 +1,17 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
 
 export type StatTone = 'blue' | 'amber' | 'green' | 'red' | 'purple';
 
-const TONES: Record<StatTone, { icon: string; pill: string }> = {
-  blue: { icon: 'bg-blue-50 text-blue-600', pill: 'bg-blue-50 text-blue-700' },
-  amber: { icon: 'bg-amber-50 text-amber-600', pill: 'bg-amber-50 text-amber-700' },
-  green: { icon: 'bg-green-50 text-green-600', pill: 'bg-green-50 text-green-700' },
-  red: { icon: 'bg-red-50 text-red-600', pill: 'bg-red-50 text-red-700' },
-  purple: { icon: 'bg-purple-50 text-purple-600', pill: 'bg-purple-50 text-purple-700' },
+/** The icon's colours, and the `Badge` tone of the hint under the number. */
+const TONES: Record<StatTone, { icon: string; badge: BadgeTone }> = {
+  blue: { icon: 'bg-blue-50 text-blue-600', badge: 'info' },
+  amber: { icon: 'bg-amber-50 text-amber-600', badge: 'warning' },
+  green: { icon: 'bg-green-50 text-green-600', badge: 'success' },
+  red: { icon: 'bg-red-50 text-red-600', badge: 'danger' },
+  purple: { icon: 'bg-purple-50 text-purple-600', badge: 'purple' },
 };
 
 interface Props {
@@ -31,7 +33,7 @@ export function StatCard({ label, value, hint, icon: Icon, tone = 'blue', to: un
       <span className={cn('grid size-10 place-items-center rounded-xl', tones.icon)}><Icon className="size-5" /></span>
       <p className="mt-4 text-[11px] font-semibold tracking-wider text-text-soft uppercase">{label}</p>
       <p className="mt-1 text-3xl leading-none font-bold text-foreground">{value}</p>
-      {hint && <span className={cn('mt-3 inline-block rounded-md px-2 py-0.5 text-[11px] font-medium', tones.pill)}>{hint}</span>}
+      {hint && <Badge tone={tones.badge} size="xs" className="mt-3">{hint}</Badge>}
       <span aria-hidden className="pointer-events-none absolute -right-5 -bottom-5 size-20 rounded-full bg-muted" />
     </>
   );

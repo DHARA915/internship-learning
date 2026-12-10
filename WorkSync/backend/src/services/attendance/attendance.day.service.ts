@@ -5,10 +5,11 @@ import { partsOf, dayOf } from '../../utils/companyTime.js';
 import { toCsv } from '../../utils/csv.js';
 import { dayCredit, formatDuration, MIN_OVERTIME_MINUTES, type DayCredit } from '../../utils/attendanceEngine.js';
 import { accessService } from '../access/access.service.js';
+import { leaveAttendanceService } from '../leave/leave.attendance.service.js';
 import { attendanceDayRepository as repo, type DayRow } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as requestRepo } from '../../repositories/attendance/attendance.request.repository.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
-import type { AttendanceDay, AttendanceDetail, AttendanceList } from '../../types/attendance/attendance.types.js';
+import type { AttendanceDay, AttendanceDetail, AttendanceList, LeaveMark } from '../../types/attendance/attendance.types.js';
 import type { AttendanceQuery, CreateDayInput, SessionInput } from '../../validators/attendance/attendance.day.validator.js';
 import { assertSessionFits, instantsOf, writeSession } from './attendance.correction.js';
 import { toRequest } from './attendance.request.mapper.js';
@@ -21,7 +22,7 @@ const DAY_NOT_FOUND = 'Attendance not found';
 /** Nobody validates, edits or deletes their own day, except Super Admin. */
 const mayActOn = (access: ResolvedAccess, employeeId: number) => access.all || access.employeeId !== employeeId;
 
-function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
+function toDay(row: DayRow, access: ResolvedAccess, leave: LeaveMark | null = null): AttendanceDay {
   const running = row.clock_status === 'working';
   const others = mayActOn(access, row.employee_id);
   const own = access.employeeId === row.employee_id;
@@ -30,7 +31,7 @@ function toDay(row: DayRow, access: ResolvedAccess): AttendanceDay {
   const changeableOvertime = !!row.latest_overtime_id && row.latest_overtime_status !== 'approved';
   return {
     id: row.id, day_credit: row.clock_status === 'working' ? null : dayCredit(row.worked_minutes, row.minimum_minutes, row.grace_minutes), employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
-    attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '', start_time: row.shift_start ? partsOf(row.shift_start).time.slice(0, 5) : null, end_time: row.shift_end ? partsOf(row.shift_end).time.slice(0, 5) : null } : null,
+    leave, attendance_date: row.attendance_date, shift: row.shift_id ? { id: row.shift_id, name: row.shift_name ?? '', start_time: row.shift_start ? partsOf(row.shift_start).time.slice(0, 5) : null, end_time: row.shift_end ? partsOf(row.shift_end).time.slice(0, 5) : null } : null,
     check_in_time: row.first_in ? partsOf(row.first_in).time : null, check_out_time: row.last_out ? partsOf(row.last_out).time : null,
     worked_minutes: row.worked_minutes, break_minutes: row.break_minutes, late_minutes: row.late_minutes, early_out_minutes: row.early_out_minutes,
     short_minutes: row.short_minutes, overtime_minutes: row.overtime_minutes, approved_overtime_minutes: row.approved_overtime_minutes,
@@ -64,7 +65,14 @@ export const attendanceDayService = {
   async list(access: ResolvedAccess, query: AttendanceQuery): Promise<AttendanceList> {
     const ctx = query.view === 'own' ? accessService.require(access, keys.myAttendance.view) : accessService.require(access, keys.attendance.view);
     const { rows, total } = await repo.list(query, ctx);
-    return { data: rows.map((row) => toDay(row, access)), total, page: query.page, per_page: query.per_page };
+    // Approved leave covering the listed days (read from Leave once for the page).
+    const dates = rows.map((row) => row.attendance_date).sort();
+    const leaveDays = dates.length ? await leaveAttendanceService.daysBetween(dates[0]!, dates.at(-1)!, { employeeIds: [...new Set(rows.map((row) => row.employee_id))] }) : [];
+    const leaveOf = (row: DayRow): LeaveMark | null => {
+      const found = leaveDays.find((day) => day.employee_id === row.employee_id && day.date === row.attendance_date);
+      return found ? { leave_type: found.leave_type, payment: found.payment, part: found.part } : null;
+    };
+    return { data: rows.map((row) => toDay(row, access, leaveOf(row))), total, page: query.page, per_page: query.per_page };
   },
 
   async exportCsv(access: ResolvedAccess, query: AttendanceQuery): Promise<string> {
@@ -87,9 +95,9 @@ export const attendanceDayService = {
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);
     if (access.employeeId === row.employee_id && (accessService.can(access, keys.myAttendance.view) || accessService.can(access, keys.attendance.view))) { /* own day */ }
     else await accessService.requireReach(access, keys.attendance.view, [row.employee_id]);
-    const [sessions, requests] = await Promise.all([repo.sessions(id), requestRepo.forDay(row.employee_id, row.attendance_date)]);
+    const [sessions, requests, leave] = await Promise.all([repo.sessions(id), requestRepo.forDay(row.employee_id, row.attendance_date), leaveAttendanceService.on(row.employee_id, row.attendance_date)]);
     return {
-      ...toDay(row, access),
+      ...toDay(row, access, leave ? { leave_type: leave.leave_type, payment: leave.payment, part: leave.part } : null),
       sessions: sessions.map((session) => {
         const checkedIn = partsOf(session.check_in_at);
         const checkedOut = session.check_out_at ? partsOf(session.check_out_at) : null;

@@ -7,9 +7,10 @@ import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/use
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { formatDurationText, shortTime } from '../../../shared/attendance.format';
 import { ShiftBadge } from '../../../shared/ShiftBadge';
-import { StateBadge } from '@/components/common/StateBadge';
 import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
+import { Badge } from '@/components/ui/badge';
+import { STATE_TONE } from '@/components/common/stateColors';
 
 /** `create` from a row knows the day; `create` from the Create button picks a date; `edit` keeps the request's own type. */
 export type DayRequestTarget = { mode: 'create'; day?: AttendanceDay } | { mode: 'edit'; row: AttendanceRequest } | null;
@@ -150,7 +151,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
                     <span>{day.shift?.name ?? 'No shift'}</span>
                     <span className="tabular-nums">{shortTime(day.check_in_time) ?? '-'} → {running ? 'Running' : (shortTime(day.check_out_time) ?? '-')}</span>
                     <span>Worked {formatDurationText(day.worked_minutes)}</span>
-                    {running ? <StateBadge state="working">Working</StateBadge> : confirmed ? <StateBadge state="confirmed">Confirmed</StateBadge> : <StateBadge state="pending">Pending</StateBadge>}
+                    {running ? <Badge tone={STATE_TONE.working}>Working</Badge> : confirmed ? <Badge tone={STATE_TONE.confirmed}>Confirmed</Badge> : <Badge tone={STATE_TONE.pending}>Pending</Badge>}
                   </p>
                   {pending && (
                     <div className="mt-2">

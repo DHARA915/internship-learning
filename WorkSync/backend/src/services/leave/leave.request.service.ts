@@ -12,7 +12,7 @@ import { leaveRequestSchema, type LeaveRequestInput, type MyRequestQuery, type P
 import type { LeaveRequest, LeaveRequestRow, LeaveTypeRow as LeaveType } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { shapeRequest } from './leave.request.mapper.js';
-import { audit, invalid, type Actor } from './leave.shared.js';
+import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS.myLeaveRequest;
 const NOT_FOUND = 'Leave request not found';
@@ -147,6 +147,7 @@ export const leaveRequestService = {
         return save(trx, actor, null, { input, days, leaveType, employeeId, attachment: file ? { url: fileUrl(file), name: file.originalname.slice(0, 255) } : null });
       });
       await audit(actor, 'my_request', 'create', id, { leave_type_id: input.leave_type_id, start_date: input.start_date, end_date: input.end_date });
+      leaveChanged();
       return this.get(actor.access, id);
     } catch (error) {
       dropFile(file);
@@ -174,6 +175,7 @@ export const leaveRequestService = {
       });
       if (file || input.remove_attachment) removeUpload(before.attachment_url);
       await audit(actor, 'my_request', 'update', id, { leave_type_id: input.leave_type_id, start_date: input.start_date, end_date: input.end_date });
+      leaveChanged();
       return this.get(actor.access, id);
     } catch (error) {
       dropFile(file);
@@ -194,6 +196,7 @@ export const leaveRequestService = {
       await repo.update(id, { status: 'cancelled', decided_by: actor.userId, decided_at: new Date(), decision_reason: null }, trx);
     });
     await audit(actor, 'my_request', 'cancel', id, { was: request.status, days: request.days });
+    leaveChanged();
     return toRequest(await findOwn(actor.access, id), actor.access);
   },
 
@@ -205,6 +208,7 @@ export const leaveRequestService = {
     await repo.remove(id);
     removeUpload(request.attachment_url);
     await audit(actor, 'my_request', 'delete', id, { status: request.status, start_date: request.start_date });
+    leaveChanged();
     return { id };
   },
 

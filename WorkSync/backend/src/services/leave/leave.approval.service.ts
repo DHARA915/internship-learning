@@ -7,7 +7,7 @@ import type { ApprovalQuery } from '../../validators/leave/leave.approval.valida
 import type { LeaveApprovalDetail, LeaveApprovalRequest, LeaveRequestRow } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { shapeRequest } from './leave.request.mapper.js';
-import { audit, type Actor } from './leave.shared.js';
+import { audit, leaveChanged, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS.leaveRequest;
 const NOT_FOUND = 'Leave request not found';
@@ -82,6 +82,7 @@ export const leaveApprovalService = {
       await repo.update(id, { status: 'approved', decided_by: actor.userId, decided_at: new Date(), decision_reason: note }, trx);
     });
     await audit(actor, 'request', 'approve', id, { employee_id: request.employee_id, days: request.days, leave_type: request.leave_type_name });
+    leaveChanged();
     return this.get(actor.access, id);
   },
 
@@ -105,6 +106,7 @@ export const leaveApprovalService = {
       await repo.update(id, { status: 'cancelled', decided_by: actor.userId, decided_at: new Date(), decision_reason: reason }, trx);
     });
     await audit(actor, 'request', 'cancel', id, { employee_id: request.employee_id, days: request.days, leave_type: request.leave_type_name });
+    leaveChanged();
     return this.get(actor.access, id);
   },
 

@@ -19,7 +19,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 
 const state = (patch: Partial<ClockState> = {}): ClockState => ({
   server_time: new Date().toISOString(), status: 'not_started', attendance_date: null, since: null, first_in: null, last_out: null,
-  worked_seconds: 0, break_minutes: 0, sessions: 0, auto_closed: null, ...patch,
+  worked_seconds: 0, break_minutes: 0, sessions: 0, auto_closed: null, leave_today: null, ...patch,
 });
 
 beforeEach(() => {
@@ -73,5 +73,12 @@ describe('AttendanceClock', () => {
     render(<AttendanceClock />);
     expect(screen.getByRole('button', { name: 'Check in' })).toBeDisabled();
     hooks.checkIn.isPending = false;
+  });
+
+  it('on approved leave: says so, and still lets the employee check in', async () => {
+    hooks.clock = { data: state({ leave_today: { leave_type: 'Annual Leave', payment: 'paid', part: 'first_half' } }), dataUpdatedAt: Date.now(), isError: false };
+    render(<AttendanceClock />);
+    expect(screen.getByText('On Annual Leave')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Check in' })).toBeEnabled();
   });
 });

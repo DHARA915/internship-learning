@@ -1,3 +1,4 @@
+import { LIVE_TOPICS, liveEvents } from '../../utils/liveEvents.js';
 import { AppError } from '../../utils/AppError.js';
 import { auditService } from '../audit/audit.log.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -11,3 +12,6 @@ export const audit = (actor: Actor, entity: string, what: string, targetId: numb
 
 /** A form problem, shown under the field. */
 export const invalid = (errors: Record<string, string>) => AppError.unprocessable('Please correct the highlighted fields', errors);
+
+/** Approved leave shows on the Attendance screens (dashboard, calendar, lists, the clock), so anything that changes a request tells them to refresh. */
+export const leaveChanged = () => liveEvents.publish(LIVE_TOPICS.attendance);

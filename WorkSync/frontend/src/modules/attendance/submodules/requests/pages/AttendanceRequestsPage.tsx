@@ -31,6 +31,7 @@ import { DayRequestDialog, type DayRequestTarget } from '../components/DayReques
 import { RejectDialog } from '@/components/common/RejectDialog';
 import { AttendanceRequestDetailDialog } from '../components/RequestDetailDialog';
 import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from '../types/request.types';
+import { Badge } from '@/components/ui/badge';
 
 const VIEW_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
 const TAB_LABEL: Record<RequestTab, string> = { attendance: 'Attendance Requests', overtime: 'Overtime Requests' };
@@ -172,9 +173,9 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
             <TabsTrigger key={tabKind} value={tabKind} look="pill" className="group gap-2.5 px-5 py-2 text-sm font-medium">
               {TAB_LABEL[tabKind]}
               {waiting[tabKind] > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-none text-white group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
+                <Badge tone="primary" size="dot" className="group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
                   {waiting[tabKind]}
-                </span>
+                </Badge>
               )}
             </TabsTrigger>
           ))}

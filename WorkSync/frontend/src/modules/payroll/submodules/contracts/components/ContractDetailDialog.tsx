@@ -83,7 +83,7 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-                <span className={cn('rounded px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase', STATUS_STYLE[data.contract_status].badge)}>{STATUS_STYLE[data.contract_status].label}</span>
+                <Badge tone={STATUS_STYLE[data.contract_status].tone} size="xs" className="font-bold tracking-wide uppercase">{STATUS_STYLE[data.contract_status].label}</Badge>
                 <span>Pay <strong className="text-sm text-foreground">{data.wage.toFixed(2)}</strong> {label(WAGE_TYPE_OPTIONS, data.wage_type)?.toLowerCase()}</span>
                 <span>Structure <span className="text-foreground">{data.salary_structure ?? 'None'}</span></span>
                 <span>Tax <span className="text-foreground">{data.filing_status ?? 'None'}</span></span>

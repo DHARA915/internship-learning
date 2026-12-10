@@ -1,4 +1,5 @@
 import type { DayCredit } from '../../../shared/attendance.format';
+import type { LeaveMark } from '../../../shared/leaveMark';
 
 /** Attendance → Calendar: the shapes the API returns (Confirmed days only). */
 export type CalendarView = 'own' | 'team';
@@ -15,6 +16,10 @@ export interface CalendarDay {
   /** Only when the cell is one person's day. */
   check_in_time: string | null;
   check_out_time: string | null;
+  /** People on approved leave that date (team cells). */
+  on_leave: number;
+  /** That person's leave when the cell is one person's day. */
+  leave: LeaveMark | null;
 }
 export interface CalendarMonth { month: string; view: CalendarView; days: CalendarDay[] }
 
@@ -31,6 +36,7 @@ export interface CalendarEntry {
   approved_overtime_minutes: number;
   day_credit: DayCredit | null;
 }
-export interface CalendarDayDetail { date: string; entries: CalendarEntry[] }
+export interface CalendarLeaveEntry { employee: { id: number; name: string; badge_id: string; photo_url: string | null }; leave: LeaveMark }
+export interface CalendarDayDetail { date: string; entries: CalendarEntry[]; on_leave: CalendarLeaveEntry[] }
 
 export interface CalendarParams { month: string; view: CalendarView; employee_id?: string; department_id?: string }

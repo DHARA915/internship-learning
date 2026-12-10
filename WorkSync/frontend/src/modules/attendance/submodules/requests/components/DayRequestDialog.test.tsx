@@ -16,7 +16,7 @@ vi.mock('@/hooks/queries/attendance/useAttendanceRequests', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
-  id: 1, day_credit: 'full', employee: { id: 9, name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null }, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift', start_time: '09:00', end_time: '18:00' },
+  id: 1, day_credit: 'full', employee: { id: 9, name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null }, leave: null, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift', start_time: '09:00', end_time: '18:00' },
   check_in_time: '09:40:00', check_out_time: '18:00:00', worked_minutes: 500, break_minutes: 0, late_minutes: 40, early_out_minutes: 0, short_minutes: 0, overtime_minutes: 0,
   approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', is_validated: false, source: 'clock', notes: null, open_request: null,
   pending_reasons: [{ code: 'late', label: 'Late check-in by 00:40' }], open_overtime: null, overtime_request: null, can: { edit: false, delete: false, request: true, review: false, review_overtime: false, request_overtime: false, edit_overtime: false, delete_overtime: false }, ...patch,

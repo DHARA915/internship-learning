@@ -62,6 +62,13 @@ const slotsOn = (span: LeaveSpan, date: string): Slot[] => {
   return SLOTS.full;
 };
 
+/** Which part of `date` the span takes (null when the date is outside it): the whole day, the morning or the afternoon. */
+export const partOn = (span: LeaveSpan, date: string): Breakdown | null => {
+  const slots = slotsOn(span, date);
+  if (!slots.length) return null;
+  return slots.length === 2 ? 'full' : slots[0] === 'AM' ? 'first_half' : 'second_half';
+};
+
 /**
  * The leave days a span counts: every date takes 1 (or 0.5 for a half day), except the dates the caller says are not working days
  * (weekly offs and holidays, when the leave type skips them).

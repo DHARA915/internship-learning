@@ -17,11 +17,16 @@ export interface DayCan {
   edit_overtime: boolean; delete_overtime: boolean;
 }
 
+/** Approved leave on a day: which leave and which part of the day it takes (Attendance reads it from Leave, never stores it). */
+export interface LeaveMark { leave_type: string; payment: 'paid' | 'unpaid'; part: 'full' | 'first_half' | 'second_half' }
+
 export interface AttendanceDay {
   id: number;
   /** Full Day / Half Day / Absent from the time worked against the shift minimum; empty while the day is still running. */
   day_credit: 'full' | 'half' | 'absent' | null;
   employee: { id: number; name: string; badge_id: string; photo_url: string | null };
+  /** Approved leave covering this day, if any (a day worked on leave still shows it). */
+  leave: LeaveMark | null;
   attendance_date: string;
   /** The shift the day was worked under, with its hours in company time (HH:MM). */
   shift: { id: number; name: string; start_time: string | null; end_time: string | null } | null;
@@ -89,7 +94,7 @@ export interface BulkResult { done: number; skipped: { id: number; reason: strin
 
 export interface DashboardData {
   view: 'own' | 'team';
-  today: { date: string; headcount: number; present: number; late: number; running: number; not_checked_in: number; late_people: { name: string; badge_id: string; late_minutes: number }[] };
+  today: { date: string; headcount: number; present: number; late: number; running: number; not_checked_in: number; /** People on approved leave today (not counted as "not checked in"). */ on_leave: number; /** The viewer's own leave today (own view). */ my_leave: LeaveMark | null; late_people: { name: string; badge_id: string; late_minutes: number }[] };
   month: { from: string; to: string; days: number; worked_minutes: number; late_days: number; early_out_days: number; short_days: number; approved_overtime_minutes: number;
     /** Confirmed days this month by credit. */ full_days: number; half_days: number; absent_days: number };
   trend: { date: string; present: number; late: number; worked_minutes: number }[];
@@ -110,6 +115,10 @@ export interface CalendarDay {
   /** First check-in / last check-out (company time, HH:MM) when the cell is one person's day (own view or one employee chosen). */
   check_in_time: string | null;
   check_out_time: string | null;
+  /** People on approved leave that date (team cells). */
+  on_leave: number;
+  /** That person's leave when the cell is one person's day. */
+  leave: LeaveMark | null;
 }
 export interface CalendarMonth { month: string; view: 'own' | 'team'; days: CalendarDay[] }
 
@@ -126,4 +135,6 @@ export interface CalendarEntry {
   approved_overtime_minutes: number;
   day_credit: 'full' | 'half' | 'absent' | null;
 }
-export interface CalendarDayDetail { date: string; entries: CalendarEntry[] }
+/** Who is on approved leave on a day, for the day's details. */
+export interface CalendarLeaveEntry { employee: { id: number; name: string; badge_id: string; photo_url: string | null }; leave: LeaveMark }
+export interface CalendarDayDetail { date: string; entries: CalendarEntry[]; on_leave: CalendarLeaveEntry[] }

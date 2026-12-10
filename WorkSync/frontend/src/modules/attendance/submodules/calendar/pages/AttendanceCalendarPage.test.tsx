@@ -18,7 +18,7 @@ vi.mock('@/hooks/queries/employee/useEmployees', () => ({
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 
-const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, credit_days: 1, day_credit: 'full', check_in_time: '09:00', check_out_time: '18:00', ...patch });
+const day = (date: string, patch: object = {}) => ({ date, confirmed: 1, worked_minutes: 480, approved_overtime_minutes: 0, credit_days: 1, day_credit: 'full', check_in_time: '09:00', check_out_time: '18:00', on_leave: 0, leave: null, ...patch });
 const thisMonthDay = (dayNumber: number) => `${currentMonth()}-${String(dayNumber).padStart(2, '0')}`;
 beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.days = [day(thisMonthDay(3)), day(thisMonthDay(4), { worked_minutes: 600, approved_overtime_minutes: 90 })]; });
 
@@ -38,7 +38,7 @@ describe('Attendance calendar, by role', () => {
     expect(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked · Full Day`)).toBeInTheDocument();
     expect(screen.getByLabelText(`${thisMonthDay(4)}: 09:00 – 18:00, 10:00 worked · Full Day, Overtime 01:30`)).toBeInTheDocument();
     expect(screen.getByTestId('calendar-totals')).toHaveTextContent('2 Confirmed days · 2 days counted (Full 1, Half ½) · 18:00 worked · Overtime 01:30');
-    expect(screen.queryByText(/approved/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/approved(?! leave)/i)).not.toBeInTheDocument();
     // a day with nothing Confirmed shows no entry
     expect(screen.queryByLabelText(new RegExp(`^${thisMonthDay(5)}:`))).not.toBeInTheDocument();
   });
@@ -59,7 +59,7 @@ describe('Attendance calendar, by role', () => {
     state.grants = { 'attendance.calendar.view': 'direct_reports' };
     render(<AttendanceCalendarPage />);
     await userEvent.click(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked · Full Day`));
-    expect(screen.getByRole('dialog', { name: `Confirmed attendance · ${thisMonthDay(3)}` })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: `Attendance · ${thisMonthDay(3)}` })).toBeInTheDocument();
     expect(screen.getByText('Priya Raman')).toBeInTheDocument();
     expect(screen.getByText('Half Day')).toBeInTheDocument();
     expect(state.day).toHaveBeenCalledWith(thisMonthDay(3), { view: 'own' });
@@ -87,5 +87,14 @@ describe('Attendance calendar, by role', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'team' });
     expect(screen.getByLabelText('Employee')).toBeInTheDocument();
+  });
+
+  it('approved leave shows on the calendar: a leave-only day by name, a team day as a count', () => {
+    state.grants = { 'attendance.calendar.view': 'direct_reports' };
+    state.days = [day(thisMonthDay(5), { confirmed: 0, worked_minutes: 0, credit_days: 0, day_credit: null, check_in_time: null, check_out_time: null, leave: { leave_type: 'Annual Leave', payment: 'paid', part: 'first_half' } }),
+      day(thisMonthDay(6), { on_leave: 3 })];
+    render(<AttendanceCalendarPage />);
+    expect(screen.getByLabelText(`${thisMonthDay(5)}: Annual Leave (First Half)`)).toBeInTheDocument();
+    expect(screen.getByText('Only Confirmed days are shown, plus approved leave. A Pending day appears here once a manager or HR confirms it.')).toBeInTheDocument();
   });
 });

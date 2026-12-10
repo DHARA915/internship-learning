@@ -5,6 +5,7 @@ import { userRepository } from '../../../src/repositories/auth/auth.user.reposit
 import { accessRepository } from '../../../src/repositories/access/access.repository.js';
 import { adminUser } from '../../fixtures/users.js';
 import { createFakeClockRepository, dayShift } from '../../helpers/attendanceClockFake.js';
+vi.mock('../../../src/services/leave/leave.attendance.service.js', () => ({ leaveAttendanceService: { daysBetween: vi.fn(async () => []), on: vi.fn(async () => null) } }));
 
 vi.hoisted(() => { process.env.COMPANY_TIMEZONE = 'UTC'; });
 const fake = vi.hoisted(() => ({ repo: null as unknown as ReturnType<typeof createFakeClockRepository> }));

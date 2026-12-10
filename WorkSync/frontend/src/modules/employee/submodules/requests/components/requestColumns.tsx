@@ -1,11 +1,10 @@
 import type { RequestRowHandlers } from './RequestRowActions';
-import type { VariantProps } from 'class-variance-authority';
-import type { badgeVariants } from '@/components/ui/badge';
+import type { BadgeTone } from '@/components/ui/badge';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { CommentCell, StatusCell } from './requestCells';
 
 /** A request status as shown in the Status column and details: label, shared Badge tone (plus extra classes) and a hint. */
-export interface StatusBadgeInfo { label: string; tone: NonNullable<VariantProps<typeof badgeVariants>['tone']>; className?: string; hint: string }
+export interface StatusBadgeInfo { label: string; tone: BadgeTone; outlined?: boolean; hint: string }
 
 /** Requested Till of a permanent request. */
 export const tillText = (row: { is_permanent: boolean; requested_till: string | null }) => (row.is_permanent ? 'Permanent' : row.requested_till);

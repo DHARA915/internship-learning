@@ -1,9 +1,9 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { Avatar } from '@/components/ui/avatar';
-import { type StateName } from '@/components/common/stateColors';
-import { StateBadge } from '@/components/common/StateBadge';
+import { type StateName, STATE_TONE } from '@/components/common/stateColors';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
 import type { AttendanceRequest, RequestKind, RequestStatus, RequestTab } from '../types/request.types';
+import { Badge } from '@/components/ui/badge';
 
 const nameWithBadge = (row: AttendanceRequest) => `${row.employee.name}${row.employee.badge_id ? ` (${row.employee.badge_id})` : ''}`;
 
@@ -36,7 +36,7 @@ export const KIND_LABEL: Record<RequestKind, string> = { attendance: 'Time chang
 const decisionText = (row: AttendanceRequest) => (row.decided_by ? `${row.decided_by}${row.decision_reason ? `: ${row.decision_reason}` : ''}` : '-');
 const statusColumn: DataTableColumn<AttendanceRequest> = {
   key: 'status', header: 'Status', width: 120, text: (row) => statusLook(row.status, row.kind).label,
-  cell: (row) => <StateBadge state={statusLook(row.status, row.kind).state}>{statusLook(row.status, row.kind).label}</StateBadge>,
+  cell: (row) => <Badge tone={STATE_TONE[statusLook(row.status, row.kind).state]}>{statusLook(row.status, row.kind).label}</Badge>,
 };
 const dayColumns: DataTableColumn<AttendanceRequest>[] = [
   { key: 'shift', header: 'Shift', width: 140, text: (row) => row.shift ?? '-' },

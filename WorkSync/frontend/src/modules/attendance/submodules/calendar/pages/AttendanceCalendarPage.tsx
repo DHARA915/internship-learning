@@ -18,6 +18,7 @@ import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.for
 import { lookupsForView } from '../../../shared/workInfoFilters';
 import { PageTitle } from '../../../shared/PageTitle';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { leaveMarkLabel } from '../../../shared/leaveMark';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import { currentMonth, monthTitle } from '../utils/monthGrid';
 import type { CalendarDay, CalendarView } from '../types/calendar.types';
@@ -60,20 +61,25 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   const onePerson = !team || !!employee;
 
   // Only approved overtime is ever counted here, so the line just says "Overtime" (in blue, apart from the green of a Confirmed day).
+  // Approved leave from Leave gets its own line in the leave colour: one person's leave by name, a team cell as a count.
   const cellText = (day: CalendarDay) => {
     const overtime = day.approved_overtime_minutes > 0 ? `Overtime ${formatHoursMinutes(day.approved_overtime_minutes)}` : null;
+    const leave = onePerson ? (day.leave ? leaveMarkLabel(day.leave) : null) : (day.on_leave > 0 ? `${day.on_leave} on leave` : null);
+    if (day.confirmed === 0) return { main: leave ?? '-', sub: null, overtime: null, leave: null, leaveOnly: true };
     return onePerson
-      ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}`, overtime }
-      : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime };
+      ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}`, overtime, leave, leaveOnly: false }
+      : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime, leave, leaveOnly: false };
   };
 
   const events = useMemo(() => (data?.days ?? []).map((day) => ({ id: day.date, start: day.date, allDay: true, extendedProps: { day } })), [data]);
   const renderEvent = ({ event }: EventContentArg) => {
     const text = cellText(event.extendedProps.day as CalendarDay);
     return (
-      <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}, ${text.sub}${text.overtime ? `, ${text.overtime}` : ''}`}>
-        <span className="truncate font-medium tabular-nums">{text.main}</span><span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>
+      <span className="flex min-w-0 flex-col px-1 py-0.5 text-left" aria-label={`${event.id}: ${text.main}${text.sub ? `, ${text.sub}` : ''}${text.overtime ? `, ${text.overtime}` : ''}${text.leave ? `, ${text.leave}` : ''}`}>
+        <span className={cn('truncate font-medium tabular-nums', text.leaveOnly && STATE_LOOK.leave.text)}>{text.main}</span>
+        {text.sub && <span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>}
         {text.overtime && <span className={cn('truncate text-[11px] font-semibold', STATE_LOOK.overtime.text)}>{text.overtime}</span>}
+        {text.leave && <span className={cn('truncate text-[11px] font-semibold', STATE_LOOK.leave.text)}>{text.leave}</span>}
       </span>
     );
   };
@@ -94,7 +100,7 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           {!embedded && <h1 className="text-lg font-semibold">Attendance Calendar</h1>}
-          <p className="mt-0.5 text-xs text-text-soft">Only Confirmed days are shown. A Pending day appears here once a manager or HR confirms it.</p>
+          <p className="mt-0.5 text-xs text-text-soft">Only Confirmed days are shown, plus approved leave. A Pending day appears here once a manager or HR confirms it.</p>
         </div>
         {/* Pick the month and the year directly (no stepping through months one by one). */}
         <div className="flex items-end gap-2">

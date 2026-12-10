@@ -43,7 +43,7 @@ describe('/api/attendance/calendar', () => {
   });
 
   it('the day list needs a valid date', async () => {
-    calendar.day.mockResolvedValue({ date: '2026-12-08', entries: [] });
+    calendar.day.mockResolvedValue({ date: '2026-12-08', entries: [], on_leave: [] });
     const agent = await signedIn(['attendance.calendar.view']);
     expect((await agent.get('/api/attendance/calendar/day')).status).toBe(422);
     expect((await agent.get('/api/attendance/calendar/day?date=tomorrow')).status).toBe(422);

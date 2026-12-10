@@ -46,7 +46,7 @@ function FaqItem({ faq, open, onToggle, showCategory, actions }: { faq: Faq; ope
           {faq.question}
         </Button>
         <span className="flex items-center gap-1.5">
-          {showCategory && <Badge className="bg-card py-px text-[11px] font-normal">{faq.category_title}</Badge>}
+          {showCategory && <Badge size="xs" outlined>{faq.category_title}</Badge>}
           <ColorTagList tags={faq.tags} />
           <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-primary transition-transform', open && 'rotate-180')} />
           <span onClick={(event) => event.stopPropagation()}><ActionsMenu label={`Actions for ${faq.question}`} actions={actions} /></span>

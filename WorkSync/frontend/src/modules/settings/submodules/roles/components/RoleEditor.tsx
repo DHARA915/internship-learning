@@ -235,9 +235,9 @@ function GroupRow({ level, label, open, onToggle, span, count }: GroupRowProps) 
           className={cn('sticky left-0 flex items-center gap-2 py-2 pr-3 hover:text-primary', module ? 'pl-3 text-[12.5px] font-semibold tracking-wide uppercase' : 'pl-6 text-[12px] font-semibold')}>
           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
           {label}
-          <span className={cn('rounded-full px-2 py-0.5 text-[10.5px] font-semibold normal-case tracking-normal', count.granted ? 'bg-primary/10 text-primary' : 'bg-card text-muted-foreground')}>
+          <Badge tone={count.granted ? 'accent' : 'neutral'} size="xs" className="normal-case tracking-normal">
             {count.granted}/{count.total}
-          </span>
+          </Badge>
         </Button>
       </th>
     </tr>

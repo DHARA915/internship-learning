@@ -18,6 +18,7 @@ import { shiftRosterService } from '../services/shiftRoster.service';
 import type { RosterCell, RosterRow, RosterSource, ShiftRosterParams } from '../types/shiftRoster.types';
 import { WorkScheduleToolbar } from './WorkScheduleToolbar';
 import { RosterEditDialog, type RosterEditTarget } from './RosterEditDialog';
+import { Badge } from '@/components/ui/badge';
 
 const shiftRosterPermissions = PERMISSIONS.shiftRoster;
 
@@ -28,17 +29,18 @@ const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
 const dayHead = (date: string) => ({ weekday: WEEKDAY.format(new Date(`${date}T00:00:00`)), label: DAY_MONTH.format(new Date(`${date}T00:00:00`)) });
 
-const CHIP = 'inline-flex w-[92px] max-w-full items-center justify-center rounded-md border px-2 py-1 text-xs font-medium';
+/** Layout of a day's chip; its colour is the `Badge` tone. */
+const CHIP = 'w-[92px] max-w-full justify-center';
 /** Table cell box: a thin border round every cell with a small gap between them (Horilla's roster grid). */
 const BOX = 'border border-border rounded-[3px]';
 
-/** One day: the shift as a blue chip, OFF as an amber one; days that were changed (roster, request, rotation) carry a small dot. */
+/** One day: the shift as an indigo badge, OFF as an amber one; days that were changed (roster, request, rotation) carry a small dot. */
 function CellBody({ cell }: { cell: RosterCell }) {
   const tip = [SOURCE[cell.source], cell.start_time && cell.end_time ? `${cell.start_time} – ${cell.end_time}` : null].filter(Boolean).join(' · ');
   const dot = cell.source !== 'regular' && <span aria-hidden className="mr-1.5 size-1.5 shrink-0 rounded-full bg-primary" />;
-  if (cell.off) return <span title={tip} className={cn(CHIP, 'border-amber-200 bg-amber-50 text-amber-700')}>{dot}OFF</span>;
+  if (cell.off) return <Badge tone="warning" title={tip} className={CHIP}>{dot}OFF</Badge>;
   if (!cell.shift_name) return <span className="text-xs text-text-soft" title="No shift">-</span>;
-  return <span title={`${cell.shift_name} · ${tip}`} className={cn(CHIP, 'border-indigo-200 bg-indigo-50 text-indigo-700')}>{dot}<span className="truncate">{cell.shift_name}</span></span>;
+  return <Badge tone="indigo" title={`${cell.shift_name} · ${tip}`} className={CHIP}>{dot}<span className="truncate">{cell.shift_name}</span></Badge>;
 }
 
 /**
@@ -141,7 +143,7 @@ export function ShiftRosterTab() {
                         <input type="checkbox" aria-label={`Select ${row.employee.name}`} checked={selected.has(row.employee.id)} onChange={() => toggle(row.employee.id)} />
                       </td>
                       <th scope="row" className={cn('sticky left-11 z-10 px-3 py-2 text-left font-normal', BOX, tint)}>
-                        <span className="flex items-center gap-2"><PersonCell person={row.employee} />{mine && <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">You</span>}</span>
+                        <span className="flex items-center gap-2"><PersonCell person={row.employee} />{mine && <Badge tone="accent" size="xs">You</Badge>}</span>
                       </th>
                       <td className={cn('px-3 py-2 text-text-soft', BOX, tint)}><span className="block max-w-[150px] truncate" title={row.employee.department ?? undefined}>{row.employee.department ?? '-'}</span></td>
                       {row.cells.map((cell) => (

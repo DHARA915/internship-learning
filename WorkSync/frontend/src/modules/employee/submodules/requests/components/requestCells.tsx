@@ -15,7 +15,7 @@ export function PersonCell({ person }: { person: { name: string; photo_url: stri
 
 /** The status as the shared Badge. */
 export function StatusCell({ status }: { status: StatusBadgeInfo }) {
-  return <Badge tone={status.tone} className={cn('whitespace-nowrap', status.className)} title={status.hint}>{status.label}</Badge>;
+  return <Badge tone={status.tone} outlined={status.outlined} className="whitespace-nowrap" title={status.hint}>{status.label}</Badge>;
 }
 
 /** The latest comment; with none, "Add comment" (or "No comments" on a closed request, whose comments are view only);

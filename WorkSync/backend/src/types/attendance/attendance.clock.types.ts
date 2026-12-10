@@ -1,3 +1,5 @@
+import type { LeaveMark } from './attendance.types.js';
+
 /** Attendance → Check-in / Check-out clock and log: the shapes the API returns. */
 
 /** Where the employee's clock is right now. */
@@ -27,6 +29,8 @@ export interface ClockState {
   sessions: number;
   /** The most recent day closed automatically in the last few days, if any. */
   auto_closed: AutoClosedDay | null;
+  /** Approved leave today: the clock still works (the day is judged on nothing for a full day of leave) but the screen says so. */
+  leave_today: LeaveMark | null;
 }
 
 /** One row of the Check-in / Check-out Log: one check-in → check-out session. */

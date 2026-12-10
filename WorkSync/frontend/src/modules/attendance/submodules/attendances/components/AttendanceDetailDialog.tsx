@@ -1,7 +1,6 @@
 import { SquarePen } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { StateBadge } from '@/components/common/StateBadge';
 import { statusLook } from '../../requests/constants/request.columns';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Button } from '@/components/ui/button';
@@ -12,6 +11,7 @@ import { OVERTIME_LABEL } from '../constants/attendance.columns';
 import type { AttendanceRequest } from '../../requests/types/request.types';
 import type { AttendanceDay } from '../types/attendance.types';
 import type { SessionFormTarget } from './SessionFormDialog';
+import { STATE_TONE } from '@/components/common/stateColors';
 
 const Fact = ({ label, value }: { label: string; value: string }) => (
   <div><dt className="text-xs text-text-soft">{label}</dt><dd className="text-sm font-medium tabular-nums">{value}</dd></div>
@@ -56,8 +56,8 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
               <div>
                 <dt className="text-xs text-text-soft">Overtime Approved</dt>
                 <dd className="mt-0.5 text-sm font-medium">
-                  {day.ot_status === 'approved' ? <StateBadge state="overtime">{formatHoursMinutes(day.approved_overtime_minutes)}</StateBadge>
-                    : <StateBadge state={day.ot_status === 'pending' ? 'pending' : day.ot_status === 'rejected' ? 'rejected' : 'none'}>{OVERTIME_LABEL[day.ot_status]}</StateBadge>}
+                  {day.ot_status === 'approved' ? <Badge tone={STATE_TONE.overtime}>{formatHoursMinutes(day.approved_overtime_minutes)}</Badge>
+                    : <Badge tone={STATE_TONE[day.ot_status === 'pending' ? 'pending' : day.ot_status === 'rejected' ? 'rejected' : 'none']}>{OVERTIME_LABEL[day.ot_status]}</Badge>}
                 </dd>
               </div>
             </dl>
@@ -94,7 +94,7 @@ export function AttendanceDetailDialog({ dayId, dayIds, onNavigate, onClose, onE
                   {day.requests.map((request) => (
                     <li key={request.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
                       <span>{request.kind === 'overtime' ? `Overtime ${formatHoursMinutes(request.overtime_minutes)}` : request.kind === 'confirmation' ? 'Confirm day' : `Time change ${request.check_in_time}–${request.check_out_time}`} · {request.description}</span>
-                      <StateBadge state={statusLook(request.status, request.kind).state}>{statusLook(request.status, request.kind).label}</StateBadge>
+                      <Badge tone={STATE_TONE[statusLook(request.status, request.kind).state]}>{statusLook(request.status, request.kind).label}</Badge>
                     </li>
                   ))}
                 </ul>

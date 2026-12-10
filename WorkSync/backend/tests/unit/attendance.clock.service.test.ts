@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResolvedAccess } from '../../src/types/access/access.types.js';
 import { createFakeClockRepository, dayShift } from '../helpers/attendanceClockFake.js';
+vi.mock('../../src/services/leave/leave.attendance.service.js', () => ({ leaveAttendanceService: { daysBetween: vi.fn(async () => []), on: vi.fn(async () => null) } }));
 
 // The shifts' hours are read in the company's time zone; the tests fix it so they pass on any machine.
 vi.hoisted(() => { process.env.COMPANY_TIMEZONE = 'UTC'; });

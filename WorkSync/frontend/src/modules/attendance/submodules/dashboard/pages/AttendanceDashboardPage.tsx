@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlarmClock, CalendarCheck, ClipboardCheck, ClockPlus, FileClock, LogIn, UserX, Users } from 'lucide-react';
+import { AlarmClock, CalendarCheck, CalendarOff, ClipboardCheck, ClockPlus, FileClock, LogIn, UserX, Users } from 'lucide-react';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
@@ -11,6 +11,9 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartCard, DashboardHeader, ListCard, SeriesChart, StatCard } from '@/components/common/dashboard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
+import { leaveMarkLabel } from '../../../shared/leaveMark';
+import { Badge } from '@/components/ui/badge';
+import { STATE_TONE } from '@/components/common/stateColors';
 
 type View = 'own' | 'team';
 const TAB_LABEL: Record<View, string> = { own: 'My Attendance', team: 'Team Attendance' };
@@ -42,6 +45,9 @@ export default function AttendanceDashboardPage() {
   return (
     <div>
       <DashboardHeader title="Attendance Dashboard" subtitle={`Today ${today.date}`} />
+      {!team && today.my_leave && (
+        <p className="mb-4 flex items-center gap-2 text-sm text-text-soft" role="status">You are on approved leave today: <Badge tone={STATE_TONE.leave}>{leaveMarkLabel(today.my_leave)}</Badge></p>
+      )}
       {views.length > 1 && (
         <Tabs value={view} onValueChange={(tabValue) => setChosen(tabValue as View)} className="mb-4">
           <TabsList look="sub" aria-label="Dashboard view">{views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}</TabsList>
@@ -54,7 +60,8 @@ export default function AttendanceDashboardPage() {
             <StatCard label="Present Today" value={`${today.present} / ${today.headcount}`} icon={Users} tone="green" hint="Checked in today" />
             <StatCard label="Late Today" value={today.late} icon={AlarmClock} tone="amber" hint="After shift start" />
             <StatCard label="Working Now" value={today.running} icon={LogIn} tone="blue" hint="Checked in, not out" />
-            <StatCard label="Not Checked In" value={today.not_checked_in} icon={UserX} tone="red" hint="No check-in yet today" />
+            <StatCard label="Not Checked In" value={today.not_checked_in} icon={UserX} tone="red" hint="No check-in yet today, not on leave" />
+            <StatCard label="On Leave Today" value={today.on_leave} icon={CalendarOff} tone="purple" hint="Approved leave covering today" to="/leave/dashboard" />
           </>
         ) : (
           <>

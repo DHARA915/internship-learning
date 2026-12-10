@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResolvedAccess } from '../../src/types/access/access.types.js';
+vi.mock('../../src/services/leave/leave.attendance.service.js', () => ({ leaveAttendanceService: { daysBetween: vi.fn(async () => []), on: vi.fn(async () => null) } }));
 
 vi.hoisted(() => { process.env.COMPANY_TIMEZONE = 'UTC'; });
 const repo = vi.hoisted(() => ({ attendanceCalendarRepository: { month: vi.fn(), day: vi.fn() } }));
 vi.mock('../../src/repositories/attendance/attendance.calendar.repository.js', () => repo);
 
+const { leaveAttendanceService } = await import('../../src/services/leave/leave.attendance.service.js');
 const { attendanceCalendarService } = await import('../../src/services/attendance/attendance.calendar.service.js');
 const access = (grants: Record<string, string>, employeeId: number | null = 9): ResolvedAccess => ({ employeeId, all: false, roles: [], grants: grants as never, fields: { personal: 'hidden', sensitive: 'hidden' } });
 const CALENDAR = { 'attendance.calendar.view': 'direct_reports' };
@@ -39,5 +41,25 @@ describe('Attendance calendar service', () => {
     repo.attendanceCalendarRepository.day.mockResolvedValue([{ employee_id: 3, employee_name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null, shift_name: 'Regular', first_in: new Date('2026-12-08T09:00:00Z'), last_out: new Date('2026-12-08T18:00:00Z'), worked_minutes: 480, break_minutes: 30, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, approved_overtime_minutes: 0 }]);
     const detail = await attendanceCalendarService.day(access(CALENDAR), { date: '2026-12-08', view: 'team' });
     expect(detail.entries[0]).toMatchObject({ employee: { name: 'Priya Raman' }, check_in_time: '09:00', check_out_time: '18:00', worked_minutes: 480 });
+  });
+});
+
+describe('leave on the calendar', () => {
+  const leave = (employeeId: number, date: string) => ({ date, employee_id: employeeId, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, leave_type: 'Annual Leave', payment: 'paid' as const, part: 'full' as const });
+  it('a date with leave but no confirmed day still gets a cell, with the leave on it', async () => {
+    repo.attendanceCalendarRepository.month.mockResolvedValue([]);
+    vi.mocked(leaveAttendanceService.daysBetween).mockResolvedValue([leave(9, '2026-12-09')]);
+    const mine = await attendanceCalendarService.month(access(CALENDAR), { month: '2026-12', view: 'own' });
+    expect(mine.days).toEqual([expect.objectContaining({ date: '2026-12-09', confirmed: 0, on_leave: 1, leave: { leave_type: 'Annual Leave', payment: 'paid', part: 'full' } })]);
+  });
+  it('the team’s cell counts the people on leave and names no single leave', async () => {
+    vi.mocked(leaveAttendanceService.daysBetween).mockResolvedValue([leave(9, '2026-12-08'), leave(3, '2026-12-08')]);
+    const team = await attendanceCalendarService.month(access(CALENDAR), { month: '2026-12', view: 'team' });
+    expect(team.days[0]).toMatchObject({ date: '2026-12-08', confirmed: 1, on_leave: 2, leave: null });
+  });
+  it('a day lists who is on leave', async () => {
+    vi.mocked(leaveAttendanceService.daysBetween).mockResolvedValue([leave(9, '2026-12-08')]);
+    const detail = await attendanceCalendarService.day(access(CALENDAR), { date: '2026-12-08', view: 'team' });
+    expect(detail.on_leave).toEqual([{ employee: { id: 9, name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null }, leave: { leave_type: 'Annual Leave', payment: 'paid', part: 'full' } }]);
   });
 });

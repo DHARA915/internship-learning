@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   request: null as unknown,
   openOvertime: null as { id: number } | null,
   otRequest: null as { id: number; status: 'requested' | 'approved' | 'rejected' } | null,
+  leave: null as { leave_type: string; payment: 'paid' | 'unpaid'; part: 'full' | 'first_half' | 'second_half' } | null,
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -43,13 +44,13 @@ vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefine
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 const day = (patch: Partial<AttendanceDay> = {}): AttendanceDay => ({
-  id: 1, day_credit: 'full', employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift', start_time: '09:00', end_time: '18:00' },
+  id: 1, day_credit: 'full', employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, leave: state.leave, attendance_date: '2026-12-08', shift: { id: 1, name: 'Regular Shift', start_time: '09:00', end_time: '18:00' },
   check_in_time: '09:00:00', check_out_time: '18:00:00', worked_minutes: 540, break_minutes: 0, late_minutes: 0, early_out_minutes: 0, short_minutes: 0, overtime_minutes: state.overtime,
   approved_overtime_minutes: 0, ot_status: 'none', clock_status: 'closed', pending_reasons: state.reasons, open_request: state.openRequest, open_overtime: state.openOvertime, overtime_request: state.otRequest, is_validated: state.confirmed, source: 'clock', notes: null, can: state.can, ...patch,
 });
 const setup = (profileOf?: number) => render(<MemoryRouter><AttendancesPage employeeId={profileOf} /></MemoryRouter>);
 
-beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.overtime = 60; state.can = { edit: true, delete: true, request: false, review: false, review_overtime: false, request_overtime: false, edit_overtime: false, delete_overtime: false }; state.confirmed = false; state.openOvertime = null; state.otRequest = null; state.request = undefined; state.reasons = []; state.openRequest = null; });
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = 9; state.overtime = 60; state.can = { edit: true, delete: true, request: false, review: false, review_overtime: false, request_overtime: false, edit_overtime: false, delete_overtime: false }; state.confirmed = false; state.openOvertime = null; state.otRequest = null; state.request = undefined; state.reasons = []; state.openRequest = null; state.leave = null; });
 
 describe('Attendances page, by role', () => {
   it('an employee sees only My Attendances: no tabs, no team actions, and asks for their own view', () => {
@@ -62,6 +63,13 @@ describe('Attendances page, by role', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
     // the day's credit (Full Day / Half Day / Absent) is shown for a closed day
     expect(screen.getByText('Full Day')).toBeInTheDocument();
+  });
+
+  it('a day worked while on approved leave shows the leave, with its part of the day', () => {
+    state.grants = { 'attendance.my_attendance.view': 'own' };
+    state.leave = { leave_type: 'Annual Leave', payment: 'paid', part: 'second_half' };
+    setup();
+    expect(screen.getByText('Annual Leave (Second Half)')).toBeInTheDocument();
   });
 
   it('a manager gets My Attendances and Attendances tabs and cannot create or export', async () => {

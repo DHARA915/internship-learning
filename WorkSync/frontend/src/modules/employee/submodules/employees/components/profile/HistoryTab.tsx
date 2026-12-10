@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import type { HistoryEntry, HistoryParams, HistorySort } from '../../types/profile.types';
 import { initials } from '@/utils/avatar';
+import { Badge } from '@/components/ui/badge';
 
 const MODELS = ['Personal Information', 'Work Information', 'Bank Information'];
 
@@ -29,7 +30,7 @@ const summary = (historyEntry: HistoryEntry) => {
 };
 
 const Value = ({ v: value, next }: { v: string | null; next?: boolean }) => (
-  <span className={`rounded px-1.5 py-0.5 text-[11.5px] break-all ${next ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground'}`}>{value ?? 'None'}</span>
+  <Badge tone={next ? 'success' : 'neutral'} size="xs" className="break-all">{value ?? 'None'}</Badge>
 );
 
 /** History tab: every saved change to the employee, filterable by section and date, newest first. */
@@ -94,7 +95,7 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
                       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-success-soft text-[10px] font-bold text-success">{initials(historyEntry.changed_by_name ?? '')}</span>
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px]"><span className="font-semibold">{historyEntry.changed_by_name ?? 'Unknown'}</span> <span className="text-muted-foreground">{summary(historyEntry)}</span></p>
-                        <span className="mt-1 inline-block rounded bg-accent px-1.5 py-0.5 text-[11px] text-primary">{historyEntry.model} · {name}</span>
+                        <Badge tone="accent" size="xs" className="mt-1">{historyEntry.model} · {name}</Badge>
                       </div>
                       <time dateTime={historyEntry.created_at} className="text-[11px] text-muted-foreground">{formatDateTime(historyEntry.created_at)}</time>
                     </div>

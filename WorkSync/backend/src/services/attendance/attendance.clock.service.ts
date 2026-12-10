@@ -1,10 +1,11 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
-import { isCleanDay, MIN_SESSION_MINUTES, MIN_SESSION_MS, summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
+import { applyLeaveToShift, isCleanDay, MIN_SESSION_MINUTES, MIN_SESSION_MS, summarizeDay, type ShiftDay } from '../../utils/attendanceEngine.js';
 import { dayOf, formatMoment, instantAt } from '../../utils/companyTime.js';
 import { pickShift } from '../../utils/effectiveShift.js';
 import { addDays, weekdayOf } from '../../utils/rotation.js';
 import { accessService } from '../access/access.service.js';
+import { leaveAttendanceService } from '../leave/leave.attendance.service.js';
 import { shiftRosterRepository as rosterRepo } from '../../repositories/employee/employee.shiftRoster.repository.js';
 import { attendanceClockRepository as repo, type AttendanceRow } from '../../repositories/attendance/attendance.clock.repository.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -24,6 +25,12 @@ const alreadyCheckedIn = (since: Date) => AppError.conflict(`You are already che
 
 /** The shift (and its times) the employee works on a date, copied onto the day's row so a later shift edit never rewrites history. */
 export async function shiftSnapshotOn(employeeId: number, date: string, executor: Knex | Knex.Transaction) {
+  const snapshot = await plannedShiftOn(employeeId, date, executor);
+  // Approved leave changes what the day is judged on (half a day of leave halves the shift, a full day judges nothing).
+  return snapshot.shift_start ? applyLeaveToShift(snapshot, (await leaveAttendanceService.on(employeeId, date))?.part ?? null) : snapshot;
+}
+
+async function plannedShiftOn(employeeId: number, date: string, executor: Knex | Knex.Transaction) {
   const none = { shift_id: null, shift_start: null, shift_end: null, minimum_minutes: 0, grace_minutes: 0 };
   const regularShiftId = await repo.regularShiftId(employeeId, executor);
   const [requests, rotations, overrides] = await Promise.all([
@@ -85,14 +92,15 @@ export const attendanceClockService = {
     const employeeId = requireEmployee(access);
     const open = await repo.openActivity(employeeId);
     const today = dayOf(now);
-    const [attendance, autoClosed] = await Promise.all([
+    const [attendance, autoClosed, leave] = await Promise.all([
       open ? repo.attendanceById(open.attendance_id) : repo.attendanceOn(employeeId, today),
       repo.latestAutoClosed(employeeId, addDays(today, -AUTO_CLOSED_NOTICE_DAYS)),
+      leaveAttendanceService.on(employeeId, today),
     ]);
     const notice = autoClosed?.last_out ? { attendance_date: autoClosed.attendance_date as string, closed_at: (autoClosed.last_out as Date).toISOString(), closed_label: formatMoment(autoClosed.last_out as Date) } : null;
     const empty: ClockState = {
       server_time: now.toISOString(), status: 'not_started', attendance_date: null, since: null, first_in: null, last_out: null,
-      worked_seconds: 0, break_minutes: 0, sessions: 0, auto_closed: notice,
+      worked_seconds: 0, break_minutes: 0, sessions: 0, auto_closed: notice, leave_today: leave ? { leave_type: leave.leave_type, payment: leave.payment, part: leave.part } : null,
     };
     if (!attendance) return empty;
     const pairs = await repo.pairs(attendance.id);

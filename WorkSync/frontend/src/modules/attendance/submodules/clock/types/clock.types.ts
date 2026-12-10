@@ -1,4 +1,5 @@
 /** Attendance → Check-in / Check-out: what the API returns (mirrors backend attendance.clock.types). */
+import type { LeaveMark } from '../../../shared/leaveMark';
 
 export type ClockStatus = 'not_started' | 'running' | 'checked_out';
 
@@ -22,6 +23,8 @@ export interface ClockState {
   break_minutes: number;
   sessions: number;
   auto_closed: AutoClosedDay | null;
+  /** Approved leave today: the clock still works, but the screen says so. */
+  leave_today: LeaveMark | null;
 }
 
 /** One row of the Check-in / Check-out Log: one check-in → check-out session. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, countLeaveDays, eachDate, isHolidayOn, isoWeekday, isWeeklyOff, rangesOverlap, spansConflict, weekOfMonth } from '../../src/utils/leaveCalendar.js';
+import { addDays, countLeaveDays, eachDate, isHolidayOn, isoWeekday, isWeeklyOff, partOn, rangesOverlap, spansConflict, weekOfMonth } from '../../src/utils/leaveCalendar.js';
 
 describe('weekday and week of the month', () => {
   it('numbers weekdays from Monday = 1 to Sunday = 7', () => {
@@ -117,5 +117,18 @@ describe('adding days to a date', () => {
     expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
     expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
     expect(addDays('2026-12-10', 0)).toBe('2026-12-10');
+  });
+});
+
+describe('partOn', () => {
+  const span = { start: '2027-03-01', end: '2027-03-03', startBreakdown: 'second_half' as const, endBreakdown: 'first_half' as const };
+  it('takes the start part on the first day, the whole day in between and the end part on the last day', () => {
+    expect(partOn(span, '2027-03-01')).toBe('second_half');
+    expect(partOn(span, '2027-03-02')).toBe('full');
+    expect(partOn(span, '2027-03-03')).toBe('first_half');
+  });
+  it('a one-day leave uses the start part, and a date outside the leave has none', () => {
+    expect(partOn({ start: '2027-03-01', end: '2027-03-01', startBreakdown: 'first_half', endBreakdown: 'full' }, '2027-03-01')).toBe('first_half');
+    expect(partOn(span, '2027-03-04')).toBeNull();
   });
 });

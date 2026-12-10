@@ -162,6 +162,13 @@ export const attendanceDayRepository = {
     return { headcount: Number(headcounted?.count ?? 0), ...stats!, lateToday: lateToday as { name: string; badge_id: string; late_minutes: number }[] };
   },
 
+  /** How many of these employees have a day row on `date` (they checked in, or HR entered it). */
+  async countWithDay(date: string, employeeIds: number[]): Promise<number> {
+    if (!employeeIds.length) return 0;
+    const [row] = await db('attendances').where('attendance_date', date).whereIn('employee_id', employeeIds).count<{ count: string }[]>('id as count');
+    return Number(row?.count ?? 0);
+  },
+
   async rangeStats(from: string, to: string, view: 'own' | 'team', ctx: ScopeCtx) {
     const days = applyView(db('attendances as t').join('employees as e', 'e.id', 't.employee_id').whereBetween('t.attendance_date', [from, to]), view, ctx);
     return days.select(DATE('t.attendance_date', 'date'), db.raw('count(*)::int as present'), db.raw('count(*) filter (where t.late_minutes > 0)::int as late'),
