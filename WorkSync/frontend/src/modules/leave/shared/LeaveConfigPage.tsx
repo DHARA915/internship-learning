@@ -30,6 +30,10 @@ interface LeaveConfigPageProps<T extends { id: number }> {
   /** Clicking a row opens its details window. */
   onRowClick?: (row: T) => void;
   emptyTitle: string;
+  /** Tabs between the title bar and the grid (Leave Balance: My Balance / Team Balance). */
+  tabs?: ReactNode;
+  /** Below the grid, for a paged list. */
+  pagination?: ReactNode;
   /** Dialogs and drawers of the page. */
   children?: ReactNode;
 }
@@ -39,7 +43,7 @@ interface LeaveConfigPageProps<T extends { id: number }> {
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function LeaveConfigPage<T extends { id: number }>({
-  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, children,
+  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, tabs, pagination, children,
 }: LeaveConfigPageProps<T>) {
   useDocumentTitle(title);
   return (
@@ -57,6 +61,7 @@ export function LeaveConfigPage<T extends { id: number }>({
           {onCreate && <Button onClick={onCreate}><SquarePlus className="size-4" /> {createLabel ?? 'Create'}</Button>}
         </div>
       </div>
+      {tabs}
       {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} />}
       <div className="rounded-md bg-card p-2 shadow-card">
         {error ? (
@@ -65,6 +70,7 @@ export function LeaveConfigPage<T extends { id: number }>({
           <DataTable<T> rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick}
             empty={<EmptyState title={emptyTitle}>{filters.length > 0 && onClearFilters && <Button variant="link" className="text-xs" onClick={onClearFilters}>Clear filters</Button>}</EmptyState>} />
         )}
+        {pagination}
       </div>
       {children}
     </div>

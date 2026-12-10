@@ -69,6 +69,8 @@ export const PERMISSIONS = {
     delete: 'employee.document_request.delete', approve: 'employee.document_request.approve', upload: 'employee.document_request.upload',
   },
   /** Leave (mirrors the backend registry; a backend test checks every key exists). */
+  leaveBalance: { view: 'leave.leave_balance.view' },
+  assignedLeave: { view: 'leave.assigned_leave.view', create: 'leave.assigned_leave.create', edit: 'leave.assigned_leave.edit', delete: 'leave.assigned_leave.delete' },
   leaveType: { view: 'leave.leave_type.view', create: 'leave.leave_type.create', edit: 'leave.leave_type.edit', delete: 'leave.leave_type.delete' },
   holiday: { view: 'leave.holiday.view', create: 'leave.holiday.create', edit: 'leave.holiday.edit', delete: 'leave.holiday.delete' },
   companyLeave: { view: 'leave.company_leave.view', create: 'leave.company_leave.create', edit: 'leave.company_leave.edit', delete: 'leave.company_leave.delete' },

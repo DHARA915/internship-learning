@@ -30,3 +30,14 @@ export interface RestrictedPeriodBody {
 
 export interface LeaveTypeParams { search?: string; payment?: string; is_active?: string }
 export interface YearParams { search?: string; year?: string }
+
+/** One balance: an employee's days of one leave type. `can` says what the viewer may do with it (the server decides). */
+export interface LeaveBalance {
+  id: number; employee: { id: number; name: string; badge_id: string | null; photo_url: string | null }; leave_type: { id: number; name: string; payment: 'paid' | 'unpaid' };
+  assigned_days: number; carryforward_days: number; used_days: number; total_days: number; available_days: number; assigned_date: string; can: { edit: boolean; delete: boolean };
+}
+export interface LeaveBalancePage { data: LeaveBalance[]; total: number; page: number; per_page: number }
+export interface LeaveBalanceParams { view?: 'own' | 'team'; name_or_badge?: string; leave_type_id?: string; page: number; per_page: number }
+export interface LeaveLedgerEntry { id: number; change_days: number; reason: string; balance_after: number; note: string | null; actor_name: string | null; created_at: string }
+export interface AssignLeaveBody { employee_ids: number[]; leave_type_id: number; days: number; carryforward_days: number; assigned_date: string }
+export interface AdjustBalanceBody { assigned_days: number; carryforward_days: number; assigned_date: string; note: string | null }

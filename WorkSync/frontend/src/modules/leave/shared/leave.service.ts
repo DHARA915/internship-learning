@@ -2,7 +2,7 @@ import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type {
-  CompanyLeave, CompanyLeaveBody, Holiday, HolidayBody, HolidayDetail, LeaveType, LeaveTypeBody, LeaveTypeParams, RestrictedPeriod, RestrictedPeriodBody, YearParams,
+  AdjustBalanceBody, AssignLeaveBody, CompanyLeave, CompanyLeaveBody, Holiday, HolidayBody, HolidayDetail, LeaveBalance, LeaveBalanceParams, LeaveBalancePage, LeaveLedgerEntry, LeaveType, LeaveTypeBody, LeaveTypeParams, RestrictedPeriod, RestrictedPeriodBody, YearParams,
 } from './leave.types';
 
 const api = endpoints.leave;
@@ -39,4 +39,14 @@ export const restrictedPeriodService = {
   async create(body: RestrictedPeriodBody): Promise<RestrictedPeriod> { return (await httpClient.post<RestrictedPeriod>(api.restrictedPeriods, body)).data; },
   async update(id: number, body: RestrictedPeriodBody): Promise<RestrictedPeriod> { return (await httpClient.put<RestrictedPeriod>(api.restrictedPeriod(id), body)).data; },
   async remove(id: number): Promise<void> { await httpClient.delete(api.restrictedPeriod(id)); },
+};
+
+/** Leave → Leave Balance (everyone) and Assigned Leave (HR). */
+export const leaveBalanceService = {
+  async list(params: LeaveBalanceParams): Promise<LeaveBalancePage> { return (await httpClient.get<LeaveBalancePage>(api.balances + toQueryString({ ...params }))).data; },
+  async listAssigned(params: LeaveBalanceParams): Promise<LeaveBalancePage> { return (await httpClient.get<LeaveBalancePage>(api.assignedLeaves + toQueryString({ ...params }))).data; },
+  async ledger(id: number): Promise<LeaveLedgerEntry[]> { return (await httpClient.get<{ data: LeaveLedgerEntry[] }>(api.balanceLedger(id))).data.data; },
+  async assign(body: AssignLeaveBody): Promise<{ created: number }> { return (await httpClient.post<{ created: number }>(api.assignedLeaves, body)).data; },
+  async adjust(id: number, body: AdjustBalanceBody): Promise<LeaveBalance> { return (await httpClient.put<LeaveBalance>(api.assignedLeave(id), body)).data; },
+  async remove(id: number): Promise<void> { await httpClient.delete(api.assignedLeave(id)); },
 };

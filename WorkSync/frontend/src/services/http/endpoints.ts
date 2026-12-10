@@ -110,6 +110,10 @@ export const endpoints = {
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
   leave: {
+    balances: '/leave/balances',
+    balanceLedger: (id: number) => `/leave/balances/${id}/ledger`,
+    assignedLeaves: '/leave/assigned-leaves',
+    assignedLeave: (id: number) => `/leave/assigned-leaves/${id}`,
     leaveTypes: '/leave/leave-types',
     leaveType: (id: number) => `/leave/leave-types/${id}`,
     leaveTypeActive: (id: number) => `/leave/leave-types/${id}/active`,
