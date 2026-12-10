@@ -36,7 +36,7 @@ async function signedIn(scope: string, ...keys: string[]) {
 
 const ROW = {
   id: 1, employee_id: 3, employee_name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null, leave_type_id: 2, leave_type_name: 'Annual Leave', payment: 'paid' as const,
-  assigned_days: 20, carryforward_days: 5, used_days: 4, assigned_date: '2027-01-01', updated_at: '2027-01-01T00:00:00Z',
+  assigned_days: 20, carryforward_days: 5, used_days: 4, assigned_date: '2027-01-01', carryforward_expires_on: null, updated_at: '2027-01-01T00:00:00Z',
 };
 const LEAVE_TYPE = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true };
 const ASSIGN = { employee_ids: [3, 4], leave_type_id: 2, days: 20, assigned_date: '2027-01-01' };

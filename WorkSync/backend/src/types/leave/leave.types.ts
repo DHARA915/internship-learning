@@ -20,12 +20,12 @@ export interface RestrictedPeriodRow {
 
 export interface LeaveBalanceRow {
   id: number; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null; leave_type_id: number; leave_type_name: string; payment: 'paid' | 'unpaid';
-  assigned_days: number; carryforward_days: number; used_days: number; assigned_date: string; updated_at: string;
+  assigned_days: number; carryforward_days: number; used_days: number; assigned_date: string; carryforward_expires_on: string | null; updated_at: string;
 }
 /** A balance as the API returns it: the figures worked out, and what the viewer may do with it. */
 export interface LeaveBalance {
   id: number; employee: { id: number; name: string; badge_id: string | null; photo_url: string | null }; leave_type: { id: number; name: string; payment: 'paid' | 'unpaid' };
-  assigned_days: number; carryforward_days: number; used_days: number; total_days: number; available_days: number; assigned_date: string;
+  assigned_days: number; carryforward_days: number; used_days: number; total_days: number; available_days: number; assigned_date: string; carryforward_expires_on: string | null;
   can: { edit: boolean; delete: boolean };
 }
 export interface LeaveLedgerEntry { id: number; change_days: number; reason: string; balance_after: number; note: string | null; actor_name: string | null; created_at: string }

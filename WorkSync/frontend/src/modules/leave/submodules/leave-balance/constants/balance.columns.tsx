@@ -30,6 +30,7 @@ export const BALANCE_COLUMNS: DataTableColumn<LeaveBalance>[] = [
   { key: 'payment', header: 'Payment', width: 100, text: (row) => (row.leave_type.payment === 'paid' ? 'Paid' : 'Unpaid'), cell: (row) => <Badge tone={row.leave_type.payment === 'paid' ? 'success' : 'neutral'}>{row.leave_type.payment === 'paid' ? 'Paid' : 'Unpaid'}</Badge> },
   { key: 'available_days', header: 'Available', width: 110, text: (row) => formatDays(row.available_days), cell: (row) => <span className="font-semibold text-foreground">{formatDays(row.available_days)}</span> },
   { key: 'carryforward_days', header: 'Carry Forward', width: 130, text: (row) => formatDays(row.carryforward_days) },
+  { key: 'carryforward_expires_on', header: 'Carry Forward Expires', width: 170, text: (row) => (row.carryforward_expires_on && row.carryforward_days > 0 ? formatDate(row.carryforward_expires_on) : null) },
   { key: 'total_days', header: 'Total', width: 100, text: (row) => formatDays(row.total_days) },
   { key: 'used_days', header: 'Taken', width: 100, text: (row) => formatDays(row.used_days) },
   { key: 'assigned_date', header: 'Assigned Date', width: 130, text: (row) => formatDate(row.assigned_date) },

@@ -25,7 +25,7 @@ vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: undefined }) }));
 const balance = () => ({
   id: 1, employee: { id: 3, name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null }, leave_type: { id: 2, name: 'Annual Leave', payment: 'paid' as const },
-  assigned_days: 20, carryforward_days: 5, used_days: state.usedDays, total_days: 25, available_days: 25 - state.usedDays, assigned_date: '2026-01-01', can: state.can,
+  assigned_days: 20, carryforward_days: 5, used_days: state.usedDays, total_days: 25, available_days: 25 - state.usedDays, assigned_date: '2026-01-01', carryforward_expires_on: '2027-04-01', can: state.can,
 });
 const page = (rows: unknown[]) => ({ data: { data: rows, total: rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() });
 vi.mock('@/hooks/queries/leave/useLeaveBalances', () => ({
@@ -49,6 +49,8 @@ describe('Leave Balance page, by role', () => {
     expect(screen.getByRole('heading', { name: 'Leave Balance' })).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByText('21 days')).toBeInTheDocument(); // available
+    expect(screen.getByText('Carry Forward Expires')).toBeInTheDocument();
+    expect(screen.getByText('Apr. 1, 2027')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Edit|Delete|Assign/ })).not.toBeInTheDocument();
     expect(state.listBalances).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
   });

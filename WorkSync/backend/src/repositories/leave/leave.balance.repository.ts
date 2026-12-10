@@ -8,7 +8,7 @@ import type { AdjustInput, AssignInput, BalanceQuery } from '../../validators/le
 const NAME = "trim(e.first_name || ' ' || coalesce(e.last_name, ''))";
 const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD') as ${alias}`);
 const COLUMNS = (): (string | Knex.Raw)[] => ['b.id', 'b.employee_id', db.raw(`${NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'b.leave_type_id', 't.name as leave_type_name', 't.payment',
-  'b.assigned_days', 'b.carryforward_days', 'b.used_days', DATE('b.assigned_date', 'assigned_date'), db.raw("to_char(b.updated_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as updated_at")];
+  'b.assigned_days', 'b.carryforward_days', 'b.used_days', DATE('b.assigned_date', 'assigned_date'), DATE('b.carryforward_expires_on', 'carryforward_expires_on'), db.raw("to_char(b.updated_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as updated_at")];
 
 type RawBalance = Omit<LeaveBalanceRow, 'assigned_days' | 'carryforward_days' | 'used_days'> & { assigned_days: string; carryforward_days: string; used_days: string };
 /** Postgres returns decimals as strings; the API speaks numbers. */
@@ -58,7 +58,7 @@ export const leaveBalanceRepository = {
     return db.transaction(async (trx) => {
       const created = await trx('leave_balances').insert(input.employee_ids.map((employeeId) => ({
         employee_id: employeeId, leave_type_id: input.leave_type_id, assigned_days: input.days, carryforward_days: input.carryforward_days, used_days: 0,
-        assigned_date: input.assigned_date, created_by: userId, updated_by: userId,
+        assigned_date: input.assigned_date, cycle_start: input.assigned_date, created_by: userId, updated_by: userId,
       }))).returning('id');
       const ledger = created.flatMap((balance) => [
         { balance_id: balance.id, change_days: input.days, reason: 'assigned', balance_after: input.days, note: null, actor_id: userId },

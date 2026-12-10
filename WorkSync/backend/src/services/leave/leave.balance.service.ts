@@ -20,7 +20,7 @@ function toBalance(row: LeaveBalanceRow, access: ResolvedAccess): LeaveBalance {
   return {
     id: row.id, employee: { id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url },
     leave_type: { id: row.leave_type_id, name: row.leave_type_name, payment: row.payment },
-    assigned_days: row.assigned_days, carryforward_days: row.carryforward_days, used_days: row.used_days, total_days: total, available_days: total - row.used_days, assigned_date: row.assigned_date,
+    assigned_days: row.assigned_days, carryforward_days: row.carryforward_days, used_days: row.used_days, total_days: total, available_days: total - row.used_days, assigned_date: row.assigned_date, carryforward_expires_on: row.carryforward_expires_on,
     // A balance that approved leave has used is kept (its history matters); HR can lower it down to what was used.
     can: { edit: others && accessService.can(access, keys.assignedLeave.edit), delete: others && row.used_days === 0 && accessService.can(access, keys.assignedLeave.delete) },
   };
