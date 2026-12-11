@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useHolidayMutations, useHolidays } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
@@ -68,7 +68,7 @@ export default function HolidaysPage() {
         </RecordDetailDialog>
       )}
       <HolidayFormDialog target={form} onClose={() => setForm(null)} />
-      <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the holiday ${deleting.name}? This cannot be undone.` : ''}
+      <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the holiday ${deleting.name}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </LeaveConfigPage>
   );

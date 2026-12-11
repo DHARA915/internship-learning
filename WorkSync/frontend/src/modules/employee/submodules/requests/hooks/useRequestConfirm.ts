@@ -24,7 +24,7 @@ const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Approve / reject / delete (one request or the selected ones), each after a confirm, with Horilla's messages and toasts.
- * Returns the openers and the props for ConfirmDialog.
+ * Returns the openers and the props for ActionDialog.
  */
 export function useRequestConfirm<Row extends Person>(options: Options<Row>) {
   const [confirm, setConfirm] = useState<RequestConfirm<Row>>(null);

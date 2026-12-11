@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useAssignedLeaveMutations, useAssignedLeaves } from '@/hooks/queries/leave/useLeaveBalances';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -77,7 +77,7 @@ export default function AssignedLeavePage() {
         </RecordDetailDialog>
       )}
       <AssignLeaveDialog target={form} onClose={() => setForm(null)} />
-      <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the ${deleting.leave_type.name} balance of ${deleting.employee.name}? This cannot be undone.` : ''}
+      <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the ${deleting.leave_type.name} balance of ${deleting.employee.name}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </LeaveConfigPage>
   );

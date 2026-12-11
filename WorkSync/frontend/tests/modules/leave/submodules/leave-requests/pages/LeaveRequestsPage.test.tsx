@@ -64,15 +64,16 @@ describe('Leave Requests page', () => {
     expect(state.approve).toHaveBeenCalledWith(5, expect.anything());
   });
 
-  it('reject needs a reason, then asks "Are you sure?"', async () => {
+  it('reject is one window: it asks "Are you sure?" and needs a reason before anything is sent', async () => {
     show(<LeaveRequestsPage />);
     await userEvent.click(screen.getByRole('button', { name: "Reject Hannah Kim's request" }));
     const dialog = screen.getByRole('dialog', { name: 'Reject Request' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
     expect(await screen.findByText('Reason is required')).toBeInTheDocument();
+    expect(state.reject).not.toHaveBeenCalled();
+    expect(within(dialog).getByText(/Are you sure you want to reject this request/)).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText(/Reject Reason/), 'Busy week');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Yes, Reject' }));
     expect(state.reject).toHaveBeenCalledWith({ id: 5, reason: 'Busy week' }, expect.anything());
   });
 
@@ -101,7 +102,6 @@ describe('Leave Requests page', () => {
     await userEvent.click(screen.getByRole('button', { name: "Reject Hannah Kim's request" }));
     await userEvent.type(screen.getByLabelText(/Reason/), 'Release week, please move it');
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
-    await userEvent.click(screen.getByRole('button', { name: /Yes/ }));
     expect(state.reject).toHaveBeenCalledWith({ id: 5, reason: 'Release week, please move it' }, expect.anything());
   });
 

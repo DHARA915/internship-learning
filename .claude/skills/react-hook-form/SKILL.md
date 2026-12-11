@@ -32,5 +32,8 @@ Every message says what happened, why and what to do next: a refused delete name
 ## Reuse first (strict)
 Before adding a hook, component, helper or file, search for one that already does the job (`components/ui`, `components/common`, `hooks/common`, `hooks/queries`, the module's `shared` and sibling submodules) and call it as it is, for example `useLiveRefresh(topic, queryKey)` directly, not a wrapper around it. Add a new piece only when no existing one fits, and say so when reporting.
 
+## Confirmations and reasons: `ActionDialog` (strict)
+Every "Are you sure?" (delete, cancel, approve, reject, discard) is the common `ActionDialog` (`components/common/ActionDialog.tsx`), never `ConfirmDialog` / a new dialog / the alert-dialog primitive. Plain: `<ActionDialog open message confirmLabel="Delete" tone="danger" busy onConfirm onOpenChange />`. When the action also needs typed input (a reject reason) pass `reason={{ label: 'Reject Reason', required?: boolean }}`: ONE window shows the question, the field (react-hook-form + zod inside) and Cancel / the action button, and `onConfirm(reason)` receives the trimmed text. Reject title and question come from `rejectPrompt(count, noun)`. Never open a dialog from inside another dialog component and never stack two dialogs for one decision. Guard: `tests/guards/dialogs.test.ts`.
+
 ## Never
 `useState` for form values or errors · a hand-written `validate()` · a bare `<input>` / `<select>` · a second form for edit · skipping the schema for "small" forms.

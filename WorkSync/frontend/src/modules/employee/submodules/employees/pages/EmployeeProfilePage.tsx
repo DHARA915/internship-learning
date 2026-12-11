@@ -11,7 +11,7 @@ import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useE
 import { useEmployeeNeighbours, usePrefetchEmployees } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { PageLoader } from '@/components/common/PageLoader';
 import { NoAccess } from '@/components/common/can';
 import { ApiError } from '@/services/http/apiError';
@@ -139,7 +139,7 @@ export default function EmployeeProfilePage() {
           </TabsContent>
         ))}
       </Tabs>
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={mutations.remove.isPending || mutations.setActive.isPending}
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={mutations.remove.isPending || mutations.setActive.isPending}
         confirmLabel={confirm === 'delete' ? 'Delete' : active ? 'Archive' : 'Un-archive'}
         message={confirm === 'delete' ? `Do you want to delete "${data.summary.full_name}"? This cannot be undone.`
           : `Do you want to ${active ? 'archive' : 'un-archive'} "${data.summary.full_name}"?`}

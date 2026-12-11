@@ -3,7 +3,7 @@ import { Clock, UserCheck, UserX } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DataTable, RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -235,7 +235,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ConfirmDialog {...confirm.dialog} />
+      <ActionDialog {...confirm.dialog} />
     </section>
   );
 }

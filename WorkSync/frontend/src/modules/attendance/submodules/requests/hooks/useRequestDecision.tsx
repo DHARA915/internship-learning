@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAttendanceRequests';
-import { RejectDialog } from '@/components/common/RejectDialog';
+import { rejectPrompt } from '@/components/common/actionText';
 import type { RequestKind } from '../types/request.types';
 
 export const APPROVE_MESSAGE: Record<RequestKind, string> = {
@@ -29,9 +29,10 @@ export function useRequestDecision(onDecided?: () => void): { askApprove: (id: n
   });
   const dialogs = (
     <>
-      <ConfirmDialog open={pending?.decision === 'approve'} message={pending ? APPROVE_MESSAGE[pending.kind] : ''} confirmLabel="Yes, Approve" busy={mutations.decide.isPending}
+      <ActionDialog open={pending?.decision === 'approve'} message={pending ? APPROVE_MESSAGE[pending.kind] : ''} confirmLabel="Yes, Approve" busy={mutations.decide.isPending}
         onConfirm={() => send('approve')} onOpenChange={(open) => !open && close()} />
-      <RejectDialog open={pending?.decision === 'reject'} count={1} busy={mutations.decide.isPending} onSubmit={(reason) => send('reject', reason)} onClose={close} />
+      <ActionDialog open={pending?.decision === 'reject'} {...rejectPrompt(1)} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={mutations.decide.isPending}
+        onConfirm={(reason) => send('reject', reason)} onOpenChange={(open) => !open && close()} />
     </>
   );
   return { askApprove: (id, kind) => setPending({ id, kind, decision: 'approve' }), askReject: (id, kind) => setPending({ id, kind, decision: 'reject' }), dialogs };

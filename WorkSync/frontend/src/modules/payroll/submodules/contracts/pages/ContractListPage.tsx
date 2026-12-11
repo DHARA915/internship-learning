@@ -12,7 +12,7 @@ import { contractListActions as A, DEFAULT_CONTRACT_FILTERS } from '@/store/slic
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
@@ -203,7 +203,7 @@ export default function ContractListPage() {
       <ContractDetailDialog id={viewId} ids={rows.map((row) => row.id)} onNavigate={setViewId} onClose={() => setViewId(null)}
         onEdit={canEdit ? (id) => { setViewId(null); setFormTarget(id); } : undefined}
         onDelete={canDelete ? (contractDetail) => setConfirm({ ids: [contractDetail.id], name: contractDetail.contract_name }) : undefined} />
-      <ConfirmDialog open={!!confirm} busy={mutations.remove.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
+      <ActionDialog open={!!confirm} busy={mutations.remove.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
         message={confirm && `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} contracts`}? This cannot be undone.`} />
     </div>
   );

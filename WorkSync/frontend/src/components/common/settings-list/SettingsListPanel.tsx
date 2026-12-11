@@ -12,7 +12,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
 
 export interface SettingsRow { id: number; name: string }
@@ -181,7 +181,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
           ]} />
       )}
       {settingsListPanelProps.children}
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
         message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
     </section>
   );

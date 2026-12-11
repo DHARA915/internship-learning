@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Copy, Filter as FilterIcon, Paperclip, SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
 import { SelectionBar } from '@/components/common/SelectionBar';
@@ -196,9 +196,9 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
       <DisciplinaryFormDialog target={form} onClose={() => setForm(null)} />
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Disciplinary Actions" sections={sections} values={filters}
         onApply={(filterValues) => { setFilters(filterValues); setFilterOpen(false); }} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
         message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
-      <ConfirmDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
+      <ActionDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
         message={removing ? `Are you sure you want to remove ${removing.name} from this action?` : ''} confirmLabel="Remove" onConfirm={() => void runRemoveEmployee()} />
     </section>
   );

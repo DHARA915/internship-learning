@@ -96,12 +96,9 @@ describe('Attendance Requests page, by role', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
     expect(screen.getByText('Reason is required')).toBeInTheDocument();
     expect(state.decide).not.toHaveBeenCalled();
+    expect(screen.getByText(/Are you sure you want to reject this request/)).toBeInTheDocument();
     await userEvent.type(screen.getByRole('textbox', { name: /Reject Reason/ }), 'Not worked');
     await userEvent.click(screen.getAllByRole('button', { name: 'Reject' }).at(-1)!);
-    // "Are you sure?" comes before anything is sent
-    expect(screen.getByText(/Are you sure you want to reject this request/)).toBeInTheDocument();
-    expect(state.decide).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, Reject' }));
     expect(state.decide).toHaveBeenCalledWith({ id: 7, decision: 'reject', reason: 'Not worked' }, expect.anything());
   });
 

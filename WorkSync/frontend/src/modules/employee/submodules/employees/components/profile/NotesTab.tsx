@@ -8,7 +8,7 @@ import { LoaderCircle, NotebookPen, Send, Trash2 } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { useEmployeeNotes, useNoteMutations } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Avatar } from '@/components/ui/avatar';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { noteSchema, type NoteValues } from '../../schemas/profile.schema';
@@ -70,7 +70,7 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
           ))}
         </ul>
       )}
-      <ConfirmDialog open={confirmId !== null} onOpenChange={(open) => !open && setConfirmId(null)} busy={mutations.remove.isPending} confirmLabel="Delete"
+      <ActionDialog open={confirmId !== null} onOpenChange={(open) => !open && setConfirmId(null)} busy={mutations.remove.isPending} confirmLabel="Delete"
         message="Do you want to delete this note?"
         onConfirm={() => confirmId !== null && mutations.remove.mutate(confirmId, {
           onSuccess: () => { toast.success('Note deleted successfully.'); setConfirmId(null); },

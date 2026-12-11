@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { useLeaveRequestMutations, useMyLeaveRequests } from '@/hooks/queries/leave/useLeaveRequests';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
@@ -95,9 +95,9 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
         </RecordDetailDialog>
       )}
       <ApplyLeaveDialog target={form} onClose={() => setForm(null)} />
-      <ConfirmDialog open={!!cancelling} confirmLabel="Yes, Cancel" busy={mutations.cancel.isPending} onConfirm={cancel} onOpenChange={(open) => !open && setCancelling(null)}
+      <ActionDialog open={!!cancelling} confirmLabel="Yes, Cancel" busy={mutations.cancel.isPending} onConfirm={cancel} onOpenChange={(open) => !open && setCancelling(null)}
         message={cancelling ? `Are you sure you want to cancel this ${cancelling.leave_type.name} request?` : ''} />
-      <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete this ${deleting.leave_type.name} request? This cannot be undone.` : ''}
+      <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete this ${deleting.leave_type.name} request? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </LeaveConfigPage>
   );

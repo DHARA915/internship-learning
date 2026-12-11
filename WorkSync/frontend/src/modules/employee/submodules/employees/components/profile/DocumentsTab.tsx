@@ -7,7 +7,7 @@ import { Check, Download, FileText, FolderOpen, ImageIcon, LoaderCircle, Plus, T
 import { formatDateTime } from '@/utils/date';
 import { useDocumentMutations, useEmployeeDocuments } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -109,7 +109,7 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
         </ul>
       )}
       <UploadDialog employeeId={employeeId} open={uploading} onClose={() => setUploading(false)} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending} confirmLabel="Delete"
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending} confirmLabel="Delete"
         message={`Do you want to delete "${confirm?.title}"?`}
         onConfirm={() => confirm && remove.mutate(confirm.id, {
           onSuccess: () => { toast.success('Document deleted successfully.'); setConfirm(null); },

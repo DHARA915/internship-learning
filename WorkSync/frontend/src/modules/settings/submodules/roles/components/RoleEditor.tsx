@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
 import {
   FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, SCOPE_LABEL, SCOPE_ORDER, scopeRank,
@@ -213,7 +213,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
         </div>
       )}
 
-      <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={remove.isPending} confirmLabel="Delete"
+      <ActionDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={remove.isPending} confirmLabel="Delete"
         message={`Delete the role "${role.name}"? This cannot be undone.`}
         onConfirm={() => remove.mutate(role.id, {
           onSuccess: () => { toast.success('Role deleted.'); setConfirmDelete(false); onDeleted(); },

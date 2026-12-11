@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqMutations } from '@/hooks/queries/employee/useFaq';
 import type { Faq } from '../../types/faq.types';
@@ -37,7 +37,7 @@ export function FaqManagedList({ faqs, empty, showCategory, categoryId = 0, crea
         onDelete={can(PERMISSIONS.faq.delete) ? setDeleting : undefined} />
       <FaqFormDialog target={creating ? 'new' : editing} categoryId={categoryId}
         onClose={() => { setEditing(null); onCreateClose?.(); }} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeFaq.isPending}
+      <ActionDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeFaq.isPending}
         message={deleting ? `Are you sure you want to delete the FAQ "${deleting.question}"? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={runDelete} />
     </>
   );

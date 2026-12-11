@@ -12,7 +12,7 @@ import { useAttendanceMutations, useAttendances } from '@/hooks/queries/attendan
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -215,7 +215,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
       <RequestFormDialog target={editOvertime !== null && editing.data?.id === editOvertime ? { mode: 'edit', row: editing.data } : overtimeForm} onClose={() => { setOvertimeForm(null); setEditOvertime(null); }} />
       {decision.dialogs}
       <SessionFormDialog target={form} onClose={() => setForm(null)} />
-      <ConfirmDialog open={!!confirm} message={confirm?.kind === 'deleteOvertime' ? `Are you sure you want to delete the overtime request of ${confirm.row.employee.name} for ${confirm.row.attendance_date}?` : confirm ? `Delete the attendance of ${confirm.row.employee.name} on ${confirm.row.attendance_date}? Its check-ins and check-outs are removed too.` : ''}
+      <ActionDialog open={!!confirm} message={confirm?.kind === 'deleteOvertime' ? `Are you sure you want to delete the overtime request of ${confirm.row.employee.name} for ${confirm.row.attendance_date}?` : confirm ? `Delete the attendance of ${confirm.row.employee.name} on ${confirm.row.attendance_date}? Its check-ins and check-outs are removed too.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending || requestMutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setConfirm(null)} />
     </div>
   );

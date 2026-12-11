@@ -10,11 +10,11 @@ import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { useLeaveApprovalMutations, useLeaveApprovals } from '@/hooks/queries/leave/useLeaveApprovals';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
-import { RejectDialog } from '@/components/common/RejectDialog';
+import { rejectPrompt } from '@/components/common/actionText';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
@@ -129,8 +129,9 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
           <ApprovalExtra row={viewed} />
         </RecordDetailDialog>
       )}
-      <RejectDialog open={!!rejecting} count={rejecting?.length ?? 0} busy={mutations.reject.isPending || mutations.bulk.isPending} onSubmit={reject} onClose={() => setRejecting(null)} />
-      <ConfirmDialog open={!!confirm} message={confirmText()} confirmLabel={confirm?.kind === 'cancel' ? 'Yes, Cancel Leave' : 'Yes, Approve'} busy={busy}
+      <ActionDialog open={!!rejecting} {...rejectPrompt(rejecting?.length ?? 0)} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={mutations.reject.isPending || mutations.bulk.isPending}
+        onConfirm={reject} onOpenChange={(open) => !open && setRejecting(null)} />
+      <ActionDialog open={!!confirm} message={confirmText()} confirmLabel={confirm?.kind === 'cancel' ? 'Yes, Cancel Leave' : 'Yes, Approve'} busy={busy}
         onConfirm={() => confirm && (confirm.kind === 'cancel' ? cancel(confirm.rows[0]!) : approve(confirm.rows))} onOpenChange={(open) => !open && setConfirm(null)} />
     </LeaveConfigPage>
   );

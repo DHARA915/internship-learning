@@ -9,7 +9,7 @@ import { ApiError } from '@/services/http/apiError';
 import { COUNTRIES } from '@/constants/countries';
 import { useStates } from '@/hooks/common/useStates';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { FormField, type InputType } from '@/components/common/form-field';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
 import type { EmployeeLookups, LookupType, PhotoChange } from '../types/employee.types';
@@ -330,7 +330,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
           if (creating.field === 'work.department_id') { setValue('work.job_position_id', '', opts); setValue('work.job_role_id', '', opts); }
           setValue(creating.field, newId as never, opts);
         }} />
-      <ConfirmDialog open={discardOpen} onOpenChange={setDiscardOpen} title="Discard changes?" confirmLabel="Discard"
+      <ActionDialog open={discardOpen} onOpenChange={setDiscardOpen} title="Discard changes?" confirmLabel="Discard"
         message="You have unsaved changes. If you leave this page they will be lost." onConfirm={() => { setDiscardOpen(false); onCancel(); }} />
     </div>
   );

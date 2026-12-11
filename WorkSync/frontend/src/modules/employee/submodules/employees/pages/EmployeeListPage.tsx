@@ -13,7 +13,7 @@ import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
@@ -229,7 +229,7 @@ export default function EmployeeListPage() {
 
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Employees" sections={sections} values={filterValues} onApply={applyFilters} />
 
-      <ConfirmDialog open={!!confirm} busy={mutations.remove.isPending || mutations.setActive.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runConfirm}
+      <ActionDialog open={!!confirm} busy={mutations.remove.isPending || mutations.setActive.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runConfirm}
         confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Confirm'}
         message={confirm && (confirm.kind === 'delete'
           ? `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}? This cannot be undone.`

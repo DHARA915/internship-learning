@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { CircleHelp, Download, Settings, SquarePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
@@ -89,7 +89,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
       {body}
       <FaqCategoryFormDialog target={form} onClose={() => setForm(null)} />
       <LoadFaqsDialog open={loading} onClose={() => setLoading(false)} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeCategory.isPending}
+      <ActionDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeCategory.isPending}
         message={deleting ? `Are you sure you want to delete "${deleting.title}" and its ${deleting.faq_count} FAQ(s)? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={runDelete} />
     </TabPanel>
   );

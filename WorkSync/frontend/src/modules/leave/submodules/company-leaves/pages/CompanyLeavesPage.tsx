@@ -3,7 +3,7 @@ import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useCompanyLeaveMutations, useCompanyLeaves } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
@@ -55,7 +55,7 @@ export default function CompanyLeavesPage() {
         </RecordDetailDialog>
       )}
       <CompanyLeaveFormDialog target={form} onClose={() => setForm(null)} />
-      <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the weekly off ${describeWeeklyOff(deleting)}? This cannot be undone.` : ''}
+      <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the weekly off ${describeWeeklyOff(deleting)}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </LeaveConfigPage>
   );

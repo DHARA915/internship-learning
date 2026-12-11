@@ -13,7 +13,7 @@ import { useAttendanceRequestMutations, useAttendanceRequests } from '@/hooks/qu
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { Tabs, TabCount, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
@@ -28,7 +28,7 @@ import { PageTitle } from '@/components/common/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';
-import { RejectDialog } from '@/components/common/RejectDialog';
+import { rejectPrompt } from '@/components/common/actionText';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { attendanceRequestDetail } from '../constants/request.detail';
@@ -241,8 +241,9 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
       )}
       <RequestFormDialog target={form} onClose={() => setForm(null)} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
-      <RejectDialog open={!!rejecting} count={rejecting?.length ?? 0} busy={mutations.decide.isPending || mutations.bulk.isPending} onSubmit={reject} onClose={() => setRejecting(null)} />
-      <ConfirmDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Yes, Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
+      <ActionDialog open={!!rejecting} {...rejectPrompt(rejecting?.length ?? 0)} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={mutations.decide.isPending || mutations.bulk.isPending}
+        onConfirm={reject} onOpenChange={(open) => !open && setRejecting(null)} />
+      <ActionDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Yes, Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
         onConfirm={() => (confirm?.kind === 'delete' ? remove() : confirm && approve(confirm.ids))} onOpenChange={(open) => !open && setConfirm(null)} />
     </div>
   );
