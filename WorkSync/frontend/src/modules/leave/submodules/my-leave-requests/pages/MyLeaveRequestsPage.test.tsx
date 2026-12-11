@@ -191,7 +191,7 @@ describe('details window', () => {
     state.rows = [request({ status: 'rejected', decision_reason: 'Busy week', decided_by_name: 'Olivia Bennett', attachment_url: '/uploads/leave-requests/a.pdf', attachment_name: 'note.pdf', can: { edit: true, cancel: false, delete: true } })];
     show(<MyLeaveRequestsPage />);
     await userEvent.click(screen.getByText('Olivia Bennett'));
-    expect(screen.getByRole('dialog', { name: 'Annual Leave · 2027-03-01' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Annual Leave · Mar. 1, 2027' })).toBeInTheDocument();
     expect(screen.getByText('Reason for rejection')).toBeInTheDocument();
     expect(screen.getByText('Busy week')).toBeInTheDocument();
     expect(screen.getByText('Family trip')).toBeInTheDocument();

@@ -12,6 +12,7 @@ import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer'
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
+import { formatDate } from '@/utils/date';
 import { formatDays } from '../../../shared/leave.format';
 import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../constants/leaveStatus';
 import { useListFilters } from '../../../shared/useListFilters';
@@ -81,7 +82,7 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Leave Requests" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
       {viewed && (
-        <RecordDetailDialog title={`${viewed.leave_type.name} · ${viewed.start_date}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+        <RecordDetailDialog title={`${viewed.leave_type.name} · ${formatDate(viewed.start_date)}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([MY_REQUEST_PRIMARY_COLUMN, ...MY_REQUEST_COLUMNS], viewed)}
           actions={[
             viewed.can.edit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },

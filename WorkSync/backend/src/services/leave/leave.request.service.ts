@@ -76,6 +76,7 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
   if (input.start_date < addDays(today, -MAX_BACKDATE_DAYS)) errors.start_date = `You can apply for leave that began up to ${MAX_BACKDATE_DAYS} days ago, not earlier`;
   if (input.end_date > addDays(today, MAX_AHEAD_DAYS)) errors.end_date = 'Leave can be asked for up to a year ahead';
   if (!errors.start_date && !errors.end_date && addDays(input.start_date, MAX_SPAN_DAYS) < input.end_date) errors.end_date = `A request can cover at most ${MAX_SPAN_DAYS} days`;
+  if (input.end_date < input.start_date) errors.end_date = 'End date cannot be before the start date';
   const oneDay = input.start_date === input.end_date;
   const early = noticeProblem(leaveType, today, input.start_date);
   if (early) errors.start_date = early;
@@ -108,9 +109,9 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
     if (problem) errors.start_date ??= problem;
   }
   const blocking = restricted.find((period) => rangesOverlap({ start: span.start, end: span.end }, { start: period.start_date, end: period.end_date }) && !period.allowed_leave_type_ids.includes(leaveType.id));
-  if (blocking) errors.start_date ??= `Leave cannot be taken from ${blocking.start_date} to ${blocking.end_date} (${blocking.title})`;
+  if (blocking) errors.start_date ??= `Leave cannot be taken from ${formatDay(blocking.start_date)} to ${formatDay(blocking.end_date)} (${blocking.title})`;
   const clash = occupied.find((other) => spansConflict(span, { start: other.start_date, end: other.end_date, startBreakdown: other.start_breakdown, endBreakdown: other.end_breakdown }));
-  if (clash) errors.start_date ??= `You already have ${clash.leave_type_name} leave from ${clash.start_date} to ${clash.end_date}`;
+  if (clash) errors.start_date ??= `You already have ${clash.leave_type_name} from ${formatDay(clash.start_date)} to ${formatDay(clash.end_date)}`;
 
   // A type with a yearly limit spends from the employee's balance; one without a limit (unpaid leave) has no balance to check.
   let availableDays: number | null = null;

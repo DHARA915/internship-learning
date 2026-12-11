@@ -120,6 +120,11 @@ describe('the rules, as the live preview and the save both apply them', () => {
     expect(res.body.days).toBe(2);
   });
 
+  it('says the end date is before the start date, not that no leave day is counted', async () => {
+    const res = await preview(await signedIn(...ALL_KEYS), { start_date: addDays(MONDAY, 1), end_date: MONDAY });
+    expect(res.body.errors).toEqual({ end_date: 'End date cannot be before the start date' });
+  });
+
   it('counts the weekend when the leave type does not skip weekly offs (sick leave)', async () => {
     types.findById.mockResolvedValue({ ...TYPE, exclude_company_leaves: false } as never);
     const res = await preview(await signedIn(...ALL_KEYS), { start_date: addDays(MONDAY, -3), end_date: MONDAY });
@@ -264,7 +269,7 @@ describe('the rules, as the live preview and the save both apply them', () => {
 
   it('refuses leave that overlaps the employee’s own, but not a morning and an afternoon of one day', async () => {
     repo.occupied.mockResolvedValue([{ id: 7, start_date: MONDAY, end_date: MONDAY, start_breakdown: 'full', end_breakdown: 'full', leave_type_name: 'Sick Leave' }]);
-    expect((await preview(await signedIn(...ALL_KEYS))).body.errors.start_date).toMatch(/already have Sick Leave/);
+    expect((await preview(await signedIn(...ALL_KEYS))).body.errors.start_date).toMatch(/^You already have Sick Leave from \d{1,2} [A-Z][a-z]{2} \d{4} to \d{1,2} [A-Z][a-z]{2} \d{4}$/);
     repo.occupied.mockResolvedValue([{ id: 7, start_date: MONDAY, end_date: MONDAY, start_breakdown: 'first_half', end_breakdown: 'first_half', leave_type_name: 'Sick Leave' }]);
     const afternoon = await preview(await signedIn(...ALL_KEYS), { end_date: MONDAY, start_breakdown: 'second_half' });
     expect(afternoon.body.errors).toEqual({});
