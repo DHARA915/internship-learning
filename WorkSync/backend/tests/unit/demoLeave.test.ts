@@ -9,9 +9,6 @@ const TYPES = [
   { id: 2, name: 'Sick Leave', payment: 'paid' as const, total_days: 9, require_approval: true, exclude_company_leaves: false, exclude_holidays: false, ...POLICY },
   { id: 3, name: 'Casual Leave', payment: 'paid' as const, total_days: 6, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, max_days_per_request: 3 },
   { id: 4, name: 'Unpaid Leave', payment: 'unpaid' as const, total_days: 0, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY },
-  { id: 5, name: 'Compensatory Off', payment: 'paid' as const, total_days: 4, require_approval: false, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, allow_half_day: false },
-  { id: 6, name: 'Medical Leave', payment: 'paid' as const, total_days: 10, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, require_attachment: true, min_service_months: 3 },
-  { id: 7, name: 'Marriage Leave', payment: 'paid' as const, total_days: 5, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, min_notice_days: 7, max_days_per_request: 5 },
 ];
 const context = (today: string): DemoContext => ({
   today, types: TYPES, weeklyOffs: [{ weekday: 6, week_of_month: null }, { weekday: 7, week_of_month: null }], holidays: [{ start_date: '2026-12-25', end_date: '2026-12-25', is_recurring: true }],
@@ -20,13 +17,12 @@ const context = (today: string): DemoContext => ({
 const TODAYS = ['2026-12-10', '2026-12-12', '2026-12-13', '2027-03-01'];
 
 describe('demo leave', () => {
-  it.each(TODAYS)('covers every status, a half day, a long weekend-spanning leave, an attachment and an automatic approval (today %s)', (today) => {
+  it.each(TODAYS)('covers every status, a half day, a long weekend-spanning leave, and an attachment (today %s)', (today) => {
     const { requests } = buildDemoLeave(context(today));
     expect(new Set(requests.map((request) => request.status))).toEqual(new Set(['requested', 'approved', 'rejected', 'cancelled']));
     expect(requests.some((request) => request.days === 0.5)).toBe(true);
     expect(requests.some((request) => request.days >= 3 && request.start < request.end)).toBe(true);
     expect(requests.some((request) => request.attachment)).toBe(true);
-    expect(requests.some((request) => request.decider === 'system' && request.status === 'approved')).toBe(true);
     expect(requests.filter((request) => request.status === 'rejected').every((request) => !!request.reason)).toBe(true);
     expect(requests.filter((request) => request.status === 'requested').every((request) => request.decider === null && request.decidedAt === null)).toBe(true);
   });
@@ -69,13 +65,6 @@ describe('demo leave', () => {
     expect(months.size).toBeGreaterThanOrEqual(9);
   });
 
-  it('Compensatory Off and Medical Leave balances exist only for the people the demo uses them for, so HR can assign them to everybody else', () => {
-    const { balances } = buildDemoLeave(context('2026-12-10'));
-    const extra = balances.filter((balance) => balance.leaveTypeId === 5 || balance.leaveTypeId === 6);
-    expect(extra.length).toBeGreaterThan(0);
-    expect(extra.length).toBeLessThan(6);
-  });
-
   it.each(TODAYS)('every balance adds up: the ledger chain, used days and what is available (today %s)', (today) => {
     const { requests, balances } = buildDemoLeave(context(today));
     expect(balances.length).toBeGreaterThan(10);
@@ -103,12 +92,12 @@ describe('demo leave', () => {
     expect(spentRow!.change).toBe(-refunded[0]!.change);
   });
 
-  it('includes a waiting request that its employee can no longer afford, and carried-forward days with an expiry', () => {
+  it('includes a waiting request that its employee can no longer afford, and carried-forward days', () => {
     const { requests, balances } = buildDemoLeave(context('2026-12-10'));
     const casual = balances.find((balance) => balance.employeeId === 20 && balance.leaveTypeId === 3)!;
     const waitingDays = requests.filter((request) => request.employeeId === 20 && request.leaveTypeId === 3 && request.status === 'requested').reduce((sum, request) => sum + request.days, 0);
     expect(waitingDays).toBeGreaterThan(casual.assigned + casual.carry - casual.used);
-    expect(balances.some((balance) => balance.carryExpiresOn === '2026-12-15')).toBe(true);
+    expect(balances.some((balance) => balance.carry > 0)).toBe(true);
   });
 
   it.each(TODAYS)('every request obeys the rules of its leave type: half days, notice, longest request, a monthly limit and the certificate (today %s)', (today) => {
@@ -139,17 +128,11 @@ describe('demo leave', () => {
     expect(problems).toEqual([]);
   });
 
-  it('shows the kinds of rule: notice, a one-off type, a certificate someone chose to attach, and no certificate by default', () => {
+  it('uses only the four everyday leave types, and gives no one a certificate they were not asked for', () => {
     const { requests } = buildDemoLeave(context('2026-12-10'));
     const names = new Set(requests.map((request) => TYPES.find((candidate) => candidate.id === request.leaveTypeId)!.name));
-    for (const name of ['Marriage Leave', 'Medical Leave', 'Sick Leave', 'Annual Leave']) expect(names.has(name)).toBe(true);
+    expect([...names].sort()).toEqual(['Annual Leave', 'Casual Leave', 'Sick Leave', 'Unpaid Leave']);
+    // An attachment is something a person chose to add (a sick leave over a weekend): no type here forces one.
     expect(requests.some((request) => request.leaveTypeId === 2 && request.attachment)).toBe(true);
-    // Marriage, Sick, Annual and Casual need no attachment: none of their demo requests is forced to have one.
-    expect(requests.filter((request) => request.leaveTypeId === 7).every((request) => !request.attachment)).toBe(true);
-  });
-
-  it('gives a balance to people whose request is still waiting, so HR can approve it', () => {
-    const { balances } = buildDemoLeave(context('2026-12-10'));
-    expect(balances.some((balance) => balance.employeeId === 19 && balance.leaveTypeId === 7)).toBe(true); // a report, Marriage Leave, waiting
   });
 });

@@ -38,17 +38,14 @@ interface Scenario {
 }
 interface Setup { who: Scenario['who']; type: string; carry?: number; expiresInDays?: number; adjust?: number; note?: string }
 
-const A = 'Annual Leave', S = 'Sick Leave', C = 'Casual Leave', U = 'Unpaid Leave', CO = 'Compensatory Off', M = 'Medical Leave', MA = 'Marriage Leave';
+const A = 'Annual Leave', S = 'Sick Leave', C = 'Casual Leave', U = 'Unpaid Leave';
 
 /** Carried-forward days and HR's adjustments that give some balances a history beyond "assigned". */
 const SETUPS: Setup[] = [
   { who: 'employee', type: A, carry: 3 },
   { who: 'manager', type: A, carry: 5 },
-  { who: 'report0', type: M, carry: 2, expiresInDays: 5 },
   { who: 'report1', type: C, adjust: 2, note: 'HR added 2 days for covering a weekend release' },
   { who: 'hrExecutive', type: S, adjust: -1, note: 'Correction: one sick day was entered twice' },
-  // A balance for the people whose request is still waiting (no approved leave yet gives them one), so HR can approve it.
-  { who: 'report2', type: MA },
 ];
 
 /** Every status, role and rule the leave pages handle. Offsets are days from today; the start is moved to the nearest working day and the leave runs `length` working days. */
@@ -64,8 +61,6 @@ const SCENARIOS: Scenario[] = [
   { who: 'employee', type: A, from: 20, status: 'approved', decider: 'manager', cancelledAfterApproval: true, description: 'Cancelled after approval: days given back', createdDaysAgo: 8 },
   { who: 'employee', type: C, from: -3, endPart: 'full', startPart: 'second_half', status: 'approved', decider: 'manager', description: 'Left after lunch', createdDaysAgo: 5 },
   { who: 'employee', type: U, from: -14, status: 'approved', decider: 'manager', description: 'Personal errand (unpaid, no balance)', createdDaysAgo: 18 },
-  { who: 'employee', type: CO, from: -7, status: 'approved', decider: 'system', description: 'Worked last Saturday (needs no approval)', createdDaysAgo: 7 },
-  { who: 'employee', type: M, from: -30, length: 3, status: 'approved', decider: 'manager', attachment: true, description: 'Surgery recovery, certificate attached', createdDaysAgo: 34 },
   // Daniel Nguyen: the manager demo account (his own leave is decided by HR).
   { who: 'manager', type: A, from: 20, length: 5, status: 'approved', decider: 'hrManager', description: 'Annual holiday', createdDaysAgo: 10 },
   { who: 'manager', type: C, from: 7, status: 'requested', description: 'Visa appointment', createdDaysAgo: 1 },
@@ -81,12 +76,9 @@ const SCENARIOS: Scenario[] = [
   { who: 'hrManager', type: C, from: 40, status: 'requested', description: 'Dentist appointment', createdDaysAgo: 1 },
   // Leave types with rules of their own (see the Leave Type form): a one-off type with notice, a certificate someone chose to attach.
   { who: 'employee', type: S, from: -60, length: 3, status: 'approved', decider: 'manager', attachment: true, description: 'Viral infection: three days, certificate attached', createdDaysAgo: 63 },
-  { who: 'other5', type: MA, from: -150, length: 5, status: 'approved', decider: 'hrManager', description: 'Marriage', createdDaysAgo: 170 },
-  { who: 'report2', type: MA, from: 30, length: 5, status: 'requested', description: 'Marriage (asked 7+ days ahead)', createdDaysAgo: 2 },
   { who: 'report1', type: S, from: 20, length: 3, status: 'requested', attachment: true, description: 'Planned surgery: more than two days, certificate attached', createdDaysAgo: 3 },
   // The manager's other reports: overlaps, a request that can no longer be approved, half days.
   { who: 'report0', type: A, from: 0, length: 3, status: 'approved', decider: 'manager', description: 'Short trip', createdDaysAgo: 9 },
-  { who: 'report0', type: M, from: -12, status: 'approved', decider: 'manager', attachment: true, description: 'Physiotherapy', createdDaysAgo: 15 },
   { who: 'report1', type: A, from: 4, length: 3, status: 'requested', description: 'Brother\'s engagement', createdDaysAgo: 2 },
   { who: 'report1', type: C, from: 1, status: 'requested', description: 'Passport renewal', createdDaysAgo: 1 },
   { who: 'report2', type: A, from: -15, length: 2, status: 'rejected', decider: 'manager', reason: 'Two people from the team are already off.', description: 'Festival', createdDaysAgo: 20 },

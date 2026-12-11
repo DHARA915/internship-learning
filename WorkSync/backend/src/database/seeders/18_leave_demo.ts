@@ -11,13 +11,6 @@ const ATTACHMENT = { file: 'demo-medical-certificate.pdf', name: 'medical-certif
 const PDF = '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 63>>stream\nBT /F1 14 Tf 20 60 Td (Demo medical certificate) Tj ET\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n';
 const stamp = (date: string, time = '09:30:00') => `${date}T${time}Z`;
 
-/** More leave types so every rule has an example: no approval, an attachment with carry forward and expiry, notice, a one-off type and length of service. */
-const EXTRA_TYPES = [
-  { name: 'Compensatory Off', payment: 'paid', total_days: 4, require_approval: false, require_attachment: false, allow_half_day: false, description: 'A day off for working on a weekend. Approved at once, whole days only.' },
-  { name: 'Medical Leave', payment: 'paid', total_days: 10, require_approval: true, require_attachment: true, exclude_company_leaves: false, exclude_holidays: false, carryforward: 'carry_expire', carryforward_max: 3, carryforward_expire_months: 3, min_service_months: 3, description: 'Needs a medical certificate, after 3 months of service.' },
-  { name: 'Marriage Leave', payment: 'paid', total_days: 5, min_notice_days: 7, reset_period: 'none', max_days_per_request: 5, description: 'Once in a career. Ask 7 days ahead.' },
-];
-
 /**
  * Demo leave (development only), for every role and every condition: waiting, approved, rejected and cancelled requests, half days, a leave that spans a weekend,
  * an attachment, a type that needs no approval, carried-forward days with an expiry, an HR adjustment, a refund after a cancel and a request the balance can no
@@ -30,15 +23,12 @@ export async function seed(knex: Knex): Promise<void> {
   if (!users.manager?.employee_id || !users.employee?.employee_id || !users.hrmanager?.employee_id || !users.hrexecutive?.employee_id) return;
   const by = { created_by: users.admin?.id ?? null, updated_by: users.admin?.id ?? null };
 
-  // The two extra types, and everybody's days of them.
-  for (const extra of EXTRA_TYPES) if (!(await knex('leave_types').where({ name: extra.name }).first('id'))) await knex('leave_types').insert({ ...extra, ...by });
   // The two everyday types get the rules a company usually has (notice for annual leave, a certificate for a longer sick leave), unless someone has already set their own.
   await knex('leave_types').where({ name: 'Annual Leave', min_notice_days: 0 }).update({ min_notice_days: 3 });
   // Earlier demo versions asked for a certificate above two days of sick leave and for one with Marriage Leave: attachments are optional by default.
   await knex('leave_types').where({ name: 'Sick Leave', require_attachment: false, attachment_after_days: 2 }).update({ attachment_after_days: null });
-  await knex('leave_types').where({ name: 'Marriage Leave', require_attachment: true, description: 'Once in a career. Ask 7 days ahead, with the invitation.' }).update({ require_attachment: false, description: 'Once in a career. Ask 7 days ahead.' });
-  // Paternity and Menstrual Leave were demo types of an earlier version; only the ones this seeder wrote (same description) go, with their days.
-  const retired = await knex('leave_types').whereIn('name', ['Paternity Leave', 'Menstrual Leave']).whereIn('description', ['For fathers after 6 months of service. Ask 14 days ahead, with the birth certificate.', '12 days a year, 1 a month, for women. Approved at once.']).pluck('id');
+  // The demo uses only the four everyday types (Annual, Sick, Casual, Unpaid). Types an earlier version added (Compensatory Off, Medical, Marriage, Paternity, Menstrual Leave) go, with their days.
+  const retired = await knex('leave_types').whereIn('name', ['Compensatory Off', 'Medical Leave', 'Marriage Leave', 'Paternity Leave', 'Menstrual Leave']).pluck('id');
   if (retired.length) {
     await knex('leave_ledger').whereIn('balance_id', knex('leave_balances').whereIn('leave_type_id', retired).select('id')).del();
     await knex('leave_balances').whereIn('leave_type_id', retired).del();
@@ -49,9 +39,7 @@ export async function seed(knex: Knex): Promise<void> {
   }
   const types = await knex('leave_types').where({ is_active: true }).select('id', 'name', 'payment', 'total_days', 'require_approval', 'exclude_company_leaves', 'exclude_holidays', 'require_attachment', 'attachment_after_days');
   const activeEmployees: number[] = await knex('employees').where({ is_active: true }).orderBy('id').pluck('id');
-  // The two extra types are given only to the people the demo uses them for (below), so HR has people to assign them to in Assigned Leave.
-  const extraNames = new Set(EXTRA_TYPES.map((extra) => extra.name));
-  const limited = types.filter((leaveType) => Number(leaveType.total_days) > 0 && !extraNames.has(leaveType.name));
+  const limited = types.filter((leaveType) => Number(leaveType.total_days) > 0);
   const known = new Set((await knex('leave_balances').select('employee_id', 'leave_type_id')).map((balance) => `${balance.employee_id}|${balance.leave_type_id}`));
   const missing = activeEmployees.flatMap((employeeId) => limited.filter((leaveType) => !known.has(`${employeeId}|${leaveType.id}`)).map((leaveType) => ({
     employee_id: employeeId, leave_type_id: leaveType.id, assigned_days: leaveType.total_days, carryforward_days: 0, used_days: 0, assigned_date: ASSIGNED_DATE, cycle_start: ASSIGNED_DATE, ...by,
@@ -106,11 +94,6 @@ export async function seed(knex: Knex): Promise<void> {
     }).returning('id');
     ids.push(created.id as number);
   }
-  // Compensatory Off and Medical Leave belong only to the people the demo uses them for: HR can assign them to everyone else.
-  const extraIds = types.filter((leaveType) => extraNames.has(leaveType.name)).map((leaveType) => Number(leaveType.id));
-  const used = new Set(demo.balances.map((balance) => `${balance.employeeId}|${balance.leaveTypeId}`));
-  const stale = (await knex('leave_balances').whereIn('leave_type_id', extraIds).select('id', 'employee_id', 'leave_type_id')).filter((balance) => !used.has(`${balance.employee_id}|${balance.leave_type_id}`)).map((balance) => balance.id as number);
-  if (stale.length) await knex('leave_balances').whereIn('id', stale).del();
   for (const balance of demo.balances) {
     let row = await knex('leave_balances').where({ employee_id: balance.employeeId, leave_type_id: balance.leaveTypeId }).first('id');
     if (!row) {
