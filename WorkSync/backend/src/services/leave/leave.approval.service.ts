@@ -1,7 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
-import { hierarchyService } from '../access/access.hierarchy.service.js';
 import { leaveRequestRepository as repo } from '../../repositories/leave/leave.request.repository.js';
 import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.leaveType.repository.js';
 import type { ApprovalQuery } from '../../validators/leave/leave.approval.validator.js';
@@ -18,8 +17,8 @@ const plural = (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`;
 const decidesOwn = (access: ResolvedAccess, employeeId: number) => !access.all && access.employeeId === employeeId;
 
 function toApproval(row: LeaveRequestRow, access: ResolvedAccess): LeaveApprovalRequest {
-  // Not your own, and (HR) only people below you on the HR ladder: see utils/hierarchy.ts.
-  const others = hierarchyService.mayActOn(access, row.employee_id);
+  // Not your own, and (HR) only people below you on the HR ladder: see access.service.ts.
+  const others = accessService.mayActOn(access, row.employee_id);
   const waiting = row.status === 'requested';
   return {
     ...shapeRequest(row),
@@ -49,14 +48,14 @@ export const leaveApprovalService = {
   async list(access: ResolvedAccess, query: ApprovalQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.listInScope(query, ctx, access.employeeId);
-    await hierarchyService.preload(rows.map((row) => row.employee_id));
+    await accessService.preloadRanks(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toApproval(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
   /** One request with what a decision needs: the employee's balance of this type, and who else is off. */
   async get(access: ResolvedAccess, id: number): Promise<LeaveApprovalDetail> {
     const request = await findInScope(access, id, keys.view);
-    await hierarchyService.preload([request.employee_id]);
+    await accessService.preloadRanks([request.employee_id]);
     const leaveType = await typeRepo.findById(request.leave_type_id);
     const [balance, waiting, onLeaveToo] = await Promise.all([
       leaveType && leaveType.total_days > 0 ? repo.balanceOf(request.employee_id, request.leave_type_id) : undefined,
@@ -73,7 +72,7 @@ export const leaveApprovalService = {
   /** Approve a waiting request: its days come off the balance (the balance must still cover them). */
   async approve(actor: Actor, id: number, note: string | null = null) {
     const request = await findInScope(actor.access, id, keys.approve);
-    await hierarchyService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
+    await accessService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
     await repo.transaction(async (trx) => {
       if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
       const leaveType = await typeRepo.findById(request.leave_type_id);
@@ -94,7 +93,7 @@ export const leaveApprovalService = {
   /** Reject a waiting request with a reason. Nothing was taken from the balance, so nothing goes back. */
   async reject(actor: Actor, id: number, reason: string) {
     const request = await findInScope(actor.access, id, keys.approve);
-    await hierarchyService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
+    await accessService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
     await repo.transaction(async (trx) => {
       if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
       await repo.update(id, { status: 'rejected', decided_by: actor.userId, decided_at: new Date(), decision_reason: reason }, trx);
@@ -106,7 +105,7 @@ export const leaveApprovalService = {
   /** HR cancels approved leave (also leave that has started): its days go back to the balance. */
   async cancel(actor: Actor, id: number, reason: string | null) {
     const request = await findInScope(actor.access, id, keys.edit);
-    await hierarchyService.assertMayActOn(actor.access, [request.employee_id], 'cancel the leave of');
+    await accessService.assertMayActOn(actor.access, [request.employee_id], 'cancel the leave of');
     await repo.transaction(async (trx) => {
       if ((await repo.lockStatus(id, trx)) !== 'approved') throw AppError.conflict('Only approved leave can be cancelled here. Reject a waiting request instead.');
       await repo.refund(request, actor.userId, trx);

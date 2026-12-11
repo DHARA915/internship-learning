@@ -1,7 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
-import { hierarchyService } from '../access/access.hierarchy.service.js';
 import { leaveBalanceRepository as repo } from '../../repositories/leave/leave.balance.repository.js';
 import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.leaveType.repository.js';
 import { adjustSchema, assignSchema, type BalanceQuery } from '../../validators/leave/leave.balance.validator.js';
@@ -12,8 +11,8 @@ import { audit, invalid, type Actor } from './leave.shared.js';
 const keys = PERMISSION_KEYS;
 const NOT_FOUND = 'Leave balance not found';
 
-/** Nobody changes their own balance, and HR only that of people below them (HR manager: the HR executives; admin: the HR manager). See utils/hierarchy.ts. */
-const mayActOn = (access: ResolvedAccess, employeeId: number) => hierarchyService.mayActOn(access, employeeId);
+/** Nobody changes their own balance, and HR only that of people below them (HR manager: the HR executives; admin: the HR manager). See access.service.ts. */
+const mayActOn = (access: ResolvedAccess, employeeId: number) => accessService.mayActOn(access, employeeId);
 
 function toBalance(row: LeaveBalanceRow, access: ResolvedAccess): LeaveBalance {
   const others = mayActOn(access, row.employee_id);
@@ -25,6 +24,14 @@ function toBalance(row: LeaveBalanceRow, access: ResolvedAccess): LeaveBalance {
     // A balance that approved leave has used is kept (its history matters); HR can lower it down to what was used.
     can: { edit: others && accessService.can(access, keys.assignedLeave.edit), delete: others && row.used_days === 0 && accessService.can(access, keys.assignedLeave.delete) },
   };
+}
+
+/** Carried-forward days must match the leave type: none when it carries nothing over, never more than its carry-forward limit. */
+function carryProblem(leaveType: { name: string; carryforward: string; carryforward_max: number | null }, days: number): string | null {
+  if (days <= 0) return null;
+  if (leaveType.carryforward === 'none') return `${leaveType.name} does not carry days forward, so carry forward days must be 0`;
+  if (leaveType.carryforward_max !== null && days > leaveType.carryforward_max) return `${leaveType.name} carries forward at most ${leaveType.carryforward_max} days`;
+  return null;
 }
 
 async function findOr404(id: number) {
@@ -52,7 +59,7 @@ export const leaveBalanceService = {
     const ctx = accessService.require(access, keys.leaveBalance.view);
     if (query.view === 'team' && ctx.scope === 'own') throw AppError.forbidden();
     const { rows, total } = await repo.list(query, ctx, 'view');
-    await hierarchyService.preload(rows.map((row) => row.employee_id));
+    await accessService.preloadRanks(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toBalance(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
@@ -60,7 +67,7 @@ export const leaveBalanceService = {
   async listAssigned(access: ResolvedAccess, query: BalanceQuery) {
     const ctx = accessService.require(access, keys.assignedLeave.view);
     const { rows, total } = await repo.list(query, ctx, 'scope');
-    await hierarchyService.preload(rows.map((row) => row.employee_id));
+    await accessService.preloadRanks(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toBalance(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
@@ -75,12 +82,13 @@ export const leaveBalanceService = {
     accessService.require(actor.access, keys.assignedLeave.create);
     const input = assignSchema.parse(body);
     await accessService.requireReach(actor.access, keys.assignedLeave.create, input.employee_ids);
-    await hierarchyService.assertMayActOn(actor.access, input.employee_ids, 'assign leave to');
+    await accessService.assertMayActOn(actor.access, input.employee_ids, 'assign leave to');
     const errors: Record<string, string> = {};
     const leaveType = await typeRepo.findById(input.leave_type_id);
     if (!leaveType) errors.leave_type_id = 'This leave type no longer exists';
     else if (!leaveType.is_active) errors.leave_type_id = 'This leave type is archived';
     else if (leaveType.total_days <= 0) errors.leave_type_id = 'This leave type has no yearly limit, so it needs no balance';
+    if (leaveType && !errors.leave_type_id) { const problem = carryProblem(leaveType, input.carryforward_days); if (problem) errors.carryforward_days = problem; }
     const active = new Set(await repo.activeEmployeeIds(input.employee_ids));
     if (input.employee_ids.some((employeeId) => !active.has(employeeId))) errors.employee_ids = 'Some chosen employees are no longer active';
     else if (!actor.access.all && input.employee_ids.includes(actor.access.employeeId ?? 0)) errors.employee_ids = 'You cannot assign leave to yourself. Ask another HR person.';
@@ -99,8 +107,12 @@ export const leaveBalanceService = {
     accessService.require(actor.access, keys.assignedLeave.edit);
     const balance = await findOr404(id);
     await accessService.requireReach(actor.access, keys.assignedLeave.edit, [balance.employee_id]);
-    await hierarchyService.assertMayActOn(actor.access, [balance.employee_id], 'change the leave balance of');
+    await accessService.assertMayActOn(actor.access, [balance.employee_id], 'change the leave balance of');
     const input = adjustSchema.parse(body);
+    // Only a changed figure is checked against the type: a balance kept from before the type's carry-forward settings changed can still be edited.
+    const leaveType = input.carryforward_days !== balance.carryforward_days ? await typeRepo.findById(balance.leave_type_id) : undefined;
+    const problem = leaveType ? carryProblem(leaveType, input.carryforward_days) : null;
+    if (problem) throw invalid({ carryforward_days: problem });
     const outcome = await repo.adjust(id, input, actor.userId);
     if (outcome === 'missing') throw AppError.notFound(NOT_FOUND);
     if (outcome === 'below_used') throw invalid({ assigned_days: `${balance.used_days} days have already been used, so the total cannot be less than that` });
@@ -113,7 +125,7 @@ export const leaveBalanceService = {
     accessService.require(actor.access, keys.assignedLeave.delete);
     const balance = await findOr404(id);
     await accessService.requireReach(actor.access, keys.assignedLeave.delete, [balance.employee_id]);
-    await hierarchyService.assertMayActOn(actor.access, [balance.employee_id], 'delete the leave balance of');
+    await accessService.assertMayActOn(actor.access, [balance.employee_id], 'delete the leave balance of');
     if (balance.used_days > 0) throw AppError.conflict(`${balance.used_days} days have already been used from this balance, so it cannot be deleted. Lower it instead.`);
     await repo.remove(id);
     await audit(actor, 'assigned_leave', 'delete', id, { employee_id: balance.employee_id, leave_type: balance.leave_type_name });

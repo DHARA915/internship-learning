@@ -10,12 +10,15 @@ import { useAssignedLeaveMutations } from '@/hooks/queries/leave/useLeaveBalance
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { fieldErrors, formatDays } from '../../../shared/leave.format';
 import type { LeaveBalance } from '../../leave-balance/types/leaveBalance.types';
+import type { LeaveType } from '../../leave-types/types/leaveType.types';
 
 export type AssignLeaveTarget = { mode: 'assign' } | { mode: 'edit'; row: LeaveBalance } | null;
 
 interface Values { employee_ids: string[]; leave_type_id: string; days: string; carryforward_days: string; assigned_date: string; note: string }
 const today = () => new Date().toISOString().slice(0, 10);
 const EMPTY = (): Values => ({ employee_ids: [], leave_type_id: '', days: '', carryforward_days: '0', assigned_date: today(), note: '' });
+/** What a leave type allows as carried-forward days: nothing when it carries none over, else up to its limit. Mirrors the server's check. */
+const carryLimit = (leaveType: Pick<LeaveType, 'carryforward' | 'carryforward_max'> | undefined) => (leaveType?.carryforward === 'none' ? 0 : (leaveType?.carryforward_max ?? 366));
 const isHalfDays = (value: string) => value.trim() !== '' && Number(value) >= 0 && Number(value) <= 366 && Number.isInteger(Number(value) * 2);
 
 /** Assign leave (one or many employees) and change one balance: one form, two modes. The server checks every rule again and names who already has the leave type. */
@@ -26,8 +29,8 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
   const busy = mutations.assign.isPending || mutations.adjust.isPending;
   const editing = target?.mode === 'edit' ? target.row : null;
   const employees = usePickerEmployees(target?.mode === 'assign' ? P.assignedLeave.create : undefined);
-  // Only a type with a yearly limit has a balance (the server refuses the others), and an archived one is not offered.
-  const leaveTypes = useLeaveTypes({ is_active: 'true' }, target?.mode === 'assign');
+  // Only a type with a yearly limit has a balance (the server refuses the others), and an archived one is not offered. Editing reads the type too: its carry-forward rule.
+  const leaveTypes = useLeaveTypes({}, !!target);
 
   useEffect(() => {
     if (!target) return;
@@ -39,7 +42,12 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
 
   if (!target) return null;
   const set = (patch: Partial<Values>) => setValues((previous) => ({ ...previous, ...patch }));
-  const types = (leaveTypes.data ?? []).filter((leaveType) => leaveType.total_days > 0);
+  const types = (leaveTypes.data ?? []).filter((leaveType) => leaveType.total_days > 0 && leaveType.is_active);
+  const chosen = (leaveTypes.data ?? []).find((leaveType) => String(leaveType.id) === (editing ? String(editing.leave_type.id) : values.leave_type_id));
+  const carryMax = carryLimit(chosen);
+  const carryHelp = !chosen ? 'Days brought over from the last cycle.'
+    : chosen.carryforward === 'none' ? `${chosen.name} does not carry days forward.`
+      : `Up to ${formatDays(carryMax)} can carry forward${chosen.carryforward === 'carry_expire' && chosen.carryforward_expire_months ? `, expiring after ${chosen.carryforward_expire_months} months` : ''}.`;
 
   const submit = () => {
     const problems: Record<string, string> = {};
@@ -47,6 +55,10 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
     if (!editing && !values.leave_type_id) problems.leave_type_id = 'Choose a leave type';
     if (!isHalfDays(values.days) || (!editing && Number(values.days) <= 0)) problems.days = 'Use whole or half days from ' + (editing ? '0' : '0.5') + ' to 366';
     if (!isHalfDays(values.carryforward_days)) problems.carryforward_days = 'Use whole or half days from 0 to 366';
+    // A balance that already has more than the type now allows can still be saved unchanged (the server only checks a changed figure).
+    else if (Number(values.carryforward_days) > carryMax && Number(values.carryforward_days) !== editing?.carryforward_days) {
+      problems.carryforward_days = chosen?.carryforward === 'none' ? `${chosen.name} does not carry days forward, so this must be 0` : `${chosen?.name ?? 'This leave type'} carries forward at most ${formatDays(carryMax)}`;
+    }
     if (!values.assigned_date) problems.assigned_date = 'Assigned date is required';
     setErrors(problems);
     if (Object.keys(problems).length) return;
@@ -78,12 +90,12 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
               <EmployeesField id="al-employees" required className="sm:col-span-2" employees={employees} value={values.employee_ids} error={errors.employee_ids} onChange={(ids) => set({ employee_ids: ids })} />
               <FormField type="select" name="leave_type_id" id="al-type" label="Leave Type" required placeholder="Choose leave type" className="sm:col-span-2" value={values.leave_type_id} error={errors.leave_type_id}
                 options={types.map((leaveType) => ({ value: String(leaveType.id), label: `${leaveType.name} (${formatDays(leaveType.total_days)} per year)` }))}
-                onChange={(value) => set({ leave_type_id: value, days: values.days || String(types.find((leaveType) => String(leaveType.id) === value)?.total_days ?? '') })} />
+                onChange={(value) => set({ leave_type_id: value, days: String(types.find((leaveType) => String(leaveType.id) === value)?.total_days ?? ''), carryforward_days: '0' })} />
             </>
           )}
           <FormField type="number" name="days" id="al-days" label="Days" required min={editing ? 0 : 0.5} max={366} step={0.5} value={values.days} error={errors.days} helperText="Whole or half days." onChange={(value) => set({ days: value })} />
-          <FormField type="number" name="carryforward_days" id="al-carry" label="Carry Forward Days" min={0} max={366} step={0.5} value={values.carryforward_days} error={errors.carryforward_days}
-            helperText="Days brought over from the last cycle." onChange={(value) => set({ carryforward_days: value })} />
+          <FormField type="number" name="carryforward_days" id="al-carry" label="Carry Forward Days" min={0} max={carryMax} step={0.5} value={values.carryforward_days} error={errors.carryforward_days}
+            disabled={chosen?.carryforward === 'none'} helperText={carryHelp} onChange={(value) => set({ carryforward_days: value })} />
           <FormField type="date" name="assigned_date" id="al-date" label="Assigned Date" required value={values.assigned_date} error={errors.assigned_date} onChange={(value) => set({ assigned_date: value })} />
           {editing && <FormField type="text" name="note" id="al-note" label="Reason" maxLength={200} placeholder="Shown in the history" value={values.note} error={errors.note} onChange={(value) => set({ note: value })} />}
         </div>

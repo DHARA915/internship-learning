@@ -2,7 +2,6 @@ import { lookupRepository } from '../../repositories/employee/employee.lookup.re
 import { PERMISSIONS, PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
-import { hierarchyService } from '../access/access.hierarchy.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { LOOKUP_TYPES, type CreateLookupInput, type LookupType } from '../../validators/employee/employee.lookup.validator.js';
 
@@ -30,7 +29,7 @@ export const lookupService = {
     if (!KNOWN_PERMISSIONS.has(permission)) throw AppError.badRequest('Unknown permission');
     const people = await lookupRepository.peopleInScope(accessService.require(access, permission));
     if (!ACTS_ON_PEOPLE.has(permission)) return people;
-    const actable = await hierarchyService.actableIds(access, people.employees.map((employee) => employee.id));
+    const actable = await accessService.actableIds(access, people.employees.map((employee) => employee.id));
     return { ...people, employees: people.employees.filter((employee) => actable.has(employee.id)) };
   },
 

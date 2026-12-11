@@ -132,6 +132,17 @@ describe('assigning leave', () => {
     expect(balances.assign).not.toHaveBeenCalled();
   });
 
+  it('carry forward days must match the leave type: none when it carries nothing, never above its limit', async () => {
+    const agent = await signedIn('all', 'leave.assigned_leave.create');
+    const carry = { ...ASSIGN, carryforward_days: 3 };
+    leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, carryforward: 'none', carryforward_max: null } as never);
+    expect((await agent.post('/api/leave/assigned-leaves').send(carry)).body.errors.carryforward_days).toMatch(/does not carry days forward/);
+    leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, carryforward: 'carry', carryforward_max: 2 } as never);
+    expect((await agent.post('/api/leave/assigned-leaves').send(carry)).body.errors.carryforward_days).toMatch(/at most 2 days/);
+    expect((await agent.post('/api/leave/assigned-leaves').send({ ...carry, carryforward_days: 2 })).status).toBe(201);
+    expect(balances.assign).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses an archived leave type and one without a yearly limit', async () => {
     const agent = await signedIn('all', 'leave.assigned_leave.create');
     leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, is_active: false } as never);
@@ -154,7 +165,7 @@ describe('assigning leave', () => {
   });
 });
 
-/** The HR ladder: Super Admin > HR Manager > HR Executive > everyone else (utils/hierarchy.ts). */
+/** The HR ladder: Super Admin > HR Manager > HR Executive > everyone else (access.service.ts). */
 describe('Assigned Leave follows the HR ladder', () => {
   const RANKS = new Map([[3, 2], [4, 3], [5, 1]]); // employee 3 is an HR executive, 4 the HR manager, 5 a plain employee
   beforeEach(() => { access.ranksOf.mockImplementation(async (ids) => new Map(ids.filter((id) => RANKS.has(id)).map((id) => [id, RANKS.get(id)!]))); });
@@ -196,6 +207,13 @@ describe('Assigned Leave follows the HR ladder', () => {
 
 describe('changing and removing a balance', () => {
   const CHANGE = { assigned_days: 18, carryforward_days: 5, assigned_date: '2027-01-01', note: 'Joined mid year' };
+
+  it('checks a changed carry forward figure against the leave type, and leaves an unchanged one alone', async () => {
+    const agent = await signedIn('all', 'leave.assigned_leave.edit');
+    leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, carryforward: 'carry', carryforward_max: 4 } as never);
+    expect((await agent.put('/api/leave/assigned-leaves/1').send({ ...CHANGE, carryforward_days: 6 })).body.errors.carryforward_days).toMatch(/at most 4 days/);
+    expect((await agent.put('/api/leave/assigned-leaves/1').send(CHANGE)).status).toBe(200); // still the 5 days it already had
+  });
 
   it('records the change with its reason', async () => {
     const res = await (await signedIn('all', 'leave.assigned_leave.edit')).put('/api/leave/assigned-leaves/1').send(CHANGE);

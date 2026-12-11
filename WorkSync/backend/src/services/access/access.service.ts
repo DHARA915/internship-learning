@@ -17,6 +17,43 @@ async function rolesAccess(roleIds: number[]): Promise<RolesAccess> {
   return out;
 }
 
+/**
+ * The HR ladder: Super Admin > HR Manager > HR Executive > everyone else.
+ * Someone in HR may act on another person's record (assign leave, decide a request, edit a day ...) only when they stand strictly above that person on the
+ * ladder. So an HR executive cannot act on another HR executive or the HR manager, the HR manager cannot act on another HR manager, and the Super Admin acts
+ * on everyone. A reporting manager (no HR rank) is limited by the scope of the permission instead: their direct reports.
+ */
+export const RANK = { member: 1, hrExecutive: 2, hrManager: 3, superAdmin: 4 } as const;
+const RANK_OF_ROLE: Record<string, number> = { hr_executive: RANK.hrExecutive, hr_manager: RANK.hrManager, super_admin: RANK.superAdmin };
+type Viewer = Pick<ResolvedAccess, 'all' | 'roles' | 'employeeId'>;
+
+/** The rank of the roles a user holds (the highest one; a role that grants everything counts as Super Admin). */
+export const rankOfAccess = (access: Pick<ResolvedAccess, 'all' | 'roles'>): number =>
+  access.all ? RANK.superAdmin : access.roles.reduce<number>((best, role) => Math.max(best, role.grants_all ? RANK.superAdmin : (RANK_OF_ROLE[role.key] ?? RANK.member)), RANK.member);
+
+/** May `access` act on a person of `targetRank`? Never on yourself (Super Admin excepted); HR staff only on people below them. */
+export function mayActOnRank(access: Viewer, employeeId: number, targetRank: number): boolean {
+  if (access.all) return true;
+  if (access.employeeId === employeeId) return false;
+  const own = rankOfAccess(access);
+  return own < RANK.hrExecutive || own > targetRank;
+}
+
+/** Ranks are read often (every list marks each row with what the viewer may do) and change rarely: a short memory keeps lists to one query. */
+const RANK_MEMORY_MS = 15_000;
+const rankMemory = new Map<number, { rank: number; at: number }>();
+
+async function loadRanks(employeeIds: number[], force: boolean): Promise<Map<number, number>> {
+  const now = Date.now();
+  const wanted = [...new Set(employeeIds)];
+  const missing = wanted.filter((employeeId) => force || !rankMemory.has(employeeId) || now - rankMemory.get(employeeId)!.at > RANK_MEMORY_MS);
+  if (missing.length) {
+    const fresh = await accessRepository.ranksOf(missing);
+    for (const employeeId of missing) rankMemory.set(employeeId, { rank: fresh.get(employeeId) ?? RANK.member, at: now });
+  }
+  return new Map(wanted.map((employeeId) => [employeeId, rankMemory.get(employeeId)?.rank ?? RANK.member]));
+}
+
 /** Authorization decisions. Deny by default; every check runs on the server. */
 export const accessService = {
   rolesAccess,
@@ -76,4 +113,36 @@ export const accessService = {
     const fieldsOk = FIELD_GROUPS.every((group) => FIELD_ACCESS.indexOf(actor.fields[group]) >= FIELD_ACCESS.indexOf(target.fields[group]));
     return scopesOk && fieldsOk;
   },
+
+  /** Reads the HR ranks of these employees so `mayActOn` can answer without waiting. Call it once per list. */
+  async preloadRanks(employeeIds: number[]) {
+    await loadRanks(employeeIds, false);
+  },
+
+  /** What a list row may offer the viewer (the HR ladder above): needs `preloadRanks` for the row's employee first; an unknown one counts as no HR rank. */
+  mayActOn(access: ResolvedAccess, employeeId: number): boolean {
+    return mayActOnRank(access, employeeId, rankMemory.get(employeeId)?.rank ?? RANK.member);
+  },
+
+  /** The server-side check before a write (`what` reads "assign leave to"): reads the current ranks, 403 naming the people who are out of reach. */
+  async assertMayActOn(access: ResolvedAccess, employeeIds: number[], what: string) {
+    if (access.all) return;
+    const ranks = await loadRanks(employeeIds, true);
+    const blocked = [...ranks].filter(([employeeId, rank]) => !mayActOnRank(access, employeeId, rank)).map(([employeeId]) => employeeId);
+    if (!blocked.length) return;
+    if (blocked.length === 1 && blocked[0] === access.employeeId) throw AppError.forbidden(`You cannot ${what} yourself`);
+    const who = await accessRepository.namesOf(blocked);
+    const reason = rankOfAccess(access) >= RANK.hrManager ? 'the Super Admin looks after the HR Manager' : 'the HR Manager or the Super Admin looks after HR staff';
+    throw AppError.forbidden(`You cannot ${what} ${who.slice(0, 3).join(', ')}${who.length > 3 ? ` and ${who.length - 3} more` : ''} (${reason})`);
+  },
+
+  /** The ids among `employeeIds` the viewer may act on (for pickers). */
+  async actableIds(access: ResolvedAccess, employeeIds: number[]): Promise<Set<number>> {
+    if (access.all) return new Set(employeeIds);
+    const ranks = await loadRanks(employeeIds, false);
+    return new Set(employeeIds.filter((employeeId) => mayActOnRank(access, employeeId, ranks.get(employeeId) ?? RANK.member)));
+  },
+
+  /** Roles and accounts changed: forget the ranks that were read. */
+  forgetRanks() { rankMemory.clear(); },
 };

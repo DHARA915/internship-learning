@@ -4,7 +4,6 @@ import { AppError } from '../../utils/AppError.js';
 import { toCsv } from '../../utils/csv.js';
 import { formatDay, today } from '../../utils/date.js';
 import { accessService } from '../access/access.service.js';
-import { hierarchyService } from '../access/access.hierarchy.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { workTypeRequestRepository as repo, type WorkTypeConflict } from '../../repositories/employee/employee.workTypeRequest.repository.js';
 import { workTypeRequestSchema, type WorkTypeRequestQuery } from '../../validators/employee/employee.workTypeRequest.validator.js';
@@ -43,13 +42,13 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
  */
 async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
   const ids = rows.map((row) => row.employee.id);
-  await hierarchyService.preload(ids);
+  await accessService.preloadRanks(ids);
   const [approve, edit, del] = await Promise.all([reach(access, workTypeRequestPermissions.approve, ids), reach(access, workTypeRequestPermissions.edit, ids), reach(access, workTypeRequestPermissions.delete, ids)]);
   const currentEmployeeId = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, workTypeRequestPermissions.delete);
   return rows.map((row) => {
-    // HR decides only for people below them on the HR ladder (utils/hierarchy.ts).
-    const decider = approve.has(row.employee.id) && row.employee.id !== currentEmployeeId && hierarchyService.mayActOn(access, row.employee.id);
+    // HR decides only for people below them on the HR ladder (access.service.ts).
+    const decider = approve.has(row.employee.id) && row.employee.id !== currentEmployeeId && accessService.mayActOn(access, row.employee.id);
     const pending = row.status === 'requested';
     return {
       ...row,

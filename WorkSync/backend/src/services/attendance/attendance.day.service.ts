@@ -5,7 +5,6 @@ import { partsOf, dayOf } from '../../utils/companyTime.js';
 import { toCsv } from '../../utils/csv.js';
 import { dayCredit, formatDuration, MIN_OVERTIME_MINUTES, type DayCredit } from '../../utils/attendanceEngine.js';
 import { accessService } from '../access/access.service.js';
-import { hierarchyService } from '../access/access.hierarchy.service.js';
 import { leaveAttendanceService } from '../leave/leave.attendance.service.js';
 import { attendanceDayRepository as repo, type DayRow } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as requestRepo } from '../../repositories/attendance/attendance.request.repository.js';
@@ -20,8 +19,8 @@ const keys = PERMISSION_KEYS;
 const WAITING_REQUEST = 'The employee has a request for this day waiting. Decide it in Attendance Requests instead of changing the times here.';
 const DAY_NOT_FOUND = 'Attendance not found';
 
-/** Nobody edits or deletes their own day, and HR only that of people below them on the HR ladder (utils/hierarchy.ts). Needs `preload` for the row's employee. */
-const mayActOn = (access: ResolvedAccess, employeeId: number) => hierarchyService.mayActOn(access, employeeId);
+/** Nobody edits or deletes their own day, and HR only that of people below them on the HR ladder (access.service.ts). Needs `preloadRanks` for the row's employee. */
+const mayActOn = (access: ResolvedAccess, employeeId: number) => accessService.mayActOn(access, employeeId);
 
 function toDay(row: DayRow, access: ResolvedAccess, leave: LeaveMark | null = null): AttendanceDay {
   const running = row.clock_status === 'working';
@@ -73,7 +72,7 @@ export const attendanceDayService = {
       const found = leaveDays.find((day) => day.employee_id === row.employee_id && day.date === row.attendance_date);
       return found ? { leave_type: found.leave_type, payment: found.payment, part: found.part } : null;
     };
-    await hierarchyService.preload(rows.map((row) => row.employee_id));
+    await accessService.preloadRanks(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toDay(row, access, leaveOf(row))), total, page: query.page, per_page: query.per_page };
   },
 
@@ -97,7 +96,7 @@ export const attendanceDayService = {
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);
     if (access.employeeId === row.employee_id && (accessService.can(access, keys.myAttendance.view) || accessService.can(access, keys.attendance.view))) { /* own day */ }
     else await accessService.requireReach(access, keys.attendance.view, [row.employee_id]);
-    await hierarchyService.preload([row.employee_id]);
+    await accessService.preloadRanks([row.employee_id]);
     const [sessions, requests, leave] = await Promise.all([repo.sessions(id), requestRepo.forDay(row.employee_id, row.attendance_date), leaveAttendanceService.on(row.employee_id, row.attendance_date)]);
     return {
       ...toDay(row, access, leave ? { leave_type: leave.leave_type, payment: leave.payment, part: leave.part } : null),
@@ -118,7 +117,7 @@ export const attendanceDayService = {
     const row = await repo.byId(id);
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);
     await accessService.requireReach(access, keys.attendance.edit, [row.employee_id]);
-    await hierarchyService.assertMayActOn(access, [row.employee_id], 'edit the attendance of');
+    await accessService.assertMayActOn(access, [row.employee_id], 'edit the attendance of');
     if (row.is_validated) throw AppError.conflict('This day is confirmed and locked. Ask for a time change through Attendance Requests instead.');
     const session = await repo.sessionById(sessionId);
     if (!session || session.attendance_id !== id) throw AppError.notFound('Check-in / check-out not found');
@@ -134,7 +133,7 @@ export const attendanceDayService = {
   /** HR adds a missed day / session for an employee. Like an edit, it is Confirmed by the HR user who entered it. */
   async create(access: ResolvedAccess, input: CreateDayInput, userId: number, now = new Date()) {
     await accessService.requireReach(access, keys.attendance.create, [input.employee_id]);
-    await hierarchyService.assertMayActOn(access, [input.employee_id], 'add attendance for');
+    await accessService.assertMayActOn(access, [input.employee_id], 'add attendance for');
     if (input.attendance_date > dayOf(now)) throw AppError.unprocessable('The date cannot be in the future', { attendance_date: 'The date cannot be in the future' });
     const employee = await repo.transaction(async (trx) => {
       const person = await trx('employees').where({ id: input.employee_id }).first('id', 'is_active');
@@ -159,7 +158,7 @@ export const attendanceDayService = {
     const row = await repo.byId(id);
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);
     await accessService.requireReach(access, keys.attendance.delete, [row.employee_id]);
-    await hierarchyService.assertMayActOn(access, [row.employee_id], 'delete the attendance of');
+    await accessService.assertMayActOn(access, [row.employee_id], 'delete the attendance of');
     if (row.clock_status === 'working') throw AppError.conflict('The employee is checked in. They have to check out first.');
     await repo.remove(id);
   },

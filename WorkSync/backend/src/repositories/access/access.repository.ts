@@ -38,7 +38,7 @@ export const accessRepository = {
   },
 
   /**
-   * The HR rank (see utils/hierarchy.ts) of each employee's login account, from the roles it holds and their ancestors.
+   * The HR rank (see access.service.ts) of each employee's login account, from the roles it holds and their ancestors.
    * Employees with no account, or no HR role, are missing from the result (rank "member").
    */
   async ranksOf(employeeIds: number[]): Promise<Map<number, number>> {

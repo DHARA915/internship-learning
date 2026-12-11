@@ -35,7 +35,10 @@ vi.mock('@/hooks/queries/leave/useLeaveBalances', () => ({
   useAssignedLeaveMutations: () => ({ assign: { mutate: state.assign, isPending: false }, adjust: { mutate: state.adjust, isPending: false }, remove: { mutate: state.remove, isPending: false } }),
 }));
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
-  useLeaveTypes: () => ({ data: [{ id: 2, name: 'Annual Leave', total_days: 20, is_active: true }] }),
+  useLeaveTypes: () => ({ data: [
+    { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, carryforward: 'carry', carryforward_max: 5, carryforward_expire_months: null },
+    { id: 3, name: 'Sick Leave', total_days: 9, is_active: true, carryforward: 'none', carryforward_max: null, carryforward_expire_months: null },
+  ] }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -75,6 +78,43 @@ describe('Assigned Leave page, by role', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText('Choose at least one employee')).toBeInTheDocument();
     expect(screen.getByText('Choose a leave type')).toBeInTheDocument();
+    expect(state.assign).not.toHaveBeenCalled();
+  });
+
+  it('Assign Leave fills the days of the chosen leave type every time the type changes, and starts its carry forward at 0', async () => {
+    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.create': 'all' };
+    show(<AssignedLeavePage />);
+    await userEvent.click(screen.getByRole('button', { name: /Assign Leave/ }));
+    const choose = async (name: string) => {
+      await userEvent.click(screen.getByRole('combobox', { name: /Leave Type/ }));
+      await userEvent.click(await screen.findByRole('option', { name: new RegExp(name) }));
+    };
+    await choose('Annual Leave');
+    expect(screen.getByLabelText(/^Days/)).toHaveValue(20);
+    await choose('Sick Leave');
+    expect(screen.getByLabelText(/^Days/)).toHaveValue(9);
+    await choose('Annual Leave');
+    expect(screen.getByLabelText(/^Days/)).toHaveValue(20);
+    expect(screen.getByLabelText('Carry Forward Days')).toHaveValue(0);
+  });
+
+  it('Carry forward days follow the leave type: locked at 0 when it carries none, limited to its maximum otherwise', async () => {
+    state.grants = { [VIEW]: 'all', 'leave.assigned_leave.create': 'all' };
+    show(<AssignedLeavePage />);
+    await userEvent.click(screen.getByRole('button', { name: /Assign Leave/ }));
+    await userEvent.click(screen.getByRole('combobox', { name: /Leave Type/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Sick Leave/ }));
+    expect(screen.getByLabelText('Carry Forward Days')).toBeDisabled();
+    expect(screen.getByText(/Sick Leave does not carry days forward/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: /Leave Type/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Annual Leave/ }));
+    expect(screen.getByLabelText('Carry Forward Days')).toBeEnabled();
+    expect(screen.getByLabelText('Carry Forward Days')).toHaveAttribute('max', '5');
+    expect(screen.getByText(/Up to 5 days can carry forward/)).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Carry Forward Days'));
+    await userEvent.type(screen.getByLabelText('Carry Forward Days'), '6');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(/carries forward at most 5 days/)).toBeInTheDocument();
     expect(state.assign).not.toHaveBeenCalled();
   });
 

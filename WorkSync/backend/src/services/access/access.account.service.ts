@@ -1,7 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { TEMP_PASSWORD_TTL_HOURS } from '../../constants/auth.js';
 import { AppError } from '../../utils/AppError.js';
-import { hierarchyService } from './access.hierarchy.service.js';
 import { generateTemporaryPassword } from '../../utils/password.js';
 import { accountRepository } from '../../repositories/access/access.account.repository.js';
 import { userRepository } from '../../repositories/auth/auth.user.repository.js';
@@ -102,7 +101,7 @@ export const accountService = {
       username, email: employee.email, full_name: employee.name, employee_id: employee.id,
       password_hash: await hashPassword(temporaryPassword), temp_password_expires_at: tempExpiry(),
     }, input.role_ids, actor.userId);
-    hierarchyService.forget();
+    accessService.forgetRanks();
     await auditService.record({ actorId: actor.userId, action: 'account.created', targetType: 'user', targetId: id, ip: actor.ip, details: { employee_id: employee.id, role_ids: input.role_ids } });
     return { account: (await accountRepository.findById(id))!, temporary_password: temporaryPassword, expires_in_hours: TEMP_PASSWORD_TTL_HOURS };
   },
@@ -113,7 +112,7 @@ export const accountService = {
     const superRole = account.roles.find((role) => role.key === 'super_admin');
     await keepOneSuperAdmin(account, !!superRole && !roleIds.includes(superRole.id));
     await accountRepository.setRoles(id, roleIds, actor.userId);
-    hierarchyService.forget();
+    accessService.forgetRanks();
     await auditService.record({ actorId: actor.userId, action: 'account.roles_changed', targetType: 'user', targetId: id, ip: actor.ip,
       details: { before: account.roles.map((role) => role.key), after_ids: roleIds } });
     return (await accountRepository.findById(id))!;
