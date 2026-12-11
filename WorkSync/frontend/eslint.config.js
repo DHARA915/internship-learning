@@ -25,7 +25,7 @@ export default tseslint.config(
   {
     // Every button is the shared Button component (variant="bare" for unstyled ones).
     files: ['src/**/*.tsx'],
-    ignores: ['src/components/ui/button.tsx', 'src/**/*.test.tsx'],
+    ignores: ['src/components/ui/button.tsx'],
     rules: {
       'no-restricted-syntax': ['error', {
         selector: "JSXOpeningElement[name.name='button']",
@@ -41,6 +41,11 @@ export default tseslint.config(
   {
     // Inside a module, relative imports of its own files are fine.
     files: ['src/modules/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': 'off' },
+  },
+  {
+    // A module's tests live in tests/ (same path as the code) and may reach into the module they test.
+    files: ['tests/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': 'off' },
   },
 );

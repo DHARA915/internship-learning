@@ -23,7 +23,7 @@ Read the **Forms (strict)** section of `WorkSync/CLAUDE.md` first; this is the r
 5. Rules from outside the values: keep them in a `useRef`, update it in an effect, and give `useForm` `resolver: (values, context, options) => zodResolver(schema(rules.current))(values, context, options)`.
 6. List-driven simple forms: `SettingsFormDialog` (field list, builds its schema).
 
-## Tests (`*.test.tsx` beside the component)
+## Tests (`frontend/tests/<same path as the component>/<Name>.test.tsx`, never beside the component)
 Required messages under their fields and nothing sent · a valid submit sends the exact payload and closes · "Save And Add Another" · the server's field message appears under its field and the dialog stays open (`ApiError(message, 422, { field: 'text' })`) · edit opens filled in. `tests/unit/forms.rhf.test.ts` fails when a `<form>` or a `FormField` component does not use react-hook-form.
 
 ## Messages (strict, same as CLAUDE.md "Messages and wording")

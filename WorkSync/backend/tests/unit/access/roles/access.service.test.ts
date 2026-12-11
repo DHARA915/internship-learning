@@ -1,0 +1,178 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RANK, accessService, mayActOnRank, rankOfAccess } from '../../../../src/services/access/access.service.js';
+import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
+import { mayDecide } from '../../../../src/services/attendance/attendance.request.mapper.js';
+import { passwordProblem, generateTemporaryPassword } from '../../../../src/utils/password.js';
+import type { ResolvedAccess } from '../../../../src/types/access/access.types.js';
+
+// Only the HR rank lookups are mocked; the other tests here never reach the database.
+vi.mock('../../../../src/repositories/access/access.repository.js', () => ({ accessRepository: { ranksOf: vi.fn(), namesOf: vi.fn() } }));
+
+const actor = (over: Partial<ResolvedAccess> = {}): ResolvedAccess => ({
+  employeeId: 7, all: false, roles: [], grants: { 'employee.employee.view': 'all', 'employee.employee.edit': 'direct_reports' },
+  fields: { personal: 'edit', sensitive: 'view' }, ...over,
+});
+
+describe('accessService', () => {
+  it('denies by default and reports scopes', () => {
+    const resolvedAccess = actor();
+    expect(accessService.scopeOf(resolvedAccess, 'employee.employee.view')).toBe('all');
+    expect(accessService.scopeOf(resolvedAccess, 'employee.employee.delete')).toBeNull();
+    expect(() => accessService.require(resolvedAccess, 'employee.employee.delete')).toThrow(/permission/);
+    expect(accessService.scopeOf(actor({ all: true }), 'anything.at.all')).toBe('all');
+  });
+
+  it('prevents privilege escalation: a role can only be granted by someone who already holds all of it', () => {
+    const resolvedAccess = actor();
+    const same = { grantsAll: false, roles: [], grants: { 'employee.employee.edit': 'own' as const }, fields: { personal: 'view' as const, sensitive: 'hidden' as const } };
+    expect(accessService.covers(resolvedAccess, same)).toBe(true);
+    expect(accessService.covers(resolvedAccess, { ...same, grants: { 'employee.employee.edit': 'all' } })).toBe(false); // wider scope
+    expect(accessService.covers(resolvedAccess, { ...same, grants: { 'employee.employee.delete': 'own' } })).toBe(false); // missing permission
+    expect(accessService.covers(resolvedAccess, { ...same, fields: { personal: 'view', sensitive: 'edit' } })).toBe(false); // more field access
+    expect(accessService.covers(resolvedAccess, { ...same, grantsAll: true })).toBe(false); // Super Admin
+  });
+
+  it('always lets people read their own record', () => {
+    const resolvedAccess = actor({ fields: { personal: 'hidden', sensitive: 'hidden' } });
+    expect(accessService.fieldAccess(resolvedAccess, 7)).toEqual({ personal: 'view', sensitive: 'view' });
+    expect(accessService.fieldAccess(resolvedAccess, 8)).toEqual({ personal: 'hidden', sensitive: 'hidden' });
+  });
+});
+
+describe('password policy (NIST SP 800-63B-4)', () => {
+  it('needs length, not composition rules', () => {
+    expect(passwordProblem('Short1!')).toMatch(/at least 15/);
+    expect(passwordProblem('correct horse battery staple')).toBeNull();
+    expect(passwordProblem('x'.repeat(65))).toMatch(/at most/);
+  });
+
+  it('refuses common passwords, sequences and personal details', () => {
+    expect(passwordProblem('aaaaaaaaaaaaaaaa')).toMatch(/repeating/);
+    expect(passwordProblem('abcdefghijklmnop')).toMatch(/sequences/);
+    expect(passwordProblem('Password12345678')).toMatch(/too common/); // a common word plus digits
+    expect(passwordProblem('password1234567!')).toMatch(/too common/);
+    expect(passwordProblem('olivia-loves-the-sea', ['olivia.bennett'])).toMatch(/name/);
+  });
+
+  it('generates random temporary passwords that meet the policy', () => {
+    const value = generateTemporaryPassword();
+    expect(value).toMatch(/^[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){3}$/);
+    expect(value).not.toBe(generateTemporaryPassword());
+    expect(passwordProblem(value)).toBeNull();
+  });
+});
+
+/** The HR ladder: Super Admin > HR Manager > HR Executive > everyone else. */
+const HR_EXECUTIVE_ID = 3;
+const HR_MANAGER_ID = 4;
+const EMPLOYEE_ID = 5;
+const MANAGER_ID = 2;
+
+const holding = (employeeId: number | null, all: boolean, ...keys: string[]): ResolvedAccess => ({
+  employeeId, all, fields: { personal: 'hidden', sensitive: 'hidden' },
+  roles: keys.map((key, index) => ({ id: index + 1, key, name: key, grants_all: false })),
+  grants: { 'attendance.request.approve': 'all' },
+});
+const employee = holding(EMPLOYEE_ID, false, 'employee');
+const reportingManager = holding(MANAGER_ID, false, 'employee', 'reporting_manager');
+const hrExecutive = holding(HR_EXECUTIVE_ID, false, 'employee', 'hr_executive');
+const hrManager = holding(HR_MANAGER_ID, false, 'employee', 'hr_executive', 'hr_manager');
+const admin = holding(null, true, 'super_admin');
+
+describe('the HR ladder (rank rule)', () => {
+  it('ranks Super Admin above HR manager above HR executive above everyone else', () => {
+    expect(rankOfAccess(admin)).toBe(RANK.superAdmin);
+    expect(rankOfAccess(hrManager)).toBe(RANK.hrManager);
+    expect(rankOfAccess(hrExecutive)).toBe(RANK.hrExecutive);
+    expect(rankOfAccess(reportingManager)).toBe(RANK.member);
+    expect(rankOfAccess(employee)).toBe(RANK.member);
+  });
+
+  it('counts a role that grants everything as Super Admin', () => {
+    expect(rankOfAccess({ all: false, roles: [{ id: 1, key: 'custom', name: 'Custom', grants_all: true }] })).toBe(RANK.superAdmin);
+  });
+
+  it('lets the HR manager act on HR executives, managers and employees, but not on another HR manager or themselves', () => {
+    expect(mayActOnRank(hrManager, 10, RANK.hrExecutive)).toBe(true);
+    expect(mayActOnRank(hrManager, 11, RANK.member)).toBe(true);
+    expect(mayActOnRank(hrManager, 12, RANK.hrManager)).toBe(false);
+    expect(mayActOnRank(hrManager, HR_MANAGER_ID, RANK.hrManager)).toBe(false);
+  });
+
+  it('lets an HR executive act on managers and employees only, never on another HR executive, the HR manager or themselves', () => {
+    expect(mayActOnRank(hrExecutive, 11, RANK.member)).toBe(true);
+    expect(mayActOnRank(hrExecutive, 10, RANK.hrExecutive)).toBe(false);
+    expect(mayActOnRank(hrExecutive, HR_MANAGER_ID, RANK.hrManager)).toBe(false);
+    expect(mayActOnRank(hrExecutive, HR_EXECUTIVE_ID, RANK.hrExecutive)).toBe(false);
+  });
+
+  it('lets the Super Admin act on the HR manager and on anyone', () => {
+    expect(mayActOnRank(admin, HR_MANAGER_ID, RANK.hrManager)).toBe(true);
+    expect(mayActOnRank(admin, HR_EXECUTIVE_ID, RANK.hrExecutive)).toBe(true);
+  });
+
+  it('leaves a reporting manager to the permission scope (their direct reports) but never lets anyone without HR rank act on themselves', () => {
+    expect(mayActOnRank(reportingManager, 20, RANK.member)).toBe(true);
+    expect(mayActOnRank(reportingManager, 21, RANK.hrExecutive)).toBe(true);
+    expect(mayActOnRank(reportingManager, MANAGER_ID, RANK.member)).toBe(false);
+    expect(mayActOnRank(employee, EMPLOYEE_ID, RANK.member)).toBe(false);
+  });
+});
+
+describe('accessService: the HR ladder applied to people', () => {
+  const repository = vi.mocked(accessRepository);
+  beforeEach(() => {
+    accessService.forgetRanks();
+    repository.ranksOf.mockImplementation(async (ids) => new Map([[HR_EXECUTIVE_ID, 2], [HR_MANAGER_ID, 3]].filter(([id]) => ids.includes(id!)) as [number, number][]));
+    repository.namesOf.mockImplementation(async (ids) => ids.map((id) => `Person ${id}`));
+  });
+
+  it('lets an HR executive act on an employee but refuses an HR executive, the HR manager and themselves, naming who', async () => {
+    await expect(accessService.assertMayActOn(hrExecutive, [EMPLOYEE_ID], 'assign leave to')).resolves.toBeUndefined();
+    await expect(accessService.assertMayActOn(hrExecutive, [HR_MANAGER_ID], 'assign leave to')).rejects.toThrow(/cannot assign leave to Person 4/);
+    await expect(accessService.assertMayActOn(hrExecutive, [HR_EXECUTIVE_ID], 'assign leave to')).rejects.toThrow(/cannot assign leave to yourself/);
+    await expect(accessService.assertMayActOn(hrExecutive, [EMPLOYEE_ID, HR_MANAGER_ID], 'assign leave to')).rejects.toThrow(/Person 4/);
+  });
+
+  it('lets the HR manager act on an HR executive but not on themselves, and the Super Admin on the HR manager without a lookup', async () => {
+    await expect(accessService.assertMayActOn(hrManager, [HR_EXECUTIVE_ID], 'assign leave to')).resolves.toBeUndefined();
+    await expect(accessService.assertMayActOn(hrManager, [HR_MANAGER_ID], 'assign leave to')).rejects.toThrow(/yourself/);
+    repository.ranksOf.mockClear();
+    await expect(accessService.assertMayActOn(admin, [HR_MANAGER_ID], 'assign leave to')).resolves.toBeUndefined();
+    expect(repository.ranksOf).not.toHaveBeenCalled();
+  });
+
+  it('answers a list row from what was read once, and reads again for every write', async () => {
+    await accessService.preloadRanks([HR_EXECUTIVE_ID, HR_MANAGER_ID, EMPLOYEE_ID]);
+    expect(accessService.mayActOn(hrExecutive, EMPLOYEE_ID)).toBe(true);
+    expect(accessService.mayActOn(hrExecutive, HR_EXECUTIVE_ID)).toBe(false);
+    expect(accessService.mayActOn(hrExecutive, HR_MANAGER_ID)).toBe(false);
+    expect(accessService.mayActOn(hrManager, HR_EXECUTIVE_ID)).toBe(true);
+    repository.ranksOf.mockClear();
+    await accessService.assertMayActOn(hrManager, [HR_EXECUTIVE_ID], 'edit');
+    expect(repository.ranksOf).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a picker only the people the viewer may act on', async () => {
+    expect([...await accessService.actableIds(hrExecutive, [HR_EXECUTIVE_ID, HR_MANAGER_ID, EMPLOYEE_ID])]).toEqual([EMPLOYEE_ID]);
+    expect([...await accessService.actableIds(hrManager, [HR_EXECUTIVE_ID, HR_MANAGER_ID, EMPLOYEE_ID])]).toEqual([HR_EXECUTIVE_ID, EMPLOYEE_ID]);
+  });
+
+  describe('deciding an attendance request', () => {
+    const waiting = (employeeId: number) => ({ employee_id: employeeId, kind: 'time_correction', status: 'requested' }) as never;
+
+    it('an HR executive decides an employee’s request, not another HR executive’s or the HR manager’s', async () => {
+      await accessService.preloadRanks([HR_EXECUTIVE_ID, HR_MANAGER_ID, EMPLOYEE_ID]);
+      expect(mayDecide(hrExecutive, waiting(EMPLOYEE_ID))).toBe(true);
+      expect(mayDecide(hrExecutive, waiting(HR_EXECUTIVE_ID))).toBe(false);
+      expect(mayDecide(hrExecutive, waiting(HR_MANAGER_ID))).toBe(false);
+    });
+
+    it('the HR manager decides an HR executive’s request but not their own, and the Super Admin decides the HR manager’s', async () => {
+      await accessService.preloadRanks([HR_EXECUTIVE_ID, HR_MANAGER_ID]);
+      expect(mayDecide(hrManager, waiting(HR_EXECUTIVE_ID))).toBe(true);
+      expect(mayDecide(hrManager, waiting(HR_MANAGER_ID))).toBe(false);
+      expect(mayDecide(admin, waiting(HR_MANAGER_ID))).toBe(true);
+    });
+  });
+});
