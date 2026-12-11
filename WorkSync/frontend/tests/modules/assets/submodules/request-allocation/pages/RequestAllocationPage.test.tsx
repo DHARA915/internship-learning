@@ -61,7 +61,7 @@ describe('Assets → Request and Allocation', () => {
     render(<RequestAllocationPage />);
     expect(screen.getAllByText('Requested').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0);
-    expect(screen.getByText('Return Pending')).toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Return MacBook Pro 14' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Return Samsung Monitor' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Samsung Monitor' })).toBeInTheDocument();

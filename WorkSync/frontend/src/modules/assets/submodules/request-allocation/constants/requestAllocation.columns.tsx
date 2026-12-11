@@ -25,7 +25,7 @@ export const MY_ASSET_COLUMNS: DataTableColumn<MyAsset>[] = [
   { key: 'status', header: 'Status', width: 120, text: (row) => MY_ASSET_STATUS[row.status].label, cell: (row) => <Badge tone={STATE_TONE[MY_ASSET_STATUS[row.status].state]}>{MY_ASSET_STATUS[row.status].label}</Badge> },
   {
     key: 'return', header: 'Return', width: 130, text: (row) => (row.return ? RETURN_STATUS[row.return.status].label : null),
-    cell: (row) => (row.return ? <Badge tone={STATE_TONE[RETURN_STATUS[row.return.status].state]} outlined>{`Return ${RETURN_STATUS[row.return.status].label}`}</Badge> : null),
+    cell: (row) => (row.return ? <Badge tone={STATE_TONE[RETURN_STATUS[row.return.status].state]} outlined>{RETURN_STATUS[row.return.status].label}</Badge> : null),
   },
   { key: 'reason', header: 'Reason', width: 220, text: (row) => row.reason },
   { key: 'assigned_at', header: 'Given On', width: 120, text: (row) => (row.allocation ? formatDate(row.allocation.assigned_at) : null) },
