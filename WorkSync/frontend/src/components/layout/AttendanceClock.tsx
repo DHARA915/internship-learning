@@ -7,8 +7,6 @@ import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { formatClock, formatWorked } from '@/utils/duration';
 import { Button } from '@/components/ui/button';
 import type { ClockState } from '@/modules/attendance';
-import { Badge } from '@/components/ui/badge';
-import { STATE_TONE } from '@/components/common/stateColors';
 
 const NOTICE_KEY = 'ws.attendance.autoClosedNotice';
 /** Tells the employee once that an earlier day was closed for them. */
@@ -43,11 +41,6 @@ export function AttendanceClock() {
 
   return (
     <div className="flex items-center gap-2">
-      {clockState?.leave_today && (
-        <Badge tone={STATE_TONE.leave} className="hidden sm:inline-flex" title={`You are on approved leave today (${clockState.leave_today.part === 'full' ? 'full day' : clockState.leave_today.part === 'first_half' ? 'first half' : 'second half'}). You can still check in.`}>
-          On {clockState.leave_today.leave_type}
-        </Badge>
-      )}
       {!running && (
         <span className="hidden items-center rounded-md bg-success-soft px-3 py-1.5 text-sm font-semibold tabular-nums text-success sm:inline-flex" title="Total working time today" aria-label={`Total working time today ${formatWorked(worked)}`}>
           {formatClock(worked)}

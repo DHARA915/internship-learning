@@ -79,6 +79,18 @@ describe('Leave calendar, by role', () => {
     expect(screen.getByLabelText('Department')).toBeInTheDocument();
   });
 
+  it('Employee and Department filters exclude each other: choosing one clears the other', async () => {
+    state.grants = { 'leave.calendar.view': 'direct_reports' };
+    render(<LeaveCalendarPage />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Team Calendar' }));
+    await userEvent.click(screen.getByRole('combobox', { name: /Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Priya Raman' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'team', employee_id: '3' });
+    await userEvent.click(screen.getByRole('combobox', { name: /Department/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Sales' }));
+    expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'team', department_id: '1' });
+  });
+
   it('opening a day lists who is on leave, with the holiday, for the same view', async () => {
     state.grants = { 'leave.calendar.view': 'direct_reports' };
     render(<LeaveCalendarPage />);

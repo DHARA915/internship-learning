@@ -27,9 +27,10 @@ export const APPROVAL_COLUMNS: DataTableColumn<LeaveApproval>[] = [
 ];
 
 /** "Filter Leave Requests": the leave type and the dates the leave touches (the status is the chips above the grid, the employee the search). */
-export const approvalFilterSections = (leaveTypes: LeaveType[] | undefined): FilterSection[] => [{
+export const approvalFilterSections = (leaveTypes: LeaveType[] | undefined, employees: { id: number; name: string }[] = []): FilterSection[] => [{
   title: 'Leave', icon: <CalendarDays className="size-4" />, defaultOpen: true,
   fields: [
+    ...(employees.length > 0 ? [{ key: 'employee_id', label: 'Employee', type: 'select' as const, options: employees.map((person) => ({ value: String(person.id), label: person.name })) }] : []),
     { key: 'leave_type_id', label: 'Leave Type', type: 'select', options: (leaveTypes ?? []).map((leaveType) => ({ value: String(leaveType.id), label: leaveType.name })) },
     { key: 'date_from', label: 'Dates', type: 'dateRange', toKey: 'date_to' },
   ],

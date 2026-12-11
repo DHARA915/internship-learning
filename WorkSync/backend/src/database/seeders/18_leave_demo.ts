@@ -12,12 +12,30 @@ const PDF = '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Typ
 const stamp = (date: string, time = '09:30:00') => `${date}T${time}Z`;
 
 /**
+ * The demo uses only the four everyday types (Annual, Sick, Casual, Unpaid). Types an earlier version added (Compensatory Off, Medical, Marriage, Paternity,
+ * Menstrual Leave) are removed with their balances and requests, also when leave already exists, so every database ends with the same four.
+ */
+async function removeRetiredTypes(knex: Knex): Promise<void> {
+  const retired = await knex('leave_types').whereIn('name', ['Compensatory Off', 'Medical Leave', 'Marriage Leave', 'Paternity Leave', 'Menstrual Leave']).pluck('id');
+  if (!retired.length) return;
+  await knex.transaction(async (trx) => {
+    const balances = trx('leave_balances').whereIn('leave_type_id', retired).select('id');
+    await trx('leave_ledger').whereIn('balance_id', balances).del();
+    await trx('leave_ledger').whereIn('request_id', trx('leave_requests').whereIn('leave_type_id', retired).select('id')).del();
+    await trx('leave_requests').whereIn('leave_type_id', retired).del();
+    await trx('leave_balances').whereIn('leave_type_id', retired).del();
+    await trx('leave_types').whereIn('id', retired).del();
+  });
+}
+
+/**
  * Demo leave (development only), for every role and every condition: waiting, approved, rejected and cancelled requests, half days, a leave that spans a weekend,
  * an attachment, a type that needs no approval, carried-forward days with an expiry, an HR adjustment, a refund after a cancel and a request the balance can no
  * longer cover. It is written only while there is no leave at all (so `db:seed` never overwrites real requests); `npm run db:reset-leave` clears the leave and writes it again.
  * Balances and the ledger are worked out in `demo-leave.ts`, the same way approving and cancelling do.
  */
 export async function seed(knex: Knex): Promise<void> {
+  await removeRetiredTypes(knex);
   if (await knex('leave_requests').first('id')) return;
   const users = Object.fromEntries((await knex('users').whereIn('username', ['admin', 'manager', 'hrmanager', 'hrexecutive', 'employee']).select('id', 'username', 'employee_id')).map((user) => [user.username as string, user])) as Record<string, { id: number; employee_id: number | null }>;
   if (!users.manager?.employee_id || !users.employee?.employee_id || !users.hrmanager?.employee_id || !users.hrexecutive?.employee_id) return;
@@ -27,16 +45,6 @@ export async function seed(knex: Knex): Promise<void> {
   await knex('leave_types').where({ name: 'Annual Leave', min_notice_days: 0 }).update({ min_notice_days: 3 });
   // Earlier demo versions asked for a certificate above two days of sick leave and for one with Marriage Leave: attachments are optional by default.
   await knex('leave_types').where({ name: 'Sick Leave', require_attachment: false, attachment_after_days: 2 }).update({ attachment_after_days: null });
-  // The demo uses only the four everyday types (Annual, Sick, Casual, Unpaid). Types an earlier version added (Compensatory Off, Medical, Marriage, Paternity, Menstrual Leave) go, with their days.
-  const retired = await knex('leave_types').whereIn('name', ['Compensatory Off', 'Medical Leave', 'Marriage Leave', 'Paternity Leave', 'Menstrual Leave']).pluck('id');
-  if (retired.length) {
-    await knex('leave_ledger').whereIn('balance_id', knex('leave_balances').whereIn('leave_type_id', retired).select('id')).del();
-    await knex('leave_balances').whereIn('leave_type_id', retired).del();
-    // The seeder runs only when there are no requests, but a type that something else still references is archived, never deleted.
-    const inUse = new Set(await knex('leave_requests').whereIn('leave_type_id', retired).pluck('leave_type_id'));
-    await knex('leave_types').whereIn('id', retired.filter((id) => !inUse.has(id))).del();
-    if (inUse.size) await knex('leave_types').whereIn('id', [...inUse]).update({ is_active: false });
-  }
   const types = await knex('leave_types').where({ is_active: true }).select('id', 'name', 'payment', 'total_days', 'require_approval', 'exclude_company_leaves', 'exclude_holidays', 'require_attachment', 'attachment_after_days');
   const activeEmployees: number[] = await knex('employees').where({ is_active: true }).orderBy('id').pluck('id');
   const limited = types.filter((leaveType) => Number(leaveType.total_days) > 0);

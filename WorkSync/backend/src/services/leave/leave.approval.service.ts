@@ -45,6 +45,11 @@ async function findInScope(access: ResolvedAccess, id: number, key: string): Pro
  * balance in one transaction with the row locked, and checks the balance again at that moment (HR may have lowered it since the request was made).
  * Rejecting needs a reason. HR can also cancel approved leave, which gives its days back.
  */
+/** Says what happened to a request that was decided or withdrawn while the approver still had it open. */
+const alreadyClosed = (status: string | undefined, employeeName: string) =>
+  status === 'cancelled' ? `${employeeName} already cancelled this request, so there is nothing to decide. Reload the list to see the current status.`
+    : `This request was already ${status ?? 'closed'}, so it cannot be decided again. Reload the list to see the current status.`;
+
 export const leaveApprovalService = {
   async list(access: ResolvedAccess, query: ApprovalQuery) {
     const ctx = accessService.require(access, keys.view);
@@ -76,7 +81,8 @@ export const leaveApprovalService = {
     const request = await findInScope(actor.access, id, keys.approve);
     await accessService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
     await repo.transaction(async (trx) => {
-      if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
+      const status = await repo.lockStatus(id, trx);
+      if (status !== 'requested') throw AppError.conflict(alreadyClosed(status, request.employee_name));
       const leaveType = await typeRepo.findById(request.leave_type_id);
       // The type's rules can be edited while a request waits: it is approved only if it still follows them.
       const outdated = leaveType ? await requestPolicyProblem(trx, request, leaveType) : null;
@@ -100,10 +106,12 @@ export const leaveApprovalService = {
     const request = await findInScope(actor.access, id, keys.approve);
     await accessService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
     await repo.transaction(async (trx) => {
-      if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
+      const status = await repo.lockStatus(id, trx);
+      if (status !== 'requested') throw AppError.conflict(alreadyClosed(status, request.employee_name));
       await repo.update(id, { status: 'rejected', decided_by: actor.userId, decided_at: new Date(), decision_reason: reason }, trx);
     });
     await audit(actor, 'request', 'reject', id, { employee_id: request.employee_id, leave_type: request.leave_type_name });
+    leaveChanged();
     return this.get(actor.access, id);
   },
 

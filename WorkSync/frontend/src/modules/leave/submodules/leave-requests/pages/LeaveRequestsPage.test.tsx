@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(), approve: vi.fn(), reject: vi.fn(), cancel: vi.fn(), bulk: vi.fn(),
   detail: { balance: { total_days: 20, used_days: 2, available_days: 18, waiting_days: 1 }, on_leave_too: ['Sam Lee'], policy_problem: null as string | null } as Record<string, unknown>,
 }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: 3, isSelf: () => false, reaches: () => true }),
@@ -25,6 +26,7 @@ vi.mock('@/hooks/queries/leave/useLeaveApprovals', () => ({
   }),
 }));
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({ useLeaveTypes: () => ({ data: [{ id: 2, name: 'Annual Leave' }] }) }));
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: (permission?: string) => ({ data: permission ? { employees: [{ id: 3, name: 'Priya Raman' }, { id: 4, name: 'Sam Lee' }], departments: [] } : undefined }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 const request = (patch: Record<string, unknown> = {}) => ({
@@ -43,6 +45,15 @@ describe('Leave Requests page', () => {
     expect(screen.getByRole('heading', { name: 'Leave Requests' })).toBeInTheDocument();
     expect(state.list).toHaveBeenCalledWith(expect.objectContaining({ status: 'requested' }));
     expect(screen.getByText('Hannah Kim (EMP0009)')).toBeInTheDocument();
+  });
+
+  it('the Filter window can narrow the list to one employee along with the leave type', async () => {
+    render(<LeaveRequestsPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    await userEvent.click(screen.getByRole('combobox', { name: /Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Priya Raman' }));
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: 3, status: 'requested' }));
   });
 
   it('approve asks first, then sends the decision', async () => {

@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   type: { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, require_attachment: false, attachment_after_days: null as number | null },
   preview: { days: 2, available_days: 18 as number | null, errors: {} as Record<string, string> },
 }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, employeeId: 9, isSelf: () => true, reaches: () => true }),

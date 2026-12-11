@@ -40,6 +40,9 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   const [chosenEmployee, setEmployee] = useState('');
   const employee = pinned !== undefined ? String(pinned) : chosenEmployee;
   const [department, setDepartment] = useState('');
+  // Employee and Department narrow the same list, so only one can be chosen at a time.
+  const chooseEmployee = (value: string) => { setEmployee(value); if (value) setDepartment(''); };
+  const chooseDepartment = (value: string) => { setDepartment(value); if (value) setEmployee(''); };
   const [opened, setOpened] = useState<string | null>(null);
 
   const team = view === 'team';
@@ -100,9 +103,9 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
       {team && pinned === undefined && (
         <div className="mb-3 flex flex-wrap items-end gap-3">
           <FormField type="select" name="employee" id="cal-employee" label="Employee" value={employee} className="w-[240px]" placeholder="Everyone"
-            options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={setEmployee} />
+            options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={chooseEmployee} />
           <FormField type="select" name="department" id="cal-department" label="Department" value={department} className="w-[220px]" placeholder="All departments"
-            options={(lookups?.departments ?? []).map((item) => ({ value: String(item.id), label: item.name }))} onChange={setDepartment} />
+            options={(lookups?.departments ?? []).map((item) => ({ value: String(item.id), label: item.name }))} onChange={chooseDepartment} />
           {(employee || department) && <Button variant="link" className="text-xs" onClick={() => { setEmployee(''); setDepartment(''); }}>Clear filters</Button>}
         </div>
       )}

@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { queryKeys } from '@/hooks/queries/queryKeys';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useLeaveBalances } from '@/hooks/queries/leave/useLeaveBalances';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
@@ -22,6 +25,7 @@ const TAB_LABEL: Record<BalanceView, string> = { own: 'My Balance', team: 'Team 
  * and HR and admin see everyone's. The rows are read-only here: HR gives and changes leave in Assigned Leave. A row opens the balance's history.
  */
 export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId?: number } = {}) {
+  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
   const { can, scopeOf, employeeId, reaches, isSelf } = usePermission();
   // Inside an employee's profile: your own profile works like this page's My Balance; someone else's shows only that employee (when your scope reaches them).
   const embedded = profileOf !== undefined;

@@ -105,7 +105,7 @@ describe('demo leave', () => {
     const { requests } = buildDemoLeave(context(today));
     const typeOf = (id: number) => TYPES.find((candidate) => candidate.id === id)!;
     const problems: string[] = [];
-    for (const request of requests) {
+    for (const request of requests.filter((candidate) => !candidate.olderRule)) {
       const rule = typeOf(request.leaveTypeId);
       const label = `${rule.name} of ${request.employeeId} on ${request.start}`;
       if (!rule.allow_half_day && request.days % 1 !== 0) problems.push(`${label}: half day`);
@@ -126,6 +126,15 @@ describe('demo leave', () => {
       for (const [key, days] of perMonth) if (days > rule.max_days_per_month!) problems.push(`${rule.name}: ${days} days for ${key}`);
     }
     expect(problems).toEqual([]);
+  });
+
+  it('has a waiting request made under older rules (so the approver sees the warning) and carried days that expire', () => {
+    const { requests, balances } = buildDemoLeave(context('2026-12-10'));
+    const older = requests.filter((request) => request.olderRule);
+    expect(older.length).toBeGreaterThan(0);
+    expect(older.every((request) => request.status === 'requested')).toBe(true);
+    expect(older.some((request) => request.leaveTypeId === 3 && request.days > 3)).toBe(true);
+    expect(balances.some((balance) => balance.carry > 0 && balance.carryExpiresOn !== null)).toBe(true);
   });
 
   it('uses only the four everyday leave types, and gives no one a certificate they were not asked for', () => {

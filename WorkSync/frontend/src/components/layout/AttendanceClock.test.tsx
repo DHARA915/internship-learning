@@ -75,10 +75,10 @@ describe('AttendanceClock', () => {
     hooks.checkIn.isPending = false;
   });
 
-  it('on approved leave: says so, and still lets the employee check in', async () => {
+  it('on approved leave: shows no badge in the header, and still lets the employee check in', async () => {
     hooks.clock = { data: state({ leave_today: { leave_type: 'Annual Leave', payment: 'paid', part: 'first_half' } }), dataUpdatedAt: Date.now(), isError: false };
     render(<AttendanceClock />);
-    expect(screen.getByText('On Annual Leave')).toBeInTheDocument();
+    expect(screen.queryByText(/^On /)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Check in' })).toBeEnabled();
   });
 });

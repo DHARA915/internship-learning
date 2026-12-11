@@ -24,6 +24,8 @@ export interface DemoContext {
 export interface DemoRequest {
   employeeId: number; leaveTypeId: number; start: string; end: string; startPart: Breakdown; endPart: Breakdown; days: number; description: string;
   status: DemoStatus; decider: Decider | null; decidedAt: string | null; reason: string | null; createdAt: string; attachment: boolean;
+  /** Asked under rules the leave type has since changed: the approver sees the warning that it no longer follows them. */
+  olderRule: boolean;
 }
 export interface DemoLedgerRow { requestIndex: number | null; change: number; reason: 'carryforward' | 'adjusted' | 'used' | 'refunded'; after: number; note: string | null; at: string }
 export interface DemoBalance { employeeId: number; leaveTypeId: number; assigned: number; carry: number; used: number; carryExpiresOn: string | null; ledger: DemoLedgerRow[] }
@@ -35,6 +37,8 @@ interface Scenario {
   status: DemoStatus; decider?: Decider; reason?: string; description: string; attachment?: boolean;
   /** Approved, then cancelled: the days were spent and are given back. */
   cancelledAfterApproval?: boolean; createdDaysAgo?: number;
+  /** Made before the type's rules changed (for example a longest request that was added later), so it may not follow them. */
+  olderRule?: boolean;
 }
 interface Setup { who: Scenario['who']; type: string; carry?: number; expiresInDays?: number; adjust?: number; note?: string }
 
@@ -43,6 +47,8 @@ const A = 'Annual Leave', S = 'Sick Leave', C = 'Casual Leave', U = 'Unpaid Leav
 /** Carried-forward days and HR's adjustments that give some balances a history beyond "assigned". */
 const SETUPS: Setup[] = [
   { who: 'employee', type: A, carry: 3 },
+  // Carried-forward days that expire soon (the Leave Balance shows the date and they are taken off after it).
+  { who: 'report0', type: A, carry: 2, expiresInDays: 6 },
   { who: 'manager', type: A, carry: 5 },
   { who: 'report1', type: C, adjust: 2, note: 'HR added 2 days for covering a weekend release' },
   { who: 'hrExecutive', type: S, adjust: -1, note: 'Correction: one sick day was entered twice' },
@@ -82,6 +88,8 @@ const SCENARIOS: Scenario[] = [
   { who: 'report1', type: A, from: 4, length: 3, status: 'requested', description: 'Brother\'s engagement', createdDaysAgo: 2 },
   { who: 'report1', type: C, from: 1, status: 'requested', description: 'Passport renewal', createdDaysAgo: 1 },
   { who: 'report2', type: A, from: -15, length: 2, status: 'rejected', decider: 'manager', reason: 'Two people from the team are already off.', description: 'Festival', createdDaysAgo: 20 },
+  // Waiting, but asked before Casual Leave got its 3-day longest request: the approver sees that it no longer follows the rules.
+  { who: 'report2', type: C, from: 45, length: 4, status: 'requested', olderRule: true, description: 'Asked before the longest request was set to 3 days', createdDaysAgo: 20 },
   { who: 'report2', type: S, from: -2, status: 'approved', decider: 'manager', description: 'Stomach infection', createdDaysAgo: 2 },
   { who: 'report3', type: C, from: -20, length: 3, status: 'approved', decider: 'manager', description: 'Cousin\'s wedding', createdDaysAgo: 25 },
   { who: 'report3', type: C, from: -9, length: 2, status: 'approved', decider: 'manager', description: 'Home repairs', createdDaysAgo: 12 },
@@ -182,6 +190,7 @@ export function buildDemoLeave(context: DemoContext): DemoLeave {
       employeeId, leaveTypeId: leaveType.id, start, end, startPart: span.startBreakdown, endPart: span.endBreakdown, days, description: scenario.description,
       status, decider: scenario.decider ?? (automatic ? 'system' : null), decidedAt: decided ? addDays(createdAt, scenario.createdDaysAgo === 0 ? 0 : 1) : null,
       reason: scenario.reason ?? (automatic ? 'Approved automatically' : null), createdAt,
+      olderRule: !!scenario.olderRule,
       attachment: !!scenario.attachment || !!leaveType.require_attachment || (leaveType.attachment_after_days != null && days > leaveType.attachment_after_days),
     });
     const index = requests.length - 1;

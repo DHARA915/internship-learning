@@ -1,8 +1,12 @@
 import { useState } from 'react';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Ban, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { useLeaveApprovalMutations, useLeaveApprovals } from '@/hooks/queries/leave/useLeaveApprovals';
 import { Button } from '@/components/ui/button';
@@ -34,6 +38,7 @@ type Confirm = { kind: 'approve' | 'cancel'; rows: LeaveApproval[] } | null;
  * approved leave (the days go back). Several waiting requests can be approved or rejected at once.
  */
 export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
+  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
   const { can } = usePermission();
   // Inside an employee's profile the list is that employee's requests (all statuses); on its own it opens on the waiting ones.
   const embedded = profileOf !== undefined;
@@ -46,11 +51,12 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
   const { filters } = list;
 
   const requests = useLeaveApprovals({
-    status: filters.status || undefined, leave_type_id: filters.leave_type_id || undefined, name_or_badge: searchText || undefined, employee_id: profileOf,
+    status: filters.status || undefined, leave_type_id: filters.leave_type_id || undefined, name_or_badge: searchText || undefined, employee_id: profileOf ?? (filters.employee_id ? Number(filters.employee_id) : undefined),
     date_from: filters.date_from || undefined, date_to: filters.date_to || undefined, page: list.page, per_page: list.perPage,
   }, can(P.leaveRequest.view));
   const leaveTypes = useLeaveTypes({}, can(P.leaveType.view));
-  const sections = approvalFilterSections(leaveTypes.data);
+  const { data: lookups } = useScopedLookups(embedded ? undefined : P.leaveRequest.view);
+  const sections = approvalFilterSections(leaveTypes.data, lookups?.employees);
   const chips = describeFilters(sections, filters);
   const rows = requests.data?.data ?? [];
   const selection = useRowSelection(rows, (row) => row.can.approve);

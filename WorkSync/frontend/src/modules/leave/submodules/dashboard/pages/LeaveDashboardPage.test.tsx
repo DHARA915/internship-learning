@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LeaveDashboardPage from './LeaveDashboardPage';
 
 const state = vi.hoisted(() => ({ scope: 'own' as string | null, employeeId: 9 as number | null, views: vi.fn() }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePermission: () => ({ can: () => true, scopeOf: () => state.scope, employeeId: state.employeeId }),

@@ -29,5 +29,8 @@ Required messages under their fields and nothing sent · a valid submit sends th
 ## Messages (strict, same as CLAUDE.md "Messages and wording")
 Every message says what happened, why and what to do next: a refused delete names what uses the record and offers the alternative ("... is already in use (29 balances and 14 requests), so it can't be deleted. Archive it instead ..."), a field error says what is wanted. Never "Something went wrong" for a problem we can name. A form never asks for something that does not apply: a switch that is off does not show an input; a rule with three states is one select with the extra field shown only for the state that needs it.
 
+## Reuse first (strict)
+Before adding a hook, component, helper or file, search for one that already does the job (`components/ui`, `components/common`, `hooks/common`, `hooks/queries`, the module's `shared` and sibling submodules) and call it as it is, for example `useLiveRefresh(topic, queryKey)` directly, not a wrapper around it. Add a new piece only when no existing one fits, and say so when reporting.
+
 ## Never
 `useState` for form values or errors · a hand-written `validate()` · a bare `<input>` / `<select>` · a second form for edit · skipping the schema for "small" forms.

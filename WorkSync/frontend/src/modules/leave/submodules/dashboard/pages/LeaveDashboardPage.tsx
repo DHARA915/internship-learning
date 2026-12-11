@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { queryKeys } from '@/hooks/queries/queryKeys';
 import { CalendarCheck, CalendarClock, CalendarDays, FileClock, UserX, Wallet } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useLeaveDashboard } from '@/hooks/queries/leave/useLeaveDashboard';
@@ -19,6 +22,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * what starts soon, what waits for a decision and the year's leave by month and type. Employees see only their own; Super Admin only the company's.
  */
 export default function LeaveDashboardPage() {
+  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
   useDocumentTitle('Leave Dashboard');
   const { scopeOf, employeeId } = usePermission();
   const mayTeam = ![null, 'own'].includes(scopeOf(P.leaveDashboard.view));

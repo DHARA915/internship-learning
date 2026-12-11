@@ -6,6 +6,7 @@ import { accessRepository } from '../../../src/repositories/access/access.reposi
 import { leaveRequestRepository } from '../../../src/repositories/leave/leave.request.repository.js';
 import { leaveTypeRepository } from '../../../src/repositories/leave/leave.leaveType.repository.js';
 import { adminUser } from '../../fixtures/users.js';
+import { liveEvents } from '../../../src/utils/liveEvents.js';
 
 vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../helpers/mocks.js')).userRepositoryMock());
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
@@ -124,6 +125,14 @@ describe('Leave Requests: approve', () => {
     expect(repo.deduct).not.toHaveBeenCalled();
   });
 
+  it('says so when the employee cancelled the request while it was open, and moves no days', async () => {
+    repo.lockStatus.mockResolvedValue('cancelled');
+    const res = await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/approve').send({});
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already cancelled this request/);
+    expect(repo.deduct).not.toHaveBeenCalled();
+  });
+
   it('does not touch the balance of a type that has none', async () => {
     types.findById.mockResolvedValue({ ...TYPE, total_days: 0 } as never);
     expect((await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/approve').send({})).status).toBe(200);
@@ -214,9 +223,11 @@ describe('Leave Requests: reject', () => {
   });
 
   it('rejects without touching the balance', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
     const res = await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/reject').send({ reason: 'Busy week' });
     expect(res.status).toBe(200);
     expect(repo.update).toHaveBeenCalledWith(50, expect.objectContaining({ status: 'rejected', decision_reason: 'Busy week' }), expect.anything());
+    expect(publish).toHaveBeenCalledWith('attendance');
     expect(repo.deduct).not.toHaveBeenCalled();
     expect(repo.refund).not.toHaveBeenCalled();
   });
