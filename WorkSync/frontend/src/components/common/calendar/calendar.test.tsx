@@ -29,8 +29,8 @@ describe('MonthGrid', () => {
     expect(onOpenDay).toHaveBeenCalledWith(date);
   });
 
-  it('colours a cell by the page’s tone', () => {
-    render(<MonthGrid calendar={createRef<FullCalendar>()} days={[{ date }]} renderDay={() => 'x'} label={() => 'cell'} tone={() => 'leave'} onDatesSet={() => undefined} />);
-    expect(document.querySelector('.fc-tone-leave')).toBeInTheDocument();
+  it.each(['leave', 'pending', 'holiday', 'muted'] as const)('colours a cell by the page’s tone (%s)', (tone) => {
+    render(<MonthGrid calendar={createRef<FullCalendar>()} days={[{ date }]} renderDay={() => 'x'} label={() => 'cell'} tone={() => tone} onDatesSet={() => undefined} />);
+    expect(document.querySelector(`.fc-tone-${tone}`)).toBeInTheDocument();
   });
 });

@@ -34,6 +34,7 @@ beforeEach(() => {
     cell(3, { on_leave: 1, leave: { status: 'approved', leave_type: 'Annual Leave', payment: 'paid', part: 'full' } }),
     cell(4, { waiting: 1, leave: { status: 'requested', leave_type: 'Sick Leave', payment: 'paid', part: 'first_half' } }),
     cell(5, { holidays: ['Founders Day'] }),
+    cell(6, { weekly_off: true }),
   ];
 });
 
@@ -54,6 +55,16 @@ describe('Leave calendar, by role', () => {
     expect(screen.getByLabelText(`${date(4)}: Sick Leave (First Half) · waiting`)).toBeInTheDocument();
     expect(screen.getByLabelText(`${date(5)}: Founders Day`)).toBeInTheDocument();
     expect(screen.getByTestId('calendar-totals')).toHaveTextContent('1 day of approved leave · 1 waiting for a decision · 1 holiday');
+  });
+
+  it('colours a holiday pink and a weekly off grey, apart from leave (indigo) and waiting leave (amber)', () => {
+    state.grants = { 'leave.calendar.view': 'own' };
+    render(<LeaveCalendarPage />);
+    const toneOf = (day: number) => screen.getByLabelText(new RegExp(`^${date(day)}:`)).closest('.fc-event')?.className ?? '';
+    expect(toneOf(3)).toContain('fc-tone-leave');
+    expect(toneOf(4)).toContain('fc-tone-pending');
+    expect(toneOf(5)).toContain('fc-tone-holiday');
+    expect(toneOf(6)).toContain('fc-tone-muted');
   });
 
   it('a manager gets My Calendar and Team Calendar; the team view counts people per day and has Employee / Department filters', async () => {

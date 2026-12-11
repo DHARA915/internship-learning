@@ -21,7 +21,7 @@ import type { CalendarView, LeaveCalendarDay } from '../types/leaveCalendar.type
 const TAB_LABEL: Record<CalendarView, string> = { own: 'My Calendar', team: 'Team Calendar' };
 
 /**
- * /leave/calendar: a month, day by day, with approved leave (indigo), leave still waiting for a decision (amber), company holidays and weekly offs (grey).
+ * /leave/calendar: a month, day by day, with approved leave (indigo), leave still waiting for a decision (amber), company holidays (pink) and weekly offs (grey).
  * "My Calendar" is your own leave; "Team Calendar" is the people your scope reaches (without you), with an Employee and a Department filter.
  * An employee sees their own; a manager the team; HR everyone. Click a day to see who is on leave. Built on the same common calendar as Attendance.
  */
@@ -61,7 +61,8 @@ export default function LeaveCalendarPage({ employeeId: profileOf }: { employeeI
   const toneOf = (day: LeaveCalendarDay): CellTone => {
     if (onePerson ? day.leave?.status === 'approved' : day.on_leave > 0) return 'leave';
     if (onePerson ? day.leave?.status === 'requested' : day.waiting > 0) return 'pending';
-    return 'muted';
+    // A holiday is pink, a plain weekly off grey (a holiday that falls on a weekly off stays pink).
+    return day.holidays.length > 0 ? 'holiday' : 'muted';
   };
   const renderDay = (day: LeaveCalendarDay) => {
     const lines = cellLines(day, onePerson);
@@ -81,7 +82,7 @@ export default function LeaveCalendarPage({ employeeId: profileOf }: { employeeI
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           {!embedded && <h1 className="text-lg font-semibold">Leave Calendar</h1>}
-          <p className="mt-0.5 text-xs text-text-soft">Approved leave, leave waiting for a decision, company holidays and weekly offs.</p>
+          <p className="mt-0.5 text-xs text-text-soft">Approved leave, leave waiting for a decision, company holidays (pink) and weekly offs (grey).</p>
         </div>
         <MonthPicker month={month} onGo={goTo} />
       </div>

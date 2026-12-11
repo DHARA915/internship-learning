@@ -5,8 +5,8 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import type { DatesSetArg, EventContentArg } from '@fullcalendar/core';
 
-/** A cell's colour: the event keeps the app's green by default; the others are the state colours of Leave and Attendance. */
-export type CellTone = 'confirmed' | 'leave' | 'pending' | 'muted';
+/** A cell's colour: the event keeps the app's green by default; the others are the state colours of Leave and Attendance (`holiday` is pink, `muted` grey for a weekly off). */
+export type CellTone = 'confirmed' | 'leave' | 'pending' | 'holiday' | 'muted';
 
 interface MonthGridProps<Day extends { date: string }> {
   calendar: RefObject<FullCalendar | null>;

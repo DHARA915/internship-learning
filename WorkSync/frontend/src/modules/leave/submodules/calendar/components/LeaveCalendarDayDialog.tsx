@@ -20,7 +20,7 @@ export function LeaveCalendarDayDialog({ date, params, onClose }: { date: string
         {isError && <p className="text-sm text-destructive">Could not load this day.</p>}
         {closed && (
           <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-            {data?.holidays.map((holiday) => <Badge key={holiday}>Holiday: {holiday}</Badge>)}
+            {data?.holidays.map((holiday) => <Badge key={holiday} tone="pink">Holiday: {holiday}</Badge>)}
             {data?.weekly_off && <Badge>Weekly off</Badge>}
           </p>
         )}
