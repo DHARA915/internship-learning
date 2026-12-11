@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   usedDays: 4,
   listBalances: vi.fn(), listAssigned: vi.fn(), assign: vi.fn(), adjust: vi.fn(), remove: vi.fn(),
 }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePermission: () => ({

@@ -1,7 +1,4 @@
 import { useState } from 'react';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Ban, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
@@ -31,7 +28,6 @@ const STATUS_FILTER = { key: 'status', label: 'Status', type: 'select' as const,
  * the balance), and a row can be changed while it waits (or after a rejection), cancelled, or deleted. Approving and rejecting is Leave Requests (later).
  */
 export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
-  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
   const { can, employeeId } = usePermission();
   const list = useListFilters();
   const [form, setForm] = useState<ApplyLeaveTarget>(null);

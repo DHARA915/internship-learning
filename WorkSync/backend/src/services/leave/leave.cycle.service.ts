@@ -1,4 +1,5 @@
 import { logger } from '../../config/logger.js';
+import { leaveChanged } from './leave.shared.js';
 import { dayOf } from '../../utils/companyTime.js';
 import { addMonths, latestResetDate } from '../../utils/leaveCycle.js';
 import { leaveCycleRepository as repo, type CycleBalance, type CycleType } from '../../repositories/leave/leave.cycle.repository.js';
@@ -40,6 +41,7 @@ export const leaveCycleService = {
         try { reset += (await this.reset(balanceId, type, resetDate)) ? 1 : 0; } catch (err) { logger.error({ err, balanceId }, 'Leave balance reset failed'); }
       }
     }
+    if (reset || expired) leaveChanged();
     return { reset, expired };
   },
 

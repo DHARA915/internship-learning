@@ -4,7 +4,7 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { companyLeaveRepository as repo } from '../../repositories/leave/leave.companyLeave.repository.js';
 import { companyLeaveSchema } from '../../validators/leave/leave.configuration.validator.js';
-import { audit, invalid, type Actor } from './leave.shared.js';
+import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 const keys = PERMISSION_KEYS.companyLeave;
@@ -37,6 +37,7 @@ export const companyLeaveService = {
     const input = await parse(body);
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'company_leave', 'create', id, { rule: describe(input) });
+    leaveChanged();
     return findOr404(id);
   },
 
@@ -46,6 +47,7 @@ export const companyLeaveService = {
     const input = await parse(body, id);
     await repo.update(id, input, actor.userId);
     await audit(actor, 'company_leave', 'update', id, { rule: describe(input) });
+    leaveChanged();
     return findOr404(id);
   },
 
@@ -54,6 +56,7 @@ export const companyLeaveService = {
     const rule = await findOr404(id);
     await repo.remove(id);
     await audit(actor, 'company_leave', 'delete', id, { rule: describe(rule) });
+    leaveChanged();
     return { id };
   },
 };

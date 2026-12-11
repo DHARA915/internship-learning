@@ -20,11 +20,11 @@ import { DocumentRequestFormDialog, type DocumentRequestFormTarget } from './Doc
 import { DocumentUploadDialog } from './DocumentUploadDialog';
 import { DocumentItemDialog } from './DocumentItemDialog';
 import { rejectPrompt } from '@/components/common/actionText';
+import { plural } from '@/utils/plural';
 
 const documentRequestPermissions = PERMISSIONS.documentRequest;
 type Item = DocumentRequestItem;
 type Confirm = { message: string; label: string; run: () => Promise<string> } | null;
-const plural = (count: number, item: string) => `${count} ${item}${count === 1 ? '' : 's'}`;
 const has = (text: string, queryBuilder: string) => text.toLowerCase().includes(queryBuilder.toLowerCase());
 
 /**

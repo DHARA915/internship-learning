@@ -34,6 +34,7 @@ import { detailNav } from '@/components/common/recordDetail';
 import { attendanceRequestDetail } from '../constants/request.detail';
 import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from '../types/request.types';
 import { Badge } from '@/components/ui/badge';
+import { plural } from '@/utils/plural';
 
 const VIEW_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
 const TAB_LABEL: Record<RequestTab, string> = { attendance: 'Attendance Requests', overtime: 'Overtime Requests' };
@@ -42,7 +43,6 @@ const TABS: RequestTab[] = ['attendance', 'overtime'];
 const TAB_KINDS: Record<RequestTab, string> = { attendance: 'attendance,confirmation', overtime: 'overtime' };
 const APPROVE_MESSAGE = { attendance: 'Are you sure you want to approve this request? A time change updates the check-in / check-out, and the day becomes Confirmed either way.', overtime: 'Are you sure you want to approve this overtime request? The approved hours are saved on the day.' } as const;
 type Confirm = { kind: 'delete' | 'approve'; ids: number[]; message: string } | null;
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /**
  * /attendance/attendance-requests (Horilla "Attendance Requests"). Two tabs keep the kinds apart:

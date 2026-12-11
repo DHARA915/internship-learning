@@ -7,6 +7,9 @@ import { SearchInput } from '@/components/common/SearchInput';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
 import { cn } from '@/lib/cn';
 import { PageTitle } from '@/components/common/PageTitle';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { queryKeys } from '@/hooks/queries/queryKeys';
 
 /** Row checkboxes of the grid: the selected ids, the toggles, and the label a screen reader hears. */
 interface RowSelection<T extends { id: number }> { selected: Set<number>; onToggle: (id: number) => void; onTogglePage: () => void; label?: (row: T) => string }
@@ -59,6 +62,8 @@ interface LeaveConfigPageProps<T extends { id: number }> {
 export function LeaveConfigPage<T extends { id: number }>({
   title, embedded = false, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, selection, selectionBar, pagination, children,
 }: LeaveConfigPageProps<T>) {
+  // Every leave list reloads when anyone applies, decides, cancels or edits leave, balances or the rules.
+  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
   return (
     <div>
       {!embedded && <PageTitle value={title} />}

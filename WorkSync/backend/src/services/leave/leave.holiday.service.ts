@@ -3,7 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { holidayRepository as repo } from '../../repositories/leave/leave.holiday.repository.js';
 import { holidaySchema, type HolidayInput, type HolidayQuery } from '../../validators/leave/leave.configuration.validator.js';
-import { audit, invalid, type Actor } from './leave.shared.js';
+import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 const keys = PERMISSION_KEYS.holiday;
@@ -48,6 +48,7 @@ export const holidayService = {
     const id = await repo.save(await parse(body), actor.userId);
     const holiday = await findOr404(id);
     await audit(actor, 'holiday', 'create', id, { name: holiday.name, start_date: holiday.start_date });
+    leaveChanged();
     return holiday;
   },
 
@@ -57,6 +58,7 @@ export const holidayService = {
     await repo.save(await parse(body, id), actor.userId, id);
     const holiday = await findOr404(id);
     await audit(actor, 'holiday', 'update', id, { name: holiday.name, start_date: holiday.start_date });
+    leaveChanged();
     return holiday;
   },
 
@@ -65,6 +67,7 @@ export const holidayService = {
     const holiday = await findOr404(id);
     await repo.remove(id);
     await audit(actor, 'holiday', 'delete', id, { name: holiday.name, start_date: holiday.start_date });
+    leaveChanged();
     return { id };
   },
 };

@@ -1,7 +1,4 @@
 import { useState } from 'react';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Ban, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
@@ -26,8 +23,8 @@ import { LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatu
 import { APPROVAL_COLUMNS, APPROVAL_PRIMARY_COLUMN, approvalFilterSections } from '../constants/approval.columns';
 import { ApprovalExtra } from '../components/ApprovalExtra';
 import type { BulkDecisionResult, LeaveApproval } from '../types/leaveApproval.types';
+import { plural } from '@/utils/plural';
 
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /** What the confirmation asks before anything is sent. */
 type Confirm = { kind: 'approve' | 'cancel'; rows: LeaveApproval[] } | null;
@@ -38,7 +35,6 @@ type Confirm = { kind: 'approve' | 'cancel'; rows: LeaveApproval[] } | null;
  * that has not started (the days go back); HR cancels leave that has already started. Several waiting requests can be approved or rejected at once.
  */
 export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
-  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
   const { can } = usePermission();
   // Inside an employee's profile the list is that employee's requests (all statuses); on its own it opens on the waiting ones.
   const embedded = profileOf !== undefined;

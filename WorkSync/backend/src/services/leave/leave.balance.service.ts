@@ -7,7 +7,7 @@ import { adjustSchema, assignSchema, type BalanceQuery } from '../../validators/
 import type { LeaveBalance, LeaveBalanceRow } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { GENDER_LABEL } from '../../utils/leavePolicy.js';
-import { audit, invalid, type Actor } from './leave.shared.js';
+import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS;
 const NOT_FOUND = 'Leave balance not found';
@@ -104,6 +104,7 @@ export const leaveBalanceService = {
     if (Object.keys(errors).length) throw invalid(errors);
     const ids = await repo.assign(input, actor.userId);
     await audit(actor, 'assigned_leave', 'assign', null, { leave_type: leaveType?.name, employees: ids.length, days: input.days, carryforward_days: input.carryforward_days });
+    leaveChanged();
     return { created: ids.length, ids };
   },
 
@@ -122,6 +123,7 @@ export const leaveBalanceService = {
     if (outcome === 'missing') throw AppError.notFound(NOT_FOUND);
     if (outcome === 'below_used') throw invalid({ assigned_days: `${balance.used_days} days have already been used, so the total cannot be less than that` });
     await audit(actor, 'assigned_leave', 'adjust', id, { employee_id: balance.employee_id, leave_type: balance.leave_type_name, from: balance.assigned_days + balance.carryforward_days, to: input.assigned_days + input.carryforward_days });
+    leaveChanged();
     return toBalance(await findOr404(id), actor.access);
   },
 
@@ -134,6 +136,7 @@ export const leaveBalanceService = {
     if (balance.used_days > 0) throw AppError.conflict(`${balance.used_days} days have already been used from this balance, so it cannot be deleted. Lower it instead.`);
     await repo.remove(id);
     await audit(actor, 'assigned_leave', 'delete', id, { employee_id: balance.employee_id, leave_type: balance.leave_type_name });
+    leaveChanged();
     return { id };
   },
 };

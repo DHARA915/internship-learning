@@ -3,7 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { restrictedPeriodRepository as repo } from '../../repositories/leave/leave.restrictedPeriod.repository.js';
 import { restrictedPeriodSchema, type RestrictedPeriodQuery } from '../../validators/leave/leave.configuration.validator.js';
-import { audit, invalid, type Actor } from './leave.shared.js';
+import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 const keys = PERMISSION_KEYS.restrictedPeriod;
@@ -47,6 +47,7 @@ export const restrictedPeriodService = {
     const id = await repo.save(await parse(body), actor.userId);
     const period = await findOr404(id);
     await audit(actor, 'restricted_period', 'create', id, { title: period.title, start_date: period.start_date, end_date: period.end_date });
+    leaveChanged();
     return period;
   },
 
@@ -56,6 +57,7 @@ export const restrictedPeriodService = {
     await repo.save(await parse(body), actor.userId, id);
     const period = await findOr404(id);
     await audit(actor, 'restricted_period', 'update', id, { title: period.title, start_date: period.start_date, end_date: period.end_date });
+    leaveChanged();
     return period;
   },
 
@@ -64,6 +66,7 @@ export const restrictedPeriodService = {
     const period = await findOr404(id);
     await repo.remove(id);
     await audit(actor, 'restricted_period', 'delete', id, { title: period.title });
+    leaveChanged();
     return { id };
   },
 };

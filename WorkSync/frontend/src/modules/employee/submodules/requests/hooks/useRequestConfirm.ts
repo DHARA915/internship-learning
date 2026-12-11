@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { plural } from '@/utils/plural';
 
 type Decision = 'approve' | 'reject';
 type Person = { id: number; status: string; employee: { name: string } };
@@ -19,7 +20,6 @@ interface Options<Row> {
   onBulkDone: (ids: number[]) => void;
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**

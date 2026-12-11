@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   grants: new Set<string>(),
   createType: vi.fn(), removeType: vi.fn(), setActive: vi.fn(), removeHoliday: vi.fn(), removeWeeklyOff: vi.fn(), removePeriod: vi.fn(),
 }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   usePermission: () => ({ can: (key: string) => state.grants.has(key), scopeOf: () => 'all', employeeId: 9, isSelf: () => false, reaches: () => true }),

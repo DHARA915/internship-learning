@@ -3,7 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { leaveTypeRepository as repo } from '../../repositories/leave/leave.leaveType.repository.js';
 import { leaveTypeSchema, type LeaveTypeQuery } from '../../validators/leave/leave.configuration.validator.js';
-import { audit, invalid, type Actor } from './leave.shared.js';
+import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 const keys = PERMISSION_KEYS.leaveType;
@@ -32,6 +32,7 @@ export const leaveTypeService = {
     if (await repo.nameTaken(input.name)) throw invalid({ name: 'A leave type with this name already exists' });
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'leave_type', 'create', id, { name: input.name });
+    leaveChanged();
     return findOr404(id);
   },
 
@@ -42,6 +43,7 @@ export const leaveTypeService = {
     if (await repo.nameTaken(input.name, id)) throw invalid({ name: 'A leave type with this name already exists' });
     await repo.update(id, input, actor.userId);
     await audit(actor, 'leave_type', 'update', id, { name: input.name });
+    leaveChanged();
     return findOr404(id);
   },
 
@@ -51,6 +53,7 @@ export const leaveTypeService = {
     const leaveType = await findOr404(id);
     await repo.setActive(id, isActive, actor.userId);
     await audit(actor, 'leave_type', isActive ? 'restore' : 'archive', id, { name: leaveType.name });
+    leaveChanged();
     return findOr404(id);
   },
 
@@ -65,6 +68,7 @@ export const leaveTypeService = {
     }
     await repo.remove(id);
     await audit(actor, 'leave_type', 'delete', id, { name: leaveType.name });
+    leaveChanged();
     return { id };
   },
 };

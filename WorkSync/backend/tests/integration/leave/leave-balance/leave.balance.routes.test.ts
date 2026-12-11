@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { createApp } from '../../../../src/app.js';
 import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
@@ -256,8 +257,11 @@ describe('changing and removing a balance', () => {
     expect(kept.status).toBe(409);
     expect(balances.remove).not.toHaveBeenCalled();
     balances.findById.mockResolvedValue({ ...ROW, used_days: 0 });
+    const publish = vi.spyOn(liveEvents, 'publish');
     expect((await agent.delete('/api/leave/assigned-leaves/1')).status).toBe(200);
     expect(balances.remove).toHaveBeenCalledWith(1);
+    // other open screens (the employee's balance cards) reload at once
+    expect(publish).toHaveBeenCalledWith('attendance');
   });
 
   it('answers 404 for a missing balance', async () => {

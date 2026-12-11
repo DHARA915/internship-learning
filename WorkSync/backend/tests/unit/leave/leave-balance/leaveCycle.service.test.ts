@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveCycleRepository } from '../../../../src/repositories/leave/leave.cycle.repository.js';
+import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { leaveCycleService, nextCycle } from '../../../../src/services/leave/leave.cycle.service.js';
 
 vi.mock('../../../../src/repositories/leave/leave.cycle.repository.js', () => ({
@@ -52,6 +53,16 @@ describe('leaveCycleService.run', () => {
     expect(repo.dueForReset).toHaveBeenCalledWith(1, '2027-01-01');
     expect(repo.writeCycle).toHaveBeenCalledWith(7, expect.objectContaining({ assigned_days: 20, carryforward_days: 5, used_days: 0, cycle_start: '2027-01-01' }), expect.anything());
     expect(repo.addLedger).toHaveBeenCalledOnce();
+  });
+
+  it('tells open leave screens to reload when it changed a balance, and stays quiet when nothing was due', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    await leaveCycleService.run(new Date('2027-01-02T10:00:00Z'));
+    expect(publish).toHaveBeenCalledWith('attendance');
+    publish.mockClear();
+    repo.lock.mockResolvedValue({ ...BALANCE, cycle_start: '2027-01-01' });
+    await leaveCycleService.run(new Date('2027-01-02T10:00:00Z'));
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it('does nothing when another run already started the cycle', async () => {
