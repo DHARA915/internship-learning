@@ -47,12 +47,13 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
  */
 async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]) {
   const ids = items.map((documentRequestItem) => documentRequestItem.employee.id);
+  await accessService.preloadRanks(ids);
   const [upload, approve, del] = await Promise.all([reach(access, documentRequestPermissions.upload, ids), reach(access, documentRequestPermissions.approve, ids), reach(access, documentRequestPermissions.delete, ids)]);
   const currentEmployeeId = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, documentRequestPermissions.delete);
   return items.map((documentRequestItem) => {
     const pending = documentRequestItem.status === 'requested';
-    const decider = approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && !!documentRequestItem.file_url;
+    const decider = approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && accessService.mayActOn(access, documentRequestItem.employee.id) && !!documentRequestItem.file_url;
     const owner = access.employeeId !== null && documentRequestItem.employee.id === access.employeeId;
     const uploader = pending && owner && documentRequestItem.employee.is_active && upload.has(documentRequestItem.employee.id);
     return {
@@ -64,7 +65,7 @@ async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]
         // Also after approval (takes it back out of the profile).
         reject: decider && documentRequestItem.status !== 'rejected',
         // A rejected document can be asked for again: the employee uploads a new file for the same request.
-        request_again: approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && documentRequestItem.status === 'rejected' && documentRequestItem.employee.is_active,
+        request_again: approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && accessService.mayActOn(access, documentRequestItem.employee.id) && documentRequestItem.status === 'rejected' && documentRequestItem.employee.is_active,
         delete: del.has(documentRequestItem.employee.id) && delScope !== 'own',
       },
     };

@@ -7,6 +7,7 @@ import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifi
 import { CSS } from '@dnd-kit/utilities';
 import { Equal, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Badge } from '@/components/ui/badge';
 
 interface ColumnRef { key: string; header: string }
 
@@ -113,7 +114,7 @@ export function ColumnChooser({
               <p className="text-[13px] font-semibold text-foreground">Columns</p>
               <p className="text-[11px] text-muted-foreground">Show, hide, or reorder</p>
             </div>
-            <span aria-label={`${count} of ${total} ${noun} shown`} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{count}/{total}</span>
+            <Badge size="xs" aria-label={`${count} of ${total} ${noun} shown`}>{count}/{total}</Badge>
           </div>
 
           <div className="shrink-0 px-3 pt-3 pb-2">

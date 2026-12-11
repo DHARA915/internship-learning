@@ -13,7 +13,7 @@ import { useAttendanceRequestMutations, useAttendanceRequests } from '@/hooks/qu
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { Tabs, TabCount, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
@@ -22,15 +22,19 @@ import { SelectionBar } from '@/components/common/SelectionBar';
 import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, statusLook, requestColumns } from '../constants/request.columns';
-import { STATE_LOOK } from '../../../shared/stateColors';
-import { lookupsForView } from '../../../shared/workInfoFilters';
-import { PageTitle } from '../../../shared/PageTitle';
+import { STATE_LOOK } from '@/components/common/stateColors';
+import { lookupsForView } from '@/utils/people';
+import { PageTitle } from '@/components/common/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';
-import { RejectDialog } from '../components/RejectDialog';
-import { AttendanceRequestDetailDialog } from '../components/RequestDetailDialog';
+import { rejectPrompt } from '@/components/common/actionText';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { attendanceRequestDetail } from '../constants/request.detail';
 import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from '../types/request.types';
+import { Badge } from '@/components/ui/badge';
+import { plural } from '@/utils/plural';
 
 const VIEW_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
 const TAB_LABEL: Record<RequestTab, string> = { attendance: 'Attendance Requests', overtime: 'Overtime Requests' };
@@ -39,7 +43,6 @@ const TABS: RequestTab[] = ['attendance', 'overtime'];
 const TAB_KINDS: Record<RequestTab, string> = { attendance: 'attendance,confirmation', overtime: 'overtime' };
 const APPROVE_MESSAGE = { attendance: 'Are you sure you want to approve this request? A time change updates the check-in / check-out, and the day becomes Confirmed either way.', overtime: 'Are you sure you want to approve this overtime request? The approved hours are saved on the day.' } as const;
 type Confirm = { kind: 'delete' | 'approve'; ids: number[]; message: string } | null;
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /**
  * /attendance/attendance-requests (Horilla "Attendance Requests"). Two tabs keep the kinds apart:
@@ -172,9 +175,9 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
             <TabsTrigger key={tabKind} value={tabKind} look="pill" className="group gap-2.5 px-5 py-2 text-sm font-medium">
               {TAB_LABEL[tabKind]}
               {waiting[tabKind] > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-none text-white group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
+                <Badge tone="primary" size="dot" className="group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
                   {waiting[tabKind]}
-                </span>
+                </Badge>
               )}
             </TabsTrigger>
           ))}
@@ -228,14 +231,19 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
       </div>
 
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendance Requests" sections={sections} values={filterValues} onApply={applyFilters} />
-      <AttendanceRequestDetailDialog row={viewed} rows={rows} onNavigate={(row) => setViewing(row.id)} onClose={() => setViewing(null)}
-        onApprove={(row) => askApprove([row.id])} onReject={(row) => setRejecting([row.id])}
-        onEdit={(row) => { setViewing(null); if (row.kind === 'overtime') setForm({ mode: 'edit', row }); else setDayForm({ mode: 'edit', row }); }}
-        onDelete={(row) => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${row.kind === 'overtime' ? 'overtime request' : 'request'}?` })} />
+      {viewed && (
+        <RecordDetailDialog onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          {...attendanceRequestDetail(viewed, {
+            onApprove: (row) => askApprove([row.id]), onReject: (row) => setRejecting([row.id]),
+            onEdit: (row) => { setViewing(null); if (row.kind === 'overtime') setForm({ mode: 'edit', row }); else setDayForm({ mode: 'edit', row }); },
+            onDelete: (row) => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${row.kind === 'overtime' ? 'overtime request' : 'request'}?` }),
+          })} />
+      )}
       <RequestFormDialog target={form} onClose={() => setForm(null)} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
-      <RejectDialog open={!!rejecting} count={rejecting?.length ?? 0} busy={mutations.decide.isPending || mutations.bulk.isPending} onSubmit={reject} onClose={() => setRejecting(null)} />
-      <ConfirmDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Yes, Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
+      <ActionDialog open={!!rejecting} {...rejectPrompt(rejecting?.length ?? 0)} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={mutations.decide.isPending || mutations.bulk.isPending}
+        onConfirm={reject} onOpenChange={(open) => !open && setRejecting(null)} />
+      <ActionDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Yes, Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
         onConfirm={() => (confirm?.kind === 'delete' ? remove() : confirm && approve(confirm.ids))} onOpenChange={(open) => !open && setConfirm(null)} />
     </div>
   );

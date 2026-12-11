@@ -41,6 +41,25 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   rotating_work_type_assigns_one_active: ['employee_ids', 'An active Rotating Work Type Assign for this employee'],
 };
 
+/** Table → what a person calls its rows, for "is already in use by ..." messages. */
+const TABLE_LABEL: Record<string, string> = {
+  employees: 'employees', employee_work_info: 'employees', employee_contracts: 'contracts', employee_work_info_tags: 'employees', departments: 'departments', job_positions: 'job positions',
+  job_roles: 'job roles', companies: 'companies', shifts: 'shifts', shift_schedules: 'shift schedules', shift_requests: 'shift requests', work_types: 'work types',
+  work_type_requests: 'work type requests', rotating_shifts: 'rotating shifts', rotating_shift_steps: 'rotating shifts', rotating_shift_assigns: 'rotating shift assignments',
+  rotating_work_types: 'rotating work types', rotating_work_type_steps: 'rotating work types', rotating_work_type_assigns: 'rotating work type assignments',
+  disciplinary_actions: 'disciplinary actions', leave_types: 'leave types', leave_balances: 'employee leave balances', leave_requests: 'leave requests',
+  roles: 'roles', user_roles: 'logins', attendances: 'attendance records', policies: 'policies',
+};
+const labelOf = (table: string) => TABLE_LABEL[table] ?? table.replace(/_/g, ' ');
+
+/** "update or delete on table "leave_types" violates foreign key constraint ... on table "leave_balances"" → who is deleted and what still uses it. */
+function inUseMessage(err: { message?: string; table?: string }): string {
+  const parent = /on table "([^"]+)"/.exec(err.message ?? '')?.[1];
+  const child = err.table ?? /on table "[^"]+" violates[^"]*"[^"]*" on table "([^"]+)"/.exec(err.message ?? '')?.[1];
+  if (!parent || !child) return 'This record is already in use, so it can\'t be deleted. Remove or change where it is used first.';
+  return `This record is already in use by ${labelOf(child)}, so it can't be deleted. Remove or change them first.`;
+}
+
 /** Single place that turns thrown errors into JSON responses: { message, errors? }. */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
@@ -57,8 +76,9 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     const message = field ? `${field[1]} already exists` : 'This record already exists';
     return res.status(HTTP_STATUS.CONFLICT).json({ message, errors: field ? { [field[0]]: message } : {} });
   }
-  if (postgresError.code === '23503' && /update or delete/.test((err as Error).message ?? '')) {
-    return res.status(HTTP_STATUS.CONFLICT).json({ message: 'This record is still in use, so it can\'t be deleted' });
+  // Deleting a row something else still points to (23503, or 23001 for a RESTRICT rule): say what uses it.
+  if ((postgresError.code === '23503' || postgresError.code === '23001') && /update or delete/.test((err as Error).message ?? '')) {
+    return res.status(HTTP_STATUS.CONFLICT).json({ message: inUseMessage(err as { message?: string; table?: string }) });
   }
   if (postgresError.code === '23503') {
     return res.status(HTTP_STATUS.UNPROCESSABLE).json({ message: 'A selected value no longer exists' });

@@ -1,3 +1,4 @@
+import type { LeaveMark } from '../../../shared/leaveMark';
 /** Attendance → Attendances / My Attendances: the shapes the API returns (backend types/attendance/attendance.types.ts). */
 export type AttendanceView = 'own' | 'team';
 export type OvertimeStatus = 'none' | 'pending' | 'approved' | 'rejected';
@@ -16,6 +17,8 @@ export interface AttendanceDay {
   /** Empty while the day is still running. */
   day_credit: DayCredit | null;
   employee: { id: number; name: string; badge_id: string; photo_url: string | null };
+  /** Approved leave covering this day, if any. */
+  leave: LeaveMark | null;
   attendance_date: string;
   shift: DayShift | null;
   check_in_time: string | null;

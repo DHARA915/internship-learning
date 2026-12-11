@@ -24,17 +24,21 @@ export const lookupRepository = {
    */
   async peopleInScope(ctx: ScopeCtx) {
     type Person = { id: number; department_id: number | null; name: string };
+    /** What the employee picker shows and filters on, besides the work info ids. */
+    type PickerInfo = { full_name: string; badge_id: string | null; photo_url: string | null; date_joining: string | null };
     type WorkInfoIds = { shift_id: number | null; company_id: number | null; job_position_id: number | null; job_role_id: number | null; work_type_id: number | null; employee_type_id: number | null };
     const person = (alias: string) => [`${alias}.id`, 'w.department_id', db.raw(`trim(${alias}.first_name || ' ' || coalesce(${alias}.last_name, '')) || coalesce(' (' || ${alias}.badge_id || ')', '') as name`)] as const;
     const inScope = () => applyEmployeeScope(db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true), 'e.id', ctx);
     const [employees, managers] = await Promise.all([
       // The employees also carry their work info, so a filter can offer only the shifts, companies, positions ... that these people really have.
-      inScope().select(...person('e'), 'w.shift_id', 'w.company_id', 'w.job_position_id', 'w.job_role_id', 'w.work_type_id', 'w.employee_type_id').orderBy('e.first_name').orderBy('e.id'),
+      inScope().select(...person('e'), 'w.shift_id', 'w.company_id', 'w.job_position_id', 'w.job_role_id', 'w.work_type_id', 'w.employee_type_id',
+        db.raw("trim(e.first_name || ' ' || coalesce(e.last_name, '')) as full_name"), 'e.badge_id', 'e.photo_url', db.raw("to_char(w.date_joining, 'YYYY-MM-DD') as date_joining"))
+        .orderBy('e.first_name').orderBy('e.id'),
       db('employees as m').leftJoin('employee_work_info as w', 'w.employee_id', 'm.id').where('m.is_active', true)
         .whereIn('m.id', inScope().whereNotNull('w.reporting_manager_id').select('w.reporting_manager_id'))
         .select(...person('m')).orderBy('m.first_name').orderBy('m.id'),
     ]);
-    return { employees: employees as (Person & WorkInfoIds)[], managers: managers as { id: number; department_id: number | null; name: string }[] };
+    return { employees: employees as (Person & WorkInfoIds & PickerInfo)[], managers: managers as { id: number; department_id: number | null; name: string }[] };
   },
 
   async employeeLookups() {

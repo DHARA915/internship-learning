@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { plural } from '@/utils/plural';
 
 type Decision = 'approve' | 'reject';
 type Person = { id: number; status: string; employee: { name: string } };
@@ -19,18 +20,17 @@ interface Options<Row> {
   onBulkDone: (ids: number[]) => void;
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Approve / reject / delete (one request or the selected ones), each after a confirm, with Horilla's messages and toasts.
- * Returns the openers and the props for ConfirmDialog.
+ * Returns the openers and the props for ActionDialog.
  */
 export function useRequestConfirm<Row extends Person>(options: Options<Row>) {
   const [confirm, setConfirm] = useState<RequestConfirm<Row>>(null);
   const [busy, setBusy] = useState(false);
   const needSelection = () => toast.info('Select at least one request first.');
-  const deleteMessage = (count: number) => (count === 1 ? `Are you sure you want to delete this ${options.noun}?` : `Are you sure you want to delete these ${count} ${options.noun}s?`);
+  const deleteMessage = (count: number) => (count === 1 ? `Are you sure you want to delete this ${options.noun}? This cannot be undone.` : `Are you sure you want to delete these ${count} ${options.noun}s? This cannot be undone.`);
 
   const run = () => {
     if (!confirm) return;
@@ -76,7 +76,7 @@ export function useRequestConfirm<Row extends Person>(options: Options<Row>) {
       onOpenChange: (enabled: boolean) => { if (!enabled) setConfirm(null); },
       busy,
       message: confirm?.message ?? '',
-      confirmLabel: confirm ? (options.extra?.[confirm.kind]?.label ?? { approve: 'Approve', reject: 'Reject' }[confirm.kind]) : undefined,
+      confirmLabel: confirm ? (options.extra?.[confirm.kind]?.label ?? { approve: 'Approve', reject: 'Reject', delete: 'Delete' }[confirm.kind as 'approve' | 'reject' | 'delete']) : undefined,
       onConfirm: run,
     },
   };

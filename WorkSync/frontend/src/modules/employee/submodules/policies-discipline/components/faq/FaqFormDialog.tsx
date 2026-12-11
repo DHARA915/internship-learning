@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/common/form-field';
-import { ApiError } from '@/services/http/apiError';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { usePermission, PERMISSIONS } from '@/hooks/auth/usePermission';
 import { useFaqMutations, useFaqTags } from '@/hooks/queries/employee/useFaq';
+import { faqSchema, type FaqValues } from '../../schemas/faq.schema';
 import type { Faq } from '../../types/faq.types';
 import { FaqTagFormDialog } from './FaqTagFormDialog';
-
-type Errors = Partial<Record<'question' | 'answer' | 'tag_ids', string>>;
 
 interface Props {
   /** null = closed, 'new' = create in `categoryId`, an FAQ = edit. */
@@ -24,41 +24,29 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
   const { can } = usePermission();
   const { data: tags = [] } = useFaqTags();
   const { saveFaq } = useFaqMutations();
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [tagIds, setTagIds] = useState<string[]>([]);
-  const [errors, setErrors] = useState<Errors>({});
+  const { control, handleSubmit, reset, setError, getValues, setValue } = useForm<FaqValues>({ resolver: zodResolver(faqSchema), defaultValues: { question: '', answer: '', tag_ids: [] } });
 
   useEffect(() => {
-    if (!target) return;
-    setQuestion(editing?.question ?? '');
-    setAnswer(editing?.answer ?? '');
-    setTagIds(editing?.tags.map((tag) => String(tag.id)) ?? []);
-    setErrors({});
+    if (target) reset({ question: editing?.question ?? '', answer: editing?.answer ?? '', tag_ids: editing?.tags.map((tag) => String(tag.id)) ?? [] });
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "Create Tags" opens the Create FAQ Tag dialog (Title + Color); the new tag is ticked on this FAQ.
   const [newTag, setNewTag] = useState<string | null>(null);
   const addTag = (name: string) => setNewTag(name.trim());
 
-  const submit = async (another: boolean) => {
-    const found: Errors = {};
-    if (!question.trim()) found.question = 'Question is required';
-    if (!answer.trim()) found.answer = 'Answer is required';
-    setErrors(found);
-    if (Object.keys(found).length) return;
+  const submit = (another: boolean) => handleSubmit(async (values) => {
     try {
       await saveFaq.mutateAsync({
         id: editing?.id,
-        input: { category_id: editing?.category_id ?? categoryId, question: question.trim(), answer: answer.trim(), tag_ids: tagIds.map(Number) },
+        input: { category_id: editing?.category_id ?? categoryId, question: values.question.trim(), answer: values.answer.trim(), tag_ids: values.tag_ids.map(Number) },
       });
       toast.success(editing ? 'FAQ updated successfully.' : 'FAQ created successfully.');
-      if (another) { setQuestion(''); setAnswer(''); setTagIds([]); setErrors({}); } else onClose();
-    } catch (err) {
-      if (err instanceof ApiError) setErrors(err.errors as Errors);
-      toast.error(err instanceof Error ? err.message : 'Could not save the FAQ');
+      if (another) reset({ question: '', answer: '', tag_ids: [] }); else onClose();
+    } catch (error) {
+      setServerErrors(error, setError);
+      toast.error(error instanceof Error ? error.message : 'Could not save the FAQ');
     }
-  };
+  })();
   const busy = saveFaq.isPending;
   const canAddTags = can(PERMISSIONS.faq.create) || can(PERMISSIONS.faq.edit);
 
@@ -70,16 +58,14 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
           <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
         </>}>
           <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
-            <FormField type="text" name="question" label="Question" placeholder="Question" required maxLength={255}
-              value={question} onChange={(value) => { setQuestion(value); setErrors((previousErrors) => ({ ...previousErrors, question: undefined })); }} error={errors.question} />
-            <FormField type="textarea" name="answer" label="Answer" placeholder="Answer" required rows={5} maxLength={5000}
-              value={answer} onChange={(value) => { setAnswer(value); setErrors((previousErrors) => ({ ...previousErrors, answer: undefined })); }} error={errors.answer} />
-            <FormField type="multiselect" name="tag_ids" label="Tags" placeholder="Choose tags" value={tagIds} onChange={setTagIds} error={errors.tag_ids}
-              options={tags.map((tag) => ({ value: String(tag.id), label: tag.name }))}
+            <ControlledField control={control} name="question" type="text" label="Question" placeholder="Question" required maxLength={255} />
+            <ControlledField control={control} name="answer" type="textarea" label="Answer" placeholder="Answer" required rows={5} maxLength={5000} />
+            <ControlledField control={control} name="tag_ids" type="multiselect" label="Tags" placeholder="Choose tags" options={tags.map((tag) => ({ value: String(tag.id), label: tag.name }))}
               onCreate={canAddTags ? addTag : undefined} createLabel="Create Tags" />
+            <Button variant="bare" type="submit" className="hidden" />
           </form>
           <FaqTagFormDialog target={newTag !== null ? 'new' : null} initialName={newTag ?? ''} onClose={() => setNewTag(null)}
-            onSaved={(tag) => { setTagIds((ids) => [...ids, String(tag.id)]); setNewTag(null); }} />
+            onSaved={(tag) => { setValue('tag_ids', [...getValues('tag_ids'), String(tag.id)]); setNewTag(null); }} />
         </DialogContent>
       )}
     </Dialog>

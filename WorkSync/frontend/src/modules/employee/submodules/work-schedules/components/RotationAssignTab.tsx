@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Archive, ArchiveRestore, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DataTable, RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -175,7 +175,7 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
       <RotationAssignFormDialog kind={kind} target={form} lockedEmployee={pinned} onClose={() => setForm(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${rotationConfig.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={busy} message={confirm?.message ?? ''}
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={busy} message={confirm?.message ?? ''}
         confirmLabel={confirm ? { archive: 'Archive', unarchive: 'Un-Archive', delete: 'Delete' }[confirm.kind] : undefined} onConfirm={run} />
     </section>
   );

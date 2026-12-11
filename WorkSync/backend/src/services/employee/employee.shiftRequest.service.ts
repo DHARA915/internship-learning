@@ -42,6 +42,7 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
 /** Adds what the viewer may do with each row. Nobody (but Super Admin) approves or rejects their own request or swap. */
 async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
   const ids = rows.map((row) => row.employee.id);
+  await accessService.preloadRanks(ids);
   const [approve, edit, del] = await Promise.all([reach(access, shiftRequestPermissions.approve, ids), reach(access, shiftRequestPermissions.edit, ids), reach(access, shiftRequestPermissions.delete, ids)]);
   const currentEmployeeId = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, shiftRequestPermissions.delete);
@@ -49,7 +50,8 @@ async function withCan(access: ResolvedAccess, rows: ShiftRequest[]) {
   const waitsForPartner = (shiftRequest: ShiftRequest) => !!shiftRequest.reallocate && shiftRequest.partner_response === 'pending' && accessService.scopeOf(access, shiftRequestPermissions.approve) !== 'all';
   return rows.map((row) => {
     const own = currentEmployeeId !== null && (row.employee.id === currentEmployeeId || row.reallocate?.id === currentEmployeeId);
-    const decider = approve.has(row.employee.id) && !own;
+    // HR decides only for people below them on the HR ladder (access.service.ts).
+    const decider = approve.has(row.employee.id) && !own && accessService.mayActOn(access, row.employee.id);
     const pending = row.status === 'requested';
     // An archived employee (or swap partner) can't have a request approved; it can still be rejected.
     const active = row.employee.is_active && (!row.reallocate || row.reallocate.is_active);

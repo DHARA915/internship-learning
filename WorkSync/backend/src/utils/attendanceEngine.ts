@@ -19,6 +19,20 @@ export interface ShiftDay {
   graceMinutes: number;
 }
 
+/** The part of a day an approved leave takes. */
+export type LeavePart = 'full' | 'first_half' | 'second_half';
+
+/**
+ * A day's shift snapshot once approved leave is taken into account: a half day moves the start (morning leave) or the end (afternoon leave) to the middle
+ * of the shift and halves the minimum, so the half that is worked is judged as a whole day; a full day of leave is judged on nothing (no late, short or overtime).
+ */
+export function applyLeaveToShift<T extends { shift_start: Date | null; shift_end: Date | null; minimum_minutes: number }>(snapshot: T, part: LeavePart | null): T {
+  if (!part || !snapshot.shift_start || !snapshot.shift_end) return snapshot;
+  if (part === 'full') return { ...snapshot, shift_start: null, shift_end: null, minimum_minutes: 0 };
+  const middle = new Date((snapshot.shift_start.getTime() + snapshot.shift_end.getTime()) / 2);
+  return { ...snapshot, ...(part === 'first_half' ? { shift_start: middle } : { shift_end: middle }), minimum_minutes: Math.floor(snapshot.minimum_minutes / 2) };
+}
+
 export interface DaySummary {
   firstIn: Date | null;
   /** The last check-out; empty while a session is still running. */

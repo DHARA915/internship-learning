@@ -12,7 +12,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ACCOUNT_COLUMNS, ACCOUNT_PRIMARY_COLUMN } from '../constants/columns';
 import { CreateAccountDialog } from '../components/CreateAccountDialog';
@@ -127,7 +127,7 @@ export default function UserListPage() {
       <CreateAccountDialog open={creating} onClose={() => setCreating(false)} onCreated={setTemp} />
       <EditRolesDialog account={editing} onClose={() => setEditing(null)} />
       <TemporaryPasswordDialog data={temp} onClose={() => setTemp(null)} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={busy}
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={busy}
         confirmLabel={confirm ? CONFIRM_TEXT[confirm.kind].label : ''}
         message={confirm ? CONFIRM_TEXT[confirm.kind].message(confirm.account.full_name) : ''}
         onConfirm={runConfirm} />

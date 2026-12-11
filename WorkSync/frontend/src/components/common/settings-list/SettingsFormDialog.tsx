@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/common/form-field';
+import { FormField, setServerErrors } from '@/components/common/form-field';
 import { ApiError } from '@/services/http/apiError';
 import { cn } from '@/lib/cn';
-import { isMissing, type SettingsField, type SettingsStep, type SettingsValue, type SettingsValues } from './settingsFields';
+import { isMissing, type SettingsField, type SettingsStep, type SettingsValues } from './settingsFields';
 
 interface SettingsFormDialogProps {
   open: boolean;
@@ -40,56 +43,57 @@ export function SettingsFormDialog({ open, onClose, resetKey, ...rest }: Setting
   );
 }
 
+/** The checks of a field list: every shown, required field must have something in it (a `selects` list at least `min` picks). */
+const settingsSchema = (fields: SettingsField[]) => z.record(z.string(), z.union([z.string(), z.boolean(), z.array(z.string())])).superRefine((values, context) => {
+  for (const settingsField of fields) {
+    if (settingsField.showIf && !settingsField.showIf(values)) continue;
+    if (!isMissing(settingsField, values[settingsField.name])) continue;
+    context.addIssue({
+      code: 'custom', path: [settingsField.name],
+      message: settingsField.type === 'selects' ? `Choose at least ${settingsField.min ?? 1} ${settingsField.label.toLowerCase()}s` : `${settingsField.label} is required`,
+    });
+  }
+});
+
 function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, steps, idPrefix = 'field', size }: Omit<SettingsFormDialogProps, 'open' | 'resetKey'>) {
-  const [values, setValues] = useState<SettingsValues>(initialValues);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState(false);
+  const { control, handleSubmit, reset, trigger, setError, clearErrors, formState: { isSubmitting: saving } } = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema(fields)), defaultValues: initialValues });
+  const values = useWatch({ control }) as SettingsValues;
   const [step, setStep] = useState(0);
   const visible = fields.filter((field) => !field.showIf || field.showIf(values));
   const shown = steps ? visible.filter((settingsField) => (settingsField.step ?? 0) === step) : visible;
   const lastStep = !steps || step === steps.length - 1;
   const wideForm = shown.length > 3;
 
-  const set = (name: string, settingsValue: SettingsValue) => {
-    setValues((previousValues) => ({ ...previousValues, [name]: settingsValue }));
-    if (errors[name]) setErrors(({ [name]: _gone, ...others }) => others);
-  };
-  const missingIn = (list: SettingsField[]) => Object.fromEntries(list.filter((settingsField) => isMissing(settingsField, values[settingsField.name]))
-    .map((settingsField) => [settingsField.name, settingsField.type === 'selects' ? `Choose at least ${settingsField.min ?? 1} ${settingsField.label.toLowerCase()}s` : `${settingsField.label} is required`]));
-
-  const next = () => {
-    const missing = missingIn(shown);
-    if (Object.keys(missing).length) setErrors(missing);
-    else setStep((previousStep) => previousStep + 1);
+  const next = async () => {
+    if (await trigger(shown.map((settingsField) => settingsField.name))) setStep((previousStep) => previousStep + 1);
   };
 
-  const save = async (addAnother: boolean) => {
-    const missing = missingIn(visible);
-    if (Object.keys(missing).length) { setErrors(missing); goToError(missing); return; }
-    setSaving(true);
-    try {
-      await onSubmit(values);
-      if (addAnother && onAddAnother) { setValues(onAddAnother(values)); setErrors({}); setStep(0); } else onClose();
-    } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.errors).length) { setErrors(err.errors); goToError(err.errors); }
-      else toast.error((err as Error).message, { duration: 8000 });
-    } finally {
-      setSaving(false);
-    }
-  };
   /** In a wizard, opens the first step with an error. */
-  const goToError = (errs: Record<string, string>) => {
+  const goToError = (errored: string[]) => {
     if (!steps) return;
-    const first = fields.filter((field) => errs[field.name]).map((field) => field.step ?? 0).sort()[0];
+    const first = fields.filter((field) => errored.includes(field.name)).map((field) => field.step ?? 0).sort()[0];
     if (first !== undefined) setStep(first);
   };
+
+  const save = (addAnother: boolean) => handleSubmit(
+    async (submitted) => {
+      try {
+        await onSubmit(submitted);
+        if (addAnother && onAddAnother) { reset(onAddAnother(submitted)); setStep(0); } else onClose();
+      } catch (error) {
+        if (error instanceof ApiError && setServerErrors(error, setError)) goToError(Object.keys(error.errors));
+        else toast.error((error as Error).message, { duration: 8000 });
+      }
+    },
+    (invalid) => goToError(Object.keys(invalid)),
+  )();
 
   return (
     <DialogContent title={title} size={size ?? (wideForm || steps ? 'lg' : 'md')} footer={
       <>
         {steps && step > 0 && <Button variant="secondary" disabled={saving} onClick={() => setStep((previousStep) => previousStep - 1)}><ChevronLeft className="size-4" /> Back</Button>}
         {!lastStep ? (
-          <Button onClick={next}>Next <ChevronRight className="size-4" /></Button>
+          <Button onClick={() => void next()}>Next <ChevronRight className="size-4" /></Button>
         ) : (
           <>
             {onAddAnother && <Button variant="soft" disabled={saving} onClick={() => void save(true)}>Save And Add Another</Button>}
@@ -114,35 +118,38 @@ function Body({ title, fields, initialValues, onSubmit, onClose, onAddAnother, s
         </ol>
       )}
       <form noValidate className={cn('grid gap-4', wideForm && 'sm:grid-cols-2')}
-        onSubmit={(event) => { event.preventDefault(); if (lastStep) void save(false); else next(); }}>
-        {shown.map((settingsField, index) => {
-          const common = {
-            name: settingsField.name, id: `${idPrefix}-${settingsField.name}`, label: settingsField.label, required: settingsField.required, error: errors[settingsField.name],
-            disabled: settingsField.disabledIf?.(values), className: cn(settingsField.wide && 'sm:col-span-2'),
-          };
-          const settingsValue = values[settingsField.name];
-          switch (settingsField.type) {
-            case 'checkbox':
-              return <FormField key={settingsField.name} type="checkbox" {...common} value={Boolean(settingsValue)} onChange={(value) => set(settingsField.name, value)} helperText={settingsField.help} />;
-            case 'switch':
-              return <FormField key={settingsField.name} type="switch" {...common} help={settingsField.help} value={Boolean(settingsValue)} onChange={(value) => set(settingsField.name, value)} />;
-            case 'select':
-              return <FormField key={settingsField.name} type="select" {...common} help={settingsField.help} value={String(settingsValue ?? '')} onChange={(value) => set(settingsField.name, value ?? '')}
-                options={settingsField.options ?? []} placeholder={settingsField.placeholder ?? `---Choose ${settingsField.label}---`} clearable={!settingsField.required} />;
-            case 'multiselect':
-              return <FormField key={settingsField.name} type="multiselect" {...common} help={settingsField.help} value={(settingsValue as string[]) ?? []} onChange={(currentValues) => set(settingsField.name, currentValues)}
-                options={settingsField.options ?? []} placeholder={settingsField.placeholder ?? ''} />;
-            case 'selects':
-              return <SelectList key={settingsField.name} idPrefix={idPrefix} field={settingsField} value={(settingsValue as string[]) ?? []} error={errors[settingsField.name]} onChange={(currentValues) => set(settingsField.name, currentValues)} />;
-            case 'lines':
-              return <FormField key={settingsField.name} type="textarea" {...common} help={settingsField.help} rows={4} placeholder={settingsField.placeholder}
-                value={(settingsValue as string[]).join('\n')} onChange={(value) => set(settingsField.name, value.split('\n'))} />;
-            default:
-              return <FormField key={settingsField.name} type={settingsField.type} {...common} help={settingsField.help} value={String(settingsValue ?? '')} onChange={(value) => set(settingsField.name, value)}
-                maxLength={settingsField.maxLength} placeholder={settingsField.placeholder ?? settingsField.label} autoFocus={index === 0 && settingsField.type === 'text'}
-                inputClassName={settingsField.type === 'color' ? 'h-9 w-20 cursor-pointer p-1' : undefined} />;
-          }
-        })}
+        onSubmit={(event) => { event.preventDefault(); if (lastStep) void save(false); else void next(); }}>
+        {shown.map((settingsField, index) => (
+          <Controller key={settingsField.name} control={control} name={settingsField.name} render={({ field, fieldState }) => {
+            const change = (settingsValue: SettingsValues[string]) => { if (fieldState.error) clearErrors(settingsField.name); field.onChange(settingsValue); };
+            const common = {
+              name: settingsField.name, id: `${idPrefix}-${settingsField.name}`, label: settingsField.label, required: settingsField.required, error: fieldState.error?.message,
+              disabled: settingsField.disabledIf?.(values), className: cn(settingsField.wide && 'sm:col-span-2'), onBlur: field.onBlur, inputRef: field.ref,
+            };
+            const settingsValue = field.value;
+            switch (settingsField.type) {
+              case 'checkbox':
+                return <FormField type="checkbox" {...common} value={Boolean(settingsValue)} onChange={change} helperText={settingsField.help} />;
+              case 'switch':
+                return <FormField type="switch" {...common} help={settingsField.help} value={Boolean(settingsValue)} onChange={change} />;
+              case 'select':
+                return <FormField type="select" {...common} help={settingsField.help} value={String(settingsValue ?? '')} onChange={(value) => change(value ?? '')}
+                  options={settingsField.options ?? []} placeholder={settingsField.placeholder ?? `---Choose ${settingsField.label}---`} clearable={!settingsField.required} />;
+              case 'multiselect':
+                return <FormField type="multiselect" {...common} help={settingsField.help} value={(settingsValue as string[]) ?? []} onChange={change}
+                  options={settingsField.options ?? []} placeholder={settingsField.placeholder ?? ''} />;
+              case 'selects':
+                return <SelectList idPrefix={idPrefix} field={settingsField} value={(settingsValue as string[]) ?? []} error={fieldState.error?.message} onChange={change} />;
+              case 'lines':
+                return <FormField type="textarea" {...common} help={settingsField.help} rows={4} placeholder={settingsField.placeholder}
+                  value={((settingsValue as string[] | undefined) ?? []).join('\n')} onChange={(value) => change(value.split('\n'))} />;
+              default:
+                return <FormField type={settingsField.type} {...common} help={settingsField.help} value={String(settingsValue ?? '')} onChange={change}
+                  maxLength={settingsField.maxLength} placeholder={settingsField.placeholder ?? settingsField.label} autoFocus={index === 0 && settingsField.type === 'text'}
+                  inputClassName={settingsField.type === 'color' ? 'h-9 w-20 cursor-pointer p-1' : undefined} />;
+            }
+          }} />
+        ))}
         <Button variant="bare" type="submit" className="hidden" />
       </form>
     </DialogContent>

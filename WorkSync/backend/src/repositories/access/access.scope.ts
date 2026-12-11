@@ -42,3 +42,13 @@ export async function employeesInScope(ids: number[], ctx: ScopeCtx): Promise<bo
   const [row] = await applyEmployeeScope(db('employees as e').whereIn('e.id', unique), 'e.id', ctx).count<{ count: string }[]>('e.id as count');
   return Number(row?.count ?? 0) === unique.length;
 }
+
+/**
+ * Narrows a query on `employees as e` to my own rows (`own`) or my team's, without mine (`team`); `ctx` carries the permission's scope.
+ * Pages with "My ..." and a second tab for the team (Attendances, Leave Balance) use it.
+ */
+export function applyOwnOrTeam<T extends Knex.QueryBuilder>(queryBuilder: T, view: 'own' | 'team', ctx: ScopeCtx): T {
+  if (view === 'own') return queryBuilder.where('e.id', ctx.employeeId ?? 0) as T;
+  const scoped = applyEmployeeScope(queryBuilder, 'e.id', ctx);
+  return (ctx.employeeId ? scoped.whereNot('e.id', ctx.employeeId) : scoped) as T;
+}

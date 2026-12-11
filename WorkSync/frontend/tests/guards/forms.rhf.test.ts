@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Every form is a react-hook-form form (see CLAUDE.md, "Forms"): a `<form>` or a `FormField` that edits values must live in a component
+ * that uses `useForm` (or `ControlledField`). The files below use `FormField` only as a single filter, picker or search control, not to enter
+ * data to save; adding a file here is a decision that shows in review.
+ */
+const SINGLE_CONTROLS = new Set([
+  'components/common/EmployeesField/EmployeePickerDialog.tsx', 'components/common/EmployeesField/EmployeesField.tsx', 'components/common/FilterDrawer/FilterDrawer.tsx',
+  'components/common/Pagination.tsx', 'components/common/PasswordInput.tsx', 'components/common/calendar/MonthPicker.tsx', 'components/common/dashboard/CustomizeDashboard.tsx',
+  'modules/attendance/submodules/calendar/pages/AttendanceCalendarPage.tsx', 'modules/leave/submodules/calendar/pages/LeaveCalendarPage.tsx',
+  'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
+  'modules/employee/submodules/policies-discipline/components/faq/FaqTagFilter.tsx', 'modules/payroll/submodules/contracts/constants/columns.tsx',
+  'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
+  // The field components themselves.
+  'components/common/form-field/FormField.tsx', 'components/common/form-field/FieldWrapper.tsx',
+]);
+// Every component's source text, read at build time (no Node types needed).
+const SOURCES = import.meta.glob<string>('../../src/**/*.tsx', { query: '?raw', import: 'default', eager: true });
+const relative = (file: string) => file.replace('../../src/', '');
+const sourceFiles = () => Object.keys(SOURCES).filter((file) => !/\.test\.tsx$/.test(file) && !relative(file).startsWith('components/ui/') && !relative(file).includes('/form-field/'));
+const codeOf = (file: string) => SOURCES[file] ?? '';
+const usesRhf = (code: string) => /\buseForm\b|\bControlledField\b|\buseFormContext\b|\bController\b|\bUseFormReturn\b/.test(code);
+
+describe('forms use react-hook-form', () => {
+  const files = sourceFiles();
+
+  it('every <form> is in a component that uses useForm', () => {
+    const offenders = files.filter((file) => /<form[\s>]/.test(codeOf(file)) && !usesRhf(codeOf(file))).map(relative);
+    expect(offenders).toEqual([]);
+  });
+
+  it('every component that edits values with FormField uses useForm (or is a listed filter / picker control)', () => {
+    const offenders = files.filter((file) => {
+      const code = codeOf(file);
+      return /<FormField\b/.test(code) && !usesRhf(code) && !SINGLE_CONTROLS.has(relative(file));
+    }).map(relative);
+    expect(offenders).toEqual([]);
+  });
+
+  it('the list of single controls has no file that is gone or now uses a form', () => {
+    const known = new Set(Object.keys(SOURCES).map(relative));
+    const stale = [...SINGLE_CONTROLS].filter((file) => !known.has(file) && !file.includes('/form-field/'));
+    expect(stale).toEqual([]);
+  });
+});

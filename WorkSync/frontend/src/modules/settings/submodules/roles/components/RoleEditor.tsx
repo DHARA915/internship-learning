@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, LoaderCircle, Lock, Trash2 } from 'lucide-react';
 import type { FieldAccess, FieldGroup, Scope } from '@/modules/auth';
@@ -7,14 +9,16 @@ import { useRoleMutations } from '@/hooks/queries/settings/useRoles';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
-import { FormField } from '@/components/common/form-field';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
-import { ApiError } from '@/services/http/apiError';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
 import {
   FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, SCOPE_LABEL, SCOPE_ORDER, scopeRank,
 } from '../constants/role.labels';
+import { roleEditorSchema, type RoleEditorValues } from '../schemas/role.schema';
 import type { FeatureDef, Role, RoleCatalog } from '../types/role.types';
+
+const valuesOf = (role: Role): RoleEditorValues => ({ name: role.name, description: role.description ?? '', grants: role.grants, fields: role.fields });
 
 interface Inherited { grants: Record<string, Scope>; fields: Record<FieldGroup, FieldAccess> }
 
@@ -38,12 +42,11 @@ interface Props { role: Role; roles: Role[]; catalog: RoleCatalog; onDeleted: ()
 export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   const { scopeOf, isSuperAdmin, fields: myFields } = usePermission();
   const { update, remove } = useRoleMutations();
-  const [name, setName] = useState(role.name);
-  const [description, setDescription] = useState(role.description ?? '');
-  const [grants, setGrants] = useState<Record<string, Scope>>(role.grants);
-  const [fields, setFields] = useState(role.fields);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { control, handleSubmit, reset, setError, setValue, formState: { isDirty: dirty } } = useForm<RoleEditorValues>({ resolver: zodResolver(roleEditorSchema), defaultValues: valuesOf(role) });
+  const [grants, fields] = useWatch({ control, name: ['grants', 'fields'] });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // After a save the role comes back from the server: it becomes the new starting point, and anything still being edited stays.
+  useEffect(() => { reset(valuesOf(role), { keepDirtyValues: true }); }, [role, reset]);
   const readOnly = !!role.edit_block;
   const inherited = useMemo(() => inheritedOf(role, roles), [role, roles]);
   const parent = roles.find((currentRole) => currentRole.id === role.parent_role_id);
@@ -61,16 +64,13 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
     }
     return [...out].map(([module, subs]) => ({ module, subs: [...subs].map(([name, features]) => ({ name, features })) }));
   }, [catalog]);
-  const dirty = name !== role.name || description !== (role.description ?? '') || JSON.stringify(grants) !== JSON.stringify(role.grants)
-    || JSON.stringify(fields) !== JSON.stringify(role.fields);
-
   // Nobody can hand out a scope wider than their own (the server checks this too).
   const maxScope = (key: string) => (isSuperAdmin ? 'all' : scopeOf(key));
-  const setGrant = (key: string, value: string) => setGrants((previousGrants) => {
-    const next = { ...previousGrants };
+  const setGrant = (key: string, value: string) => {
+    const next = { ...grants };
     if (value) next[key] = value as Scope; else delete next[key];
-    return next;
-  });
+    setValue('grants', next, { shouldDirty: true });
+  };
 
   // Modules / submodules expanded in the grid (modules start open, submodules closed).
   const allGroups = useMemo(() => modules.flatMap((module) => [module.module, ...module.subs.map((sub) => `${module.module}/${sub.name}`)]), [modules]);
@@ -106,13 +106,13 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
     </tr>
   );
 
-  const save = () => update.mutate(
-    { id: role.id, input: { name: name.trim(), description: description.trim() || null, grants: Object.entries(grants).map(([key, scope]) => ({ key, scope })), fields } },
+  const save = handleSubmit((values) => update.mutate(
+    { id: role.id, input: { name: values.name.trim(), description: values.description.trim() || null, grants: Object.entries(values.grants).map(([key, scope]) => ({ key, scope })), fields: values.fields } },
     {
-      onSuccess: () => { toast.success('Role saved. Changes apply right away.'); setErrors({}); },
-      onError: (err) => (err instanceof ApiError && Object.keys(err.errors).length ? setErrors(err.errors) : toast.error(err.message)),
+      onSuccess: () => { toast.success('Role saved. Changes apply right away.'); reset(values); },
+      onError: (error) => { if (!setServerErrors(error, setError)) toast.error(error.message); },
     },
-  );
+  ));
 
   if (role.grants_all) {
     return (
@@ -129,9 +129,9 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
       {readOnly && <p className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs"><Info className="size-3.5 shrink-0 text-primary" />{role.edit_block}</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <FormField name="role-name" label="Role name" required value={name} onChange={setName} maxLength={100} error={errors.name}
+        <ControlledField control={control} name="name" label="Role name" required maxLength={100}
           disabled={readOnly || role.is_system} helperText={role.is_system ? 'System roles keep their name.' : undefined} />
-        <FormField name="role-description" label="Description" value={description} onChange={setDescription} maxLength={255} disabled={readOnly} />
+        <ControlledField control={control} name="description" label="Description" maxLength={255} disabled={readOnly} />
       </div>
 
       <section aria-labelledby="perm-heading" className="space-y-2">
@@ -184,7 +184,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
           {catalog.field_groups.map((field_group) => (
             <label key={field_group} className="block space-y-1">
               <span className="text-xs font-semibold">{FIELD_GROUP_LABEL[field_group].label}</span>
-              <Select value={fields[field_group]} disabled={readOnly} onChange={(event) => setFields((previousFields) => ({ ...previousFields, [field_group]: event.target.value as FieldAccess }))}>
+              <Select value={fields[field_group]} disabled={readOnly} onChange={(event) => setValue('fields', { ...fields, [field_group]: event.target.value as FieldAccess }, { shouldDirty: true })}>
                 {FIELD_ACCESS_ORDER.map((fieldAccess) => (
                   <option key={fieldAccess} value={fieldAccess} disabled={!isSuperAdmin && FIELD_ACCESS_ORDER.indexOf(fieldAccess) > FIELD_ACCESS_ORDER.indexOf(myFields[field_group])}>
                     {FIELD_ACCESS_LABEL[fieldAccess]}{fieldAccess === 'hidden' && inherited.fields[field_group] !== 'hidden' ? ` (inherits ${FIELD_ACCESS_LABEL[inherited.fields[field_group]]})` : ''}
@@ -205,15 +205,15 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
           ) : <span />}
           <div className="flex gap-2">
             <Button variant="secondary" disabled={!dirty || update.isPending}
-              onClick={() => { setName(role.name); setDescription(role.description ?? ''); setGrants(role.grants); setFields(role.fields); setErrors({}); }}>Discard</Button>
-            <Button onClick={save} disabled={!dirty || update.isPending}>
+              onClick={() => reset(valuesOf(role))}>Discard</Button>
+            <Button onClick={() => void save()} disabled={!dirty || update.isPending}>
               {update.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} Save
             </Button>
           </div>
         </div>
       )}
 
-      <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={remove.isPending} confirmLabel="Delete"
+      <ActionDialog open={confirmDelete} onOpenChange={setConfirmDelete} busy={remove.isPending} confirmLabel="Delete"
         message={`Delete the role "${role.name}"? This cannot be undone.`}
         onConfirm={() => remove.mutate(role.id, {
           onSuccess: () => { toast.success('Role deleted.'); setConfirmDelete(false); onDeleted(); },
@@ -235,9 +235,9 @@ function GroupRow({ level, label, open, onToggle, span, count }: GroupRowProps) 
           className={cn('sticky left-0 flex items-center gap-2 py-2 pr-3 hover:text-primary', module ? 'pl-3 text-[12.5px] font-semibold tracking-wide uppercase' : 'pl-6 text-[12px] font-semibold')}>
           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
           {label}
-          <span className={cn('rounded-full px-2 py-0.5 text-[10.5px] font-semibold normal-case tracking-normal', count.granted ? 'bg-primary/10 text-primary' : 'bg-card text-muted-foreground')}>
+          <Badge tone={count.granted ? 'accent' : 'neutral'} size="xs" className="normal-case tracking-normal">
             {count.granted}/{count.total}
-          </span>
+          </Badge>
         </Button>
       </th>
     </tr>

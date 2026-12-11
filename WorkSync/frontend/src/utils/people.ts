@@ -1,3 +1,5 @@
+import type { ScopedLookups } from '@/modules/employee';
+
 /**
  * Narrows a list of people (reporting managers, employees) to one department when a department is chosen in a filter; with none chosen the
  * whole list stays. Used so the Reporting Manager dropdown only offers the managers of the selected department.
@@ -32,4 +34,16 @@ export function narrowToPeople<Lists extends WorkInfoLists>(lists: Lists, people
     employeeTypes: keep(lists.employeeTypes, (person) => person.employee_type_id), jobPositions: keep(lists.jobPositions, (person) => person.job_position_id),
     jobRoles: keep(lists.jobRoles, (person) => person.job_role_id),
   };
+}
+
+/**
+ * The filter options that fit the viewer: on a team list the viewer's own days are never in the list, so they are not offered in Employee,
+ * and only the departments of the people the viewer's scope reaches are offered (a department nobody in scope belongs to could only give an empty list).
+ */
+export function lookupsForView(lookups: ScopedLookups | undefined, team: boolean, viewerId: number | null): ScopedLookups | undefined {
+  if (!lookups) return lookups;
+  const employees = team && viewerId !== null ? lookups.employees.filter((person) => person.id !== viewerId) : lookups.employees;
+  const departmentIds = new Set(lookups.employees.map((person) => person.department_id));
+  const departments = lookups.employees.length ? lookups.departments.filter((department) => departmentIds.has(department.id)) : lookups.departments;
+  return { ...lookups, employees, departments };
 }

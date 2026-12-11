@@ -11,7 +11,7 @@ import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useE
 import { useEmployeeNeighbours, usePrefetchEmployees } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { PageLoader } from '@/components/common/PageLoader';
 import { NoAccess } from '@/components/common/can';
 import { ApiError } from '@/services/http/apiError';
@@ -28,7 +28,9 @@ import { BonusPointsTab } from '../components/profile/BonusPointsTab';
 import { StaticTab } from '../components/profile/StaticTab';
 import { WorkTypeShiftTab } from '../components/profile/WorkTypeShiftTab';
 import { AttendanceTab } from '../components/profile/AttendanceTab';
+import { LeaveTab } from '../components/profile/LeaveTab';
 import { ATTENDANCE_TAB_PERMISSIONS } from '../constants/attendanceTab';
+import { LEAVE_TAB_PERMISSIONS } from '../constants/leaveTab';
 import { WORK_TYPE_SHIFT_PERMISSIONS } from '../constants/workTypeShift';
 import type { EmployeeDetail } from '../types/employee.types';
 
@@ -41,6 +43,7 @@ function TabBody({ tab, detail, name }: { tab: ProfileTab; detail: EmployeeDetai
     case 'groups-permissions': return <GroupsPermissionsTab detail={detail} />;
     case 'work-type-shift': return <WorkTypeShiftTab employeeId={id} />;
     case 'attendance': return <AttendanceTab employeeId={id} />;
+    case 'leave': return <LeaveTab employeeId={id} />;
     case 'note': return <NotesTab employeeId={id} name={name} />;
     case 'documents': return <DocumentsTab employeeId={id} />;
     case 'history': return <HistoryTab employeeId={id} name={name} />;
@@ -75,8 +78,8 @@ export default function EmployeeProfilePage() {
   const { tabs: allTabs, chooser } = useProfileTabs();
   const { reaches, isSelf } = usePermission();
   // Notes / Documents tabs need their own view permission.
-  // Work Type & Shift opens when any of its lists (requests, swaps, rotations) may be viewed for this employee.
-  const tabNeeds: Record<string, string[]> = { note: [PERMISSIONS.note.view], documents: [PERMISSIONS.document.view], 'work-type-shift': WORK_TYPE_SHIFT_PERMISSIONS, attendance: ATTENDANCE_TAB_PERMISSIONS };
+  // Work Type & Shift opens when any of its lists (requests, swaps, rotations) may be viewed for this employee; Attendance and Leave likewise.
+  const tabNeeds: Record<string, string[]> = { note: [PERMISSIONS.note.view], documents: [PERMISSIONS.document.view], 'work-type-shift': WORK_TYPE_SHIFT_PERMISSIONS, attendance: ATTENDANCE_TAB_PERMISSIONS, leave: LEAVE_TAB_PERMISSIONS };
   const tabs = allTabs.filter((allTab) => !allTab.live || !tabNeeds[allTab.live] || tabNeeds[allTab.live]!.some((tabNeed) => reaches(tabNeed, id)));
   const tabId = tabs.some((tab) => tab.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   usePrefetchEmployees([prevId, nextId], tabId);
@@ -136,7 +139,7 @@ export default function EmployeeProfilePage() {
           </TabsContent>
         ))}
       </Tabs>
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={mutations.remove.isPending || mutations.setActive.isPending}
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={mutations.remove.isPending || mutations.setActive.isPending}
         confirmLabel={confirm === 'delete' ? 'Delete' : active ? 'Archive' : 'Un-archive'}
         message={confirm === 'delete' ? `Do you want to delete "${data.summary.full_name}"? This cannot be undone.`
           : `Do you want to ${active ? 'archive' : 'un-archive'} "${data.summary.full_name}"?`}

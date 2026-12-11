@@ -199,7 +199,7 @@ backend/src/permissions/
   changes made in **Settings → Roles & permissions**. No migration is needed for a new permission; write one only to rename or
   remove a key (so existing grants move with it).
 - The role editor takes module and action labels from the server, so a new module appears there by itself.
-- `tests/unit/permissions.registry.test.ts` fails if a key is declared twice, a default grant or typed key points to a missing
+- `backend/tests/unit/access/permissions/permissions.registry.test.ts` fails if a key is declared twice, a default grant or typed key points to a missing
   permission, an action has no label, or any backend or frontend code uses a key the registry does not declare.
 
 **Adding a module:** create `modules/<module>.permissions.ts` (copy `payroll.permissions.ts`), add it to `MODULE_DEFS` in

@@ -8,7 +8,7 @@ import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
 import { Avatar } from '@/components/ui/avatar';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import type { EmployeeDetail } from '../../types/employee.types';
-import { ColorTag } from '@/components/common/ColorTag';
+import { Badge } from '@/components/ui/badge';
 
 /** Tag colour when none is set (Horilla blue). */
 const DEFAULT_TAG_COLOR = '#2f6fed';
@@ -107,7 +107,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Joining Date" value={formatDate(work?.date_joining)} />
             <Row label="End Date" value={formatDate(work?.contract_end_date)} />
             <Row label="Tags" value={tags.length ? (
-              <span className="flex flex-wrap justify-end gap-1">{tags.map((tag) => <ColorTag key={tag.id} name={tag.name} color={tag.color ?? DEFAULT_TAG_COLOR} />)}</span>
+              <span className="flex flex-wrap justify-end gap-1">{tags.map((tag) => <Badge key={tag.id} size="xs" color={tag.color ?? DEFAULT_TAG_COLOR} title={tag.name} className="max-w-[120px] truncate">{tag.name}</Badge>)}</span>
             ) : null} />
           </Group>
         </Card>

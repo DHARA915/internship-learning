@@ -3,8 +3,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { CREDIT_LABEL, CREDIT_TONE, formatHoursMinutes, shortTime } from '../../../shared/attendance.format';
-import { STATE_LOOK } from '../../../shared/stateColors';
-import { StateBadge } from '../../../shared/StateBadge';
+import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
+import { leaveMarkLabel } from '../../../shared/leaveMark';
 import type { AttendanceDay, OvertimeStatus } from '../types/attendance.types';
 
 const nameWithBadge = (row: AttendanceDay) => `${row.employee.name}${row.employee.badge_id ? ` (${row.employee.badge_id})` : ''}`;
@@ -32,6 +32,7 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
   { key: 'check_in_time', header: 'Check-In', width: 100, text: (row) => shortTime(row.check_in_time) ?? '-' },
   { key: 'check_out_time', header: 'Check-Out', width: 100, text: (row) => (row.clock_status === 'working' ? 'Running' : (shortTime(row.check_out_time) ?? '-')) },
   { key: 'shift', header: 'Shift', width: 140, text: (row) => row.shift?.name ?? '-' },
+  { key: 'leave', header: 'Leave', width: 170, text: (row) => (row.leave ? leaveMarkLabel(row.leave) : '-'), cell: (row) => (row.leave ? <Badge tone={STATE_TONE.leave}>{leaveMarkLabel(row.leave)}</Badge> : <span>-</span>) },
   { key: 'worked_minutes', header: 'At Work', width: 90, text: (row) => formatHoursMinutes(row.worked_minutes) },
   { key: 'break_minutes', header: 'Break', width: 80, text: (row) => minutesOrDash(row.break_minutes) },
   { key: 'late_minutes', header: 'Late', width: 80, text: (row) => minutesOrDash(row.late_minutes), cell: (row) => <span className={cn(row.late_minutes > 0 && 'text-destructive')}>{minutesOrDash(row.late_minutes)}</span> },
@@ -47,7 +48,7 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
     cell: (row) => (
       <span className="flex items-center gap-1.5">
         <span className="tabular-nums">{row.ot_status === 'approved' ? formatHoursMinutes(row.approved_overtime_minutes) : minutesOrDash(row.overtime_minutes)}</span>
-        {row.ot_status !== 'none' && <StateBadge state={OVERTIME_STATE[row.ot_status]}>{OVERTIME_LABEL[row.ot_status]}</StateBadge>}
+        {row.ot_status !== 'none' && <Badge tone={STATE_TONE[OVERTIME_STATE[row.ot_status]]}>{OVERTIME_LABEL[row.ot_status]}</Badge>}
       </span>
     ),
   },
@@ -55,13 +56,13 @@ export const ATTENDANCE_COLUMNS: DataTableColumn<AttendanceDay>[] = [
     key: 'status', header: 'Day Status', width: 250,
     text: (row) => (row.clock_status === 'working' ? 'Working' : row.is_validated ? 'Confirmed' : row.open_request ? 'Request waiting' : 'Pending'),
     cell: (row) => {
-      if (row.clock_status === 'working') return <StateBadge state="working">Working</StateBadge>;
-      if (row.is_validated) return <StateBadge state="confirmed">Confirmed</StateBadge>;
+      if (row.clock_status === 'working') return <Badge tone={STATE_TONE.working}>Working</Badge>;
+      if (row.is_validated) return <Badge tone={STATE_TONE.confirmed}>Confirmed</Badge>;
       // Once a request has been made, that is all there is to say: it is waiting for a decision (hover for why the day was Pending).
       const why = row.pending_reasons.map((reason) => reason.label).join('\n');
       return row.open_request
-        ? <StateBadge state="waiting" title={`${row.open_request.kind === 'confirmation' ? 'A confirmation request' : 'A time change request'} is waiting for a decision${why ? `\n${why}` : ''}`}>Request waiting</StateBadge>
-        : <StateBadge state="pending" title={why}>Pending</StateBadge>;
+        ? <Badge tone={STATE_TONE.waiting} title={`${row.open_request.kind === 'confirmation' ? 'A confirmation request' : 'A time change request'} is waiting for a decision${why ? `\n${why}` : ''}`}>Request waiting</Badge>
+        : <Badge tone={STATE_TONE.pending} title={why}>Pending</Badge>;
     },
   },
 ];

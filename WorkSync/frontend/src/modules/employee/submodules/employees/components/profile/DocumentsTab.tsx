@@ -1,67 +1,63 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { Check, Download, FileText, FolderOpen, ImageIcon, LoaderCircle, Plus, Trash2, Upload } from 'lucide-react';
-import { ApiError } from '@/services/http/apiError';
 import { formatDateTime } from '@/utils/date';
 import { useDocumentMutations, useEmployeeDocuments } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { Button } from '@/components/ui/button';
-import { FieldWrapper, FormField } from '@/components/common/form-field';
+import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
+import { documentUploadSchema, type DocumentUploadValues } from '../../schemas/profile.schema';
 
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 const MAX_BYTES = 10 * 1024 * 1024;
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-type Errors = { title?: string; document?: string };
-
 /** Upload dialog: title + one PDF / image (max 10 MB). */
 function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open: boolean; onClose: () => void }) {
   const { upload } = useDocumentMutations(employeeId);
-  const [title, setTitle] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [errors, setErrors] = useState<Errors>({});
+  const { control, handleSubmit, reset, setError, setValue, getValues } = useForm<DocumentUploadValues>({ resolver: zodResolver(documentUploadSchema), defaultValues: { title: '', document: null } });
   const input = useRef<HTMLInputElement>(null);
-  const reset = () => { setTitle(''); setFile(null); setErrors({}); };
+  const clear = () => reset({ title: '', document: null });
 
   const pick = (currentFile: File | undefined) => {
     if (!currentFile) return;
-    if (!ACCEPT.split(',').includes(currentFile.type)) return setErrors((previousErrors) => ({ ...previousErrors, document: 'Upload a PDF, JPG, PNG or WebP file' }));
-    if (currentFile.size > MAX_BYTES) return setErrors((previousErrors) => ({ ...previousErrors, document: 'Document must be 10 MB or smaller' }));
-    setFile(currentFile); setErrors((previousErrors) => ({ ...previousErrors, document: undefined }));
-    if (!title.trim()) setTitle(currentFile.name.replace(/\.[^.]+$/, '').slice(0, 150));
+    if (!ACCEPT.split(',').includes(currentFile.type)) return setError('document', { message: 'Upload a PDF, JPG, PNG or WebP file' });
+    if (currentFile.size > MAX_BYTES) return setError('document', { message: 'Document must be 10 MB or smaller' });
+    setValue('document', currentFile, { shouldValidate: true });
+    if (!getValues('title').trim()) setValue('title', currentFile.name.replace(/\.[^.]+$/, '').slice(0, 150), { shouldValidate: true });
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const next: Errors = { title: title.trim() ? undefined : 'This field is required', document: file ? undefined : 'Choose a file to upload' };
-    setErrors(next);
-    if (next.title || next.document || !file) return;
-    upload.mutate({ title: title.trim(), file }, {
-      onSuccess: () => { toast.success('Document uploaded successfully.'); reset(); onClose(); },
-      onError: (err) => (err instanceof ApiError && Object.keys(err.errors).length ? setErrors(err.errors) : toast.error(err.message)),
+  const submit = handleSubmit((values) => {
+    if (!values.document) return;
+    upload.mutate({ title: values.title.trim(), file: values.document }, {
+      onSuccess: () => { toast.success('Document uploaded successfully.'); clear(); onClose(); },
+      onError: (error) => { if (!setServerErrors(error, setError)) toast.error(error.message); },
     });
-  };
+  });
 
   return (
-    <Dialog open={open} onOpenChange={(currentOpen) => { if (!currentOpen && !upload.isPending) { reset(); onClose(); } }}>
+    <Dialog open={open} onOpenChange={(currentOpen) => { if (!currentOpen && !upload.isPending) { clear(); onClose(); } }}>
       {open && (
         <DialogContent title="Upload Document" size="sm">
-          <form noValidate onSubmit={submit} className="space-y-4">
-            <FormField type="text" id="doc-title" name="title" label="Title" placeholder="e.g. Passport" maxLength={150}
-              value={title} onChange={(value) => setTitle(value)} error={errors.title} required />
-            <FieldWrapper id="doc-file" label="Document" error={errors.document} required>
-              <Button variant="bare" id="doc-file" type="button" onClick={() => input.current?.click()}
-                onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); pick(event.dataTransfer.files[0]); }}
-                className={`flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed px-3 py-5 text-xs hover:border-primary hover:bg-accent ${errors.document ? 'border-destructive' : 'border-input'}`}>
-                <Upload className="size-5 text-primary" />
-                {file ? <span className="font-medium">{file.name} · {size(file.size)}</span> : <span>Drop a file here or <span className="text-primary">browse</span></span>}
-                <span className="text-muted-foreground">PDF, JPG, PNG or WebP · up to 10 MB</span>
-              </Button>
-              <input ref={input} type="file" accept={ACCEPT} hidden aria-label="Document file" onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
-            </FieldWrapper>
+          <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="space-y-4">
+            <ControlledField control={control} name="title" type="text" id="doc-title" label="Title" placeholder="e.g. Passport" maxLength={150} required />
+            <Controller control={control} name="document" render={({ field, fieldState }) => (
+              <FieldWrapper id="doc-file" label="Document" error={fieldState.error?.message} required>
+                <Button variant="bare" id="doc-file" type="button" onClick={() => input.current?.click()}
+                  onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); pick(event.dataTransfer.files[0]); }}
+                  className={`flex w-full flex-col items-center gap-1.5 rounded-md border border-dashed px-3 py-5 text-xs hover:border-primary hover:bg-accent ${fieldState.error ? 'border-destructive' : 'border-input'}`}>
+                  <Upload className="size-5 text-primary" />
+                  {field.value ? <span className="font-medium">{field.value.name} · {size(field.value.size)}</span> : <span>Drop a file here or <span className="text-primary">browse</span></span>}
+                  <span className="text-muted-foreground">PDF, JPG, PNG or WebP · up to 10 MB</span>
+                </Button>
+                <input ref={input} type="file" accept={ACCEPT} hidden aria-label="Document file" onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ''; }} />
+              </FieldWrapper>
+            )} />
             <div className="flex justify-end">
               <Button type="submit" disabled={upload.isPending}>
                 {upload.isPending ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />} {upload.isPending ? 'Uploading…' : 'Save'}
@@ -113,7 +109,7 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
         </ul>
       )}
       <UploadDialog employeeId={employeeId} open={uploading} onClose={() => setUploading(false)} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending} confirmLabel="Delete"
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending} confirmLabel="Delete"
         message={`Do you want to delete "${confirm?.title}"?`}
         onConfirm={() => confirm && remove.mutate(confirm.id, {
           onSuccess: () => { toast.success('Document deleted successfully.'); setConfirm(null); },

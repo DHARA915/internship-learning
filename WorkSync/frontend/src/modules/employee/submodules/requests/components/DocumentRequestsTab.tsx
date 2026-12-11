@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -19,12 +19,12 @@ import { DocumentGroupTable, type DocumentItemHandlers } from './DocumentGroupTa
 import { DocumentRequestFormDialog, type DocumentRequestFormTarget } from './DocumentRequestFormDialog';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
 import { DocumentItemDialog } from './DocumentItemDialog';
-import { DocumentRejectDialog } from './DocumentRejectDialog';
+import { rejectPrompt } from '@/components/common/actionText';
+import { plural } from '@/utils/plural';
 
 const documentRequestPermissions = PERMISSIONS.documentRequest;
 type Item = DocumentRequestItem;
 type Confirm = { message: string; label: string; run: () => Promise<string> } | null;
-const plural = (count: number, item: string) => `${count} ${item}${count === 1 ? '' : 's'}`;
 const has = (text: string, queryBuilder: string) => text.toLowerCase().includes(queryBuilder.toLowerCase());
 
 /**
@@ -172,10 +172,10 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
       <DocumentItemDialog item={shownItem} request={requestOf(shownItem)} items={openItems.length ? openItems : allItems} onNavigate={setViewing} onClose={() => setViewing(null)} {...handlers} />
       <DocumentRequestFormDialog target={form} onClose={() => setForm(null)} />
       <DocumentUploadDialog item={latest(uploading)} request={requestOf(uploading)} onClose={() => setUploading(null)} />
-      <DocumentRejectDialog open={!!rejecting} busy={busy}
+      <ActionDialog open={!!rejecting} message={rejectPrompt(rejecting?.length ?? 0, 'document').message} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={busy}
         title={rejecting?.length === 1 ? `Reject ${rejecting[0]!.employee.name}'s document` : `Reject ${plural(rejecting?.length ?? 0, 'document')}`}
-        onClose={() => setRejecting(null)}
-        onSubmit={(reason) => {
+        onOpenChange={(open) => !open && setRejecting(null)}
+        onConfirm={(reason) => {
           const list = rejecting ?? [];
           const one = list.length === 1 ? list[0]! : null;
           run(() => (one
@@ -184,7 +184,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
         }} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ConfirmDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.label} busy={busy}
+      <ActionDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.label} busy={busy}
         onConfirm={() => confirm && run(confirm.run)} onOpenChange={(currentOpen) => !currentOpen && !busy && setConfirm(null)} />
     </section>
   );

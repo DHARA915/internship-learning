@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
@@ -6,9 +8,10 @@ import { LoaderCircle, NotebookPen, Send, Trash2 } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { useEmployeeNotes, useNoteMutations } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Avatar } from '@/components/ui/avatar';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
+import { noteSchema, type NoteValues } from '../../schemas/profile.schema';
 
 const MAX = 2000;
 
@@ -16,30 +19,27 @@ const MAX = 2000;
 export function NotesTab({ employeeId, name }: { employeeId: number; name: string }) {
   const { data: notes, isPending } = useEmployeeNotes(employeeId);
   const mutations = useNoteMutations(employeeId);
-  const [text, setText] = useState('');
-  const [error, setError] = useState('');
   const [confirmId, setConfirmId] = useState<number | null>(null);
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<NoteValues>({ resolver: zodResolver(noteSchema), defaultValues: { note: '' } });
   const { reaches } = usePermission();
   const canAdd = reaches(PERMISSIONS.note.create, employeeId);
   const canDelete = reaches(PERMISSIONS.note.delete, employeeId);
+  const error = errors.note?.message;
 
-  const submit = (event?: FormEvent) => {
-    event?.preventDefault();
-    if (!text.trim()) { setError('Write a note first'); return; }
-    mutations.add.mutate(text.trim(), {
-      onSuccess: () => { setText(''); setError(''); toast.success('Note added successfully.'); },
+  const submit = handleSubmit((values) => {
+    mutations.add.mutate(values.note, {
+      onSuccess: () => { reset({ note: '' }); toast.success('Note added successfully.'); },
       onError: (err) => toast.error(err.message),
     });
-  };
+  });
 
   return (
     <div className="space-y-4">
       <h2 className="text-[15px] font-semibold">{name}&apos;s Notes</h2>
-      {canAdd && <form onSubmit={submit} noValidate>
+      {canAdd && <form onSubmit={(event) => { event.preventDefault(); void submit(); }} noValidate>
         <div className={`flex items-end gap-2 rounded-full border bg-muted px-4 py-1.5 focus-within:border-primary-hover ${error ? 'border-destructive' : 'border-transparent'}`}>
-          <textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} value={text}
-            onChange={(event) => { setText(event.target.value); if (error) setError(''); }}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); } }}
+          <textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} {...register('note')}
+            onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }}
             className="max-h-32 min-h-7 flex-1 resize-none bg-transparent py-1 text-[13px] outline-none field-sizing-content placeholder:text-muted-foreground" />
           <Button type="submit" variant="ghost" size="iconSm" aria-label="Add note" disabled={mutations.add.isPending} className="text-primary hover:bg-transparent hover:text-primary-hover disabled:opacity-50">
             {mutations.add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
@@ -70,7 +70,7 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
           ))}
         </ul>
       )}
-      <ConfirmDialog open={confirmId !== null} onOpenChange={(open) => !open && setConfirmId(null)} busy={mutations.remove.isPending} confirmLabel="Delete"
+      <ActionDialog open={confirmId !== null} onOpenChange={(open) => !open && setConfirmId(null)} busy={mutations.remove.isPending} confirmLabel="Delete"
         message="Do you want to delete this note?"
         onConfirm={() => confirmId !== null && mutations.remove.mutate(confirmId, {
           onSuccess: () => { toast.success('Note deleted successfully.'); setConfirmId(null); },

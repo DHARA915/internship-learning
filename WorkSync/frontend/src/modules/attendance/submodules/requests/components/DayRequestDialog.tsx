@@ -1,30 +1,32 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/common/form-field';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { formatDurationText, shortTime } from '../../../shared/attendance.format';
-import { ShiftBadge } from '../../../shared/ShiftBadge';
-import { StateBadge } from '../../../shared/StateBadge';
+import { shiftLabel } from '../../../shared/shiftLabel';
 import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
+import { dayRequestSchema, type AskType, type DayRequestRules, type DayRequestValues } from '../schemas/dayRequest.schema';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
+import { Badge } from '@/components/ui/badge';
+import { STATE_TONE } from '@/components/common/stateColors';
 
 /** `create` from a row knows the day; `create` from the Create button picks a date; `edit` keeps the request's own type. */
 export type DayRequestTarget = { mode: 'create'; day?: AttendanceDay } | { mode: 'edit'; row: AttendanceRequest } | null;
 
-type AskType = 'confirmation' | 'attendance';
-interface Values { date: string; type: AskType; reason: string; inDate: string; inTime: string; outDate: string; outTime: string }
 /** Times other than the shift's are allowed (a forgotten or late punch is the usual reason); the note says how they will count. */
-function shiftNote(shift: DayShift | null, values: Values): string {
+function shiftNote(shift: DayShift | null, values: DayRequestValues): string {
   if (!shift?.start_time || !shift.end_time) return 'You can ask for any times that really happened. The manager sees your reason.';
   const base = `Your shift is ${shift.start_time}–${shift.end_time}. You can ask for other times if that is what happened; the manager sees your reason.`;
   if (shift.end_time <= shift.start_time || !values.inTime || !values.outTime) return base;
   const flags = [values.inTime > shift.start_time && 'late', values.outDate === values.inDate && values.outTime < shift.end_time && 'early out'].filter(Boolean);
   return flags.length ? `${base} These times are outside the shift, so the day will show ${flags.join(' and ')}.` : base;
 }
-const EMPTY: Values = { date: '', type: 'attendance', reason: '', inDate: '', inTime: '', outDate: '', outTime: '' };
+const EMPTY: DayRequestValues = { date: '', type: 'attendance', reason: '', inDate: '', inTime: '', outDate: '', outTime: '' };
 
 /** Quick reasons per cause (tap to fill the reason, then add detail): the same causes the list gives for a Pending day. */
 const HINTS: Record<string, string[]> = {
@@ -45,20 +47,23 @@ const HINTS: Record<string, string[]> = {
 export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget; onClose: () => void }) {
   const editing = target?.mode === 'edit' ? target.row : null;
   const givenDay = target?.mode === 'create' ? target.day : undefined;
-  const [values, setValues] = useState(EMPTY);
   const [touched, setTouched] = useState({ type: false, times: false });
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const mutations = useAttendanceRequestMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
+  // What the day allows decides the rules, so the resolver reads the latest ones when the form is validated.
+  const rules = useRef<DayRequestRules>({ editing: false, waiting: false, running: false, confirmed: false, pending: false, hasDay: false });
+  const resolver: Resolver<DayRequestValues> = (formValues, context, options) => zodResolver(dayRequestSchema(rules.current))(formValues, context, options);
+  const { control, handleSubmit, reset, setError, setValue, getValues, formState: { errors } } = useForm<DayRequestValues>({ resolver, defaultValues: EMPTY });
+  const values = useWatch({ control }) as DayRequestValues;
+  const patch = (changes: Partial<DayRequestValues>) => { for (const [key, value] of Object.entries(changes) as [keyof DayRequestValues, string][]) setValue(key, value as never, { shouldValidate: !!errors[key] }); };
 
   useEffect(() => {
     if (!target) return;
-    setErrors({});
     setTouched({ type: target.mode === 'edit', times: target.mode === 'edit' });
-    setValues(target.mode === 'edit'
+    reset(target.mode === 'edit'
       ? { date: target.row.attendance_date, type: target.row.kind === 'confirmation' ? 'confirmation' : 'attendance', reason: target.row.description, inDate: target.row.check_in_date ?? '', inTime: target.row.check_in_time ?? '', outDate: target.row.check_out_date ?? '', outTime: target.row.check_out_time ?? '' }
       : { ...EMPTY, date: target.day?.attendance_date ?? '' });
-  }, [target]);
+  }, [target, reset]);
 
   // The day: handed over by the row, or looked up by the date typed. The list keeps the previous day on screen while the next loads, so check the date.
   const lookup = useAttendances({ view: 'own', date_from: values.date, date_to: values.date, page: 1, per_page: 1 }, !!target && !givenDay && !!values.date);
@@ -82,64 +87,50 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
   useEffect(() => {
     if (!target || touched.type || editing) return;
     const fits: AskType = pending && !reasons.some((reason) => reason.code === 'closed_automatically') ? 'confirmation' : 'attendance';
-    setValues((previous) => (previous.type === fits ? previous : { ...previous, type: fits }));
-  }, [target, touched.type, editing, pending, reasons]);
+    if (getValues('type') !== fits) setValue('type', fits);
+  }, [target, touched.type, editing, pending, reasons, getValues, setValue]);
 
   // A time change starts from the day's real first check-in and last check-out.
   useEffect(() => {
     if (!target || editing || touched.times || values.type !== 'attendance' || !firstIn) return;
-    setValues((previous) => (previous.inTime || !firstIn ? previous : {
-      ...previous, inDate: firstIn.check_in_date, inTime: firstIn.check_in_time.slice(0, 5), outDate: lastOut?.check_out_date ?? previous.outDate, outTime: lastOut?.check_out_time?.slice(0, 5) ?? previous.outTime,
-    }));
+    if (getValues('inTime')) return;
+    patch({ inDate: firstIn.check_in_date, inTime: firstIn.check_in_time.slice(0, 5), outDate: lastOut?.check_out_date ?? getValues('outDate'), outTime: lastOut?.check_out_time?.slice(0, 5) ?? getValues('outTime') });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- patch only wraps setValue
   }, [target, editing, touched.times, values.type, firstIn, lastOut]);
 
   const hints = useMemo(() => HINTS[mainReason] ?? HINTS.not_reviewed!, [mainReason]);
+  useEffect(() => {
+    rules.current = { editing: !!editing, waiting: !!waiting, running, confirmed, pending, hasDay: !!day };
+  }, [editing, waiting, running, confirmed, pending, day]);
   if (!target) return null;
-  const set = (patch: Partial<Values>) => setValues((previous) => ({ ...previous, ...patch }));
 
-  const submit = () => {
-    const found: Record<string, string> = {};
-    if (!values.date) found.date = 'Attendance date is required';
-    if (!values.reason.trim()) found.reason = 'Reason is required';
-    if (!editing && waiting) found.date = 'A request for this day is already waiting.';
-    if (!editing && running) found.date = 'You are still checked in on this day. Check out first.';
-    if (!editing && confirmed && !found.date) found.date = 'This day is already confirmed and cannot be changed.';
-    if (values.type === 'confirmation' && !editing && day && !pending && !confirmed && !found.date) found.type = 'This day cannot be confirmed yet.';
-    if (values.type === 'confirmation' && !editing && !day && !found.date) found.type = 'There is no attendance on this day to confirm.';
-    let body: RequestBody | null = null;
-    if (values.type === 'attendance') {
-      for (const [key, value] of [['inDate', values.inDate], ['inTime', values.inTime], ['outDate', values.outDate], ['outTime', values.outTime]] as const) if (!value) found[key] = 'Required';
-      const length = new Date(`${values.outDate}T${values.outTime}`).getTime() - new Date(`${values.inDate}T${values.inTime}`).getTime();
-      if (!found.inTime && !found.outTime && !(length >= 60_000)) found.outTime = 'Check-out must be at least 1 minute after check-in';
-      body = { kind: 'attendance', attendance_date: values.date, check_in_date: values.inDate, check_in_time: values.inTime, check_out_date: values.outDate, check_out_time: values.outTime, description: values.reason.trim() };
-    } else {
-      body = { kind: 'confirmation', attendance_date: values.date, description: values.reason.trim() };
-    }
-    setErrors(found);
-    if (Object.keys(found).length) return;
-    const noun = values.type === 'confirmation' ? 'Confirmation request' : 'Time change request';
+  const submit = handleSubmit((formValues) => {
+    const body: RequestBody = formValues.type === 'attendance'
+      ? { kind: 'attendance', attendance_date: formValues.date, check_in_date: formValues.inDate, check_in_time: formValues.inTime, check_out_date: formValues.outDate, check_out_time: formValues.outTime, description: formValues.reason.trim() }
+      : { kind: 'confirmation', attendance_date: formValues.date, description: formValues.reason.trim() };
+    const noun = formValues.type === 'confirmation' ? 'Confirmation request' : 'Time change request';
     const done = (message: string) => () => { toast.success(message); onClose(); };
-    const fail = (error: Error) => toast.error(error.message);
+    const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done(`${noun} updated.`), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done(`${noun} sent.`), onError: fail });
-  };
+  });
 
   const title = editing ? 'Update Request' : 'Ask About This Day';
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent size="lg" title={title} footer={(
         <>
-          {values.date && <ShiftBadge shift={shift} loading={!day && shiftLookup.isPending} />}
+          {values.date && (day || !shiftLookup.isPending) && <Badge className="mr-auto" title="The shift of this day">{shiftLabel(shift)}</Badge>}
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-          <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : editing ? 'Save' : 'Send Request'}</Button>
+          <Button disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : editing ? 'Save' : 'Send Request'}</Button>
         </>
       )}>
-        <div className="space-y-4">
+        <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           {!givenDay && !editing && (
-            <FormField type="date" name="date" id="dr-date" label="Attendance Date" required value={values.date} className="max-w-[240px]"
-              onChange={(value) => { setTouched({ type: false, times: false }); set({ date: value, inDate: '', inTime: '', outDate: '', outTime: '' }); }} error={errors.date} />
+            <ControlledField control={control} name="date" type="date" id="dr-date" label="Attendance Date" required className="max-w-[240px]"
+              onValueChange={() => { setTouched({ type: false, times: false }); patch({ inDate: '', inTime: '', outDate: '', outTime: '' }); }} />
           )}
-          {errors.date && (givenDay || editing) && <p className="text-xs text-destructive">{errors.date}</p>}
+          {errors.date && (givenDay || editing) && <p className="text-xs text-destructive">{errors.date.message}</p>}
 
           {values.date && (
             <section aria-label="This day" className="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm">
@@ -150,7 +141,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
                     <span>{day.shift?.name ?? 'No shift'}</span>
                     <span className="tabular-nums">{shortTime(day.check_in_time) ?? '-'} → {running ? 'Running' : (shortTime(day.check_out_time) ?? '-')}</span>
                     <span>Worked {formatDurationText(day.worked_minutes)}</span>
-                    {running ? <StateBadge state="working">Working</StateBadge> : confirmed ? <StateBadge state="confirmed">Confirmed</StateBadge> : <StateBadge state="pending">Pending</StateBadge>}
+                    {running ? <Badge tone={STATE_TONE.working}>Working</Badge> : confirmed ? <Badge tone={STATE_TONE.confirmed}>Confirmed</Badge> : <Badge tone={STATE_TONE.pending}>Pending</Badge>}
                   </p>
                   {pending && (
                     <div className="mt-2">
@@ -168,34 +159,35 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
             </section>
           )}
 
-          <FormField type="radio" name="type" id="dr-type" label="What do you want to ask?" value={values.type} disabled={!!editing} error={errors.type}
+          <ControlledField control={control} name="type" type="radio" id="dr-type" label="What do you want to ask?" disabled={!!editing}
             options={[
               { label: 'Confirm this day as it is. The hours are right, I only need to explain.', value: 'confirmation', disabled: !pending && !editing },
               { label: 'Change the check-in / check-out. A time is wrong or I forgot to check out.', value: 'attendance' },
             ]}
-            onChange={(value) => { setTouched((previous) => ({ ...previous, type: true })); set({ type: value as AskType }); }} />
+            onValueChange={() => setTouched((previous) => ({ ...previous, type: true }))} />
 
           {values.type === 'attendance' && (
             <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <FormField type="date" name="inDate" id="dr-in-date" label="Check-In Date" required value={values.inDate} onChange={(value) => { setTouched((previous) => ({ ...previous, times: true })); set({ inDate: value }); }} error={errors.inDate} />
-              <FormField type="time" name="inTime" id="dr-in-time" label="Check-In" required value={values.inTime} onChange={(value) => { setTouched((previous) => ({ ...previous, times: true })); set({ inTime: value }); }} error={errors.inTime} />
-              <FormField type="date" name="outDate" id="dr-out-date" label="Check-Out Date" required value={values.outDate} onChange={(value) => { setTouched((previous) => ({ ...previous, times: true })); set({ outDate: value }); }} error={errors.outDate} />
-              <FormField type="time" name="outTime" id="dr-out-time" label="Check-Out" required value={values.outTime} onChange={(value) => { setTouched((previous) => ({ ...previous, times: true })); set({ outTime: value }); }} error={errors.outTime}
+              <ControlledField control={control} name="inDate" type="date" id="dr-in-date" label="Check-In Date" required onValueChange={() => setTouched((previous) => ({ ...previous, times: true }))} />
+              <ControlledField control={control} name="inTime" type="time" id="dr-in-time" label="Check-In" required onValueChange={() => setTouched((previous) => ({ ...previous, times: true }))} />
+              <ControlledField control={control} name="outDate" type="date" id="dr-out-date" label="Check-Out Date" required onValueChange={() => setTouched((previous) => ({ ...previous, times: true }))} />
+              <ControlledField control={control} name="outTime" type="time" id="dr-out-time" label="Check-Out" required onValueChange={() => setTouched((previous) => ({ ...previous, times: true }))}
                 helperText="Only the first check-in and the last check-out of the day change. Check-ins in between stay." />
               <p className="text-xs text-text-soft sm:col-span-2" data-testid="shift-note">{shiftNote(shift, values)}</p>
             </div>
           )}
 
           <div>
-            <FormField type="textarea" name="reason" id="dr-reason" label="Reason" required rows={3} maxLength={1000} value={values.reason} onChange={(value) => set({ reason: value })} error={errors.reason}
+            <ControlledField control={control} name="reason" type="textarea" id="dr-reason" label="Reason" required rows={3} maxLength={1000}
               placeholder={values.type === 'confirmation' ? 'Why is the day right as it is? For example why you were late.' : 'Why do the times need to change?'} />
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Quick reasons">
               {hints.map((hint) => (
-                <Button key={hint} type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => set({ reason: values.reason.trim() ? `${values.reason.trim()}; ${hint}` : hint })}>{hint}</Button>
+                <Button key={hint} type="button" variant="outline" size="sm" className="h-7 px-2.5 text-xs" onClick={() => patch({ reason: values.reason.trim() ? `${values.reason.trim()}; ${hint}` : hint })}>{hint}</Button>
               ))}
             </div>
           </div>
-        </div>
+          <Button variant="bare" type="submit" className="hidden" />
+        </form>
       </DialogContent>
     </Dialog>
   );

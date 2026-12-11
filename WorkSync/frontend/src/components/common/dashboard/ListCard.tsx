@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { Badge } from '@/components/ui/badge';
 
 interface Props {
   title: string;
@@ -22,7 +23,7 @@ export function ListCard({ title, subtitle, count, to: linkTo, empty = 'Nothing 
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             {title}
-            {!!count && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white">{count}</span>}
+            {!!count && <Badge tone="primary" size="dot">{count}</Badge>}
           </h3>
           {subtitle && <p className="mt-0.5 text-xs text-text-soft">{subtitle}</p>}
         </div>

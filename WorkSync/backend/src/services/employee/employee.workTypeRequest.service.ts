@@ -42,11 +42,13 @@ async function reach(access: ResolvedAccess, key: string, employeeIds: number[])
  */
 async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
   const ids = rows.map((row) => row.employee.id);
+  await accessService.preloadRanks(ids);
   const [approve, edit, del] = await Promise.all([reach(access, workTypeRequestPermissions.approve, ids), reach(access, workTypeRequestPermissions.edit, ids), reach(access, workTypeRequestPermissions.delete, ids)]);
   const currentEmployeeId = access.all ? null : access.employeeId;
   const delScope = accessService.scopeOf(access, workTypeRequestPermissions.delete);
   return rows.map((row) => {
-    const decider = approve.has(row.employee.id) && row.employee.id !== currentEmployeeId;
+    // HR decides only for people below them on the HR ladder (access.service.ts).
+    const decider = approve.has(row.employee.id) && row.employee.id !== currentEmployeeId && accessService.mayActOn(access, row.employee.id);
     const pending = row.status === 'requested';
     return {
       ...row,

@@ -1,7 +1,7 @@
 import type { StaticTabConfig } from '../components/profile/StaticTab';
 
 /** Built in this module (real data). */
-export type LiveTab = 'about' | 'work-type-shift' | 'groups-permissions' | 'note' | 'documents' | 'history' | 'bonus-points' | 'attendance';
+export type LiveTab = 'about' | 'work-type-shift' | 'groups-permissions' | 'note' | 'documents' | 'history' | 'bonus-points' | 'attendance' | 'leave';
 
 export interface ProfileTab { id: string; label: string; live?: LiveTab; static?: StaticTabConfig }
 
@@ -15,7 +15,7 @@ export const PROFILE_TABS: ProfileTab[] = [
   { id: 'mail-log', label: 'Mail Log', static: {} },
   { id: 'history', label: 'History', live: 'history' },
   { id: 'scheduled-interviews', label: 'Scheduled Interviews', static: { columns: ['Candidate', 'Interviewer', 'Date', 'Time', 'Description', 'Status'], empty: 'No interviews have been scheduled' } },
-  { id: 'leave', label: 'Leave', static: { columns: ['Leave Type', 'Start Date', 'End Date', 'Requested Days', 'Status'] } },
+  { id: 'leave', label: 'Leave', live: 'leave' },
   { id: 'performance', label: 'Performance', static: { subTabs: ['Objectives', 'Feedback'], columns: ['Title', 'Managers', 'Key Results', 'Duration', 'Progress', 'Status'] } },
   { id: 'onboarding', label: 'Onboarding', static: { empty: 'No onboarding record found.', hint: 'This employee was not onboarded through a recruitment candidate.' } },
   { id: 'asset', label: 'Asset', static: { subTabs: ['Assets', 'Asset Request'], columns: ['Asset', 'Category', 'Warranty Expiry Date', 'Status', 'Assigned Date'] } },

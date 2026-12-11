@@ -7,6 +7,7 @@ import { startShiftRequestJob } from './jobs/shiftRequest.job.js';
 import { startWorkTypeRequestJob } from './jobs/workTypeRequest.job.js';
 import { startRotationAssignJob } from './jobs/rotationAssign.job.js';
 import { startAttendanceJob } from './jobs/attendance.job.js';
+import { startLeaveJob } from './jobs/leave.job.js';
 
 const server = createApp().listen(env.PORT, () => {
   logger.info(`${APP_NAME} API listening on http://localhost:${env.PORT}`);
@@ -15,6 +16,7 @@ const shiftRequestJob = startShiftRequestJob();
 const workTypeRequestJob = startWorkTypeRequestJob();
 const rotationAssignJob = startRotationAssignJob();
 const attendanceJob = startAttendanceJob();
+const leaveJob = startLeaveJob();
 
 /** Graceful shutdown: stop accepting requests, then close the DB pool. */
 function shutdown(signal: string) {
@@ -23,6 +25,7 @@ function shutdown(signal: string) {
   clearInterval(workTypeRequestJob);
   clearInterval(rotationAssignJob);
   clearInterval(attendanceJob);
+  clearInterval(leaveJob);
   server.close(async () => {
     await db.destroy();
     process.exit(0);

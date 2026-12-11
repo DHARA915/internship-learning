@@ -1,11 +1,17 @@
-import { useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { toast } from 'sonner';
 import { Lock, MessageSquare } from 'lucide-react';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
 import { EmptyState } from '@/components/common/EmptyState';
+import { ControlledField } from '@/components/common/form-field';
 import { formatDateTime } from '@/utils/date';
+
+const commentSchema = z.object({ comment: z.string().trim().min(1, 'Write a comment first.') });
+type CommentValues = z.infer<typeof commentSchema>;
 
 export interface RequestComment { id: number; comment: string; user_name: string | null; created_at: string }
 
@@ -28,17 +34,15 @@ interface Props {
  * A rejected request's comments are view only.
  */
 export function RequestComments({ open, emptyTitle, comments, loading, adding, onAdd, readOnly = false, onClose }: Props) {
-  const [text, setText] = useState('');
-  const input = useRef<HTMLInputElement>(null);
+  const { control, handleSubmit, reset, setFocus } = useForm<CommentValues>({ resolver: zodResolver(commentSchema), defaultValues: { comment: '' } });
 
-  const add = () => {
-    const value = text.trim();
-    if (!value) { toast.info('Write a comment first.'); input.current?.focus(); return; }
-    onAdd(value).then(() => { setText(''); toast.success('Comment added.'); }).catch((error: Error) => toast.error(error.message));
-  };
+  const add = handleSubmit(
+    (values) => { onAdd(values.comment).then(() => { reset({ comment: '' }); toast.success('Comment added.'); }).catch((error: Error) => toast.error(error.message)); },
+    () => { toast.info('Write a comment first.'); setFocus('comment'); },
+  );
 
   return (
-    <Sheet open={open} onOpenChange={(currentOpen) => { if (!currentOpen) { setText(''); onClose(); } }}>
+    <Sheet open={open} onOpenChange={(currentOpen) => { if (!currentOpen) { reset({ comment: '' }); onClose(); } }}>
       {/* Above the details dialog, so it can be written in while the details stay open. */}
       <SheetContent title="Comments" className="z-[75]">
         {readOnly ? (
@@ -46,9 +50,8 @@ export function RequestComments({ open, emptyTitle, comments, loading, adding, o
             <Lock className="size-3.5 shrink-0" /> This request is closed (rejected). Its comments can be viewed but no new comments can be added.
           </p>
         ) : (
-          <form className="flex gap-2 px-5" onSubmit={(event) => { event.preventDefault(); add(); }}>
-            <input ref={input} autoFocus aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} value={text} onChange={(event) => setText(event.target.value)}
-              className="h-[38px] min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/20" />
+          <form className="flex gap-2 px-5" noValidate onSubmit={(event) => { event.preventDefault(); void add(); }}>
+            <ControlledField control={control} name="comment" type="text" aria-label="Add Comments" placeholder="Write a comment…" maxLength={1000} autoFocus showError={false} className="min-w-0 flex-1" />
             <Button type="submit" disabled={adding}>{adding ? 'Adding…' : 'Add'}</Button>
           </form>
         )}

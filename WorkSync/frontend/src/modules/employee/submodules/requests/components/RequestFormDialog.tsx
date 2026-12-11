@@ -1,8 +1,9 @@
+import { useWatch, type FieldPath, type UseFormReturn } from 'react-hook-form';
 import type { ReactNode } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/common/form-field';
-import type { FormErrors, RequestFormValues } from '../hooks/useRequestForm';
+import { ControlledField } from '@/components/common/form-field';
+import type { RequestFormValues } from '../schemas/request.schema';
 
 interface Props {
   open: boolean;
@@ -27,19 +28,17 @@ export function RequestFormDialog({ open, title, busy, addAnother, onSubmit, onC
     <Dialog open={open} onOpenChange={(currentOpen) => !currentOpen && !busy && onClose()}>
       {open && (
         <DialogContent size="md" title={title} footer={footer}>
-          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{children}</div>
+          <form className="grid gap-x-6 gap-y-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); onSubmit(false); }}>{children}<Button variant="bare" type="submit" className="hidden" /></form>
         </DialogContent>
       )}
     </Dialog>
   );
 }
 
-interface FieldProps {
+interface FieldProps<Values extends RequestFormValues> {
   /** Field id prefix, e.g. "sr" → "sr-date". */
   idPrefix: string;
-  values: RequestFormValues;
-  errors: FormErrors<RequestFormValues>;
-  set: (patch: Partial<RequestFormValues>) => void;
+  form: UseFormReturn<Values>;
   /** Fields between Requested Date and Requested Till (e.g. Reallocate Employee). */
   afterDate?: ReactNode;
   /** Show the Permanent Request switch (default true). */
@@ -47,23 +46,21 @@ interface FieldProps {
 }
 
 /** The fields every request has: Requested Date, Requested Till (temporary only), Description and Permanent Request. */
-export function RequestPeriodFields({ idPrefix: id, values, errors, set, afterDate, permanent = true }: FieldProps) {
+export function RequestPeriodFields<Values extends RequestFormValues>({ idPrefix: id, form, afterDate, permanent = true }: FieldProps<Values>) {
+  const { control } = form;
+  const field = (name: keyof RequestFormValues) => name as FieldPath<Values>;
+  const isPermanent = useWatch({ control, name: field('is_permanent') }) as boolean;
   return (
     <>
-      <FormField type="date" name="requested_date" id={`${id}-date`} label="Requested Date" required value={values.requested_date}
-        onChange={(value) => set({ requested_date: value })} error={errors.requested_date} />
+      <ControlledField control={control} name={field('requested_date')} type="date" id={`${id}-date`} label="Requested Date" required />
       {afterDate}
-      {!values.is_permanent && (
-        <FormField type="date" name="requested_till" id={`${id}-till`} label="Requested Till" required value={values.requested_till}
-          onChange={(value) => set({ requested_till: value })} error={errors.requested_till} />
-      )}
+      {!isPermanent && <ControlledField control={control} name={field('requested_till')} type="date" id={`${id}-till`} label="Requested Till" required />}
       <div className="sm:col-span-2">
-        <FormField type="textarea" name="description" id={`${id}-description`} label="Description" required rows={3} maxLength={255}
-          placeholder="Description" value={values.description} onChange={(value) => set({ description: value })} error={errors.description} />
+        <ControlledField control={control} name={field('description')} type="textarea" id={`${id}-description`} label="Description" required rows={3} maxLength={255} placeholder="Description" />
       </div>
       {permanent && (
-        <FormField type="switch" name="is_permanent" id={`${id}-permanent`} label="Permanent Request" value={values.is_permanent}
-          onChange={(value) => set({ is_permanent: value, requested_till: values.requested_till || values.requested_date })} />
+        <ControlledField control={control} name={field('is_permanent')} type="switch" id={`${id}-permanent`} label="Permanent Request"
+          onValueChange={() => { if (!form.getValues(field('requested_till'))) form.setValue(field('requested_till'), form.getValues(field('requested_date')), { shouldValidate: true }); }} />
       )}
     </>
   );

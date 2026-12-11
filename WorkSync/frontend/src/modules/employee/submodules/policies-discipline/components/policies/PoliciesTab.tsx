@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SquarePlus, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { SearchInput } from '@/components/common/SearchInput';
@@ -75,8 +75,8 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
 
       <PolicyFormDialog target={form} onClose={() => setForm(null)} />
       <PolicyViewDialog id={viewing} onClose={() => setViewing(null)} />
-      <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={remove.isPending}
-        message={deleting ? `Are you sure you want to delete the policy "${deleting.title}"? Its files are deleted too.` : ''} onConfirm={runDelete} />
+      <ActionDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={remove.isPending}
+        message={deleting ? `Are you sure you want to delete the policy "${deleting.title}"? Its files are deleted too. This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={runDelete} />
     </TabPanel>
   );
 }

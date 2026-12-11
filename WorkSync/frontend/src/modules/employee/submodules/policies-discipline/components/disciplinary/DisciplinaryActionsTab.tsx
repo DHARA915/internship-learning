@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Copy, Filter as FilterIcon, Paperclip, SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
 import { SelectionBar } from '@/components/common/SelectionBar';
@@ -19,9 +19,9 @@ import { useDisciplinaryActionTypes, useDisciplinaryActions, useDisciplinaryMuta
 import { formatDate } from '@/utils/date';
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { DisciplinaryAction, DisciplinaryListParams, DisciplinarySortKey } from '../../types/disciplinary.types';
-import { AvatarStack } from './AvatarStack';
-import { employeeLabel } from './employeeLabel';
-import { DisciplinaryDetailDialog } from './DisciplinaryDetailDialog';
+import { AvatarStack, employeeLabel } from '@/components/common/EmployeesField';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
 import { DisciplinaryFormDialog, type DisciplinaryFormTarget } from './DisciplinaryFormDialog';
 import { inDepartment } from '@/utils/people';
 
@@ -183,17 +183,23 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
           )}
       </div>
 
-      <DisciplinaryDetailDialog row={shown} rows={rows} fields={detailFields} onNavigate={setViewing} onClose={() => setViewing(null)}
-        onDuplicate={allowed.create ? (disciplinaryAction) => { setViewing(null); setForm({ mode: 'duplicate', row: disciplinaryAction }); } : undefined}
-        onEdit={shown && canEdit(shown) ? (disciplinaryAction) => { setViewing(null); setForm({ mode: 'edit', row: disciplinaryAction }); } : undefined}
-        onDelete={shown && canDelete(shown) ? (disciplinaryAction) => setConfirm({ ids: [disciplinaryAction.id], label: 'this disciplinary action' }) : undefined} />
+      {shown && (
+        <RecordDetailDialog title="Details" size="lg" layout="inlineFixed" actionsLayout="row" onClose={() => setViewing(null)}
+          nav={detailNav(rows, shown, (id) => setViewing(rows.find((row) => row.id === id) ?? null))}
+          heading={{ title: shown.action_name }} facts={detailFields(shown).map(([label, value]) => ({ label, value }))}
+          actions={!allowed.create && !canEdit(shown) && !canDelete(shown) ? undefined : [
+            allowed.create && { label: 'Duplicate', icon: <Copy className="size-3.5" />, variant: 'secondary', onClick: () => { setViewing(null); setForm({ mode: 'duplicate', row: shown }); } },
+            canEdit(shown) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: shown }); } },
+            canDelete(shown) && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [shown.id], label: 'this disciplinary action' }) },
+          ]} />
+      )}
       <DisciplinaryFormDialog target={form} onClose={() => setForm(null)} />
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Disciplinary Actions" sections={sections} values={filters}
         onApply={(filterValues) => { setFilters(filterValues); setFilterOpen(false); }} />
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
-        message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
-      <ConfirmDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
-        message={removing ? `Are you sure want to remove ${removing.name} from this action?` : ''} onConfirm={() => void runRemoveEmployee()} />
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
+        message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
+      <ActionDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
+        message={removing ? `Are you sure you want to remove ${removing.name} from this action?` : ''} confirmLabel="Remove" onConfirm={() => void runRemoveEmployee()} />
     </section>
   );
 }

@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { UserCheck, UserX } from 'lucide-react';
+import { Clock, UserCheck, UserX } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DataTable, RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -12,9 +13,10 @@ import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
-import { useShiftRequestMutations, useShiftRequests } from '@/hooks/queries/employee/useShiftRequests';
+import { useMyShift, useShiftRequestMutations, useShiftRequests } from '@/hooks/queries/employee/useShiftRequests';
 import { shiftRequestService } from '../services/shiftRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
+import { currentValueText } from '../constants/currentValue';
 import { PARTNER_RESPONSE, STATUS_ORDER, STATUS_STYLE, statusBadge } from '../constants/shiftRequest.status';
 import { GROUP_BY, shiftRequestFilterSections } from '../constants/shiftRequest.filters';
 import type { ShiftRequest, ShiftRequestListParams, ShiftRequestSortKey, ShiftRequestTabKind, ShiftRequestView } from '../types/shiftRequest.types';
@@ -22,7 +24,9 @@ import { useRequestList } from '../hooks/useRequestList';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRequestConfirm } from '../hooks/useRequestConfirm';
-import { RequestDetailDialog } from './RequestDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { requestDetailParts } from '../constants/requestDetail';
 import { RequestToolbar } from './RequestToolbar';
 import { RequestViewTabs } from './RequestViewTabs';
 import { StatusLegend } from './StatusLegend';
@@ -30,7 +34,6 @@ import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions'
 import { ShiftRequestFormDialog, type ShiftRequestFormTarget } from './ShiftRequestFormDialog';
 import { ShiftRequestComments } from './ShiftRequestComments';
 import { personLabel } from './personLabel';
-import { MyShiftBadge } from './MyShiftBadge';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn as sharedStatusColumn, tillText } from './requestColumns';
 
@@ -113,6 +116,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   const mutations = useShiftRequestMutations();
 
   const list = useRequestList<ShiftRequestSortKey>('created');
+  const myShift = useMyShift(profileOf === undefined && employeeId !== null);
   const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && !split && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
@@ -187,9 +191,10 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   );
   const grouping = list.groupBy ? GROUP_BY[list.groupBy] : undefined;
 
+  const detail = shown ? requestDetailParts(shown, handlersFor(shown), setCommentsFor) : null;
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined ? <MyShiftBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
+      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined && myShift.data ? <Badge tone="primary" className="py-1" title={myShift.data.till ? 'A temporary shift change is running' : 'Your current shift'}><Clock className="size-3.5" /> {currentValueText('Your shift', myShift.data.shift_name, myShift.data.till, myShift.data.back_to)}</Badge> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
         onFilter={() => list.setFilterOpen(true)} onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,
@@ -222,12 +227,15 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
           )}
       </div>
 
-      <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...(shown ? handlersFor(shown) : handlers)} />
+      {shown && detail && (
+        <RecordDetailDialog title="Details" layout="compact" actionsLayout="grid" onClose={() => setViewing(null)} nav={detailNav(rows, shown, (id) => setViewing(rows.find((row) => row.id === id) ?? null))}
+          heading={detail.heading} facts={detailFields(shown).map(([label, value]) => ({ label, value, wide: label === 'Description' }))} actions={detail.actions}>{detail.comments}</RecordDetailDialog>
+      )}
       <ShiftRequestFormDialog target={form} kind={kind} lockedEmployee={profileOf} onClose={() => setForm(null)} />
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ConfirmDialog {...confirm.dialog} />
+      <ActionDialog {...confirm.dialog} />
     </section>
   );
 }

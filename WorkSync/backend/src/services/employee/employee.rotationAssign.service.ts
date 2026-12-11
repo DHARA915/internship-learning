@@ -58,8 +58,9 @@ export const rotationAssignService = {
     };
     const [edit, del] = await Promise.all([reach(permissionKeys.edit), reach(permissionKeys.delete)]);
     const date = today();
-    // Nobody (but Super Admin) changes their own rotation: it is set by someone above them.
-    const mine = (id: number) => !access.all && id === access.employeeId;
+    // Nobody (but Super Admin) changes their own rotation, and HR only that of people below them (access.service.ts): it is set by someone above.
+    await accessService.preloadRanks(ids);
+    const mine = (id: number) => !accessService.mayActOn(access, id);
     return rows.map((row) => ({
       ...row,
       rotate: describeRule(row),
@@ -91,7 +92,9 @@ export const rotationAssignService = {
     const key = [permissionKeys.create, permissionKeys.edit].find((item) => accessService.can(access, item)) ?? permissionKeys.view;
     const options = await repo.options(kind, accessService.require(access, key));
     // You can't assign yourself a rotation (Super Admin aside), so you aren't offered in the list.
-    return access.all || !access.employeeId ? options : { ...options, employees: options.employees.filter((employee) => employee.id !== access.employeeId) };
+    if (access.all) return options;
+    const actable = await accessService.actableIds(access, options.employees.map((employee) => employee.id));
+    return { ...options, employees: options.employees.filter((employee) => employee.id !== access.employeeId && actable.has(employee.id)) };
   },
 
   /**
@@ -121,6 +124,7 @@ export const rotationAssignService = {
     const permissionKeys = KEYS[kind];
     const input = rotationAssignCreateSchema.parse(body);
     await accessService.requireReach(actor.access, permissionKeys.create, input.employee_ids);
+    await accessService.assertMayActOn(actor.access, input.employee_ids.filter((employeeId) => employeeId !== actor.access.employeeId), 'assign a rotation to');
     const errors: Record<string, string> = {};
     const rotation = await repo.rotation(kind, input.rotation_id);
     if (!rotation) errors.rotation_id = `This ${KINDS[kind].title.toLowerCase()} no longer exists`;

@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { SearchInput } from '@/components/common/SearchInput';
 import { GroupedList, type ListGroup } from '@/components/common/GroupedList';
@@ -10,11 +12,18 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
-import { SettingsDetailDialog, type SettingsDetails } from './SettingsDetailDialog';
 
 export interface SettingsRow { id: number; name: string }
+
+/** What a list row's "Details" view shows: a heading (badge, title, subtitle) and label : value pairs. */
+export interface SettingsDetails<T> {
+  badge?: (row: T) => ReactNode;
+  title: (row: T) => ReactNode;
+  subtitle?: (row: T) => ReactNode;
+  fields: (row: T) => [label: string, value: ReactNode][];
+}
 
 interface SettingsListPanelProps<T extends SettingsRow> {
   title: string;
@@ -161,14 +170,19 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
           : table}
       </div>
 
-      {settingsListPanelProps.details && (
-        <SettingsDetailDialog<T> row={shown} rows={listed} details={settingsListPanelProps.details} onNavigate={setViewing} onClose={() => setViewing(null)}
-          onEdit={settingsListPanelProps.can.edit ? (row) => { setViewing(null); settingsListPanelProps.onEdit(row); } : undefined}
-          onDelete={settingsListPanelProps.can.delete ? askDelete : undefined} />
+      {settingsListPanelProps.details && shown && (
+        <RecordDetailDialog title="Details" layout="inline" actionsLayout="row" onClose={() => setViewing(null)}
+          nav={detailNav(listed, shown, (id) => setViewing(listed.find((row) => row.id === id) ?? null))}
+          heading={{ badge: settingsListPanelProps.details.badge?.(shown), title: settingsListPanelProps.details.title(shown), subtitle: settingsListPanelProps.details.subtitle?.(shown) }}
+          facts={settingsListPanelProps.details.fields(shown).map(([label, value]) => ({ label, value }))}
+          actions={!settingsListPanelProps.can.edit && !settingsListPanelProps.can.delete ? undefined : [
+            settingsListPanelProps.can.edit && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewing(null); settingsListPanelProps.onEdit(shown); } },
+            settingsListPanelProps.can.delete && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => askDelete(shown) },
+          ]} />
       )}
       {settingsListPanelProps.children}
-      <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
-        message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
+      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
+        message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
     </section>
   );
 }

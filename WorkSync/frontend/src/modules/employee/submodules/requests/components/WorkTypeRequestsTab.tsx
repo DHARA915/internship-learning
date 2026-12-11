@@ -1,6 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { BriefcaseBusiness } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/alert-dialog';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -10,9 +12,10 @@ import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
-import { useWorkTypeRequestMutations, useWorkTypeRequests } from '@/hooks/queries/employee/useWorkTypeRequests';
+import { useMyWorkType, useWorkTypeRequestMutations, useWorkTypeRequests } from '@/hooks/queries/employee/useWorkTypeRequests';
 import { workTypeRequestService } from '../services/workTypeRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
+import { currentValueText } from '../constants/currentValue';
 import { WORK_TYPE_STATUS_ORDER, WORK_TYPE_STATUS_STYLE, workTypeStatusBadge } from '../constants/workTypeRequest.status';
 import { WORK_TYPE_GROUP_BY, workTypeRequestFilterSections } from '../constants/workTypeRequest.filters';
 import type { WorkTypeRequest, WorkTypeRequestListParams, WorkTypeRequestSortKey, WorkTypeRequestView } from '../types/workTypeRequest.types';
@@ -20,14 +23,15 @@ import { useRequestList } from '../hooks/useRequestList';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRequestConfirm } from '../hooks/useRequestConfirm';
-import { RequestDetailDialog } from './RequestDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { requestDetailParts } from '../constants/requestDetail';
 import { RequestToolbar } from './RequestToolbar';
 import { RequestViewTabs } from './RequestViewTabs';
 import { StatusLegend } from './StatusLegend';
 import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
 import { WorkTypeRequestFormDialog, type WorkTypeRequestFormTarget } from './WorkTypeRequestFormDialog';
 import { WorkTypeRequestComments } from './WorkTypeRequestComments';
-import { MyWorkTypeBadge } from './MyWorkTypeBadge';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn, tillText } from './requestColumns';
 import { personLabel } from './personLabel';
@@ -83,6 +87,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   const mutations = useWorkTypeRequestMutations();
 
   const list = useRequestList<WorkTypeRequestSortKey>('created');
+  const myWorkType = useMyWorkType(profileOf === undefined && employeeId !== null);
   const params: WorkTypeRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useWorkTypeRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
@@ -125,9 +130,10 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   };
   const grouping = list.groupBy ? WORK_TYPE_GROUP_BY[list.groupBy] : undefined;
 
+  const detail = shown ? requestDetailParts(shown, handlers, setCommentsFor) : null;
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined ? <MyWorkTypeBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
+      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
         onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,
@@ -161,12 +167,15 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
           )}
       </div>
 
-      <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...handlers} />
+      {shown && detail && (
+        <RecordDetailDialog title="Details" layout="compact" actionsLayout="grid" onClose={() => setViewing(null)} nav={detailNav(rows, shown, (id) => setViewing(rows.find((row) => row.id === id) ?? null))}
+          heading={detail.heading} facts={detailFields(shown).map(([label, value]) => ({ label, value, wide: label === 'Description' }))} actions={detail.actions}>{detail.comments}</RecordDetailDialog>
+      )}
       <WorkTypeRequestFormDialog target={form} lockedEmployee={profileOf} onClose={() => setForm(null)} />
       <WorkTypeRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ConfirmDialog {...confirm.dialog} />
+      <ActionDialog {...confirm.dialog} />
     </section>
   );
 }

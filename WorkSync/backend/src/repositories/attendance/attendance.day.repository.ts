@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
-import { applyEmployeeScope } from '../access/access.scope.js';
+import { applyOwnOrTeam } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { AttendanceQuery } from '../../validators/attendance/attendance.day.validator.js';
 
@@ -31,9 +31,7 @@ export interface DayRow {
 export const CREDIT_SQL = "(case when t.minimum_minutes <= 0 then null when t.worked_minutes >= t.minimum_minutes - greatest(t.grace_minutes, 10) then 'full' when t.worked_minutes * 2 >= t.minimum_minutes then 'half' else 'absent' end)";
 
 export function applyView(query: Knex.QueryBuilder, view: 'own' | 'team', ctx: ScopeCtx): Knex.QueryBuilder {
-  if (view === 'own') return query.where('e.id', ctx.employeeId ?? 0);
-  const scoped = applyEmployeeScope(query, 'e.id', ctx);
-  return ctx.employeeId ? scoped.whereNot('e.id', ctx.employeeId) : scoped;
+  return applyOwnOrTeam(query, view, ctx);
 }
 
 /** Attendance → Attendances / My Attendances / Dashboard: the day rows. */
@@ -162,6 +160,13 @@ export const attendanceDayRepository = {
     const lateToday = await days.clone().where('t.late_minutes', '>', 0).orderBy('t.late_minutes', 'desc').limit(5)
       .select(db.raw(`${NAME('e')} as name`), 'e.badge_id', 't.late_minutes');
     return { headcount: Number(headcounted?.count ?? 0), ...stats!, lateToday: lateToday as { name: string; badge_id: string; late_minutes: number }[] };
+  },
+
+  /** How many of these employees have a day row on `date` (they checked in, or HR entered it). */
+  async countWithDay(date: string, employeeIds: number[]): Promise<number> {
+    if (!employeeIds.length) return 0;
+    const [row] = await db('attendances').where('attendance_date', date).whereIn('employee_id', employeeIds).count<{ count: string }[]>('id as count');
+    return Number(row?.count ?? 0);
   },
 
   async rangeStats(from: string, to: string, view: 'own' | 'team', ctx: ScopeCtx) {

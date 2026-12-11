@@ -1,5 +1,4 @@
-import type { VariantProps } from 'class-variance-authority';
-import type { badgeVariants } from '@/components/ui/badge';
+import type { BadgeTone } from '@/components/ui/badge';
 import type { PartnerResponse, ShiftRequest, ShiftRequestStatus } from '../types/shiftRequest.types';
 
 /** Horilla status colours: canceled red, approved yellow-green, requested orange (row edge and legend dot). */
@@ -18,10 +17,7 @@ export const PARTNER_RESPONSE: Record<PartnerResponse, { label: string; dot: str
 };
 
 /** Status badge: label, shared Badge tone (plus extra classes) and a hint. */
-export interface StatusBadge { label: string; tone: BadgeTone; className?: string; hint: string }
-type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>['tone']>;
-/** "Accepted" (waiting for the manager) is an outlined success badge. */
-const OUTLINE = 'border border-success bg-card';
+export interface StatusBadge { label: string; tone: BadgeTone; outlined?: boolean; hint: string }
 
 /**
  * Status column badge. A swap goes Pending (colleague hasn't answered) → Accepted (waiting for the manager) →
@@ -39,6 +35,6 @@ export function statusBadge(row: Pick<ShiftRequest, 'status' | 'reallocate' | 'p
   if (row.partner_response === 'not_available') return { label: 'Declined', tone: 'danger', hint: 'The colleague declined the swap' };
   if (row.status === 'approved') return { label: 'Approved', tone: 'success', hint: 'Approved by the manager: the shifts swap' };
   if (row.status === 'canceled') return { label: 'Rejected', tone: 'danger', hint: 'Rejected: the shifts stay as they are' };
-  if (row.partner_response === 'available') return { label: 'Accepted', tone: 'success', className: OUTLINE, hint: 'The colleague accepted; waiting for the manager' };
+  if (row.partner_response === 'available') return { label: 'Accepted', tone: 'success', outlined: true, hint: 'The colleague accepted; waiting for the manager' };
   return { label: 'Pending', tone: 'warning', hint: 'Waiting for the colleague to accept or decline' };
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Badge, type BadgeTone } from '@/components/ui/badge';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
 import { emptyValue, type SettingsDetails, type SettingsField, type SettingsStep, type SettingsValues } from '@/components/common/settings-list';
@@ -51,15 +52,12 @@ const yesNo = (enabled: boolean) => (enabled ? 'Yes' : 'No');
 export const graceLabel = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00 - Hours`;
 const GRACE_TIMES: Option[] = Array.from({ length: 24 }, (_, index) => (index + 1) * 5).map((match) => ({ value: String(match), label: graceLabel(match) }));
-/** Each weekday's badge colour (Horilla shift schedule: MO, TU, WE … in their own colour). */
-const DAY_COLORS: Record<string, string> = {
-  monday: 'bg-cyan-500 text-white', tuesday: 'bg-purple-600 text-white', wednesday: 'bg-red-500 text-white', thursday: 'bg-green-600 text-white',
-  friday: 'bg-pink-100 text-pink-700', saturday: 'bg-amber-500 text-white', sunday: 'bg-blue-600 text-white',
+/** Each weekday's `Badge` tone (Horilla shift schedule: MO, TU, WE ... each in its own colour). */
+const DAY_TONE: Record<string, BadgeTone> = {
+  monday: 'teal', tuesday: 'purple', wednesday: 'danger', thursday: 'success', friday: 'pink', saturday: 'warning', sunday: 'info',
 };
-const dayBadge = (day: string, size = 'size-6 text-[10px]') => (
-  <span aria-hidden className={`grid ${size} shrink-0 place-items-center rounded-full font-medium ${DAY_COLORS[day] ?? 'bg-muted'}`}>
-    {day.slice(0, 2).toUpperCase()}
-  </span>
+const dayBadge = (day: string, size: 'round' | 'roundLg' = 'round') => (
+  <Badge aria-hidden tone={DAY_TONE[day] ?? 'neutral'} size={size}>{day.slice(0, 2).toUpperCase()}</Badge>
 );
 const dayCell = (row: AnyConfigRow) => {
   const day = (row as ShiftSchedule).day;
@@ -126,7 +124,7 @@ export const CONFIG: Record<ConfigType, TabConfig> = {
     ],
     groupBy: (row) => ({ key: String((row as ShiftSchedule).shift_id), label: (row as ShiftSchedule).shift_name }),
     details: {
-      badge: (row) => dayBadge((row as ShiftSchedule).day, 'size-10 text-xs'),
+      badge: (row) => dayBadge((row as ShiftSchedule).day, 'roundLg'),
       title: (row) => labelOf(WEEK_DAYS, (row as ShiftSchedule).day),
       subtitle: (row) => (row as ShiftSchedule).shift_name,
       fields: (row) => {
