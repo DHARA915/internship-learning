@@ -7,9 +7,9 @@ import { useHolidayMutations, useHolidays } from '@/hooks/queries/leave/useLeave
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { HolidayAudience } from '../components/HolidayAudience';
 import type { Holiday } from '../types/holiday.types';
 import { HOLIDAY_COLUMNS, HOLIDAY_PRIMARY_COLUMN, holidayFilterSections } from '../constants/holiday.columns';
@@ -41,6 +41,7 @@ export default function HolidaysPage() {
     });
   };
 
+  const viewed = (list.data ?? []).find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<Holiday>
       title="Holidays" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips}
@@ -56,16 +57,16 @@ export default function HolidaysPage() {
       ) : undefined}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Holidays" sections={sections} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
-      <LeaveDetailDialog<Holiday>
-        rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={(row) => row.name} primaryColumn={HOLIDAY_PRIMARY_COLUMN} columns={HOLIDAY_COLUMNS}
-        extra={(row) => <HolidayAudience holiday={row} />}
-        footer={(row) => (
-          <>
-            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
-            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
-          </>
-        )}
-      />
+      {viewed && (
+        <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav((list.data ?? []), viewed, setViewing)}
+          facts={factsFromColumns([HOLIDAY_PRIMARY_COLUMN, ...HOLIDAY_COLUMNS], viewed)}
+          actions={[
+            mayEdit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
+            mayDelete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
+          ]}>
+          <HolidayAudience holiday={viewed} />
+        </RecordDetailDialog>
+      )}
       <HolidayFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the holiday ${deleting.name}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

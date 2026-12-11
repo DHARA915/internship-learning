@@ -4,6 +4,7 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { companyToday } from '../../utils/companyTime.js';
 import { WEEKDAY_NAMES, addDays, countLeaveDays, isHolidayOn, isoWeekday, isWeeklyOff, rangesOverlap, spansConflict, type LeaveSpan } from '../../utils/leaveCalendar.js';
+import { attachmentNeeded, eligibilityProblem, halfDayProblem, noticeProblem } from '../../utils/leavePolicy.js';
 import { formatDay } from '../../utils/date.js';
 import { discardUpload, removeUpload } from '../../utils/removeUpload.js';
 import { accessService } from '../access/access.service.js';
@@ -13,6 +14,7 @@ import { leaveRequestSchema, type LeaveRequestInput, type MyRequestQuery, type P
 import type { LeaveRequest, LeaveRequestRow, LeaveTypeRow as LeaveType } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { shapeRequest } from './leave.request.mapper.js';
+import { monthlyLimitProblem } from './leave.policy.service.js';
 import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS.myLeaveRequest;
@@ -65,12 +67,20 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
   const leaveType = await typeRepo.findById(input.leave_type_id);
   if (!leaveType) { errors.leave_type_id = 'This leave type no longer exists'; return failed(null); }
   if (!leaveType.is_active) { errors.leave_type_id = 'This leave type is archived and cannot be used'; return failed(leaveType); }
+  // Who the type is open to (gender, length of service): a problem of the type for this person, so nothing else is worked out.
+  const ineligible = eligibilityProblem(leaveType, { gender: context.gender, date_joining: context.date_joining }, input.start_date, formatDay);
+  if (ineligible) { errors.leave_type_id = ineligible; return failed(leaveType); }
 
   // The bounds come first, so a silly date can never make us walk through thousands of days.
   const today = companyToday();
   if (input.start_date < addDays(today, -MAX_BACKDATE_DAYS)) errors.start_date = `You can apply for leave that began up to ${MAX_BACKDATE_DAYS} days ago, not earlier`;
   if (input.end_date > addDays(today, MAX_AHEAD_DAYS)) errors.end_date = 'Leave can be asked for up to a year ahead';
   if (!errors.start_date && !errors.end_date && addDays(input.start_date, MAX_SPAN_DAYS) < input.end_date) errors.end_date = `A request can cover at most ${MAX_SPAN_DAYS} days`;
+  const oneDay = input.start_date === input.end_date;
+  const early = noticeProblem(leaveType, today, input.start_date);
+  if (early) errors.start_date = early;
+  const halfDay = halfDayProblem(leaveType, input.start_breakdown, input.end_breakdown, oneDay);
+  if (halfDay) errors.start_date ??= halfDay;
   if (Object.keys(errors).length) return failed(leaveType);
 
   const span: LeaveSpan = { start: input.start_date, end: input.end_date, startBreakdown: input.start_breakdown, endBreakdown: input.end_breakdown };
@@ -89,9 +99,14 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
     if (reason) errors[field] = `${formatDay(date)} is ${reason}. Leave cannot ${field === 'start_date' ? 'start' : 'end'} on it: choose a working day.`;
   }
   if (Object.keys(errors).length) return failed(leaveType);
-  const days = countLeaveDays(span, (date) => (leaveType.exclude_company_leaves && isWeeklyOff(date, weeklyOffs)) || (leaveType.exclude_holidays && holidays.some((holiday) => isHolidayOn(date, holiday))));
+  const countsAsLeave = (date: string, dates: typeof holidays) => !((leaveType.exclude_company_leaves && isWeeklyOff(date, weeklyOffs)) || (leaveType.exclude_holidays && dates.some((holiday) => isHolidayOn(date, holiday))));
+  const days = countLeaveDays(span, (date) => !countsAsLeave(date, holidays));
   if (days <= 0) errors.start_date = 'No leave day is counted: these dates are weekly offs or holidays';
   else if (leaveType.max_days_per_request && days > leaveType.max_days_per_request) errors.end_date = `${leaveType.name} allows at most ${plural(leaveType.max_days_per_request)} in one request`;
+  if (days > 0 && leaveType.max_days_per_month !== null) {
+    const problem = await monthlyLimitProblem(executor, { employeeId, leaveType, context, span, exceptId: options.exceptId, weeklyOffs, countsAsLeave, limit: leaveType.max_days_per_month });
+    if (problem) errors.start_date ??= problem;
+  }
   const blocking = restricted.find((period) => rangesOverlap({ start: span.start, end: span.end }, { start: period.start_date, end: period.end_date }) && !period.allowed_leave_type_ids.includes(leaveType.id));
   if (blocking) errors.start_date ??= `Leave cannot be taken from ${blocking.start_date} to ${blocking.end_date} (${blocking.title})`;
   const clash = occupied.find((other) => spansConflict(span, { start: other.start_date, end: other.end_date, startBreakdown: other.start_breakdown, endBreakdown: other.end_breakdown }));
@@ -107,7 +122,9 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
       if (days > availableDays) errors.leave_type_id = `You have ${plural(Math.max(availableDays, 0))} left, you asked for ${plural(days)}`;
     }
   }
-  if (!options.preview && leaveType.require_attachment && !options.hasAttachment) errors.attachment = `${leaveType.name} needs an attachment`;
+  if (!options.preview && attachmentNeeded(leaveType, days) && !options.hasAttachment) {
+    errors.attachment = leaveType.require_attachment ? `${leaveType.name} needs an attachment` : `${leaveType.name} needs an attachment for more than ${plural(leaveType.attachment_after_days ?? 0)}`;
+  }
   return { days, availableDays, errors, leaveType };
 }
 

@@ -53,6 +53,12 @@ export const leaveBalanceRepository = {
     return db('employees').whereIn('id', employeeIds).where('is_active', true).pluck('id') as Promise<number[]>;
   },
 
+  /** Names of the employees who are not of this gender (or have none set): who a gender-restricted leave type cannot be given to. */
+  async notOfGender(employeeIds: number[], gender: 'female' | 'male'): Promise<string[]> {
+    const rows = await db('employees as e').whereIn('e.id', employeeIds).whereRaw('lower(e.gender) is distinct from ?', [gender]).orderBy('e.first_name').select(db.raw(`${NAME} as name`));
+    return rows.map((row) => row.name as string);
+  },
+
   /** One balance per employee, each with its ledger rows, in one transaction. Returns the new ids. */
   async assign(input: AssignInput, userId: number): Promise<number[]> {
     return db.transaction(async (trx) => {

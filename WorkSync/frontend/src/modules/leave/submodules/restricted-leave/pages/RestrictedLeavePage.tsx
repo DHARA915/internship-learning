@@ -7,9 +7,9 @@ import { useRestrictedPeriodMutations, useRestrictedPeriods } from '@/hooks/quer
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import type { RestrictedPeriod } from '../types/restrictedPeriod.types';
 import { RESTRICTED_PERIOD_COLUMNS, RESTRICTED_PERIOD_PRIMARY_COLUMN, restrictedPeriodFilterSections } from '../constants/restrictedPeriod.columns';
 import { RestrictedPeriodFormDialog, type RestrictedPeriodFormTarget } from '../components/RestrictedPeriodFormDialog';
@@ -40,6 +40,7 @@ export default function RestrictedLeavePage() {
     });
   };
 
+  const viewed = (list.data ?? []).find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<RestrictedPeriod>
       title="Restricted Leave" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips}
@@ -55,15 +56,15 @@ export default function RestrictedLeavePage() {
       ) : undefined}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Restricted Leave" sections={sections} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
-      <LeaveDetailDialog<RestrictedPeriod>
-        rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={(row) => row.title} primaryColumn={RESTRICTED_PERIOD_PRIMARY_COLUMN} columns={RESTRICTED_PERIOD_COLUMNS}
-        footer={(row) => (
-          <>
-            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
-            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
-          </>
-        )}
-      />
+      {viewed && (
+        <RecordDetailDialog title={viewed.title} size="lg" onClose={() => setViewing(null)} nav={detailNav((list.data ?? []), viewed, setViewing)}
+          facts={factsFromColumns([RESTRICTED_PERIOD_PRIMARY_COLUMN, ...RESTRICTED_PERIOD_COLUMNS], viewed)}
+          actions={[
+            mayEdit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
+            mayDelete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
+          ]}>
+        </RecordDetailDialog>
+      )}
       <RestrictedPeriodFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the restricted leave period ${deleting.title}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

@@ -58,6 +58,8 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
   const oneDay = values.start_date !== '' && values.start_date === values.end_date;
   const selectedType = (leaveTypes.data ?? []).find((leaveType) => String(leaveType.id) === values.leave_type_id);
   const live = complete && preview.data ? preview.data : null;
+  // An attachment is always needed by some types, and by others only above a number of days (what the live check counted).
+  const attachmentRequired = !!selectedType && (selectedType.require_attachment || (selectedType.attachment_after_days !== null && (live?.days ?? 0) > selectedType.attachment_after_days));
   // A saved problem (from the last Save) wins over the live one; both sit under the field they belong to.
   const problem = (field: string) => errors[field] ?? (live?.errors[field]);
   const typeOptions = (leaveTypes.data ?? []).map((leaveType) => {
@@ -73,7 +75,7 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
     if (!values.end_date) problems.end_date = 'End date is required';
     else if (values.start_date && values.end_date < values.start_date) problems.end_date = 'End date cannot be before the start date';
     if (!values.description.trim()) problems.description = 'Description is required';
-    if (selectedType?.require_attachment && !file && saved.length === 0) problems.attachment = `${selectedType.name} needs an attachment`;
+    if (selectedType && attachmentRequired && !file && saved.length === 0) problems.attachment = selectedType.require_attachment ? `${selectedType.name} needs an attachment` : `${selectedType.name} needs an attachment for more than ${formatDays(selectedType.attachment_after_days ?? 0)}`;
     // The live check already knows about the type's rules: do not send a request it has refused.
     for (const field of ['leave_type_id', 'start_date', 'end_date']) if (!problems[field] && live?.errors[field]) problems[field] = live.errors[field];
     setErrors(problems);
@@ -115,7 +117,7 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
           )}
           <FormField type="textarea" name="description" id="lr-description" label="Description" required rows={3} maxLength={1000} className="sm:col-span-2" value={values.description}
             error={errors.description} onChange={(value) => set({ description: value })} />
-          <FieldWrapper id="lr-attachment" label="Attachment" required={!!selectedType?.require_attachment} error={errors.attachment} className="sm:col-span-2">
+          <FieldWrapper id="lr-attachment" label="Attachment" required={attachmentRequired} error={errors.attachment} className="sm:col-span-2">
             <FileDrop id="lr-attachment" files={file ? [file] : []} onChange={(picked) => { setFile(picked[0] ?? null); setErrors({}); }} saved={saved} onRemoveSaved={() => setKeepSaved(false)}
               types={LEAVE_FILE_TYPES} accept={LEAVE_FILE_ACCEPT} maxBytes={LEAVE_FILE_MAX_BYTES} maxFiles={1} invalid={!!errors.attachment} />
           </FieldWrapper>

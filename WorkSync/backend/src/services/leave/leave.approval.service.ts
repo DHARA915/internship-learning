@@ -1,12 +1,13 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
-import { leaveRequestRepository as repo } from '../../repositories/leave/leave.request.repository.js';
+import { connection, leaveRequestRepository as repo } from '../../repositories/leave/leave.request.repository.js';
 import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.leaveType.repository.js';
 import type { ApprovalQuery } from '../../validators/leave/leave.approval.validator.js';
 import type { LeaveApprovalDetail, LeaveApprovalRequest, LeaveRequestRow } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { shapeRequest } from './leave.request.mapper.js';
+import { requestPolicyProblem } from './leave.policy.service.js';
 import { audit, leaveChanged, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS.leaveRequest;
@@ -66,6 +67,7 @@ export const leaveApprovalService = {
       ...toApproval(request, access),
       balance: balance ? { total_days: balance.total_days, used_days: balance.used_days, available_days: balance.total_days - balance.used_days, waiting_days: waiting } : null,
       on_leave_too: onLeaveToo,
+      policy_problem: request.status === 'requested' && leaveType ? await requestPolicyProblem(connection, request, leaveType) : null,
     };
   },
 
@@ -76,6 +78,9 @@ export const leaveApprovalService = {
     await repo.transaction(async (trx) => {
       if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request has already been decided');
       const leaveType = await typeRepo.findById(request.leave_type_id);
+      // The type's rules can be edited while a request waits: it is approved only if it still follows them.
+      const outdated = leaveType ? await requestPolicyProblem(trx, request, leaveType) : null;
+      if (outdated) throw AppError.conflict(`This request no longer follows the rules of ${leaveType?.name}: ${outdated} Reject it, or ask ${request.employee_name} to apply again.`);
       if (leaveType && leaveType.total_days > 0) {
         const balance = await repo.lockBalance(request.employee_id, leaveType.id, trx);
         if (!balance) throw AppError.conflict(`${request.employee_name} has no ${leaveType.name} balance. Add days in Assigned Leave first.`);

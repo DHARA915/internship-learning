@@ -50,6 +50,7 @@ const LEAVE_TYPE = {
   id: 1, name: 'Annual Leave', payment: 'paid' as const, total_days: 20, require_approval: true, require_attachment: false, exclude_company_leaves: true, exclude_holidays: true,
   max_days_per_request: null, reset_period: 'yearly' as const, reset_month: 1, reset_day: 1, carryforward: 'none' as const, carryforward_max: null, carryforward_expire_months: null,
   description: null, is_active: true, created_at: '2026-12-01', updated_at: '2026-12-01',
+  max_days_per_month: null, allow_half_day: true, min_notice_days: 0, eligible_gender: 'all' as const, min_service_months: 0, attachment_after_days: null,
 };
 const HOLIDAY = { id: 3, name: 'Labour Day', start_date: '2027-05-01', end_date: '2027-05-01', is_recurring: true, is_for_all: true, company_id: null, company_name: null, description: null, days: 1, audience_count: 0, department_ids: [], job_position_ids: [], employee_ids: [] };
 const PERIOD = { id: 5, title: 'Year end freeze', start_date: '2026-12-20', end_date: '2026-12-31', description: null, department_ids: [], job_position_ids: [], allowed_leave_type_ids: [], department_names: [], job_position_names: [], allowed_leave_type_names: [] };
@@ -129,6 +130,36 @@ describe('Leave Types', () => {
     expect((await agent.post('/api/leave/leave-types').send({ name: 'Z', total_days: 1.3 })).status).toBe(422);
     expect((await agent.post('/api/leave/leave-types').send({ name: 'Z', total_days: 400 })).status).toBe(422);
     expect((await agent.post('/api/leave/leave-types').send({ name: 'Z', total_days: 1.5 })).status).toBe(201);
+  });
+  it('saves a policy like "Menstrual Leave: 12 a year, 1 a month, women only" with every rule on the type', async () => {
+    const agent = await signedIn();
+    const res = await agent.post('/api/leave/leave-types').send({
+      name: 'Menstrual Leave', total_days: 12, max_days_per_month: 1, eligible_gender: 'female', allow_half_day: false, min_notice_days: 0, min_service_months: 3, attachment_after_days: 2,
+    });
+    expect(res.status).toBe(201);
+    expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ total_days: 12, max_days_per_month: 1, eligible_gender: 'female', allow_half_day: false, min_service_months: 3, attachment_after_days: 2 }), 5);
+  });
+  it('keeps today\'s behaviour for a type that sets none of the new rules', async () => {
+    await (await signedIn()).post('/api/leave/leave-types').send({ name: 'Plain', total_days: 5 });
+    expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ max_days_per_month: null, allow_half_day: true, min_notice_days: 0, eligible_gender: 'all', min_service_months: 0, attachment_after_days: null }), 5);
+  });
+  it('refuses a monthly limit that does not fit: zero, more than a month, or more than the days per year', async () => {
+    const agent = await signedIn();
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'M', total_days: 12, max_days_per_month: 0 })).body.errors.max_days_per_month).toMatch(/at least half a day/);
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'M', total_days: 0, max_days_per_month: 32 })).body.errors.max_days_per_month).toBe('A month has at most 31 days');
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'M', total_days: 12, max_days_per_month: 13 })).body.errors.max_days_per_month).toBe('Days per month cannot be more than days per year');
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'M', total_days: 0, max_days_per_month: 2 })).status).toBe(201);
+  });
+  it('refuses a gender, notice or service value that is not one of the choices', async () => {
+    const agent = await signedIn();
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'G', eligible_gender: 'other' })).body.errors.eligible_gender).toBeTruthy();
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'N', min_notice_days: -1 })).body.errors.min_notice_days).toBeTruthy();
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'N', min_notice_days: 400 })).body.errors.min_notice_days).toBeTruthy();
+    expect((await agent.post('/api/leave/leave-types').send({ name: 'S', min_service_months: 121 })).body.errors.min_service_months).toBeTruthy();
+  });
+  it('a type that always needs an attachment keeps no "longer than" rule', async () => {
+    await (await signedIn()).post('/api/leave/leave-types').send({ name: 'Cert', require_attachment: true, attachment_after_days: 3 });
+    expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ require_attachment: true, attachment_after_days: null }), 5);
   });
   it('archive needs the edit key and keeps the type', async () => {
     const res = await (await signedIn('leave.leave_type.edit')).patch('/api/leave/leave-types/1/active').send({ is_active: false });

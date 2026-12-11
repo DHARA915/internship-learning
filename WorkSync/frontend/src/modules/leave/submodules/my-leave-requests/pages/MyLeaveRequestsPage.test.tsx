@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,
   rows: [] as unknown[],
   list: vi.fn(), create: vi.fn(), update: vi.fn(), cancel: vi.fn(), remove: vi.fn(),
+  type: { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, require_attachment: false, attachment_after_days: null as number | null },
   preview: { days: 2, available_days: 18 as number | null, errors: {} as Record<string, string> },
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
@@ -28,7 +29,7 @@ vi.mock('@/hooks/queries/leave/useLeaveBalances', () => ({
   useLeaveBalances: () => result({ data: [{ id: 1, leave_type: { id: 2, name: 'Annual Leave', payment: 'paid' }, assigned_days: 20, carryforward_days: 0, used_days: 2, total_days: 20, available_days: 18 }], total: 1, page: 1, per_page: 50 }),
 }));
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
-  useLeaveTypes: () => ({ data: [{ id: 2, name: 'Annual Leave', total_days: 20, is_active: true, require_attachment: false }] }),
+  useLeaveTypes: () => ({ data: [state.type] }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -40,7 +41,7 @@ const request = (patch: Record<string, unknown> = {}) => ({
 });
 const KEYS = { 'leave.my_leave_request.view': 'own', 'leave.my_leave_request.create': 'own', 'leave.my_leave_request.edit': 'own', 'leave.my_leave_request.delete': 'own', 'leave.leave_balance.view': 'own' };
 const show = (element: ReactElement) => render(<MemoryRouter>{element}</MemoryRouter>);
-beforeEach(() => { vi.clearAllMocks(); state.grants = { ...KEYS }; state.rows = [request()]; state.preview = { days: 2, available_days: 18, errors: {} }; });
+beforeEach(() => { vi.clearAllMocks(); state.type = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, require_attachment: false, attachment_after_days: null }; state.grants = { ...KEYS }; state.rows = [request()]; state.preview = { days: 2, available_days: 18, errors: {} }; });
 
 describe('My Leave Requests page', () => {
   it('shows my balances above my requests', () => {
@@ -90,6 +91,28 @@ describe('My Leave Requests page', () => {
     expect(screen.queryByRole('status', { name: 'Days counted' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('asks for an attachment only above the number of days the type says (what the live check counted)', async () => {
+    state.type = { ...state.type, name: 'Sick Leave', attachment_after_days: 1 };
+    state.preview = { days: 2, available_days: 18, errors: {} };
+    show(<MyLeaveRequestsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Annual Leave request' }));
+    await screen.findByRole('status', { name: 'Days counted' }); // the live check has counted the days
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Sick Leave needs an attachment for more than 1 day')).toBeInTheDocument();
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for it when the request is not longer than that', async () => {
+    state.type = { ...state.type, name: 'Sick Leave', attachment_after_days: 2 };
+    state.preview = { days: 2, available_days: 18, errors: {} };
+    show(<MyLeaveRequestsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Annual Leave request' }));
+    await screen.findByRole('status', { name: 'Days counted' });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByText(/needs an attachment/)).not.toBeInTheDocument();
+    expect(state.update).toHaveBeenCalled();
   });
 
   it('Save sends the changed request', async () => {

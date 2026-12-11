@@ -1,6 +1,7 @@
 import { useAttendanceRequest } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { useRequestDecision } from '../hooks/useRequestDecision';
-import { AttendanceRequestDetailDialog } from './RequestDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { attendanceRequestDetail } from '../constants/request.detail';
 
 /**
  * One request opened on its own (from the day modal): its details with Approve and Reject for someone who may decide it.
@@ -12,8 +13,10 @@ export function OpenRequestDialog({ requestId, onClose }: { requestId: number | 
   const row = requestId !== null && request?.id === requestId ? request : null;
   return (
     <>
-      <AttendanceRequestDetailDialog row={row} rows={row ? [row] : []} onNavigate={() => undefined} onClose={onClose}
-        onApprove={(shown) => askApprove(shown.id, shown.kind)} onReject={(shown) => askReject(shown.id, shown.kind)} />
+      {row && (
+        <RecordDetailDialog {...attendanceRequestDetail(row, { onApprove: (shown) => askApprove(shown.id, shown.kind), onReject: (shown) => askReject(shown.id, shown.kind) })}
+          onClose={onClose} nav={{ ids: [row.id], current: row.id, onNavigate: () => undefined }} />
+      )}
       {dialogs}
     </>
   );

@@ -5,9 +5,9 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useCompanyLeaveMutations, useCompanyLeaves } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
-import { Button } from '@/components/ui/button';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { describeWeeklyOff } from '../constants/companyLeave.options';
 import type { CompanyLeave } from '../types/companyLeave.types';
 import { COMPANY_LEAVE_COLUMNS, COMPANY_LEAVE_PRIMARY_COLUMN } from '../constants/companyLeave.columns';
@@ -32,6 +32,7 @@ export default function CompanyLeavesPage() {
     });
   };
 
+  const viewed = (list.data ?? []).find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<CompanyLeave>
       title="Company Leaves" createLabel="Create" onCreate={can(P.companyLeave.create) ? () => setForm({ mode: 'create' }) : undefined}
@@ -44,15 +45,15 @@ export default function CompanyLeavesPage() {
         </>
       ) : undefined}
     >
-      <LeaveDetailDialog<CompanyLeave>
-        rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={describeWeeklyOff} columns={COMPANY_LEAVE_COLUMNS}
-        footer={(row) => (
-          <>
-            {mayEdit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
-            {mayDelete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
-          </>
-        )}
-      />
+      {viewed && (
+        <RecordDetailDialog title={describeWeeklyOff(viewed)} size="lg" onClose={() => setViewing(null)} nav={detailNav((list.data ?? []), viewed, setViewing)}
+          facts={factsFromColumns(COMPANY_LEAVE_COLUMNS, viewed)}
+          actions={[
+            mayEdit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
+            mayDelete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
+          ]}>
+        </RecordDetailDialog>
+      )}
       <CompanyLeaveFormDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the weekly off ${describeWeeklyOff(deleting)}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

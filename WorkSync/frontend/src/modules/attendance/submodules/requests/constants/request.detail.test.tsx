@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { AttendanceRequestDetailDialog } from './RequestDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { attendanceRequestDetail } from './request.detail';
 import type { AttendanceRequest } from '../types/request.types';
 
 const request = (id: number, patch: Partial<AttendanceRequest> = {}): AttendanceRequest => ({
@@ -12,11 +14,12 @@ const request = (id: number, patch: Partial<AttendanceRequest> = {}): Attendance
 });
 const show = (row: AttendanceRequest, rows: AttendanceRequest[]) => {
   const handlers = { onNavigate: vi.fn(), onClose: vi.fn(), onApprove: vi.fn(), onReject: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() };
-  render(<AttendanceRequestDetailDialog row={row} rows={rows} {...handlers} />);
+  const { onNavigate, onClose, ...decisions } = handlers;
+  render(<RecordDetailDialog onClose={onClose} nav={detailNav(rows, row, (id) => onNavigate(rows.find((candidate) => candidate.id === id)))} {...attendanceRequestDetail(row, decisions)} />);
   return handlers;
 };
 
-describe('Attendance request details', () => {
+describe('Attendance request details (on the common RecordDetailDialog)', () => {
   it('steps to the previous and next request of the list', async () => {
     const rows = [request(1), request(2), request(3)];
     const handlers = show(rows[1]!, rows);

@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,
   rows: [] as unknown[],
   list: vi.fn(), approve: vi.fn(), reject: vi.fn(), cancel: vi.fn(), bulk: vi.fn(),
-  detail: { balance: { total_days: 20, used_days: 2, available_days: 18, waiting_days: 1 }, on_leave_too: ['Sam Lee'] } as Record<string, unknown>,
+  detail: { balance: { total_days: 20, used_days: 2, available_days: 18, waiting_days: 1 }, on_leave_too: ['Sam Lee'], policy_problem: null as string | null } as Record<string, unknown>,
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -35,7 +35,7 @@ const request = (patch: Record<string, unknown> = {}) => ({
 });
 const MANAGER = { 'leave.leave_request.view': 'direct_reports', 'leave.leave_request.approve': 'direct_reports' };
 const show = (element: ReactElement) => render(<MemoryRouter>{element}</MemoryRouter>);
-beforeEach(() => { vi.clearAllMocks(); state.grants = { ...MANAGER }; state.rows = [request()]; });
+beforeEach(() => { vi.clearAllMocks(); state.grants = { ...MANAGER }; state.rows = [request()]; state.detail = { ...state.detail, policy_problem: null }; });
 
 describe('Leave Requests page', () => {
   it('opens on the requests waiting for a decision', () => {
@@ -99,6 +99,19 @@ describe('Leave Requests page', () => {
     expect(within(dialog).getByRole('region', { name: 'Also on leave' })).toHaveTextContent('Sam Lee');
     expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+  });
+
+  it('warns the approver when the leave type was edited and the waiting request no longer follows it, and says nothing otherwise', async () => {
+    state.detail = { ...state.detail, policy_problem: 'Annual Leave does not allow half days.' };
+    show(<LeaveRequestsPage />);
+    await userEvent.click(screen.getByText('Hannah Kim (EMP0009)'));
+    expect(within(screen.getByRole('dialog')).getByRole('region', { name: 'Rule changed' })).toHaveTextContent('Annual Leave does not allow half days. This request cannot be approved: reject it, or ask Hannah Kim to apply again.');
+  });
+
+  it('shows no rule warning for a request that still follows its leave type', async () => {
+    show(<LeaveRequestsPage />);
+    await userEvent.click(screen.getByText('Hannah Kim (EMP0009)'));
+    expect(within(screen.getByRole('dialog')).queryByRole('region', { name: 'Rule changed' })).not.toBeInTheDocument();
   });
 
   it('inside an employee’s profile it lists only that employee’s requests, in every status, with no heading or search of its own', () => {

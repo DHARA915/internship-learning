@@ -23,7 +23,9 @@ import { useRequestList } from '../hooks/useRequestList';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRequestConfirm } from '../hooks/useRequestConfirm';
-import { RequestDetailDialog } from './RequestDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { requestDetailParts } from '../constants/requestDetail';
 import { RequestToolbar } from './RequestToolbar';
 import { RequestViewTabs } from './RequestViewTabs';
 import { StatusLegend } from './StatusLegend';
@@ -128,6 +130,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   };
   const grouping = list.groupBy ? WORK_TYPE_GROUP_BY[list.groupBy] : undefined;
 
+  const detail = shown ? requestDetailParts(shown, handlers, setCommentsFor) : null;
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
       <RequestToolbar title={tab.title} titleExtra={profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
@@ -164,7 +167,10 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
           )}
       </div>
 
-      <RequestDetailDialog<Row> row={shown} fields={detailFields} rows={rows} onNavigate={setViewing} onClose={() => setViewing(null)} onComments={setCommentsFor} {...handlers} />
+      {shown && detail && (
+        <RecordDetailDialog title="Details" layout="compact" actionsLayout="grid" onClose={() => setViewing(null)} nav={detailNav(rows, shown, (id) => setViewing(rows.find((row) => row.id === id) ?? null))}
+          heading={detail.heading} facts={detailFields(shown).map(([label, value]) => ({ label, value, wide: label === 'Description' }))} actions={detail.actions}>{detail.comments}</RecordDetailDialog>
+      )}
       <WorkTypeRequestFormDialog target={form} lockedEmployee={profileOf} onClose={() => setForm(null)} />
       <WorkTypeRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}

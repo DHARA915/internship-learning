@@ -25,7 +25,7 @@ type RawRequest = Omit<LeaveRequestRow, 'days'> & { days: string };
 const shape = (row: RawRequest): LeaveRequestRow => ({ ...row, days: Number(row.days) });
 const base = (executor: Executor) => executor('leave_requests as r').join('employees as e', 'e.id', 'r.employee_id').join('leave_types as t', 't.id', 'r.leave_type_id').leftJoin('users as u', 'u.id', 'r.decided_by');
 
-export interface EmployeeContext { is_active: boolean; department_id: number | null; job_position_id: number | null; company_id: number | null }
+export interface EmployeeContext { is_active: boolean; gender: string | null; date_joining: string | null; department_id: number | null; job_position_id: number | null; company_id: number | null }
 export interface RestrictedPeriodHit { id: number; title: string; start_date: string; end_date: string; allowed_leave_type_ids: number[] }
 export interface OccupiedSpan { id: number; start_date: string; end_date: string; start_breakdown: LeaveBreakdown; end_breakdown: LeaveBreakdown; leave_type_name: string }
 export interface RequestInsert {
@@ -92,7 +92,7 @@ export const leaveRequestRepository = {
   /** The employee's company, department and job position decide which weekly offs, holidays and restricted periods apply to them. */
   async employeeContext(employeeId: number, executor: Executor = db): Promise<EmployeeContext | undefined> {
     return executor('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.id', employeeId)
-      .first('e.is_active', 'w.department_id', 'w.job_position_id', 'w.company_id') as Promise<EmployeeContext | undefined>;
+      .first('e.is_active', 'e.gender', DATE('w.date_joining', 'date_joining'), 'w.department_id', 'w.job_position_id', 'w.company_id') as Promise<EmployeeContext | undefined>;
   },
 
   /** The company's weekly offs that apply to this company (a rule for no company applies to all). */
@@ -127,6 +127,14 @@ export const leaveRequestRepository = {
       .andWhere('r.start_date', '<=', to).andWhere('r.end_date', '>=', from);
     if (exceptId) query.whereNot('r.id', exceptId);
     return query.select('r.id', DATE('r.start_date', 'start_date'), DATE('r.end_date', 'end_date'), 'r.start_breakdown', 'r.end_breakdown', 't.name as leave_type_name') as Promise<OccupiedSpan[]>;
+  },
+
+  /** The employee's leave of one type (waiting or approved) that touches these dates: what a monthly limit counts. */
+  async ofTypeBetween(employeeId: number, leaveTypeId: number, from: string, to: string, exceptId: number | undefined, executor: Executor = db): Promise<Omit<OccupiedSpan, 'leave_type_name'>[]> {
+    const query = executor('leave_requests as r').where('r.employee_id', employeeId).where('r.leave_type_id', leaveTypeId).whereIn('r.status', ['requested', 'approved'])
+      .andWhere('r.start_date', '<=', to).andWhere('r.end_date', '>=', from);
+    if (exceptId) query.whereNot('r.id', exceptId);
+    return query.select('r.id', DATE('r.start_date', 'start_date'), DATE('r.end_date', 'end_date'), 'r.start_breakdown', 'r.end_breakdown') as Promise<Omit<OccupiedSpan, 'leave_type_name'>[]>;
   },
 
   /** The employee's balance of one leave type, locked until the transaction ends so two requests cannot spend the same days. */

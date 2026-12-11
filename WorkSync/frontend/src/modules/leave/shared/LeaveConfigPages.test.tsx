@@ -10,7 +10,7 @@ import RestrictedLeavePage from '../submodules/restricted-leave/pages/Restricted
 
 const state = vi.hoisted(() => ({
   grants: new Set<string>(),
-  removeType: vi.fn(), setActive: vi.fn(), removeHoliday: vi.fn(), removeWeeklyOff: vi.fn(), removePeriod: vi.fn(),
+  createType: vi.fn(), removeType: vi.fn(), setActive: vi.fn(), removeHoliday: vi.fn(), removeWeeklyOff: vi.fn(), removePeriod: vi.fn(),
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -23,6 +23,7 @@ vi.mock('@/hooks/queries/employee/useEmployees', () => ({
 const LEAVE_TYPE = {
   id: 1, name: 'Annual Leave', payment: 'paid', total_days: 20, require_approval: true, require_attachment: false, exclude_company_leaves: true, exclude_holidays: true,
   max_days_per_request: null, reset_period: 'yearly', reset_month: 1, reset_day: 1, carryforward: 'none', carryforward_max: null, carryforward_expire_months: null, description: null, is_active: true,
+  max_days_per_month: null, allow_half_day: true, min_notice_days: 0, eligible_gender: 'all', min_service_months: 0, attachment_after_days: null,
 };
 const HOLIDAY = { id: 3, name: 'Labour Day', start_date: '2027-05-01', end_date: '2027-05-01', is_recurring: true, is_for_all: true, company_id: null, company_name: null, description: null, days: 1, audience_count: 0 };
 const WEEKLY_OFF = { id: 4, weekday: 7, week_of_month: null, company_id: null, company_name: null };
@@ -31,7 +32,7 @@ const result = (data: unknown) => ({ data, isPending: false, isError: false, ref
 const mutation = (mutate: unknown) => ({ mutate, isPending: false });
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
   useLeaveTypes: () => result([LEAVE_TYPE]),
-  useLeaveTypeMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), setActive: mutation(state.setActive), remove: mutation(state.removeType) }),
+  useLeaveTypeMutations: () => ({ create: mutation(state.createType), update: mutation(vi.fn()), setActive: mutation(state.setActive), remove: mutation(state.removeType) }),
   useHolidays: () => result([HOLIDAY]),
   useHoliday: () => result(undefined),
   useHolidayMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removeHoliday) }),
@@ -138,11 +139,55 @@ describe('Leave Types', () => {
     expect(state.removeType).not.toHaveBeenCalled();
   });
 
+  it('sets a policy like "Menstrual Leave: 12 a year, 1 a month, women only" and sends every rule', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.create']);
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Create/ }));
+    await userEvent.type(screen.getByLabelText(/^Leave Type/), 'Menstrual Leave');
+    await userEvent.type(screen.getByLabelText('Days per Year'), '12');
+    await userEvent.type(screen.getByLabelText('Days per Month'), '1');
+    await userEvent.click(screen.getByRole('combobox', { name: /Open To/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Women only' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Allow half days' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.createType).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Menstrual Leave', total_days: 12, max_days_per_month: 1, eligible_gender: 'female', allow_half_day: false, min_notice_days: 0, min_service_months: 0, attachment_after_days: null,
+    }), expect.anything());
+  });
+
+  it('checks the monthly limit under its field: not more than the days per year, nor than a month has', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.create']);
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Create/ }));
+    await userEvent.type(screen.getByLabelText(/^Leave Type/), 'Study Leave');
+    await userEvent.type(screen.getByLabelText('Days per Year'), '12');
+    await userEvent.type(screen.getByLabelText('Days per Month'), '13');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Days per month cannot be more than days per year')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Days per Year'));
+    await userEvent.clear(screen.getByLabelText('Days per Month'));
+    await userEvent.type(screen.getByLabelText('Days per Month'), '32');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('A month has at most 31 days')).toBeInTheDocument();
+    expect(state.createType).not.toHaveBeenCalled();
+  });
+
+  it('asks for an attachment "longer than N days" only when the type does not always need one', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.create']);
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Create/ }));
+    expect(screen.getByLabelText(/Needs an Attachment When Longer Than/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Needs an attachment' }));
+    expect(screen.queryByLabelText(/Needs an Attachment When Longer Than/)).not.toBeInTheDocument();
+  });
+
   it('shows what the type allows in plain words', () => {
     state.grants = new Set(['leave.leave_type.view']);
     show(<LeaveTypesPage />);
     expect(screen.getByText('20 days')).toBeInTheDocument();
     expect(screen.getByText('Every year on 1 January')).toBeInTheDocument();
+    expect(screen.getAllByText('Everyone').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Any time').length).toBeGreaterThan(0);
   });
 });
 

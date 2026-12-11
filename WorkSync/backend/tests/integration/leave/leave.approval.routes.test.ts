@@ -15,6 +15,7 @@ vi.mock('../../../src/repositories/leave/leave.request.repository.js', () => ({
   leaveRequestRepository: {
     transaction: vi.fn(), listInScope: vi.fn(), onLeaveToo: vi.fn(), findById: vi.fn(), lockBalance: vi.fn(), balanceOf: vi.fn(), lockStatus: vi.fn(), waitingDays: vi.fn(),
     update: vi.fn(), deduct: vi.fn(), refund: vi.fn(), attachmentOwner: vi.fn(),
+    employeeContext: vi.fn(), weeklyOffs: vi.fn(), holidays: vi.fn(), ofTypeBetween: vi.fn(),
   },
 }));
 vi.mock('../../../src/repositories/leave/leave.leaveType.repository.js', () => ({ leaveTypeRepository: { findById: vi.fn() } }));
@@ -41,7 +42,10 @@ async function signedIn(...keys: string[]) {
   return agent;
 }
 
-const TYPE = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true };
+const TYPE = {
+  id: 2, name: 'Annual Leave', total_days: 20, is_active: true, exclude_company_leaves: true, exclude_holidays: true, max_days_per_request: null, require_attachment: false,
+  max_days_per_month: null, allow_half_day: true, min_notice_days: 0, eligible_gender: 'all', min_service_months: 0, attachment_after_days: null,
+};
 const ROW = {
   id: 50, employee_id: 9, employee_name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null, leave_type_id: 2, leave_type_name: 'Annual Leave', payment: 'paid' as const,
   start_date: '2027-03-01', end_date: '2027-03-02', start_breakdown: 'full' as const, end_breakdown: 'full' as const, days: 2, description: 'Family trip', attachment_url: null, attachment_name: null,
@@ -57,6 +61,10 @@ beforeEach(() => {
   repo.balanceOf.mockResolvedValue({ id: 1, total_days: 20, used_days: 2 });
   repo.waitingDays.mockResolvedValue(0);
   repo.onLeaveToo.mockResolvedValue([]);
+  repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: '2020-01-01', department_id: 1, job_position_id: 1, company_id: 1 });
+  repo.weeklyOffs.mockResolvedValue([{ weekday: 6, week_of_month: null }, { weekday: 7, week_of_month: null }]);
+  repo.holidays.mockResolvedValue([]);
+  repo.ofTypeBetween.mockResolvedValue([]);
   repo.listInScope.mockResolvedValue({ rows: [ROW], total: 1 });
   types.findById.mockResolvedValue(TYPE as never);
 });
@@ -129,6 +137,72 @@ describe('Leave Requests: approve', () => {
   it('never lets a manager approve their own leave', async () => {
     repo.findById.mockResolvedValue({ ...ROW, employee_id: 3 });
     expect((await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/approve').send({})).status).toBe(404);
+  });
+});
+
+/** The type's rules can be edited while a request waits: it is approved only if it still follows them (notice is counted from the day it was made). */
+describe('Leave Requests: approve after the rules of the type changed', () => {
+  const approve = async () => (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/approve').send({});
+  const refused = async (typePatch: Record<string, unknown>, rowPatch: Record<string, unknown> = {}) => {
+    types.findById.mockResolvedValue({ ...TYPE, ...typePatch } as never);
+    repo.findById.mockResolvedValue({ ...ROW, ...rowPatch });
+    const res = await approve();
+    expect(repo.deduct).not.toHaveBeenCalled();
+    return res;
+  };
+
+  it('does not approve a half day once the type stops allowing half days, and says which rule', async () => {
+    const res = await refused({ name: 'Annual Leave', allow_half_day: false }, { start_breakdown: 'first_half' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('This request no longer follows the rules of Annual Leave: Annual Leave does not allow half days. Reject it, or ask Hannah Kim to apply again.');
+  });
+
+  it('does not approve it once the type is open to the other gender, or needs more service', async () => {
+    expect((await refused({ eligible_gender: 'male' })).body.message).toMatch(/open to men only/);
+    repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: '2027-02-01', department_id: 1, job_position_id: 1, company_id: 1 });
+    expect((await refused({ min_service_months: 3 })).body.message).toMatch(/after 3 months of service/);
+  });
+
+  it('counts the notice from the day the request was made, so a request does not go wrong just by waiting', async () => {
+    types.findById.mockResolvedValue({ ...TYPE, min_notice_days: 30 } as never);
+    expect((await approve()).status).toBe(200); // made 2026-12-01 for 2027-03-01: three months ahead
+    vi.clearAllMocks();
+    repo.transaction.mockImplementation(async (work) => work({} as never));
+    repo.lockStatus.mockResolvedValue('requested');
+    repo.lockBalance.mockResolvedValue({ id: 1, total_days: 20, used_days: 2 });
+    repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: '2020-01-01', department_id: 1, job_position_id: 1, company_id: 1 });
+    repo.weeklyOffs.mockResolvedValue([]); repo.holidays.mockResolvedValue([]); repo.ofTypeBetween.mockResolvedValue([]);
+    const res = await refused({ min_notice_days: 30 }, { created_at: '2027-02-20T00:00:00Z' });
+    expect(res.body.message).toMatch(/must be asked for at least 30 days before it starts/);
+  });
+
+  it('does not approve a request that is longer than the type now allows, or over its monthly limit', async () => {
+    expect((await refused({ max_days_per_request: 1 })).body.message).toMatch(/allows at most 1 day in one request/);
+    repo.ofTypeBetween.mockResolvedValue([{ id: 60, start_date: '2027-03-15', end_date: '2027-03-15', start_breakdown: 'full', end_breakdown: 'full' }]);
+    expect((await refused({ max_days_per_month: 2 })).body.message).toMatch(/at most 2 days a month\. March 2027: 1 day already taken or waiting, 2 days asked\./);
+  });
+
+  it('needs the attachment the type now asks for, and approves once there is one', async () => {
+    expect((await refused({ attachment_after_days: 1 })).body.message).toMatch(/needs an attachment for more than 1 day/);
+    types.findById.mockResolvedValue({ ...TYPE, attachment_after_days: 1 } as never);
+    repo.findById.mockResolvedValue({ ...ROW, attachment_url: '/uploads/leave-requests/a.pdf', attachment_name: 'a.pdf' });
+    expect((await approve()).status).toBe(200);
+  });
+
+  it('shows the approver the rule a waiting request no longer follows, and nothing for one that is fine or already decided', async () => {
+    const agent = await signedIn(VIEW);
+    expect((await agent.get('/api/leave/requests/50')).body.policy_problem).toBeNull();
+    types.findById.mockResolvedValue({ ...TYPE, max_days_per_request: 1 } as never);
+    expect((await agent.get('/api/leave/requests/50')).body.policy_problem).toBe('Annual Leave allows at most 1 day in one request.');
+    repo.findById.mockResolvedValue({ ...ROW, status: 'approved' });
+    expect((await agent.get('/api/leave/requests/50')).body.policy_problem).toBeNull();
+  });
+
+  it('bulk approve skips such a request with the reason and approves the others', async () => {
+    types.findById.mockResolvedValueOnce({ ...TYPE, max_days_per_request: 1 } as never).mockResolvedValue(TYPE as never);
+    const res = await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/bulk-approve').send({ ids: [50, 51] });
+    expect(res.body.done).toBe(1);
+    expect(res.body.skipped).toEqual([{ id: 50, reason: expect.stringMatching(/no longer follows the rules of Annual Leave/) }]);
   });
 });
 

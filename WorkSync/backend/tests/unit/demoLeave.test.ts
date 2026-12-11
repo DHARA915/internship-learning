@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { buildDemoLeave, overlappingLeave, type DemoContext } from '../../src/database/demo-leave.js';
-import { isHolidayOn, isWeeklyOff } from '../../src/utils/leaveCalendar.js';
+import { addDays, countLeaveDaysByMonth, isHolidayOn, isWeeklyOff } from '../../src/utils/leaveCalendar.js';
 
+/** The types as the seeders write them, with the rules the Leave Type form can set (monthly limit, notice, half days, certificate). */
+const POLICY = { allow_half_day: true, min_notice_days: 0, min_service_months: 0, max_days_per_month: null as number | null, attachment_after_days: null as number | null, require_attachment: false, max_days_per_request: null as number | null };
 const TYPES = [
-  { id: 1, name: 'Annual Leave', payment: 'paid' as const, total_days: 20, require_approval: true, exclude_company_leaves: true, exclude_holidays: true },
-  { id: 2, name: 'Sick Leave', payment: 'paid' as const, total_days: 9, require_approval: true, exclude_company_leaves: false, exclude_holidays: false },
-  { id: 3, name: 'Casual Leave', payment: 'paid' as const, total_days: 6, require_approval: true, exclude_company_leaves: true, exclude_holidays: true },
-  { id: 4, name: 'Unpaid Leave', payment: 'unpaid' as const, total_days: 0, require_approval: true, exclude_company_leaves: true, exclude_holidays: true },
-  { id: 5, name: 'Compensatory Off', payment: 'paid' as const, total_days: 4, require_approval: false, exclude_company_leaves: true, exclude_holidays: true },
-  { id: 6, name: 'Medical Leave', payment: 'paid' as const, total_days: 10, require_approval: true, exclude_company_leaves: true, exclude_holidays: true },
+  { id: 1, name: 'Annual Leave', payment: 'paid' as const, total_days: 20, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, min_notice_days: 3 },
+  { id: 2, name: 'Sick Leave', payment: 'paid' as const, total_days: 9, require_approval: true, exclude_company_leaves: false, exclude_holidays: false, ...POLICY },
+  { id: 3, name: 'Casual Leave', payment: 'paid' as const, total_days: 6, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, max_days_per_request: 3 },
+  { id: 4, name: 'Unpaid Leave', payment: 'unpaid' as const, total_days: 0, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY },
+  { id: 5, name: 'Compensatory Off', payment: 'paid' as const, total_days: 4, require_approval: false, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, allow_half_day: false },
+  { id: 6, name: 'Medical Leave', payment: 'paid' as const, total_days: 10, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, require_attachment: true, min_service_months: 3 },
+  { id: 7, name: 'Marriage Leave', payment: 'paid' as const, total_days: 5, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, min_notice_days: 7, max_days_per_request: 5 },
 ];
 const context = (today: string): DemoContext => ({
   today, types: TYPES, weeklyOffs: [{ weekday: 6, week_of_month: null }, { weekday: 7, week_of_month: null }], holidays: [{ start_date: '2026-12-25', end_date: '2026-12-25', is_recurring: true }],
@@ -106,5 +109,47 @@ describe('demo leave', () => {
     const waitingDays = requests.filter((request) => request.employeeId === 20 && request.leaveTypeId === 3 && request.status === 'requested').reduce((sum, request) => sum + request.days, 0);
     expect(waitingDays).toBeGreaterThan(casual.assigned + casual.carry - casual.used);
     expect(balances.some((balance) => balance.carryExpiresOn === '2026-12-15')).toBe(true);
+  });
+
+  it.each(TODAYS)('every request obeys the rules of its leave type: half days, notice, longest request, a monthly limit and the certificate (today %s)', (today) => {
+    const { weeklyOffs, holidays } = context(today);
+    const { requests } = buildDemoLeave(context(today));
+    const typeOf = (id: number) => TYPES.find((candidate) => candidate.id === id)!;
+    const problems: string[] = [];
+    for (const request of requests) {
+      const rule = typeOf(request.leaveTypeId);
+      const label = `${rule.name} of ${request.employeeId} on ${request.start}`;
+      if (!rule.allow_half_day && request.days % 1 !== 0) problems.push(`${label}: half day`);
+      if (rule.min_notice_days > 0 && request.start < addDays(request.createdAt, rule.min_notice_days)) problems.push(`${label}: asked too late`);
+      if (rule.max_days_per_request !== null && request.days > rule.max_days_per_request) problems.push(`${label}: too long`);
+      if ((rule.require_attachment || (rule.attachment_after_days !== null && request.days > rule.attachment_after_days)) && !request.attachment) problems.push(`${label}: no attachment`);
+    }
+    // A monthly limit counts a person's waiting and approved leave of the type in each calendar month.
+    for (const rule of TYPES.filter((candidate) => candidate.max_days_per_month !== null)) {
+      const perMonth = new Map<string, number>();
+      for (const request of requests.filter((item) => item.leaveTypeId === rule.id && ['requested', 'approved'].includes(item.status))) {
+        const counted = (date: string) => (rule.exclude_company_leaves && isWeeklyOff(date, weeklyOffs)) || (rule.exclude_holidays && holidays.some((holiday) => isHolidayOn(date, holiday)));
+        for (const [month, days] of countLeaveDaysByMonth({ start: request.start, end: request.end, startBreakdown: request.startPart, endBreakdown: request.endPart }, counted)) {
+          const key = `${request.employeeId}|${month}`;
+          perMonth.set(key, (perMonth.get(key) ?? 0) + days);
+        }
+      }
+      for (const [key, days] of perMonth) if (days > rule.max_days_per_month!) problems.push(`${rule.name}: ${days} days for ${key}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('shows the kinds of rule: notice, a one-off type, a certificate someone chose to attach, and no certificate by default', () => {
+    const { requests } = buildDemoLeave(context('2026-12-10'));
+    const names = new Set(requests.map((request) => TYPES.find((candidate) => candidate.id === request.leaveTypeId)!.name));
+    for (const name of ['Marriage Leave', 'Medical Leave', 'Sick Leave', 'Annual Leave']) expect(names.has(name)).toBe(true);
+    expect(requests.some((request) => request.leaveTypeId === 2 && request.attachment)).toBe(true);
+    // Marriage, Sick, Annual and Casual need no attachment: none of their demo requests is forced to have one.
+    expect(requests.filter((request) => request.leaveTypeId === 7).every((request) => !request.attachment)).toBe(true);
+  });
+
+  it('gives a balance to people whose request is still waiting, so HR can approve it', () => {
+    const { balances } = buildDemoLeave(context('2026-12-10'));
+    expect(balances.some((balance) => balance.employeeId === 19 && balance.leaveTypeId === 7)).toBe(true); // a report, Marriage Leave, waiting
   });
 });

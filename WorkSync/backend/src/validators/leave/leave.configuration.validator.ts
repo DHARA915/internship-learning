@@ -30,6 +30,12 @@ export const leaveTypeSchema = z.object({
   carryforward: z.enum(['none', 'carry', 'carry_expire'], { error: 'Choose what carries forward' }).default('none'),
   carryforward_max: days('Carry forward limit').nullish().transform((value) => value ?? null),
   carryforward_expire_months: z.number().int().min(1, 'Use 1 to 36 months').max(36, 'Use 1 to 36 months').nullish().transform((value) => value ?? null),
+  max_days_per_month: days('Days per month').nullish().transform((value) => value ?? null),
+  allow_half_day: z.boolean().default(true),
+  min_notice_days: z.number({ error: 'Notice must be a number' }).int('Use whole days').min(0, 'Use 0 to 365 days').max(365, 'Use 0 to 365 days').default(0),
+  eligible_gender: z.enum(['all', 'female', 'male'], { error: 'Choose who can take it' }).default('all'),
+  min_service_months: z.number({ error: 'Months of service must be a number' }).int('Use whole months').min(0, 'Use 0 to 120 months').max(120, 'Use 0 to 120 months').default(0),
+  attachment_after_days: days('Attachment after days').nullish().transform((value) => value ?? null),
   description: optionalText(500),
   is_active: z.boolean().default(true),
 }).superRefine((value, context) => {
@@ -37,6 +43,12 @@ export const leaveTypeSchema = z.object({
   if (value.carryforward !== 'none' && value.carryforward_max === null) need('carryforward_max', 'Enter how many days can carry forward');
   if (value.carryforward === 'carry_expire' && value.carryforward_expire_months === null) need('carryforward_expire_months', 'Enter after how many months they expire');
   if (value.max_days_per_request !== null && value.max_days_per_request === 0) need('max_days_per_request', 'Leave it empty for no limit, or enter at least half a day');
+  if (value.max_days_per_month !== null) {
+    if (value.max_days_per_month === 0) need('max_days_per_month', 'Leave it empty for no limit, or enter at least half a day');
+    else if (value.max_days_per_month > 31) need('max_days_per_month', 'A month has at most 31 days');
+    else if (value.total_days > 0 && value.max_days_per_month > value.total_days) need('max_days_per_month', 'Days per month cannot be more than days per year');
+  }
+  if (value.attachment_after_days !== null && value.attachment_after_days === 0) need('attachment_after_days', 'Leave it empty, or enter at least half a day');
 }).transform((value) => ({
   // Fields that do not apply to the chosen option are cleared, so a type never keeps stale settings.
   ...value,
@@ -45,6 +57,8 @@ export const leaveTypeSchema = z.object({
   reset_day: value.reset_period === 'none' ? null : (value.reset_day ?? 1),
   carryforward_max: value.carryforward === 'none' ? null : value.carryforward_max,
   carryforward_expire_months: value.carryforward === 'carry_expire' ? value.carryforward_expire_months : null,
+  // A type that always needs an attachment has no "longer than" rule.
+  attachment_after_days: value.require_attachment ? null : value.attachment_after_days,
 }));
 export type LeaveTypeInput = z.infer<typeof leaveTypeSchema>;
 

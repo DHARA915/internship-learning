@@ -7,7 +7,8 @@ import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { BalanceLedger } from '../components/BalanceLedger';
 import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections, leaveTypeQuickFilters } from '../constants/balance.columns';
 import { useBalanceListState } from '../hooks/useBalanceListState';
@@ -43,6 +44,7 @@ export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId
   const chips = describeFilters(sections, state.filters);
   const rows = list.data?.data ?? [];
 
+  const viewed = rows.find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<LeaveBalance>
       title="Leave Balance" embedded={embedded} searchText={state.searchText} onSearch={peopleList ? state.setSearchText : undefined} onOpenFilter={() => state.setFilterOpen(true)} filters={chips}
@@ -61,10 +63,12 @@ export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId
       pagination={(list.data?.total ?? 0) > 0 && <Pagination page={state.page} perPage={state.perPage} total={list.data?.total ?? 0} onPage={state.setPage} onPerPage={state.setPerPage} />}
     >
       <FilterDrawer open={state.filterOpen} onOpenChange={state.setFilterOpen} title="Filter Leave Balance" sections={sections} values={state.filters} onApply={(values) => { state.setFilters(values); state.setFilterOpen(false); }} />
-      <LeaveDetailDialog<LeaveBalance>
-        rows={rows} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} columns={peopleList ? [BALANCE_TYPE_COLUMN, ...BALANCE_COLUMNS] : BALANCE_COLUMNS} primaryColumn={peopleList ? BALANCE_EMPLOYEE_COLUMN : undefined}
-        title={(row) => (peopleList ? `${row.employee.name} · ${row.leave_type.name}` : row.leave_type.name)} extra={(row) => <BalanceLedger balanceId={row.id} />}
-      />
+      {viewed && (
+        <RecordDetailDialog title={peopleList ? `${viewed.employee.name} · ${viewed.leave_type.name}` : viewed.leave_type.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          facts={factsFromColumns([peopleList ? BALANCE_EMPLOYEE_COLUMN : undefined, ...(peopleList ? [BALANCE_TYPE_COLUMN, ...BALANCE_COLUMNS] : BALANCE_COLUMNS)], viewed)}>
+          <BalanceLedger balanceId={viewed.id} />
+        </RecordDetailDialog>
+      )}
     </LeaveConfigPage>
   );
 }

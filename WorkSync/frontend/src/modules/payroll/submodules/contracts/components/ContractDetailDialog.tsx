@@ -1,15 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { usePermission } from '@/hooks/auth/usePermission';
-import { ArrowUpRight, ChevronLeft, ChevronRight, SquarePen, Trash2 } from 'lucide-react';
+import { ArrowUpRight, SquarePen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { paths } from '@/routes/paths';
 import { formatDate } from '@/utils/date';
 import { useContract } from '@/hooks/queries/payroll/useContracts';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { RecordDetailDialog, type DetailAction } from '@/components/common/RecordDetailDialog';
 import { PageLoader } from '@/components/common/PageLoader';
 import { LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS, WAGE_TYPE_OPTIONS } from '../constants/contract.options';
 import { STATUS_STYLE, formatWage } from '../constants/contract.status';
@@ -36,14 +35,6 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
   const ownLocked = (contractDetail: ContractDetail) => !isSuperAdmin && isSelf(contractDetail.employee_id);
   const { data: data, isPending, isError, error } = useContract(id ?? undefined);
   const [tab, setTab] = useState<'terms' | 'components'>('terms');
-  const position = id ? ids.indexOf(id) : -1;
-  const prev = position > 0 ? ids[position - 1] : undefined;
-  const next = position >= 0 && position < ids.length - 1 ? ids[position + 1] : undefined;
-  const nav = (target: number | undefined, text: string, icon: ReactNode) => (
-    <Button size="iconSm" aria-label={text} disabled={target === undefined} onClick={() => target !== undefined && onNavigate(target)}
-      className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
-  );
-
   const terms: [string, ReactNode][] = data ? [
     ['Start date', formatDate(data.contract_start_date)], ['End date', formatDate(data.contract_end_date)],
     ['Wage type', label(WAGE_TYPE_OPTIONS, data.wage_type)], ['Contract wage', formatWage(data.wage)],
@@ -60,58 +51,43 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
     ['Note', data.note],
   ] : [];
 
+  const actions: (DetailAction | false)[] | undefined = data ? (ownLocked(data) ? [] : [
+    !!onEdit && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => onEdit(data.id) },
+    !!onDelete && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => onDelete(data) },
+  ]) : undefined;
+  if (id === null) return null;
   return (
-    <Dialog open={id !== null} onOpenChange={(open) => !open && onClose()}>
-      {id !== null && (
-        <DialogContent size="lg" title={data?.contract_name ?? 'Contract'}
-          headerActions={<>{nav(prev, 'Previous contract', <ChevronLeft className="size-4" />)}{nav(next, 'Next contract', <ChevronRight className="size-4" />)}</>}
-          footer={data && (
-            <div className="flex w-full gap-2">
-              {onEdit && !ownLocked(data) && <Button variant="secondary" onClick={() => onEdit(data.id)}><SquarePen className="size-3.5" /> Edit</Button>}
-              {onDelete && !ownLocked(data) && <Button variant="destructive" onClick={() => onDelete(data)}><Trash2 className="size-3.5" /> Delete</Button>}
-            </div>
-          )}>
-          {isPending ? <PageLoader inline /> : isError ? <p className="p-6 text-center text-destructive">{(error as Error).message}</p> : data && (
-            <div>
-              <div className="flex items-center gap-3">
-                <Avatar size="md" src={data.employee_photo_url} alt={data.employee_name} />
-                <div className="min-w-0">
-                  <Link to={paths.employee.view(data.employee_id)} className="inline-flex items-center gap-0.5 font-semibold text-foreground hover:text-primary">
-                    {data.employee_name}<ArrowUpRight className="size-3.5 text-primary" />
-                  </Link>
-                  <p className="text-xs text-muted-foreground">{data.employee_job_position ?? 'None'} / {data.employee_department ?? 'None'}</p>
-                </div>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-                <Badge tone={STATUS_STYLE[data.contract_status].tone} size="xs" className="font-bold tracking-wide uppercase">{STATUS_STYLE[data.contract_status].label}</Badge>
-                <span>Pay <strong className="text-sm text-foreground">{data.wage.toFixed(2)}</strong> {label(WAGE_TYPE_OPTIONS, data.wage_type)?.toLowerCase()}</span>
-                <span>Structure <span className="text-foreground">{data.salary_structure ?? 'None'}</span></span>
-                <span>Tax <span className="text-foreground">{data.filing_status ?? 'None'}</span></span>
-              </div>
-              <div role="tablist" className="mt-4 flex gap-6 border-b border-border text-sm">
-                {(['terms', 'components'] as const).map((value) => (
-                  <Button variant="bare" key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-                    className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === value ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
-                    {value === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
-                  </Button>
-                ))}
-              </div>
-              {tab === 'terms' ? (
-                <dl className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                  {terms.map(([key, value]) => (
-                    <div key={key} className={cn('grid grid-cols-[120px_1fr] gap-2 border-b border-border py-2 text-xs', key === 'Note' && 'sm:col-span-2')}>
-                      <dt className="text-muted-foreground">{key}</dt>
-                      <dd className="font-medium break-words text-foreground">{value === null || value === undefined || value === '' ? '—' : value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : (
-                <p className="py-10 text-center text-xs text-muted-foreground">No allowances or deductions are linked to this contract yet.</p>
-              )}
-            </div>
-          )}
-        </DialogContent>
+    <RecordDetailDialog title={data?.contract_name ?? 'Contract'} size="lg" layout="table" actionsLayout="rowAuto" onClose={onClose} nav={{ ids, current: id, onNavigate }} actions={actions}
+      heading={data && {
+        avatar: { src: data.employee_photo_url, name: data.employee_name, size: 'md', initials: false },
+        title: (
+          <Link to={paths.employee.view(data.employee_id)} className="inline-flex items-center gap-0.5 font-semibold text-foreground hover:text-primary">
+            {data.employee_name}<ArrowUpRight className="size-3.5 text-primary" />
+          </Link>
+        ),
+        subtitle: `${data.employee_job_position ?? 'None'} / ${data.employee_department ?? 'None'}`,
+      }}
+      intro={data && (
+        <>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+            <Badge tone={STATUS_STYLE[data.contract_status].tone} size="xs" className="font-bold tracking-wide uppercase">{STATUS_STYLE[data.contract_status].label}</Badge>
+            <span>Pay <strong className="text-sm text-foreground">{data.wage.toFixed(2)}</strong> {label(WAGE_TYPE_OPTIONS, data.wage_type)?.toLowerCase()}</span>
+            <span>Structure <span className="text-foreground">{data.salary_structure ?? 'None'}</span></span>
+            <span>Tax <span className="text-foreground">{data.filing_status ?? 'None'}</span></span>
+          </div>
+          <div role="tablist" className="mt-4 flex gap-6 border-b border-border text-sm">
+            {(['terms', 'components'] as const).map((value) => (
+              <Button variant="bare" key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
+                className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === value ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
+                {value === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
+              </Button>
+            ))}
+          </div>
+        </>
       )}
-    </Dialog>
+      facts={data && tab === 'terms' ? terms.map(([key, value]) => ({ label: key, value, wide: key === 'Note' })) : undefined}>
+      {isPending ? <PageLoader inline /> : isError ? <p className="p-6 text-center text-destructive">{(error as Error).message}</p>
+        : data && tab === 'components' && <p className="py-10 text-center text-xs text-muted-foreground">No allowances or deductions are linked to this contract yet.</p>}
+    </RecordDetailDialog>
   );
 }

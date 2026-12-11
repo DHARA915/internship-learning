@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, countLeaveDays, eachDate, isHolidayOn, isoWeekday, isWeeklyOff, partOn, rangesOverlap, spansConflict, weekOfMonth } from '../../src/utils/leaveCalendar.js';
+import { addDays, addMonths, countLeaveDays, countLeaveDaysByMonth, eachDate, isHolidayOn, isoWeekday, isWeeklyOff, monthRange, partOn, rangesOverlap, spansConflict, weekOfMonth } from '../../src/utils/leaveCalendar.js';
 
 describe('weekday and week of the month', () => {
   it('numbers weekdays from Monday = 1 to Sunday = 7', () => {
@@ -132,3 +132,37 @@ describe('partOn', () => {
     expect(partOn(span, '2027-03-04')).toBeNull();
   });
 });
+
+describe('leave days by month', () => {
+  const weekend = (date: string) => [6, 7].includes(isoWeekday(date));
+
+  it('splits a request that crosses a month end, skipping the days the caller says are not working days', () => {
+    // Fri 27 Nov to Tue 1 Dec 2026: Friday and Monday 30 Nov in November, Tuesday in December (the weekend is skipped).
+    const span = { start: '2026-11-27', end: '2026-12-01', startBreakdown: 'full' as const, endBreakdown: 'full' as const };
+    expect([...countLeaveDaysByMonth(span, weekend)]).toEqual([['2026-11', 2], ['2026-12', 1]]);
+  });
+
+  it('counts half days as 0.5 in their own month and agrees with the total', () => {
+    // Thu 31 Dec (afternoon), Fri 1 Jan, Mon 4 Jan (morning).
+    const span = { start: '2026-12-31', end: '2027-01-04', startBreakdown: 'second_half' as const, endBreakdown: 'first_half' as const };
+    const months = countLeaveDaysByMonth(span, weekend);
+    expect([...months]).toEqual([['2026-12', 0.5], ['2027-01', 1.5]]);
+    expect([...months.values()].reduce((sum, days) => sum + days, 0)).toBe(countLeaveDays(span, weekend));
+  });
+});
+
+describe('month helpers', () => {
+  it('gives the first and last date of a month, in a leap year too', () => {
+    expect(monthRange('2026-12')).toEqual({ start: '2026-12-01', end: '2026-12-31' });
+    expect(monthRange('2028-02')).toEqual({ start: '2028-02-01', end: '2028-02-29' });
+  });
+
+  it('adds months and keeps the day, or the last day of a shorter month', () => {
+    expect(addMonths('2026-09-15', 3)).toBe('2026-12-15');
+    expect(addMonths('2026-11-30', 3)).toBe('2027-02-28');
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+    expect(addMonths('2026-12-31', 2)).toBe('2027-02-28');
+    expect(addMonths('2026-05-10', 0)).toBe('2026-05-10');
+  });
+});
+

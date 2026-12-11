@@ -79,6 +79,30 @@ export const partOn = (span: LeaveSpan, date: string): Breakdown | null => {
 export const countLeaveDays = (span: LeaveSpan, isNonWorking: (date: string) => boolean): number =>
   eachDate(span.start, span.end).reduce((total, date) => (isNonWorking(date) ? total : total + slotsOn(span, date).length / 2), 0);
 
+/** The leave days a span counts in each calendar month ("2026-12" → 1.5), with the same rules as `countLeaveDays`. */
+export const countLeaveDaysByMonth = (span: LeaveSpan, isNonWorking: (date: string) => boolean): Map<string, number> => {
+  const months = new Map<string, number>();
+  for (const date of eachDate(span.start, span.end)) {
+    if (isNonWorking(date)) continue;
+    const month = date.slice(0, 7);
+    months.set(month, (months.get(month) ?? 0) + slotsOn(span, date).length / 2);
+  }
+  return months;
+};
+
+/** The first and last date of a "YYYY-MM" month. */
+export const monthRange = (month: string): { start: string; end: string } => {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  return { start: `${month}-01`, end: format(new Date(Date.UTC(year, number, 0))) };
+};
+
+/** The date `count` months after `date`; a day that does not exist in that month (31st → 30th, 29 Feb) becomes the month's last day. */
+export const addMonths = (date: string, count: number): string => {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const lastDay = new Date(Date.UTC(year, month - 1 + count + 1, 0)).getUTCDate();
+  return format(new Date(Date.UTC(year, month - 1 + count, Math.min(day, lastDay))));
+};
+
 /** True when two spans take the same part of any day (a morning leave and an afternoon leave on one day do not clash). */
 export const spansConflict = (first: LeaveSpan, second: LeaveSpan): boolean =>
   eachDate(first.start > second.start ? first.start : second.start, first.end < second.end ? first.end : second.end)

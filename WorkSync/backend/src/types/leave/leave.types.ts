@@ -3,6 +3,8 @@ export interface LeaveTypeRow {
   exclude_company_leaves: boolean; exclude_holidays: boolean; max_days_per_request: number | null; reset_period: 'none' | 'monthly' | 'yearly';
   reset_month: number | null; reset_day: number | null; carryforward: 'none' | 'carry' | 'carry_expire'; carryforward_max: number | null;
   carryforward_expire_months: number | null; description: string | null; is_active: boolean; created_at: string; updated_at: string;
+  /** When and by whom the type can be taken (see the migration `leave_type_policies`). */
+  max_days_per_month: number | null; allow_half_day: boolean; min_notice_days: number; eligible_gender: 'all' | 'female' | 'male'; min_service_months: number; attachment_after_days: number | null;
 }
 
 export interface HolidayRow {
@@ -52,6 +54,8 @@ export interface LeaveApprovalDetail extends LeaveApprovalRequest {
   balance: { total_days: number; used_days: number; available_days: number; waiting_days: number } | null;
   /** Colleagues of the same department on approved leave at the same time (a few names). */
   on_leave_too: string[];
+  /** For a waiting request: which rule of its leave type it no longer follows (the type's rules can be edited at any time), or null. */
+  policy_problem: string | null;
 }
 
 /** One person's leave on a day of the Leave Calendar: approved, or still waiting for a decision. */

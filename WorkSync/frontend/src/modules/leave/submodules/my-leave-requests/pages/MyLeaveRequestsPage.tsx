@@ -4,14 +4,14 @@ import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { useLeaveRequestMutations, useMyLeaveRequests } from '@/hooks/queries/leave/useLeaveRequests';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { formatDays } from '../../../shared/leave.format';
 import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../constants/leaveStatus';
 import { useListFilters } from '../../../shared/useListFilters';
@@ -60,6 +60,7 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
     mutations.remove.mutate(deleting.id, { onSuccess: () => { toast.success('Leave request deleted.'); setDeleting(null); }, onError: (error) => { fail(error); setDeleting(null); } });
   };
 
+  const viewed = rows.find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<LeaveRequest>
       title="My Leave Requests" embedded={profileOf !== undefined} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} summary={<LeaveBalanceCards />}
@@ -79,17 +80,17 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Leave Requests" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
-      <LeaveDetailDialog<LeaveRequest>
-        rows={rows} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} primaryColumn={MY_REQUEST_PRIMARY_COLUMN} columns={MY_REQUEST_COLUMNS}
-        title={(row) => `${row.leave_type.name} · ${row.start_date}`} extra={(row) => <RequestExtra row={row} />}
-        footer={(row) => (
-          <>
-            {row.can.edit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
-            {row.can.cancel && <Button variant="outline" onClick={() => { setViewing(null); setCancelling(row); }}>Cancel Request</Button>}
-            {row.can.delete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
-          </>
-        )}
-      />
+      {viewed && (
+        <RecordDetailDialog title={`${viewed.leave_type.name} · ${viewed.start_date}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          facts={factsFromColumns([MY_REQUEST_PRIMARY_COLUMN, ...MY_REQUEST_COLUMNS], viewed)}
+          actions={[
+            viewed.can.edit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
+            viewed.can.cancel && { label: 'Cancel Request', variant: 'outline', onClick: () => { setViewing(null); setCancelling(viewed); } },
+            viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
+          ]}>
+          <RequestExtra row={viewed} />
+        </RecordDetailDialog>
+      )}
       <ApplyLeaveDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!cancelling} confirmLabel="Yes, Cancel" busy={mutations.cancel.isPending} onConfirm={cancel} onOpenChange={(open) => !open && setCancelling(null)}
         message={cancelling ? (cancelling.status === 'approved' ? `Are you sure you want to cancel your approved ${cancelling.leave_type.name} leave? Its ${formatDays(cancelling.days)} go back to your balance.` : `Are you sure you want to cancel this ${cancelling.leave_type.name} request?`) : ''} />

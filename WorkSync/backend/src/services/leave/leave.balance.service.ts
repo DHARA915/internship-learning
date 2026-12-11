@@ -6,6 +6,7 @@ import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.
 import { adjustSchema, assignSchema, type BalanceQuery } from '../../validators/leave/leave.balance.validator.js';
 import type { LeaveBalance, LeaveBalanceRow } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import { GENDER_LABEL } from '../../utils/leavePolicy.js';
 import { audit, invalid, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS;
@@ -89,6 +90,10 @@ export const leaveBalanceService = {
     else if (!leaveType.is_active) errors.leave_type_id = 'This leave type is archived';
     else if (leaveType.total_days <= 0) errors.leave_type_id = 'This leave type has no yearly limit, so it needs no balance';
     if (leaveType && !errors.leave_type_id) { const problem = carryProblem(leaveType, input.carryforward_days); if (problem) errors.carryforward_days = problem; }
+    if (leaveType && leaveType.eligible_gender !== 'all' && !errors.leave_type_id) {
+      const names = await repo.notOfGender(input.employee_ids, leaveType.eligible_gender);
+      if (names.length) errors.employee_ids = `${leaveType.name} is open to ${GENDER_LABEL[leaveType.eligible_gender]} only, so it cannot be given to ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}.`;
+    }
     const active = new Set(await repo.activeEmployeeIds(input.employee_ids));
     if (input.employee_ids.some((employeeId) => !active.has(employeeId))) errors.employee_ids = 'Some chosen employees are no longer active';
     else if (!actor.access.all && input.employee_ids.includes(actor.access.employeeId ?? 0)) errors.employee_ids = 'You cannot assign leave to yourself. Ask another HR person.';

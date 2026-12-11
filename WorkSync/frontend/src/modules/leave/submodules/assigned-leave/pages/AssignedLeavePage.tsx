@@ -4,14 +4,14 @@ import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useAssignedLeaveMutations, useAssignedLeaves } from '@/hooks/queries/leave/useLeaveBalances';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { BalanceLedger } from '../../leave-balance/components/BalanceLedger';
 import { BALANCE_COLUMNS, BALANCE_EMPLOYEE_COLUMN, BALANCE_TYPE_COLUMN, balanceFilterSections, leaveTypeQuickFilters } from '../../leave-balance/constants/balance.columns';
 import { useBalanceListState } from '../../leave-balance/hooks/useBalanceListState';
@@ -47,6 +47,7 @@ export default function AssignedLeavePage() {
     });
   };
 
+  const viewed = rows.find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<LeaveBalance>
       title="Assigned Leave" searchText={state.searchText} onSearch={state.setSearchText} onOpenFilter={() => state.setFilterOpen(true)} filters={chips}
@@ -65,16 +66,16 @@ export default function AssignedLeavePage() {
       pagination={(list.data?.total ?? 0) > 0 && <Pagination page={state.page} perPage={state.perPage} total={list.data?.total ?? 0} onPage={state.setPage} onPerPage={state.setPerPage} />}
     >
       <FilterDrawer open={state.filterOpen} onOpenChange={state.setFilterOpen} title="Filter Assigned Leave" sections={sections} values={state.filters} onApply={(values) => { state.setFilters(values); state.setFilterOpen(false); }} />
-      <LeaveDetailDialog<LeaveBalance>
-        rows={rows} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} primaryColumn={BALANCE_EMPLOYEE_COLUMN} columns={COLUMNS}
-        title={(row) => `${row.employee.name} · ${row.leave_type.name}`} extra={(row) => <BalanceLedger balanceId={row.id} />}
-        footer={(row) => (
-          <>
-            {mayEdit && row.can.edit && <Button variant="outline" onClick={() => { setViewing(null); setForm({ mode: 'edit', row }); }}>Edit</Button>}
-            {mayDelete && row.can.delete && <Button variant="destructive" onClick={() => { setViewing(null); setDeleting(row); }}>Delete</Button>}
-          </>
-        )}
-      />
+      {viewed && (
+        <RecordDetailDialog title={`${viewed.employee.name} · ${viewed.leave_type.name}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          facts={factsFromColumns([BALANCE_EMPLOYEE_COLUMN, ...COLUMNS], viewed)}
+          actions={[
+            mayEdit && viewed.can.edit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
+            mayDelete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
+          ]}>
+          <BalanceLedger balanceId={viewed.id} />
+        </RecordDetailDialog>
+      )}
       <AssignLeaveDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the ${deleting.leave_type.name} balance of ${deleting.employee.name}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

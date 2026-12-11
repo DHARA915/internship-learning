@@ -10,6 +10,12 @@ export function ApprovalExtra({ row }: { row: LeaveApproval }) {
   const others = detail.data?.on_leave_too ?? [];
   return (
     <>
+      {detail.data?.policy_problem && (
+        <section aria-label="Rule changed" className="rounded-md border border-warning/40 bg-warning/10 p-3">
+          <h3 className="mb-1 text-sm font-semibold">Leave type rules changed</h3>
+          <p className="text-sm text-text-soft">{detail.data.policy_problem} This request cannot be approved: reject it, or ask {row.employee.name} to apply again.</p>
+        </section>
+      )}
       {balance && (
         <section aria-label="Balance">
           <h3 className="mb-1 text-sm font-semibold">{row.leave_type.name} balance</h3>

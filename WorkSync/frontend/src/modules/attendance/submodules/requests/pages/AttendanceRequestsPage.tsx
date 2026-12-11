@@ -29,7 +29,9 @@ import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';
 import { RejectDialog } from '@/components/common/RejectDialog';
-import { AttendanceRequestDetailDialog } from '../components/RequestDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { attendanceRequestDetail } from '../constants/request.detail';
 import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from '../types/request.types';
 import { Badge } from '@/components/ui/badge';
 
@@ -229,10 +231,14 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
       </div>
 
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendance Requests" sections={sections} values={filterValues} onApply={applyFilters} />
-      <AttendanceRequestDetailDialog row={viewed} rows={rows} onNavigate={(row) => setViewing(row.id)} onClose={() => setViewing(null)}
-        onApprove={(row) => askApprove([row.id])} onReject={(row) => setRejecting([row.id])}
-        onEdit={(row) => { setViewing(null); if (row.kind === 'overtime') setForm({ mode: 'edit', row }); else setDayForm({ mode: 'edit', row }); }}
-        onDelete={(row) => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${row.kind === 'overtime' ? 'overtime request' : 'request'}?` })} />
+      {viewed && (
+        <RecordDetailDialog onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          {...attendanceRequestDetail(viewed, {
+            onApprove: (row) => askApprove([row.id]), onReject: (row) => setRejecting([row.id]),
+            onEdit: (row) => { setViewing(null); if (row.kind === 'overtime') setForm({ mode: 'edit', row }); else setDayForm({ mode: 'edit', row }); },
+            onDelete: (row) => setConfirm({ kind: 'delete', ids: [row.id], message: `Are you sure you want to delete this ${row.kind === 'overtime' ? 'overtime request' : 'request'}?` }),
+          })} />
+      )}
       <RequestFormDialog target={form} onClose={() => setForm(null)} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
       <RejectDialog open={!!rejecting} count={rejecting?.length ?? 0} busy={mutations.decide.isPending || mutations.bulk.isPending} onSubmit={reject} onClose={() => setRejecting(null)} />

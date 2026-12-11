@@ -11,7 +11,7 @@ vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (a
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/leave/leave.balance.repository.js', () => ({
-  leaveBalanceRepository: { list: vi.fn(), findById: vi.fn(), alreadyAssigned: vi.fn(), activeEmployeeIds: vi.fn(), assign: vi.fn(), adjust: vi.fn(), remove: vi.fn(), ledger: vi.fn() },
+  leaveBalanceRepository: { list: vi.fn(), findById: vi.fn(), alreadyAssigned: vi.fn(), activeEmployeeIds: vi.fn(), notOfGender: vi.fn(), assign: vi.fn(), adjust: vi.fn(), remove: vi.fn(), ledger: vi.fn() },
 }));
 vi.mock('../../../src/repositories/leave/leave.leaveType.repository.js', () => ({ leaveTypeRepository: { findById: vi.fn() } }));
 
@@ -39,7 +39,7 @@ const ROW = {
   id: 1, employee_id: 3, employee_name: 'Priya Raman', badge_id: 'EMP0003', photo_url: null, leave_type_id: 2, leave_type_name: 'Annual Leave', payment: 'paid' as const,
   assigned_days: 20, carryforward_days: 5, used_days: 4, assigned_date: '2027-01-01', carryforward_expires_on: null, updated_at: '2027-01-01T00:00:00Z',
 };
-const LEAVE_TYPE = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true };
+const LEAVE_TYPE = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, eligible_gender: 'all' };
 const ASSIGN = { employee_ids: [3, 4], leave_type_id: 2, days: 20, assigned_date: '2027-01-01' };
 
 beforeEach(() => {
@@ -48,6 +48,7 @@ beforeEach(() => {
   balances.findById.mockResolvedValue(ROW);
   balances.alreadyAssigned.mockResolvedValue([]);
   balances.activeEmployeeIds.mockImplementation(async (ids) => ids);
+  balances.notOfGender.mockResolvedValue([]);
   balances.assign.mockResolvedValue([10, 11]);
   balances.adjust.mockResolvedValue('ok');
   balances.ledger.mockResolvedValue([]);
@@ -141,6 +142,19 @@ describe('assigning leave', () => {
     expect((await agent.post('/api/leave/assigned-leaves').send(carry)).body.errors.carryforward_days).toMatch(/at most 2 days/);
     expect((await agent.post('/api/leave/assigned-leaves').send({ ...carry, carryforward_days: 2 })).status).toBe(201);
     expect(balances.assign).toHaveBeenCalledTimes(1);
+  });
+
+  it('a leave type open to one gender cannot be given to people of the other, and the message names them', async () => {
+    const agent = await signedIn('all', 'leave.assigned_leave.create');
+    leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, name: 'Menstrual Leave', eligible_gender: 'female' } as never);
+    balances.notOfGender.mockResolvedValue(['Marcus Lee']);
+    const res = await agent.post('/api/leave/assigned-leaves').send(ASSIGN);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.employee_ids).toMatch(/Menstrual Leave is open to women only, so it cannot be given to Marcus Lee/);
+    expect(balances.notOfGender).toHaveBeenCalledWith([3, 4], 'female');
+    expect(balances.assign).not.toHaveBeenCalled();
+    balances.notOfGender.mockResolvedValue([]);
+    expect((await agent.post('/api/leave/assigned-leaves').send(ASSIGN)).status).toBe(201);
   });
 
   it('refuses an archived leave type and one without a yearly limit', async () => {

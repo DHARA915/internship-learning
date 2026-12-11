@@ -1,7 +1,7 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import { Badge } from '@/components/ui/badge';
-import { describeReset } from './leaveType.options';
+import { describeEligibility, describeReset } from './leaveType.options';
 import { formatDays } from '../../../shared/leave.format';
 import type { LeaveType } from '../types/leaveType.types';
 
@@ -16,9 +16,17 @@ export const LEAVE_TYPE_COLUMNS: DataTableColumn<LeaveType>[] = [
     cell: (row) => <Badge tone={row.payment === 'paid' ? 'success' : 'neutral'}>{row.payment === 'paid' ? 'Paid' : 'Unpaid'}</Badge>,
   },
   { key: 'total_days', header: 'Days per Year', width: 120, text: (row) => (row.total_days > 0 ? formatDays(row.total_days) : 'No limit') },
+  { key: 'max_days_per_month', header: 'Days per Month', width: 130, text: (row) => (row.max_days_per_month ? formatDays(row.max_days_per_month) : 'No limit') },
   { key: 'max_days_per_request', header: 'Longest Request', width: 140, text: (row) => (row.max_days_per_request ? formatDays(row.max_days_per_request) : 'No limit') },
+  { key: 'allow_half_day', header: 'Half Days', width: 110, text: (row) => yesNo(row.allow_half_day) },
+  { key: 'min_notice_days', header: 'Notice', width: 130, text: (row) => (row.min_notice_days > 0 ? `${formatDays(row.min_notice_days)} before` : 'Any time') },
+  { key: 'eligible_gender', header: 'Open To', width: 120, text: describeEligibility },
+  { key: 'min_service_months', header: 'Eligible After', width: 130, text: (row) => (row.min_service_months > 0 ? `${row.min_service_months} ${row.min_service_months === 1 ? 'month' : 'months'}` : 'First day') },
   { key: 'require_approval', header: 'Needs Approval', width: 130, text: (row) => yesNo(row.require_approval) },
-  { key: 'require_attachment', header: 'Needs Attachment', width: 140, text: (row) => yesNo(row.require_attachment) },
+  {
+    key: 'require_attachment', header: 'Needs Attachment', width: 160,
+    text: (row) => (row.require_attachment ? 'Always' : row.attachment_after_days ? `Over ${formatDays(row.attachment_after_days)}` : 'No'),
+  },
   { key: 'exclude_company_leaves', header: 'Skips Weekly Offs', width: 140, text: (row) => yesNo(row.exclude_company_leaves) },
   { key: 'exclude_holidays', header: 'Skips Holidays', width: 130, text: (row) => yesNo(row.exclude_holidays) },
   { key: 'reset_period', header: 'Balance Resets', width: 190, text: describeReset },

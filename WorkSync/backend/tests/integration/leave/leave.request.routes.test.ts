@@ -15,7 +15,7 @@ vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (
 vi.mock('../../../src/repositories/leave/leave.request.repository.js', () => ({
   connection: {},
   leaveRequestRepository: {
-    transaction: vi.fn(), list: vi.fn(), findById: vi.fn(), employeeContext: vi.fn(), weeklyOffs: vi.fn(), holidays: vi.fn(), restrictedPeriods: vi.fn(), occupied: vi.fn(),
+    transaction: vi.fn(), list: vi.fn(), findById: vi.fn(), employeeContext: vi.fn(), weeklyOffs: vi.fn(), holidays: vi.fn(), restrictedPeriods: vi.fn(), occupied: vi.fn(), ofTypeBetween: vi.fn(),
     lockBalance: vi.fn(), balanceOf: vi.fn(), lockStatus: vi.fn(), waitingDays: vi.fn(), insert: vi.fn(), update: vi.fn(), remove: vi.fn(), deduct: vi.fn(), refund: vi.fn(), attachmentOwner: vi.fn(),
   },
 }));
@@ -45,7 +45,8 @@ const today = companyToday();
 /** The first Monday at least `minDays` from today: a fixed weekday makes the weekend rules testable on any day the suite runs. */
 const mondayAfter = (minDays: number) => { let date = addDays(today, minDays); while (isoWeekday(date) !== 1) date = addDays(date, 1); return date; };
 const MONDAY = mondayAfter(10);
-const TYPE = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, require_approval: true, require_attachment: false, exclude_company_leaves: true, exclude_holidays: true, max_days_per_request: null };
+const TYPE = { id: 2, name: 'Annual Leave', total_days: 20, is_active: true, require_approval: true, require_attachment: false, exclude_company_leaves: true, exclude_holidays: true, max_days_per_request: null,
+  max_days_per_month: null, allow_half_day: true, min_notice_days: 0, eligible_gender: 'all', min_service_months: 0, attachment_after_days: null };
 const ROW = {
   id: 50, employee_id: 9, employee_name: 'Daniel Nguyen', badge_id: 'EMP0002', photo_url: null, leave_type_id: 2, leave_type_name: 'Annual Leave', payment: 'paid' as const,
   start_date: MONDAY, end_date: addDays(MONDAY, 1), start_breakdown: 'full' as const, end_breakdown: 'full' as const, days: 2, description: 'Family trip', attachment_url: null, attachment_name: null,
@@ -57,11 +58,12 @@ const preview = (agent: request.Agent, patch: Record<string, string> = {}) => ag
 beforeEach(() => {
   vi.clearAllMocks();
   repo.transaction.mockImplementation(async (work) => work({} as never));
-  repo.employeeContext.mockResolvedValue({ is_active: true, department_id: 1, job_position_id: 1, company_id: 1 });
+  repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: '2020-01-01', department_id: 1, job_position_id: 1, company_id: 1 });
   repo.weeklyOffs.mockResolvedValue([{ weekday: 6, week_of_month: null }, { weekday: 7, week_of_month: null }]);
   repo.holidays.mockResolvedValue([]);
   repo.restrictedPeriods.mockResolvedValue([]);
   repo.occupied.mockResolvedValue([]);
+  repo.ofTypeBetween.mockResolvedValue([]);
   repo.balanceOf.mockResolvedValue({ id: 1, total_days: 20, used_days: 2 });
   repo.lockBalance.mockResolvedValue({ id: 1, total_days: 20, used_days: 2 });
   repo.waitingDays.mockResolvedValue(0);
@@ -162,6 +164,90 @@ describe('the rules, as the live preview and the save both apply them', () => {
     expect(res.status).toBe(422);
     expect(res.body.errors.start_date).toMatch(/weekly off/);
     expect(repo.insert).not.toHaveBeenCalled();
+  });
+
+  describe('leave type policies', () => {
+    const ask = async (typePatch: Record<string, unknown>, query: Record<string, string> = {}) => {
+      types.findById.mockResolvedValue({ ...TYPE, name: 'Menstrual Leave', ...typePatch } as never);
+      return preview(await signedIn(...ALL_KEYS), query);
+    };
+
+    it('a monthly limit counts the leave the employee already has that month (waiting or approved), and refuses a request that goes over', async () => {
+      // One day already taken on the first Monday of the month of MONDAY; asking for 2 more days in that month is over a limit of 2.
+      repo.ofTypeBetween.mockResolvedValue([{ id: 7, start_date: MONDAY, end_date: MONDAY, start_breakdown: 'full', end_breakdown: 'full' }]);
+      const over = (await ask({ max_days_per_month: 2 })).body;
+      expect(over.errors.start_date).toMatch(/Menstrual Leave allows at most 2 days a month\. .+: 1 day already taken or waiting, 2 days asked\./);
+      const fits = (await ask({ max_days_per_month: 3 })).body;
+      expect(fits.errors).toEqual({});
+    });
+
+    it('a monthly limit of 1 allows one day in a month, and the day count of the request is the one that is checked', async () => {
+      const one = (await ask({ max_days_per_month: 1 }, { end_date: MONDAY })).body;
+      expect(one.errors).toEqual({});
+      const two = (await ask({ max_days_per_month: 1 })).body;
+      expect(two.errors.start_date).toMatch(/allows at most 1 day a month\. .+: 0 days already taken or waiting, 2 days asked\./);
+    });
+
+    it('a request that crosses into another month is checked month by month', async () => {
+      // The last day of this month is not a weekend: pick the Friday before it so the request runs Friday to Tuesday over a month end.
+      let friday = addDays(MONDAY, -3);
+      while (friday.slice(0, 7) === addDays(friday, 3).slice(0, 7)) friday = addDays(friday, 7);
+      const monday = addDays(friday, 3);
+      const res = await ask({ max_days_per_month: 1 }, { start_date: friday, end_date: addDays(monday, 1) });
+      // Friday is 1 day in its month; Monday and Tuesday are 2 days in the next month: over a limit of 1.
+      expect(res.body.errors.start_date).toMatch(/at most 1 day a month/);
+    });
+
+    it('a type with no monthly limit does not look at other months', async () => {
+      await ask({ max_days_per_month: null });
+      expect(repo.ofTypeBetween).not.toHaveBeenCalled();
+    });
+
+    it('is open to one gender only: another gender, or one that is not set, is told so and nothing else is worked out', async () => {
+      const women = (await ask({ eligible_gender: 'female' })).body;
+      expect(women.errors).toEqual({});
+      const men = (await ask({ eligible_gender: 'male' })).body;
+      expect(men.errors.leave_type_id).toBe('Menstrual Leave is open to men only.');
+      expect(men.days).toBe(0);
+      repo.employeeContext.mockResolvedValue({ is_active: true, gender: null, date_joining: '2020-01-01', department_id: 1, job_position_id: 1, company_id: 1 });
+      expect((await ask({ eligible_gender: 'female' })).body.errors.leave_type_id).toMatch(/no gender is set/);
+    });
+
+    it('can be taken only after the months of service the type asks for, counted from the joining date', async () => {
+      repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: addDays(MONDAY, -30), department_id: 1, job_position_id: 1, company_id: 1 });
+      const tooSoon = (await ask({ min_service_months: 3 })).body;
+      expect(tooSoon.errors.leave_type_id).toMatch(/can be taken after 3 months of service: from /);
+      repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: addDays(MONDAY, -200), department_id: 1, job_position_id: 1, company_id: 1 });
+      expect((await ask({ min_service_months: 3 })).body.errors).toEqual({});
+      repo.employeeContext.mockResolvedValue({ is_active: true, gender: 'Female', date_joining: null, department_id: 1, job_position_id: 1, company_id: 1 });
+      expect((await ask({ min_service_months: 3 })).body.errors.leave_type_id).toMatch(/no joining date is set/);
+    });
+
+    it('must be asked for the notice period before it starts', async () => {
+      const soon = (await ask({ min_notice_days: 30 })).body;
+      expect(soon.errors.start_date).toBe('Menstrual Leave must be asked for at least 30 days before it starts.');
+      expect((await ask({ min_notice_days: 5 })).body.errors).toEqual({});
+    });
+
+    it('refuses half days when the type does not allow them, for the start and the end part', async () => {
+      expect((await ask({ allow_half_day: false }, { start_breakdown: 'first_half' })).body.errors.start_date).toBe('Menstrual Leave does not allow half days.');
+      expect((await ask({ allow_half_day: false }, { end_breakdown: 'second_half' })).body.errors.start_date).toBe('Menstrual Leave does not allow half days.');
+      expect((await ask({ allow_half_day: false })).body.errors).toEqual({});
+      expect((await ask({ allow_half_day: true }, { start_breakdown: 'first_half' })).body.errors).toEqual({});
+    });
+
+    it('needs an attachment on save when the request is longer than the type says, but not for a shorter one', async () => {
+      types.findById.mockResolvedValue({ ...TYPE, name: 'Sick Leave', attachment_after_days: 1 } as never);
+      const agent = await signedIn(...ALL_KEYS);
+      const longer = await agent.post('/api/leave/my-requests').field('data', JSON.stringify(body()));
+      expect(longer.status).toBe(422);
+      expect(longer.body.errors.attachment).toBe('Sick Leave needs an attachment for more than 1 day');
+      expect(repo.insert).not.toHaveBeenCalled();
+      repo.insert.mockResolvedValue(50);
+      repo.findById.mockResolvedValue(ROW);
+      const shorter = await agent.post('/api/leave/my-requests').field('data', JSON.stringify(body({ end_date: MONDAY })));
+      expect(shorter.status).toBe(201);
+    });
   });
 
   it('keeps to the longest request of the leave type', async () => {

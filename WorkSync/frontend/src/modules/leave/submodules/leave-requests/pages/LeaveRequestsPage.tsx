@@ -14,7 +14,8 @@ import { RejectDialog } from '@/components/common/RejectDialog';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
-import { LeaveDetailDialog } from '../../../shared/LeaveDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { useListFilters } from '../../../shared/useListFilters';
 import { formatDays } from '../../../shared/leave.format';
 import { LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatus';
@@ -84,6 +85,7 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
   };
   const busy = mutations.approve.isPending || mutations.bulk.isPending || mutations.cancel.isPending;
 
+  const viewed = rows.find((row) => row.id === viewing);
   return (
     <LeaveConfigPage<LeaveApproval>
       title="Leave Requests" embedded={embedded} searchText={searchText} onSearch={embedded ? undefined : (text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
@@ -109,17 +111,17 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Leave Requests" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); selection.clear(); }} />
-      <LeaveDetailDialog<LeaveApproval>
-        rows={rows} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} primaryColumn={APPROVAL_PRIMARY_COLUMN} columns={APPROVAL_COLUMNS}
-        title={(row) => `${row.employee.name} · ${row.leave_type.name}`} extra={(row) => <ApprovalExtra row={row} />}
-        footer={(row) => (
-          <>
-            {row.can.approve && <Button onClick={() => askApprove([row])}>Approve</Button>}
-            {row.can.reject && <Button variant="destructive" onClick={() => setRejecting([row.id])}>Reject</Button>}
-            {row.can.cancel && <Button variant="outline" onClick={() => setConfirm({ kind: 'cancel', rows: [row] })}>Cancel Leave</Button>}
-          </>
-        )}
-      />
+      {viewed && (
+        <RecordDetailDialog title={`${viewed.employee.name} · ${viewed.leave_type.name}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          facts={factsFromColumns([APPROVAL_PRIMARY_COLUMN, ...APPROVAL_COLUMNS], viewed)}
+          actions={[
+            viewed.can.approve && { label: 'Approve', onClick: () => askApprove([viewed]) },
+            viewed.can.reject && { label: 'Reject', variant: 'destructive', onClick: () => setRejecting([viewed.id]) },
+            viewed.can.cancel && { label: 'Cancel Leave', variant: 'outline', onClick: () => setConfirm({ kind: 'cancel', rows: [viewed] }) },
+          ]}>
+          <ApprovalExtra row={viewed} />
+        </RecordDetailDialog>
+      )}
       <RejectDialog open={!!rejecting} count={rejecting?.length ?? 0} busy={mutations.reject.isPending || mutations.bulk.isPending} onSubmit={reject} onClose={() => setRejecting(null)} />
       <ConfirmDialog open={!!confirm} message={confirmText()} confirmLabel={confirm?.kind === 'cancel' ? 'Yes, Cancel Leave' : 'Yes, Approve'} busy={busy}
         onConfirm={() => confirm && (confirm.kind === 'cancel' ? cancel(confirm.rows[0]!) : approve(confirm.rows))} onOpenChange={(open) => !open && setConfirm(null)} />

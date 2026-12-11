@@ -14,8 +14,12 @@ export interface DemoPeople {
 }
 export interface DemoLeaveType {
   id: number; name: string; payment: 'paid' | 'unpaid'; total_days: number; require_approval: boolean; exclude_company_leaves: boolean; exclude_holidays: boolean;
+  /** A certificate is attached when the type always needs one, or the request is longer than `attachment_after_days` (a sick leave over a weekend counts its weekend days). */
+  require_attachment?: boolean; attachment_after_days?: number | null;
 }
-export interface DemoContext { today: string; people: DemoPeople; types: DemoLeaveType[]; weeklyOffs: WeeklyOffRule[]; holidays: HolidayDates[] }
+export interface DemoContext {
+  today: string; people: DemoPeople; types: DemoLeaveType[]; weeklyOffs: WeeklyOffRule[]; holidays: HolidayDates[];
+}
 
 export interface DemoRequest {
   employeeId: number; leaveTypeId: number; start: string; end: string; startPart: Breakdown; endPart: Breakdown; days: number; description: string;
@@ -34,7 +38,7 @@ interface Scenario {
 }
 interface Setup { who: Scenario['who']; type: string; carry?: number; expiresInDays?: number; adjust?: number; note?: string }
 
-const A = 'Annual Leave', S = 'Sick Leave', C = 'Casual Leave', U = 'Unpaid Leave', CO = 'Compensatory Off', M = 'Medical Leave';
+const A = 'Annual Leave', S = 'Sick Leave', C = 'Casual Leave', U = 'Unpaid Leave', CO = 'Compensatory Off', M = 'Medical Leave', MA = 'Marriage Leave';
 
 /** Carried-forward days and HR's adjustments that give some balances a history beyond "assigned". */
 const SETUPS: Setup[] = [
@@ -43,6 +47,8 @@ const SETUPS: Setup[] = [
   { who: 'report0', type: M, carry: 2, expiresInDays: 5 },
   { who: 'report1', type: C, adjust: 2, note: 'HR added 2 days for covering a weekend release' },
   { who: 'hrExecutive', type: S, adjust: -1, note: 'Correction: one sick day was entered twice' },
+  // A balance for the people whose request is still waiting (no approved leave yet gives them one), so HR can approve it.
+  { who: 'report2', type: MA },
 ];
 
 /** Every status, role and rule the leave pages handle. Offsets are days from today; the start is moved to the nearest working day and the leave runs `length` working days. */
@@ -73,6 +79,11 @@ const SCENARIOS: Scenario[] = [
   { who: 'hrExecutive', type: C, from: 33, status: 'requested', description: 'Bank work', createdDaysAgo: 1 },
   { who: 'hrManager', type: A, from: -35, length: 2, status: 'rejected', decider: 'admin', reason: 'Audit week: please move it by a week.', description: 'Long weekend', createdDaysAgo: 40 },
   { who: 'hrManager', type: C, from: 40, status: 'requested', description: 'Dentist appointment', createdDaysAgo: 1 },
+  // Leave types with rules of their own (see the Leave Type form): a one-off type with notice, a certificate someone chose to attach.
+  { who: 'employee', type: S, from: -60, length: 3, status: 'approved', decider: 'manager', attachment: true, description: 'Viral infection: three days, certificate attached', createdDaysAgo: 63 },
+  { who: 'other5', type: MA, from: -150, length: 5, status: 'approved', decider: 'hrManager', description: 'Marriage', createdDaysAgo: 170 },
+  { who: 'report2', type: MA, from: 30, length: 5, status: 'requested', description: 'Marriage (asked 7+ days ahead)', createdDaysAgo: 2 },
+  { who: 'report1', type: S, from: 20, length: 3, status: 'requested', attachment: true, description: 'Planned surgery: more than two days, certificate attached', createdDaysAgo: 3 },
   // The manager's other reports: overlaps, a request that can no longer be approved, half days.
   { who: 'report0', type: A, from: 0, length: 3, status: 'approved', decider: 'manager', description: 'Short trip', createdDaysAgo: 9 },
   { who: 'report0', type: M, from: -12, status: 'approved', decider: 'manager', attachment: true, description: 'Physiotherapy', createdDaysAgo: 15 },
@@ -107,7 +118,7 @@ const HISTORY: Scenario[] = ([
   { who: 'hrExecutive', type: A, from: -160, length: 2, status: 'approved', decider: 'hrManager', description: 'Hometown visit' },
   { who: 'other2', type: A, from: -150, length: 5, status: 'approved', decider: 'hrManager', description: 'Vacation' },
   { who: 'report4', type: A, from: -120, length: 4, status: 'approved', decider: 'manager', description: 'Pilgrimage' },
-  { who: 'employee', type: S, from: -100, length: 2, status: 'approved', decider: 'manager', description: 'Flu' },
+  { who: 'employee', type: S, from: -100, status: 'approved', decider: 'manager', description: 'Flu' },
   { who: 'other3', type: S, from: -95, length: 2, status: 'approved', decider: 'hrManager', description: 'Dental surgery' },
   { who: 'manager', type: A, from: -90, length: 2, status: 'approved', decider: 'hrManager', description: 'Anniversary' },
   { who: 'report5', type: S, from: -65, status: 'approved', decider: 'manager', description: 'Migraine' },
@@ -178,7 +189,8 @@ export function buildDemoLeave(context: DemoContext): DemoLeave {
     requests.push({
       employeeId, leaveTypeId: leaveType.id, start, end, startPart: span.startBreakdown, endPart: span.endBreakdown, days, description: scenario.description,
       status, decider: scenario.decider ?? (automatic ? 'system' : null), decidedAt: decided ? addDays(createdAt, scenario.createdDaysAgo === 0 ? 0 : 1) : null,
-      reason: scenario.reason ?? (automatic ? 'Approved automatically' : null), createdAt, attachment: !!scenario.attachment,
+      reason: scenario.reason ?? (automatic ? 'Approved automatically' : null), createdAt,
+      attachment: !!scenario.attachment || !!leaveType.require_attachment || (leaveType.attachment_after_days != null && days > leaveType.attachment_after_days),
     });
     const index = requests.length - 1;
     // Only approval spends days; cancelling approved leave gives them back (a type with no yearly limit keeps no balance).

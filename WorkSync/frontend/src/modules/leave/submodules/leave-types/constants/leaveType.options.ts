@@ -8,9 +8,13 @@ export const RESET_DAY_OPTIONS: Option[] = Array.from({ length: 28 }, (_, index)
 
 export const PAYMENT_OPTIONS: Option[] = [{ label: 'Paid', value: 'paid' }, { label: 'Unpaid', value: 'unpaid' }];
 export const RESET_OPTIONS: Option[] = [{ label: 'Never', value: 'none' }, { label: 'Every month', value: 'monthly' }, { label: 'Every year', value: 'yearly' }];
+export const GENDER_OPTIONS: Option[] = [{ label: 'Everyone', value: 'all' }, { label: 'Women only', value: 'female' }, { label: 'Men only', value: 'male' }];
 export const CARRYFORWARD_OPTIONS: Option[] = [
   { label: 'No carry forward', value: 'none' }, { label: 'Carry forward', value: 'carry' }, { label: 'Carry forward, then expire', value: 'carry_expire' },
 ];
+
+/** Who can take the type, as a sentence. */
+export const describeEligibility = (leaveType: Pick<LeaveType, 'eligible_gender'>) => GENDER_OPTIONS.find((option) => option.value === leaveType.eligible_gender)?.label ?? 'Everyone';
 
 /** When a leave type's balance resets, as a sentence: "Every year on 1 January". */
 export function describeReset(leaveType: Pick<LeaveType, 'reset_period' | 'reset_month' | 'reset_day'>): string {

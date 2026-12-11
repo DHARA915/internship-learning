@@ -3,12 +3,17 @@ import type { LeaveTypeInput, LeaveTypeQuery } from '../../validators/leave/leav
 import type { LeaveTypeRow } from '../../types/leave/leave.types.js';
 
 const COLUMNS = ['id', 'name', 'payment', 'total_days', 'require_approval', 'require_attachment', 'exclude_company_leaves', 'exclude_holidays', 'max_days_per_request',
-  'reset_period', 'reset_month', 'reset_day', 'carryforward', 'carryforward_max', 'carryforward_expire_months', 'description', 'is_active', 'created_at', 'updated_at'];
+  'reset_period', 'reset_month', 'reset_day', 'carryforward', 'carryforward_max', 'carryforward_expire_months', 'description', 'is_active', 'created_at', 'updated_at',
+  'max_days_per_month', 'allow_half_day', 'min_notice_days', 'eligible_gender', 'min_service_months', 'attachment_after_days'];
 
-type RawLeaveType = Omit<LeaveTypeRow, 'total_days' | 'max_days_per_request' | 'carryforward_max'> & { total_days: string; max_days_per_request: string | null; carryforward_max: string | null };
+type RawLeaveType = Omit<LeaveTypeRow, 'total_days' | 'max_days_per_request' | 'carryforward_max' | 'max_days_per_month' | 'attachment_after_days'>
+  & { total_days: string; max_days_per_request: string | null; carryforward_max: string | null; max_days_per_month: string | null; attachment_after_days: string | null };
 const toNumber = (value: string | null) => (value === null ? null : Number(value));
 /** Postgres returns decimals as strings; the API speaks numbers. */
-const shape = (row: RawLeaveType): LeaveTypeRow => ({ ...row, total_days: Number(row.total_days), max_days_per_request: toNumber(row.max_days_per_request), carryforward_max: toNumber(row.carryforward_max) });
+const shape = (row: RawLeaveType): LeaveTypeRow => ({
+  ...row, total_days: Number(row.total_days), max_days_per_request: toNumber(row.max_days_per_request), carryforward_max: toNumber(row.carryforward_max),
+  max_days_per_month: toNumber(row.max_days_per_month), attachment_after_days: toNumber(row.attachment_after_days),
+});
 
 /** Leave → Leave Types. */
 export const leaveTypeRepository = {
