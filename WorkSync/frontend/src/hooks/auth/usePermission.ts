@@ -84,6 +84,7 @@ export const PERMISSIONS = {
   myAsset: { view: 'asset.my_asset.view', create: 'asset.my_asset.create', edit: 'asset.my_asset.edit', delete: 'asset.my_asset.delete' },
   assetRequest: { view: 'asset.asset_request.view', approve: 'asset.asset_request.approve' },
   returnRequest: { view: 'asset.return_request.view', approve: 'asset.return_request.approve' },
+  assetDashboard: { view: 'asset.dashboard.view' },
   assetHistory: { view: 'asset.asset_history.view' },
   assetBatch: { view: 'asset.asset_batch.view', create: 'asset.asset_batch.create', edit: 'asset.asset_batch.edit', delete: 'asset.asset_batch.delete' },
   assetCategory: { view: 'asset.asset_category.view', create: 'asset.asset_category.create', edit: 'asset.asset_category.edit', delete: 'asset.asset_category.delete' },

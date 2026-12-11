@@ -97,3 +97,22 @@ export interface AssetHistoryRow {
   id: number; asset_id: number; asset_name: string; category_name: string; serial_no: string; employee: AssetPerson;
   assigned_at: string; returned_at: string | null; return_condition: ReturnCondition | null;
 }
+
+/** A unit an employee holds right now (Asset Dashboard). */
+export interface DashboardHeld { employee_name: string; badge_id: string | null; asset_name: string; serial_no: string; assigned_at: string }
+/** A return HR has accepted (Asset Dashboard). */
+export interface DashboardReturned { employee_name: string; badge_id: string | null; asset_name: string; serial_no: string; return_date: string; return_condition: ReturnCondition }
+
+/** Assets → Dashboard: my own assets (`own`) or my team's / everyone's (`team`, by the permission's scope). */
+export interface AssetDashboard {
+  view: 'own' | 'team'; today: string; headcount: number;
+  holding: { units: number; people: number };
+  requests: { requested: number; approved: number; rejected: number };
+  /** Pending returns and waiting requests: only for someone who may see them, otherwise null (the card is not shown). */
+  pending_returns: number | null; waiting_requests: number | null;
+  year: { year: number; handovers: number; by_month: { month: number; count: number }[] };
+  by_category: { name: string; count: number }[];
+  held: DashboardHeld[]; recent_returns: DashboardReturned[];
+  /** The whole stock, only for someone who may view assets (HR). */
+  stock: { total: number; available: number; allocated: number; damaged: number; lost: number } | null;
+}

@@ -96,6 +96,7 @@ export const queryKeys = {
     items: (id: number, params: object) => [...queryKeys.assets.all, 'asset', id, 'items', params] as const,
     preview: (params: object) => [...queryKeys.assets.all, 'preview', params] as const,
     myAssets: (params: object) => [...queryKeys.assets.all, 'my-assets', params] as const,
+    dashboard: (view: string) => [...queryKeys.assets.all, 'dashboard', view] as const,
     history: (params: object) => [...queryKeys.assets.all, 'history', params] as const,
     askable: () => [...queryKeys.assets.all, 'askable'] as const,
     requests: (params: object) => [...queryKeys.assets.all, 'requests', params] as const,

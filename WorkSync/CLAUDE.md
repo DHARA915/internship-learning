@@ -112,6 +112,8 @@
 
 - Asset History (`/assets/asset-history`, `asset.asset_history.view`, `GET /api/assets/history`): read-only list of every hand-over (`asset_allocations`) with the unit, employee, assigned date, return date and the condition of the accepted return (`None` for what has not happened); HR executive, HR manager and Admin; search, With Employee / Returned chips, return status and assigned-date filters. Demo: seeder `22_asset_history_demo.ts`.
 
+- Assets Dashboard (`/assets/dashboard`, `asset.dashboard.view`, `GET /api/assets/dashboard?view=own|team`): the same model as the Leave dashboard. The permission's scope decides: employee `own` (My Assets tab only), reporting manager `direct_reports` (My Assets + Team Assets: what their direct reports hold, no stock), HR `all` (Team Assets = everyone, plus the stock and the waiting requests and returns, shown only with `asset.asset.view` / `asset_request.view` / `return_request.view`). Queries narrow with `applyOwnOrTeam`; the team view never includes the viewer; the Super Admin (no employee record) sees only the company view.
+
 ## Add (create) rules
 - Every "Create" / "Add" / "Apply" opens the shared `Dialog` with `FormField` inputs (never a bare `<input>`/`<select>`), a primary `Button` to submit and an outline `Button` to cancel; the dialog title says what is created ("Create Attendance", "Request Overtime").
 - Show a Create button only when the user has the `create` permission (and, for rows, the server's `can` flag). A user creates only inside their scope: employees for themselves, managers for their reports, HR for everyone.

@@ -28,6 +28,7 @@ import { companyLeaveRouter, holidayRouter, leaveTypeRouter, restrictedPeriodRou
 import { assetRouter } from './asset/asset.routes.js';
 import { assetBatchRouter } from './asset/asset.batch.routes.js';
 import { assetRequestRouter, assetReturnRouter, myAssetRouter } from './asset/asset.request.routes.js';
+import { assetDashboardRouter } from './asset/asset.dashboard.routes.js';
 import { assetHistoryRouter } from './asset/asset.history.routes.js';
 import { assetCategoryRouter } from './asset/asset.category.routes.js';
 import { attendanceCalendarRouter } from './attendance/attendance.calendar.routes.js';
@@ -78,6 +79,7 @@ apiRouter.use('/assets/my-assets', session, myAssetRouter);
 apiRouter.use('/assets/requests', session, assetRequestRouter);
 apiRouter.use('/assets/returns', session, assetReturnRouter);
 apiRouter.use('/assets/history', session, assetHistoryRouter);
+apiRouter.use('/assets/dashboard', session, assetDashboardRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);
