@@ -10,3 +10,5 @@ export { assetService } from './submodules/assets/services/asset.service';
 export type * from './submodules/assets/types/asset.types';
 export { requestAllocationService } from './submodules/request-allocation/services/requestAllocation.service';
 export type * from './submodules/request-allocation/types/requestAllocation.types';
+export { assetHistoryService } from './submodules/asset-history/services/assetHistory.service';
+export type * from './submodules/asset-history/types/assetHistory.types';

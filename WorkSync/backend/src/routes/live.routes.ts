@@ -15,7 +15,7 @@ export const TOPIC_PERMISSION: Record<string, string | string[]> = {
   [LIVE_TOPICS.shiftRoster]: PERMISSION_KEYS.shiftRoster.view,
   [LIVE_TOPICS.attendance]: PERMISSION_KEYS.attendanceActivity.view,
   // Anyone who sees an Assets screen follows it: HR through the lists, everyone else through My Assets.
-  [LIVE_TOPICS.assets]: [PERMISSION_KEYS.assetCategory.view, PERMISSION_KEYS.myAsset.view],
+  [LIVE_TOPICS.assets]: [PERMISSION_KEYS.assetCategory.view, PERMISSION_KEYS.myAsset.view, PERMISSION_KEYS.assetHistory.view],
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */

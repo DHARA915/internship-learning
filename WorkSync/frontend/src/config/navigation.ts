@@ -65,6 +65,7 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Assets', to: '/assets/asset-list', permission: P.asset.view },
       { label: 'Asset Batches', to: '/assets/asset-batches', permission: P.assetBatch.view },
       { label: 'Request and Allocation', to: '/assets/request-allocation', permission: [P.myAsset.view, P.assetRequest.view, P.returnRequest.view] },
+      { label: 'Asset History', to: '/assets/asset-history', permission: P.assetHistory.view },
     ],
   },
   {

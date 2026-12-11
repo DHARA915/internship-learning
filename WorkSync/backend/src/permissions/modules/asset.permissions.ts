@@ -8,6 +8,7 @@ feature('Assets', 'asset', 'Assets (the assets and their items: HR manager and A
 feature('My Assets', 'my_asset', 'My Assets (your own requests and returns)', ['view', 'create', 'edit', 'delete']);
 feature('Asset Requests', 'asset_request', 'Asset Requests (give a unit or reject)', ['view', 'approve']);
 feature('Return Requests', 'return_request', 'Return Requests (accept or reject)', ['view', 'approve']);
+feature('Asset History', 'asset_history', 'Asset History (who held which unit and when)', ['view']);
 feature('Asset Batches', 'asset_batch', 'Asset Batches (purchase lots: HR manager and Admin manage them, HR executive views)', ['view', 'create', 'edit', 'delete']);
 
 /** Typed keys used by routes and services, e.g. ASSET_KEYS.assetCategory.create → 'asset.asset_category.create'. */
@@ -17,6 +18,7 @@ const ASSET_KEYS = {
   myAsset: { view: 'asset.my_asset.view', create: 'asset.my_asset.create', edit: 'asset.my_asset.edit', delete: 'asset.my_asset.delete' },
   assetRequest: { view: 'asset.asset_request.view', approve: 'asset.asset_request.approve' },
   returnRequest: { view: 'asset.return_request.view', approve: 'asset.return_request.approve' },
+  assetHistory: { view: 'asset.asset_history.view' },
   assetBatch: { view: 'asset.asset_batch.view', create: 'asset.asset_batch.create', edit: 'asset.asset_batch.edit', delete: 'asset.asset_batch.delete' },
 } as const;
 
@@ -32,7 +34,7 @@ export const assetPermissions: ModuleDef<typeof ASSET_KEYS> = {
   defaultGrants: {
     // Everyone can ask for an asset and return it (always their own).
     employee: grant('own', [...keysOf('my_asset')]),
-    hr_executive: grant('all', [...keysOf('asset_category', ['view']), ...keysOf('asset_batch', ['view']), ...keysOf('asset', ['view']), ...keysOf('asset_request', ['view']), ...keysOf('return_request', ['view'])]),
-    hr_manager: grant('all', [...keysOf('asset_category'), ...keysOf('asset_batch'), ...keysOf('asset'), ...keysOf('asset_request'), ...keysOf('return_request')]),
+    hr_executive: grant('all', [...keysOf('asset_category', ['view']), ...keysOf('asset_batch', ['view']), ...keysOf('asset', ['view']), ...keysOf('asset_request', ['view']), ...keysOf('return_request', ['view']), ...keysOf('asset_history')]),
+    hr_manager: grant('all', [...keysOf('asset_category'), ...keysOf('asset_batch'), ...keysOf('asset'), ...keysOf('asset_request'), ...keysOf('return_request'), ...keysOf('asset_history')]),
   },
 };

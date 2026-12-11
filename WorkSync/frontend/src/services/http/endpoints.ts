@@ -120,6 +120,7 @@ export const endpoints = {
     assetItemDuplicate: (id: number, itemId: number) => `/assets/assets/${id}/items/${itemId}/duplicate`,
     batches: '/assets/batches',
     batch: (id: number) => `/assets/batches/${id}`,
+    history: '/assets/history',
     myAssets: '/assets/my-assets',
     myAsset: (id: number) => `/assets/my-assets/${id}`,
     myAssetChoices: '/assets/my-assets/choices',

@@ -91,3 +91,9 @@ export interface AssetReturnRow {
 
 /** An asset the employee can ask for (one that still has an available unit). */
 export interface AssetChoice { id: number; name: string; category_name: string; available: number }
+
+/** One hand-over in Asset History: which unit an employee held, from when to when, and the condition it came back in. */
+export interface AssetHistoryRow {
+  id: number; asset_id: number; asset_name: string; category_name: string; serial_no: string; employee: AssetPerson;
+  assigned_at: string; returned_at: string | null; return_condition: ReturnCondition | null;
+}
