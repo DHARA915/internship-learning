@@ -7,7 +7,11 @@ import { startShiftRequestJob } from './jobs/shiftRequest.job.js';
 import { startWorkTypeRequestJob } from './jobs/workTypeRequest.job.js';
 import { startRotationAssignJob } from './jobs/rotationAssign.job.js';
 import { startAttendanceJob } from './jobs/attendance.job.js';
+import { seed as syncPermissions } from './database/seeders/05_access_control.js';
 import { startLeaveJob } from './jobs/leave.job.js';
+
+// New modules bring new permissions: write them (and the default grants of the system roles) at start-up, so a menu never stays hidden until someone runs `db:seed`.
+void syncPermissions(db).then(() => logger.info('Permissions synced')).catch((error: unknown) => logger.error({ err: error }, 'Permission sync failed'));
 
 const server = createApp().listen(env.PORT, () => {
   logger.info(`${APP_NAME} API listening on http://localhost:${env.PORT}`);

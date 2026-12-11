@@ -7,6 +7,7 @@ import { uploadRepository } from '../repositories/access/access.upload.repositor
 import { documentRequestRepository } from '../repositories/employee/employee.documentRequest.repository.js';
 import { policyService } from '../services/employee/employee.policy.service.js';
 import { leaveRequestService } from '../services/leave/leave.request.service.js';
+import { myAssetService } from '../services/asset/asset.myAsset.service.js';
 import { disciplinaryService } from '../services/employee/employee.disciplinary.service.js';
 
 /** Private files → [who owns it, permission needed]. Photos stay visible to every signed-in user (like the org chart). */
@@ -31,6 +32,11 @@ export async function uploadAccess(req: Request, _res: Response, next: NextFunct
   // Leave request attachments: the employee who made the request (approvers are added with Leave Requests).
   if (req.path.startsWith('/leave-requests/')) {
     await leaveRequestService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
+    return next();
+  }
+  // Hand-over and return photos: the employee they concern and the HR roles that see requests and returns.
+  if (req.path.startsWith('/asset-images/')) {
+    await myAssetService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
     return next();
   }
   const rule = PRIVATE.find(([prefix]) => req.path.startsWith(prefix));

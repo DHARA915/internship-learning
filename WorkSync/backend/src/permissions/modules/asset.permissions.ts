@@ -5,12 +5,18 @@ const { features, feature, keysOf } = moduleHelpers('asset');
 // Rows of the role editor, in sidebar order. Each submodule adds its own rows here as it is built.
 feature('Asset Categories', 'asset_category', 'Asset Categories (Settings: the kinds of asset, shown in the Create Asset form)', ['view', 'create', 'edit', 'delete']);
 feature('Assets', 'asset', 'Assets (the assets and their items: HR manager and Admin manage them, HR executive views)', ['view', 'create', 'edit', 'delete']);
+feature('My Assets', 'my_asset', 'My Assets (your own requests and returns)', ['view', 'create', 'edit', 'delete']);
+feature('Asset Requests', 'asset_request', 'Asset Requests (give a unit or reject)', ['view', 'approve']);
+feature('Return Requests', 'return_request', 'Return Requests (accept or reject)', ['view', 'approve']);
 feature('Asset Batches', 'asset_batch', 'Asset Batches (purchase lots: HR manager and Admin manage them, HR executive views)', ['view', 'create', 'edit', 'delete']);
 
 /** Typed keys used by routes and services, e.g. ASSET_KEYS.assetCategory.create → 'asset.asset_category.create'. */
 const ASSET_KEYS = {
   asset: { view: 'asset.asset.view', create: 'asset.asset.create', edit: 'asset.asset.edit', delete: 'asset.asset.delete' },
   assetCategory: { view: 'asset.asset_category.view', create: 'asset.asset_category.create', edit: 'asset.asset_category.edit', delete: 'asset.asset_category.delete' },
+  myAsset: { view: 'asset.my_asset.view', create: 'asset.my_asset.create', edit: 'asset.my_asset.edit', delete: 'asset.my_asset.delete' },
+  assetRequest: { view: 'asset.asset_request.view', approve: 'asset.asset_request.approve' },
+  returnRequest: { view: 'asset.return_request.view', approve: 'asset.return_request.approve' },
   assetBatch: { view: 'asset.asset_batch.view', create: 'asset.asset_batch.create', edit: 'asset.asset_batch.edit', delete: 'asset.asset_batch.delete' },
 } as const;
 
@@ -24,7 +30,9 @@ export const assetPermissions: ModuleDef<typeof ASSET_KEYS> = {
   features,
   keys: ASSET_KEYS,
   defaultGrants: {
-    hr_executive: grant('all', [...keysOf('asset_category', ['view']), ...keysOf('asset_batch', ['view']), ...keysOf('asset', ['view'])]),
-    hr_manager: grant('all', [...keysOf('asset_category'), ...keysOf('asset_batch'), ...keysOf('asset')]),
+    // Everyone can ask for an asset and return it (always their own).
+    employee: grant('own', [...keysOf('my_asset')]),
+    hr_executive: grant('all', [...keysOf('asset_category', ['view']), ...keysOf('asset_batch', ['view']), ...keysOf('asset', ['view']), ...keysOf('asset_request', ['view']), ...keysOf('return_request', ['view'])]),
+    hr_manager: grant('all', [...keysOf('asset_category'), ...keysOf('asset_batch'), ...keysOf('asset'), ...keysOf('asset_request'), ...keysOf('return_request')]),
   },
 };

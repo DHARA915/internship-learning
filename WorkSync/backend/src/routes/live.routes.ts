@@ -5,7 +5,7 @@ import { accessService } from '../services/access/access.service.js';
 import { LIVE_TOPICS, liveEvents } from '../utils/liveEvents.js';
 
 /** The permission that lets someone follow each topic (the same one its list needs). */
-export const TOPIC_PERMISSION: Record<string, string> = {
+export const TOPIC_PERMISSION: Record<string, string | string[]> = {
   [LIVE_TOPICS.shiftRequests]: PERMISSION_KEYS.shiftRequest.view,
   [LIVE_TOPICS.workTypeRequests]: PERMISSION_KEYS.workTypeRequest.view,
   [LIVE_TOPICS.documentRequests]: PERMISSION_KEYS.documentRequest.view,
@@ -14,7 +14,8 @@ export const TOPIC_PERMISSION: Record<string, string> = {
   [LIVE_TOPICS.rotatingWorkTypes]: PERMISSION_KEYS.rotatingWorkType.view,
   [LIVE_TOPICS.shiftRoster]: PERMISSION_KEYS.shiftRoster.view,
   [LIVE_TOPICS.attendance]: PERMISSION_KEYS.attendanceActivity.view,
-  [LIVE_TOPICS.assets]: PERMISSION_KEYS.assetCategory.view,
+  // Anyone who sees an Assets screen follows it: HR through the lists, everyone else through My Assets.
+  [LIVE_TOPICS.assets]: [PERMISSION_KEYS.assetCategory.view, PERMISSION_KEYS.myAsset.view],
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */
@@ -22,5 +23,5 @@ export const liveRouter = Router();
 liveRouter.get('/', liveEvents.streamMany(async (req) => {
   const access = await loadAccess(req);
   const asked = String(req.query.topics ?? '').split(',').map((topic) => topic.trim()).filter((topic) => topic in TOPIC_PERMISSION);
-  return asked.filter((text) => accessService.can(access, TOPIC_PERMISSION[text]!));
+  return asked.filter((text) => [TOPIC_PERMISSION[text]!].flat().some((key) => accessService.can(access, key)));
 }));

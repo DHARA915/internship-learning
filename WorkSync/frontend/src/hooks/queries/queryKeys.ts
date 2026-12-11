@@ -95,6 +95,12 @@ export const queryKeys = {
     detail: (id: number) => [...queryKeys.assets.all, 'asset', id] as const,
     items: (id: number, params: object) => [...queryKeys.assets.all, 'asset', id, 'items', params] as const,
     preview: (params: object) => [...queryKeys.assets.all, 'preview', params] as const,
+    myAssets: (params: object) => [...queryKeys.assets.all, 'my-assets', params] as const,
+    askable: () => [...queryKeys.assets.all, 'askable'] as const,
+    requests: (params: object) => [...queryKeys.assets.all, 'requests', params] as const,
+    requestChoices: () => [...queryKeys.assets.all, 'request-choices'] as const,
+    requestItems: (assetId: number) => [...queryKeys.assets.all, 'request-items', assetId] as const,
+    returns: (params: object) => [...queryKeys.assets.all, 'returns', params] as const,
   },
   leave: {
     all: ['leave'] as const,

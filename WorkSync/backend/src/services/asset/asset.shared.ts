@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { LIVE_TOPICS, liveEvents } from '../../utils/liveEvents.js';
 import { auditService } from '../audit/audit.log.service.js';
 import type { Actor } from '../shared/service.helpers.js';
@@ -8,3 +9,9 @@ export const audit = (actor: Actor, entity: string, what: string, targetId: numb
 
 /** Every open Assets screen reloads its lists when anything in the module changes (the `assets` live topic). */
 export const assetsChanged = () => liveEvents.publish(LIVE_TOPICS.assets);
+
+/** The saved path of an uploaded hand-over or return photo. */
+export const imageUrl = (file: Express.Multer.File) => `/uploads/asset-images/${path.basename(file.path)}`;
+
+/** Multipart form: `data` (JSON) and an optional `image` file. */
+export type ImageForm = { data?: unknown; file?: Express.Multer.File };

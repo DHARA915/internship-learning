@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { assetListRoutes } from './submodules/assets/assets.routes';
+import { requestAllocationRoutes } from './submodules/request-allocation/request-allocation.routes';
 import { assetBatchRoutes } from './submodules/asset-batches/asset-batches.routes';
 
 /** Assets module base route: /assets/*. Each submodule adds its own routes here as it is built. */
@@ -10,5 +11,6 @@ export const assetRoutes: RouteObject = {
     { index: true, element: <Navigate to="asset-list" replace /> },
     ...assetListRoutes,
     ...assetBatchRoutes,
+    ...requestAllocationRoutes,
   ],
 };

@@ -6,7 +6,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
 import { deleteStored, isCloud, storeFile } from '../utils/storage.js';
 import {
-  STAGING_ROOT, DISCIPLINARY_DOC_DIR, LEAVE_REQUEST_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+  STAGING_ROOT, ASSET_IMAGE_DIR, DISCIPLINARY_DOC_DIR, LEAVE_REQUEST_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
 } from '../config/uploads.js';
 
 /** Where a new upload lands: the uploads folder, or (cloud storage) a temp folder that never holds files for long. */
@@ -143,4 +143,10 @@ export const uploadLeaveRequestForm = singleUpload({
 export const uploadDocumentRequestFile = singleUpload({
   field: 'file', dir: DOCUMENT_REQUEST_DIR, types: DOCUMENT_REQUEST_TYPES, maxBytes: DOCUMENT_MAX_BYTES, fields: 3, optional: true,
   invalid: 'Upload a PDF, TXT, Word, Excel, PNG or JPG file', tooBig: 'File must be 10 MB or smaller', missing: 'Choose a file to upload',
+});
+
+/** Asset hand-over and return forms: a `data` JSON field and an optional `image` (JPG, PNG or WebP). */
+export const uploadAssetImage = singleUpload({
+  field: 'image', dir: ASSET_IMAGE_DIR, types: PHOTO_TYPES, maxBytes: PHOTO_MAX_BYTES, fields: 1, fieldSize: 32 * 1024, optional: true,
+  invalid: 'Upload a JPG, PNG or WebP image', tooBig: 'Image must be 5 MB or smaller', missing: 'Choose an image to upload',
 });

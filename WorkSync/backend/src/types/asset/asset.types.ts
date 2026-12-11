@@ -50,3 +50,44 @@ export interface AssetDetail extends Asset { lifecycle: AssetLifecycleStep[] }
 export interface AssetItem { id: number; asset_id: number; serial_no: string; status: AssetItemStatus; created_at: string }
 
 export interface AssetPreview { first: string | null; last: string | null; count: number; clashes: { serial_no: string; asset_name: string }[] }
+
+export type AssetRequestStatus = 'requested' | 'approved' | 'rejected';
+export type ReturnCondition = 'healthy' | 'minor' | 'major' | 'lost';
+
+export interface AssetPerson { id: number; name: string; badge_id: string | null; photo_url: string | null }
+
+/** The unit an approved request gave the employee. */
+export interface AssetAllocationInfo { id: number; serial_no: string; asset_name: string; assigned_at: string; image_url: string | null; returned_at: string | null }
+
+/** The latest return the employee made of that unit. */
+export interface AssetReturnInfo {
+  id: number; return_condition: ReturnCondition; return_date: string; note: string | null; image_url: string | null; status: AssetRequestStatus;
+  decision_reason: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string;
+}
+
+/** What the signed-in viewer may do with a request of their own (the server decides). */
+export interface MyAssetCan { edit: boolean; delete: boolean; return: boolean; edit_return: boolean; delete_return: boolean }
+
+/** One of the signed-in employee's own requests, with the unit they were given and any return. */
+export interface MyAsset {
+  id: number; asset_id: number; asset_name: string; category_name: string; reason: string; status: AssetRequestStatus;
+  decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string;
+  allocation: AssetAllocationInfo | null; return: AssetReturnInfo | null; can: MyAssetCan;
+}
+
+/** A request in the approver's list. */
+export interface AssetRequestRow {
+  id: number; employee: AssetPerson; asset_id: number; asset_name: string; category_name: string; available: number; reason: string; status: AssetRequestStatus;
+  decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string; allocation: AssetAllocationInfo | null;
+  can: { approve: boolean; reject: boolean };
+}
+
+/** A return in the approver's list: the request status (Pending / Approved / Rejected) and, separately, the condition the employee reported. */
+export interface AssetReturnRow {
+  id: number; allocation_id: number; employee: AssetPerson; asset_name: string; serial_no: string; assigned_at: string; return_condition: ReturnCondition; return_date: string;
+  note: string | null; image_url: string | null; status: AssetRequestStatus; decision_reason: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string;
+  can: { approve: boolean; reject: boolean };
+}
+
+/** An asset the employee can ask for (one that still has an available unit). */
+export interface AssetChoice { id: number; name: string; category_name: string; available: number }

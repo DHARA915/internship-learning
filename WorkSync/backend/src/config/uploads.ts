@@ -27,6 +27,8 @@ export const POLICY_FILE_TYPES: Record<string, string> = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
 };
+/** Photos of an asset when it is handed over and when it is returned (JPG, PNG or WebP, like employee photos). */
+export const ASSET_IMAGE_DIR = path.join(UPLOAD_ROOT, 'asset-images');
 export const LEAVE_REQUEST_DIR = path.join(UPLOAD_ROOT, 'leave-requests');
 export const DOCUMENT_REQUEST_DIR = path.join(UPLOAD_ROOT, 'document-requests');
 /** Document request uploads: the policy types plus plain text (each request may narrow the format and size). */

@@ -35,6 +35,11 @@ describe('permission registry', () => {
     expect(registryProblems()).toEqual([]);
   });
 
+  it('every key and label fits its database column (the seeder fails on a longer one)', () => {
+    const tooLong = PERMISSIONS.filter((permission) => permission.key.length > 100 || permission.label.length > 100 || permission.feature.length > 100).map((permission) => permission.key);
+    expect(tooLong).toEqual([]);
+  });
+
   it('every permission key is module.feature.action and every module has a label', () => {
     for (const permission of PERMISSIONS) expect(permission.key).toBe(`${permission.module}.${permission.feature}.${permission.action}`);
     for (const moduleEntry of MODULES) expect(moduleEntry.label.trim()).not.toBe('');
