@@ -23,7 +23,7 @@ import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common
 import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ATTENDANCE_COLUMNS, ATTENDANCE_PRIMARY_COLUMN, ATTENDANCE_QUICK_FILTERS, attendanceAccent } from '../constants/attendance.columns';
 import { lookupsForView } from '@/utils/people';
-import { PageTitle } from '../../../shared/PageTitle';
+import { PageTitle } from '@/components/common/PageTitle';
 import { attendanceFilterSections } from '../constants/attendance.filters';
 import { attendanceService } from '../services/attendance.service';
 import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';

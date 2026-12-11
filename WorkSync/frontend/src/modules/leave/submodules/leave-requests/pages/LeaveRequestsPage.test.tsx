@@ -100,4 +100,18 @@ describe('Leave Requests page', () => {
     expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
+
+  it('inside an employee’s profile it lists only that employee’s requests, in every status, with no heading or search of its own', () => {
+    show(<LeaveRequestsPage employeeId={9} />);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: 9, status: undefined }));
+    expect(screen.queryByRole('heading', { name: 'Leave Requests' })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/search/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Approve Hannah Kim's request" })).toBeInTheDocument();
+  });
+
+  it('the list names the leave type of every request', () => {
+    show(<LeaveRequestsPage />);
+    expect(screen.getByRole('columnheader', { name: 'Leave Type' })).toBeInTheDocument();
+    expect(screen.getAllByText('Annual Leave').length).toBeGreaterThan(0);
+  });
 });

@@ -13,7 +13,7 @@ import { MonthGrid, MonthPicker, monthTitle, useMonthCalendar } from '@/componen
 import { EmptyState } from '@/components/common/EmptyState';
 import { CREDIT_LABEL, formatHoursMinutes } from '../../../shared/attendance.format';
 import { lookupsForView } from '@/utils/people';
-import { PageTitle } from '../../../shared/PageTitle';
+import { PageTitle } from '@/components/common/PageTitle';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { leaveMarkLabel } from '../../../shared/leaveMark';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';

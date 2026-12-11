@@ -24,7 +24,7 @@ import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, statusLook, requestColumns } from '../constants/request.columns';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { lookupsForView } from '@/utils/people';
-import { PageTitle } from '../../../shared/PageTitle';
+import { PageTitle } from '@/components/common/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';

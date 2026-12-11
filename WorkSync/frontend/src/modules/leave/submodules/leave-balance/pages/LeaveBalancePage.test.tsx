@@ -95,4 +95,18 @@ describe('Leave Balance page, by role', () => {
     expect(screen.getByText(/Olivia Bennett/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
+
+  it('inside the profile of someone your scope reaches: only that employee’s balances, no tabs, no team search', () => {
+    state.grants = { 'leave.leave_balance.view': 'direct_reports' };
+    show(<LeaveBalancePage employeeId={3} />);
+    expect(state.listBalances).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team', employee_id: 3 }));
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Leave Balance' })).not.toBeInTheDocument();
+  });
+
+  it('on your own profile it works like My Balance', () => {
+    state.grants = { 'leave.leave_balance.view': 'own' };
+    show(<LeaveBalancePage employeeId={9} />);
+    expect(state.listBalances).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+  });
 });

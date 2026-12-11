@@ -27,7 +27,7 @@ const STATUS_FILTER = { key: 'status', label: 'Status', type: 'select' as const,
  * Leave → My Leave Requests: the signed-in employee's own leave. The balances sit above the list; Apply opens the form (with a live check of the days and
  * the balance), and a row can be changed while it waits (or after a rejection), cancelled, or deleted. Approving and rejecting is Leave Requests (later).
  */
-export default function MyLeaveRequestsPage() {
+export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   const { can, employeeId } = usePermission();
   const list = useListFilters();
   const [form, setForm] = useState<ApplyLeaveTarget>(null);
@@ -62,7 +62,7 @@ export default function MyLeaveRequestsPage() {
 
   return (
     <LeaveConfigPage<LeaveRequest>
-      title="My Leave Requests" onOpenFilter={() => list.setFilterOpen(true)} filters={chips} summary={<LeaveBalanceCards />}
+      title="My Leave Requests" embedded={profileOf !== undefined} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} summary={<LeaveBalanceCards />}
       onRemoveFilter={(key) => (key === 'date_from' ? list.removeRange('date_from', 'date_to') : list.removeFilter(key))} onClearFilters={() => list.setFilters({})}
       createLabel="Apply" onCreate={can(P.myLeaveRequest.create) && employeeId !== null ? () => setForm({ mode: 'apply' }) : undefined}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}

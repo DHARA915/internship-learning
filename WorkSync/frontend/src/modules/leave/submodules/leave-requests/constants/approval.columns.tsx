@@ -20,8 +20,11 @@ export const APPROVAL_PRIMARY_COLUMN: DataTableColumn<LeaveApproval> = {
   ),
 };
 
-/** The same columns as My Leave Requests (leave type, dates, days, status ...), so a request reads the same in both lists. */
-export const APPROVAL_COLUMNS: DataTableColumn<LeaveApproval>[] = [...MY_REQUEST_COLUMNS];
+/** The leave type, then the same columns as My Leave Requests (dates, days, status ...), so a request reads the same in both lists. */
+export const APPROVAL_COLUMNS: DataTableColumn<LeaveApproval>[] = [
+  { key: 'leave_type', header: 'Leave Type', width: 160, text: (row) => row.leave_type.name },
+  ...MY_REQUEST_COLUMNS,
+];
 
 /** "Filter Leave Requests": the leave type and the dates the leave touches (the status is the chips above the grid, the employee the search). */
 export const approvalFilterSections = (leaveTypes: LeaveType[] | undefined): FilterSection[] => [{

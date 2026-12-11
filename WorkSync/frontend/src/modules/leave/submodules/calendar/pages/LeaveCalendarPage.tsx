@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useLeaveCalendar } from '@/hooks/queries/leave/useLeaveCalendar';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
@@ -14,6 +13,7 @@ import { FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { MonthGrid, MonthPicker, monthTitle, useMonthCalendar, type CellTone } from '@/components/common/calendar';
+import { PageTitle } from '@/components/common/PageTitle';
 import { LeaveCalendarDayDialog } from '../components/LeaveCalendarDayDialog';
 import { cellLines } from '../constants/leaveCalendar.format';
 import type { CalendarView, LeaveCalendarDay } from '../types/leaveCalendar.types';
@@ -25,16 +25,19 @@ const TAB_LABEL: Record<CalendarView, string> = { own: 'My Calendar', team: 'Tea
  * "My Calendar" is your own leave; "Team Calendar" is the people your scope reaches (without you), with an Employee and a Department filter.
  * An employee sees their own; a manager the team; HR everyone. Click a day to see who is on leave. Built on the same common calendar as Attendance.
  */
-export default function LeaveCalendarPage() {
-  useDocumentTitle('Leave Calendar');
-  const { scopeOf, employeeId } = usePermission();
-  const mayOwn = employeeId !== null;
-  const mayTeam = ![null, 'own'].includes(scopeOf(P.leaveCalendar.view));
+export default function LeaveCalendarPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
+  const { scopeOf, employeeId, reaches, isSelf } = usePermission();
+  // Inside an employee's profile: your own profile works exactly like this page; someone else's shows only that employee (when your scope reaches them).
+  const embedded = profileOf !== undefined;
+  const pinned = embedded && !isSelf(profileOf) ? profileOf : undefined;
+  const mayOwn = pinned === undefined && employeeId !== null;
+  const mayTeam = pinned !== undefined ? reaches(P.leaveCalendar.view, pinned) : ![null, 'own'].includes(scopeOf(P.leaveCalendar.view));
   const views: CalendarView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
   const [chosenView, setChosenView] = useState<CalendarView>(views[0] ?? 'own');
   const view: CalendarView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const { calendar, month, goTo, onDatesSet } = useMonthCalendar();
-  const [employee, setEmployee] = useState('');
+  const [chosenEmployee, setEmployee] = useState('');
+  const employee = pinned !== undefined ? String(pinned) : chosenEmployee;
   const [department, setDepartment] = useState('');
   const [opened, setOpened] = useState<string | null>(null);
 
@@ -74,21 +77,22 @@ export default function LeaveCalendarPage() {
   if (isError) return <EmptyState title={(error as Error).message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>;
   return (
     <div>
+      {!embedded && <PageTitle value="Leave Calendar" />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Leave Calendar</h1>
+          {!embedded && <h1 className="text-lg font-semibold">Leave Calendar</h1>}
           <p className="mt-0.5 text-xs text-text-soft">Approved leave, leave waiting for a decision, company holidays and weekly offs.</p>
         </div>
         <MonthPicker month={month} onGo={goTo} />
       </div>
 
-      {views.length > 1 && (
+      {views.length > 1 && pinned === undefined && (
         <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as CalendarView); setEmployee(''); setDepartment(''); }} className="mb-3">
           <TabsList look="sub" aria-label="Calendar view">{views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}</TabsList>
         </Tabs>
       )}
 
-      {team && (
+      {team && pinned === undefined && (
         <div className="mb-3 flex flex-wrap items-end gap-3">
           <FormField type="select" name="employee" id="leave-cal-employee" label="Employee" value={employee} className="w-[240px]" placeholder="Everyone"
             options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={setEmployee} />

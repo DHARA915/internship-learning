@@ -5,13 +5,16 @@ import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SearchInput } from '@/components/common/SearchInput';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { cn } from '@/lib/cn';
+import { PageTitle } from '@/components/common/PageTitle';
 
 /** Row checkboxes of the grid: the selected ids, the toggles, and the label a screen reader hears. */
 interface RowSelection<T extends { id: number }> { selected: Set<number>; onToggle: (id: number) => void; onTogglePage: () => void; label?: (row: T) => string }
 
 interface LeaveConfigPageProps<T extends { id: number }> {
   title: string;
+  /** Inside another page (the employee profile's Leave tab): no heading of its own, the tools sit on the right. */
+  embedded?: boolean;
   searchText?: string;
   onSearch?: (text: string) => void;
   /** Filter button with the number of applied filters; the drawer itself is passed as a child. */
@@ -54,13 +57,13 @@ interface LeaveConfigPageProps<T extends { id: number }> {
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function LeaveConfigPage<T extends { id: number }>({
-  title, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, selection, selectionBar, pagination, children,
+  title, embedded = false, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, selection, selectionBar, pagination, children,
 }: LeaveConfigPageProps<T>) {
-  useDocumentTitle(title);
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">{title}</h1>
+      {!embedded && <PageTitle value={title} />}
+      <div className={cn('flex flex-wrap items-center gap-3', embedded ? 'mb-3 justify-end' : 'mb-6 justify-between')}>
+        {!embedded && <h1 className="text-lg font-semibold">{title}</h1>}
         <div className="flex flex-wrap items-center gap-2">
           {onSearch && <SearchInput value={searchText ?? ''} onChange={onSearch} />}
           {onOpenFilter && (

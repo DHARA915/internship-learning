@@ -32,10 +32,12 @@ type Confirm = { kind: 'approve' | 'cancel'; rows: LeaveApproval[] } | null;
  * It opens on the requests that are waiting. Approving takes the days off the employee's balance, rejecting asks for a reason, and HR can take back
  * approved leave (the days go back). Several waiting requests can be approved or rejected at once.
  */
-export default function LeaveRequestsPage() {
+export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   const { can } = usePermission();
+  // Inside an employee's profile the list is that employee's requests (all statuses); on its own it opens on the waiting ones.
+  const embedded = profileOf !== undefined;
   const [searchText, setSearchText] = useState('');
-  const list = useListFilters(searchText, { status: 'requested' });
+  const list = useListFilters(searchText, embedded ? {} : { status: 'requested' });
   const [viewing, setViewing] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [rejecting, setRejecting] = useState<number[] | null>(null);
@@ -43,7 +45,7 @@ export default function LeaveRequestsPage() {
   const { filters } = list;
 
   const requests = useLeaveApprovals({
-    status: filters.status || undefined, leave_type_id: filters.leave_type_id || undefined, name_or_badge: searchText || undefined,
+    status: filters.status || undefined, leave_type_id: filters.leave_type_id || undefined, name_or_badge: searchText || undefined, employee_id: profileOf,
     date_from: filters.date_from || undefined, date_to: filters.date_to || undefined, page: list.page, per_page: list.perPage,
   }, can(P.leaveRequest.view));
   const leaveTypes = useLeaveTypes({}, can(P.leaveType.view));
@@ -84,7 +86,7 @@ export default function LeaveRequestsPage() {
 
   return (
     <LeaveConfigPage<LeaveApproval>
-      title="Leave Requests" searchText={searchText} onSearch={(text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      title="Leave Requests" embedded={embedded} searchText={searchText} onSearch={embedded ? undefined : (text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => (key === 'date_from' ? list.removeRange('date_from', 'date_to') : list.removeFilter(key))} onClearFilters={() => list.setFilters({})}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={APPROVAL_PRIMARY_COLUMN} columns={APPROVAL_COLUMNS} emptyTitle={filters.status === 'requested' ? 'No leave requests are waiting for a decision' : 'No leave requests found'} onRowClick={(row) => setViewing(row.id)}
