@@ -79,6 +79,9 @@ export const PERMISSIONS = {
   holiday: { view: 'leave.holiday.view', create: 'leave.holiday.create', edit: 'leave.holiday.edit', delete: 'leave.holiday.delete' },
   companyLeave: { view: 'leave.company_leave.view', create: 'leave.company_leave.create', edit: 'leave.company_leave.edit', delete: 'leave.company_leave.delete' },
   restrictedPeriod: { view: 'leave.restricted_period.view', create: 'leave.restricted_period.create', edit: 'leave.restricted_period.edit', delete: 'leave.restricted_period.delete' },
+  /** Assets (mirrors the backend registry; a backend test checks every key exists). */
+  assetBatch: { view: 'asset.asset_batch.view', create: 'asset.asset_batch.create', edit: 'asset.asset_batch.edit', delete: 'asset.asset_batch.delete' },
+  assetCategory: { view: 'asset.asset_category.view', create: 'asset.asset_category.create', edit: 'asset.asset_category.edit', delete: 'asset.asset_category.delete' },
   /** Attendance (mirrors the backend registry; a backend test checks every key exists). */
   attendanceClock: { use: 'attendance.clock.use' },
   attendanceActivity: { view: 'attendance.activity.view' },

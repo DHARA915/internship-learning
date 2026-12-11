@@ -22,6 +22,12 @@ export const SETTINGS_NAV: SettingsGroup[] = [
     ],
   },
   {
+    label: 'Assets',
+    items: [
+      { label: 'Asset Categories', to: paths.settings.assetCategories(), permission: P.assetCategory.view },
+    ],
+  },
+  {
     label: 'Users & Access',
     items: [
       { label: 'Users & logins', to: paths.settings.users(), permission: P.account.view },

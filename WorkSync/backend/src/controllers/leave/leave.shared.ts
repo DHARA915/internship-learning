@@ -1,12 +1,2 @@
-import type { Request } from 'express';
-import { AppError } from '../../utils/AppError.js';
-import { loadAccess } from '../../middlewares/authorize.js';
-
-/** The `:id` of the URL, or a 404 naming what was not found. */
-export const idParam = (req: Request, what: string) => {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id < 1) throw AppError.notFound(`${what} not found`);
-  return id;
-};
-
-export const actor = async (req: Request) => ({ userId: req.user!.id, access: await loadAccess(req), ip: req.ip ?? null });
+// The helpers every module's controllers use live in controllers/shared; leave keeps importing them from here.
+export { actor, idParam } from '../shared/request.helpers.js';

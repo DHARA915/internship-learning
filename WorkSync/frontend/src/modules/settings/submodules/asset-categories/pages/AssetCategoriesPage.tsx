@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { useDebounce } from '@/hooks/common/useDebounce';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { useAssetCategories, useAssetCategoryMutations } from '@/hooks/queries/assets/useAssetCategories';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import type { DataTableColumn } from '@/components/common/DataTable';
+import { SettingsListPanel } from '@/components/common/settings-list';
+import { formatDate } from '@/utils/date';
+import { AssetCategoryFormDialog, type AssetCategory } from '@/modules/assets';
+
+const NAME_COLUMN: DataTableColumn<AssetCategory> = { key: 'name', header: 'Category', sortKey: 'name', width: 240, text: (category) => category.name };
+const COLUMNS: DataTableColumn<AssetCategory>[] = [
+  { key: 'description', header: 'Description', width: 360, text: (category) => category.description ?? '-' },
+  { key: 'created_at', header: 'Created', width: 140, text: (category) => formatDate(category.created_at) },
+];
+
+/**
+ * Settings → Assets → Asset Categories: search, Create, and a Category / Description table with edit and delete (HR manager and Admin; the HR executive only reads).
+ * The same form is offered inside the Create Asset dialog as its last option.
+ */
+export default function AssetCategoriesPage() {
+  useDocumentTitle('Asset Categories');
+  useLiveRefresh(LIVE_TOPICS.assets, queryKeys.assets.all);
+  const { can } = usePermission();
+  const allowed = { create: can(P.assetCategory.create), edit: can(P.assetCategory.edit), delete: can(P.assetCategory.delete) };
+
+  const [searchText, setSearchText] = useState('');
+  const search = useDebounce(searchText.trim());
+  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const list = useAssetCategories({ search: search || undefined, order });
+  const rows = useMemo(() => list.data ?? [], [list.data]);
+  const { remove } = useAssetCategoryMutations();
+  const [target, setTarget] = useState<'new' | AssetCategory | null>(null);
+
+  const onDelete = async (ids: number[]) => {
+    try {
+      for (const id of ids) await remove.mutateAsync(id);
+      toast.success(ids.length === 1 ? 'Category deleted.' : `${ids.length} categories deleted.`);
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
+  };
+
+  return (
+    <SettingsListPanel<AssetCategory>
+      look="card" title="Asset Categories" noun="category" plural="categories" description="The kinds of asset (Laptop, Mobile Phone, Furniture...). Choose one when you create an asset."
+      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
+      primaryColumn={NAME_COLUMN} columns={COLUMNS} columnsKey="settings.asset-categories"
+      details={{ title: (category) => category.name, fields: (category) => [['Description', category.description ?? '-'], ['Created', formatDate(category.created_at)]] }}
+      can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
+    >
+      <AssetCategoryFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />
+    </SettingsListPanel>
+  );
+}

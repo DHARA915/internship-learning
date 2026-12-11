@@ -87,6 +87,11 @@ export const queryKeys = {
     tagList: (params: object) => [...queryKeys.faq.all, 'tags', params] as const,
     templates: () => [...queryKeys.faq.all, 'templates'] as const,
   },
+  assets: {
+    all: ['assets'] as const,
+    categories: (params: object) => [...queryKeys.assets.all, 'categories', params] as const,
+    batches: (params: object) => [...queryKeys.assets.all, 'batches', params] as const,
+  },
   leave: {
     all: ['leave'] as const,
     myRequests: (params: object) => [...queryKeys.leave.all, 'my-requests', params] as const,

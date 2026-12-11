@@ -11,6 +11,7 @@ export const paths = {
     users: () => '/settings/users',
     roles: () => '/settings/roles',
     faqTags: () => '/settings/faq-tags',
+    assetCategories: () => '/settings/asset-categories',
   },
   employee: {
     list: () => '/employee/employee-view',

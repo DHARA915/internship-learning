@@ -78,7 +78,13 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Surveys', icon: ClipboardList },
   { label: 'Performance', icon: TrendingUp },
   { label: 'Project', icon: Building2 },
-  { label: 'Assets', icon: Monitor },
+  {
+    label: 'Assets',
+    icon: Monitor,
+    children: [
+      { label: 'Asset Batches', to: '/assets/asset-batches', permission: P.assetBatch.view },
+    ],
+  },
   { label: 'Tickets', icon: Headset },
   { label: 'Reports', icon: FileText },
 ];

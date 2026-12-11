@@ -109,6 +109,12 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
+  assets: {
+    categories: '/assets/categories',
+    category: (id: number) => `/assets/categories/${id}`,
+    batches: '/assets/batches',
+    batch: (id: number) => `/assets/batches/${id}`,
+  },
   leave: {
     myRequests: '/leave/my-requests',
     myRequestsPreview: '/leave/my-requests/preview',
