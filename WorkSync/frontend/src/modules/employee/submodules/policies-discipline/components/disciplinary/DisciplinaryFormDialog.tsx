@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { FieldWrapper, FormField } from '@/components/common/form-field';
+import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
 import { SettingsFormDialog, type SettingsValues } from '@/components/common/settings-list';
-import { ApiError } from '@/services/http/apiError';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
 import { useDisciplinaryMutations, useDisciplinaryOptions } from '@/hooks/queries/employee/useDisciplinaryActions';
 import { CONFIG, toBody, toFormValues } from '../../../configuration/constants/configuration.config';
+import { DESCRIPTION_MAX, disciplinarySchema, type DisciplinaryValues } from '../../schemas/disciplinary.schema';
 import type { DisciplinaryAction, DisciplinaryEmployee, DisciplinaryInput } from '../../types/disciplinary.types';
 import { AttachmentDrop } from './AttachmentDrop';
 import { EmployeesField } from '@/components/common/EmployeesField';
@@ -18,35 +20,18 @@ import { EmployeesField } from '@/components/common/EmployeesField';
 /** What the form is doing: Take An Action, Duplicate (a copy of `row`) or Edit Action. */
 export type DisciplinaryFormTarget = { mode: 'create' } | { mode: 'duplicate' | 'edit'; row: DisciplinaryAction } | null;
 
-interface Values { employee_ids: string[]; action_type_id: string; description: string; start_date: string; unit_in: 'days' | 'hours'; days: string; hours: string }
-type Errors = Partial<Record<keyof Values | 'attachment', string>>;
-
-const DESCRIPTION_MAX = 255;
 const today = () => new Date().toLocaleDateString('en-CA');
-const empty = (): Values => ({ employee_ids: [], action_type_id: '', description: '', start_date: today(), unit_in: 'days', days: '1', hours: '00:00' });
+const empty = (): DisciplinaryValues => ({ employee_ids: [], action_type_id: '', description: '', start_date: today(), unit_in: 'days', days: '1', hours: '00:00', attachment: null, keep_saved_attachment: true });
 
 /** Horilla's Duplicate adds " (copy)" to the description (kept within the limit). */
 const copyOf = (text: string) => `${text.slice(0, DESCRIPTION_MAX - 7)} (copy)`;
 
-const fromRow = (disciplinaryAction: DisciplinaryAction, duplicate: boolean): Values => ({
+const fromRow = (disciplinaryAction: DisciplinaryAction, duplicate: boolean): DisciplinaryValues => ({
   employee_ids: disciplinaryAction.employees.map((employee) => String(employee.id)), action_type_id: String(disciplinaryAction.action_type_id),
   description: duplicate ? copyOf(disciplinaryAction.description) : disciplinaryAction.description, start_date: disciplinaryAction.start_date,
   unit_in: disciplinaryAction.unit_in ?? 'days', days: disciplinaryAction.days ? String(disciplinaryAction.days) : '1', hours: disciplinaryAction.hours ?? '00:00',
+  attachment: null, keep_saved_attachment: true,
 });
-
-function validate(values: Values, suspension: boolean): Errors {
-  const errors: Errors = {};
-  if (!values.employee_ids.length) errors.employee_ids = 'Choose at least one employee';
-  if (!values.action_type_id) errors.action_type_id = 'Action is required';
-  if (!values.description.trim()) errors.description = 'Description is required';
-  if (!values.start_date) errors.start_date = 'Start date is required';
-  if (suspension && values.unit_in === 'days' && !(Number(values.days) >= 1 && Number.isInteger(Number(values.days)))) errors.days = 'Enter at least 1 day';
-  if (suspension && values.unit_in === 'hours') {
-    if (!/^\d{1,3}:[0-5]\d$/.test(values.hours.trim())) errors.hours = 'Use HH:MM';
-    else if (/^0+:00$/.test(values.hours.trim())) errors.hours = 'Enter more than 00:00';
-  }
-  return errors;
-}
 
 interface Props { target: DisciplinaryFormTarget; onClose: () => void }
 
@@ -63,11 +48,12 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const row = target && target.mode !== 'create' ? target.row : null;
   const editing = target?.mode === 'edit';
 
-  const [values, setValues] = useState<Values>(empty);
-  const [file, setFile] = useState<File | null>(null);
-  const [keepSaved, setKeepSaved] = useState(true);
-  const [errors, setErrors] = useState<Errors>({});
   const [newType, setNewType] = useState(false);
+  // Whether the chosen action is a suspension decides if its length is asked, so the resolver reads it when the form is validated.
+  const suspensionRule = useRef(false);
+  const resolver: Resolver<DisciplinaryValues> = (formValues, context, resolverOptions) => zodResolver(disciplinarySchema(suspensionRule.current))(formValues, context, resolverOptions);
+  const { control, handleSubmit, reset, setError, setValue } = useForm<DisciplinaryValues>({ resolver, defaultValues: empty() });
+  const values = useWatch({ control }) as DisciplinaryValues;
 
   // Fill once per opening; a background refresh never wipes typing.
   const filledFor = useRef<string | null>(null);
@@ -76,11 +62,8 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
     if (!key) filledFor.current = null;
     if (!key || filledFor.current === key) return;
     filledFor.current = key;
-    setValues(row ? fromRow(row, target!.mode === 'duplicate') : empty());
-    setFile(null);
-    setKeepSaved(true);
-    setErrors({});
-  }, [target, row]);
+    reset(row ? fromRow(row, target?.mode === 'duplicate') : empty());
+  }, [target, row, reset]);
 
   // Employees already on the action stay listed even when the picker data no longer offers them (e.g. moved team).
   const people = useMemo(() => {
@@ -98,51 +81,42 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   }, [options, row]);
   const type = types.find((currentType) => String(currentType.id) === values.action_type_id);
   const suspension = type?.action_type === 'suspension';
+  useEffect(() => { suspensionRule.current = suspension; }, [suspension]);
   const canCreateType = can(P.configTab['disciplinary-action-types'].create);
   const typeOptions = [
     ...types.map((currentType) => ({ value: String(currentType.id), label: currentType.name })),
   ];
 
-  const set = (patch: Partial<Values>) => {
-    setValues((previousValues) => ({ ...previousValues, ...patch }));
-    setErrors((previousErrors) => {
-      const next = { ...previousErrors };
-      for (const key of Object.keys(patch) as (keyof Values)[]) delete next[key];
-      return next;
-    });
-  };
-
   // The saved file: kept on edit unless removed; on duplicate it is copied unless a new file replaces it.
+  const keepSaved = values.keep_saved_attachment;
   const saved = row?.attachment_url && keepSaved ? { name: row.attachment_name ?? 'Attachment', url: row.attachment_url } : null;
 
-  const submit = async (another: boolean) => {
-    const found = validate(values, suspension);
-    setErrors(found);
-    if (Object.keys(found).length) return;
+  const submit = (another: boolean) => handleSubmit(async (formValues) => {
+    const attachment = formValues.attachment;
     const input: DisciplinaryInput = {
-      employee_ids: values.employee_ids.map(Number), action_type_id: Number(values.action_type_id),
-      description: values.description.trim(), start_date: values.start_date,
-      unit_in: suspension ? values.unit_in : null,
-      days: suspension && values.unit_in === 'days' ? Number(values.days) : null,
-      hours: suspension && values.unit_in === 'hours' ? values.hours.trim() : null,
-      ...(target?.mode === 'duplicate' && row && keepSaved && !file && { copy_attachment_from: row.id }),
-      ...(editing && row?.attachment_url && !keepSaved && !file && { remove_attachment: true }),
+      employee_ids: formValues.employee_ids.map(Number), action_type_id: Number(formValues.action_type_id),
+      description: formValues.description.trim(), start_date: formValues.start_date,
+      unit_in: suspension ? formValues.unit_in : null,
+      days: suspension && formValues.unit_in === 'days' ? Number(formValues.days) : null,
+      hours: suspension && formValues.unit_in === 'hours' ? formValues.hours.trim() : null,
+      ...(target?.mode === 'duplicate' && row && formValues.keep_saved_attachment && !attachment && { copy_attachment_from: row.id }),
+      ...(editing && row?.attachment_url && !formValues.keep_saved_attachment && !attachment && { remove_attachment: true }),
     };
     try {
-      await save.mutateAsync({ id: editing ? row!.id : undefined, input, file });
+      await save.mutateAsync({ id: editing ? row?.id : undefined, input, file: attachment });
       toast.success(editing ? 'Disciplinary action updated successfully.' : 'Disciplinary action created successfully.');
-      if (another) { setValues(empty()); setFile(null); setErrors({}); } else onClose();
-    } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.errors).length) setErrors(err.errors as Errors);
-      toast.error(err instanceof Error ? err.message : 'Could not save the disciplinary action');
+      if (another) reset(empty()); else onClose();
+    } catch (error) {
+      setServerErrors(error, setError);
+      toast.error(error instanceof Error ? error.message : 'Could not save the disciplinary action');
     }
-  };
+  })();
 
   const typeFields = CONFIG['disciplinary-action-types'].fields({ shifts: [], workTypes: [] }, false);
   const createActionType = async (settingsValues: SettingsValues) => {
     const created = await createType.mutateAsync(toBody(typeFields, settingsValues));
     await queryClient.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
-    set({ action_type_id: String(created.id) });
+    setValue('action_type_id', String(created.id), { shouldValidate: true });
     toast.success('Action type created successfully.');
   };
 
@@ -159,38 +133,32 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
       <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
         {target && (
           <DialogContent size="lg" className="sm:w-[700px]" title={title} footer={footer}>
-            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <EmployeesField id="da-employees" required employees={people} value={values.employee_ids} error={errors.employee_ids} onChange={(ids) => set({ employee_ids: ids })} />
+            <form className="grid gap-x-6 gap-y-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
+              <Controller control={control} name="employee_ids" render={({ field, fieldState }) => (
+                <EmployeesField id="da-employees" required employees={people} value={field.value} error={fieldState.error?.message} onChange={field.onChange} />
+              )} />
 
-              <FormField type="select" name="action_type_id" id="da-action" label="Action" required placeholder="---Choose Action---"
-                options={typeOptions} value={values.action_type_id} error={errors.action_type_id}
-                onCreate={canCreateType ? () => setNewType(true) : undefined} createLabel="Create New Action"
-                onChange={(value) => set({ action_type_id: value })} />
+              <ControlledField control={control} name="action_type_id" type="select" id="da-action" label="Action" required placeholder="---Choose Action---"
+                options={typeOptions} onCreate={canCreateType ? () => setNewType(true) : undefined} createLabel="Create New Action" />
 
-              <FormField type="textarea" name="description" id="da-description" label="Description" required rows={3} maxLength={DESCRIPTION_MAX}
-                placeholder="Description" value={values.description} onChange={(value) => set({ description: value })} error={errors.description} />
+              <ControlledField control={control} name="description" type="textarea" id="da-description" label="Description" required rows={3} maxLength={DESCRIPTION_MAX} placeholder="Description" />
 
               {suspension && (
-                <FormField type="select" name="unit_in" id="da-unit" label="Unit in" required clearable={false}
-                  options={[{ value: 'days', label: 'Days' }, { value: 'hours', label: 'Hours' }]}
-                  value={values.unit_in} onChange={(value) => set({ unit_in: (value || 'days') as Values['unit_in'] })} />
+                <ControlledField control={control} name="unit_in" type="select" id="da-unit" label="Unit in" required clearable={false}
+                  options={[{ value: 'days', label: 'Days' }, { value: 'hours', label: 'Hours' }]} />
               )}
-              {suspension && values.unit_in === 'days' && (
-                <FormField type="number" name="days" id="da-days" label="Days" required min={1} step={1} value={values.days}
-                  onChange={(value) => set({ days: value })} error={errors.days} />
-              )}
-              {suspension && values.unit_in === 'hours' && (
-                <FormField type="text" name="hours" id="da-hours" label="Hours" required maxLength={6} placeholder="00:00" value={values.hours}
-                  onChange={(value) => set({ hours: value })} error={errors.hours} />
-              )}
+              {suspension && values.unit_in === 'days' && <ControlledField control={control} name="days" type="number" id="da-days" label="Days" required min={1} step={1} />}
+              {suspension && values.unit_in === 'hours' && <ControlledField control={control} name="hours" type="text" id="da-hours" label="Hours" required maxLength={6} placeholder="00:00" />}
 
-              <FormField type="date" name="start_date" id="da-start" label="Start date" required value={values.start_date}
-                onChange={(value) => set({ start_date: value })} error={errors.start_date} />
+              <ControlledField control={control} name="start_date" type="date" id="da-start" label="Start date" required />
 
-              <FieldWrapper id="da-attachment" label="Attachment" error={errors.attachment}>
-                <AttachmentDrop id="da-attachment" file={file} onChange={setFile} saved={saved} onRemoveSaved={() => setKeepSaved(false)} invalid={!!errors.attachment} />
-              </FieldWrapper>
-            </div>
+              <Controller control={control} name="attachment" render={({ field, fieldState }) => (
+                <FieldWrapper id="da-attachment" label="Attachment" error={fieldState.error?.message}>
+                  <AttachmentDrop id="da-attachment" file={field.value} onChange={field.onChange} saved={saved} onRemoveSaved={() => setValue('keep_saved_attachment', false)} invalid={!!fieldState.error} />
+                </FieldWrapper>
+              )} />
+              <Button variant="bare" type="submit" className="hidden" />
+            </form>
           </DialogContent>
         )}
       </Dialog>

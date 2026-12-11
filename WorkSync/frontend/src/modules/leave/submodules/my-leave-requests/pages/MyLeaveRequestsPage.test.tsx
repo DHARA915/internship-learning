@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +64,28 @@ describe('My Leave Requests page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByRole('dialog', { name: 'Apply for Leave' })).toBeInTheDocument();
     expect(screen.getByText('Attachment')).toBeInTheDocument();
+  });
+
+  it('picking the start date fills the empty end date, and the "End date is required" message goes away with it', async () => {
+    show(<MyLeaveRequestsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText('End date is required')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Start Date/), '2027-03-02');
+    expect(screen.getByLabelText(/End Date/)).toHaveValue('2027-03-02');
+    expect(screen.queryByText('End date is required')).not.toBeInTheDocument();
+  });
+
+  it('a problem shown in one dialog never reappears in the next one that is opened', async () => {
+    state.preview = { days: 0, available_days: null, errors: { end_date: '13 Dec 2026 is a weekly off (Sunday). Leave cannot end on it: choose a working day.' } };
+    show(<MyLeaveRequestsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Annual Leave request' }));
+    expect(await screen.findByText(/Leave cannot end on it/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    state.preview = { days: 1, available_days: 18, errors: {} };
+    await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await userEvent.type(screen.getByLabelText(/Start Date/), '2027-03-02');
+    expect(screen.queryByText(/Leave cannot end on it/)).not.toBeInTheDocument();
   });
 
   it('Edit opens the same form filled in, with the live days and balance', async () => {

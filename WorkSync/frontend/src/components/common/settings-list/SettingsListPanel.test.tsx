@@ -22,8 +22,8 @@ describe('SettingsListPanel', () => {
     const onDelete = vi.fn(async () => undefined);
     render(<SettingsListPanel {...base} can={all} onDelete={onDelete} />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete Engineer' }));
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete this job position?');
-    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete this job position? This cannot be undone.');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onDelete).toHaveBeenCalledWith([1]);
   });
 
@@ -31,7 +31,7 @@ describe('SettingsListPanel', () => {
     render(<SettingsListPanel {...base} noun="Company" plural="companies" can={all} onDelete={vi.fn(async () => undefined)} />);
     await userEvent.click(screen.getByRole('button', { name: 'Select (2)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete these 2 companies?');
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete these 2 companies? This cannot be undone.');
   });
 
   it('hides Create, Select, Edit and Delete without permission', () => {

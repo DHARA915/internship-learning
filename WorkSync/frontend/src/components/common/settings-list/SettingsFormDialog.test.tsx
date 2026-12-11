@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SettingsFormDialog } from './SettingsFormDialog';
+import { ApiError } from '@/services/http/apiError';
 import type { SettingsField } from './settingsFields';
 
 const FIELDS: SettingsField[] = [
@@ -41,6 +42,22 @@ describe('SettingsFormDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledWith({ name: 'Night', auto: false, at: '' });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows the server’s message under the field it names and stays open', async () => {
+    const { onClose } = open(vi.fn(async () => { throw new ApiError('Could not save', 422, { name: 'This title is already used' }); }));
+    await userEvent.type(screen.getByLabelText(/Title/), 'Night');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('This title is already used')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('a required message goes away as soon as the field is filled', async () => {
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Title is required')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Title/), 'N');
+    expect(screen.queryByText('Title is required')).not.toBeInTheDocument();
   });
 });
 

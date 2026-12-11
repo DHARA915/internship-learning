@@ -197,9 +197,9 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Disciplinary Actions" sections={sections} values={filters}
         onApply={(filterValues) => { setFilters(filterValues); setFilterOpen(false); }} />
       <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
-        message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
+        message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
       <ConfirmDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
-        message={removing ? `Are you sure want to remove ${removing.name} from this action?` : ''} onConfirm={() => void runRemoveEmployee()} />
+        message={removing ? `Are you sure you want to remove ${removing.name} from this action?` : ''} confirmLabel="Remove" onConfirm={() => void runRemoveEmployee()} />
     </section>
   );
 }

@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { Controller, useForm, type Resolver } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { FormField } from '@/components/common/form-field';
-import { FieldWrapper } from '@/components/common/form-field';
+import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
 import { FileDrop } from '@/components/common/FileDrop';
 import { ApiError } from '@/services/http/apiError';
 import { useDocumentRequestMutations } from '@/hooks/queries/employee/useDocumentRequests';
 import { formatOf } from '../constants/documentRequest.status';
+import { documentUploadSchema, type DocumentUploadValues } from '../schemas/request.schema';
 import type { DocumentRequest, DocumentRequestItem } from '../types/documentRequest.types';
 import { RequestFormDialog } from './RequestFormDialog';
 
-type Errors = Partial<Record<'file' | 'issue_date' | 'expiry_date', string>>;
 const MAX_MB = 10;
 
 /**
@@ -18,46 +19,44 @@ const MAX_MB = 10;
  */
 export function DocumentUploadDialog({ item, request, onClose }: { item: DocumentRequestItem | null; request: DocumentRequest | undefined; onClose: () => void }) {
   const mutations = useDocumentRequestMutations();
-  const [files, setFiles] = useState<File[]>([]);
-  const [issue, setIssue] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
+  // Whether a saved file already exists decides if the picker is required, so the resolver reads it when the form is validated.
+  const hasSavedFile = useRef(false);
+  const resolver: Resolver<DocumentUploadValues> = (values, context, options) => zodResolver(documentUploadSchema(hasSavedFile.current))(values, context, options);
+  const { control, handleSubmit, reset, setError } = useForm<DocumentUploadValues>({ resolver, defaultValues: { file: [], issue_date: '', expiry_date: '' } });
   useEffect(() => {
     if (!item) return;
-    setFiles([]); setIssue(item.issue_date ?? ''); setExpiry(item.expiry_date ?? ''); setErrors({});
-  }, [item]);
+    hasSavedFile.current = !!item.file_url;
+    reset({ file: [], issue_date: item.issue_date ?? '', expiry_date: item.expiry_date ?? '' });
+  }, [item, reset]);
   const fmt = formatOf(request?.format ?? 'any');
   const maxMb = request?.max_size_mb ?? MAX_MB;
 
-  const submit = async () => {
+  const submit = handleSubmit(async (values) => {
     if (!item) return;
-    const currentErrors: Errors = {};
-    if (!files.length && !item.file_url) currentErrors.file = 'Choose a file to upload';
-    if (issue && expiry && expiry < issue) currentErrors.expiry_date = 'Expiry date must be on or after the issue date';
-    setErrors(currentErrors);
-    if (Object.keys(currentErrors).length) return;
+    const file = values.file[0] ?? null;
     try {
-      await mutations.upload.mutateAsync({ id: item.id, input: { file: files[0] ?? null, issue_date: issue, expiry_date: expiry, version: item.version } });
-      toast.success(files.length ? 'Document uploaded.' : 'Document updated.');
+      await mutations.upload.mutateAsync({ id: item.id, input: { file, issue_date: values.issue_date, expiry_date: values.expiry_date, version: item.version } });
+      toast.success(values.file.length ? 'Document uploaded.' : 'Document updated.');
       onClose();
-    } catch (err) {
-      if (err instanceof ApiError && Object.keys(err.errors).length) setErrors(err.errors);
-      if (err instanceof ApiError && err.status === 409) onClose();
-      toast.error(err instanceof Error ? err.message : 'Could not upload the document');
+    } catch (error) {
+      setServerErrors(error, setError);
+      if (error instanceof ApiError && error.status === 409) onClose();
+      toast.error(error instanceof Error ? error.message : 'Could not upload the document');
     }
-  };
+  });
 
   return (
     <RequestFormDialog open={!!item} title={request ? `Upload ${request.title}` : 'Upload File'} busy={mutations.upload.isPending} addAnother={false} onSubmit={() => void submit()} onClose={onClose}>
-      <FieldWrapper id="du-file" label="Document" required={!item?.file_url} error={errors.file} className="sm:col-span-2">
-        <FileDrop id="du-file" files={files} onChange={(items) => { setFiles(items); setErrors((previousErrors) => ({ ...previousErrors, file: undefined })); }} types={fmt.types} accept={fmt.accept}
-          maxBytes={maxMb * 1024 * 1024} maxFiles={1} invalid={!!errors.file} />
-        <p className="mt-1 text-xs text-muted-foreground">
-          {fmt.value === 'any' ? 'Any document type' : `${fmt.label} only`}, up to {maxMb} MB.{item?.file_url && ` Leave empty to keep ${item.file_name ?? 'the current file'}.`}
-        </p>
-      </FieldWrapper>
-      <FormField type="date" name="issue_date" id="du-issue" label="Issue Date" value={issue} onChange={(value) => { setIssue(value); setErrors((previousErrors) => ({ ...previousErrors, issue_date: undefined })); }} error={errors.issue_date} />
-      <FormField type="date" name="expiry_date" id="du-expiry" label="Expiry Date" value={expiry} onChange={(value) => { setExpiry(value); setErrors((previousErrors) => ({ ...previousErrors, expiry_date: undefined })); }} error={errors.expiry_date} />
+      <Controller control={control} name="file" render={({ field, fieldState }) => (
+        <FieldWrapper id="du-file" label="Document" required={!item?.file_url} error={fieldState.error?.message} className="sm:col-span-2">
+          <FileDrop id="du-file" files={field.value} onChange={field.onChange} types={fmt.types} accept={fmt.accept} maxBytes={maxMb * 1024 * 1024} maxFiles={1} invalid={!!fieldState.error} />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {fmt.value === 'any' ? 'Any document type' : `${fmt.label} only`}, up to {maxMb} MB.{item?.file_url && ` Leave empty to keep ${item.file_name ?? 'the current file'}.`}
+          </p>
+        </FieldWrapper>
+      )} />
+      <ControlledField control={control} name="issue_date" type="date" id="du-issue" label="Issue Date" />
+      <ControlledField control={control} name="expiry_date" type="date" id="du-expiry" label="Expiry Date" />
     </RequestFormDialog>
   );
 }

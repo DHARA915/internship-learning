@@ -172,13 +172,42 @@ describe('Leave Types', () => {
     expect(state.createType).not.toHaveBeenCalled();
   });
 
-  it('asks for an attachment "longer than N days" only when the type does not always need one', async () => {
+  it('an attachment is not needed by default, and the "longer than" days are asked only when that choice is made', async () => {
     state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.create']);
     show(<LeaveTypesPage />);
     await userEvent.click(screen.getByRole('button', { name: /Create/ }));
-    expect(screen.getByLabelText(/Needs an Attachment When Longer Than/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch', { name: 'Needs an attachment' }));
-    expect(screen.queryByLabelText(/Needs an Attachment When Longer Than/)).not.toBeInTheDocument();
+    // A select shows the chosen option as its placeholder text.
+    expect(screen.getByRole('combobox', { name: /Attachment/ })).toHaveAttribute('placeholder', 'Not needed');
+    expect(screen.queryByLabelText(/Needed when Longer Than/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: /Attachment/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Only for long leave/ }));
+    expect(screen.getByLabelText(/Needed when Longer Than/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: /Attachment/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Always needed' }));
+    expect(screen.queryByLabelText(/Needed when Longer Than/)).not.toBeInTheDocument();
+  });
+
+  it('"only when longer than" needs the number of days, then sends it; "always" sends no days', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.create']);
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Create/ }));
+    await userEvent.type(screen.getByLabelText(/^Leave Type/), 'Sick Leave');
+    await userEvent.click(screen.getByRole('combobox', { name: /Attachment/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Only for long leave/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter after how many days an attachment is needed (whole or half days)')).toBeInTheDocument();
+    expect(state.createType).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText(/Needed when Longer Than/), '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.createType).toHaveBeenLastCalledWith(expect.objectContaining({ require_attachment: false, attachment_after_days: 2 }), expect.anything());
+  });
+
+  it('editing a type with no attachment rule opens on "Not needed"', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.edit']);
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Edit Annual Leave/ }));
+    // A select shows the chosen option as its placeholder text.
+    expect(screen.getByRole('combobox', { name: /Attachment/ })).toHaveAttribute('placeholder', 'Not needed');
   });
 
   it('shows what the type allows in plain words', () => {

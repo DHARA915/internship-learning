@@ -1,40 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { FormField } from '@/components/common/form-field';
-import { ApiError } from '@/services/http/apiError';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { useFaqMutations } from '@/hooks/queries/employee/useFaq';
+import { faqCategorySchema, type FaqCategoryValues } from '../../schemas/faq.schema';
 import type { FaqCategory } from '../../types/faq.types';
-
-type Errors = Partial<Record<'title' | 'description', string>>;
 
 /** Horilla "FAQ category Create": Title and Description. `target` null = closed, 'new' = create, a category = edit. */
 export function FaqCategoryFormDialog({ target, onClose }: { target: 'new' | FaqCategory | null; onClose: () => void }) {
   const editing = target && target !== 'new' ? target : null;
   const { saveCategory } = useFaqMutations();
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
+  const { control, handleSubmit, reset, setError } = useForm<FaqCategoryValues>({ resolver: zodResolver(faqCategorySchema), defaultValues: { title: '', description: '' } });
 
   useEffect(() => {
-    if (!target) return;
-    setTitle(editing?.title ?? '');
-    setDescription(editing?.description ?? '');
-    setErrors({});
+    if (target) reset({ title: editing?.title ?? '', description: editing?.description ?? '' });
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = async (another: boolean) => {
-    if (!title.trim()) return setErrors({ title: 'Title is required' });
+  const submit = (another: boolean) => handleSubmit(async (values) => {
     try {
-      await saveCategory.mutateAsync({ id: editing?.id, input: { title: title.trim(), description: description.trim() || null } });
+      await saveCategory.mutateAsync({ id: editing?.id, input: { title: values.title.trim(), description: values.description.trim() || null } });
       toast.success(editing ? 'FAQ category updated successfully.' : 'FAQ category created successfully.');
-      if (another) { setTitle(''); setDescription(''); setErrors({}); } else onClose();
-    } catch (err) {
-      if (err instanceof ApiError) setErrors(err.errors as Errors);
-      toast.error(err instanceof Error ? err.message : 'Could not save the category');
+      if (another) reset({ title: '', description: '' }); else onClose();
+    } catch (error) {
+      setServerErrors(error, setError);
+      toast.error(error instanceof Error ? error.message : 'Could not save the category');
     }
-  };
+  })();
   const busy = saveCategory.isPending;
 
   return (
@@ -45,10 +39,9 @@ export function FaqCategoryFormDialog({ target, onClose }: { target: 'new' | Faq
           <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
         </>}>
           <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
-            <FormField type="text" name="title" label="Title" placeholder="Title" required maxLength={100}
-              value={title} onChange={(value) => { setTitle(value); setErrors((previousErrors) => ({ ...previousErrors, title: undefined })); }} error={errors.title} />
-            <FormField type="textarea" name="description" label="Description" placeholder="Description" rows={4} maxLength={1000}
-              value={description} onChange={setDescription} error={errors.description} />
+            <ControlledField control={control} name="title" type="text" label="Title" placeholder="Title" required maxLength={100} />
+            <ControlledField control={control} name="description" type="textarea" label="Description" placeholder="Description" rows={4} maxLength={1000} />
+            <Button variant="bare" type="submit" className="hidden" />
           </form>
         </DialogContent>
       )}

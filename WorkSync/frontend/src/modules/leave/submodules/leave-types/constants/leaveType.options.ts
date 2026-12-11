@@ -13,6 +13,11 @@ export const CARRYFORWARD_OPTIONS: Option[] = [
   { label: 'No carry forward', value: 'none' }, { label: 'Carry forward', value: 'carry' }, { label: 'Carry forward, then expire', value: 'carry_expire' },
 ];
 
+/** When a request needs an attachment: never, always, or only when the leave is longer than a number of days. */
+export const ATTACHMENT_OPTIONS: Option[] = [
+  { label: 'Not needed', value: 'none' }, { label: 'Always needed', value: 'always' }, { label: 'Only for long leave', value: 'after' },
+];
+
 /** Who can take the type, as a sentence. */
 export const describeEligibility = (leaveType: Pick<LeaveType, 'eligible_gender'>) => GENDER_OPTIONS.find((option) => option.value === leaveType.eligible_gender)?.label ?? 'Everyone';
 

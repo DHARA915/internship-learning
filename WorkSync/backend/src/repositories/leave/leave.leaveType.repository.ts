@@ -50,6 +50,15 @@ export const leaveTypeRepository = {
     await db('leave_types').where({ id }).update({ is_active: isActive, updated_by: userId, updated_at: db.fn.now() });
   },
 
+  /** What still uses the type: employees holding a balance of it and requests made with it. */
+  async usage(id: number): Promise<{ balances: number; requests: number }> {
+    const [balances, requests] = await Promise.all([
+      db('leave_balances').where({ leave_type_id: id }).count<{ count: string }>('id as count').first(),
+      db('leave_requests').where({ leave_type_id: id }).count<{ count: string }>('id as count').first(),
+    ]);
+    return { balances: Number(balances?.count ?? 0), requests: Number(requests?.count ?? 0) };
+  },
+
   async remove(id: number): Promise<void> {
     await db('leave_types').where({ id }).delete();
   },

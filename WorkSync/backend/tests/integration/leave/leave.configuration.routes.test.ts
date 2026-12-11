@@ -13,7 +13,7 @@ vi.mock('../../../src/repositories/auth/auth.user.repository.js', async () => (a
 vi.mock('../../../src/repositories/access/access.repository.js', async () => (await import('../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../src/repositories/leave/leave.leaveType.repository.js', () => ({
-  leaveTypeRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn() },
+  leaveTypeRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), usage: vi.fn() },
 }));
 vi.mock('../../../src/repositories/leave/leave.holiday.repository.js', () => ({
   holidayRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), missing: vi.fn(), save: vi.fn(), remove: vi.fn() },
@@ -59,6 +59,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   types.list.mockResolvedValue([LEAVE_TYPE]);
   types.findById.mockResolvedValue(LEAVE_TYPE);
+  types.usage.mockResolvedValue({ balances: 0, requests: 0 });
   types.nameTaken.mockResolvedValue(false);
   types.create.mockResolvedValue(1);
   holidays.list.mockResolvedValue([HOLIDAY]);
@@ -160,6 +161,17 @@ describe('Leave Types', () => {
   it('a type that always needs an attachment keeps no "longer than" rule', async () => {
     await (await signedIn()).post('/api/leave/leave-types').send({ name: 'Cert', require_attachment: true, attachment_after_days: 3 });
     expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ require_attachment: true, attachment_after_days: null }), 5);
+  });
+  it('refuses to delete a type that is in use, says what uses it and points to archiving', async () => {
+    types.usage.mockResolvedValue({ balances: 29, requests: 1 });
+    const res = await (await signedIn()).delete('/api/leave/leave-types/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe(`${LEAVE_TYPE.name} is already in use (29 employee balances and 1 leave request), so it can't be deleted. Archive it instead: nobody can choose it for new leave and the history stays.`);
+    expect(types.remove).not.toHaveBeenCalled();
+  });
+  it('deletes a type nothing uses', async () => {
+    expect((await (await signedIn()).delete('/api/leave/leave-types/1')).status).toBe(200);
+    expect(types.remove).toHaveBeenCalledWith(1);
   });
   it('archive needs the edit key and keeps the type', async () => {
     const res = await (await signedIn('leave.leave_type.edit')).patch('/api/leave/leave-types/1/active').send({ is_active: false });

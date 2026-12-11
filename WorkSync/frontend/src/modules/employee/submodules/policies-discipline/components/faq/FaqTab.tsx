@@ -90,7 +90,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
       <FaqCategoryFormDialog target={form} onClose={() => setForm(null)} />
       <LoadFaqsDialog open={loading} onClose={() => setLoading(false)} />
       <ConfirmDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeCategory.isPending}
-        message={deleting ? `Are you sure you want to delete "${deleting.title}" and its ${deleting.faq_count} FAQ(s)?` : ''} onConfirm={runDelete} />
+        message={deleting ? `Are you sure you want to delete "${deleting.title}" and its ${deleting.faq_count} FAQ(s)? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={runDelete} />
     </TabPanel>
   );
 }

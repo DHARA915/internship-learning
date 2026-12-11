@@ -7,3 +7,6 @@ export const createAccountSchema = z.object({
   role_ids: z.array(z.number()),
 });
 export type CreateAccountValues = z.infer<typeof createAccountSchema>;
+
+/** Change the hand-assigned roles of one login (none is allowed: the login keeps only its automatic roles). */
+export const editRolesSchema = z.object({ role_ids: z.array(z.number()) });

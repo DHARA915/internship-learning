@@ -182,7 +182,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
       )}
       {settingsListPanelProps.children}
       <ConfirmDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
-        message={confirm ? `Are you sure you want to delete ${confirm.label}?` : ''} onConfirm={() => void runDelete()} />
+        message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
     </section>
   );
 }
