@@ -8,6 +8,7 @@ import type { LeaveApprovalDetail, LeaveApprovalRequest, LeaveRequestRow } from 
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { shapeRequest } from './leave.request.mapper.js';
 import { requestPolicyProblem } from './leave.policy.service.js';
+import { companyToday } from '../../utils/companyTime.js';
 import { audit, leaveChanged, type Actor } from './leave.shared.js';
 
 const keys = PERMISSION_KEYS.leaveRequest;
@@ -21,12 +22,14 @@ function toApproval(row: LeaveRequestRow, access: ResolvedAccess): LeaveApproval
   // Not your own, and (HR) only people below you on the HR ladder: see access.service.ts.
   const others = accessService.mayActOn(access, row.employee_id);
   const waiting = row.status === 'requested';
+  const started = row.start_date <= companyToday();
   return {
     ...shapeRequest(row),
     can: {
-      approve: others && waiting && accessService.can(access, keys.approve), reject: others && waiting && accessService.can(access, keys.approve),
-      // HR takes approved leave back (also leave that has already started); the employee can only do that before it starts.
-      cancel: others && row.status === 'approved' && accessService.can(access, keys.edit),
+      approve: others && waiting && accessService.can(access, keys.approve),
+      // Reject also stops approved leave that has not started (its days go back); once it has started only HR can cancel it.
+      reject: others && (waiting || (row.status === 'approved' && !started)) && accessService.can(access, keys.approve),
+      cancel: others && started && row.status === 'approved' && accessService.can(access, keys.edit),
     },
   };
 }
@@ -43,7 +46,7 @@ async function findInScope(access: ResolvedAccess, id: number, key: string): Pro
 /**
  * Leave → Leave Requests: whoever holds the approve permission for the employee (their reporting manager, HR) decides. Approving spends the days from the
  * balance in one transaction with the row locked, and checks the balance again at that moment (HR may have lowered it since the request was made).
- * Rejecting needs a reason. HR can also cancel approved leave, which gives its days back.
+ * Rejecting needs a reason and also stops approved leave that has not started (its days go back); HR cancels leave that has already started.
  */
 /** Says what happened to a request that was decided or withdrawn while the approver still had it open. */
 const alreadyClosed = (status: string | undefined, employeeName: string) =>
@@ -101,24 +104,28 @@ export const leaveApprovalService = {
     return this.get(actor.access, id);
   },
 
-  /** Reject a waiting request with a reason. Nothing was taken from the balance, so nothing goes back. */
+  /** Reject with a reason: a waiting request (nothing was taken), or approved leave that has not started (its days go back to the balance). */
   async reject(actor: Actor, id: number, reason: string) {
     const request = await findInScope(actor.access, id, keys.approve);
     await accessService.assertMayActOn(actor.access, [request.employee_id], 'decide the leave of');
+    if (request.status === 'approved' && request.start_date <= companyToday()) throw AppError.conflict('This leave has already started, so it can no longer be rejected. HR can cancel it instead.');
     await repo.transaction(async (trx) => {
       const status = await repo.lockStatus(id, trx);
-      if (status !== 'requested') throw AppError.conflict(alreadyClosed(status, request.employee_name));
+      if (status !== 'requested' && status !== 'approved') throw AppError.conflict(alreadyClosed(status, request.employee_name));
+      if (status !== request.status) throw AppError.conflict('This request was just changed. Reload the list to see its current status.');
+      if (status === 'approved') await repo.refund(request, actor.userId, trx);
       await repo.update(id, { status: 'rejected', decided_by: actor.userId, decided_at: new Date(), decision_reason: reason }, trx);
     });
-    await audit(actor, 'request', 'reject', id, { employee_id: request.employee_id, leave_type: request.leave_type_name });
+    await audit(actor, 'request', 'reject', id, { employee_id: request.employee_id, leave_type: request.leave_type_name, was: request.status });
     leaveChanged();
     return this.get(actor.access, id);
   },
 
-  /** HR cancels approved leave (also leave that has started): its days go back to the balance. */
+  /** HR cancels approved leave that has already started (before it starts the approver rejects it): its days go back to the balance. */
   async cancel(actor: Actor, id: number, reason: string | null) {
     const request = await findInScope(actor.access, id, keys.edit);
     await accessService.assertMayActOn(actor.access, [request.employee_id], 'cancel the leave of');
+    if (request.status === 'approved' && request.start_date > companyToday()) throw AppError.conflict('This leave has not started yet, so reject it instead (Reject asks for a reason): its days go back to the balance.');
     await repo.transaction(async (trx) => {
       if ((await repo.lockStatus(id, trx)) !== 'approved') throw AppError.conflict('Only approved leave can be cancelled here. Reject a waiting request instead.');
       await repo.refund(request, actor.userId, trx);

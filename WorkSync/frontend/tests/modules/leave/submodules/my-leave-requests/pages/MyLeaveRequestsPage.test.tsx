@@ -186,11 +186,10 @@ describe('cancel and delete', () => {
     expect(state.cancel).toHaveBeenCalledWith(5, expect.anything());
   });
 
-  it('cancelling approved leave says its days go back to the balance', async () => {
-    state.rows = [request({ status: 'approved' })];
+  it('approved leave has no Cancel button: the manager or HR rejects it before it starts', () => {
+    state.rows = [request({ status: 'approved', can: { edit: false, cancel: false, delete: false } })];
     show(<MyLeaveRequestsPage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel Annual Leave request' }));
-    expect(screen.getByText(/Its 2 days go back to your balance/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel Annual Leave request' })).not.toBeInTheDocument();
   });
 
   it('Delete asks first and sends only after "Delete"', async () => {

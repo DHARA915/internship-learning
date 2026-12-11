@@ -16,7 +16,6 @@ import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { formatDate } from '@/utils/date';
-import { formatDays } from '../../../shared/leave.format';
 import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../constants/leaveStatus';
 import { useListFilters } from '../../../shared/useListFilters';
 import type { LeaveRequest } from '../types/leaveRequest.types';
@@ -54,9 +53,8 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
   const fail = (error: Error) => toast.error(error.message);
   const cancel = () => {
     if (!cancelling) return;
-    const wasApproved = cancelling.status === 'approved';
     mutations.cancel.mutate(cancelling.id, {
-      onSuccess: () => { toast.success(wasApproved ? `Leave cancelled. ${formatDays(cancelling.days)} are back in your balance.` : 'Leave request cancelled.'); setCancelling(null); },
+      onSuccess: () => { toast.success('Leave request cancelled.'); setCancelling(null); },
       onError: (error) => { fail(error); setCancelling(null); },
     });
   };
@@ -98,7 +96,7 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
       )}
       <ApplyLeaveDialog target={form} onClose={() => setForm(null)} />
       <ConfirmDialog open={!!cancelling} confirmLabel="Yes, Cancel" busy={mutations.cancel.isPending} onConfirm={cancel} onOpenChange={(open) => !open && setCancelling(null)}
-        message={cancelling ? (cancelling.status === 'approved' ? `Are you sure you want to cancel your approved ${cancelling.leave_type.name} leave? Its ${formatDays(cancelling.days)} go back to your balance.` : `Are you sure you want to cancel this ${cancelling.leave_type.name} request?`) : ''} />
+        message={cancelling ? `Are you sure you want to cancel this ${cancelling.leave_type.name} request?` : ''} />
       <ConfirmDialog open={!!deleting} message={deleting ? `Are you sure you want to delete this ${deleting.leave_type.name} request? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </LeaveConfigPage>

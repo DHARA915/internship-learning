@@ -34,8 +34,8 @@ type Confirm = { kind: 'approve' | 'cancel'; rows: LeaveApproval[] } | null;
 
 /**
  * Leave → Leave Requests: the leave of the people the signed-in approver may decide for (their team for a reporting manager, everyone for HR).
- * It opens on the requests that are waiting. Approving takes the days off the employee's balance, rejecting asks for a reason, and HR can take back
- * approved leave (the days go back). Several waiting requests can be approved or rejected at once.
+ * It opens on the requests that are waiting. Approving takes the days off the employee's balance, rejecting asks for a reason and also stops approved leave
+ * that has not started (the days go back); HR cancels leave that has already started. Several waiting requests can be approved or rejected at once.
  */
 export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.leave.all);
@@ -76,7 +76,8 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
   };
   const reject = (reason: string) => {
     const ids = rejecting ?? [];
-    if (ids.length === 1) mutations.reject.mutate({ id: ids[0]!, reason }, { onSuccess: () => toast.success('Leave rejected.'), onError: fail, onSettled: () => setRejecting(null) });
+    const wasApproved = ids.length === 1 ? rows.find((row) => row.id === ids[0]) : undefined;
+    if (ids.length === 1) mutations.reject.mutate({ id: ids[0]!, reason }, { onSuccess: () => toast.success(wasApproved?.status === 'approved' ? `Leave rejected. ${formatDays(wasApproved.days)} are back in ${wasApproved.employee.name}'s ${wasApproved.leave_type.name} balance.` : 'Leave rejected.'), onError: fail, onSettled: () => setRejecting(null) });
     else mutations.bulk.mutate({ decision: 'reject', ids, reason }, { onSuccess: report('rejected'), onError: fail, onSettled: () => setRejecting(null) });
   };
   const cancel = (target: LeaveApproval) => mutations.cancel.mutate(target.id, {

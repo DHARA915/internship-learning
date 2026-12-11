@@ -38,14 +38,12 @@ function ownerOf(access: ResolvedAccess): number {
 
 function toRequest(row: LeaveRequestRow, access: ResolvedAccess): LeaveRequest {
   const can = (key: string) => accessService.can(access, key);
-  const started = row.start_date <= companyToday();
   return {
     ...shapeRequest(row),
     can: {
-      // Edit and delete only while the request waits: once it is approved or rejected it is final (an approved one that has not started can still be cancelled).
+      // Edit, cancel and delete only while the request waits: once it is approved or rejected it is final. To stop approved leave, the manager or HR rejects it before it starts.
       edit: can(keys.edit) && row.status === 'requested',
-      // A waiting request can always be withdrawn; an approved one only before it starts (after that HR cancels it).
-      cancel: can(keys.edit) && (row.status === 'requested' || (row.status === 'approved' && !started)),
+      cancel: can(keys.edit) && row.status === 'requested',
       delete: can(keys.delete) && row.status === 'requested',
     },
   };
@@ -214,19 +212,17 @@ export const leaveRequestService = {
     }
   },
 
-  /** Withdraw: a waiting request just stops; an approved one that has not started gives its days back. Leave that already started is HR's to cancel. */
+  /** Withdraw a request that is still waiting. After a decision it is final: approved leave is stopped by the manager or HR (they reject it before it starts). */
   async cancel(actor: Actor, id: number) {
     accessService.require(actor.access, keys.edit);
     const request = await findOwn(actor.access, id);
-    if (request.status === 'approved' && request.start_date <= companyToday()) throw AppError.forbidden('Leave that has already started can only be cancelled by HR');
-    if (request.status !== 'requested' && request.status !== 'approved') throw AppError.conflict('This request is already closed');
+    if (request.status === 'approved') throw AppError.conflict('This leave is already approved, so you cannot cancel it yourself. Ask your manager or HR to reject it before it starts: its days then go back to your balance.');
+    if (request.status !== 'requested') throw AppError.conflict(`This request is already ${request.status}, so there is nothing to cancel.`);
     await repo.transaction(async (trx) => {
-      const status = await repo.lockStatus(id, trx);
-      if (status !== request.status) throw AppError.conflict('This request was just changed. Reload and try again.');
-      if (status === 'approved') await repo.refund(request, actor.userId, trx);
+      if ((await repo.lockStatus(id, trx)) !== 'requested') throw AppError.conflict('This request was just decided, so it can no longer be cancelled. Reload to see its status.');
       await repo.update(id, { status: 'cancelled', decided_by: actor.userId, decided_at: new Date(), decision_reason: null }, trx);
     });
-    await audit(actor, 'my_request', 'cancel', id, { was: request.status, days: request.days });
+    await audit(actor, 'my_request', 'cancel', id, { days: request.days });
     leaveChanged();
     return toRequest(await findOwn(actor.access, id), actor.access);
   },

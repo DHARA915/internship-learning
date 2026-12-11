@@ -238,14 +238,53 @@ describe('Leave Requests: reject', () => {
   });
 });
 
-describe('Leave Requests: HR cancel', () => {
-  it('gives the days of approved leave back', async () => {
+const STARTED = { ...ROW, status: 'approved' as const, start_date: '2026-12-01', end_date: '2026-12-02' };
+
+describe('Leave Requests: reject approved leave before it starts', () => {
+  it('gives the days back and marks it rejected, with the reason', async () => {
     repo.lockStatus.mockResolvedValue('approved');
     repo.findById.mockResolvedValue({ ...ROW, status: 'approved' });
+    const res = await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/reject').send({ reason: 'Release week, please move it' });
+    expect(res.status).toBe(200);
+    expect(repo.refund).toHaveBeenCalledWith(expect.objectContaining({ id: 50, days: 2 }), 5, expect.anything());
+    expect(repo.update).toHaveBeenCalledWith(50, expect.objectContaining({ status: 'rejected', decision_reason: 'Release week, please move it' }), expect.anything());
+  });
+
+  it('offers Reject (not Cancel) on approved leave that has not started, and Cancel (not Reject) once it has', async () => {
+    repo.listInScope.mockResolvedValue({ rows: [{ ...ROW, id: 50, status: 'approved' }, { ...STARTED, id: 51 }], total: 2 });
+    const res = await (await signedIn(VIEW, APPROVE, EDIT)).get('/api/leave/requests');
+    expect(res.body.data.map((row: { can: object }) => row.can)).toEqual([
+      { approve: false, reject: true, cancel: false },
+      { approve: false, reject: false, cancel: true },
+    ]);
+  });
+
+  it('refuses leave that has already started and points to HR cancel', async () => {
+    repo.findById.mockResolvedValue(STARTED);
+    const res = await (await signedIn(VIEW, APPROVE)).post('/api/leave/requests/50/reject').send({ reason: 'Too late' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already started/);
+    expect(repo.refund).not.toHaveBeenCalled();
+  });
+});
+
+describe('Leave Requests: HR cancel', () => {
+  it('gives the days of approved leave that has started back', async () => {
+    repo.lockStatus.mockResolvedValue('approved');
+    repo.findById.mockResolvedValue(STARTED);
     const res = await (await signedIn(VIEW, EDIT)).post('/api/leave/requests/50/cancel').send({ reason: 'Project need' });
     expect(res.status).toBe(200);
     expect(repo.refund).toHaveBeenCalledWith(expect.objectContaining({ id: 50, days: 2 }), 5, expect.anything());
     expect(repo.update).toHaveBeenCalledWith(50, expect.objectContaining({ status: 'cancelled' }), expect.anything());
+  });
+
+  it('does not cancel leave that has not started: it is rejected instead', async () => {
+    repo.lockStatus.mockResolvedValue('approved');
+    repo.findById.mockResolvedValue({ ...ROW, status: 'approved' });
+    const res = await (await signedIn(VIEW, EDIT)).post('/api/leave/requests/50/cancel').send({});
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/reject it instead/);
+    expect(repo.refund).not.toHaveBeenCalled();
   });
 
   it('only cancels approved leave', async () => {

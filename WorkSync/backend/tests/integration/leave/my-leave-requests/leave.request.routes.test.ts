@@ -378,19 +378,23 @@ describe('cancelling and deleting', () => {
     expect(repo.refund).not.toHaveBeenCalled();
   });
 
-  it('cancelling approved leave that has not started gives its days back', async () => {
+  it('approved leave cannot be cancelled by the employee, before or after it starts: the manager or HR rejects it', async () => {
+    const agent = await signedIn(...ALL_KEYS);
     repo.findById.mockResolvedValue({ ...ROW, status: 'approved' });
     repo.lockStatus.mockResolvedValue('approved');
-    const res = await (await signedIn(...ALL_KEYS)).post('/api/leave/my-requests/50/cancel');
-    expect(res.status).toBe(200);
-    expect(repo.refund).toHaveBeenCalledWith(expect.objectContaining({ id: 50, days: 2 }), 5, expect.anything());
+    const before = await agent.post('/api/leave/my-requests/50/cancel');
+    expect(before.status).toBe(409);
+    expect(before.body.message).toMatch(/Ask your manager or HR to reject it before it starts/);
+    repo.findById.mockResolvedValue({ ...ROW, status: 'approved', start_date: today });
+    expect((await agent.post('/api/leave/my-requests/50/cancel')).status).toBe(409);
+    expect(repo.refund).not.toHaveBeenCalled();
+    expect(repo.update).not.toHaveBeenCalled();
   });
 
-  it('approved leave that has started can only be cancelled by HR', async () => {
-    repo.findById.mockResolvedValue({ ...ROW, status: 'approved', start_date: today });
-    const res = await (await signedIn(...ALL_KEYS)).post('/api/leave/my-requests/50/cancel');
-    expect(res.status).toBe(403);
-    expect(repo.refund).not.toHaveBeenCalled();
+  it('shows no Cancel button on approved leave', async () => {
+    repo.findById.mockResolvedValue({ ...ROW, status: 'approved' });
+    const res = await (await signedIn(...ALL_KEYS)).get('/api/leave/my-requests/50');
+    expect(res.body.can).toEqual({ edit: false, cancel: false, delete: false });
   });
 
   it('a closed request cannot be cancelled again, and a double click loses to the lock', async () => {

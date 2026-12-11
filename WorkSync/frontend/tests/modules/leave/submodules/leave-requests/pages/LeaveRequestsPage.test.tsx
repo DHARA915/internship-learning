@@ -93,6 +93,18 @@ describe('Leave Requests page', () => {
     expect(screen.queryByRole('button', { name: /Select \(/ })).not.toBeInTheDocument();
   });
 
+  it('an approver can reject approved leave that has not started: the reason is asked and the days go back', async () => {
+    state.grants = { ...MANAGER };
+    state.rows = [request({ status: 'approved', can: { approve: false, reject: true, cancel: false } })];
+    render(<LeaveRequestsPage />);
+    expect(screen.queryByRole('button', { name: /^Cancel / })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: "Reject Hannah Kim's request" }));
+    await userEvent.type(screen.getByLabelText(/Reason/), 'Release week, please move it');
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    await userEvent.click(screen.getByRole('button', { name: /Yes/ }));
+    expect(state.reject).toHaveBeenCalledWith({ id: 5, reason: 'Release week, please move it' }, expect.anything());
+  });
+
   it('HR can cancel approved leave, after confirming', async () => {
     state.grants = { ...MANAGER, 'leave.leave_request.edit': 'all' };
     state.rows = [request({ status: 'approved', can: { approve: false, reject: false, cancel: true } })];
