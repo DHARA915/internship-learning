@@ -59,6 +59,15 @@ export const NAVIGATION: NavItem[] = [
     ],
   },
   {
+    label: 'Assets',
+    icon: Monitor,
+    children: [
+      { label: 'Assets', to: '/assets/asset-list', permission: P.asset.view },
+      { label: 'Asset Batches', to: '/assets/asset-batches', permission: P.assetBatch.view },
+      { label: 'Request and Allocation', to: '/assets/request-allocation', permission: [P.myAsset.view, P.assetRequest.view, P.returnRequest.view] },
+    ],
+  },
+  {
     label: 'Payroll',
     icon: Wallet,
     children: [
@@ -78,15 +87,6 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Surveys', icon: ClipboardList },
   { label: 'Performance', icon: TrendingUp },
   { label: 'Project', icon: Building2 },
-  {
-    label: 'Assets',
-    icon: Monitor,
-    children: [
-      { label: 'Assets', to: '/assets/asset-list', permission: P.asset.view },
-      { label: 'Asset Batches', to: '/assets/asset-batches', permission: P.assetBatch.view },
-      { label: 'Request and Allocation', to: '/assets/request-allocation', permission: [P.myAsset.view, P.assetRequest.view, P.returnRequest.view] },
-    ],
-  },
   { label: 'Tickets', icon: Headset },
   { label: 'Reports', icon: FileText },
 ];
