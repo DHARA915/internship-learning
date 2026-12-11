@@ -21,13 +21,14 @@ const balances = vi.mocked(leaveBalanceRepository);
 const leaveTypes = vi.mocked(leaveTypeRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
-/** Signs in (as employee 9) holding exactly these keys, each with the given scope (none given = Super Admin). */
-async function signedIn(scope: string, ...keys: string[]) {
+/** Signs in (as employee 9) holding exactly these keys, each with the given scope (none given = Super Admin). `roleKey` is the system role they hold (default none). */
+async function signedIn(scope: string, ...keys: string[]) { return signedInAs('custom', scope, ...keys); }
+async function signedInAs(roleKey: string, scope: string, ...keys: string[]) {
   const user = adminUser({ id: 5, username: 'daniel', employee_id: 9 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
   access.expand.mockResolvedValue(keys.length
-    ? { roles: [ROLE], grants: keys.map((key) => ({ role_id: 4, key, scope })), fields: [] }
+    ? { roles: [{ ...ROLE, key: roleKey }], grants: keys.map((key) => ({ role_id: 4, key, scope })), fields: [] }
     : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'daniel', password: 'admin' });
@@ -146,8 +147,50 @@ describe('assigning leave', () => {
 
   it('nobody gives leave to themselves, except Super Admin', async () => {
     const own = { ...ASSIGN, employee_ids: [9] };
-    expect((await (await signedIn('all', 'leave.assigned_leave.create')).post('/api/leave/assigned-leaves').send(own)).status).toBe(422);
+    const refused = await (await signedIn('all', 'leave.assigned_leave.create')).post('/api/leave/assigned-leaves').send(own);
+    expect(refused.status).toBe(403);
+    expect(refused.body.message).toMatch(/cannot assign leave to yourself/);
     expect((await (await signedIn('')).post('/api/leave/assigned-leaves').send(own)).status).toBe(201);
+  });
+});
+
+/** The HR ladder: Super Admin > HR Manager > HR Executive > everyone else (utils/hierarchy.ts). */
+describe('Assigned Leave follows the HR ladder', () => {
+  const RANKS = new Map([[3, 2], [4, 3], [5, 1]]); // employee 3 is an HR executive, 4 the HR manager, 5 a plain employee
+  beforeEach(() => { access.ranksOf.mockImplementation(async (ids) => new Map(ids.filter((id) => RANKS.has(id)).map((id) => [id, RANKS.get(id)!]))); });
+  const give = (employeeIds: number[]) => ({ ...ASSIGN, employee_ids: employeeIds });
+  const CREATE = 'leave.assigned_leave.create';
+
+  it('an HR executive gives leave to employees, but not to another HR executive or to the HR manager', async () => {
+    const agent = await signedInAs('hr_executive', 'all', CREATE);
+    expect((await agent.post('/api/leave/assigned-leaves').send(give([5]))).status).toBe(201);
+    const peer = await agent.post('/api/leave/assigned-leaves').send(give([3]));
+    expect(peer.status).toBe(403);
+    expect(peer.body.message).toMatch(/cannot assign leave to/);
+    expect((await agent.post('/api/leave/assigned-leaves').send(give([4]))).status).toBe(403);
+    expect((await agent.post('/api/leave/assigned-leaves').send(give([5, 3]))).status).toBe(403);
+  });
+
+  it('the HR manager gives leave to every HR executive, but not to another HR manager', async () => {
+    const agent = await signedInAs('hr_manager', 'all', CREATE);
+    expect((await agent.post('/api/leave/assigned-leaves').send(give([3, 5]))).status).toBe(201);
+    RANKS.set(6, 3);
+    expect((await agent.post('/api/leave/assigned-leaves').send(give([6]))).status).toBe(403);
+    RANKS.delete(6);
+  });
+
+  it('the Super Admin gives leave to the HR manager', async () => {
+    expect((await (await signedIn('')).post('/api/leave/assigned-leaves').send(give([4]))).status).toBe(201);
+  });
+
+  it('an HR executive cannot change or delete the balance of another HR executive, and the row offers no edit or delete', async () => {
+    balances.findById.mockResolvedValue({ ...ROW, employee_id: 3, used_days: 0 });
+    balances.list.mockResolvedValue({ rows: [{ ...ROW, employee_id: 3, used_days: 0 }, { ...ROW, id: 2, employee_id: 5, used_days: 0 }], total: 2 });
+    const agent = await signedInAs('hr_executive', 'all', 'leave.assigned_leave.view', 'leave.assigned_leave.edit', 'leave.assigned_leave.delete');
+    const list = await agent.get('/api/leave/assigned-leaves');
+    expect(list.body.data.map((row: { can: object }) => row.can)).toEqual([{ edit: false, delete: false }, { edit: true, delete: true }]);
+    expect((await agent.put('/api/leave/assigned-leaves/1').send({ assigned_days: 18, carryforward_days: 5, assigned_date: '2027-01-01', note: 'x' })).status).toBe(403);
+    expect((await agent.delete('/api/leave/assigned-leaves/1')).status).toBe(403);
   });
 });
 

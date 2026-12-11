@@ -56,12 +56,12 @@ export default function AssignedLeavePage() {
       primaryColumn={BALANCE_EMPLOYEE_COLUMN} columns={COLUMNS} quickFilters={<QuickFilters label="Leave types" items={leaveTypeQuickFilters(leaveTypes.data)} values={state.filters} onToggle={state.toggleFilter} />}
       emptyTitle="No assigned leave found" onRowClick={(row) => setViewing(row.id)}
       actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32}
-      rowActions={(row) => (
+      rowActions={rows.some((row) => (mayEdit && row.can.edit) || (mayDelete && row.can.delete)) ? (row) => (
         <>
           {mayEdit && row.can.edit && <RowActionButton label={`Edit ${row.leave_type.name} of ${row.employee.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
           {mayDelete && row.can.delete && <RowActionButton tone="danger" label={`Delete ${row.leave_type.name} of ${row.employee.name}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
         </>
-      )}
+      ) : undefined}
       pagination={(list.data?.total ?? 0) > 0 && <Pagination page={state.page} perPage={state.perPage} total={list.data?.total ?? 0} onPage={state.setPage} onPerPage={state.setPerPage} />}
     >
       <FilterDrawer open={state.filterOpen} onOpenChange={state.setFilterOpen} title="Filter Assigned Leave" sections={sections} values={state.filters} onApply={(values) => { state.setFilters(values); state.setFilterOpen(false); }} />

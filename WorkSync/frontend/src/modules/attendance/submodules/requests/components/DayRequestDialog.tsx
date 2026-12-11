@@ -6,7 +6,7 @@ import { FormField } from '@/components/common/form-field';
 import { useAttendanceDay, useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { formatDurationText, shortTime } from '../../../shared/attendance.format';
-import { ShiftBadge } from '../../../shared/ShiftBadge';
+import { shiftLabel } from '../../../shared/shiftLabel';
 import type { AttendanceDay, DayShift } from '../../attendances/types/attendance.types';
 import type { AttendanceRequest, RequestBody } from '../types/request.types';
 import { Badge } from '@/components/ui/badge';
@@ -130,7 +130,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent size="lg" title={title} footer={(
         <>
-          {values.date && <ShiftBadge shift={shift} loading={!day && shiftLookup.isPending} />}
+          {values.date && (day || !shiftLookup.isPending) && <Badge className="mr-auto" title="The shift of this day">{shiftLabel(shift)}</Badge>}
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : editing ? 'Save' : 'Send Request'}</Button>
         </>

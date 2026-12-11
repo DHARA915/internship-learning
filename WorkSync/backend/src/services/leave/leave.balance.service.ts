@@ -1,6 +1,7 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
+import { hierarchyService } from '../access/access.hierarchy.service.js';
 import { leaveBalanceRepository as repo } from '../../repositories/leave/leave.balance.repository.js';
 import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.leaveType.repository.js';
 import { adjustSchema, assignSchema, type BalanceQuery } from '../../validators/leave/leave.balance.validator.js';
@@ -11,8 +12,8 @@ import { audit, invalid, type Actor } from './leave.shared.js';
 const keys = PERMISSION_KEYS;
 const NOT_FOUND = 'Leave balance not found';
 
-/** Nobody changes their own balance, except Super Admin (the same rule as validating or deciding your own record elsewhere). */
-const mayActOn = (access: ResolvedAccess, employeeId: number) => access.all || access.employeeId !== employeeId;
+/** Nobody changes their own balance, and HR only that of people below them (HR manager: the HR executives; admin: the HR manager). See utils/hierarchy.ts. */
+const mayActOn = (access: ResolvedAccess, employeeId: number) => hierarchyService.mayActOn(access, employeeId);
 
 function toBalance(row: LeaveBalanceRow, access: ResolvedAccess): LeaveBalance {
   const others = mayActOn(access, row.employee_id);
@@ -51,6 +52,7 @@ export const leaveBalanceService = {
     const ctx = accessService.require(access, keys.leaveBalance.view);
     if (query.view === 'team' && ctx.scope === 'own') throw AppError.forbidden();
     const { rows, total } = await repo.list(query, ctx, 'view');
+    await hierarchyService.preload(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toBalance(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
@@ -58,6 +60,7 @@ export const leaveBalanceService = {
   async listAssigned(access: ResolvedAccess, query: BalanceQuery) {
     const ctx = accessService.require(access, keys.assignedLeave.view);
     const { rows, total } = await repo.list(query, ctx, 'scope');
+    await hierarchyService.preload(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toBalance(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
@@ -72,6 +75,7 @@ export const leaveBalanceService = {
     accessService.require(actor.access, keys.assignedLeave.create);
     const input = assignSchema.parse(body);
     await accessService.requireReach(actor.access, keys.assignedLeave.create, input.employee_ids);
+    await hierarchyService.assertMayActOn(actor.access, input.employee_ids, 'assign leave to');
     const errors: Record<string, string> = {};
     const leaveType = await typeRepo.findById(input.leave_type_id);
     if (!leaveType) errors.leave_type_id = 'This leave type no longer exists';
@@ -95,7 +99,7 @@ export const leaveBalanceService = {
     accessService.require(actor.access, keys.assignedLeave.edit);
     const balance = await findOr404(id);
     await accessService.requireReach(actor.access, keys.assignedLeave.edit, [balance.employee_id]);
-    if (!mayActOn(actor.access, balance.employee_id)) throw AppError.forbidden('You cannot change your own leave balance');
+    await hierarchyService.assertMayActOn(actor.access, [balance.employee_id], 'change the leave balance of');
     const input = adjustSchema.parse(body);
     const outcome = await repo.adjust(id, input, actor.userId);
     if (outcome === 'missing') throw AppError.notFound(NOT_FOUND);
@@ -109,7 +113,7 @@ export const leaveBalanceService = {
     accessService.require(actor.access, keys.assignedLeave.delete);
     const balance = await findOr404(id);
     await accessService.requireReach(actor.access, keys.assignedLeave.delete, [balance.employee_id]);
-    if (!mayActOn(actor.access, balance.employee_id)) throw AppError.forbidden('You cannot delete your own leave balance');
+    await hierarchyService.assertMayActOn(actor.access, [balance.employee_id], 'delete the leave balance of');
     if (balance.used_days > 0) throw AppError.conflict(`${balance.used_days} days have already been used from this balance, so it cannot be deleted. Lower it instead.`);
     await repo.remove(id);
     await audit(actor, 'assigned_leave', 'delete', id, { employee_id: balance.employee_id, leave_type: balance.leave_type_name });

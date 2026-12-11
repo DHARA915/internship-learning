@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { useAttendanceRequestMutations, useShiftOn } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { MIN_OVERTIME_MINUTES, formatHoursMinutes, maskHoursMinutes, parseHoursMinutes } from '../../../shared/attendance.format';
-import { ShiftBadge } from '../../../shared/ShiftBadge';
+import { shiftLabel } from '../../../shared/shiftLabel';
 import type { AttendanceRequest } from '../types/request.types';
 
 export type RequestFormTarget = { mode: 'create'; /** Start on this day (from an Attendances row). */ date?: string } | { mode: 'edit'; row: AttendanceRequest } | null;
@@ -74,7 +75,7 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent size="md" title={editing ? 'Update Overtime Request' : 'Overtime Request'} footer={(
         <>
-          {values.date && <ShiftBadge shift={shift} loading={!day && shiftLookup.isPending} />}
+          {values.date && (day || !shiftLookup.isPending) && <Badge className="mr-auto" title="The shift of this day">{shiftLabel(shift)}</Badge>}
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>
         </>

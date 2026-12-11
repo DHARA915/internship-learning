@@ -2,15 +2,16 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { partsOf } from '../../utils/companyTime.js';
 import { pendingReasons } from '../../utils/attendanceReasons.js';
 import { accessService } from '../access/access.service.js';
+import { hierarchyService } from '../access/access.hierarchy.service.js';
 import type { RequestRow } from '../../repositories/attendance/attendance.request.repository.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { AttendanceRequest } from '../../types/attendance/attendance.types.js';
 
 const keys = PERMISSION_KEYS.attendanceRequest;
 
-/** Who may decide a request: someone with the approve permission, never on their own request (Super Admin excepted); overtime also needs the overtime approval. */
+/** Who may decide a request: someone with the approve permission, never on their own request (Super Admin excepted) and (HR) only for people below them on the HR ladder; overtime also needs the overtime approval. */
 export const mayDecide = (access: ResolvedAccess, row: Pick<RequestRow, 'employee_id' | 'kind' | 'status'>) =>
-  row.status === 'requested' && accessService.can(access, keys.approve) && (access.all || access.employeeId !== row.employee_id)
+  row.status === 'requested' && accessService.can(access, keys.approve) && hierarchyService.mayActOn(access, row.employee_id)
   && (row.kind !== 'overtime' || accessService.can(access, PERMISSION_KEYS.attendance.approveOvertime))
   // Confirming a day is the validate permission's job: an approver without it cannot approve a confirmation request.
   && (row.kind !== 'confirmation' || accessService.can(access, PERMISSION_KEYS.attendance.validate));
@@ -39,7 +40,7 @@ export function toRequest(row: RequestRow, access: ResolvedAccess): AttendanceRe
       edit: own && changeable && accessService.can(access, keys.edit),
       // Your own waiting request: the delete permission is enough. Someone else's (not approved): the permission must reach beyond "own"
       // (HR); a manager who only holds delete for their own requests gets no button that would only answer "no access".
-      delete: row.status !== 'approved' && (own ? changeable && accessService.can(access, keys.delete) : !['own', null].includes(accessService.scopeOf(access, keys.delete))),
+      delete: row.status !== 'approved' && (own ? changeable && accessService.can(access, keys.delete) : hierarchyService.mayActOn(access, row.employee_id) && !['own', null].includes(accessService.scopeOf(access, keys.delete))),
       approve: decide, reject: decide,
     },
   };

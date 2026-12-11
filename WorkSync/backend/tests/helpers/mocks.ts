@@ -15,6 +15,9 @@ export const accessRepositoryMock = () => ({
   accessRepository: {
     baseRoleIds: vi.fn(async () => [1]),
     expand: vi.fn(async () => ({ roles: [SUPER_ADMIN_ROLE], grants: [], fields: [] })),
+    // Nobody in a route test holds an HR rank unless a test says so.
+    ranksOf: vi.fn(async () => new Map<number, number>()),
+    namesOf: vi.fn(async (ids: number[]) => ids.map((id) => `Employee ${id}`)),
   },
 });
 

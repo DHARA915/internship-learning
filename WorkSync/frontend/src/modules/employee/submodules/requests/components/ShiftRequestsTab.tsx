@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { UserCheck, UserX } from 'lucide-react';
+import { Clock, UserCheck, UserX } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { DataTable, RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
@@ -12,9 +13,10 @@ import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
-import { useShiftRequestMutations, useShiftRequests } from '@/hooks/queries/employee/useShiftRequests';
+import { useMyShift, useShiftRequestMutations, useShiftRequests } from '@/hooks/queries/employee/useShiftRequests';
 import { shiftRequestService } from '../services/shiftRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
+import { currentValueText } from '../constants/currentValue';
 import { PARTNER_RESPONSE, STATUS_ORDER, STATUS_STYLE, statusBadge } from '../constants/shiftRequest.status';
 import { GROUP_BY, shiftRequestFilterSections } from '../constants/shiftRequest.filters';
 import type { ShiftRequest, ShiftRequestListParams, ShiftRequestSortKey, ShiftRequestTabKind, ShiftRequestView } from '../types/shiftRequest.types';
@@ -30,7 +32,6 @@ import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions'
 import { ShiftRequestFormDialog, type ShiftRequestFormTarget } from './ShiftRequestFormDialog';
 import { ShiftRequestComments } from './ShiftRequestComments';
 import { personLabel } from './personLabel';
-import { MyShiftBadge } from './MyShiftBadge';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn as sharedStatusColumn, tillText } from './requestColumns';
 
@@ -113,6 +114,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   const mutations = useShiftRequestMutations();
 
   const list = useRequestList<ShiftRequestSortKey>('created');
+  const myShift = useMyShift(profileOf === undefined && employeeId !== null);
   const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && !split && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
@@ -189,7 +191,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
 
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined ? <MyShiftBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
+      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined && myShift.data ? <Badge tone="primary" className="py-1" title={myShift.data.till ? 'A temporary shift change is running' : 'Your current shift'}><Clock className="size-3.5" /> {currentValueText('Your shift', myShift.data.shift_name, myShift.data.till, myShift.data.back_to)}</Badge> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
         onFilter={() => list.setFilterOpen(true)} onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,

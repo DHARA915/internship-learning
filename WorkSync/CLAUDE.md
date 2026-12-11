@@ -44,6 +44,11 @@
 - The UI offers only what the server's `can` flags allow; the server is the source of truth and re-checks on every write. Views a user cannot use are not shown.
 - Roles: employee (own), reporting manager (direct reports), HR executive and HR manager (all; delete only HR manager / admin), admin (no employee record).
 
+## Role hierarchy (strict)
+- The HR ladder is Super Admin > HR Manager > HR Executive > everyone else (`backend/src/utils/hierarchy.ts`, `access.hierarchy.service.ts`). Whoever does something TO another person's record (assign leave or a rotation, decide a request, edit or delete an attendance day, change a balance) must stand strictly above that person: an HR executive acts on employees and managers only, the HR manager also on HR executives, the Super Admin on everyone including the HR manager. Nobody acts on their own record (Super Admin excepted). A reporting manager has no HR rank: the permission scope (their direct reports) decides.
+- Use `hierarchyService` for every such flow, never a new `access.employeeId !== id` check: `preload(ids)` once per list, then `mayActOn(access, id)` for the row's `can` flags; `assertMayActOn(access, ids, 'assign leave to')` before every write (reads current ranks); `actableIds` for pickers. A page whose picker offers people to act on is added to `ACTS_ON_PEOPLE` in `employee.lookup.service.ts`.
+- New feature that decides or assigns for someone else: add it to the flow above and a test (route test with `access.ranksOf` mocked, see `leave.balance.routes.test.ts`).
+
 ## Attendance rules (do not break)
 - One `attendances` row per employee per day. A clean day confirms itself at check-out; otherwise it is Pending and is confirmed only by approving the employee's request (no direct manager confirm). HR creating/editing a day confirms it. Confirmed days refuse time changes and new requests.
 - Tolerance 10 minutes (or the shift grace if larger) for Late, Early Out, Short and Day Credit. Overtime counts from 30 minutes; approved overtime on Confirmed days is what payroll uses (`attendanceOvertimeService`).

@@ -47,12 +47,12 @@ export default function RestrictedLeavePage() {
       createLabel="Create" onCreate={can(P.restrictedPeriod.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={RESTRICTED_PERIOD_PRIMARY_COLUMN} columns={RESTRICTED_PERIOD_COLUMNS} emptyTitle="No restricted leave periods found" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
-      rowActions={(row) => (
+      rowActions={(mayEdit || mayDelete) ? (row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.title}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
           {mayDelete && <RowActionButton tone="danger" label={`Delete ${row.title}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
         </>
-      )}
+      ) : undefined}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Restricted Leave" sections={sections} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
       <LeaveDetailDialog<RestrictedPeriod>

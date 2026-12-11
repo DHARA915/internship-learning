@@ -36,4 +36,28 @@ export const accessRepository = {
     ]);
     return { roles, grants, fields };
   },
+
+  /**
+   * The HR rank (see utils/hierarchy.ts) of each employee's login account, from the roles it holds and their ancestors.
+   * Employees with no account, or no HR role, are missing from the result (rank "member").
+   */
+  async ranksOf(employeeIds: number[]): Promise<Map<number, number>> {
+    if (!employeeIds.length) return new Map();
+    const rows: { employee_id: number; hr_rank: number }[] = await db.raw(`
+      with recursive held as (
+        select u.employee_id, ur.role_id from users u join user_roles ur on ur.user_id = u.id where u.employee_id = any(?::int[])
+        union
+        select held.employee_id, role.parent_role_id from held join roles role on role.id = held.role_id where role.parent_role_id is not null
+      )
+      select held.employee_id, max(case when role.grants_all then 4 when role.key = 'hr_manager' then 3 when role.key = 'hr_executive' then 2 else 1 end) as hr_rank
+      from held join roles role on role.id = held.role_id group by held.employee_id
+    `, [employeeIds]).then((result: { rows: { employee_id: number; hr_rank: number }[] }) => result.rows);
+    return new Map(rows.map((row) => [row.employee_id, Number(row.hr_rank)]));
+  },
+
+  /** Full names of employees, for messages that say who was out of reach. */
+  async namesOf(employeeIds: number[]): Promise<string[]> {
+    const rows: { name: string }[] = await db('employees').whereIn('id', employeeIds).orderBy('first_name').select(db.raw("trim(first_name || ' ' || coalesce(last_name, '')) as name"));
+    return rows.map((row) => row.name);
+  },
 };

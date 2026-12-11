@@ -1,7 +1,8 @@
 import { lookupRepository } from '../../repositories/employee/employee.lookup.repository.js';
-import { PERMISSIONS } from '../../permissions/index.js';
+import { PERMISSIONS, PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
+import { hierarchyService } from '../access/access.hierarchy.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { LOOKUP_TYPES, type CreateLookupInput, type LookupType } from '../../validators/employee/employee.lookup.validator.js';
 
@@ -9,6 +10,12 @@ const PARENT_TABLE: Record<string, [string, string]> = {
   department_id: ['departments', 'Department'],
   job_position_id: ['job_positions', 'Job Position'],
 };
+
+/** Pages where the viewer does something TO another person (assign leave, give a rotation, add a day): the list leaves out people the viewer stands level with or below. */
+const ACTS_ON_PEOPLE = new Set<string>([
+  PERMISSION_KEYS.assignedLeave.create, PERMISSION_KEYS.assignedLeave.edit, PERMISSION_KEYS.rotatingShift.create, PERMISSION_KEYS.rotatingWorkType.create,
+  PERMISSION_KEYS.attendance.create,
+]);
 
 const KNOWN_PERMISSIONS = new Set(PERMISSIONS.map((permission) => permission.key));
 
@@ -21,7 +28,10 @@ export const lookupService = {
    */
   async people(access: ResolvedAccess, permission: string) {
     if (!KNOWN_PERMISSIONS.has(permission)) throw AppError.badRequest('Unknown permission');
-    return lookupRepository.peopleInScope(accessService.require(access, permission));
+    const people = await lookupRepository.peopleInScope(accessService.require(access, permission));
+    if (!ACTS_ON_PEOPLE.has(permission)) return people;
+    const actable = await hierarchyService.actableIds(access, people.employees.map((employee) => employee.id));
+    return { ...people, employees: people.employees.filter((employee) => actable.has(employee.id)) };
   },
 
   /** Creates a lookup value ("Create New …" in dropdowns). Job positions need a department, job roles a job position. */

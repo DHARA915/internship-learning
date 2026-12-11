@@ -5,6 +5,7 @@ import { formatDuration } from '../../utils/attendanceEngine.js';
 import { dayOf, partsOf } from '../../utils/companyTime.js';
 import { db } from '../../config/database.js';
 import { accessService } from '../access/access.service.js';
+import { hierarchyService } from '../access/access.hierarchy.service.js';
 import { attendanceDayRepository as dayRepo } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as repo, type RequestRow } from '../../repositories/attendance/attendance.request.repository.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -76,6 +77,7 @@ export const attendanceRequestService = {
   async list(access: ResolvedAccess, query: RequestQuery): Promise<RequestList> {
     const ctx = accessService.require(access, keys.attendanceRequest.view);
     const { rows, total, counts } = await repo.list(query, ctx);
+    await hierarchyService.preload(rows.map((row) => row.employee_id));
     return { data: rows.map((row) => toRequest(row, access)), total, page: query.page, per_page: query.per_page, counts };
   },
 
@@ -93,6 +95,7 @@ export const attendanceRequestService = {
     const row = await mustFind(id);
     if (access.employeeId !== row.employee_id) await accessService.requireReach(access, keys.attendanceRequest.view, [row.employee_id]);
     else accessService.require(access, keys.attendanceRequest.view);
+    await hierarchyService.preload([row.employee_id]);
     return toRequest(row, access);
   },
 
@@ -154,7 +157,7 @@ export const attendanceRequestService = {
     const row = await mustFind(id);
     const own = access.employeeId === row.employee_id;
     if (own) accessService.require(access, keys.attendanceRequest.delete);
-    else await accessService.requireReach(access, keys.attendanceRequest.delete, [row.employee_id]);
+    else { await accessService.requireReach(access, keys.attendanceRequest.delete, [row.employee_id]); await hierarchyService.assertMayActOn(access, [row.employee_id], 'delete the request of'); }
     if (row.status === 'approved') throw AppError.conflict('An approved request cannot be deleted');
     await dayRepo.transaction(async (trx) => {
       await repo.remove(id, trx);
@@ -213,7 +216,7 @@ export const attendanceRequestService = {
     accessService.require(actor.access, keys.attendanceRequest.approve);
     const row = await mustFind(id);
     await accessService.requireReach(actor.access, keys.attendanceRequest.approve, [row.employee_id]);
-    if (!actor.access.all && actor.access.employeeId === row.employee_id) throw AppError.forbidden('You cannot decide your own request');
+    await hierarchyService.assertMayActOn(actor.access, [row.employee_id], 'decide the request of');
     if (row.kind === 'overtime') accessService.require(actor.access, keys.attendance.approveOvertime);
     // Approving a confirmation confirms the day, which is the validate permission's job, with its own scope.
     if (row.kind === 'confirmation') await accessService.requireReach(actor.access, keys.attendance.validate, [row.employee_id]);

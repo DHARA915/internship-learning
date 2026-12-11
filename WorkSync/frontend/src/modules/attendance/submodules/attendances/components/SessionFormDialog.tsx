@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceMutations } from '@/hooks/queries/attendance/useAttendances';
-import { ShiftBadge } from '../../../shared/ShiftBadge';
+import { shiftLabel } from '../../../shared/shiftLabel';
 import type { DayShift, SessionValues } from '../types/attendance.types';
 
 export type SessionFormTarget =
@@ -53,7 +54,7 @@ export function SessionFormDialog({ target, onClose }: { target: SessionFormTarg
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent size="md" title={target.mode === 'edit' ? 'Update Attendance' : 'Create Attendance'} footer={(
         <>
-          {target.mode === 'edit' && <ShiftBadge shift={target.shift} />}
+          {target.mode === 'edit' && <Badge className="mr-auto" title="The shift of this day">{shiftLabel(target.shift)}</Badge>}
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Save'}</Button>
         </>

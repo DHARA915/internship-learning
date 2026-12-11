@@ -37,12 +37,12 @@ export default function CompanyLeavesPage() {
       title="Company Leaves" createLabel="Create" onCreate={can(P.companyLeave.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={COMPANY_LEAVE_PRIMARY_COLUMN} columns={COMPANY_LEAVE_COLUMNS} emptyTitle="No weekly offs yet" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
-      rowActions={(row) => (
+      rowActions={(mayEdit || mayDelete) ? (row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${describeWeeklyOff(row)}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
           {mayDelete && <RowActionButton tone="danger" label={`Delete ${describeWeeklyOff(row)}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
         </>
-      )}
+      ) : undefined}
     >
       <LeaveDetailDialog<CompanyLeave>
         rows={list.data ?? []} currentId={viewing} onNavigate={setViewing} onClose={() => setViewing(null)} title={describeWeeklyOff} columns={COMPANY_LEAVE_COLUMNS}

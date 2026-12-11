@@ -99,13 +99,13 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
       )}
       selection={slots.approve ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
       actionsWidth={20 + Object.values(slots).filter(Boolean).length * 32}
-      rowActions={(row) => (
+      rowActions={Object.values(slots).some(Boolean) ? (row) => (
         <>
           {slots.approve && (row.can.approve ? <RowActionButton tone="success" label={`Approve ${row.employee.name}'s request`} onClick={() => askApprove([row])}><Check /></RowActionButton> : <RowActionSpacer />)}
           {slots.reject && (row.can.reject ? <RowActionButton tone="danger" label={`Reject ${row.employee.name}'s request`} onClick={() => setRejecting([row.id])}><X /></RowActionButton> : <RowActionSpacer />)}
           {slots.cancel && (row.can.cancel ? <RowActionButton tone="danger" label={`Cancel ${row.employee.name}'s approved leave`} onClick={() => setConfirm({ kind: 'cancel', rows: [row] })}><Ban /></RowActionButton> : <RowActionSpacer />)}
         </>
-      )}
+      ) : undefined}
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Leave Requests" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); selection.clear(); }} />

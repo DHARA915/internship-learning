@@ -56,7 +56,7 @@ const PAGES = [
 ] as const;
 
 describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove, dialog, id, confirm }) => {
-  it('a viewer reads the list and has no Create, Edit or Delete', () => {
+  it('a viewer reads the list and has no Create, Edit, Delete or Actions column', () => {
     state.grants = new Set([`leave.${feature}.view`]);
     show(page());
     expect(screen.getByRole('heading', { name })).toBeInTheDocument();
@@ -64,6 +64,7 @@ describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove,
     expect(screen.queryByRole('button', { name: /Create/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: new RegExp(`Edit ${row}`) })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: new RegExp(`Delete ${row}`) })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Actions/ })).not.toBeInTheDocument();
   });
 
   it('Create opens its dialog for someone who may create', async () => {

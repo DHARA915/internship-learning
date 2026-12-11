@@ -52,7 +52,7 @@ export default function LeaveTypesPage() {
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={LEAVE_TYPE_COLUMNS} emptyTitle="No leave types found"
       actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
-      rowActions={(row) => (
+      rowActions={(mayEdit || mayDelete) ? (row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
           {mayEdit && (
@@ -62,7 +62,7 @@ export default function LeaveTypesPage() {
           )}
           {mayDelete && <RowActionButton tone="danger" label={`Delete ${row.name}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
         </>
-      )}
+      ) : undefined}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Leave Types" sections={LEAVE_TYPE_FILTER_SECTIONS} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
       <LeaveDetailDialog<LeaveType>

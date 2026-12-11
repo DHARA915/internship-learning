@@ -69,13 +69,13 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
       primaryColumn={MY_REQUEST_PRIMARY_COLUMN} columns={MY_REQUEST_COLUMNS} emptyTitle="You have no leave requests" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={LEAVE_STATUS_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(mayEdit) + Number(mayCancel) + Number(mayDelete)) * 32}
-      rowActions={(row) => (
+      rowActions={mayEdit || mayCancel || mayDelete ? (row) => (
         <>
           {mayEdit && (row.can.edit ? <RowActionButton label={`Edit ${row.leave_type.name} request`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
           {mayCancel && (row.can.cancel ? <RowActionButton label={`Cancel ${row.leave_type.name} request`} onClick={() => setCancelling(row)}><Ban /></RowActionButton> : <RowActionSpacer />)}
           {mayDelete && (row.can.delete ? <RowActionButton tone="danger" label={`Delete ${row.leave_type.name} request`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
         </>
-      )}
+      ) : undefined}
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Leave Requests" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />

@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { BriefcaseBusiness } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
@@ -10,9 +12,10 @@ import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
-import { useWorkTypeRequestMutations, useWorkTypeRequests } from '@/hooks/queries/employee/useWorkTypeRequests';
+import { useMyWorkType, useWorkTypeRequestMutations, useWorkTypeRequests } from '@/hooks/queries/employee/useWorkTypeRequests';
 import { workTypeRequestService } from '../services/workTypeRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
+import { currentValueText } from '../constants/currentValue';
 import { WORK_TYPE_STATUS_ORDER, WORK_TYPE_STATUS_STYLE, workTypeStatusBadge } from '../constants/workTypeRequest.status';
 import { WORK_TYPE_GROUP_BY, workTypeRequestFilterSections } from '../constants/workTypeRequest.filters';
 import type { WorkTypeRequest, WorkTypeRequestListParams, WorkTypeRequestSortKey, WorkTypeRequestView } from '../types/workTypeRequest.types';
@@ -27,7 +30,6 @@ import { StatusLegend } from './StatusLegend';
 import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
 import { WorkTypeRequestFormDialog, type WorkTypeRequestFormTarget } from './WorkTypeRequestFormDialog';
 import { WorkTypeRequestComments } from './WorkTypeRequestComments';
-import { MyWorkTypeBadge } from './MyWorkTypeBadge';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn, tillText } from './requestColumns';
 import { personLabel } from './personLabel';
@@ -83,6 +85,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   const mutations = useWorkTypeRequestMutations();
 
   const list = useRequestList<WorkTypeRequestSortKey>('created');
+  const myWorkType = useMyWorkType(profileOf === undefined && employeeId !== null);
   const params: WorkTypeRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useWorkTypeRequests(params);
   const rows = useMemo(() => query.data ?? [], [query.data]);
@@ -127,7 +130,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
 
   return (
     <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined ? <MyWorkTypeBadge /> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
+      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
         onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
         bulk={{
           selectedCount: sel.picked.length,
