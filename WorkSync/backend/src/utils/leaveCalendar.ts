@@ -10,6 +10,9 @@ const MS_PER_DAY = 86_400_000;
 const toUtc = (date: string) => new Date(`${date}T00:00:00Z`);
 const format = (instant: Date) => instant.toISOString().slice(0, 10);
 
+/** Weekday names by ISO weekday (index 1 = Monday ... 7 = Sunday). */
+export const WEEKDAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
 /** ISO weekday: 1 = Monday ... 7 = Sunday. */
 export const isoWeekday = (date: string): number => toUtc(date).getUTCDay() || 7;
 

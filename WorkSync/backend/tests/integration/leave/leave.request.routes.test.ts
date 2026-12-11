@@ -125,8 +125,9 @@ describe('the rules, as the live preview and the save both apply them', () => {
   });
 
   it('skips a holiday', async () => {
-    repo.holidays.mockResolvedValue([{ start_date: MONDAY, end_date: MONDAY, is_recurring: false }]);
-    expect((await preview(await signedIn(...ALL_KEYS))).body.days).toBe(1);
+    repo.holidays.mockResolvedValue([{ name: 'Founders Day', start_date: MONDAY, end_date: MONDAY, is_recurring: false }]);
+    // Friday to Tuesday: the weekend and the Monday holiday in the middle are skipped.
+    expect((await preview(await signedIn(...ALL_KEYS), { start_date: addDays(MONDAY, -3), end_date: addDays(MONDAY, 1) })).body.days).toBe(2);
   });
 
   it('counts half days as 0.5', async () => {
@@ -134,9 +135,33 @@ describe('the rules, as the live preview and the save both apply them', () => {
     expect(res.body.days).toBe(0.5);
   });
 
-  it('refuses dates that count no day (a weekend)', async () => {
+  it('refuses a request that starts or ends on a weekly off, whatever the leave type says', async () => {
     const saturday = addDays(MONDAY, -2);
-    expect((await preview(await signedIn(...ALL_KEYS), { start_date: saturday, end_date: addDays(MONDAY, -1) })).body.errors.start_date).toMatch(/No leave day is counted/);
+    const sunday = addDays(MONDAY, -1);
+    const agent = await signedIn(...ALL_KEYS);
+    const starts = (await preview(agent, { start_date: saturday, end_date: MONDAY })).body;
+    expect(starts.errors.start_date).toMatch(/is a weekly off \(Saturday\)\. Leave cannot start on it/);
+    expect(starts.errors.end_date).toBeUndefined();
+    const ends = (await preview(agent, { start_date: addDays(MONDAY, -3), end_date: sunday })).body;
+    expect(ends.errors.end_date).toMatch(/is a weekly off \(Sunday\)\. Leave cannot end on it/);
+    types.findById.mockResolvedValue({ ...TYPE, exclude_company_leaves: false } as never);
+    expect((await preview(agent, { start_date: saturday, end_date: MONDAY })).body.errors.start_date).toMatch(/weekly off/);
+    expect((await preview(agent, { start_date: saturday, end_date: sunday })).body.errors).toMatchObject({ start_date: expect.any(String), end_date: expect.any(String) });
+  });
+
+  it('refuses a request that starts or ends on a holiday, naming it', async () => {
+    repo.holidays.mockResolvedValue([{ name: 'Founders Day', start_date: MONDAY, end_date: MONDAY, is_recurring: false }]);
+    const agent = await signedIn(...ALL_KEYS);
+    expect((await preview(agent, { start_date: MONDAY, end_date: addDays(MONDAY, 1) })).body.errors.start_date).toMatch(/is a holiday \(Founders Day\)\. Leave cannot start on it/);
+    expect((await preview(agent, { start_date: addDays(MONDAY, -3), end_date: MONDAY })).body.errors.end_date).toMatch(/holiday \(Founders Day\)\. Leave cannot end on it/);
+  });
+
+  it('does not save a request that starts on a weekly off or a holiday', async () => {
+    const agent = await signedIn(...ALL_KEYS);
+    const res = await agent.post('/api/leave/my-requests').field('data', JSON.stringify(body({ start_date: addDays(MONDAY, -2), end_date: MONDAY })));
+    expect(res.status).toBe(422);
+    expect(res.body.errors.start_date).toMatch(/weekly off/);
+    expect(repo.insert).not.toHaveBeenCalled();
   });
 
   it('keeps to the longest request of the leave type', async () => {
@@ -242,20 +267,15 @@ describe('changing a request', () => {
     expect(repo.occupied).toHaveBeenCalledWith(9, expect.anything(), expect.anything(), 50, expect.anything());
   });
 
-  it('a rejected request can be corrected and sent again', async () => {
-    repo.findById.mockResolvedValue({ ...ROW, status: 'rejected', decision_reason: 'Busy week', decided_at: '2026-12-02T00:00:00Z' });
-    repo.lockStatus.mockResolvedValue('rejected');
-    const res = await (await signedIn(...ALL_KEYS)).put('/api/leave/my-requests/50').field('data', JSON.stringify(body()));
-    expect(res.status).toBe(200);
-    expect(repo.update).toHaveBeenCalledWith(50, expect.objectContaining({ status: 'requested', decision_reason: null, decided_at: null }), expect.anything());
-  });
-
-  it('an approved or cancelled request cannot be changed', async () => {
+  it('a request that is approved, rejected or cancelled is final: it cannot be changed', async () => {
     const agent = await signedIn(...ALL_KEYS);
-    for (const status of ['approved', 'cancelled'] as const) {
+    for (const status of ['approved', 'rejected', 'cancelled'] as const) {
       repo.findById.mockResolvedValue({ ...ROW, status });
-      expect((await agent.put('/api/leave/my-requests/50').field('data', JSON.stringify(body()))).status).toBe(409);
+      const res = await agent.put('/api/leave/my-requests/50').field('data', JSON.stringify(body()));
+      expect(res.status).toBe(409);
+      expect(res.body.message).toMatch(/still waiting/);
     }
+    expect(repo.update).not.toHaveBeenCalled();
   });
 });
 
@@ -292,16 +312,27 @@ describe('cancelling and deleting', () => {
     expect(repo.refund).not.toHaveBeenCalled();
   });
 
-  it('deletes a waiting, rejected or cancelled request, never an approved one', async () => {
+  it('deletes a request only while it waits: never once it is approved, rejected or cancelled', async () => {
     const agent = await signedIn(...ALL_KEYS);
-    for (const status of ['requested', 'rejected', 'cancelled'] as const) {
+    repo.findById.mockResolvedValue({ ...ROW, status: 'requested' });
+    expect((await agent.delete('/api/leave/my-requests/50')).status).toBe(200);
+    expect(repo.remove).toHaveBeenCalledTimes(1);
+    for (const status of ['approved', 'rejected', 'cancelled'] as const) {
       repo.findById.mockResolvedValue({ ...ROW, status });
-      expect((await agent.delete('/api/leave/my-requests/50')).status).toBe(200);
+      expect((await agent.delete('/api/leave/my-requests/50')).status).toBe(409);
     }
-    expect(repo.remove).toHaveBeenCalledTimes(3);
-    repo.findById.mockResolvedValue({ ...ROW, status: 'approved' });
-    expect((await agent.delete('/api/leave/my-requests/50')).status).toBe(409);
-    expect(repo.remove).toHaveBeenCalledTimes(3);
+    expect(repo.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('the row offers Edit and Delete only while the request waits', async () => {
+    const agent = await signedIn(...ALL_KEYS);
+    const flags = async (status: 'requested' | 'approved' | 'rejected' | 'cancelled') => {
+      repo.list.mockResolvedValue({ rows: [{ ...ROW, status }], total: 1 });
+      const { edit, delete: remove } = (await agent.get('/api/leave/my-requests')).body.data[0].can;
+      return { edit, delete: remove };
+    };
+    expect(await flags('requested')).toEqual({ edit: true, delete: true });
+    for (const status of ['approved', 'rejected', 'cancelled'] as const) expect(await flags(status)).toEqual({ edit: false, delete: false });
   });
 
   it('the row says what may be done: an approved leave that has started has no cancel, and no delete', async () => {

@@ -33,7 +33,9 @@ export async function seed(knex: Knex): Promise<void> {
   for (const extra of EXTRA_TYPES) if (!(await knex('leave_types').where({ name: extra.name }).first('id'))) await knex('leave_types').insert({ ...extra, ...by });
   const types = await knex('leave_types').where({ is_active: true }).select('id', 'name', 'payment', 'total_days', 'require_approval', 'exclude_company_leaves', 'exclude_holidays');
   const activeEmployees: number[] = await knex('employees').where({ is_active: true }).orderBy('id').pluck('id');
-  const limited = types.filter((leaveType) => Number(leaveType.total_days) > 0);
+  // The two extra types are given only to the people the demo uses them for (below), so HR has people to assign them to in Assigned Leave.
+  const extraNames = new Set(EXTRA_TYPES.map((extra) => extra.name));
+  const limited = types.filter((leaveType) => Number(leaveType.total_days) > 0 && !extraNames.has(leaveType.name));
   const known = new Set((await knex('leave_balances').select('employee_id', 'leave_type_id')).map((balance) => `${balance.employee_id}|${balance.leave_type_id}`));
   const missing = activeEmployees.flatMap((employeeId) => limited.filter((leaveType) => !known.has(`${employeeId}|${leaveType.id}`)).map((leaveType) => ({
     employee_id: employeeId, leave_type_id: leaveType.id, assigned_days: leaveType.total_days, carryforward_days: 0, used_days: 0, assigned_date: ASSIGNED_DATE, cycle_start: ASSIGNED_DATE, ...by,
@@ -88,8 +90,18 @@ export async function seed(knex: Knex): Promise<void> {
     }).returning('id');
     ids.push(created.id as number);
   }
+  // Compensatory Off and Medical Leave belong only to the people the demo uses them for: HR can assign them to everyone else.
+  const extraIds = types.filter((leaveType) => extraNames.has(leaveType.name)).map((leaveType) => Number(leaveType.id));
+  const used = new Set(demo.balances.map((balance) => `${balance.employeeId}|${balance.leaveTypeId}`));
+  const stale = (await knex('leave_balances').whereIn('leave_type_id', extraIds).select('id', 'employee_id', 'leave_type_id')).filter((balance) => !used.has(`${balance.employee_id}|${balance.leave_type_id}`)).map((balance) => balance.id as number);
+  if (stale.length) await knex('leave_balances').whereIn('id', stale).del();
   for (const balance of demo.balances) {
-    const row = await knex('leave_balances').where({ employee_id: balance.employeeId, leave_type_id: balance.leaveTypeId }).first('id');
+    let row = await knex('leave_balances').where({ employee_id: balance.employeeId, leave_type_id: balance.leaveTypeId }).first('id');
+    if (!row) {
+      const leaveType = types.find((candidate) => Number(candidate.id) === balance.leaveTypeId);
+      [row] = await knex('leave_balances').insert({ employee_id: balance.employeeId, leave_type_id: balance.leaveTypeId, assigned_days: leaveType?.total_days ?? 0, carryforward_days: 0, used_days: 0, assigned_date: ASSIGNED_DATE, cycle_start: ASSIGNED_DATE, ...by }).returning('id');
+      await knex('leave_ledger').insert({ balance_id: row!.id, change_days: leaveType?.total_days ?? 0, reason: 'assigned', balance_after: leaveType?.total_days ?? 0, actor_id: users.admin?.id ?? null, created_at: stamp(ASSIGNED_DATE, '09:00:00') });
+    }
     if (!row) continue;
     await knex('leave_balances').where({ id: row.id }).update({ assigned_days: balance.assigned, carryforward_days: balance.carry, used_days: balance.used, carryforward_expires_on: balance.carryExpiresOn });
     if (balance.ledger.length) {

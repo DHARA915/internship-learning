@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,
   rows: [] as unknown[],
   list: vi.fn(), create: vi.fn(), update: vi.fn(), cancel: vi.fn(), remove: vi.fn(),
-  preview: { days: 2, available_days: 18, errors: {} as Record<string, string> },
+  preview: { days: 2, available_days: 18 as number | null, errors: {} as Record<string, string> },
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -78,6 +78,16 @@ describe('My Leave Requests page', () => {
     show(<MyLeaveRequestsPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Edit Annual Leave request' }));
     expect(await screen.findByText('You have 2 days left, you asked for 5 days')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('a start or end date on a weekly off or holiday is refused under its date, with no days counted and nothing sent', async () => {
+    state.preview = { days: 0, available_days: null, errors: { end_date: '13 Dec 2026 is a weekly off (Sunday). Leave cannot end on it: choose a working day.' } };
+    show(<MyLeaveRequestsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Annual Leave request' }));
+    expect(await screen.findByText(/is a weekly off \(Sunday\)\. Leave cannot end on it/)).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Days counted' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).not.toHaveBeenCalled();
   });

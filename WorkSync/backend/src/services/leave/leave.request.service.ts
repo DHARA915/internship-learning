@@ -3,7 +3,8 @@ import type { Knex } from 'knex';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { companyToday } from '../../utils/companyTime.js';
-import { addDays, countLeaveDays, isHolidayOn, isWeeklyOff, rangesOverlap, spansConflict, type LeaveSpan } from '../../utils/leaveCalendar.js';
+import { WEEKDAY_NAMES, addDays, countLeaveDays, isHolidayOn, isoWeekday, isWeeklyOff, rangesOverlap, spansConflict, type LeaveSpan } from '../../utils/leaveCalendar.js';
+import { formatDay } from '../../utils/date.js';
 import { discardUpload, removeUpload } from '../../utils/removeUpload.js';
 import { accessService } from '../access/access.service.js';
 import { connection, leaveRequestRepository as repo, type Executor } from '../../repositories/leave/leave.request.repository.js';
@@ -39,10 +40,11 @@ function toRequest(row: LeaveRequestRow, access: ResolvedAccess): LeaveRequest {
   return {
     ...shapeRequest(row),
     can: {
-      edit: can(keys.edit) && (row.status === 'requested' || row.status === 'rejected'),
+      // Edit and delete only while the request waits: once it is approved or rejected it is final (an approved one that has not started can still be cancelled).
+      edit: can(keys.edit) && row.status === 'requested',
       // A waiting request can always be withdrawn; an approved one only before it starts (after that HR cancels it).
       cancel: can(keys.edit) && (row.status === 'requested' || (row.status === 'approved' && !started)),
-      delete: can(keys.delete) && row.status !== 'approved',
+      delete: can(keys.delete) && row.status === 'requested',
     },
   };
 }
@@ -76,6 +78,17 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
     repo.weeklyOffs(context.company_id, executor), repo.holidays(context, employeeId, span.start, span.end, executor),
     repo.restrictedPeriods(context, span.start, span.end, executor), repo.occupied(employeeId, span.start, span.end, options.exceptId, executor),
   ]);
+  // Leave can never start or end on a weekly off or a holiday, whatever the type says: those are not working days to ask leave for.
+  const nonWorkingReason = (date: string): string | null => {
+    if (isWeeklyOff(date, weeklyOffs)) return `a weekly off (${WEEKDAY_NAMES[isoWeekday(date)]})`;
+    const holiday = holidays.find((candidate) => isHolidayOn(date, candidate));
+    return holiday ? `a holiday (${holiday.name})` : null;
+  };
+  for (const [field, date] of [['start_date', span.start], ['end_date', span.end]] as const) {
+    const reason = nonWorkingReason(date);
+    if (reason) errors[field] = `${formatDay(date)} is ${reason}. Leave cannot ${field === 'start_date' ? 'start' : 'end'} on it: choose a working day.`;
+  }
+  if (Object.keys(errors).length) return failed(leaveType);
   const days = countLeaveDays(span, (date) => (leaveType.exclude_company_leaves && isWeeklyOff(date, weeklyOffs)) || (leaveType.exclude_holidays && holidays.some((holiday) => isHolidayOn(date, holiday))));
   if (days <= 0) errors.start_date = 'No leave day is counted: these dates are weekly offs or holidays';
   else if (leaveType.max_days_per_request && days > leaveType.max_days_per_request) errors.end_date = `${leaveType.name} allows at most ${plural(leaveType.max_days_per_request)} in one request`;
@@ -155,13 +168,13 @@ export const leaveRequestService = {
     }
   },
 
-  /** Change a waiting or rejected request (a rejected one is corrected and sent again). Checked from scratch, as if it were new. */
+  /** Change a waiting request, before anyone has decided it. Checked from scratch, as if it were new. */
   async update(actor: Actor, id: number, { data, file }: FormBody) {
     try {
       accessService.require(actor.access, keys.edit);
       const employeeId = ownerOf(actor.access);
       const before = await findOwn(actor.access, id);
-      if (before.status !== 'requested' && before.status !== 'rejected') throw AppError.conflict('Only a waiting or rejected request can be changed. Cancel it and apply again.');
+      if (before.status !== 'requested') throw AppError.conflict('Only a request that is still waiting can be changed. Once it is approved or rejected it is final: apply again if needed.');
       const input = parseForm(data);
       const type = await typeRepo.findById(input.leave_type_id);
       await repo.transaction(async (trx) => {
@@ -200,11 +213,11 @@ export const leaveRequestService = {
     return toRequest(await findOwn(actor.access, id), actor.access);
   },
 
-  /** Delete a request that has not taken days from the balance (an approved one is cancelled first). */
+  /** Delete a request that is still waiting. Once it is approved or rejected it stays in the history. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const request = await findOwn(actor.access, id);
-    if (request.status === 'approved') throw AppError.conflict('Cancel an approved leave first. Its days go back to your balance.');
+    if (request.status !== 'requested') throw AppError.conflict(request.status === 'approved' ? 'An approved request cannot be deleted. Cancel it first if it has not started: its days go back to your balance.' : 'Only a request that is still waiting can be deleted. Once it is approved or rejected it stays in your history.');
     await repo.remove(id);
     removeUpload(request.attachment_url);
     await audit(actor, 'my_request', 'delete', id, { status: request.status, start_date: request.start_date });

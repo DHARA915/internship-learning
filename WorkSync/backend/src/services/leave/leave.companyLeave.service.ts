@@ -1,4 +1,5 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
+import { WEEKDAY_NAMES } from '../../utils/leaveCalendar.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { companyLeaveRepository as repo } from '../../repositories/leave/leave.companyLeave.repository.js';
@@ -7,10 +8,9 @@ import { audit, invalid, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 const keys = PERMISSION_KEYS.companyLeave;
-const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ORDINALS = ['', '1st', '2nd', '3rd', '4th', '5th'];
 /** "Every Sunday", "2nd Saturday": how the rule reads in the audit log. */
-const describe = (rule: { weekday: number; week_of_month: number | null }) => (rule.week_of_month ? `${ORDINALS[rule.week_of_month]} ${WEEKDAYS[rule.weekday]}` : `Every ${WEEKDAYS[rule.weekday]}`);
+const describe = (rule: { weekday: number; week_of_month: number | null }) => (rule.week_of_month ? `${ORDINALS[rule.week_of_month]} ${WEEKDAY_NAMES[rule.weekday]}` : `Every ${WEEKDAY_NAMES[rule.weekday]}`);
 
 async function findOr404(id: number) {
   const rule = await repo.findById(id);

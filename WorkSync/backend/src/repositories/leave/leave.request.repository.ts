@@ -3,6 +3,9 @@ import { db } from '../../config/database.js';
 import { applyEmployeeScope } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { HolidayDates, WeeklyOffRule } from '../../utils/leaveCalendar.js';
+
+/** A holiday that applies to the employee, with its name for messages. */
+export type NamedHoliday = HolidayDates & { name: string };
 import type { LeaveBreakdown, LeaveRequestRow, LeaveRequestStatus } from '../../types/leave/leave.types.js';
 import type { ApprovalQuery } from '../../validators/leave/leave.approval.validator.js';
 import type { MyRequestQuery } from '../../validators/leave/leave.request.validator.js';
@@ -98,13 +101,13 @@ export const leaveRequestRepository = {
   },
 
   /** Holidays that can touch the dates and are for this employee: for everyone, or naming them, their department or their job position. */
-  async holidays(context: EmployeeContext, employeeId: number, from: string, to: string, executor: Executor = db): Promise<HolidayDates[]> {
+  async holidays(context: EmployeeContext, employeeId: number, from: string, to: string, executor: Executor = db): Promise<NamedHoliday[]> {
     return executor('holidays as h').where((condition) => condition.whereNull('h.company_id').orWhere('h.company_id', context.company_id ?? 0))
       .andWhere((condition) => condition.where('h.is_recurring', true).orWhere((range) => range.where('h.start_date', '<=', to).andWhere('h.end_date', '>=', from)))
       .andWhere((condition) => condition.where('h.is_for_all', true).orWhereExists(
         executor('holiday_audiences as a').select(executor.raw('1')).whereRaw('a.holiday_id = h.id').andWhere((audience) => audience.where('a.employee_id', employeeId)
           .orWhere('a.department_id', context.department_id ?? 0).orWhere('a.job_position_id', context.job_position_id ?? 0))))
-      .select(DATE('h.start_date', 'start_date'), DATE('h.end_date', 'end_date'), 'h.is_recurring') as Promise<HolidayDates[]>;
+      .select(DATE('h.start_date', 'start_date'), DATE('h.end_date', 'end_date'), 'h.is_recurring', 'h.name') as Promise<NamedHoliday[]>;
   },
 
   /** Restricted periods that touch the dates and apply to this employee (their department and job position are chosen, or none is). */

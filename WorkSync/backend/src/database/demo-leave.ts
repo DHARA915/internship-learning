@@ -1,4 +1,4 @@
-import { addDays, countLeaveDays, eachDate, isHolidayOn, isWeeklyOff, isoWeekday, type Breakdown, type HolidayDates, type WeeklyOffRule } from '../utils/leaveCalendar.js';
+import { addDays, countLeaveDays, eachDate, isHolidayOn, isWeeklyOff, type Breakdown, type HolidayDates, type WeeklyOffRule } from '../utils/leaveCalendar.js';
 
 /**
  * Demo leave for every role and every condition (development only). Pure: it gets today's date and the people / types of the database and returns what to
@@ -50,7 +50,7 @@ const SCENARIOS: Scenario[] = [
   // Hannah Kim: the employee demo account (her manager is the Manager demo account).
   { who: 'employee', type: A, from: -21, length: 2, status: 'approved', decider: 'manager', description: 'Family wedding', createdDaysAgo: 28 },
   { who: 'employee', type: S, from: 0, status: 'approved', decider: 'manager', description: 'Fever, doctor advised rest', createdDaysAgo: 0 },
-  { who: 'employee', type: A, from: 9, length: 5, status: 'approved', decider: 'manager', description: 'Trip with family', createdDaysAgo: 6 },
+  { who: 'employee', type: A, from: 9, length: 4, status: 'approved', decider: 'manager', description: 'Trip with family', createdDaysAgo: 6 },
   { who: 'employee', type: C, from: 5, status: 'requested', description: 'Bank work', createdDaysAgo: 1 },
   { who: 'employee', type: A, from: 16, startPart: 'first_half', status: 'requested', description: 'Dentist in the morning', createdDaysAgo: 2 },
   { who: 'employee', type: A, from: -10, length: 2, status: 'rejected', decider: 'manager', reason: 'Month-end release. Please pick another week.', description: 'Short break', createdDaysAgo: 14 },
@@ -69,6 +69,10 @@ const SCENARIOS: Scenario[] = [
   { who: 'hrManager', type: S, from: -6, status: 'approved', decider: 'admin', description: 'Migraine', createdDaysAgo: 6 },
   { who: 'hrExecutive', type: A, from: 12, length: 2, status: 'requested', description: 'Moving house', createdDaysAgo: 3 },
   { who: 'hrExecutive', type: C, from: -8, status: 'approved', decider: 'hrManager', description: 'Car service', createdDaysAgo: 9 },
+  { who: 'hrExecutive', type: S, from: -18, status: 'rejected', decider: 'hrManager', reason: 'Please attach a medical certificate and apply again.', description: 'Cold', createdDaysAgo: 20 },
+  { who: 'hrExecutive', type: C, from: 33, status: 'requested', description: 'Bank work', createdDaysAgo: 1 },
+  { who: 'hrManager', type: A, from: -35, length: 2, status: 'rejected', decider: 'admin', reason: 'Audit week: please move it by a week.', description: 'Long weekend', createdDaysAgo: 40 },
+  { who: 'hrManager', type: C, from: 40, status: 'requested', description: 'Dentist appointment', createdDaysAgo: 1 },
   // The manager's other reports: overlaps, a request that can no longer be approved, half days.
   { who: 'report0', type: A, from: 0, length: 3, status: 'approved', decider: 'manager', description: 'Short trip', createdDaysAgo: 9 },
   { who: 'report0', type: M, from: -12, status: 'approved', decider: 'manager', attachment: true, description: 'Physiotherapy', createdDaysAgo: 15 },
@@ -91,22 +95,40 @@ const SCENARIOS: Scenario[] = [
   { who: 'other5', type: A, from: -12, length: 2, status: 'approved', decider: 'hrManager', description: 'Personal', createdDaysAgo: 20 },
   { who: 'other6', type: S, from: -5, length: 2, status: 'rejected', decider: 'hrManager', reason: 'Please attach a medical certificate and apply again.', description: 'Not well', createdDaysAgo: 5 },
 ];
+/** Approved leave through the year, one or two a month, so the dashboards' "year by month" charts show a real year for a team and for everyone. */
+const HISTORY: Scenario[] = ([
+  { who: 'report0', type: A, from: -330, length: 2, status: 'approved', decider: 'manager', description: 'New year break' },
+  { who: 'other0', type: A, from: -300, length: 3, status: 'approved', decider: 'hrManager', description: 'Family function' },
+  { who: 'report1', type: A, from: -270, length: 3, status: 'approved', decider: 'manager', description: 'Spring trip' },
+  { who: 'other1', type: A, from: -240, length: 2, status: 'approved', decider: 'hrManager', description: 'House shifting' },
+  { who: 'report2', type: S, from: -210, length: 2, status: 'approved', decider: 'manager', description: 'Viral fever' },
+  { who: 'hrManager', type: A, from: -200, length: 3, status: 'approved', decider: 'admin', description: 'Summer holiday' },
+  { who: 'report3', type: A, from: -180, length: 2, status: 'approved', decider: 'manager', description: 'Cousin\'s graduation' },
+  { who: 'hrExecutive', type: A, from: -160, length: 2, status: 'approved', decider: 'hrManager', description: 'Hometown visit' },
+  { who: 'other2', type: A, from: -150, length: 5, status: 'approved', decider: 'hrManager', description: 'Vacation' },
+  { who: 'report4', type: A, from: -120, length: 4, status: 'approved', decider: 'manager', description: 'Pilgrimage' },
+  { who: 'employee', type: S, from: -100, length: 2, status: 'approved', decider: 'manager', description: 'Flu' },
+  { who: 'other3', type: S, from: -95, length: 2, status: 'approved', decider: 'hrManager', description: 'Dental surgery' },
+  { who: 'manager', type: A, from: -90, length: 2, status: 'approved', decider: 'hrManager', description: 'Anniversary' },
+  { who: 'report5', type: S, from: -65, status: 'approved', decider: 'manager', description: 'Migraine' },
+  { who: 'other4', type: C, from: -45, status: 'approved', decider: 'hrManager', description: 'Passport office' },
+] satisfies Scenario[]).map((scenario): Scenario => ({ ...scenario, createdDaysAgo: Math.abs(scenario.from) + 5 }));
 /** Sick leave is allowed inside the year-end freeze (a restricted period the seeder adds): one approved request shows it. */
 const FREEZE_SCENARIO: Scenario = { who: 'other7', type: S, from: 0, status: 'approved', decider: 'hrManager', description: 'Sick during the year-end freeze (allowed for sick leave)', createdDaysAgo: 1 };
 export const FREEZE = { start: '2026-12-28', end: '2026-12-31' };
 
-const isoDay = (date: string) => isoWeekday(date);
 const round = (days: number) => Math.round(days * 10) / 10;
 
-/** The nearest Monday to Friday: forward for today and the future, backward for the past. */
-function workday(date: string, forward: boolean): string {
+/** The nearest working day (not a weekly off, not a company-wide holiday): forward for today and the future, backward for the past. Leave never starts or ends on any other. */
+function workday(date: string, forward: boolean, isOff: (day: string) => boolean): string {
   let moved = date;
-  while (isoDay(moved) >= 6) moved = addDays(moved, forward ? 1 : -1);
+  while (isOff(moved)) moved = addDays(moved, forward ? 1 : -1);
   return moved;
 }
 
 export function buildDemoLeave(context: DemoContext): DemoLeave {
   const { today, people } = context;
+  const isOff = (date: string) => isWeeklyOff(date, context.weeklyOffs) || context.holidays.some((holiday) => isHolidayOn(date, holiday));
   const type = (name: string) => context.types.find((candidate) => candidate.name === name);
   const person = (who: Scenario['who']): number | undefined => {
     if (who === 'employee' || who === 'manager' || who === 'hrManager' || who === 'hrExecutive') return people[who];
@@ -137,14 +159,14 @@ export function buildDemoLeave(context: DemoContext): DemoLeave {
     }
   }
 
-  for (const scenario of [...SCENARIOS, FREEZE_SCENARIO]) {
+  for (const scenario of [...SCENARIOS, ...HISTORY, FREEZE_SCENARIO]) {
     const employeeId = person(scenario.who);
     const leaveType = type(scenario.type);
     if (employeeId === undefined || !leaveType) continue;
     const forward = scenario.from >= 0;
-    const start = workday(addDays(today, scenario.from), forward);
+    const start = workday(addDays(today, scenario.from), forward, isOff);
     let end = start;
-    for (let left = (scenario.length ?? 1) - 1; left > 0; left -= 1) end = workday(addDays(end, 1), true);
+    for (let left = (scenario.length ?? 1) - 1; left > 0; left -= 1) end = workday(addDays(end, 1), true, isOff);
     const span = { start, end, startBreakdown: scenario.startPart ?? 'full', endBreakdown: scenario.endPart ?? 'full' };
     const nonWorking = (date: string) => (leaveType.exclude_company_leaves && isWeeklyOff(date, context.weeklyOffs)) || (leaveType.exclude_holidays && context.holidays.some((holiday) => isHolidayOn(date, holiday)));
     const days = countLeaveDays(span, nonWorking);

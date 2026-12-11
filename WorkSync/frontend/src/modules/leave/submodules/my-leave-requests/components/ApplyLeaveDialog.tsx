@@ -107,7 +107,7 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
             <FormField type="select" name="end_breakdown" id="lr-end-part" label="End Day" clearable={false} options={BREAKDOWN_OPTIONS} value={values.end_breakdown}
               onChange={(value) => set({ end_breakdown: value as Breakdown })} />
           )}
-          {live && (
+          {live && live.days > 0 && (
             <p className="text-sm sm:col-span-2" role="status" aria-label="Days counted">
               <span className="font-semibold text-foreground">{formatDays(live.days)}</span> counted
               {live.available_days !== null && <span className="text-text-soft"> · {formatDays(Math.max(live.available_days, 0))} left in your balance</span>}

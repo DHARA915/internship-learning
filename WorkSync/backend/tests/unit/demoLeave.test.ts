@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDemoLeave, overlappingLeave, type DemoContext } from '../../src/database/demo-leave.js';
+import { isHolidayOn, isWeeklyOff } from '../../src/utils/leaveCalendar.js';
 
 const TYPES = [
   { id: 1, name: 'Annual Leave', payment: 'paid' as const, total_days: 20, require_approval: true, exclude_company_leaves: true, exclude_holidays: true },
@@ -30,11 +31,46 @@ describe('demo leave', () => {
   it.each(TODAYS)('no person has two live requests on the same dates, and every date is a working day at the edges (today %s)', (today) => {
     const { requests } = buildDemoLeave(context(today));
     expect(overlappingLeave(requests)).toEqual([]);
+    const holidays = context(today).holidays;
+    const weeklyOffs = context(today).weeklyOffs;
     for (const request of requests) {
-      expect(new Date(`${request.start}T00:00:00Z`).getUTCDay()).not.toBe(0);
-      expect(new Date(`${request.start}T00:00:00Z`).getUTCDay()).not.toBe(6);
+      // Leave never starts or ends on a weekly off or a holiday (the rule the Apply form enforces).
+      for (const date of [request.start, request.end]) {
+        expect(isWeeklyOff(date, weeklyOffs)).toBe(false);
+        expect(holidays.some((holiday) => isHolidayOn(date, holiday))).toBe(false);
+      }
       expect(request.end >= request.start).toBe(true);
     }
+  });
+
+  it.each(TODAYS)('every role has something to test: own requests in each state, and waiting requests for each approver to decide (today %s)', (today) => {
+    const { people } = context(today);
+    const { requests } = buildDemoLeave(context(today));
+    const of = (employeeId: number) => requests.filter((request) => request.employeeId === employeeId);
+    for (const employeeId of [people.employee, people.manager, people.hrManager, people.hrExecutive]) {
+      const statuses = new Set(of(employeeId).map((request) => request.status));
+      expect(statuses.has('requested')).toBe(true);
+      expect(statuses.has('approved')).toBe(true);
+      expect(statuses.has('rejected')).toBe(true);
+    }
+    const waiting = requests.filter((request) => request.status === 'requested');
+    expect(waiting.filter((request) => people.reports.includes(request.employeeId) || request.employeeId === people.employee).length).toBeGreaterThanOrEqual(3); // the manager's team
+    expect(waiting.filter((request) => request.employeeId === people.hrExecutive).length).toBeGreaterThanOrEqual(1); // for the HR manager
+    expect(waiting.filter((request) => request.employeeId === people.hrManager).length).toBeGreaterThanOrEqual(1); // for the Super Admin
+    expect(waiting.filter((request) => people.others.includes(request.employeeId)).length).toBeGreaterThanOrEqual(1); // for HR
+  });
+
+  it.each(TODAYS)('approved leave runs through the year so the year-by-month charts are not empty (today %s)', (today) => {
+    const { requests } = buildDemoLeave(context(today));
+    const months = new Set(requests.filter((request) => request.status === 'approved').map((request) => request.start.slice(0, 7)));
+    expect(months.size).toBeGreaterThanOrEqual(9);
+  });
+
+  it('Compensatory Off and Medical Leave balances exist only for the people the demo uses them for, so HR can assign them to everybody else', () => {
+    const { balances } = buildDemoLeave(context('2026-12-10'));
+    const extra = balances.filter((balance) => balance.leaveTypeId === 5 || balance.leaveTypeId === 6);
+    expect(extra.length).toBeGreaterThan(0);
+    expect(extra.length).toBeLessThan(6);
   });
 
   it.each(TODAYS)('every balance adds up: the ledger chain, used days and what is available (today %s)', (today) => {
