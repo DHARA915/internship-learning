@@ -3,7 +3,7 @@ import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import type { FilterValues } from '@/components/common/FilterDrawer';
 
 /**
- * What every paged leave list shares: the Filter drawer's values, whether it is open, a chip toggle that sets (or, clicked again, clears) the same filter,
+ * What every paged list shares (Leave, Assets ...): the Filter drawer's values, whether it is open, a chip toggle that sets (or, clicked again, clears) the same filter,
  * and the page (`initial` = the filters a list starts with, e.g. only the waiting requests). The page goes back to 1 when the filters, the page size or `resetKey` (a tab, a search text) change.
  */
 export function useListFilters(resetKey: string = '', initial: FilterValues = {}) {

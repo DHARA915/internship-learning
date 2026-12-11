@@ -60,7 +60,7 @@ describe('Asset category form', () => {
   });
 
   it('edit opens filled in and sends the id', async () => {
-    render(<AssetCategoryFormDialog target={{ id: 1, name: 'Laptop', description: 'Notebooks', created_at: '2027-01-05' }} onClose={onClose} />);
+    render(<AssetCategoryFormDialog target={{ id: 1, name: 'Laptop', description: 'Notebooks', created_at: '2027-01-05', asset_count: 0 }} onClose={onClose} />);
     expect(screen.getByLabelText(/Category Name/)).toHaveValue('Laptop');
     expect(screen.getByLabelText(/Description/)).toHaveValue('Notebooks');
     await userEvent.type(screen.getByLabelText(/Description/), ' and tablets');

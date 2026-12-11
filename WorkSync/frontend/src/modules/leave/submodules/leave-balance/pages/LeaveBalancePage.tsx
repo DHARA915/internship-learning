@@ -9,7 +9,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { QuickFilters } from '@/components/common/QuickFilters';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
+import { LEAVE_LIVE } from '../../../shared/leave.format';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { BalanceLedger } from '../components/BalanceLedger';
@@ -50,7 +51,8 @@ export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId
 
   const viewed = rows.find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<LeaveBalance>
+    <ListPage<LeaveBalance>
+      live={LEAVE_LIVE}
       title="Leave Balance" embedded={embedded} searchText={state.searchText} onSearch={peopleList ? state.setSearchText : undefined} onOpenFilter={() => state.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => state.setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { state.setFilters({}); state.setSearchText(''); }}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
@@ -73,6 +75,6 @@ export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId
           <BalanceLedger balanceId={viewed.id} />
         </RecordDetailDialog>
       )}
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

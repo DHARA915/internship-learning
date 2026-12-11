@@ -14,7 +14,8 @@ import { AssetCategoryFormDialog, type AssetCategory } from '@/modules/assets';
 
 const NAME_COLUMN: DataTableColumn<AssetCategory> = { key: 'name', header: 'Category', sortKey: 'name', width: 240, text: (category) => category.name };
 const COLUMNS: DataTableColumn<AssetCategory>[] = [
-  { key: 'description', header: 'Description', width: 360, text: (category) => category.description ?? '-' },
+  { key: 'description', header: 'Description', width: 320, text: (category) => category.description ?? '-' },
+  { key: 'asset_count', header: 'Assets', width: 90, text: (category) => String(category.asset_count) },
   { key: 'created_at', header: 'Created', width: 140, text: (category) => formatDate(category.created_at) },
 ];
 
@@ -51,7 +52,7 @@ export default function AssetCategoriesPage() {
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={NAME_COLUMN} columns={COLUMNS} columnsKey="settings.asset-categories"
-      details={{ title: (category) => category.name, fields: (category) => [['Description', category.description ?? '-'], ['Created', formatDate(category.created_at)]] }}
+      details={{ title: (category) => category.name, fields: (category) => [['Description', category.description ?? '-'], ['Assets', String(category.asset_count)], ['Created', formatDate(category.created_at)]] }}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >
       <AssetCategoryFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />

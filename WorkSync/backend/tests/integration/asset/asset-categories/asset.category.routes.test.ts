@@ -11,7 +11,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/asset/asset.category.repository.js', () => ({
-  assetCategoryRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  assetCategoryRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -36,7 +36,7 @@ async function signedIn(...keys: string[]) {
   return agent;
 }
 
-const LAPTOP = { id: 1, name: 'Laptop', description: 'Laptops and notebooks', created_at: '2027-01-05T09:00:00Z' };
+const LAPTOP = { id: 1, name: 'Laptop', description: 'Laptops and notebooks', created_at: '2027-01-05T09:00:00Z', asset_count: 0 };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -44,6 +44,7 @@ beforeEach(() => {
   categories.findById.mockResolvedValue(LAPTOP);
   categories.nameTaken.mockResolvedValue(false);
   categories.create.mockResolvedValue(1);
+  categories.usage.mockResolvedValue(0);
 });
 
 describe('Asset categories: who may do what', () => {
@@ -117,6 +118,14 @@ describe('Asset categories: create, edit and delete', () => {
     expect(res.status).toBe(200);
     expect(categories.remove).toHaveBeenCalledWith(1);
     expect(publish).toHaveBeenCalledWith('assets');
+  });
+
+  it('refuses to delete a category that assets use, naming how many and what to do instead', async () => {
+    categories.usage.mockResolvedValue(3);
+    const res = await (await signedIn(DELETE)).delete('/api/assets/categories/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('"Laptop" is already in use (3 assets), so it can\'t be deleted. Move those assets to another category first (edit the asset and choose a different category).');
+    expect(categories.remove).not.toHaveBeenCalled();
   });
 
   it('lists by search text and order', async () => {

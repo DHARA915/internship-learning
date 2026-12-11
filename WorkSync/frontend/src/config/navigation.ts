@@ -82,6 +82,7 @@ export const NAVIGATION: NavItem[] = [
     label: 'Assets',
     icon: Monitor,
     children: [
+      { label: 'Assets', to: '/assets/asset-list', permission: P.asset.view },
       { label: 'Asset Batches', to: '/assets/asset-batches', permission: P.assetBatch.view },
     ],
   },

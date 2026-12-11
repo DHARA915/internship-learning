@@ -7,7 +7,8 @@ import { useRestrictedPeriodMutations, useRestrictedPeriods } from '@/hooks/quer
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
+import { LEAVE_LIVE } from '../../../shared/leave.format';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import type { RestrictedPeriod } from '../types/restrictedPeriod.types';
@@ -42,7 +43,8 @@ export default function RestrictedLeavePage() {
 
   const viewed = (list.data ?? []).find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<RestrictedPeriod>
+    <ListPage<RestrictedPeriod>
+      live={LEAVE_LIVE}
       title="Restricted Leave" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.restrictedPeriod.create) ? () => setForm({ mode: 'create' }) : undefined}
@@ -68,6 +70,6 @@ export default function RestrictedLeavePage() {
       <RestrictedPeriodFormDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the restricted leave period ${deleting.title}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

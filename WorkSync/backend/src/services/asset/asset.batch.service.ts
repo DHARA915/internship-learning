@@ -50,6 +50,8 @@ export const assetBatchService = {
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const batch = await findOr404(id);
+    const used = await repo.usage(id);
+    if (used) throw AppError.conflict(`Batch "${batch.batch_number}" is already in use (${used} ${used === 1 ? 'asset' : 'assets'}, ${batch.item_count} ${batch.item_count === 1 ? 'item' : 'items'}), so it can't be deleted. Move those assets to another batch first (edit the asset and choose a different batch).`);
     await repo.remove(id);
     await audit(actor, 'asset_batch', 'delete', id, { batch_number: batch.batch_number });
     assetsChanged();

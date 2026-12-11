@@ -20,12 +20,12 @@ vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unkn
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
-const JANUARY = { id: 1, batch_number: 'BATCH-2026-01', description: 'January 2026 laptop purchase', created_at: '2027-01-05T09:00:00Z' };
+const JANUARY = { id: 1, batch_number: 'BATCH-2026-01', description: 'January 2026 laptop purchase', created_at: '2027-01-05T09:00:00Z', asset_count: 2, item_count: 12 };
 const MANAGER = { 'asset.asset_batch.view': 'all', 'asset.asset_batch.create': 'all', 'asset.asset_batch.edit': 'all', 'asset.asset_batch.delete': 'all' };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.rows = [JANUARY, { id: 2, batch_number: 'BATCH-2026-02', description: null, created_at: '2027-02-05T09:00:00Z' }];
+  state.rows = [JANUARY, { id: 2, batch_number: 'BATCH-2026-02', description: null, created_at: '2027-02-05T09:00:00Z', asset_count: 0, item_count: 0 }];
   state.grants = { ...MANAGER };
   state.remove.mockResolvedValue(undefined);
   state.create.mockResolvedValue({ id: 3, batch_number: 'B-3', description: null });
@@ -65,6 +65,8 @@ describe('Assets → Asset Batches', () => {
     await userEvent.click(screen.getByText('BATCH-2026-01'));
     const details = screen.getByRole('dialog', { name: /Details/ });
     expect(details).toHaveTextContent('January 2026 laptop purchase');
+    expect(details).toHaveTextContent('Assets :2');
+    expect(details).toHaveTextContent('Items :12');
     expect(screen.getAllByRole('button', { name: 'Edit' }).length).toBeGreaterThan(0);
   });
 

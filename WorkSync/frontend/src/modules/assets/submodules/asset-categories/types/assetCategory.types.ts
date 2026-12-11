@@ -4,6 +4,8 @@ export interface AssetCategory {
   name: string;
   description: string | null;
   created_at: string;
+  /** How many assets use this category. */
+  asset_count: number;
 }
 
 export interface AssetCategoryBody { name: string; description: string | null }

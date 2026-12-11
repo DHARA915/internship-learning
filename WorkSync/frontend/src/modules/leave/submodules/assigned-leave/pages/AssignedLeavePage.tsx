@@ -9,7 +9,8 @@ import { RowActionButton } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { QuickFilters } from '@/components/common/QuickFilters';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
+import { LEAVE_LIVE } from '../../../shared/leave.format';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { BalanceLedger } from '../../leave-balance/components/BalanceLedger';
@@ -49,7 +50,8 @@ export default function AssignedLeavePage() {
 
   const viewed = rows.find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<LeaveBalance>
+    <ListPage<LeaveBalance>
+      live={LEAVE_LIVE}
       title="Assigned Leave" searchText={state.searchText} onSearch={state.setSearchText} onOpenFilter={() => state.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => state.setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { state.setFilters({}); state.setSearchText(''); }}
       createLabel="Assign Leave" onCreate={can(P.assignedLeave.create) ? () => setForm({ mode: 'assign' }) : undefined}
@@ -79,6 +81,6 @@ export default function AssignedLeavePage() {
       <AssignLeaveDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the ${deleting.leave_type.name} balance of ${deleting.employee.name}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

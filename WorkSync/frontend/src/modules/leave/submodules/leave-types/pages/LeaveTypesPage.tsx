@@ -7,7 +7,8 @@ import { useLeaveTypeMutations, useLeaveTypes } from '@/hooks/queries/leave/useL
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
+import { LEAVE_LIVE } from '../../../shared/leave.format';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import type { LeaveType, LeaveTypeParams } from '../types/leaveType.types';
@@ -46,7 +47,8 @@ export default function LeaveTypesPage() {
 
   const viewed = rows.find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<LeaveType>
+    <ListPage<LeaveType>
+      live={LEAVE_LIVE}
       title="Leave Types" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.leaveType.create) ? () => setForm({ mode: 'create' }) : undefined}
@@ -79,6 +81,6 @@ export default function LeaveTypesPage() {
       <LeaveTypeFormDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the leave type ${deleting.name}? This cannot be undone. Archive it instead to keep past leave.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

@@ -60,7 +60,7 @@ describe('Asset batch form', () => {
   });
 
   it('edit opens filled in and sends the id', async () => {
-    render(<AssetBatchFormDialog target={{ id: 1, batch_number: 'B-1', description: 'Laptops', created_at: '2027-01-05' }} onClose={onClose} />);
+    render(<AssetBatchFormDialog target={{ id: 1, batch_number: 'B-1', description: 'Laptops', created_at: '2027-01-05', asset_count: 0, item_count: 0 }} onClose={onClose} />);
     expect(screen.getByLabelText(/Batch Number/)).toHaveValue('B-1');
     expect(screen.getByLabelText(/Description/)).toHaveValue('Laptops');
     await userEvent.type(screen.getByLabelText(/Description/), ' and monitors');

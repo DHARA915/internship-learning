@@ -16,7 +16,9 @@ import type { AssetBatch } from '../types/assetBatch.types';
 type BatchRow = AssetBatch & { name: string };
 const NUMBER_COLUMN: DataTableColumn<BatchRow> = { key: 'batch_number', header: 'Batch Number', sortKey: 'name', width: 200, text: (batch) => batch.batch_number };
 const COLUMNS: DataTableColumn<BatchRow>[] = [
-  { key: 'description', header: 'Description', width: 360, text: (batch) => batch.description ?? '-' },
+  { key: 'description', header: 'Description', width: 320, text: (batch) => batch.description ?? '-' },
+  { key: 'asset_count', header: 'Assets', width: 90, text: (batch) => String(batch.asset_count) },
+  { key: 'item_count', header: 'Items', width: 90, text: (batch) => String(batch.item_count) },
   { key: 'created_at', header: 'Created', width: 140, text: (batch) => formatDate(batch.created_at) },
 ];
 
@@ -54,7 +56,7 @@ export default function AssetBatchesPage() {
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={NUMBER_COLUMN} columns={COLUMNS} columnsKey="assets.asset-batches"
-      details={{ title: (batch) => batch.batch_number, fields: (batch) => [['Description', batch.description ?? '-'], ['Created', formatDate(batch.created_at)]] }}
+      details={{ title: (batch) => batch.batch_number, fields: (batch) => [['Description', batch.description ?? '-'], ['Assets', String(batch.asset_count)], ['Items', String(batch.item_count)], ['Created', formatDate(batch.created_at)]] }}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >
       <AssetBatchFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />

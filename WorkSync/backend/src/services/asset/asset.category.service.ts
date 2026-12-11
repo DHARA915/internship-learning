@@ -50,6 +50,8 @@ export const assetCategoryService = {
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const category = await findOr404(id);
+    const used = await repo.usage(id);
+    if (used) throw AppError.conflict(`"${category.name}" is already in use (${used} ${used === 1 ? 'asset' : 'assets'}), so it can't be deleted. Move those assets to another category first (edit the asset and choose a different category).`);
     await repo.remove(id);
     await audit(actor, 'asset_category', 'delete', id, { name: category.name });
     assetsChanged();

@@ -9,12 +9,13 @@ import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable'
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
+import { LEAVE_LIVE } from '../../../shared/leave.format';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { formatDate } from '@/utils/date';
 import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../constants/leaveStatus';
-import { useListFilters } from '../../../shared/useListFilters';
+import { useListFilters } from '@/hooks/common/useListFilters';
 import type { LeaveRequest } from '../types/leaveRequest.types';
 import { LeaveBalanceCards } from '../components/LeaveBalanceCards';
 import { RequestExtra } from '../components/RequestExtra';
@@ -61,7 +62,8 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
 
   const viewed = rows.find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<LeaveRequest>
+    <ListPage<LeaveRequest>
+      live={LEAVE_LIVE}
       title="My Leave Requests" embedded={profileOf !== undefined} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} summary={<LeaveBalanceCards />}
       onRemoveFilter={(key) => (key === 'date_from' ? list.removeRange('date_from', 'date_to') : list.removeFilter(key))} onClearFilters={() => list.setFilters({})}
       createLabel="Apply" onCreate={can(P.myLeaveRequest.create) && employeeId !== null ? () => setForm({ mode: 'apply' }) : undefined}
@@ -95,6 +97,6 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
         message={cancelling ? `Are you sure you want to cancel this ${cancelling.leave_type.name} request?` : ''} />
       <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete this ${deleting.leave_type.name} request? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

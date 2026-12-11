@@ -2,9 +2,9 @@ import type { Request } from 'express';
 import { AppError } from '../../utils/AppError.js';
 import { loadAccess } from '../../middlewares/authorize.js';
 
-/** The `:id` of the URL, or a 404 naming what was not found. */
-export const idParam = (req: Request, what: string) => {
-  const id = Number(req.params.id);
+/** The `:id` (or another named parameter) of the URL, or a 404 naming what was not found. */
+export const idParam = (req: Request, what: string, param = 'id') => {
+  const id = Number(req.params[param]);
   if (!Number.isInteger(id) || id < 1) throw AppError.notFound(`${what} not found`);
   return id;
 };

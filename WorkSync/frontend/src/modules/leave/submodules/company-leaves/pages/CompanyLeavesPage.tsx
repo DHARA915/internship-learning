@@ -5,7 +5,8 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useCompanyLeaveMutations, useCompanyLeaves } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
+import { LEAVE_LIVE } from '../../../shared/leave.format';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { describeWeeklyOff } from '../constants/companyLeave.options';
@@ -34,7 +35,8 @@ export default function CompanyLeavesPage() {
 
   const viewed = (list.data ?? []).find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<CompanyLeave>
+    <ListPage<CompanyLeave>
+      live={LEAVE_LIVE}
       title="Company Leaves" createLabel="Create" onCreate={can(P.companyLeave.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={list.data ?? []} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={COMPANY_LEAVE_PRIMARY_COLUMN} columns={COMPANY_LEAVE_COLUMNS} emptyTitle="No weekly offs yet" actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
@@ -57,6 +59,6 @@ export default function CompanyLeavesPage() {
       <CompanyLeaveFormDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the weekly off ${describeWeeklyOff(deleting)}? This cannot be undone.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

@@ -14,11 +14,11 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { rejectPrompt } from '@/components/common/actionText';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
-import { LeaveConfigPage } from '../../../shared/LeaveConfigPage';
+import { ListPage } from '@/components/common/ListPage';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
-import { useListFilters } from '../../../shared/useListFilters';
-import { formatDays } from '../../../shared/leave.format';
+import { useListFilters } from '@/hooks/common/useListFilters';
+import { formatDays, LEAVE_LIVE } from '../../../shared/leave.format';
 import { LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatus';
 import { APPROVAL_COLUMNS, APPROVAL_PRIMARY_COLUMN, approvalFilterSections } from '../constants/approval.columns';
 import { ApprovalExtra } from '../components/ApprovalExtra';
@@ -90,7 +90,8 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
 
   const viewed = rows.find((row) => row.id === viewing);
   return (
-    <LeaveConfigPage<LeaveApproval>
+    <ListPage<LeaveApproval>
+      live={LEAVE_LIVE}
       title="Leave Requests" embedded={embedded} searchText={searchText} onSearch={embedded ? undefined : (text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => (key === 'date_from' ? list.removeRange('date_from', 'date_to') : list.removeFilter(key))} onClearFilters={() => list.setFilters({})}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
@@ -129,6 +130,6 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
         onConfirm={reject} onOpenChange={(open) => !open && setRejecting(null)} />
       <ActionDialog open={!!confirm} message={confirmText()} confirmLabel={confirm?.kind === 'cancel' ? 'Yes, Cancel Leave' : 'Yes, Approve'} busy={busy}
         onConfirm={() => confirm && (confirm.kind === 'cancel' ? cancel(confirm.rows[0]!) : approve(confirm.rows))} onOpenChange={(open) => !open && setConfirm(null)} />
-    </LeaveConfigPage>
+    </ListPage>
   );
 }

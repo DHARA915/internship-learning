@@ -3,17 +3,18 @@ import type { AssetCategory } from '../../types/asset/asset.types.js';
 import type { AssetCategoryInput, AssetCategoryQuery } from '../../validators/asset/asset.category.validator.js';
 
 const COLUMNS = ['id', 'name', 'description', 'created_at'] as const;
+const ASSET_COUNT = '(select count(*) from assets where assets.category_id = asset_categories.id)::int as asset_count';
 
 /** Assets → Asset Categories (Settings). */
 export const assetCategoryRepository = {
   async list(filters: AssetCategoryQuery): Promise<AssetCategory[]> {
-    const query = db('asset_categories').select(...COLUMNS);
+    const query = db('asset_categories').select(...COLUMNS, db.raw(ASSET_COUNT));
     if (filters.search) query.whereILike('name', `%${filters.search.replace(/[\\%_]/g, '\\$&')}%`);
     return query.orderByRaw(`lower(name) ${filters.order === 'desc' ? 'desc' : 'asc'}`) as unknown as AssetCategory[];
   },
 
   async findById(id: number): Promise<AssetCategory | undefined> {
-    return db('asset_categories').select(...COLUMNS).where({ id }).first();
+    return db('asset_categories').select(...COLUMNS, db.raw(ASSET_COUNT)).where({ id }).first();
   },
 
   /** Another category already has this name (capitals ignored). */
@@ -30,6 +31,12 @@ export const assetCategoryRepository = {
 
   async update(id: number, input: AssetCategoryInput): Promise<void> {
     await db('asset_categories').where({ id }).update({ ...input, updated_at: db.fn.now() });
+  },
+
+  /** How many assets still use the category. */
+  async usage(id: number): Promise<number> {
+    const used = await db('assets').where({ category_id: id }).count<{ count: string }>('id as count').first();
+    return Number(used?.count ?? 0);
   },
 
   async remove(id: number): Promise<void> {

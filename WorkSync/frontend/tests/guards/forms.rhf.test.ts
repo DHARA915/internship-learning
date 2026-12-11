@@ -9,7 +9,7 @@ const SINGLE_CONTROLS = new Set([
   'components/common/EmployeesField/EmployeePickerDialog.tsx', 'components/common/EmployeesField/EmployeesField.tsx', 'components/common/FilterDrawer/FilterDrawer.tsx',
   'components/common/Pagination.tsx', 'components/common/PasswordInput.tsx', 'components/common/calendar/MonthPicker.tsx', 'components/common/dashboard/CustomizeDashboard.tsx',
   'modules/attendance/submodules/calendar/pages/AttendanceCalendarPage.tsx', 'modules/leave/submodules/calendar/pages/LeaveCalendarPage.tsx',
-  'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
+  'modules/assets/submodules/assets/components/AssetItemsPanel.tsx', 'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
   'modules/employee/submodules/policies-discipline/components/faq/FaqTagFilter.tsx', 'modules/payroll/submodules/contracts/constants/columns.tsx',
   'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
   // The field components themselves.

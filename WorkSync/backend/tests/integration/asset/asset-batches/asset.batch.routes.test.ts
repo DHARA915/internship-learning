@@ -11,7 +11,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/asset/asset.batch.repository.js', () => ({
-  assetBatchRepository: { list: vi.fn(), findById: vi.fn(), numberTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+  assetBatchRepository: { list: vi.fn(), findById: vi.fn(), numberTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -36,7 +36,7 @@ async function signedIn(...keys: string[]) {
   return agent;
 }
 
-const JANUARY = { id: 1, batch_number: 'BATCH-2026-01', description: 'January 2026 laptop purchase', created_at: '2027-01-05T09:00:00Z' };
+const JANUARY = { id: 1, batch_number: 'BATCH-2026-01', description: 'January 2026 laptop purchase', created_at: '2027-01-05T09:00:00Z', asset_count: 0, item_count: 0 };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -44,6 +44,7 @@ beforeEach(() => {
   batches.findById.mockResolvedValue(JANUARY);
   batches.numberTaken.mockResolvedValue(false);
   batches.create.mockResolvedValue(1);
+  batches.usage.mockResolvedValue(0);
 });
 
 describe('Asset batches: who may do what', () => {
@@ -117,6 +118,15 @@ describe('Asset batches: create, edit and delete', () => {
     expect(res.status).toBe(200);
     expect(batches.remove).toHaveBeenCalledWith(1);
     expect(publish).toHaveBeenCalledWith('assets');
+  });
+
+  it('refuses to delete a batch that assets use, naming the assets and items and what to do instead', async () => {
+    batches.usage.mockResolvedValue(2);
+    batches.findById.mockResolvedValue({ ...JANUARY, asset_count: 2, item_count: 12 });
+    const res = await (await signedIn(DELETE)).delete('/api/assets/batches/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('Batch "BATCH-2026-01" is already in use (2 assets, 12 items), so it can\'t be deleted. Move those assets to another batch first (edit the asset and choose a different batch).');
+    expect(batches.remove).not.toHaveBeenCalled();
   });
 
   it('lists by search text and order', async () => {

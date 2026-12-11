@@ -112,6 +112,12 @@ export const endpoints = {
   assets: {
     categories: '/assets/categories',
     category: (id: number) => `/assets/categories/${id}`,
+    assets: '/assets/assets',
+    asset: (id: number) => `/assets/assets/${id}`,
+    assetPreview: '/assets/assets/preview',
+    assetItems: (id: number) => `/assets/assets/${id}/items`,
+    assetItem: (id: number, itemId: number) => `/assets/assets/${id}/items/${itemId}`,
+    assetItemDuplicate: (id: number, itemId: number) => `/assets/assets/${id}/items/${itemId}/duplicate`,
     batches: '/assets/batches',
     batch: (id: number) => `/assets/batches/${id}`,
   },

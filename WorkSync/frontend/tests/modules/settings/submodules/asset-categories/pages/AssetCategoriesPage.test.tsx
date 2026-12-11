@@ -20,10 +20,10 @@ vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unkn
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
-const LAPTOP = { id: 1, name: 'Laptop', description: 'Laptops and notebooks', created_at: '2027-01-05T09:00:00Z' };
+const LAPTOP = { id: 1, name: 'Laptop', description: 'Laptops and notebooks', created_at: '2027-01-05T09:00:00Z', asset_count: 2 };
 const MANAGER = { 'asset.asset_category.view': 'all', 'asset.asset_category.create': 'all', 'asset.asset_category.edit': 'all', 'asset.asset_category.delete': 'all' };
 
-beforeEach(() => { vi.clearAllMocks(); state.rows = [LAPTOP, { id: 2, name: 'Monitor', description: null, created_at: '2027-01-06T09:00:00Z' }]; state.grants = { ...MANAGER }; state.remove.mockResolvedValue(undefined); state.create.mockResolvedValue({ id: 3, name: 'Phone' }); });
+beforeEach(() => { vi.clearAllMocks(); state.rows = [LAPTOP, { id: 2, name: 'Monitor', description: null, created_at: '2027-01-06T09:00:00Z', asset_count: 0 }]; state.grants = { ...MANAGER }; state.remove.mockResolvedValue(undefined); state.create.mockResolvedValue({ id: 3, name: 'Phone' }); });
 
 describe('Settings → Asset Categories', () => {
   it('lists the categories with their description (a dash when empty)', () => {

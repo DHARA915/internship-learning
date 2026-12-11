@@ -1,12 +1,14 @@
 import { Navigate, type RouteObject } from 'react-router';
+import { assetListRoutes } from './submodules/assets/assets.routes';
 import { assetBatchRoutes } from './submodules/asset-batches/asset-batches.routes';
 
 /** Assets module base route: /assets/*. Each submodule adds its own routes here as it is built. */
 export const assetRoutes: RouteObject = {
   path: 'assets',
-  handle: { crumb: 'Assets', to: '/assets/asset-batches' },
+  handle: { crumb: 'Assets', to: '/assets/asset-list' },
   children: [
-    { index: true, element: <Navigate to="asset-batches" replace /> },
+    { index: true, element: <Navigate to="asset-list" replace /> },
+    ...assetListRoutes,
     ...assetBatchRoutes,
   ],
 };

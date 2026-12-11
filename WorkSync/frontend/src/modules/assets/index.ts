@@ -6,3 +6,5 @@ export { AssetBatchFormDialog } from './submodules/asset-batches/components/Asse
 export { assetCategoryService } from './submodules/asset-categories/services/assetCategory.service';
 export type * from './submodules/asset-categories/types/assetCategory.types';
 export { AssetCategoryFormDialog } from './submodules/asset-categories/components/AssetCategoryFormDialog';
+export { assetService } from './submodules/assets/services/asset.service';
+export type * from './submodules/assets/types/asset.types';

@@ -91,6 +91,10 @@ export const queryKeys = {
     all: ['assets'] as const,
     categories: (params: object) => [...queryKeys.assets.all, 'categories', params] as const,
     batches: (params: object) => [...queryKeys.assets.all, 'batches', params] as const,
+    list: (params: object) => [...queryKeys.assets.all, 'assets', params] as const,
+    detail: (id: number) => [...queryKeys.assets.all, 'asset', id] as const,
+    items: (id: number, params: object) => [...queryKeys.assets.all, 'asset', id, 'items', params] as const,
+    preview: (params: object) => [...queryKeys.assets.all, 'preview', params] as const,
   },
   leave: {
     all: ['leave'] as const,

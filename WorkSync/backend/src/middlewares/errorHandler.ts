@@ -49,6 +49,7 @@ const TABLE_LABEL: Record<string, string> = {
   rotating_work_types: 'rotating work types', rotating_work_type_steps: 'rotating work types', rotating_work_type_assigns: 'rotating work type assignments',
   disciplinary_actions: 'disciplinary actions', leave_types: 'leave types', leave_balances: 'employee leave balances', leave_requests: 'leave requests',
   roles: 'roles', user_roles: 'logins', attendances: 'attendance records', policies: 'policies',
+  assets: 'assets', asset_items: 'asset items', asset_categories: 'asset categories', asset_batches: 'asset batches',
 };
 const labelOf = (table: string) => TABLE_LABEL[table] ?? table.replace(/_/g, ' ');
 
