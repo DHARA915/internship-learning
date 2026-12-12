@@ -72,15 +72,17 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
     return <td key={dataTableColumn.key} className={cn(cellClasses, extra)} style={{ minWidth: dataTableColumn.width }} title={shown}>{dataTableColumn.cell ? dataTableColumn.cell(row) : shown}</td>;
   };
 
+  // The row's state as a coloured left edge: on the checkbox cell when there is one, otherwise on the first cell (so every list shows it).
+  const edgeOf = (row: T) => (dataTableProps.rowAccent ? cn('border-l-4', dataTableProps.rowAccent(row)) : undefined);
   const renderRow = (row: T) => (
     <tr key={row.id} className={cn('group', dataTableProps.onRowClick && 'cursor-pointer')} onClick={() => dataTableProps.onRowClick?.(row)}>
       {sel && (
-        <td className={cn(cellClasses, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', dataTableProps.rowAccent && cn('border-l-4', dataTableProps.rowAccent(row)))} onClick={(event) => event.stopPropagation()}>
+        <td className={cn(cellClasses, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', edgeOf(row))} onClick={(event) => event.stopPropagation()}>
           <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
         </td>
       )}
-      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', primaryLeft))}
-      {dataTableProps.columns.map((column) => cell(column, row))}
+      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', primaryLeft, !sel && edgeOf(row)))}
+      {dataTableProps.columns.map((column, index) => cell(column, row, !sel && !dataTableProps.primaryColumn && index === 0 ? edgeOf(row) : ''))}
       {dataTableProps.rowActions && (
         <td className={cn(cellClasses, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center justify-start gap-1">{dataTableProps.rowActions(row)}</div>

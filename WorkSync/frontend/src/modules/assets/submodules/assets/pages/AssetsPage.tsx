@@ -16,9 +16,10 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { AssetDetailsDialog } from '../components/AssetDetailsDialog';
 import { AssetFormDialog, type AssetFormTarget } from '../components/AssetFormDialog';
 import { ASSET_COLUMNS, ASSET_PRIMARY_COLUMN, assetFilterSections } from '../constants/asset.columns';
-import { ASSET_QUICK_FILTERS } from '../constants/asset.status';
+import { ASSET_QUICK_FILTERS, ASSET_STATUS } from '../constants/asset.status';
 import type { Asset } from '../types/asset.types';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 /** Shown on request through the column chooser; the rest fit one screen. */
 const HIDDEN_COLUMNS = ['purchase_date', 'cost'];
@@ -66,7 +67,7 @@ export default function AssetsPage() {
       onRemoveFilter={(key) => (key === 'purchase_from' ? list.removeRange('purchase_from', 'purchase_to') : list.removeFilter(key))} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={assets.isPending} error={assets.isError ? (assets.error as Error) : null} onRetry={() => void assets.refetch()}
-      primaryColumn={ASSET_PRIMARY_COLUMN} columns={ASSET_COLUMNS} emptyTitle="No assets found" onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={ASSET_PRIMARY_COLUMN} columns={ASSET_COLUMNS} rowAccent={(row) => STATE_LOOK[ASSET_STATUS[row.status].state].edge} emptyTitle="No assets found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={ASSET_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32 + 28}
       rowActions={allowed.edit || allowed.delete ? (row) => (

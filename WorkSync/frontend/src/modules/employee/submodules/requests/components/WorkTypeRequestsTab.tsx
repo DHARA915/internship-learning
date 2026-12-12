@@ -1,13 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { BriefcaseBusiness } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
-import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
+import type { DataTableColumn } from '@/components/common/DataTable';
+import { ListPage } from '@/components/common/ListPage';
+import { QuickFilters } from '@/components/common/QuickFilters';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { ColumnChooser } from '@/components/common/ColumnChooser';
-import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { formatDate } from '@/utils/date';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
@@ -17,18 +16,17 @@ import { workTypeRequestService } from '../services/workTypeRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
 import { currentValueText } from '../constants/currentValue';
 import { WORK_TYPE_STATUS_ORDER, WORK_TYPE_STATUS_STYLE, workTypeStatusBadge } from '../constants/workTypeRequest.status';
+import { statusQuickFilters } from '../constants/statusChips';
 import { WORK_TYPE_GROUP_BY, workTypeRequestFilterSections } from '../constants/workTypeRequest.filters';
 import type { WorkTypeRequest, WorkTypeRequestListParams, WorkTypeRequestSortKey, WorkTypeRequestView } from '../types/workTypeRequest.types';
 import { useRequestList } from '../hooks/useRequestList';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
-import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRequestConfirm } from '../hooks/useRequestConfirm';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { requestDetailParts } from '../constants/requestDetail';
-import { RequestToolbar } from './RequestToolbar';
+import { RequestBulkMenu } from './RequestBulkMenu';
 import { RequestViewTabs } from './RequestViewTabs';
-import { StatusLegend } from './StatusLegend';
 import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
 import { WorkTypeRequestFormDialog, type WorkTypeRequestFormTarget } from './WorkTypeRequestFormDialog';
 import { WorkTypeRequestComments } from './WorkTypeRequestComments';
@@ -38,6 +36,7 @@ import { personLabel } from './personLabel';
 
 const workTypeRequestPermissions = PERMISSIONS.workTypeRequest;
 type Row = WorkTypeRequest;
+const STATUS_CHIPS = statusQuickFilters(WORK_TYPE_STATUS_ORDER, WORK_TYPE_STATUS_STYLE);
 
 /** Horilla work type request "Details" fields. */
 const detailFields = (workTypeRequest: Row): [string, ReactNode][] => [
@@ -119,8 +118,6 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
     commentColumn<Row>(setCommentsFor),
     { key: 'history', header: 'History', width: 220, text: (workTypeRequest: Row) => historyText(workTypeRequest, WORK_TYPE_STATUS_STYLE[workTypeRequest.status].label) },
   ], []);
-  const layout = useColumnLayout(allColumns, PREFERENCE_KEYS.workTypeRequestColumns, HIDDEN_BY_DEFAULT);
-
   const handlers: RequestRowHandlers<Row> = {
     onApprove: allowed.approve ? confirm.approve : undefined,
     onReject: allowed.approve ? confirm.reject : undefined,
@@ -132,41 +129,35 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
 
   const detail = shown ? requestDetailParts(shown, handlers, setCommentsFor) : null;
   return (
-    <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} titleExtra={profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
-        onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
-        bulk={{
-          selectedCount: sel.picked.length,
-          onExport: allowed.export ? () => workTypeRequestService.exportCsv(params, sel.picked) : undefined,
-          onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
-          onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
-          onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (workTypeRequest) => workTypeRequest.can.delete) : undefined,
-        }} />
-      <div className="p-2 sm:px-2.5">
-        <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(workTypeRequestView) => { setView(workTypeRequestView); sel.clear(); }} />
-        <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{view ? VIEW_NOTE[view] : tab.description}</p>
-        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
-          <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />
-          <StatusLegend order={WORK_TYPE_STATUS_ORDER} styles={WORK_TYPE_STATUS_STYLE} active={list.filters.status} onToggle={list.toggleStatus} />
-        </div>
-        <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
-        {query.error
-          ? <EmptyState title={query.error.message}><Button variant="link" onClick={() => void query.refetch()}>Retry</Button></EmptyState>
-          : (
-            <DataTable<Row>
-              rows={rows} loading={query.isLoading}
-              empty={<EmptyState title={list.search || chips.length ? 'No work type requests match' : 'No records available at the moment'} />}
-              primaryColumn={primaryColumn} columns={layout.columns}
-              actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={list.sort} onSort={list.toggleSort}
-              selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (workTypeRequest) => workTypeRequest.employee.name }}
-              rowAccent={(workTypeRequest) => WORK_TYPE_STATUS_STYLE[workTypeRequest.status].edge}
-              groupBy={grouping && ((workTypeRequest) => ({ key: grouping.of(workTypeRequest), label: grouping.of(workTypeRequest) }))} expandAll={!!list.search}
-              rowActions={(workTypeRequest) => <RequestRowActions row={workTypeRequest} handlers={handlers} undoTitle="Undo the approval: the previous work type is put back" />}
-              actionsWidth={requestActionsWidth(handlers)}
-              onRowClick={setViewing} maxHeight="calc(100dvh - 360px)" />
-          )}
-      </div>
-
+    <ListPage<Row>
+      title={tab.title} embedded columnsKey={PREFERENCE_KEYS.workTypeRequestColumns} hiddenColumns={HIDDEN_BY_DEFAULT}
+      searchText={list.searchText} onSearch={list.setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
+      toolbar={<RequestBulkMenu bulk={{
+        selectedCount: sel.picked.length,
+        onExport: allowed.export ? () => workTypeRequestService.exportCsv(params, sel.picked) : undefined,
+        onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
+        onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
+        onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (workTypeRequest) => workTypeRequest.can.delete) : undefined,
+      }} />}
+      createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      summary={profileOf === undefined && myWorkType.data ? <div className="mb-3">profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined</div> : undefined}
+      tabs={(
+        <>
+          <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(workTypeRequestView) => { setView(workTypeRequestView); sel.clear(); }} />
+          <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{view ? VIEW_NOTE[view] : tab.description}</p>
+        </>
+      )}
+      quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ status: list.filters.status }} onToggle={(_key, value) => list.toggleStatus(value)} />}
+      selectionBar={<SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />}
+      rows={rows} loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}
+      primaryColumn={primaryColumn} columns={allColumns} sort={list.sort} onSort={list.toggleSort}
+      selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (workTypeRequest) => workTypeRequest.employee.name }}
+      rowAccent={(workTypeRequest) => WORK_TYPE_STATUS_STYLE[workTypeRequest.status].edge}
+      groupBy={grouping && ((workTypeRequest) => ({ key: grouping.of(workTypeRequest), label: grouping.of(workTypeRequest) }))} expandAll={!!list.search}
+      rowActions={(workTypeRequest) => <RequestRowActions row={workTypeRequest} handlers={handlers} undoTitle="Undo the approval: the previous work type is put back" />}
+      actionsWidth={requestActionsWidth(handlers)} onRowClick={setViewing} maxHeight="calc(100dvh - 360px)"
+      emptyTitle={list.search || chips.length ? 'No work type requests match' : 'No records available at the moment'}
+    >
       {shown && detail && (
         <RecordDetailDialog title="Details" layout="compact" actionsLayout="grid" onClose={() => setViewing(null)} nav={detailNav(rows, shown, (id) => setViewing(rows.find((row) => row.id === id) ?? null))}
           heading={detail.heading} facts={detailFields(shown).map(([label, value]) => ({ label, value, wide: label === 'Description' }))} actions={detail.actions}>{detail.comments}</RecordDetailDialog>
@@ -176,6 +167,6 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
       <ActionDialog {...confirm.dialog} />
-    </section>
+    </ListPage>
   );
 }

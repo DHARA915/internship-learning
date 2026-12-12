@@ -1,29 +1,25 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { AlarmClockCheck, AlarmClockOff, AlarmClockPlus, Check, Eye, ListFilter, MessageCircleQuestion, SquarePen, SquarePlus, Trash2, X } from 'lucide-react';
+import { AlarmClockCheck, AlarmClockOff, AlarmClockPlus, Check, Eye, MessageCircleQuestion, SquarePen, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceMutations, useAttendances } from '@/hooks/queries/attendance/useAttendances';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
-import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { STATE_LOOK } from '@/components/common/stateColors';
-import { SearchInput } from '@/components/common/SearchInput';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { Pagination } from '@/components/common/Pagination';
-import { EmptyState } from '@/components/common/EmptyState';
-import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
-import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { ListPage } from '@/components/common/ListPage';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
+import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ATTENDANCE_COLUMNS, ATTENDANCE_PRIMARY_COLUMN, ATTENDANCE_QUICK_FILTERS, attendanceAccent } from '../constants/attendance.columns';
 import { lookupsForView } from '@/utils/people';
-import { PageTitle } from '@/components/common/PageTitle';
 import { attendanceFilterSections } from '../constants/attendance.filters';
 import { attendanceService } from '../services/attendance.service';
 import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';
@@ -86,7 +82,6 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
   const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, search, view, page, perPage]);
   useEffect(() => setPage(1), [filters, search, perPage, view]);
   const list = useAttendances(params, views.length > 0);
-  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
   const { data: lookups } = useScopedLookups(view === 'own' ? P.myAttendance.view : P.attendance.view);
   const mutations = useAttendanceMutations();
 
@@ -155,56 +150,37 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
   );
 
   return (
-    <div>
-      {!embedded && <PageTitle value={title} />}
-      <div className={cn('flex flex-wrap items-center justify-between gap-3', embedded ? 'mb-3' : 'mb-6')}>
-        {!embedded ? <h1 className="text-lg font-semibold">{title}</h1> : <span />}
-        <div className="flex flex-wrap items-center gap-2">
-          {pinned === undefined && <SearchInput value={searchText} onChange={setSearchText} />}
-          <Button variant="outline" onClick={() => setFilterOpen(true)}>
-            <ListFilter className="size-4" /> Filter
-            {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
-          </Button>
-          {team && can(P.attendance.export) && <Button variant="outline" onClick={() => attendanceService.exportCsv({ ...params, view: 'team' })}>Export</Button>}
-          {team && can(P.attendance.create) && <Button onClick={() => setForm({ mode: 'create', employeeId: pinned })}><SquarePlus className="size-4" /> Create</Button>}
-        </div>
-      </div>
-
-      {showTabs && (
-        <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as AttendanceView); }} className="mb-3">
-          <TabsList look="sub" aria-label="Attendances view">
-            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
+    <ListPage<AttendanceDay>
+      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title={title} embedded={embedded}
+      searchText={searchText} onSearch={pinned === undefined ? setSearchText : undefined} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll}
+      toolbar={team && can(P.attendance.export) && <Button variant="outline" onClick={() => attendanceService.exportCsv({ ...params, view: 'team' })}>Export</Button>}
+      createLabel="Create" onCreate={team && can(P.attendance.create) ? () => setForm({ mode: 'create', employeeId: pinned }) : undefined}
+      tabs={(
+        <>
+          {showTabs && (
+            <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as AttendanceView); }} className="mb-3">
+              <TabsList look="sub" aria-label="Attendances view">
+                {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
+              </TabsList>
+            </Tabs>
+          )}
+          {team && (
+            <p className="mb-3 text-xs text-text-soft">
+              A Pending day is confirmed when its employee asks and you approve the request: use the green <strong className="font-semibold text-foreground">Approve</strong> and red <strong className="font-semibold text-foreground">Reject</strong> icons on the row
+              Overtime is decided from its own request the same way.
+            </p>
+          )}
+        </>
       )}
-
-      {team && (
-        <p className="mb-3 text-xs text-text-soft">
-          A Pending day is confirmed when its employee asks and you approve the request: use the green <strong className="font-semibold text-foreground">Approve</strong> and red <strong className="font-semibold text-foreground">Reject</strong> icons on the row.
-          Overtime is decided from its own request the same way.
-        </p>
+      quickFilters={(
+        <QuickFilters values={filters as Record<string, string | undefined>} onToggle={toggleQuick}
+          items={ATTENDANCE_QUICK_FILTERS.filter((quick) => quick.key !== 'waiting' || mayDecide).map((quick) => ({ ...quick, text: 'state' in quick ? STATE_LOOK[quick.state].text : undefined }))} />
       )}
-
-      <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} />
-
-      <div className="rounded-md bg-card p-2 shadow-card">
-        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span />
-          <QuickFilters values={filters as Record<string, string | undefined>} onToggle={toggleQuick}
-            items={ATTENDANCE_QUICK_FILTERS.filter((quick) => quick.key !== 'waiting' || mayDecide).map((quick) => ({ ...quick, text: 'state' in quick ? STATE_LOOK[quick.state].text : undefined }))} />
-        </div>
-        {list.isError ? (
-          <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-        ) : (
-          <DataTable<AttendanceDay>
-            rows={rows} loading={list.isPending} primaryColumn={team ? ATTENDANCE_PRIMARY_COLUMN : { ...ATTENDANCE_PRIMARY_COLUMN, width: 200 }}
-            columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}
-            empty={<EmptyState title="No attendance found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
-          />
-        )}
-        {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
-      </div>
-
+      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={team ? ATTENDANCE_PRIMARY_COLUMN : { ...ATTENDANCE_PRIMARY_COLUMN, width: 200 }} columns={ATTENDANCE_COLUMNS} rowAccent={attendanceAccent} rowActions={actions} actionsWidth={actionsWidth}
+      onRowClick={(row) => setViewing(row.id)} emptyTitle="No attendance found"
+      pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
+    >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendances" sections={sections} values={filterValues} onApply={applyFilters} />
       <AttendanceDetailDialog dayId={viewing} dayIds={rows.map((row) => row.id)} onNavigate={setViewing} onClose={() => setViewing(null)} onEdit={setForm}
         onAsk={(day) => { setViewing(null); setDayForm({ mode: 'create', day }); }}
@@ -217,6 +193,6 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
       <SessionFormDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!confirm} message={confirm?.kind === 'deleteOvertime' ? `Are you sure you want to delete the overtime request of ${confirm.row.employee.name} for ${confirm.row.attendance_date}?` : confirm ? `Delete the attendance of ${confirm.row.employee.name} on ${confirm.row.attendance_date}? Its check-ins and check-outs are removed too.` : ''}
         confirmLabel="Delete" busy={mutations.remove.isPending || requestMutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setConfirm(null)} />
-    </div>
+    </ListPage>
   );
 }

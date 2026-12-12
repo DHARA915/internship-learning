@@ -14,7 +14,8 @@ import { documentRequestFilterSections } from '../constants/documentRequest.filt
 import type { DocumentRequest, DocumentRequestItem, DocumentRequestListParams } from '../types/documentRequest.types';
 import { useRequestList } from '../hooks/useRequestList';
 import { RequestToolbar } from './RequestToolbar';
-import { StatusLegend } from './StatusLegend';
+import { QuickFilters } from '@/components/common/QuickFilters';
+import { statusQuickFilters } from '../constants/statusChips';
 import { DocumentGroupTable, type DocumentItemHandlers } from './DocumentGroupTable';
 import { DocumentRequestFormDialog, type DocumentRequestFormTarget } from './DocumentRequestFormDialog';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
@@ -22,6 +23,7 @@ import { DocumentItemDialog } from './DocumentItemDialog';
 import { rejectPrompt } from '@/components/common/actionText';
 import { plural } from '@/utils/plural';
 
+const STATUS_CHIPS = statusQuickFilters(DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE);
 const documentRequestPermissions = PERMISSIONS.documentRequest;
 type Item = DocumentRequestItem;
 type Confirm = { message: string; label: string; run: () => Promise<string> } | null;
@@ -155,7 +157,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
         </p>
         <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <SelectionBar total={allItems.length} selected={picked.length} onSelectAll={toggleAll} onClear={clear} />
-          <StatusLegend order={DOCUMENT_STATUS_ORDER} styles={DOCUMENT_STATUS_STYLE} active={list.filters.status} onToggle={list.toggleStatus} />
+          <QuickFilters label="Status" items={STATUS_CHIPS} values={{ status: list.filters.status }} onToggle={(_key, value) => list.toggleStatus(value)} />
         </div>
         <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
         {query.error

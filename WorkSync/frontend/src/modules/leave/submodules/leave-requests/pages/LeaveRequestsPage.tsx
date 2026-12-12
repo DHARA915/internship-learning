@@ -19,7 +19,8 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { formatDays, LEAVE_LIVE } from '../../../shared/leave.format';
-import { LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatus';
+import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatus';
+import { STATE_LOOK } from '@/components/common/stateColors';
 import { APPROVAL_COLUMNS, APPROVAL_PRIMARY_COLUMN, approvalFilterSections } from '../constants/approval.columns';
 import { ApprovalExtra } from '../components/ApprovalExtra';
 import type { BulkDecisionResult, LeaveApproval } from '../types/leaveApproval.types';
@@ -95,7 +96,7 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
       title="Leave Requests" embedded={embedded} searchText={searchText} onSearch={embedded ? undefined : (text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => (key === 'date_from' ? list.removeRange('date_from', 'date_to') : list.removeFilter(key))} onClearFilters={() => list.setFilters({})}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
-      primaryColumn={APPROVAL_PRIMARY_COLUMN} columns={APPROVAL_COLUMNS} emptyTitle={filters.status === 'requested' ? 'No leave requests are waiting for a decision' : 'No leave requests found'} onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={APPROVAL_PRIMARY_COLUMN} columns={APPROVAL_COLUMNS} rowAccent={(row) => STATE_LOOK[LEAVE_STATUS[row.status].state].edge} emptyTitle={filters.status === 'requested' ? 'No leave requests are waiting for a decision' : 'No leave requests found'} onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={LEAVE_STATUS_CHIPS} values={filters} onToggle={(key, value) => { list.toggleFilter(key, value); selection.clear(); }} />}
       selectionBar={slots.approve && (
         <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>

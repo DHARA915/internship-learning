@@ -1,4 +1,4 @@
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -29,8 +29,8 @@ describe('Asset items', () => {
     render(<AssetItemsPanel assetId={5} can={ALL} />);
     expect(screen.getByText('Items (3)')).toBeInTheDocument();
     expect(screen.getByText('LAP-002')).toBeInTheDocument();
-    expect(screen.getByText('Allocated')).toBeInTheDocument();
-    expect(screen.getByText('Damaged')).toBeInTheDocument();
+    expect(within(screen.getByText('LAP-002').closest('tr')!).getByText('Allocated')).toBeInTheDocument();
+    expect(within(screen.getByText('LAP-003').closest('tr')!).getByText('Damaged')).toBeInTheDocument();
   });
 
   it('a viewer sees the items and no Duplicate, Edit or Delete', () => {
@@ -70,5 +70,15 @@ describe('Asset items', () => {
     render(<AssetItemsPanel assetId={5} can={ALL} />);
     await userEvent.type(screen.getByRole('searchbox'), 'LAP-00');
     await vi.waitFor(() => expect(state.params).toHaveBeenLastCalledWith({ search: 'LAP-00', status: undefined }));
+  });
+
+  it('status chips filter the items, one at a time, and a second click clears it', async () => {
+    render(<AssetItemsPanel assetId={5} can={ALL} />);
+    await userEvent.click(screen.getByRole('button', { name: /Damaged/ }));
+    expect(state.params).toHaveBeenLastCalledWith({ search: undefined, status: 'damaged' });
+    await userEvent.click(screen.getByRole('button', { name: /Lost/ }));
+    expect(state.params).toHaveBeenLastCalledWith({ search: undefined, status: 'lost' });
+    await userEvent.click(screen.getByRole('button', { name: /Lost/ }));
+    expect(state.params).toHaveBeenLastCalledWith({ search: undefined, status: undefined });
   });
 });

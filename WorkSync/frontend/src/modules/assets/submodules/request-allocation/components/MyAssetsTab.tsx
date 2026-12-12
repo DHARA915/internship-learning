@@ -15,12 +15,13 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { formatDate } from '@/utils/date';
 import { MY_ASSET_COLUMNS, MY_ASSET_PRIMARY_COLUMN, myAssetName } from '../constants/requestAllocation.columns';
-import { CONDITION_LABEL, MY_ASSET_CHIPS, MY_ASSET_RETURN_CHIP } from '../constants/requestAllocation.status';
+import { CONDITION_LABEL, MY_ASSET_CHIPS, MY_ASSET_RETURN_CHIP, MY_ASSET_STATUS } from '../constants/requestAllocation.status';
 import type { MyAsset } from '../types/requestAllocation.types';
 import { AssetRequestDialog, type AssetRequestTarget } from './AssetRequestDialog';
 import { AssetReturnDialog, type AssetReturnTarget } from './AssetReturnDialog';
 import { DetailLine, PhotoLink, RequestExtra } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 type Removal = { row: MyAsset; what: 'request' | 'return' } | null;
 
@@ -58,7 +59,7 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
       live={ASSETS_LIVE} columnsKey="assets.my-assets" title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       createLabel="Request" onCreate={can(P.myAsset.create) ? () => setForm({ mode: 'ask' }) : undefined}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
-      primaryColumn={MY_ASSET_PRIMARY_COLUMN} columns={MY_ASSET_COLUMNS} emptyTitle="You have not asked for any asset" onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={MY_ASSET_PRIMARY_COLUMN} columns={MY_ASSET_COLUMNS} rowAccent={(row) => STATE_LOOK[MY_ASSET_STATUS[row.status].state].edge} emptyTitle="You have not asked for any asset" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={MY_ASSET_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32 + (mayReturn ? 84 : 0) + 28}
       rowActions={mayEdit || mayReturn || mayDelete ? (row) => (

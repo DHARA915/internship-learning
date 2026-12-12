@@ -21,6 +21,7 @@ import { LeaveBalanceCards } from '../components/LeaveBalanceCards';
 import { RequestExtra } from '../components/RequestExtra';
 import { ApplyLeaveDialog, type ApplyLeaveTarget } from '../components/ApplyLeaveDialog';
 import { MY_REQUEST_COLUMNS, MY_REQUEST_PRIMARY_COLUMN, myRequestFilterSections } from '../constants/myRequest.columns';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 const STATUS_FILTER = { key: 'status', label: 'Status', type: 'select' as const, options: Object.entries(LEAVE_STATUS).map(([value, status]) => ({ value, label: status.label })) };
 
@@ -68,7 +69,7 @@ export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employe
       onRemoveFilter={(key) => (key === 'date_from' ? list.removeRange('date_from', 'date_to') : list.removeFilter(key))} onClearFilters={() => list.setFilters({})}
       createLabel="Apply" onCreate={can(P.myLeaveRequest.create) && employeeId !== null ? () => setForm({ mode: 'apply' }) : undefined}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
-      primaryColumn={MY_REQUEST_PRIMARY_COLUMN} columns={MY_REQUEST_COLUMNS} emptyTitle="You have no leave requests" onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={MY_REQUEST_PRIMARY_COLUMN} columns={MY_REQUEST_COLUMNS} rowAccent={(row) => STATE_LOOK[LEAVE_STATUS[row.status].state].edge} emptyTitle="You have no leave requests" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={LEAVE_STATUS_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(mayEdit) + Number(mayCancel) + Number(mayDelete)) * 32}
       rowActions={mayEdit || mayCancel || mayDelete ? (row) => (

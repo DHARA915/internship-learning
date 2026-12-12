@@ -28,6 +28,19 @@ describe('DataTable', () => {
     render(<DataTable<Row> rows={[]} columns={[]} empty={<p>Nothing here</p>} />);
     expect(screen.getByText('Nothing here')).toBeInTheDocument();
   });
+
+  it('draws the row state as a left edge on the first cell, with or without a selection column', () => {
+    const accent = (row: Row) => (row.id === 1 ? 'border-l-online' : 'border-l-destructive');
+    const { rerender } = render(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} rowAccent={accent} />);
+    expect(screen.getByText('Ada').closest('td')).toHaveClass('border-l-4', 'border-l-online');
+    expect(screen.getByText('Linus').closest('td')).toHaveClass('border-l-4', 'border-l-destructive');
+    rerender(<DataTable<Row> rows={rows} columns={[{ key: 'name', header: 'Name' }]} rowAccent={accent} />);
+    expect(screen.getByText('Ada').closest('td')).toHaveClass('border-l-online');
+    rerender(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[]} rowAccent={accent}
+      selection={{ selected: new Set<number>(), onToggle: vi.fn(), onTogglePage: vi.fn(), label: (row) => row.name }} />);
+    expect(screen.getByLabelText('Select Ada').closest('td')).toHaveClass('border-l-online');
+    expect(screen.getByText('Ada').closest('td')).not.toHaveClass('border-l-4');
+  });
 });
 
 describe('DataTable groups', () => {

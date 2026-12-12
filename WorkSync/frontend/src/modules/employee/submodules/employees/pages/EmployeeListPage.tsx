@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, ListFilter, Settings, SquarePen, SquarePlus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, Settings, SquarePen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { fetchEmployeeIds, useScopedLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
 import { employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
@@ -15,24 +14,24 @@ import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
-import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { DataTable, RowActionButton } from '@/components/common/DataTable';
+import { RowActionButton } from '@/components/common/DataTable';
+import { ListPage } from '@/components/common/ListPage';
+import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
-import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { EMPLOYEE_COLUMNS, EMPLOYEE_PRIMARY_COLUMN } from '../constants/columns';
 import { employeeFilterSections } from '../constants/filters';
 import { employeeService } from '../services/employee.service';
 import { EmployeeCardGrid } from '../components/EmployeeCardGrid';
 import type { EmployeeFilters, EmployeeListItem, EmployeeRowHandlers, EmployeeSortKey } from '../types/employee.types';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 type Confirm = { kind: 'delete' | 'archive' | 'unarchive'; ids: number[]; name?: string } | null;
 type Saved = { filters: EmployeeFilters; search: string };
 
 export default function EmployeeListPage() {
-  useDocumentTitle('Employees');
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const employeeListState = useAppSelector((state) => state.employeeList);
@@ -136,97 +135,52 @@ export default function EmployeeListPage() {
     });
   };
 
-  const empty = (
-    <EmptyState title="No employees found">
-      {chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}
-    </EmptyState>
-  );
+  const statusChips: QuickFilter[] = [{ key: 'is_active', value: 'false', label: 'Inactive', dot: 'bg-offline' }, { key: 'is_active', value: 'true', label: 'Active', dot: 'bg-online' }];
 
   return (
-    <div>
-      {/* Title + toolbar */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">Employees</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={searchText} onChange={setSearchText} />
-          <div className="flex gap-1" role="group" aria-label="View mode">
-            {(['list', 'card'] as const).map((mode) => (
-              <Button variant="bare" key={mode} type="button" aria-label={mode === 'list' ? 'List view' : 'Card view'} aria-pressed={employeeListState.viewMode === mode}
-                onClick={() => dispatch(A.setViewMode(mode))}
-                className={cn('grid h-[38px] w-[50px] place-items-center rounded-md border bg-secondary transition-colors',
-                  employeeListState.viewMode === mode ? 'border-primary text-primary dark:bg-accent' : 'border-primary-line text-foreground hover:border-primary')}>
-                {mode === 'list' ? <List className="size-[18px]" /> : <LayoutGrid className="size-4" />}
-              </Button>
-            ))}
-          </div>
-          <Button variant="outline" onClick={() => setFilterOpen(true)}>
-            <ListFilter className="size-4" /> Filter
-            {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
-          </Button>
-          {selectable && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {canExport && (
-                  <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, employeeListState.selectedIds)}>
-                    <Download className="size-4" /> {employeeListState.selectedIds.length ? `Export (${employeeListState.selectedIds.length})` : 'Export'}
-                  </DropdownMenuItem>
-                )}
-                {canExport && (canArchive || canDelete) && <DropdownMenuSeparator />}
-                {canArchive && <DropdownMenuItem disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: employeeListState.selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>}
-                {canArchive && <DropdownMenuItem disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: employeeListState.selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>}
-                {canDelete && <DropdownMenuItem tone="danger" disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: employeeListState.selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          {can(P.employee.create) && <Button onClick={() => navigate(paths.employee.create())}><SquarePlus className="size-4" /> Create</Button>}
-        </div>
-      </div>
-
-      <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} onSave={saveFilter} />
-
-      {/* Select / status */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {selectable && <SelectionBar total={total} selected={employeeListState.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
-        </div>
-        <div className="flex gap-2">
-          {([['false', 'Inactive', 'bg-offline'], ['true', 'Active', 'bg-online']] as const).map(([value, text, dot]) => (
-            <Button key={value} variant="outline" size="sm" aria-pressed={status === value} onClick={() => setStatus(value)}
-              className={cn('h-[34px] px-4', status === value && 'border-primary text-primary')}>
-              <span className={cn('size-3 rounded-full', dot)} /> {text}
+    <ListPage<EmployeeListItem>
+      title="Employees" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll} onSaveFilter={saveFilter}
+      toolbarStart={(
+        <div className="flex gap-1" role="group" aria-label="View mode">
+          {(['list', 'card'] as const).map((mode) => (
+            <Button variant="bare" key={mode} type="button" aria-label={mode === 'list' ? 'List view' : 'Card view'} aria-pressed={employeeListState.viewMode === mode}
+              onClick={() => dispatch(A.setViewMode(mode))}
+              className={cn('grid h-[38px] w-[50px] place-items-center rounded-md border bg-secondary transition-colors',
+                employeeListState.viewMode === mode ? 'border-primary text-primary dark:bg-accent' : 'border-primary-line text-foreground hover:border-primary')}>
+              {mode === 'list' ? <List className="size-[18px]" /> : <LayoutGrid className="size-4" />}
             </Button>
           ))}
         </div>
-      </div>
-
-      <div className="rounded-md bg-card p-2 shadow-card">
-        {list.isError ? (
-          <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-        ) : employeeListState.viewMode === 'card' && rows.length ? (
-          <EmployeeCardGrid rows={rows} selected={selected} onToggle={selectable ? onToggle : undefined} {...handlers} />
-        ) : (
-          <DataTable<EmployeeListItem>
-            rows={rows}
-            loading={list.isPending}
-            empty={empty}
-            primaryColumn={EMPLOYEE_PRIMARY_COLUMN}
-            columns={columns}
-            sort={{ key: employeeListState.sort, order: employeeListState.order }}
-            onSort={(value) => dispatch(A.toggleSort(value as EmployeeSortKey))}
-            selection={selectable ? { selected, onToggle, onTogglePage, label: (employeeListItem) => employeeListItem.full_name } : undefined}
-            onRowClick={handlers.onOpen}
-            rowActions={rowActions}
-            actionsWidth={36 * (1 + [canExport, canArchive, canEdit, canDelete].filter(Boolean).length) + 5}
-            actionsHeader={<ColumnChooser columns={orderedColumns} visible={employeeListState.visibleColumns} locked={EMPLOYEE_PRIMARY_COLUMN}
-              onChange={(values) => dispatch(A.setVisibleColumns(values))} onReorder={(values) => dispatch(A.setColumnOrder(values))} onReset={() => dispatch(A.resetColumns())} />}
-          />
-        )}
-        {total > 0 && (
-          <Pagination page={employeeListState.page} perPage={employeeListState.perPage} total={total} onPage={(page) => dispatch(A.setPage(page))} onPerPage={(perPage) => dispatch(A.setPerPage(perPage))} />
-        )}
-      </div>
-
+      )}
+      toolbar={selectable && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {canExport && (
+              <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, employeeListState.selectedIds)}>
+                <Download className="size-4" /> {employeeListState.selectedIds.length ? `Export (${employeeListState.selectedIds.length})` : 'Export'}
+              </DropdownMenuItem>
+            )}
+            {canExport && (canArchive || canDelete) && <DropdownMenuSeparator />}
+            {canArchive && <DropdownMenuItem disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: employeeListState.selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>}
+            {canArchive && <DropdownMenuItem disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: employeeListState.selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>}
+            {canDelete && <DropdownMenuItem tone="danger" disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: employeeListState.selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      createLabel="Create" onCreate={can(P.employee.create) ? () => navigate(paths.employee.create()) : undefined}
+      quickFilters={<QuickFilters label="Status" items={statusChips} values={{ is_active: status }} onToggle={(_key, value) => setStatus(value as 'true' | 'false')} />}
+      selectionBar={selectable && <SelectionBar total={total} selected={employeeListState.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
+      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      cards={employeeListState.viewMode === 'card' && rows.length ? <EmployeeCardGrid rows={rows} selected={selected} onToggle={selectable ? onToggle : undefined} {...handlers} /> : undefined}
+      primaryColumn={EMPLOYEE_PRIMARY_COLUMN} columns={columns} emptyTitle="No employees found"
+      sort={{ key: employeeListState.sort, order: employeeListState.order }} onSort={(value) => dispatch(A.toggleSort(value as EmployeeSortKey))}
+      selection={selectable ? { selected, onToggle, onTogglePage, label: (employeeListItem) => employeeListItem.full_name } : undefined}
+      onRowClick={handlers.onOpen} rowAccent={(employeeListItem) => STATE_LOOK[employeeListItem.is_active ? 'confirmed' : 'none'].edge} rowActions={rowActions} actionsWidth={36 * (1 + [canExport, canArchive, canEdit, canDelete].filter(Boolean).length) + 5}
+      actionsHeader={<ColumnChooser columns={orderedColumns} visible={employeeListState.visibleColumns} locked={EMPLOYEE_PRIMARY_COLUMN}
+        onChange={(values) => dispatch(A.setVisibleColumns(values))} onReorder={(values) => dispatch(A.setColumnOrder(values))} onReset={() => dispatch(A.resetColumns())} />}
+      pagination={total > 0 && <Pagination page={employeeListState.page} perPage={employeeListState.perPage} total={total} onPage={(page) => dispatch(A.setPage(page))} onPerPage={(perPage) => dispatch(A.setPerPage(perPage))} />}
+    >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Employees" sections={sections} values={filterValues} onApply={applyFilters} />
 
       <ActionDialog open={!!confirm} busy={mutations.remove.isPending || mutations.setActive.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runConfirm}
@@ -234,6 +188,6 @@ export default function EmployeeListPage() {
         message={confirm && (confirm.kind === 'delete'
           ? `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}? This cannot be undone.`
           : `Do you want to ${confirm.kind === 'archive' ? 'archive' : 'un-archive'} ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}?`)} />
-    </div>
+    </ListPage>
   );
 }

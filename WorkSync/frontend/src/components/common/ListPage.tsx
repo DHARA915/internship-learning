@@ -28,11 +28,19 @@ interface ListPageProps<T extends { id: number }> {
   embedded?: boolean;
   searchText?: string;
   onSearch?: (text: string) => void;
+  /** What the search box says before anything is typed. */
+  searchPlaceholder?: string;
   /** Filter button with the number of applied filters; the drawer itself is passed as a child. */
   onOpenFilter?: () => void;
   filters?: AppliedFilter[];
   onRemoveFilter?: (key: string) => void;
   onClearFilters?: () => void;
+  /** Adds a "Save" button to the applied filters (the list opens on the saved filter next time). */
+  onSaveFilter?: () => void;
+  /** Controls between Search and Filter (the Employees list / card switch). */
+  toolbarStart?: ReactNode;
+  /** Extra buttons or menus in the toolbar, between Filter and Create (Export, Actions, Group By ...). */
+  toolbar?: ReactNode;
   /** Shown only to people who may create. */
   createLabel?: string;
   onCreate?: () => void;
@@ -46,9 +54,25 @@ interface ListPageProps<T extends { id: number }> {
   actionsWidth?: number;
   /** Clicking a row opens its details window. */
   onRowClick?: (row: T) => void;
+  /** Replaces the grid with another view of the same rows (Employees: cards); the toolbar, chips, filters and pagination stay. */
+  cards?: ReactNode;
+  /** Colour class for a row's left edge (the row's state). */
+  rowAccent?: (row: T) => string | undefined;
+  /** Your own column chooser for the Actions header, for the lists that keep their column choice in the store (Employees, Contracts); the others pass `columnsKey`. */
+  actionsHeader?: ReactNode;
+  /** Sortable headers: the active sort and what happens when one is clicked. */
+  sort?: { key: string; order: 'asc' | 'desc' };
+  onSort?: (sortKey: string) => void;
+  /** Rows under collapsible group headers (Horilla "Group By"); `expandAll` opens every group. */
+  groupBy?: (row: T) => { key: string; label: string };
+  expandAll?: boolean;
+  /** A scrolling grid: its height limit (a CSS length). */
+  maxHeight?: string;
   emptyTitle: string;
   /** The legend chips above the grid (`QuickFilters`), on the right. */
   quickFilters?: ReactNode;
+  /** A switch on the left of the same row (Requests: My / To decide). */
+  viewSwitch?: ReactNode;
   /** A strip of cards under the title bar (My Leave Requests: the balances). */
   summary?: ReactNode;
   /** Tabs between the title bar and the grid (Leave Balance: My Balance / Team Balance). */
@@ -80,7 +104,7 @@ function ChoosableGrid<T extends { id: number }>({ columnsKey, hiddenColumns, ..
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function ListPage<T extends { id: number }>({
-  title, live, columnsKey, hiddenColumns, embedded = false, searchText, onSearch, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, emptyTitle, summary, tabs, quickFilters, selection, selectionBar, pagination, children,
+  title, live, columnsKey, hiddenColumns, embedded = false, searchText, onSearch, searchPlaceholder, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, onSaveFilter, toolbarStart, toolbar, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, rowAccent, cards, actionsHeader, sort, onSort, groupBy, expandAll, maxHeight, emptyTitle, summary, tabs, quickFilters, viewSwitch, selection, selectionBar, pagination, children,
 }: ListPageProps<T>) {
   useLiveRefresh(live?.topic ?? 'attendance', live?.queryKey ?? [], !!live);
   return (
@@ -89,26 +113,28 @@ export function ListPage<T extends { id: number }>({
       <div className={cn('flex flex-wrap items-center gap-3', embedded ? 'mb-3 justify-end' : 'mb-6 justify-between')}>
         {!embedded && <h1 className="text-lg font-semibold">{title}</h1>}
         <div className="flex flex-wrap items-center gap-2">
-          {onSearch && <SearchInput value={searchText ?? ''} onChange={onSearch} />}
+          {onSearch && <SearchInput value={searchText ?? ''} onChange={onSearch} placeholder={searchPlaceholder} />}
+          {toolbarStart}
           {onOpenFilter && (
             <Button variant="outline" onClick={onOpenFilter}>
               <ListFilter className="size-4" /> Filter
               {filters.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{filters.length}</span>}
             </Button>
           )}
+          {toolbar}
           {onCreate && <Button onClick={onCreate}><SquarePlus className="size-4" /> {createLabel ?? 'Create'}</Button>}
         </div>
       </div>
       {summary}
       {tabs}
-      {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} />}
+      {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} onSave={onSaveFilter} />}
       <div className="rounded-md bg-card p-2 shadow-card">
-        {quickFilters && <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2"><span />{quickFilters}</div>}
+        {(quickFilters || viewSwitch) && <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">{viewSwitch ?? <span />}{quickFilters}</div>}
         {selectionBar && <div className="mx-1 mb-3">{selectionBar}</div>}
         {error ? (
           <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>
-        ) : (
-          <Grid<T> columnsKey={columnsKey} hiddenColumns={hiddenColumns} rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick} selection={selection}
+        ) : cards ?? (
+          <Grid<T> columnsKey={columnsKey} hiddenColumns={hiddenColumns} rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick} rowAccent={rowAccent} actionsHeader={actionsHeader} sort={sort} onSort={onSort} groupBy={groupBy} expandAll={expandAll} maxHeight={maxHeight} selection={selection}
             empty={<EmptyState title={emptyTitle}>{filters.length > 0 && onClearFilters && <Button variant="link" className="text-xs" onClick={onClearFilters}>Clear filters</Button>}</EmptyState>} />
         )}
         {pagination}

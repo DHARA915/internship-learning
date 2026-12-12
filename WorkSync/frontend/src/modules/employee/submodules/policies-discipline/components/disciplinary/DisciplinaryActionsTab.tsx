@@ -1,18 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Copy, Filter as FilterIcon, Paperclip, SquarePen, SquarePlus, Trash2 } from 'lucide-react';
+import { Copy, Paperclip, SquarePen, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
-import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
-import { SearchInput } from '@/components/common/SearchInput';
+import { RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
+import { ListPage } from '@/components/common/ListPage';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { ColumnChooser } from '@/components/common/ColumnChooser';
-import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection, type FilterValues } from '@/components/common/FilterDrawer';
+import { FilterDrawer, describeFilters, type FilterSection, type FilterValues } from '@/components/common/FilterDrawer';
 import { PREFERENCE_KEYS } from '@/constants/storageKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useDisciplinaryActionTypes, useDisciplinaryActions, useDisciplinaryMutations } from '@/hooks/queries/employee/useDisciplinaryActions';
@@ -115,7 +112,6 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
     { key: 'attachment', header: 'Attachments', width: 180, cell: attachment, text: (disciplinaryAction) => disciplinaryAction.attachment_name ?? 'No file has been uploaded.' },
     { key: 'description', header: 'Description', width: 200, text: (disciplinaryAction) => disciplinaryAction.description },
   ], []);
-  const layout = useColumnLayout(allColumns, PREFERENCE_KEYS.disciplinaryColumns);
 
   const actions = (disciplinaryAction: Row) => (
     <>
@@ -149,40 +145,25 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   ];
 
   return (
-    <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-muted px-3 py-3 sm:px-4">
-        <h2 className="text-[15px] font-semibold">{tab.title}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={searchText} onChange={setSearchText} />
-          <Button variant="outline" onClick={() => setFilterOpen(true)}><FilterIcon className="size-4" /> Filter</Button>
-          {allowed.create && <Button onClick={() => setForm({ mode: 'create' })}><SquarePlus className="size-4" /> Create</Button>}
-        </div>
-      </div>
-      <div className="p-2 sm:px-2.5">
-        <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">Record and track disciplinary incidents for employees.</p>
-        {allowed.delete && sel.ids.length > 0 && (
-          <SelectionBar className="mx-1 mb-3" total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
-            <Button variant="destructive" size="sm" className="h-[34px] px-4"
-              onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? 'the selected disciplinary action' : `these ${sel.picked.length} disciplinary actions` })}>
-              <Trash2 className="size-3.5" /> Delete
-            </Button>
-          </SelectionBar>
-        )}
-        <AppliedFilters items={chips} onRemove={(key) => setFilters(({ [key]: _, ...rest }) => rest)} onClearAll={() => setFilters({})} />
-        {list.error
-          ? <EmptyState title={list.error.message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-          : (
-            <DataTable<Row>
-              rows={rows} loading={list.isLoading}
-              empty={<EmptyState title={search || chips.length ? 'No disciplinary actions match' : 'No records available at the moment'} />}
-              primaryColumn={primaryColumn} columns={layout.columns}
-              actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={sort} onSort={toggleSort}
-              selection={allowed.delete ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (disciplinaryAction) => disciplinaryAction.action_name } : undefined}
-              rowActions={actions} actionsWidth={36 * actionCount + 80}
-              onRowClick={setViewing} maxHeight="calc(100dvh - 330px)" />
-          )}
-      </div>
-
+    <ListPage<Row>
+      title={tab.title} embedded columnsKey={PREFERENCE_KEYS.disciplinaryColumns}
+      searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={(key) => setFilters(({ [key]: _, ...rest }) => rest)} onClearFilters={() => setFilters({})}
+      createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      summary={<p className="mx-1 mb-2 text-xs text-text-soft">Record and track disciplinary incidents for employees.</p>}
+      selectionBar={allowed.delete && sel.ids.length > 0 && (
+        <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
+          <Button variant="destructive" size="sm" className="h-[34px] px-4"
+            onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? 'the selected disciplinary action' : `these ${sel.picked.length} disciplinary actions` })}>
+            <Trash2 className="size-3.5" /> Delete
+          </Button>
+        </SelectionBar>
+      )}
+      rows={rows} loading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}
+      primaryColumn={primaryColumn} columns={allColumns} sort={sort} onSort={toggleSort}
+      selection={allowed.delete ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (disciplinaryAction) => disciplinaryAction.action_name } : undefined}
+      rowActions={actions} actionsWidth={36 * actionCount + 80} onRowClick={setViewing} maxHeight="calc(100dvh - 330px)"
+      emptyTitle={search || chips.length ? 'No disciplinary actions match' : 'No records available at the moment'}
+    >
       {shown && (
         <RecordDetailDialog title="Details" size="lg" layout="inlineFixed" actionsLayout="row" onClose={() => setViewing(null)}
           nav={detailNav(rows, shown, (id) => setViewing(rows.find((row) => row.id === id) ?? null))}
@@ -200,6 +181,6 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
         message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
       <ActionDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
         message={removing ? `Are you sure you want to remove ${removing.name} from this action?` : ''} confirmLabel="Remove" onConfirm={() => void runRemoveEmployee()} />
-    </section>
+    </ListPage>
   );
 }

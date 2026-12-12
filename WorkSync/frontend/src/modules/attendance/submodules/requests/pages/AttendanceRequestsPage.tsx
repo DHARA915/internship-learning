@@ -1,30 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Eye, ListFilter, SquarePen, SquarePlus, Trash2, X } from 'lucide-react';
+import { Check, Eye, SquarePen, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceRequestMutations, useAttendanceRequests } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
-import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { Tabs, TabCount, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
-import { EmptyState } from '@/components/common/EmptyState';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { DataTable, RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
-import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
+import { ListPage } from '@/components/common/ListPage';
+import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
+import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { REQUEST_PRIMARY_COLUMN, STATUS_ORDER, statusLook, requestColumns } from '../constants/request.columns';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { lookupsForView } from '@/utils/people';
-import { PageTitle } from '@/components/common/PageTitle';
 import { requestFilterSections } from '../constants/request.filters';
 import { RequestFormDialog, type RequestFormTarget } from '../components/RequestFormDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../components/DayRequestDialog';
@@ -87,7 +84,6 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const waitingAttendance = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.attendance, status: 'requested', ...(pinned !== undefined && { employee_id: String(pinned) }), page: 1, per_page: 1 }, mayDecide('attendance') && (pinned === undefined || mayTeam));
   const waitingOvertime = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.overtime, status: 'requested', ...(pinned !== undefined && { employee_id: String(pinned) }), page: 1, per_page: 1 }, mayDecide('overtime') && (pinned === undefined || mayTeam));
   const waiting: Record<RequestTab, number> = { attendance: waitingAttendance.data?.total ?? 0, overtime: waitingOvertime.data?.total ?? 0 };
-  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
   const { data: lookups } = useScopedLookups(P.attendanceRequest.view);
   const mutations = useAttendanceRequestMutations();
 
@@ -117,6 +113,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const clearAll = () => applyFilters({});
   const toggleStatus = (status: string) => setFilters((previousFilters) => (previousFilters.status === status ? (({ status: _status, ...rest }) => rest)(previousFilters) : { ...previousFilters, status }));
 
+  const statusChips: QuickFilter[] = STATUS_ORDER.map((status) => ({ key: 'status', value: status, label: statusLook(status, tab).label, dot: STATE_LOOK[statusLook(status, tab).state].dot }));
   const noun = tab === 'overtime' ? 'Overtime request' : 'Request';
   const fail = (error: Error) => toast.error(error.message);
   const report = (decision: 'approved' | 'rejected') => (result: { done: number; skipped: { id: number; reason: string }[] }) => {
@@ -154,82 +151,52 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const viewed = viewing === null ? null : (rows.find((row) => row.id === viewing) ?? null);
 
   return (
-    <div>
-      {!embedded && <PageTitle value="Attendance Requests" />}
-      <div className={cn('flex flex-wrap items-center justify-between gap-3', embedded ? 'mb-3' : 'mb-6')}>
-        {!embedded ? <h1 className="text-lg font-semibold">Attendance Requests</h1> : <span />}
-        <div className="flex flex-wrap items-center gap-2">
-          {pinned === undefined && <SearchInput value={searchText} onChange={setSearchText} />}
-          <Button variant="outline" onClick={() => setFilterOpen(true)}>
-            <ListFilter className="size-4" /> Filter
-            {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
-          </Button>
-          {pinned === undefined && can(P.attendanceRequest.create) && employeeId !== null && <Button onClick={() => (tab === 'overtime' ? setForm({ mode: 'create' }) : setDayForm({ mode: 'create' }))}><SquarePlus className="size-4" /> Create</Button>}
-        </div>
-      </div>
-
-      {/* Two main tabs: the kind of request. Whose requests (mine / to decide) is a switch inside the list below. */}
-      <Tabs value={tab} onValueChange={(tabValue) => { setChosenTab(tabValue as RequestTab); setFilters(({ kind: _kind, ...rest }) => rest); selection.clear(); }} className="mb-4">
-        <TabsList look="pill" aria-label="Request type">
-          {TABS.map((tabKind) => (
-            <TabsTrigger key={tabKind} value={tabKind} look="pill" className="group gap-2.5 px-5 py-2 text-sm font-medium">
-              {TAB_LABEL[tabKind]}
-              {waiting[tabKind] > 0 && (
-                <Badge tone="primary" size="dot" className="group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
-                  {waiting[tabKind]}
-                </Badge>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} />
-
-      <div className="rounded-md bg-card p-2 shadow-card">
-        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-3">
-          {views.length > 1 ? (
-            <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as RequestView); selection.clear(); }}>
-              <TabsList look="box" aria-label={`${TAB_LABEL[tab]} list`} className="rounded-md border border-border bg-muted/60 p-1">
-                {views.map((tabView) => (
-                  <TabsTrigger key={tabView} value={tabView} look="box" className="gap-2 rounded-[5px] border-transparent bg-transparent px-3.5 py-1.5 text-[13px] data-[state=active]:bg-card data-[state=active]:shadow-sm">
-                    {VIEW_LABEL[tabView]}
-                    {tabView === 'team' && waiting[tab] > 0 && <TabCount value={waiting[tab]} />}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          ) : <span />}
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-            {STATUS_ORDER.map((status) => (
-              <Button key={status} variant="outline" size="sm" aria-pressed={filters.status === status} onClick={() => toggleStatus(status)}
-                className={cn('h-[34px] px-4', filters.status === status && 'border-primary text-primary')}>
-                <span className={cn('size-3 rounded-full', STATE_LOOK[statusLook(status, tab).state].dot)} /> {statusLook(status, tab).label}
-              </Button>
+    <ListPage<AttendanceRequest>
+      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title="Attendance Requests" embedded={embedded}
+      searchText={searchText} onSearch={pinned === undefined ? setSearchText : undefined} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll}
+      createLabel="Create" onCreate={pinned === undefined && can(P.attendanceRequest.create) && employeeId !== null ? () => (tab === 'overtime' ? setForm({ mode: 'create' }) : setDayForm({ mode: 'create' })) : undefined}
+      tabs={(
+        <Tabs value={tab} onValueChange={(tabValue) => { setChosenTab(tabValue as RequestTab); setFilters(({ kind: _kind, ...rest }) => rest); selection.clear(); }} className="mb-4">
+          <TabsList look="pill" aria-label="Request type">
+            {TABS.map((tabKind) => (
+              <TabsTrigger key={tabKind} value={tabKind} look="pill" className="group gap-2.5 px-5 py-2 text-sm font-medium">
+                {TAB_LABEL[tabKind]}
+                {waiting[tabKind] > 0 && (
+                  <Badge tone="primary" size="dot" className="group-data-[state=active]:bg-white group-data-[state=active]:text-primary" aria-label={`${waiting[tabKind]} waiting`}>
+                    {waiting[tabKind]}
+                  </Badge>
+                )}
+              </TabsTrigger>
             ))}
-          </div>
-        </div>
-        {team && (
-          <div className="mx-1 mb-3">
-            <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-              <Button size="sm" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => askApprove(selection.picked)}>Approve Selected</Button>
-              <Button size="sm" variant="destructive" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => setRejecting(selection.picked)}>Reject Selected</Button>
-            </SelectionBar>
-          </div>
-        )}
-        {list.isError ? (
-          <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-        ) : (
-          <DataTable<AttendanceRequest>
-            rows={rows} loading={list.isPending} primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(tab)} rowAccent={(row) => STATE_LOOK[statusLook(row.status, row.kind).state].edge}
-            rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}
-            selection={team ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
-            empty={<EmptyState title={tab === 'overtime' ? 'No overtime requests found' : 'No attendance requests found'}>{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
-          />
-        )}
-        {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
-      </div>
-
+          </TabsList>
+        </Tabs>
+      )}
+      viewSwitch={views.length > 1 ? (
+        <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as RequestView); selection.clear(); }}>
+          <TabsList look="box" aria-label={`${TAB_LABEL[tab]} list`} className="rounded-md border border-border bg-muted/60 p-1">
+            {views.map((tabView) => (
+              <TabsTrigger key={tabView} value={tabView} look="box" className="gap-2 rounded-[5px] border-transparent bg-transparent px-3.5 py-1.5 text-[13px] data-[state=active]:bg-card data-[state=active]:shadow-sm">
+                {VIEW_LABEL[tabView]}
+                {tabView === 'team' && waiting[tab] > 0 && <TabCount value={waiting[tab]} />}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      ) : undefined}
+      quickFilters={<QuickFilters label="Status" items={statusChips} values={filters as Record<string, string | undefined>} onToggle={(_key, value) => toggleStatus(value)} />}
+      selectionBar={team && (
+        <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
+          <Button size="sm" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => askApprove(selection.picked)}>Approve Selected</Button>
+          <Button size="sm" variant="destructive" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => setRejecting(selection.picked)}>Reject Selected</Button>
+        </SelectionBar>
+      )}
+      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(tab)} rowAccent={(row) => STATE_LOOK[statusLook(row.status, row.kind).state].edge}
+      rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}
+      selection={team ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
+      emptyTitle={tab === 'overtime' ? 'No overtime requests found' : 'No attendance requests found'}
+      pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
+    >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendance Requests" sections={sections} values={filterValues} onApply={applyFilters} />
       {viewed && (
         <RecordDetailDialog onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
@@ -245,6 +212,6 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
         onConfirm={reject} onOpenChange={(open) => !open && setRejecting(null)} />
       <ActionDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Yes, Approve'} busy={mutations.remove.isPending || mutations.decide.isPending || mutations.bulk.isPending}
         onConfirm={() => (confirm?.kind === 'delete' ? remove() : confirm && approve(confirm.ids))} onOpenChange={(open) => !open && setConfirm(null)} />
-    </div>
+    </ListPage>
   );
 }

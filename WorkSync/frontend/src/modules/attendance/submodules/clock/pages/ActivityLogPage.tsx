@@ -1,26 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ListFilter } from 'lucide-react';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { cn } from '@/lib/cn';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useActivities } from '@/hooks/queries/attendance/useActivities';
 import { usePermission } from '@/hooks/auth/usePermission';
-import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { SearchInput } from '@/components/common/SearchInput';
 import { Pagination } from '@/components/common/Pagination';
-import { EmptyState } from '@/components/common/EmptyState';
-import { DataTable } from '@/components/common/DataTable';
-import { FilterDrawer, AppliedFilters, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
+import { ListPage } from '@/components/common/ListPage';
+import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ACTIVITY_COLUMNS, ACTIVITY_PRIMARY_COLUMN } from '../constants/activity.columns';
-import { PageTitle } from '@/components/common/PageTitle';
 import { lookupsForView } from '@/utils/people';
 import { activityFilterSections } from '../constants/activity.filters';
 import type { ActivityFilters, ActivityRow, ActivityView } from '../types/clock.types';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 /** /attendance/check-in-check-out: Horilla "Check-in / Check-out Log". One row per session; you see your own, your team's or everyone's by your permission. */
 export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
@@ -44,7 +38,6 @@ export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?
   const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, search, view, page, perPage]);
   useEffect(() => setPage(1), [filters, search, perPage, view]);
   const list = useActivities(params, pinned === undefined || view === 'team');
-  useLiveRefresh(LIVE_TOPICS.attendance, queryKeys.attendance.all);
   const { data: lookups } = useScopedLookups('attendance.activity.view');
 
   const rows = list.data?.data ?? [];
@@ -71,20 +64,12 @@ export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?
   const clearAll = () => applyFilters({});
 
   return (
-    <div>
-      {!embedded && <PageTitle value="Check-in / Check-out Log" />}
-      <div className={cn('flex flex-wrap items-center justify-between gap-3', embedded ? 'mb-3' : 'mb-6')}>
-        {!embedded ? <h1 className="text-lg font-semibold">Check-in / Check-out Log</h1> : <span />}
-        <div className="flex flex-wrap items-center gap-2">
-          {pinned === undefined && <SearchInput value={searchText} onChange={setSearchText} />}
-          <Button variant="outline" onClick={() => setFilterOpen(true)}>
-            <ListFilter className="size-4" /> Filter
-            {chips.length > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{chips.length}</span>}
-          </Button>
-        </div>
-      </div>
-
-      {reachesOthers && (
+    <ListPage<ActivityRow>
+      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title="Check-in / Check-out Log" embedded={embedded}
+      searchText={searchText} onSearch={pinned === undefined ? setSearchText : undefined} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll}
+      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={ACTIVITY_PRIMARY_COLUMN} columns={ACTIVITY_COLUMNS} rowAccent={(row) => STATE_LOOK[row.check_out_at ? 'confirmed' : 'working'].edge} emptyTitle="No check-ins or check-outs found"
+      tabs={reachesOthers && (
         <Tabs value={chosenView} onValueChange={(tabValue) => setChosenView(tabValue as ActivityView)} className="mb-3">
           <TabsList look="sub" aria-label="Check-in / Check-out Log view">
             <TabsTrigger value="own" look="sub">My Log</TabsTrigger>
@@ -92,25 +77,9 @@ export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?
           </TabsList>
         </Tabs>
       )}
-
-      <AppliedFilters items={chips} onRemove={removeFilter} onClearAll={clearAll} />
-
-      <div className="rounded-md bg-card p-2 shadow-card">
-        {list.isError ? (
-          <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-        ) : (
-          <DataTable<ActivityRow>
-            rows={rows}
-            loading={list.isPending}
-            empty={<EmptyState title="No check-ins or check-outs found">{chips.length > 0 && <Button variant="link" className="text-xs" onClick={clearAll}>Clear filters</Button>}</EmptyState>}
-            primaryColumn={ACTIVITY_PRIMARY_COLUMN}
-            columns={ACTIVITY_COLUMNS}
-          />
-        )}
-        {total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
-      </div>
-
+      pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
+    >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Check-in / Check-out Log" sections={sections} values={filterValues} onApply={applyFilters} />
-    </div>
+    </ListPage>
   );
 }

@@ -1,17 +1,13 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Ban, CircleCheck, EllipsisVertical, KeyRound, LogOut, ShieldCheck, SquarePlus, Unlock } from 'lucide-react';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { Ban, CircleCheck, EllipsisVertical, KeyRound, LogOut, ShieldCheck, Unlock } from 'lucide-react';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useAccountMutations, useAccounts, useAssignableRoles } from '@/hooks/queries/settings/useAccounts';
-import { DataTable } from '@/components/common/DataTable';
-import { SearchInput } from '@/components/common/SearchInput';
+import { ListPage } from '@/components/common/ListPage';
+import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { Pagination } from '@/components/common/Pagination';
-import { EmptyState } from '@/components/common/EmptyState';
-import { Button } from '@/components/ui/button';
-import { Select } from '@/components/ui/select';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ACCOUNT_COLUMNS, ACCOUNT_PRIMARY_COLUMN } from '../constants/columns';
@@ -19,6 +15,14 @@ import { CreateAccountDialog } from '../components/CreateAccountDialog';
 import { EditRolesDialog } from '../components/EditRolesDialog';
 import { TemporaryPasswordDialog } from '../components/TemporaryPasswordDialog';
 import type { Account, AccountStatus, TemporaryPassword } from '../types/account.types';
+import { STATE_LOOK } from '@/components/common/stateColors';
+
+/** The status chips above the list (the same words as the account's status). */
+const STATUS_CHIPS: QuickFilter[] = [
+  { key: 'status', value: 'active', label: 'Active', dot: 'bg-online' },
+  { key: 'status', value: 'inactive', label: 'Inactive', dot: 'bg-offline' },
+  { key: 'status', value: 'locked', label: 'Locked', dot: 'bg-warning' },
+];
 
 type Confirm = { kind: 'reset' | 'deactivate' | 'activate' | 'revoke'; account: Account } | null;
 
@@ -31,7 +35,6 @@ const CONFIRM_TEXT: Record<NonNullable<Confirm>['kind'], { label: string; messag
 
 /** Settings → Users & logins: who can sign in, with which roles. HR creates logins; there is no email step yet. */
 export default function UserListPage() {
-  useDocumentTitle('Users & logins');
   const { can } = usePermission();
   const { data: session } = useCurrentUser();
   const [searchText, setSearchText] = useState('');
@@ -87,43 +90,17 @@ export default function UserListPage() {
     </DropdownMenu>
   ) : undefined;
 
+  const rows = list.data?.data ?? [];
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[17px] font-semibold">Users &amp; logins</h2>
-          <p className="text-xs text-muted-foreground">Who can sign in to WorkSync and which roles they hold.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={searchText} onChange={(value) => { setSearchText(value); setPage(1); }} placeholder="Search name, username, email" />
-          <Select aria-label="Filter by status" className="w-36" value={status} onChange={(event) => { setStatus(event.target.value as AccountStatus | ''); setPage(1); }}>
-            <option value="">All logins</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="locked">Locked</option>
-          </Select>
-          {can(P.account.create) && <Button onClick={() => setCreating(true)}><SquarePlus className="size-4" /> Create login</Button>}
-        </div>
-      </div>
-
-      <div className="rounded-md bg-card p-2 shadow-card">
-        {list.isError ? (
-          <EmptyState title={(list.error as Error).message}><Button variant="link" onClick={() => void list.refetch()}>Retry</Button></EmptyState>
-        ) : (
-          <DataTable<Account>
-            rows={list.data?.data ?? []}
-            loading={list.isPending}
-            empty={<EmptyState title="No logins found" />}
-            primaryColumn={ACCOUNT_PRIMARY_COLUMN}
-            columns={ACCOUNT_COLUMNS}
-            rowActions={rowActions}
-            actionsWidth={rowActions ? 64 : undefined}
-          />
-        )}
-      </div>
-      {!!list.data?.total && (
-        <div className="mt-4">
-          <Pagination page={page} perPage={perPage} total={list.data.total} onPage={setPage} onPerPage={(currentPerPage) => { setPerPage(currentPerPage); setPage(1); }} />
-        </div>
-      )}
-
+    <ListPage<Account>
+      title="Users & logins" summary={<p className="-mt-4 mb-4 text-xs text-muted-foreground">Who can sign in to WorkSync and which roles they hold.</p>}
+      searchText={searchText} onSearch={(value) => { setSearchText(value); setPage(1); }} searchPlaceholder="Search name, username, email"
+      createLabel="Create login" onCreate={can(P.account.create) ? () => setCreating(true) : undefined}
+      quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ status }} onToggle={(_key, value) => { setStatus(status === value ? '' : (value as AccountStatus)); setPage(1); }} />}
+      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={ACCOUNT_PRIMARY_COLUMN} columns={ACCOUNT_COLUMNS} rowAccent={(account) => STATE_LOOK[account.locked ? 'rejected' : account.is_active ? 'confirmed' : 'none'].edge} emptyTitle="No logins found" rowActions={rowActions} actionsWidth={rowActions ? 64 : undefined}
+      pagination={!!list.data?.total && <Pagination page={page} perPage={perPage} total={list.data.total} onPage={setPage} onPerPage={(currentPerPage) => { setPerPage(currentPerPage); setPage(1); }} />}
+    >
       <CreateAccountDialog open={creating} onClose={() => setCreating(false)} onCreated={setTemp} />
       <EditRolesDialog account={editing} onClose={() => setEditing(null)} />
       <TemporaryPasswordDialog data={temp} onClose={() => setTemp(null)} />
@@ -131,6 +108,6 @@ export default function UserListPage() {
         confirmLabel={confirm ? CONFIRM_TEXT[confirm.kind].label : ''}
         message={confirm ? CONFIRM_TEXT[confirm.kind].message(confirm.account.full_name) : ''}
         onConfirm={runConfirm} />
-    </div>
+    </ListPage>
   );
 }

@@ -13,11 +13,12 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { REQUEST_COLUMNS, REQUEST_PRIMARY_COLUMN } from '../constants/requestAllocation.columns';
-import { REQUEST_CHIPS } from '../constants/requestAllocation.status';
+import { REQUEST_CHIPS, REQUEST_STATUS } from '../constants/requestAllocation.status';
 import type { AssetRequest } from '../types/requestAllocation.types';
 import { ApproveRequestDialog } from './ApproveRequestDialog';
 import { PhotoLink, RequestExtra } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 
 /** Request and Allocation → Asset Requests: everyone's requests. HR manager and Admin give a unit (asset, then serial number) or reject with a reason; HR executive only looks. */
@@ -46,7 +47,7 @@ export function AssetRequestsTab({ tabs }: { tabs: ReactNode }) {
     <ListPage<AssetRequest>
       live={ASSETS_LIVE} columnsKey="assets.requests" hiddenColumns={['created_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
-      primaryColumn={REQUEST_PRIMARY_COLUMN} columns={REQUEST_COLUMNS} emptyTitle="No asset requests found" onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={REQUEST_PRIMARY_COLUMN} columns={REQUEST_COLUMNS} rowAccent={(row) => STATE_LOOK[REQUEST_STATUS[row.status].state].edge} emptyTitle="No asset requests found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={REQUEST_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (mayDecide ? 64 : 0) + 28}
       rowActions={mayDecide ? (row) => (row.can.approve ? (

@@ -14,6 +14,7 @@ import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import type { LeaveType, LeaveTypeParams } from '../types/leaveType.types';
 import { LEAVE_TYPE_COLUMNS, LEAVE_TYPE_FILTER_SECTIONS, LEAVE_TYPE_PRIMARY_COLUMN } from '../constants/leaveType.columns';
 import { LeaveTypeFormDialog, type LeaveTypeFormTarget } from '../components/LeaveTypeFormDialog';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 /**
  * Leave → Leave Types: what employees can take and the rules around it. HR Manager maintains them; everyone can read them. A type that should no
@@ -53,7 +54,7 @@ export default function LeaveTypesPage() {
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.leaveType.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={LEAVE_TYPE_COLUMNS} emptyTitle="No leave types found"
+      primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={LEAVE_TYPE_COLUMNS} rowAccent={(row) => STATE_LOOK[row.is_active ? 'confirmed' : 'none'].edge} emptyTitle="No leave types found"
       actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(mayEdit || mayDelete) ? (row) => (
         <>

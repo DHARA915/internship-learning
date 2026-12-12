@@ -13,10 +13,11 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { RETURN_COLUMNS, RETURN_PRIMARY_COLUMN } from '../constants/requestAllocation.columns';
-import { CONDITION_OUTCOME, RETURN_CHIPS } from '../constants/requestAllocation.status';
+import { CONDITION_OUTCOME, RETURN_CHIPS, RETURN_STATUS } from '../constants/requestAllocation.status';
 import type { AssetReturn } from '../types/requestAllocation.types';
 import { DetailLine, PhotoLink } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
+import { STATE_LOOK } from '@/components/common/stateColors';
 
 
 /** Request and Allocation → Return Requests: the assets employees give back. A row opens its details, where HR manager and Admin accept or reject; HR executive only looks. */
@@ -54,7 +55,7 @@ export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
     <ListPage<AssetReturn>
       live={ASSETS_LIVE} columnsKey="assets.returns" hiddenColumns={['assigned_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       rows={rows} loading={returns.isPending} error={returns.isError ? (returns.error as Error) : null} onRetry={() => void returns.refetch()}
-      primaryColumn={RETURN_PRIMARY_COLUMN} columns={RETURN_COLUMNS} emptyTitle="No return requests found" onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={RETURN_PRIMARY_COLUMN} columns={RETURN_COLUMNS} rowAccent={(row) => STATE_LOOK[RETURN_STATUS[row.status].state].edge} emptyTitle="No return requests found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={RETURN_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (mayDecide ? 64 : 0) + 28}
       rowActions={mayDecide ? (row) => (row.can.approve ? (

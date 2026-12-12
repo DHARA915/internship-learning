@@ -1,28 +1,26 @@
 import { useMemo, useState } from 'react';
 import { Archive, ArchiveRestore, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
-import { DataTable, RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
+import { RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
+import { ListPage } from '@/components/common/ListPage';
+import { QuickFilters } from '@/components/common/QuickFilters';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { ColumnChooser } from '@/components/common/ColumnChooser';
-import { AppliedFilters, FilterDrawer, describeFilters, type FilterSection } from '@/components/common/FilterDrawer';
+import { FilterDrawer, describeFilters, type FilterSection } from '@/components/common/FilterDrawer';
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
-import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useRotationAssignMutations, useRotationAssigns, useRotationOptions } from '@/hooks/queries/employee/useRotationAssigns';
 import { formatDate } from '@/utils/date';
 import { useRequestList } from '../../requests/hooks/useRequestList';
 import { RequestViewTabs } from '../../requests/components/RequestViewTabs';
-import { StatusLegend } from '../../requests/components/StatusLegend';
+import { statusQuickFilters } from '../../requests/constants/statusChips';
 import { PersonCell } from '../../requests/components/requestCells';
 import { personLabel } from '../../requests/components/personLabel';
 import { BASED_ON_LABEL, ROTATION_CONFIG } from '../constants/rotationAssign.config';
 import { GROUP_BY, rotationFilterSections } from '../constants/rotationAssign.filters';
 import type { RotationAssign, RotationAssignListParams, RotationAssignStatus, RotationAssignView, RotationKind, RotationSortKey } from '../types/rotationAssign.types';
-import { WorkScheduleToolbar } from './WorkScheduleToolbar';
+import { WorkScheduleMenu } from './WorkScheduleToolbar';
 import { RotationAssignFormDialog, type RotationFormTarget } from './RotationAssignFormDialog';
 
 type Row = RotationAssign;
@@ -43,6 +41,7 @@ const STATUS_STYLE: Record<RotationAssignStatus, { label: string; dot: string; e
   inactive: { label: 'Inactive', dot: 'bg-text-soft', edge: 'border-l-border' },
 };
 const STATUS_ORDER: RotationAssignStatus[] = ['active', 'inactive'];
+const STATUS_CHIPS = statusQuickFilters(STATUS_ORDER, STATUS_STYLE);
 const NOTE: Record<RotationAssignView, string> = {
   team: 'Assign and manage the rotations of your team. Inactive (archived) ones no longer rotate: Un-Archive starts them again.',
   mine: 'Your own rotation. It is set by your reporting manager or HR, so you can view it here but not change it.',
@@ -127,7 +126,6 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
     { key: 'next_switch', header: 'Next Switch', width: 115, text: (rotationAssign) => (rotationAssign.next_switch ? formatDate(rotationAssign.next_switch) : '-') },
     { key: 'next', header: rotationConfig.nextLabel, width: 135, text: (rotationAssign) => rotationAssign.next_item?.name ?? '-' },
   ], [rotationConfig]);
-  const layout = useColumnLayout(allColumns, rotationConfig.columnsKey);
 
   const actions = (rotationAssign: Row) => (
     <>
@@ -142,41 +140,36 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
   const grouping = list.groupBy ? GROUP_BY[list.groupBy] : undefined;
 
   return (
-    <section aria-label={rotationConfig.title} className="overflow-hidden rounded-md border border-border">
-      <WorkScheduleToolbar title={rotationConfig.title} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length}
-        onFilter={() => list.setFilterOpen(true)} onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
-        actions={{
-          selectedCount: sel.picked.length,
-          onArchive: allowed.edit ? () => bulk('archive') : undefined,
-          onUnarchive: allowed.edit ? () => bulk('unarchive') : undefined,
-          onDelete: allowed.delete ? () => bulk('delete') : undefined,
-        }} />
-      <div className="p-2 sm:px-2.5">
-        <RequestViewTabs<RotationAssignView> label={rotationConfig.title} views={views} value={chosenView} labels={VIEW_LABEL[kind]} onChange={(rotationAssignView) => { setView(rotationAssignView); sel.clear(); }} />
-        {view && <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{NOTE[view]}</p>}
-        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
-          <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />
-          <StatusLegend order={STATUS_ORDER} styles={STATUS_STYLE} active={list.filters.status} onToggle={list.toggleStatus} />
-        </div>
-        <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
-        {query.error
-          ? <EmptyState title={query.error.message}><Button variant="link" onClick={() => void query.refetch()}>Retry</Button></EmptyState>
-          : (
-            <DataTable<Row>
-              rows={rows} loading={query.isLoading}
-              empty={<EmptyState title={list.search || chips.length ? `No ${rotationConfig.noun.toLowerCase()}s match` : 'No records available at the moment'} />}
-              primaryColumn={primaryColumn} columns={layout.columns}
-              actionsHeader={<ColumnChooser {...layout.chooser} locked={primaryColumn} />} sort={list.sort} onSort={list.toggleSort}
-              selection={showActions ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (rotationAssign) => rotationAssign.employee.name } : undefined}
-              groupBy={grouping && ((rotationAssign) => ({ key: grouping.of(rotationAssign), label: grouping.of(rotationAssign) }))} expandAll={!!list.search}
-              rowActions={showActions ? actions : undefined} actionsWidth={showActions ? 128 : undefined} rowAccent={(rotationAssign) => STATUS_STYLE[rotationAssign.is_active ? 'active' : 'inactive'].edge} maxHeight="calc(100dvh - 360px)" />
-          )}
-      </div>
+    <ListPage<Row>
+      title={rotationConfig.title} embedded columnsKey={rotationConfig.columnsKey}
+      searchText={list.searchText} onSearch={list.setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
+      toolbar={<WorkScheduleMenu actions={{
+        selectedCount: sel.picked.length,
+        onArchive: allowed.edit ? () => bulk('archive') : undefined,
+        onUnarchive: allowed.edit ? () => bulk('unarchive') : undefined,
+        onDelete: allowed.delete ? () => bulk('delete') : undefined,
+      }} />}
+      createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      tabs={(
+        <>
+          <RequestViewTabs<RotationAssignView> label={rotationConfig.title} views={views} value={chosenView} labels={VIEW_LABEL[kind]} onChange={(rotationAssignView) => { setView(rotationAssignView); sel.clear(); }} />
+          {view && <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{NOTE[view]}</p>}
+        </>
+      )}
+      quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ status: list.filters.status }} onToggle={(_key, value) => list.toggleStatus(value)} />}
+      selectionBar={<SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />}
+      rows={rows} loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}
+      primaryColumn={primaryColumn} columns={allColumns} sort={list.sort} onSort={list.toggleSort}
+      selection={showActions ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (rotationAssign) => rotationAssign.employee.name } : undefined}
+      groupBy={grouping && ((rotationAssign) => ({ key: grouping.of(rotationAssign), label: grouping.of(rotationAssign) }))} expandAll={!!list.search}
+      rowActions={showActions ? actions : undefined} actionsWidth={showActions ? 128 : undefined} rowAccent={(rotationAssign) => STATUS_STYLE[rotationAssign.is_active ? 'active' : 'inactive'].edge} maxHeight="calc(100dvh - 360px)"
+      emptyTitle={list.search || chips.length ? `No ${rotationConfig.noun.toLowerCase()}s match` : 'No records available at the moment'}
+    >
       <RotationAssignFormDialog kind={kind} target={form} lockedEmployee={pinned} onClose={() => setForm(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${rotationConfig.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
       <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={busy} message={confirm?.message ?? ''}
         confirmLabel={confirm ? { archive: 'Archive', unarchive: 'Un-Archive', delete: 'Delete' }[confirm.kind] : undefined} onConfirm={run} />
-    </section>
+    </ListPage>
   );
 }

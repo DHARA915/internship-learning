@@ -35,13 +35,6 @@ const slice = createSlice({
     setSearch: (state, value: PayloadAction<string>) => { state.search = value.payload; state.page = 1; state.selectedIds = []; },
     setFilters: (state, value: PayloadAction<ContractFilters>) => { state.filters = value.payload; state.page = 1; state.selectedIds = []; },
     removeFilter: (state, value: PayloadAction<keyof ContractFilters>) => { delete state.filters[value.payload]; state.page = 1; state.selectedIds = []; },
-    /** Quick status buttons (Terminated / Expired / Draft / Active) add or remove one status. */
-    toggleStatus: (state, value: PayloadAction<string>) => {
-      const list = (state.filters.contract_status ?? '').split(',').filter(Boolean);
-      const next = list.includes(value.payload) ? list.filter((currentList) => currentList !== value.payload) : [...list, value.payload];
-      if (next.length) state.filters.contract_status = next.join(','); else delete state.filters.contract_status;
-      state.page = 1; state.selectedIds = [];
-    },
     setPage: (state, value: PayloadAction<number>) => { state.page = value.payload; },
     setPerPage: (state, value: PayloadAction<number>) => { state.perPage = value.payload; state.page = 1; },
     toggleSort: (state, value: PayloadAction<ContractSortKey>) => {
