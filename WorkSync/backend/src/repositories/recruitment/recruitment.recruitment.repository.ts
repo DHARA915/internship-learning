@@ -1,0 +1,140 @@
+import type { Knex } from 'knex';
+import { db } from '../../config/database.js';
+import { escapeLike } from '../../utils/sqlText.js';
+import type { Recruitment, RecruitmentStage } from '../../types/recruitment/recruitment.types.js';
+import type { RecruitmentQuery } from '../../validators/recruitment/recruitment.recruitment.validator.js';
+
+const COLUMNS = [
+  'r.id', 'r.open_job_id', 'j.title as open_job_title', 'r.title', 'r.description', 'r.vacancies', 'r.start_date', 'r.end_date',
+  'r.status', 'r.closed_at', 'r.created_at',
+  db.raw("coalesce((select array_agg(rm.employee_id) from recruitment_managers rm where rm.recruitment_id = r.id), '{}') as manager_ids"),
+  db.raw('(select count(*)::int from recruitment_stages rs where rs.recruitment_id = r.id) as stage_count'),
+];
+
+function base() {
+  return db('recruitments as r').join('open_jobs as j', 'j.id', 'r.open_job_id').select(...COLUMNS);
+}
+
+export const recruitmentRepository = {
+  async list(filters: RecruitmentQuery): Promise<{ rows: Recruitment[]; total: number }> {
+    const query = base();
+    if (filters.search) {
+      const like = escapeLike(filters.search);
+      query.where((builder) => builder.whereILike('r.title', like).orWhereILike('j.title', like));
+    }
+    if (filters.status) query.where('r.status', filters.status);
+    if (filters.open_job_id) query.where('r.open_job_id', filters.open_job_id);
+    const [counted, rows] = await Promise.all([
+      db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('r.id').as('found')),
+      query.clone().orderBy('r.created_at', 'desc').orderBy('r.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
+    ]);
+    return { rows: rows as unknown as Recruitment[], total: Number(counted[0]?.count ?? 0) };
+  },
+
+  async findById(id: number): Promise<Recruitment | undefined> {
+    return base().where('r.id', id).first() as unknown as Promise<Recruitment | undefined>;
+  },
+
+  async openJob(id: number): Promise<{ id: number; status: string; vacancies: number } | undefined> {
+    return db('open_jobs').where({ id }).first('id', 'status', 'vacancies');
+  },
+
+  /** Whether the job already has a recruitment that is still open. */
+  async hasOpenRecruitment(openJobId: number, exceptId?: number): Promise<boolean> {
+    const query = db('recruitments').where({ open_job_id: openJobId, status: 'open' });
+    if (exceptId) query.whereNot('id', exceptId);
+    return !!(await query.first('id'));
+  },
+
+  async create(input: { open_job_id: number; title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null }, managerIds: number[], userId: number): Promise<number> {
+    return db.transaction(async (trx) => {
+      const [created] = await trx('recruitments').insert({ ...input, created_by: userId }).returning('id');
+      const id = created.id as number;
+      await setManagers(trx, id, managerIds);
+      await copyStageTemplates(trx, id);
+      return id;
+    });
+  },
+
+  async update(id: number, input: { title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null; status: string }, managerIds: number[], closing: boolean): Promise<void> {
+    await db.transaction(async (trx) => {
+      await trx('recruitments').where({ id }).update({ ...input, ...(closing ? { closed_at: trx.fn.now() } : {}), updated_at: trx.fn.now() });
+      await setManagers(trx, id, managerIds);
+    });
+  },
+
+  async remove(id: number): Promise<void> {
+    await db('recruitments').where({ id }).delete();
+  },
+
+  async employeesExist(ids: number[]): Promise<Set<number>> {
+    if (!ids.length) return new Set();
+    return new Set((await db('employees').whereIn('id', ids).where('is_active', true).pluck('id')) as number[]);
+  },
+
+  // --- Stages ---
+
+  async listStages(recruitmentId: number): Promise<RecruitmentStage[]> {
+    return stageBase().where('s.recruitment_id', recruitmentId).orderBy('s.sequence') as unknown as Promise<RecruitmentStage[]>;
+  },
+
+  async findStageById(id: number): Promise<RecruitmentStage | undefined> {
+    return stageBase().where('s.id', id).first() as unknown as Promise<RecruitmentStage | undefined>;
+  },
+
+  async findStageBySequence(recruitmentId: number, sequence: number, exceptId?: number): Promise<RecruitmentStage | undefined> {
+    const query = db('recruitment_stages').where({ recruitment_id: recruitmentId, sequence });
+    if (exceptId) query.whereNot('id', exceptId);
+    return query.first();
+  },
+
+  async nextStageSequence(recruitmentId: number): Promise<number> {
+    const last = await db('recruitment_stages').where({ recruitment_id: recruitmentId }).max<{ max: number | null }>('sequence as max').first();
+    return (last?.max ?? 0) + 1;
+  },
+
+  async createStage(recruitmentId: number, input: { name: string; stage_type: string; sequence: number }, managerIds: number[]): Promise<number> {
+    return db.transaction(async (trx) => {
+      const [created] = await trx('recruitment_stages').insert({ recruitment_id: recruitmentId, ...input }).returning('id');
+      const id = created.id as number;
+      await setStageManagers(trx, id, managerIds);
+      return id;
+    });
+  },
+
+  async updateStage(id: number, input: { name: string; stage_type: string; sequence: number }, managerIds: number[]): Promise<void> {
+    await db.transaction(async (trx) => {
+      await trx('recruitment_stages').where({ id }).update({ ...input, updated_at: trx.fn.now() });
+      await setStageManagers(trx, id, managerIds);
+    });
+  },
+
+  async removeStage(id: number): Promise<void> {
+    await db('recruitment_stages').where({ id }).delete();
+  },
+};
+
+function stageBase() {
+  return db('recruitment_stages as s').select(
+    's.id', 's.recruitment_id', 's.name', 's.stage_type', 's.sequence', 's.created_at',
+    db.raw("coalesce((select array_agg(sm.employee_id) from stage_managers sm where sm.stage_id = s.id), '{}') as manager_ids"),
+  );
+}
+
+async function setManagers(trx: Knex.Transaction, recruitmentId: number, managerIds: number[]): Promise<void> {
+  await trx('recruitment_managers').where({ recruitment_id: recruitmentId }).delete();
+  if (managerIds.length) await trx('recruitment_managers').insert(managerIds.map((employee_id) => ({ recruitment_id: recruitmentId, employee_id })));
+}
+
+async function setStageManagers(trx: Knex.Transaction, stageId: number, managerIds: number[]): Promise<void> {
+  await trx('stage_managers').where({ stage_id: stageId }).delete();
+  if (managerIds.length) await trx('stage_managers').insert(managerIds.map((employee_id) => ({ stage_id: stageId, employee_id })));
+}
+
+/** New recruitments start from the standard stage templates (HR can add, edit or remove stages afterwards). */
+async function copyStageTemplates(trx: Knex.Transaction, recruitmentId: number): Promise<void> {
+  const templates = await trx('stage_templates').orderBy('sequence').select('name', 'stage_type', 'sequence');
+  if (templates.length) {
+    await trx('recruitment_stages').insert(templates.map((template) => ({ recruitment_id: recruitmentId, name: template.name, stage_type: template.stage_type, sequence: template.sequence })));
+  }
+}

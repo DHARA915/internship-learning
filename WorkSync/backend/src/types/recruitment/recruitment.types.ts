@@ -44,3 +44,34 @@ export interface OpenJob {
   published_at: string | null;
   created_at: string;
 }
+
+export const RECRUITMENT_STATUSES = ['open', 'closed'] as const;
+export type RecruitmentStatus = (typeof RECRUITMENT_STATUSES)[number];
+
+/** Recruitment → Recruitments: a hiring drive opened for one Open Job, with its own vacancies, dates and stages. */
+export interface Recruitment {
+  id: number;
+  open_job_id: number;
+  open_job_title: string;
+  title: string;
+  description: string | null;
+  vacancies: number;
+  start_date: string | null;
+  end_date: string | null;
+  status: RecruitmentStatus;
+  closed_at: string | null;
+  manager_ids: number[];
+  stage_count: number;
+  created_at: string;
+}
+
+/** Recruitment → Recruitments: one pipeline stage, with the employees who manage it. */
+export interface RecruitmentStage {
+  id: number;
+  recruitment_id: number;
+  name: string;
+  stage_type: StageType;
+  sequence: number;
+  manager_ids: number[];
+  created_at: string;
+}

@@ -1,0 +1,47 @@
+import type { StageType } from '../../configuration/types/recruitmentConfig.types';
+
+export type RecruitmentStatus = 'open' | 'closed';
+
+/** Recruitment → Recruitments: a hiring drive opened for one Open Job, with its own vacancies, dates and stages. */
+export interface Recruitment {
+  id: number;
+  open_job_id: number;
+  open_job_title: string;
+  title: string;
+  description: string | null;
+  vacancies: number;
+  start_date: string | null;
+  end_date: string | null;
+  status: RecruitmentStatus;
+  closed_at: string | null;
+  manager_ids: number[];
+  stage_count: number;
+  created_at: string;
+}
+
+export interface RecruitmentPage { data: Recruitment[]; total: number; page: number; per_page: number }
+
+export interface RecruitmentParams {
+  search?: string; status?: RecruitmentStatus; open_job_id?: string; page: number; per_page: number;
+}
+
+export interface RecruitmentCreateBody {
+  open_job_id: number; title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null; manager_ids: number[];
+}
+
+export interface RecruitmentUpdateBody {
+  title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null; status: RecruitmentStatus; manager_ids: number[];
+}
+
+/** Recruitment → Recruitments: one pipeline stage, with the employees who manage it. */
+export interface RecruitmentStage {
+  id: number;
+  recruitment_id: number;
+  name: string;
+  stage_type: StageType;
+  sequence: number;
+  manager_ids: number[];
+  created_at: string;
+}
+
+export interface RecruitmentStageBody { name: string; stage_type: StageType; sequence?: number; manager_ids: number[] }

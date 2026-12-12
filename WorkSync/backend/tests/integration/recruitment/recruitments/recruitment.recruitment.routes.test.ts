@@ -1,0 +1,196 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../../../src/app.js';
+import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
+import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
+import { recruitmentRepository } from '../../../../src/repositories/recruitment/recruitment.recruitment.repository.js';
+import { liveEvents } from '../../../../src/utils/liveEvents.js';
+import { adminUser } from '../../../fixtures/users.js';
+
+vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
+vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
+  recruitmentRepository: {
+    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), employeesExist: vi.fn(),
+    listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(),
+  },
+}));
+
+const users = vi.mocked(userRepository);
+const access = vi.mocked(accessRepository);
+const recruitments = vi.mocked(recruitmentRepository);
+
+const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
+const VIEW = 'recruitment.recruitment.view';
+const CREATE = 'recruitment.recruitment.create';
+const EDIT = 'recruitment.recruitment.edit';
+const DELETE = 'recruitment.recruitment.delete';
+
+async function signedIn(...keys: string[]) {
+  const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
+  users.findByLogin.mockResolvedValue(user);
+  users.findById.mockResolvedValue(user);
+  access.expand.mockResolvedValue(keys.length
+    ? { roles: [ROLE], grants: keys.map((key) => ({ role_id: 4, key, scope: 'all' })), fields: [] }
+    : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  const agent = request.agent(createApp());
+  await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
+  return agent;
+}
+
+const RECRUITMENT = {
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
+  start_date: '2027-02-01', end_date: null, status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
+};
+const FORM = { open_job_id: 9, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2, start_date: '2027-02-01', end_date: null, manager_ids: [3] };
+const EDIT_FORM = { title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2, start_date: '2027-02-01', end_date: null, status: 'open', manager_ids: [3] };
+
+const STAGE = { id: 1, recruitment_id: 1, name: 'Applied', stage_type: 'initial' as const, sequence: 1, manager_ids: [], created_at: '2027-01-15T09:00:00Z' };
+const STAGE_FORM = { name: 'Applied', stage_type: 'initial', manager_ids: [] };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  recruitments.list.mockResolvedValue({ rows: [RECRUITMENT], total: 1 });
+  recruitments.findById.mockResolvedValue(RECRUITMENT);
+  recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', vacancies: 2 });
+  recruitments.hasOpenRecruitment.mockResolvedValue(false);
+  recruitments.create.mockResolvedValue(1);
+  recruitments.employeesExist.mockResolvedValue(new Set([3]));
+  recruitments.listStages.mockResolvedValue([STAGE]);
+  recruitments.findStageById.mockResolvedValue(STAGE);
+  recruitments.findStageBySequence.mockResolvedValue(undefined);
+  recruitments.nextStageSequence.mockResolvedValue(2);
+  recruitments.createStage.mockResolvedValue(2);
+});
+
+describe('Recruitments: who may do what', () => {
+  it('a viewer reads the list and the details; without the key the answer is 403', async () => {
+    const list = await (await signedIn(VIEW)).get('/api/recruitment/recruitments');
+    expect(list.status).toBe(200);
+    expect(list.body.data[0]).toMatchObject({ title: 'Backend Engineer - Round 1' });
+    expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/1')).status).toBe(200);
+    expect((await (await signedIn('recruitment.candidate.view')).get('/api/recruitment/recruitments')).status).toBe(403);
+  });
+
+  it('a viewer cannot create, edit or delete', async () => {
+    const agent = await signedIn(VIEW);
+    expect((await agent.post('/api/recruitment/recruitments').send(FORM)).status).toBe(403);
+    expect((await agent.put('/api/recruitment/recruitments/1').send(EDIT_FORM)).status).toBe(403);
+    expect((await agent.delete('/api/recruitment/recruitments/1')).status).toBe(403);
+    expect((await agent.post('/api/recruitment/recruitments/1/stages').send(STAGE_FORM)).status).toBe(403);
+    expect(recruitments.create).not.toHaveBeenCalled();
+  });
+
+  it('each action has its own key', async () => {
+    expect((await (await signedIn(CREATE)).post('/api/recruitment/recruitments').send(FORM)).status).toBe(201);
+    expect((await (await signedIn(EDIT)).put('/api/recruitment/recruitments/1').send(EDIT_FORM)).status).toBe(200);
+    expect((await (await signedIn(DELETE)).delete('/api/recruitment/recruitments/1')).status).toBe(200);
+  });
+});
+
+describe('Recruitments: rules', () => {
+  it('opens a recruitment and tells open screens to reload', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
+    expect(res.status).toBe(201);
+    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ open_job_id: 9, title: FORM.title }), [3], 5);
+    expect(publish).toHaveBeenCalledWith('recruitment');
+  });
+
+  it('refuses a job that is not open', async () => {
+    recruitments.openJob.mockResolvedValue({ id: 9, status: 'draft', vacancies: 2 });
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/can only be opened for a job that is Open/);
+  });
+
+  it('refuses a job that already has an open recruitment', async () => {
+    recruitments.hasOpenRecruitment.mockResolvedValue(true);
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already has an open recruitment/);
+  });
+
+  it('refuses a manager who no longer exists', async () => {
+    recruitments.employeesExist.mockResolvedValue(new Set());
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.manager_ids).toMatch(/no longer exists/);
+  });
+
+  it('refuses an end date before the start date', async () => {
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: '2027-01-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.end_date).toMatch(/cannot be before/);
+  });
+
+  it('closing a recruitment records when', async () => {
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'closed' });
+    expect(res.status).toBe(200);
+    expect(recruitments.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'closed' }), [3], true);
+  });
+
+  it('refuses to reopen into a job that already has another open recruitment', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, status: 'closed' });
+    recruitments.hasOpenRecruitment.mockResolvedValue(true);
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already has another open recruitment/);
+  });
+
+  it('a recruitment that no longer exists answers 404', async () => {
+    recruitments.findById.mockResolvedValue(undefined);
+    expect((await (await signedIn()).get('/api/recruitment/recruitments/9')).status).toBe(404);
+    expect((await (await signedIn()).put('/api/recruitment/recruitments/9').send(EDIT_FORM)).status).toBe(404);
+    expect((await (await signedIn()).delete('/api/recruitment/recruitments/9')).status).toBe(404);
+  });
+});
+
+describe('Recruitments: stages', () => {
+  it('lists, creates, edits and removes stages behind the recruitment keys', async () => {
+    const MIDDLE = { ...STAGE, id: 3, sequence: 2, stage_type: 'test' as const };
+    const HIRED = { ...STAGE, id: 2, sequence: 3, stage_type: 'hired' as const };
+    expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/1/stages')).status).toBe(200);
+
+    recruitments.listStages.mockResolvedValue([STAGE, HIRED]);
+    recruitments.nextStageSequence.mockResolvedValue(2);
+    expect((await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send(STAGE_FORM)).status).toBe(201);
+
+    recruitments.listStages.mockResolvedValue([STAGE, MIDDLE, HIRED]);
+    recruitments.findStageById.mockResolvedValue(MIDDLE);
+    expect((await (await signedIn(EDIT)).put('/api/recruitment/recruitments/stages/3').send({ ...STAGE_FORM, name: 'Interview', stage_type: 'interview', sequence: 2 })).status).toBe(200);
+
+    recruitments.findStageById.mockResolvedValue(MIDDLE);
+    expect((await (await signedIn(EDIT)).delete('/api/recruitment/recruitments/stages/3')).status).toBe(200);
+  });
+
+  it('refuses a second stage at an order already used', async () => {
+    recruitments.findStageBySequence.mockResolvedValue(STAGE);
+    const res = await (await signedIn()).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, sequence: 1 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.sequence).toMatch(/already used by/);
+    expect(recruitments.createStage).not.toHaveBeenCalled();
+  });
+
+  it('refuses a first stage that is not "initial" once there is more than one stage', async () => {
+    recruitments.listStages.mockResolvedValue([{ ...STAGE, sequence: 1 }]);
+    const res = await (await signedIn()).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, name: 'Offer', stage_type: 'offer', sequence: 2 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/last stage must be a "Hired"/);
+  });
+
+  it('refuses removing the only "hired" stage, leaving the pipeline without one', async () => {
+    recruitments.listStages.mockResolvedValue([{ ...STAGE, sequence: 1, stage_type: 'initial' }, { ...STAGE, id: 2, sequence: 2, stage_type: 'hired' }]);
+    recruitments.findStageById.mockResolvedValue({ ...STAGE, id: 2, sequence: 2, stage_type: 'hired' });
+    const res = await (await signedIn()).delete('/api/recruitment/recruitments/stages/2');
+    expect(res.status).toBe(409);
+    expect(recruitments.removeStage).not.toHaveBeenCalled();
+  });
+
+  it('a stage that no longer exists answers 404', async () => {
+    recruitments.findStageById.mockResolvedValue(undefined);
+    expect((await (await signedIn()).put('/api/recruitment/recruitments/stages/9').send(STAGE_FORM)).status).toBe(404);
+    expect((await (await signedIn()).delete('/api/recruitment/recruitments/stages/9')).status).toBe(404);
+  });
+});

@@ -1,0 +1,28 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { recruitmentService } from '@/modules/recruitment';
+import type { RecruitmentCreateBody, RecruitmentParams, RecruitmentStageBody, RecruitmentUpdateBody } from '@/modules/recruitment';
+import { queryKeys } from '../queryKeys';
+
+/** The recruitments, paged and filtered. */
+export const useRecruitments = (params: RecruitmentParams, enabled = true) =>
+  useQuery({ queryKey: queryKeys.recruitment.recruitments(params), queryFn: () => recruitmentService.list(params), placeholderData: keepPreviousData, enabled });
+
+export const useRecruitment = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.recruitment.recruitment(id ?? 0), queryFn: () => recruitmentService.get(id!), enabled: id !== null });
+
+export const useRecruitmentStages = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.recruitment.recruitmentStages(id ?? 0), queryFn: () => recruitmentService.listStages(id!), enabled: id !== null });
+
+/** After any change every Recruitments screen reloads (the module's `recruitment` live topic). */
+export function useRecruitmentMutations() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.recruitment.all });
+  return {
+    create: useMutation({ mutationFn: (body: RecruitmentCreateBody) => recruitmentService.create(body), onSuccess: refresh }),
+    update: useMutation({ mutationFn: (input: { id: number; body: RecruitmentUpdateBody }) => recruitmentService.update(input.id, input.body), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: number) => recruitmentService.remove(id), onSuccess: refresh }),
+    createStage: useMutation({ mutationFn: (input: { id: number; body: RecruitmentStageBody }) => recruitmentService.createStage(input.id, input.body), onSuccess: refresh }),
+    updateStage: useMutation({ mutationFn: (input: { stageId: number; body: RecruitmentStageBody }) => recruitmentService.updateStage(input.stageId, input.body), onSuccess: refresh }),
+    removeStage: useMutation({ mutationFn: (stageId: number) => recruitmentService.removeStage(stageId), onSuccess: refresh }),
+  };
+}

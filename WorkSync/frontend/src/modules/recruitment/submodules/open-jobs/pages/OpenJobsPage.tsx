@@ -18,6 +18,7 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { RecruitmentsPanel } from '../../recruitments/components/RecruitmentsPanel';
 import { OpenJobFormDialog, type OpenJobFormTarget } from '../components/OpenJobFormDialog';
 import { OPEN_JOB_COLUMNS, OPEN_JOB_PRIMARY_COLUMN, openJobFilterSections } from '../constants/openJob.columns';
 import { OPEN_JOB_QUICK_FILTERS, OPEN_JOB_STATUS } from '../constants/openJob.status';
@@ -58,6 +59,7 @@ export default function OpenJobsPage() {
   const chips = describeFilters(sections, filters);
   const rows = jobs.data?.data ?? [];
   const allowed = { create: can(P.openJob.create), edit: can(P.openJob.edit), publish: can(P.openJob.publish), delete: can(P.openJob.delete) };
+  const recruitmentPerms = { create: can(P.recruitment.create), edit: can(P.recruitment.edit), delete: can(P.recruitment.delete) };
 
   const togglePublish = (job: OpenJob) => mutations.setPublished.mutate({ id: job.id, isPublished: !job.is_published }, {
     onSuccess: () => toast.success(job.is_published ? `"${job.title}" is off the careers page.` : `"${job.title}" is published on the careers page.`),
@@ -102,7 +104,9 @@ export default function OpenJobsPage() {
             allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', job: viewed }); } },
             allowed.publish && viewed.status === 'open' && { label: viewed.is_published ? 'Unpublish' : 'Publish', variant: 'outline' as const, onClick: () => togglePublish(viewed) },
             allowed.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
-          ]} />
+          ]}>
+          {can(P.recruitment.view) && <RecruitmentsPanel openJobId={viewed.id} jobOpen={viewed.status === 'open'} jobVacancies={viewed.vacancies} can={recruitmentPerms} />}
+        </RecordDetailDialog>
       )}
       <OpenJobFormDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!deleting} confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)}

@@ -1,0 +1,72 @@
+import { useMemo } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { EmployeesField } from '@/components/common/EmployeesField';
+import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
+import { useRecruitmentMutations } from '@/hooks/queries/recruitment/useRecruitments';
+import { RECRUITMENT_STATUS_OPTIONS } from '../constants/recruitment.status';
+import { recruitmentSchema, type RecruitmentValues } from '../schemas/recruitment.schema';
+import type { Recruitment } from '../types/recruitment.types';
+
+export type RecruitmentFormTarget = { mode: 'create'; openJobId: number; vacancies: number } | { mode: 'edit'; recruitment: Recruitment } | null;
+
+const empty = (vacancies: number): RecruitmentValues => ({ title: '', description: '', vacancies: String(vacancies), start_date: '', end_date: '', status: 'open', manager_ids: [] });
+const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
+  title: recruitment.title, description: recruitment.description ?? '', vacancies: String(recruitment.vacancies),
+  start_date: recruitment.start_date ?? '', end_date: recruitment.end_date ?? '', status: recruitment.status, manager_ids: recruitment.manager_ids.map(String),
+});
+
+/** Opens or edits a recruitment (a hiring drive) for one Open Job. Closing is done through `status`, like Open Jobs. */
+export function RecruitmentFormDialog({ target, onClose }: { target: RecruitmentFormTarget; onClose: () => void }) {
+  return (
+    <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
+      {target && <Body key={target.mode === 'edit' ? target.recruitment.id : `create-${target.openJobId}`} target={target} onClose={onClose} />}
+    </Dialog>
+  );
+}
+
+function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>; onClose: () => void }) {
+  const editing = target.mode === 'edit' ? target.recruitment : null;
+  const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
+  const resolver = useMemo(() => zodResolver(recruitmentSchema), []);
+  const { control, handleSubmit, setError } = useForm<RecruitmentValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.vacancies : 1) });
+  const mutations = useRecruitmentMutations();
+  const busy = mutations.create.isPending || mutations.update.isPending;
+  const employees = usePickerEmployees(PERMISSIONS.recruitment.edit);
+
+  const submit = handleSubmit((values) => {
+    const base = {
+      title: values.title.trim(), description: values.description.trim() || null, vacancies: Number(values.vacancies),
+      start_date: values.start_date || null, end_date: values.end_date || null, manager_ids: values.manager_ids.map(Number),
+    };
+    const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
+    if (editing) mutations.update.mutate({ id: editing.id, body: { ...base, status: values.status as Recruitment['status'] } },
+      { onSuccess: () => { toast.success(`"${base.title}" updated.`); onClose(); }, onError: fail });
+    else mutations.create.mutate({ ...base, open_job_id: openJobId },
+      { onSuccess: () => { toast.success(`"${base.title}" opened.`); onClose(); }, onError: fail });
+  });
+
+  return (
+    <DialogContent size="lg" title={editing ? 'Update Recruitment' : 'Open Recruitment'}
+      footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
+        <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer - Round 1" className="sm:col-span-2" />
+        <ControlledField control={control} name="vacancies" type="number" label="Vacancies" required placeholder="2" />
+        {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} />}
+        <ControlledField control={control} name="start_date" type="date" label="Start Date" />
+        <ControlledField control={control} name="end_date" type="date" label="End Date" />
+        <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
+          <EmployeesField id="recruitment-managers" label="Recruitment Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
+            helperText="They can view and edit this recruitment as a whole." />
+        )} />
+        <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
+        <Button variant="bare" type="submit" className="hidden" />
+      </form>
+    </DialogContent>
+  );
+}
