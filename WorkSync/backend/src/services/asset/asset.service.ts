@@ -108,11 +108,8 @@ export const assetService = {
     if (withEmployees.length) {
       throw AppError.conflict(`"${asset.name}" has ${plural(withEmployees.length, 'item')} with employees (${listOf(withEmployees)}), so it can't be deleted. Get ${withEmployees.length === 1 ? 'it' : 'them'} returned first.`);
     }
-    const kept = await repo.history(id);
-    if (kept.requests || kept.handovers) {
-      const parts = [kept.requests && plural(kept.requests, 'request'), kept.handovers && `${plural(kept.handovers, 'hand-over')} of its items`].filter(Boolean).join(' and ');
-      throw AppError.conflict(`"${asset.name}" has ${parts} on record, so it can't be deleted: the history of who held what stays. Mark the items you no longer use as Damaged or Lost to take them out of stock.`);
-    }
+    const handovers = await repo.handovers(id);
+    if (handovers) throw AppError.conflict(`"${asset.name}" has ${plural(handovers, 'hand-over')} of its items on record, so it can't be deleted: the history of who held what stays. Mark the items you no longer use as Damaged or Lost to take them out of stock.`);
     await repo.remove(id);
     await audit(actor, 'asset', 'delete', id, { name: asset.name, items: asset.total });
     assetsChanged();

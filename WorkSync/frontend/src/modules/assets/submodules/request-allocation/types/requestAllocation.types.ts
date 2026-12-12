@@ -12,14 +12,14 @@ export interface ReturnInfo {
 
 /** One of the signed-in employee's own requests; `can` is what the viewer may do with it (the server decides). */
 export interface MyAsset {
-  id: number; asset_id: number; asset_name: string; category_name: string; reason: string; status: RequestStatus; decided_by_name: string | null; decided_at: string | null;
+  id: number; category_id: number; category_name: string; description: string; status: RequestStatus; decided_by_name: string | null; decided_at: string | null;
   decision_reason: string | null; created_at: string; allocation: AllocationInfo | null; return: ReturnInfo | null;
   can: { edit: boolean; delete: boolean; return: boolean; edit_return: boolean; delete_return: boolean };
 }
 
 /** A request in the approver's list. */
 export interface AssetRequest {
-  id: number; employee: AssetPerson; asset_id: number; asset_name: string; category_name: string; available: number; reason: string; status: RequestStatus;
+  id: number; employee: AssetPerson; category_id: number; category_name: string; available: number; description: string; status: RequestStatus;
   decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string; allocation: AllocationInfo | null;
   can: { approve: boolean; reject: boolean };
 }
@@ -31,7 +31,10 @@ export interface AssetReturn {
   can: { approve: boolean; reject: boolean };
 }
 
-export interface AssetChoice { id: number; name: string; category_name: string; available: number }
+/** An asset HR can give, with how many of its units are available. */
+export interface AssetChoice { id: number; name: string; category_id: number; category_name: string; available: number }
+/** A kind of asset the employee can ask for: a category that still has an available unit. */
+export interface CategoryChoice { id: number; name: string; available: number }
 export interface UnitChoice { id: number; asset_id: number; serial_no: string; status: string }
 
 export interface Paged<T> { data: T[]; total: number; page: number; per_page: number }
@@ -39,6 +42,6 @@ export interface MyAssetParams { status?: string; return?: string; search?: stri
 export interface RequestParams { status?: string; search?: string; page: number; per_page: number }
 export interface ReturnParams { status?: string; condition?: string; search?: string; page: number; per_page: number }
 
-export interface RequestBody { asset_id: number; reason: string }
+export interface RequestBody { category_id: number; description: string }
 export interface ReturnBody { return_condition: ReturnCondition; return_date: string; note: string; remove_image?: boolean }
 export interface ApproveBody { asset_id: number; asset_item_id: number }

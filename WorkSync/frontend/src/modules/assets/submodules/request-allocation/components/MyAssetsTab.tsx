@@ -13,17 +13,15 @@ import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
-import { STATE_LOOK } from '@/components/common/stateColors';
 import { formatDate } from '@/utils/date';
-import { MY_ASSET_COLUMNS, MY_ASSET_PRIMARY_COLUMN } from '../constants/requestAllocation.columns';
-import { CONDITION_LABEL, MY_ASSET_CHIPS } from '../constants/requestAllocation.status';
+import { MY_ASSET_COLUMNS, MY_ASSET_PRIMARY_COLUMN, myAssetName } from '../constants/requestAllocation.columns';
+import { CONDITION_LABEL, MY_ASSET_CHIPS, MY_ASSET_RETURN_CHIP } from '../constants/requestAllocation.status';
 import type { MyAsset } from '../types/requestAllocation.types';
 import { AssetRequestDialog, type AssetRequestTarget } from './AssetRequestDialog';
 import { AssetReturnDialog, type AssetReturnTarget } from './AssetReturnDialog';
 import { DetailLine, PhotoLink, RequestExtra } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
 
-const CHIPS = [...MY_ASSET_CHIPS, { key: 'return', value: 'any', label: 'Return', dot: STATE_LOOK.leave.dot, text: STATE_LOOK.leave.text }];
 type Removal = { row: MyAsset; what: 'request' | 'return' } | null;
 
 /** Request and Allocation → My Assets: what the signed-in employee asked for and was given. Change or withdraw while waiting; Return a confirmed asset; change or withdraw the return until HR decides. */
@@ -38,7 +36,8 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
   const [removing, setRemoving] = useState<Removal>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const mutations = useRequestAllocationMutations();
-  const requests = useMyAssets({ status: filters.status || undefined, return: filters.return || undefined, search: search || undefined, page: list.page, per_page: list.perPage });
+  const onlyReturns = filters.status === MY_ASSET_RETURN_CHIP;
+  const requests = useMyAssets({ status: onlyReturns ? undefined : filters.status || undefined, return: onlyReturns ? 'any' : undefined, search: search || undefined, page: list.page, per_page: list.perPage });
   const rows = requests.data?.data ?? [];
   const mayEdit = rows.some((row) => row.can.edit || row.can.edit_return);
   const mayReturn = rows.some((row) => row.can.return);
@@ -60,14 +59,14 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
       createLabel="Request" onCreate={can(P.myAsset.create) ? () => setForm({ mode: 'ask' }) : undefined}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={MY_ASSET_PRIMARY_COLUMN} columns={MY_ASSET_COLUMNS} emptyTitle="You have not asked for any asset" onRowClick={(row) => setViewing(row.id)}
-      quickFilters={<QuickFilters label="Status" items={CHIPS} values={filters} onToggle={list.toggleFilter} />}
+      quickFilters={<QuickFilters label="Status" items={MY_ASSET_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32 + (mayReturn ? 84 : 0) + 28}
       rowActions={mayEdit || mayReturn || mayDelete ? (row) => (
         <>
-          {mayEdit && (row.can.edit || row.can.edit_return ? <RowActionButton label={`Edit ${row.asset_name}`} onClick={() => edit(row)}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
-          {mayDelete && (row.can.delete || row.can.delete_return ? <RowActionButton tone="danger" label={`Delete ${row.asset_name}`} onClick={() => startRemove(row)}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
+          {mayEdit && (row.can.edit || row.can.edit_return ? <RowActionButton label={`Edit ${row.category_name} request`} onClick={() => edit(row)}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
+          {mayDelete && (row.can.delete || row.can.delete_return ? <RowActionButton tone="danger" label={`Delete ${row.category_name} request`} onClick={() => startRemove(row)}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
           {row.can.return && (
-            <Button variant="destructive" size="sm" className="h-7 gap-1 px-2.5" aria-label={`Return ${row.allocation?.asset_name ?? row.asset_name}`} onClick={() => setReturning({ mode: 'return', row })}>
+            <Button variant="destructive" size="sm" className="h-7 gap-1 px-2.5" aria-label={`Return ${myAssetName(row)}`} onClick={() => setReturning({ mode: 'return', row })}>
               <Undo2 className="size-3.5" />Return
             </Button>
           )}
@@ -76,7 +75,7 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       {viewed && (
-        <RecordDetailDialog title={viewed.allocation?.asset_name ?? viewed.asset_name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+        <RecordDetailDialog title={myAssetName(viewed)} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([MY_ASSET_PRIMARY_COLUMN, ...MY_ASSET_COLUMNS], viewed)}
           actions={[
             viewed.can.return && { label: 'Return', variant: 'outline', onClick: () => { setViewing(null); setReturning({ mode: 'return', row: viewed }); } },
@@ -99,8 +98,8 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
       <AssetReturnDialog target={returning} onClose={() => setReturning(null)} />
       <ActionDialog open={!!removing} confirmLabel="Delete" busy={mutations.withdraw.isPending || mutations.withdrawReturn.isPending} onConfirm={remove} onOpenChange={(open) => !open && setRemoving(null)}
         message={removing ? (removing.what === 'request'
-          ? `Are you sure you want to delete your request for ${removing.row.asset_name}? This cannot be undone.`
-          : `Are you sure you want to delete your return of ${removing.row.allocation?.asset_name ?? removing.row.asset_name}? The asset stays with you.`) : ''} />
+          ? `Are you sure you want to delete your request for ${removing.row.category_name}? This cannot be undone.`
+          : `Are you sure you want to delete your return of ${myAssetName(removing.row)}? The asset stays with you.`) : ''} />
     </ListPage>
   );
 }

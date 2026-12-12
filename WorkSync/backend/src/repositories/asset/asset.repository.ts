@@ -110,13 +110,10 @@ export const assetRepository = {
     return rows.map((row) => row.serial_no as string);
   },
 
-  /** What keeps an asset on record: the requests made for it and the times its items were handed over. */
-  async history(assetId: number): Promise<{ requests: number; handovers: number }> {
-    const [requests, handovers] = await Promise.all([
-      db('asset_requests').where({ asset_id: assetId }).count<{ count: string }>('id as count').first(),
-      db('asset_allocations as al').join('asset_items as i', 'i.id', 'al.asset_item_id').where('i.asset_id', assetId).count<{ count: string }>('al.id as count').first(),
-    ]);
-    return { requests: Number(requests?.count ?? 0), handovers: Number(handovers?.count ?? 0) };
+  /** How many times the items of an asset were handed over (a request names only a category, so hand-overs are what keeps an asset on record). */
+  async handovers(assetId: number): Promise<number> {
+    const row = await db('asset_allocations as al').join('asset_items as i', 'i.id', 'al.asset_item_id').where('i.asset_id', assetId).count<{ count: string }>('al.id as count').first();
+    return Number(row?.count ?? 0);
   },
 
   /** How many times one item was handed over. */

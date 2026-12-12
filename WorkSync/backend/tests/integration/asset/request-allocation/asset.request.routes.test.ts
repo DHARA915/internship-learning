@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/asset/asset.request.repository.js', () => ({
   assetRequestRepository: {
-    transaction: vi.fn(), listMine: vi.fn(), findRequest: vi.fn(), askableAssets: vi.fn(), availableCount: vi.fn(), hasOpenRequest: vi.fn(), createRequest: vi.fn(),
+    transaction: vi.fn(), listMine: vi.fn(), findRequest: vi.fn(), askableCategories: vi.fn(), availableCount: vi.fn(), hasOpenRequest: vi.fn(), createRequest: vi.fn(),
     changeRequest: vi.fn(), deleteRequest: vi.fn(), changeReturn: vi.fn(), deleteReturn: vi.fn(), listRequests: vi.fn(), availableItems: vi.fn(), assetChoices: vi.fn(),
     lockRequest: vi.fn(), lockItem: vi.fn(), setItemStatus: vi.fn(), createAllocation: vi.fn(), decideRequest: vi.fn(), findReturn: vi.fn(), listReturns: vi.fn(),
     openAllocation: vi.fn(), hasOpenReturn: vi.fn(), createReturn: vi.fn(), lockReturn: vi.fn(), decideReturn: vi.fn(), closeAllocation: vi.fn(), imageOwner: vi.fn(),
@@ -44,7 +44,7 @@ async function signedIn(...keys: string[]) {
 
 const PERSON = { id: 9, name: 'Hannah Kim', badge_id: 'EMP0009', photo_url: null };
 const BASE = {
-  id: 50, employee_id: 3, employee: { ...PERSON, id: 3 }, asset_id: 1, asset_name: 'Dell Latitude 5440', category_name: 'Laptop', available: 4, reason: 'Slow laptop', status: 'requested' as const,
+  id: 50, employee_id: 3, employee: { ...PERSON, id: 3 }, category_id: 1, category_name: 'Laptop', available: 4, description: 'Slow laptop', status: 'requested' as const,
   decided_by_name: null, decided_at: null, decision_reason: null, created_at: '2026-12-01T00:00:00Z', allocation: null, return: null,
 };
 const ALLOCATION = { id: 8, serial_no: 'LAP-001', asset_name: 'Dell Latitude 5440', assigned_at: '2026-12-02', image_url: null, returned_at: null };
@@ -61,10 +61,10 @@ beforeEach(() => {
   viewerRole = ROLE;
   repo.transaction.mockImplementation(async (work) => work({} as never));
   repo.findRequest.mockResolvedValue(BASE);
-  repo.askableAssets.mockResolvedValue([{ id: 1, name: 'Dell Latitude 5440', category_name: 'Laptop', available: 4 }]);
+  repo.askableCategories.mockResolvedValue([{ id: 1, name: 'Laptop', available: 4 }]);
   repo.hasOpenRequest.mockResolvedValue(false);
   repo.createRequest.mockResolvedValue(50);
-  repo.lockRequest.mockResolvedValue({ id: 50, employee_id: 9, asset_id: 1, status: 'requested' });
+  repo.lockRequest.mockResolvedValue({ id: 50, employee_id: 9, category_id: 1, status: 'requested' });
   repo.lockItem.mockResolvedValue({ id: 20, asset_id: 1, serial_no: 'LAP-002', status: 'available' });
   repo.listMine.mockResolvedValue({ rows: [BASE], total: 1 });
   repo.listRequests.mockResolvedValue({ rows: [THEIRS], total: 1 });
@@ -79,7 +79,7 @@ beforeEach(() => {
 describe('My Assets: who may do what', () => {
   it('refuses a login without the permission', async () => {
     expect((await (await signedIn(REQ.view)).get('/api/assets/my-assets')).status).toBe(403);
-    expect((await (await signedIn(MY.view)).post('/api/assets/my-assets').send({ asset_id: 1, reason: 'x' })).status).toBe(403);
+    expect((await (await signedIn(MY.view)).post('/api/assets/my-assets').send({ category_id: 1, description: 'x' })).status).toBe(403);
   });
 
   it('lists the own requests and offers edit and delete only while waiting', async () => {
@@ -104,7 +104,7 @@ describe('My Assets: who may do what', () => {
 describe('My Assets: ask, change, withdraw', () => {
   it('asks for an asset that has an available unit and publishes a live event', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
-    const res = await (await signedIn(...Object.values(MY))).post('/api/assets/my-assets').send({ asset_id: 1, reason: 'Slow laptop' });
+    const res = await (await signedIn(...Object.values(MY))).post('/api/assets/my-assets').send({ category_id: 1, description: 'Slow laptop' });
     expect(res.status).toBe(201);
     expect(repo.createRequest).toHaveBeenCalledWith(3, 1, 'Slow laptop');
     expect(publish).toHaveBeenCalledWith('assets');
@@ -112,20 +112,20 @@ describe('My Assets: ask, change, withdraw', () => {
 
   it('says why it cannot ask: nothing available, a duplicate, an empty reason', async () => {
     const agent = await signedIn(...Object.values(MY));
-    repo.askableAssets.mockResolvedValue([]);
-    const none = await agent.post('/api/assets/my-assets').send({ asset_id: 1, reason: 'x' });
+    repo.askableCategories.mockResolvedValue([]);
+    const none = await agent.post('/api/assets/my-assets').send({ category_id: 1, description: 'x' });
     expect(none.status).toBe(422);
-    expect(none.body.errors.asset_id).toMatch(/no item available/i);
-    repo.askableAssets.mockResolvedValue([{ id: 1, name: 'Dell', category_name: 'Laptop', available: 1 }]);
+    expect(none.body.errors.category_id).toMatch(/No item of this category/i);
+    repo.askableCategories.mockResolvedValue([{ id: 1, name: 'Laptop', available: 1 }]);
     repo.hasOpenRequest.mockResolvedValue(true);
-    expect((await agent.post('/api/assets/my-assets').send({ asset_id: 1, reason: 'x' })).body.errors.asset_id).toMatch(/already have a waiting request/i);
+    expect((await agent.post('/api/assets/my-assets').send({ category_id: 1, description: 'x' })).body.errors.category_id).toMatch(/already have a waiting request/i);
     repo.hasOpenRequest.mockResolvedValue(false);
-    expect((await agent.post('/api/assets/my-assets').send({ asset_id: 1, reason: '  ' })).status).toBe(422);
+    expect((await agent.post('/api/assets/my-assets').send({ category_id: 1, description: '  ' })).status).toBe(422);
   });
 
   it('changes and deletes a waiting request', async () => {
     const agent = await signedIn(...Object.values(MY));
-    expect((await agent.put('/api/assets/my-assets/50').send({ asset_id: 1, reason: 'New reason' })).status).toBe(200);
+    expect((await agent.put('/api/assets/my-assets/50').send({ category_id: 1, description: 'New reason' })).status).toBe(200);
     expect(repo.changeRequest).toHaveBeenCalled();
     expect((await agent.delete('/api/assets/my-assets/50')).status).toBe(200);
     expect(repo.deleteRequest).toHaveBeenCalled();
@@ -134,7 +134,7 @@ describe('My Assets: ask, change, withdraw', () => {
   it('refuses to change or delete a decided request (decisions are final)', async () => {
     const agent = await signedIn(...Object.values(MY));
     repo.findRequest.mockResolvedValue(HELD);
-    expect((await agent.put('/api/assets/my-assets/50').send({ asset_id: 1, reason: 'x' })).status).toBe(409);
+    expect((await agent.put('/api/assets/my-assets/50').send({ category_id: 1, description: 'x' })).status).toBe(409);
     expect((await agent.delete('/api/assets/my-assets/50')).status).toBe(409);
     repo.findRequest.mockResolvedValue({ ...BASE, status: 'rejected' as const });
     expect((await agent.delete('/api/assets/my-assets/50')).status).toBe(409);
@@ -142,9 +142,9 @@ describe('My Assets: ask, change, withdraw', () => {
   });
 
   it('refuses when the status changed under the lock', async () => {
-    repo.lockRequest.mockResolvedValue({ id: 50, employee_id: 3, asset_id: 1, status: 'approved' });
+    repo.lockRequest.mockResolvedValue({ id: 50, employee_id: 3, category_id: 1, status: 'approved' });
     const agent = await signedIn(...Object.values(MY));
-    expect((await agent.put('/api/assets/my-assets/50').send({ asset_id: 1, reason: 'x' })).status).toBe(409);
+    expect((await agent.put('/api/assets/my-assets/50').send({ category_id: 1, description: 'x' })).status).toBe(409);
     expect((await agent.delete('/api/assets/my-assets/50')).status).toBe(409);
   });
 });
@@ -226,7 +226,7 @@ describe('Asset Requests: approve and reject', () => {
     expect((await approve(agent, { asset_id: 1, asset_item_id: 20 })).body.errors.asset_item_id).toMatch(/does not belong/);
     expect((await approve(agent, { asset_id: 1 })).status).toBe(422);
     repo.lockItem.mockResolvedValue({ id: 20, asset_id: 1, serial_no: 'LAP-002', status: 'available' });
-    repo.lockRequest.mockResolvedValue({ id: 51, employee_id: 9, asset_id: 1, status: 'approved' });
+    repo.lockRequest.mockResolvedValue({ id: 51, employee_id: 9, category_id: 1, status: 'approved' });
     expect((await approve(agent, { asset_id: 1, asset_item_id: 20 })).status).toBe(409);
     repo.findRequest.mockResolvedValue({ ...THEIRS, status: 'rejected' as const });
     expect((await approve(agent, { asset_id: 1, asset_item_id: 20 })).status).toBe(409);
@@ -330,7 +330,7 @@ describe('The HR ladder applies to asset decisions', () => {
   it('the Super Admin may decide an HR executive\'s request', async () => {
     rankOnly({ 77: HR_EXECUTIVE_RANK });
     repo.findRequest.mockResolvedValue(ABOVE);
-    repo.lockRequest.mockResolvedValue({ id: 61, employee_id: 77, asset_id: 1, status: 'requested' });
+    repo.lockRequest.mockResolvedValue({ id: 61, employee_id: 77, category_id: 1, status: 'requested' });
     expect((await (await signedIn()).post('/api/assets/requests/61/reject').send({ reason: 'Out of stock' })).status).toBe(200);
   });
 });

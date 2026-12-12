@@ -40,10 +40,10 @@ async function findOwn(access: ResolvedAccess, id: number): Promise<RequestFacts
   return request;
 }
 
-/** The asset can be asked for: it exists and still has a unit to give. */
-async function requireAskable(assetId: number, assetErrors = 'asset_id') {
-  const choices = await repo.askableAssets();
-  if (!choices.some((choice) => choice.id === assetId)) throw invalid({ [assetErrors]: 'This asset has no item available right now. Choose another asset or ask again later.' });
+/** The category can be asked for: it exists and still has an available unit to give. */
+async function requireAskable(categoryId: number) {
+  const choices = await repo.askableCategories();
+  if (!choices.some((choice) => choice.id === categoryId)) throw invalid({ category_id: 'No item of this category is available right now. Choose another category or ask again later.' });
 }
 
 /** Assets → Request and Allocation → My Assets: the employee's own requests, the unit they were given and the returns they make. */
@@ -60,20 +60,20 @@ export const myAssetService = {
     return toMyAsset(await findOwn(access, id), access);
   },
 
-  /** The assets that can be asked for now (those with an available item). */
+  /** The categories that can be asked for now (those with an available item). */
   async choices(access: ResolvedAccess) {
     accessService.require(access, keys.create);
-    return { data: await repo.askableAssets() };
+    return { data: await repo.askableCategories() };
   },
 
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const employeeId = ownerOf(actor.access);
     const input = parseFormData(assetRequestFormSchema, body);
-    await requireAskable(input.asset_id);
-    if (await repo.hasOpenRequest(employeeId, input.asset_id)) throw invalid({ asset_id: 'You already have a waiting request for this asset. Edit that one instead.' });
-    const id = await repo.createRequest(employeeId, input.asset_id, input.reason);
-    await audit(actor, 'my_asset', 'create', id, { asset_id: input.asset_id });
+    await requireAskable(input.category_id);
+    if (await repo.hasOpenRequest(employeeId, input.category_id)) throw invalid({ category_id: 'You already have a waiting request for this category. Edit that one instead.' });
+    const id = await repo.createRequest(employeeId, input.category_id, input.description);
+    await audit(actor, 'my_asset', 'create', id, { category_id: input.category_id });
     assetsChanged();
     return this.get(actor.access, id);
   },
@@ -84,14 +84,14 @@ export const myAssetService = {
     const before = await findOwn(actor.access, id);
     if (before.status !== 'requested') throw AppError.conflict('Only a request that is still waiting can be changed. Once it is decided it is final: ask again if needed.');
     const input = parseFormData(assetRequestFormSchema, body);
-    if (input.asset_id !== before.asset_id) await requireAskable(input.asset_id);
-    if (await repo.hasOpenRequest(before.employee_id, input.asset_id, id)) throw invalid({ asset_id: 'You already have a waiting request for this asset.' });
+    if (input.category_id !== before.category_id) await requireAskable(input.category_id);
+    if (await repo.hasOpenRequest(before.employee_id, input.category_id, id)) throw invalid({ category_id: 'You already have a waiting request for this category.' });
     await repo.transaction(async (trx) => {
       const locked = await repo.lockRequest(id, trx);
       if (locked?.status !== 'requested') throw AppError.conflict('This request was just decided. Reload to see the result.');
-      await repo.changeRequest(id, input.asset_id, input.reason, trx);
+      await repo.changeRequest(id, input.category_id, input.description, trx);
     });
-    await audit(actor, 'my_asset', 'update', id, { asset_id: input.asset_id });
+    await audit(actor, 'my_asset', 'update', id, { category_id: input.category_id });
     assetsChanged();
     return this.get(actor.access, id);
   },
@@ -108,7 +108,7 @@ export const myAssetService = {
       return true;
     });
     if (!removed) throw AppError.conflict('This request was just decided, so it can\'t be deleted. Reload to see the result.');
-    await audit(actor, 'my_asset', 'delete', id, { asset_id: before.asset_id });
+    await audit(actor, 'my_asset', 'delete', id, { category_id: before.category_id });
     assetsChanged();
     return { id };
   },

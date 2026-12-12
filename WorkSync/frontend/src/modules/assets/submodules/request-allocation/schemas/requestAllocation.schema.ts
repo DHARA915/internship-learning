@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-/** Ask for an asset (also the change while it waits). */
+/** Ask for a kind of asset and say what for (also the change while it waits); HR chooses the asset and the unit. */
 export const requestSchema = z.object({
-  asset_id: z.string().min(1, 'Choose an asset'),
-  reason: z.string().trim().min(1, 'Enter why you need it').max(1000, 'Use at most 1000 characters'),
+  category_id: z.string().min(1, 'Choose an asset category'),
+  description: z.string().trim().min(1, 'Enter a description of what you need and why').max(1000, 'Use at most 1000 characters'),
 });
 export type RequestValues = z.infer<typeof requestSchema>;
 

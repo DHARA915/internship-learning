@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { EMPLOYEE_NAME, escapeLike } from '../../utils/sqlText.js';
 import { db } from '../../config/database.js';
 import type {
-  AssetAllocationInfo, AssetChoice, AssetItem, AssetPerson, AssetRequestStatus, AssetReturnInfo, AssetReturnRow, MyAsset, ReturnCondition,
+  AssetAllocationInfo, AssetChoice, AssetItem, CategoryChoice, AssetPerson, AssetRequestStatus, AssetReturnInfo, AssetReturnRow, MyAsset, ReturnCondition,
 } from '../../types/asset/asset.types.js';
 import type { AssetRequestQuery, AssetReturnQuery, MyAssetQuery } from '../../validators/asset/asset.request.validator.js';
 
@@ -15,22 +15,22 @@ const LATEST_RETURN = 'left join lateral (select x.* from asset_returns x where 
 
 /** One request with its employee, asset, the unit given (if approved) and its latest return: the shape the three lists read. */
 function requestBase(executor: Executor) {
-  return executor('asset_requests as r').join('employees as e', 'e.id', 'r.employee_id').join('assets as a', 'a.id', 'r.asset_id').join('asset_categories as c', 'c.id', 'a.category_id')
+  return executor('asset_requests as r').join('employees as e', 'e.id', 'r.employee_id').join('asset_categories as c', 'c.id', 'r.category_id')
     .leftJoin('users as u', 'u.id', 'r.decided_by').leftJoin('asset_allocations as al', 'al.request_id', 'r.id').leftJoin('asset_items as i', 'i.id', 'al.asset_item_id')
     .leftJoin('assets as ia', 'ia.id', 'i.asset_id').joinRaw(LATEST_RETURN).leftJoin('users as ru', 'ru.id', 'rt.decided_by');
 }
 
 const REQUEST_COLUMNS = (): (string | Knex.Raw)[] => [
-  'r.id', 'r.employee_id', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'r.asset_id', 'a.name as asset_name', 'c.name as category_name', 'r.reason', 'r.status',
+  'r.id', 'r.employee_id', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'r.category_id', 'c.name as category_name', 'r.description', 'r.status',
   'u.full_name as decided_by_name', STAMP('r.decided_at', 'decided_at'), 'r.decision_reason', STAMP('r.created_at', 'created_at'),
-  db.raw("(select count(*)::int from asset_items x where x.asset_id = r.asset_id and x.status = 'available') as available"),
+  db.raw("(select count(*)::int from asset_items x join assets y on y.id = x.asset_id where y.category_id = r.category_id and x.status = 'available') as available"),
   'al.id as allocation_id', 'i.serial_no', 'ia.name as allocated_asset_name', DATE('al.assigned_at', 'assigned_at'), 'al.image_url as allocation_image_url', DATE('al.returned_at', 'returned_at'),
   'rt.id as return_id', 'rt.return_condition', DATE('rt.return_date', 'return_date'), 'rt.note as return_note', 'rt.image_url as return_image_url', 'rt.status as return_status',
   'rt.decision_reason as return_decision_reason', 'ru.full_name as return_decided_by_name', STAMP('rt.decided_at', 'return_decided_at'), STAMP('rt.created_at', 'return_created_at'),
 ];
 
 interface RawRequest {
-  id: number; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null; asset_id: number; asset_name: string; category_name: string; reason: string;
+  id: number; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null; category_id: number; category_name: string; description: string;
   status: AssetRequestStatus; decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string; available: number;
   allocation_id: number | null; serial_no: string | null; allocated_asset_name: string | null; assigned_at: string | null; allocation_image_url: string | null; returned_at: string | null;
   return_id: number | null; return_condition: ReturnCondition | null; return_date: string | null; return_note: string | null; return_image_url: string | null; return_status: AssetRequestStatus | null;
@@ -42,7 +42,7 @@ export type RequestFacts = Omit<MyAsset, 'can'> & { employee: AssetPerson; avail
 
 const personOf = (row: RawRequest): AssetPerson => ({ id: row.employee_id, name: row.employee_name, badge_id: row.badge_id, photo_url: row.photo_url });
 const allocationOf = (row: RawRequest): AssetAllocationInfo | null => (row.allocation_id && row.serial_no
-  ? { id: row.allocation_id, serial_no: row.serial_no, asset_name: row.allocated_asset_name ?? row.asset_name, assigned_at: row.assigned_at!, image_url: row.allocation_image_url, returned_at: row.returned_at } : null);
+  ? { id: row.allocation_id, serial_no: row.serial_no, asset_name: row.allocated_asset_name ?? row.category_name, assigned_at: row.assigned_at!, image_url: row.allocation_image_url, returned_at: row.returned_at } : null);
 const returnOf = (row: RawRequest): AssetReturnInfo | null => (row.return_id
   ? {
     id: row.return_id, return_condition: row.return_condition!, return_date: row.return_date!, note: row.return_note, image_url: row.return_image_url, status: row.return_status!,
@@ -50,7 +50,7 @@ const returnOf = (row: RawRequest): AssetReturnInfo | null => (row.return_id
   } : null);
 function shapeRequest(row: RawRequest): RequestFacts {
   return {
-    id: row.id, employee_id: row.employee_id, employee: personOf(row), asset_id: row.asset_id, asset_name: row.asset_name, category_name: row.category_name, available: row.available, reason: row.reason,
+    id: row.id, employee_id: row.employee_id, employee: personOf(row), category_id: row.category_id, category_name: row.category_name, available: row.available, description: row.description,
     status: row.status, decided_by_name: row.decided_by_name, decided_at: row.decided_at, decision_reason: row.decision_reason, created_at: row.created_at,
     allocation: allocationOf(row), return: returnOf(row),
   };
@@ -78,7 +78,7 @@ const shapeReturn = (row: RawReturn): ReturnFacts => ({
   status: row.status, decision_reason: row.decision_reason, decided_by_name: row.decided_by_name, decided_at: row.decided_at, created_at: row.created_at,
 });
 
-export interface LockedRequest { id: number; employee_id: number; asset_id: number; status: AssetRequestStatus }
+export interface LockedRequest { id: number; employee_id: number; category_id: number; status: AssetRequestStatus }
 export interface LockedReturn { id: number; allocation_id: number; employee_id: number; item_id: number; return_condition: ReturnCondition; status: AssetRequestStatus; assigned_at: string; image_url: string | null }
 
 /** Assets → Request and Allocation: requests, the units given and the returns. */
@@ -92,7 +92,7 @@ export const assetRequestRepository = {
     const query = requestBase(db).where('r.employee_id', employeeId);
     if (filters.status) query.where('r.status', filters.status);
     if (filters.return) query.whereNotNull('rt.id');
-    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereILike('a.name', like).orWhereILike('i.serial_no', like).orWhereILike('c.name', like)); }
+    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereILike('ia.name', like).orWhereILike('i.serial_no', like).orWhereILike('c.name', like).orWhereILike('r.description', like)); }
     return page(query, filters.page, filters.per_page, 'r.id');
   },
 
@@ -101,27 +101,22 @@ export const assetRequestRepository = {
     return row ? shapeRequest(row) : undefined;
   },
 
-  /** The assets an employee can ask for: those with at least one available unit. */
-  async askableAssets(): Promise<AssetChoice[]> {
-    return db('assets as a').join('asset_categories as c', 'c.id', 'a.category_id').join('asset_items as i', 'i.asset_id', 'a.id').where('i.status', 'available')
-      .select('a.id', 'a.name', 'c.name as category_name').count<{ available: string }[]>('i.id as available').groupBy('a.id', 'a.name', 'c.name').orderBy('a.name')
-      .then((rows) => (rows as unknown as (Omit<AssetChoice, 'available'> & { available: string })[]).map((row) => ({ ...row, available: Number(row.available) })));
+  /** The kinds of asset an employee can ask for: categories with at least one available unit. */
+  async askableCategories(): Promise<CategoryChoice[]> {
+    const rows = await db('asset_categories as c').join('assets as a', 'a.category_id', 'c.id').join('asset_items as i', 'i.asset_id', 'a.id').where('i.status', 'available')
+      .select('c.id', 'c.name').count<{ available: string }[]>('i.id as available').groupBy('c.id', 'c.name').orderBy('c.name');
+    return (rows as unknown as { id: number; name: string; available: string }[]).map((row) => ({ ...row, available: Number(row.available) }));
   },
 
-  async availableCount(assetId: number): Promise<number> {
-    const row = await db('asset_items').where({ asset_id: assetId, status: 'available' }).count<{ count: string }>('id as count').first();
-    return Number(row?.count ?? 0);
-  },
-
-  /** The employee already has a waiting request for this asset. */
-  async hasOpenRequest(employeeId: number, assetId: number, exceptId?: number): Promise<boolean> {
-    const query = db('asset_requests').where({ employee_id: employeeId, asset_id: assetId, status: 'requested' });
+  /** The employee already has a waiting request for this kind of asset. */
+  async hasOpenRequest(employeeId: number, categoryId: number, exceptId?: number): Promise<boolean> {
+    const query = db('asset_requests').where({ employee_id: employeeId, category_id: categoryId, status: 'requested' });
     if (exceptId) query.whereNot('id', exceptId);
     return !!(await query.first('id'));
   },
 
-  async createRequest(employeeId: number, assetId: number, reason: string): Promise<number> {
-    const [created] = await db('asset_requests').insert({ employee_id: employeeId, asset_id: assetId, reason }).returning('id');
+  async createRequest(employeeId: number, categoryId: number, description: string): Promise<number> {
+    const [created] = await db('asset_requests').insert({ employee_id: employeeId, category_id: categoryId, description }).returning('id');
     return created.id as number;
   },
 
@@ -132,7 +127,7 @@ export const assetRequestRepository = {
     const query = requestBase(db);
     if (excludeEmployeeId !== null) query.whereNot('r.employee_id', excludeEmployeeId);
     if (filters.status) query.where('r.status', filters.status);
-    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like)); }
+    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('c.name', like).orWhereILike('ia.name', like).orWhereILike('i.serial_no', like)); }
     const result = await page(query, filters.page, filters.per_page, 'r.id', filters.status === 'requested' ? 'asc' : 'desc');
     return result;
   },
@@ -145,13 +140,13 @@ export const assetRequestRepository = {
   /** Every asset with its available count (the approver may choose another asset than the one asked for). */
   async assetChoices(): Promise<AssetChoice[]> {
     const rows = await db('assets as a').join('asset_categories as c', 'c.id', 'a.category_id').leftJoin('asset_items as i', function joinAvailable() { this.on('i.asset_id', 'a.id').andOnVal('i.status', 'available'); })
-      .select('a.id', 'a.name', 'c.name as category_name').count<{ available: string }[]>('i.id as available').groupBy('a.id', 'a.name', 'c.name').orderBy('a.name');
+      .select('a.id', 'a.name', 'a.category_id', 'c.name as category_name').count<{ available: string }[]>('i.id as available').groupBy('a.id', 'a.name', 'a.category_id', 'c.name').orderBy('a.name');
     return (rows as unknown as (Omit<AssetChoice, 'available'> & { available: string })[]).map((row) => ({ ...row, available: Number(row.available) }));
   },
 
   // ---- changes made under a lock ----
-  async changeRequest(id: number, assetId: number, reason: string, trx: Knex.Transaction): Promise<void> {
-    await trx('asset_requests').where({ id }).update({ asset_id: assetId, reason, updated_at: trx.fn.now() });
+  async changeRequest(id: number, categoryId: number, description: string, trx: Knex.Transaction): Promise<void> {
+    await trx('asset_requests').where({ id }).update({ category_id: categoryId, description, updated_at: trx.fn.now() });
   },
 
   async deleteRequest(id: number, trx: Knex.Transaction): Promise<void> {
@@ -168,7 +163,7 @@ export const assetRequestRepository = {
   },
 
   async lockRequest(id: number, trx: Knex.Transaction): Promise<LockedRequest | undefined> {
-    return trx('asset_requests').where({ id }).forUpdate().first('id', 'employee_id', 'asset_id', 'status');
+    return trx('asset_requests').where({ id }).forUpdate().first('id', 'employee_id', 'category_id', 'status');
   },
 
   async lockItem(id: number, trx: Knex.Transaction): Promise<{ id: number; asset_id: number; serial_no: string; status: string } | undefined> {

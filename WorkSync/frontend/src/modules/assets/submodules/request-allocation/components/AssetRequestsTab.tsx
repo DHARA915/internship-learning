@@ -44,27 +44,27 @@ export function AssetRequestsTab({ tabs }: { tabs: ReactNode }) {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<AssetRequest>
-      live={ASSETS_LIVE} columnsKey="assets.requests" hiddenColumns={['category', 'created_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
+      live={ASSETS_LIVE} columnsKey="assets.requests" hiddenColumns={['created_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={REQUEST_PRIMARY_COLUMN} columns={REQUEST_COLUMNS} emptyTitle="No asset requests found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={REQUEST_CHIPS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (mayDecide ? 64 : 0) + 28}
       rowActions={mayDecide ? (row) => (row.can.approve ? (
         <>
-          <RowActionButton label={`Give asset to ${row.employee.name}`} onClick={() => setApproving(row)}><Check /></RowActionButton>
+          <RowActionButton tone="success" label={`Give asset to ${row.employee.name}`} onClick={() => setApproving(row)}><Check /></RowActionButton>
           <RowActionButton tone="danger" label={`Reject request of ${row.employee.name}`} onClick={() => setRejecting(row)}><X /></RowActionButton>
         </>
       ) : <><RowActionSpacer /><RowActionSpacer /></>) : undefined}
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       {viewed && (
-        <RecordDetailDialog title={`${viewed.employee.name} · ${viewed.asset_name}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+        <RecordDetailDialog title={`${viewed.employee.name} · ${viewed.category_name}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([REQUEST_PRIMARY_COLUMN, ...REQUEST_COLUMNS], viewed)}
           actions={[
             viewed.can.approve && { label: 'Give Asset', tone: 'success', onClick: () => { setViewing(null); setApproving(viewed); } },
             viewed.can.reject && { label: 'Reject', variant: 'destructive', onClick: () => { setViewing(null); setRejecting(viewed); } },
           ]}>
-          <RequestExtra reason={viewed.reason} decidedBy={viewed.decided_by_name} decidedAt={viewed.decided_at} decisionReason={viewed.decision_reason} rejected={viewed.status === 'rejected'} />
+          <RequestExtra description={viewed.description} decidedBy={viewed.decided_by_name} decidedAt={viewed.decided_at} decisionReason={viewed.decision_reason} rejected={viewed.status === 'rejected'} />
           {viewed.allocation && <div className="mt-1.5"><PhotoLink url={viewed.allocation.image_url} label="View hand-over photo" /></div>}
         </RecordDetailDialog>
       )}

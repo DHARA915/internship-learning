@@ -6,8 +6,8 @@ import { queryKeys } from '../queryKeys';
 /** My Assets: the signed-in employee's own requests, paged. */
 export const useMyAssets = (params: MyAssetParams, enabled = true) =>
   useQuery({ queryKey: queryKeys.assets.myAssets(params), queryFn: () => service.myAssets(params), placeholderData: keepPreviousData, enabled });
-/** The assets that still have an available unit (the request form). */
-export const useAskableAssets = (enabled: boolean) => useQuery({ queryKey: queryKeys.assets.askable(), queryFn: () => service.askable(), enabled });
+/** The categories that still have an available unit (the request form). */
+export const useAskableCategories = (enabled: boolean) => useQuery({ queryKey: queryKeys.assets.askable(), queryFn: () => service.askableCategories(), enabled });
 
 /** Asset Requests: everyone's requests (the approver's list). */
 export const useAssetRequests = (params: RequestParams, enabled = true) =>

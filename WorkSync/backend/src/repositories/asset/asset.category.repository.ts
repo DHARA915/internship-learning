@@ -34,9 +34,13 @@ export const assetCategoryRepository = {
   },
 
   /** How many assets still use the category. */
-  async usage(id: number): Promise<number> {
-    const used = await db('assets').where({ category_id: id }).count<{ count: string }>('id as count').first();
-    return Number(used?.count ?? 0);
+  /** What uses the category: the assets filed under it and the requests that asked for it. */
+  async usage(id: number): Promise<{ assets: number; requests: number }> {
+    const [assets, requests] = await Promise.all([
+      db('assets').where({ category_id: id }).count<{ count: string }>('id as count').first(),
+      db('asset_requests').where({ category_id: id }).count<{ count: string }>('id as count').first(),
+    ]);
+    return { assets: Number(assets?.count ?? 0), requests: Number(requests?.count ?? 0) };
   },
 
   async remove(id: number): Promise<void> {

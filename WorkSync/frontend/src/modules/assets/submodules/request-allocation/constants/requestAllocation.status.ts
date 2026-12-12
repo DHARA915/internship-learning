@@ -33,7 +33,12 @@ export const CONDITION_OUTCOME: Record<ReturnCondition, string> = {
 const chips = (map: Record<RequestStatus, { label: string; state: StateName }>): QuickFilter[] => (Object.keys(map) as RequestStatus[]).map((status) => ({
   key: 'status', value: status, label: map[status].label, dot: STATE_LOOK[map[status].state].dot, text: STATE_LOOK[map[status].state].text,
 }));
-export const MY_ASSET_CHIPS = chips(MY_ASSET_STATUS);
+/** The value of the "Return" chip: it shares the `status` key with the status chips, so only one chip of My Assets is active at a time (the page turns it into the `return` filter). */
+export const MY_ASSET_RETURN_CHIP = 'return';
+export const MY_ASSET_CHIPS: QuickFilter[] = [
+  ...chips(MY_ASSET_STATUS),
+  { key: 'status', value: MY_ASSET_RETURN_CHIP, label: 'Return', dot: STATE_LOOK.leave.dot, text: STATE_LOOK.leave.text },
+];
 export const REQUEST_CHIPS = chips(REQUEST_STATUS);
 export const RETURN_CHIPS = chips(RETURN_STATUS);
 

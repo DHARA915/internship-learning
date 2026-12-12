@@ -22,10 +22,10 @@ export const assetReturnQuerySchema = z.object({
 });
 export type AssetReturnQuery = z.infer<typeof assetReturnQuerySchema>;
 
-/** Ask for an asset (also the edit while it waits). */
+/** Ask for a kind of asset and say what for (also the edit while it waits); HR chooses the asset and the unit. */
 export const assetRequestFormSchema = z.object({
-  asset_id: z.number({ error: 'Choose an asset' }).int().positive('Choose an asset'),
-  reason: z.string({ error: 'Enter why you need it' }).trim().min(1, 'Enter why you need it').max(1000, 'Use at most 1000 characters'),
+  category_id: z.number({ error: 'Choose an asset category' }).int().positive('Choose an asset category'),
+  description: z.string({ error: 'Enter a description' }).trim().min(1, 'Enter a description of what you need and why').max(1000, 'Use at most 1000 characters'),
 });
 export type AssetRequestForm = z.infer<typeof assetRequestFormSchema>;
 

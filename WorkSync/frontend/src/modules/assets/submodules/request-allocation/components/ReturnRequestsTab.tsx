@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react';
+import { Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetReturns, useRequestAllocationMutations } from '@/hooks/queries/assets/useRequestAllocation';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { rejectPrompt } from '@/components/common/actionText';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
@@ -23,16 +25,23 @@ export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(search);
   const { filters } = list;
+  const [accepting, setAccepting] = useState<AssetReturn | null>(null);
   const [rejecting, setRejecting] = useState<AssetReturn | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const mutations = useRequestAllocationMutations();
   const returns = useAssetReturns({ status: filters.status || undefined, search: search || undefined, page: list.page, per_page: list.perPage });
   const rows = returns.data?.data ?? [];
+  const mayDecide = rows.some((row) => row.can.approve);
 
-  const accept = (row: AssetReturn) => mutations.approveReturn.mutate(row.id, {
-    onSuccess: () => { toast.success(`Return accepted. ${row.serial_no} is ${row.return_condition === 'healthy' || row.return_condition === 'minor' ? 'back in stock' : row.return_condition === 'major' ? 'marked Damaged' : 'marked Lost'}.`); setViewing(null); },
-    onError: (error) => toast.error(error.message),
-  });
+  const accept = () => {
+    if (!accepting) return;
+    const row = accepting;
+    mutations.approveReturn.mutate(row.id, {
+      onSuccess: () => toast.success(`Return accepted. ${row.serial_no} is ${row.return_condition === 'healthy' || row.return_condition === 'minor' ? 'back in stock' : row.return_condition === 'major' ? 'marked Damaged' : 'marked Lost'}.`),
+      onError: (error) => toast.error(error.message),
+      onSettled: () => setAccepting(null),
+    });
+  };
   const reject = (reason: string) => {
     if (!rejecting) return;
     mutations.rejectReturn.mutate({ id: rejecting.id, reason }, {
@@ -47,13 +56,20 @@ export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
       rows={rows} loading={returns.isPending} error={returns.isError ? (returns.error as Error) : null} onRetry={() => void returns.refetch()}
       primaryColumn={RETURN_PRIMARY_COLUMN} columns={RETURN_COLUMNS} emptyTitle="No return requests found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={RETURN_CHIPS} values={filters} onToggle={list.toggleFilter} />}
+      actionsWidth={20 + (mayDecide ? 64 : 0) + 28}
+      rowActions={mayDecide ? (row) => (row.can.approve ? (
+        <>
+          <RowActionButton tone="success" label={`Accept return of ${row.employee.name}`} onClick={() => setAccepting(row)}><Check /></RowActionButton>
+          <RowActionButton tone="danger" label={`Reject return of ${row.employee.name}`} onClick={() => setRejecting(row)}><X /></RowActionButton>
+        </>
+      ) : <><RowActionSpacer /><RowActionSpacer /></>) : undefined}
       pagination={(returns.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={returns.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       {viewed && (
         <RecordDetailDialog title={`${viewed.employee.name} · ${viewed.asset_name}`} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([RETURN_PRIMARY_COLUMN, ...RETURN_COLUMNS], viewed)}
           actions={[
-            viewed.can.approve && { label: 'Accept', tone: 'success', disabled: mutations.approveReturn.isPending, onClick: () => accept(viewed) },
+            viewed.can.approve && { label: 'Accept', tone: 'success', onClick: () => { setViewing(null); setAccepting(viewed); } },
             viewed.can.reject && { label: 'Reject', variant: 'destructive', onClick: () => { setViewing(null); setRejecting(viewed); } },
           ]}>
           <div className="mt-3 grid gap-1.5">
@@ -64,6 +80,8 @@ export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
           </div>
         </RecordDetailDialog>
       )}
+      <ActionDialog open={!!accepting} title="Accept Return" confirmLabel="Accept" busy={mutations.approveReturn.isPending} onConfirm={accept} onOpenChange={(open) => !open && setAccepting(null)}
+        message={accepting ? `Are you sure you want to accept the return of ${accepting.asset_name} (${accepting.serial_no}) from ${accepting.employee.name}? ${CONDITION_OUTCOME[accepting.return_condition]}` : ''} />
       <ActionDialog open={!!rejecting} {...rejectPrompt(1, 'return')} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={mutations.rejectReturn.isPending}
         onConfirm={reject} onOpenChange={(open) => !open && setRejecting(null)} />
     </ListPage>

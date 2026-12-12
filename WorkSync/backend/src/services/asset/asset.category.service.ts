@@ -51,7 +51,10 @@ export const assetCategoryService = {
     accessService.require(actor.access, keys.delete);
     const category = await findOr404(id);
     const used = await repo.usage(id);
-    if (used) throw AppError.conflict(`"${category.name}" is already in use (${used} ${used === 1 ? 'asset' : 'assets'}), so it can't be deleted. Move those assets to another category first (edit the asset and choose a different category).`);
+    if (used.assets || used.requests) {
+      const parts = [used.assets && `${used.assets} ${used.assets === 1 ? 'asset' : 'assets'}`, used.requests && `${used.requests} asset ${used.requests === 1 ? 'request' : 'requests'}`].filter(Boolean).join(' and ');
+      throw AppError.conflict(`"${category.name}" is already in use (${parts}), so it can't be deleted.${used.assets ? ' Move its assets to another category first (edit the asset and choose a different category).' : ' Requests stay on record.'}`);
+    }
     await repo.remove(id);
     await audit(actor, 'asset_category', 'delete', id, { name: category.name });
     assetsChanged();

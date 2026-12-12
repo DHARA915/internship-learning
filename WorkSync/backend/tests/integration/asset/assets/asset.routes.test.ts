@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/asset/asset.repository.js', () => ({
   assetRepository: {
     transaction: vi.fn(), list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), existingSerials: vi.fn(), serialsStartingWith: vi.fn(),
-    listItems: vi.fn(), findItem: vi.fn(), allocatedSerials: vi.fn(), history: vi.fn(), itemHandovers: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(),
+    listItems: vi.fn(), findItem: vi.fn(), allocatedSerials: vi.fn(), handovers: vi.fn(), itemHandovers: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(),
   },
 }));
 vi.mock('../../../../src/repositories/asset/asset.category.repository.js', () => ({ assetCategoryRepository: { findById: vi.fn() } }));
@@ -60,7 +60,7 @@ beforeEach(() => {
   assets.transaction.mockImplementation(async (work) => work({} as never));
   assets.create.mockResolvedValue(1);
   assets.allocatedSerials.mockResolvedValue([]);
-  assets.history.mockResolvedValue({ requests: 0, handovers: 0 });
+  assets.handovers.mockResolvedValue(0);
   assets.itemHandovers.mockResolvedValue(0);
   assets.findItem.mockResolvedValue(ITEM);
   assets.serialsStartingWith.mockResolvedValue(['LAP-001', 'LAP-002', 'LAP-010']);
@@ -242,16 +242,16 @@ describe('Assets: items', () => {
 });
 
 describe('Assets: what stays on record', () => {
-  it('refuses to delete an asset that has requests or hand-overs, naming them and the alternative', async () => {
-    assets.history.mockResolvedValue({ requests: 2, handovers: 1 });
+  it('refuses to delete an asset whose items were handed over, naming it and the alternative', async () => {
+    assets.handovers.mockResolvedValue(1);
     const res = await (await signedIn(DELETE)).delete('/api/assets/assets/1');
     expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/2 requests and 1 hand-over of its items on record/);
+    expect(res.body.message).toMatch(/1 hand-over of its items on record/);
     expect(res.body.message).toMatch(/Damaged or Lost/);
     expect(assets.remove).not.toHaveBeenCalled();
   });
 
-  it('deletes an asset nobody ever asked for or held', async () => {
+  it('deletes an asset none of whose items was ever handed over', async () => {
     expect((await (await signedIn(DELETE)).delete('/api/assets/assets/1')).status).toBe(200);
     expect(assets.remove).toHaveBeenCalledWith(1);
   });

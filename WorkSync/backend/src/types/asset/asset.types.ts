@@ -70,14 +70,14 @@ export interface MyAssetCan { edit: boolean; delete: boolean; return: boolean; e
 
 /** One of the signed-in employee's own requests, with the unit they were given and any return. */
 export interface MyAsset {
-  id: number; asset_id: number; asset_name: string; category_name: string; reason: string; status: AssetRequestStatus;
+  id: number; category_id: number; category_name: string; description: string; status: AssetRequestStatus;
   decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string;
   allocation: AssetAllocationInfo | null; return: AssetReturnInfo | null; can: MyAssetCan;
 }
 
 /** A request in the approver's list. */
 export interface AssetRequestRow {
-  id: number; employee: AssetPerson; asset_id: number; asset_name: string; category_name: string; available: number; reason: string; status: AssetRequestStatus;
+  id: number; employee: AssetPerson; category_id: number; category_name: string; available: number; description: string; status: AssetRequestStatus;
   decided_by_name: string | null; decided_at: string | null; decision_reason: string | null; created_at: string; allocation: AssetAllocationInfo | null;
   can: { approve: boolean; reject: boolean };
 }
@@ -89,8 +89,10 @@ export interface AssetReturnRow {
   can: { approve: boolean; reject: boolean };
 }
 
-/** An asset the employee can ask for (one that still has an available unit). */
-export interface AssetChoice { id: number; name: string; category_name: string; available: number }
+/** An asset HR can give (with how many of its units are available). */
+export interface AssetChoice { id: number; name: string; category_id: number; category_name: string; available: number }
+/** A kind of asset the employee can ask for (a category that still has an available unit). */
+export interface CategoryChoice { id: number; name: string; available: number }
 
 /** One hand-over in Asset History: which unit an employee held, from when to when, and the condition it came back in. */
 export interface AssetHistoryRow {

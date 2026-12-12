@@ -54,7 +54,7 @@ export function AssetReturnDialog({ target, onClose }: { target: AssetReturnTarg
         <form className="grid gap-x-6 gap-y-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <div className="sm:col-span-2">
             <p className="text-xs text-text-soft">Asset</p>
-            <p className="text-sm font-medium">{row.allocation?.asset_name ?? row.asset_name} · {row.allocation?.serial_no}</p>
+            <p className="text-sm font-medium">{row.allocation?.asset_name ?? row.category_name} · {row.allocation?.serial_no}</p>
           </div>
           <ControlledField control={control} name="return_condition" type="select" id="rt-condition" label="Return Status" required placeholder="Choose the condition" options={CONDITION_OPTIONS} />
           <ControlledField control={control} name="return_date" type="date" id="rt-date" label="Return Date" required min={assignedAt || undefined} max={today()} />

@@ -1,7 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
-import type { ApproveBody, AssetChoice, AssetRequest, AssetReturn, MyAsset, MyAssetParams, Paged, RequestBody, RequestParams, ReturnBody, ReturnParams, UnitChoice } from '../types/requestAllocation.types';
+import type { ApproveBody, AssetChoice, AssetRequest, CategoryChoice, AssetReturn, MyAsset, MyAssetParams, Paged, RequestBody, RequestParams, ReturnBody, ReturnParams, UnitChoice } from '../types/requestAllocation.types';
 
 const api = endpoints.assets;
 
@@ -16,7 +16,7 @@ const form = (body: object, file?: File | null) => {
 /** Assets → Request and Allocation: My Assets, Asset Requests and Return Requests. */
 export const requestAllocationService = {
   async myAssets(params: MyAssetParams): Promise<Paged<MyAsset>> { return (await httpClient.get<Paged<MyAsset>>(api.myAssets + toQueryString({ ...params }))).data; },
-  async askable(): Promise<AssetChoice[]> { return (await httpClient.get<{ data: AssetChoice[] }>(api.myAssetChoices)).data.data; },
+  async askableCategories(): Promise<CategoryChoice[]> { return (await httpClient.get<{ data: CategoryChoice[] }>(api.myAssetChoices)).data.data; },
   async ask(body: RequestBody): Promise<MyAsset> { return (await httpClient.post<MyAsset>(api.myAssets, body)).data; },
   async change(id: number, body: RequestBody): Promise<MyAsset> { return (await httpClient.put<MyAsset>(api.myAsset(id), body)).data; },
   async withdraw(id: number): Promise<void> { await httpClient.delete(api.myAsset(id)); },

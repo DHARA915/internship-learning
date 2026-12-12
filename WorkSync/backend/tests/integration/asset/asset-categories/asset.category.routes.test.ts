@@ -44,7 +44,7 @@ beforeEach(() => {
   categories.findById.mockResolvedValue(LAPTOP);
   categories.nameTaken.mockResolvedValue(false);
   categories.create.mockResolvedValue(1);
-  categories.usage.mockResolvedValue(0);
+  categories.usage.mockResolvedValue({ assets: 0, requests: 0 });
 });
 
 describe('Asset categories: who may do what', () => {
@@ -121,11 +121,18 @@ describe('Asset categories: create, edit and delete', () => {
   });
 
   it('refuses to delete a category that assets use, naming how many and what to do instead', async () => {
-    categories.usage.mockResolvedValue(3);
+    categories.usage.mockResolvedValue({ assets: 3, requests: 0 });
     const res = await (await signedIn(DELETE)).delete('/api/assets/categories/1');
     expect(res.status).toBe(409);
-    expect(res.body.message).toBe('"Laptop" is already in use (3 assets), so it can\'t be deleted. Move those assets to another category first (edit the asset and choose a different category).');
+    expect(res.body.message).toBe('"Laptop" is already in use (3 assets), so it can\'t be deleted. Move its assets to another category first (edit the asset and choose a different category).');
     expect(categories.remove).not.toHaveBeenCalled();
+  });
+
+  it('also refuses a category that only has requests, saying they stay on record', async () => {
+    categories.usage.mockResolvedValue({ assets: 0, requests: 2 });
+    const res = await (await signedIn(DELETE)).delete('/api/assets/categories/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toBe('"Laptop" is already in use (2 asset requests), so it can\'t be deleted. Requests stay on record.');
   });
 
   it('lists by search text and order', async () => {

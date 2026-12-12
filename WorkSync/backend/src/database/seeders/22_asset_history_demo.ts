@@ -17,13 +17,13 @@ export async function seed(knex: Knex): Promise<void> {
   const dayOf = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
   for (const past of PAST) {
     const user = await knex('users').where({ username: past.username }).first('employee_id');
-    const asset = await knex('assets').where({ name: past.asset }).first('id');
+    const asset = await knex('assets').where({ name: past.asset }).first('id', 'category_id');
     const item = asset && await knex('asset_items').where({ asset_id: asset.id, serial_no: past.serial }).first('id', 'status');
     if (!user?.employee_id || !asset || !item || item.status !== 'available') continue;
     const assigned = dayOf(past.daysAgo);
     const returned = dayOf(past.daysAgo - past.heldDays);
     const [request] = await knex('asset_requests').insert({
-      employee_id: user.employee_id, asset_id: asset.id, reason: 'Needed for day-to-day work', status: 'approved', decided_by: admin?.id ?? null, decided_at: assigned,
+      employee_id: user.employee_id, category_id: asset.category_id, description: 'Needed for day-to-day work', status: 'approved', decided_by: admin?.id ?? null, decided_at: assigned,
     }).returning('id');
     const [allocation] = await knex('asset_allocations').insert({
       request_id: request.id, asset_item_id: item.id, employee_id: user.employee_id, assigned_at: assigned, assigned_by: admin?.id ?? null, returned_at: returned,
