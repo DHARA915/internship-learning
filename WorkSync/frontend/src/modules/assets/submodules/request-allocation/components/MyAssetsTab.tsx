@@ -5,6 +5,7 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useMyAssets, useRequestAllocationMutations } from '@/hooks/queries/assets/useRequestAllocation';
+import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
@@ -60,12 +61,16 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={MY_ASSET_PRIMARY_COLUMN} columns={MY_ASSET_COLUMNS} emptyTitle="You have not asked for any asset" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={CHIPS} values={filters} onToggle={list.toggleFilter} />}
-      actionsWidth={20 + (Number(mayEdit) + Number(mayReturn) + Number(mayDelete)) * 32 + 28}
+      actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32 + (mayReturn ? 84 : 0) + 28}
       rowActions={mayEdit || mayReturn || mayDelete ? (row) => (
         <>
-          {mayReturn && (row.can.return ? <RowActionButton label={`Return ${row.allocation?.asset_name ?? row.asset_name}`} onClick={() => setReturning({ mode: 'return', row })}><Undo2 /></RowActionButton> : <RowActionSpacer />)}
           {mayEdit && (row.can.edit || row.can.edit_return ? <RowActionButton label={`Edit ${row.asset_name}`} onClick={() => edit(row)}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
           {mayDelete && (row.can.delete || row.can.delete_return ? <RowActionButton tone="danger" label={`Delete ${row.asset_name}`} onClick={() => startRemove(row)}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
+          {row.can.return && (
+            <Button variant="destructive" size="sm" className="h-7 gap-1 px-2.5" aria-label={`Return ${row.allocation?.asset_name ?? row.asset_name}`} onClick={() => setReturning({ mode: 'return', row })}>
+              <Undo2 className="size-3.5" />Return
+            </Button>
+          )}
         </>
       ) : undefined}
       pagination={(requests.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={requests.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
