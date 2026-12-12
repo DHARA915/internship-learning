@@ -136,7 +136,7 @@ export const attendanceDayService = {
     await accessService.assertMayActOn(access, [input.employee_id], 'add attendance for');
     if (input.attendance_date > dayOf(now)) throw AppError.unprocessable('The date cannot be in the future', { attendance_date: 'The date cannot be in the future' });
     const employee = await repo.transaction(async (trx) => {
-      const person = await trx('employees').where({ id: input.employee_id }).first('id', 'is_active');
+      const person = await repo.employeeState(input.employee_id, trx);
       if (!person?.is_active) throw AppError.unprocessable('Choose an active employee', { employee_id: 'Choose an active employee' });
       if (await requestRepo.hasOpenDayRequest(input.employee_id, input.attendance_date, null, trx)) throw AppError.conflict(WAITING_REQUEST);
       const { checkIn, checkOut } = await assertSessionFits(input.employee_id, input.attendance_date, instantsOf(input), null, now, trx);

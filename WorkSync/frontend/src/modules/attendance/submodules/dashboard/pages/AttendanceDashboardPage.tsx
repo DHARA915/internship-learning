@@ -8,7 +8,7 @@ import { useAttendanceDashboard } from '@/hooks/queries/attendance/useAttendance
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ChartCard, DashboardHeader, ListCard, SeriesChart, StatCard } from '@/components/common/dashboard';
+import { ChartCard, DashboardHeader, ListCard, SeriesChart, StatCard, chartColor } from '@/components/common/dashboard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { formatHoursMinutes } from '../../../shared/attendance.format';
 import { leaveMarkLabel } from '../../../shared/leaveMark';
@@ -81,7 +81,7 @@ export default function AttendanceDashboardPage() {
         <div className="lg:col-span-2">
           <ChartCard title={team ? 'Attendance, last 14 days' : 'Hours worked, last 14 days'} subtitle={team ? 'On time and late check-ins per day' : 'Hours per day'}>
             <SeriesChart data={trend} xKey="date" type="bar" stacked={team}
-              series={team ? [{ key: 'on_time', label: 'On time', color: '#22c55e' }, { key: 'late', label: 'Late', color: '#f59e0b' }] : [{ key: 'hours', label: 'Hours', color: '#22c55e' }]} emptyText="No attendance in the last 14 days" />
+              series={team ? [{ key: 'on_time', label: 'On time', color: chartColor(1) }, { key: 'late', label: 'Late', color: chartColor(2) }] : [{ key: 'hours', label: 'Hours', color: chartColor(1) }]} emptyText="No attendance in the last 14 days" />
           </ChartCard>
         </div>
         {team ? (

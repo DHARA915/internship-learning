@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
-import { ChartCard, SeriesChart } from '@/components/common/dashboard';
+import { ChartCard, SeriesChart, chartColor } from '@/components/common/dashboard';
 import type { DashboardCharts } from '../types/dashboard.types';
 import { Button } from '@/components/ui/button';
 
@@ -18,8 +18,8 @@ export function HireVsTurnover({ t: value }: { t: DashboardCharts['turnover'] })
   return (
     <ChartCard title="Hire vs Turnover" subtitle={`6-month turnover rate: ${value.rate}%`} action={toggle}>
       {mode === 'overall'
-        ? <SeriesChart data={value.months} xKey="label" type="line" series={[{ key: 'hires', label: 'Hires', color: '#22c55e' }, { key: 'leavers', label: 'Leavers', color: '#e54f38' }]} emptyText="No hires or leavers in the last 6 months" />
-        : <SeriesChart data={value.by_department} xKey="department" series={[{ key: 'hires', label: 'Hires', color: '#22c55e' }, { key: 'leavers', label: 'Leavers', color: '#e54f38' }]} emptyText="No hires or leavers in the last 6 months" />}
+        ? <SeriesChart data={value.months} xKey="label" type="line" series={[{ key: 'hires', label: 'Hires', color: chartColor(1) }, { key: 'leavers', label: 'Leavers', color: chartColor(0) }]} emptyText="No hires or leavers in the last 6 months" />
+        : <SeriesChart data={value.by_department} xKey="department" series={[{ key: 'hires', label: 'Hires', color: chartColor(1) }, { key: 'leavers', label: 'Leavers', color: chartColor(0) }]} emptyText="No hires or leavers in the last 6 months" />}
     </ChartCard>
   );
 }

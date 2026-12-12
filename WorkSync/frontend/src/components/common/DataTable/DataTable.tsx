@@ -29,7 +29,7 @@ interface DataTableProps<T extends { id: number | string }> {
   empty?: ReactNode;
   maxHeight?: string;
   /** Rows under collapsible group headers with a count (Horilla "Shift Schedule"), in the order groups first appear. Only the first group starts open. */
-  groupBy?: (row: T) => { key: string; label: string };
+  groupBy?: (row: T) => { key: string; label: string; /** Buttons at the right of the group header (e.g. edit / delete the group). */ actions?: ReactNode };
   /** Open every group (e.g. while searching). */
   expandAll?: boolean;
 }
@@ -94,9 +94,9 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
   const groupBy = dataTableProps.groupBy;
   const groups = groupBy ? [...dataTableProps.rows.reduce((accumulator, row) => {
     const group = groupBy(row);
-    accumulator.set(group.key, { label: group.label, rows: [...(accumulator.get(group.key)?.rows ?? []), row] });
+    accumulator.set(group.key, { label: group.label, actions: group.actions, rows: [...(accumulator.get(group.key)?.rows ?? []), row] });
     return accumulator;
-  }, new Map<string, { label: string; rows: T[] }>())] : [];
+  }, new Map<string, { label: string; actions?: ReactNode; rows: T[] }>())] : [];
   const open = openGroups ?? (groups[0] ? { [groups[0][0]]: true } : {});
   const colCount = (sel ? 1 : 0) + (dataTableProps.primaryColumn ? 1 : 0) + dataTableProps.columns.length + (dataTableProps.rowActions ? 1 : 0);
 
@@ -127,12 +127,15 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
               <Fragment key={key}>
                 <tr>
                   <td colSpan={colCount} className="p-0 pt-2">
-                    <Button variant="bare" type="button" aria-expanded={isOpen} onClick={() => setOpenGroups({ ...open, [key]: !isOpen })}
-                      className="flex w-full items-center gap-3 rounded-sm border border-line-cell bg-accent px-3 py-3 text-left text-sm font-semibold hover:bg-accent/70">
-                      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{group.rows.length}</span>
-                      <span className="min-w-0 flex-1 truncate">{group.label}</span>
-                      <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
-                    </Button>
+                    <div className="flex items-center gap-2 rounded-sm border border-line-cell bg-accent px-3 hover:bg-accent/70">
+                      <Button variant="bare" type="button" aria-expanded={isOpen} onClick={() => setOpenGroups({ ...open, [key]: !isOpen })}
+                        className="flex min-w-0 flex-1 items-center gap-3 py-3 text-left text-sm font-semibold">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">{group.rows.length}</span>
+                        <span className="min-w-0 flex-1 truncate">{group.label}</span>
+                        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
+                      </Button>
+                      {group.actions}
+                    </div>
                   </td>
                 </tr>
                 {isOpen && group.rows.map(renderRow)}

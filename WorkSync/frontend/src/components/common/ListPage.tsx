@@ -64,7 +64,7 @@ interface ListPageProps<T extends { id: number }> {
   sort?: { key: string; order: 'asc' | 'desc' };
   onSort?: (sortKey: string) => void;
   /** Rows under collapsible group headers (Horilla "Group By"); `expandAll` opens every group. */
-  groupBy?: (row: T) => { key: string; label: string };
+  groupBy?: (row: T) => { key: string; label: string; actions?: ReactNode };
   expandAll?: boolean;
   /** A scrolling grid: its height limit (a CSS length). */
   maxHeight?: string;

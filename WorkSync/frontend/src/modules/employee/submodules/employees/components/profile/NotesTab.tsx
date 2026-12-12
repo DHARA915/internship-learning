@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { LoaderCircle, NotebookPen, Send, Trash2 } from 'lucide-react';
@@ -38,9 +39,9 @@ export function NotesTab({ employeeId, name }: { employeeId: number; name: strin
       <h2 className="text-[15px] font-semibold">{name}&apos;s Notes</h2>
       {canAdd && <form onSubmit={(event) => { event.preventDefault(); void submit(); }} noValidate>
         <div className={`flex items-end gap-2 rounded-full border bg-muted px-4 py-1.5 focus-within:border-primary-hover ${error ? 'border-destructive' : 'border-transparent'}`}>
-          <textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} {...register('note')}
+          <Textarea aria-label="Write your note" placeholder="Write your note here..." rows={1} maxLength={MAX} {...register('note')}
             onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void submit(); } }}
-            className="max-h-32 min-h-7 flex-1 resize-none bg-transparent py-1 text-[13px] outline-none field-sizing-content placeholder:text-muted-foreground" />
+            className="max-h-32 min-h-7 flex-1 resize-none border-0 bg-transparent px-0 py-1 text-[13px] field-sizing-content" />
           <Button type="submit" variant="ghost" size="iconSm" aria-label="Add note" disabled={mutations.add.isPending} className="text-primary hover:bg-transparent hover:text-primary-hover disabled:opacity-50">
             {mutations.add.isPending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
           </Button>

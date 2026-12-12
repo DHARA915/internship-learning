@@ -1,31 +1,37 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Check, CircleX, CloudUpload, Eye, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { Avatar } from '@/components/ui/avatar';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { EmptyState } from '@/components/common/EmptyState';
-import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { ActionsMenu } from '@/components/common/ActionsMenu';
+import { RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
+import { ListPage } from '@/components/common/ListPage';
+import { useRowSelection } from '@/hooks/common/useRowSelection';
+import { formatDate } from '@/utils/date';
+import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useDocumentRequestMutations, useDocumentRequests } from '@/hooks/queries/employee/useDocumentRequests';
 import type { RequestTabConfig } from '../constants/requests.tabs';
-import { DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE, statusParams } from '../constants/documentRequest.status';
+import { DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE, documentStatus, documentStatusBadge, statusParams } from '../constants/documentRequest.status';
 import { documentRequestFilterSections } from '../constants/documentRequest.filters';
 import type { DocumentRequest, DocumentRequestItem, DocumentRequestListParams } from '../types/documentRequest.types';
 import { useRequestList } from '../hooks/useRequestList';
-import { RequestToolbar } from './RequestToolbar';
+import { RequestBulkMenu } from './RequestBulkMenu';
+import { StatusCell } from './requestCells';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { statusQuickFilters } from '../constants/statusChips';
-import { DocumentGroupTable, type DocumentItemHandlers } from './DocumentGroupTable';
 import { DocumentRequestFormDialog, type DocumentRequestFormTarget } from './DocumentRequestFormDialog';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
-import { DocumentItemDialog } from './DocumentItemDialog';
+import { DocumentItemDialog, type DocumentItemHandlers } from './DocumentItemDialog';
 import { rejectPrompt } from '@/components/common/actionText';
 import { plural } from '@/utils/plural';
 
 const STATUS_CHIPS = statusQuickFilters(DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE);
 const documentRequestPermissions = PERMISSIONS.documentRequest;
 type Item = DocumentRequestItem;
+type Row = Item & { request: DocumentRequest };
 type Confirm = { message: string; label: string; run: () => Promise<string> } | null;
 const has = (text: string, queryBuilder: string) => text.toLowerCase().includes(queryBuilder.toLowerCase());
 
@@ -51,34 +57,17 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const sections = useMemo(() => documentRequestFilterSections(lookups, allRequests ?? []), [lookups, allRequests]);
   const chips = describeFilters(sections, list.filters);
 
-  // Open accordions: the first one starts open (Horilla).
-  const [open, setOpen] = useState<Set<number>>(new Set());
-  const [opened, setOpened] = useState(false);
-  useEffect(() => {
-    if (!opened && groups[0]) { setOpen(new Set([groups[0].id])); setOpened(true); }
-  }, [groups, opened]);
-  const toggleOpen = (id: number) => setOpen((previousOpen) => { const updated = new Set(previousOpen); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
-
-  // Search: titles while all are collapsed, otherwise employee names inside the open ones.
-  const queryBuilder = list.search;
-  const shown = useMemo(() => {
-    if (!queryBuilder) return groups;
-    if (!groups.some((group) => open.has(group.id))) return groups.filter((group) => has(group.title, queryBuilder));
-    return groups.map((group) => (open.has(group.id) ? { ...group, items: group.items.filter((documentRequestItem) => has(documentRequestItem.employee.name, queryBuilder) || has(documentRequestItem.employee.badge_id ?? '', queryBuilder)) } : group));
-  }, [groups, open, queryBuilder]);
-  const openItems = useMemo(() => shown.filter((documentRequest) => open.has(documentRequest.id)).flatMap((documentRequest) => documentRequest.items), [shown, open]);
-  const allItems = useMemo(() => shown.flatMap((documentRequest) => documentRequest.items), [shown]);
+  // One row per document under its request (the group header); search matches the request title or the employee.
+  const rows = useMemo<Row[]>(() => {
+    const flat = groups.flatMap((group) => group.items.map((documentRequestItem) => ({ ...documentRequestItem, request: group })));
+    const text = list.search;
+    return text ? flat.filter((row) => has(row.request.title, text) || has(row.employee.name, text) || has(row.employee.badge_id ?? '', text)) : flat;
+  }, [groups, list.search]);
   const requestOf = (documentRequestItem: Item | null) => (documentRequestItem ? groups.find((group) => group.id === documentRequestItem.document_request_id) : undefined);
   const latest = (currentDocumentRequestItem: Item | null) => (currentDocumentRequestItem ? (requestOf(currentDocumentRequestItem)?.items.find((documentRequestItem) => documentRequestItem.id === currentDocumentRequestItem.id) ?? null) : null);
-
-  // Selection (documents), kept to those still listed.
-  const [selected, setSelected] = useState<Set<number>>(new Set());
-  const picked = allItems.filter((allItem) => selected.has(allItem.id));
-  const toggleItem = (id: number) => setSelected((previousSelected) => { const updated = new Set(previousSelected); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
-  const setMany = (ids: number[], enabled: boolean) => setSelected((previousSelected) => { const updated = new Set(previousSelected); ids.forEach((id) => (enabled ? updated.add(id) : updated.delete(id))); return updated; });
-  const toggleGroup = (documentRequest: DocumentRequest) => { const ids = documentRequest.items.map((documentRequestItem) => documentRequestItem.id); setMany(ids, !ids.every((id) => selected.has(id))); };
-  const toggleAll = () => setMany(allItems.map((allItem) => allItem.id), !allItems.every((allItem) => selected.has(allItem.id)));
-  const clear = () => setSelected(new Set());
+  const sel = useRowSelection(rows);
+  const picked = sel.pickedRows;
+  const clear = sel.clear;
 
   // Dialogs.
   const [form, setForm] = useState<DocumentRequestFormTarget>(null);
@@ -133,45 +122,58 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   ];
   const needSelection = () => toast.info('Select at least one document first.');
 
-  return (
-    <section aria-label={tab.title} className="overflow-hidden rounded-md border border-border">
-      <RequestToolbar title={tab.title} search={list.searchText} onSearch={list.setSearchText} filterCount={chips.length} onFilter={() => list.setFilterOpen(true)}
-        onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
-        bulk={{
-          selectedCount: picked.length,
-          labels: { approve: 'Bulk Approve Requests', reject: 'Bulk Reject Requests', delete: 'Bulk Delete Requests' },
-          onApprove: allowed.approve ? () => (picked.length ? setConfirm({
-            message: `Approve ${plural(picked.length, 'selected document')}?`, label: 'Approve',
-            run: () => mutations.bulkApprove.mutateAsync(picked.map((documentRequestItem) => documentRequestItem.id)).then(bulkDone('approved')),
-          }) : needSelection()) : undefined,
-          onReject: allowed.approve ? () => (picked.length ? setRejecting(picked) : needSelection()) : undefined,
-          onDelete: allowed.delete ? () => {
-            const documentRequestItems = picked.filter((documentRequestItem) => documentRequestItem.can.delete);
-            if (!documentRequestItems.length) return needSelection();
-            setConfirm({ message: `Delete ${plural(documentRequestItems.length, 'selected document')}?`, label: 'Delete', run: () => mutations.removeItems.mutateAsync(documentRequestItems.map((documentRequestItem) => documentRequestItem.id)).then((result) => { clear(); return `${plural(result, 'document')} deleted.`; }) });
-          } : undefined,
-        }} />
-      <div className="p-2 sm:px-2.5">
-        <p className="mx-1 mt-1 mb-2 text-xs text-text-soft">
-          {tab.description} {queryBuilder && (open.size ? 'Searching employees in the open requests.' : 'Searching request titles.')}
-        </p>
-        <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">
-          <SelectionBar total={allItems.length} selected={picked.length} onSelectAll={toggleAll} onClear={clear} />
-          <QuickFilters label="Status" items={STATUS_CHIPS} values={{ status: list.filters.status }} onToggle={(_key, value) => list.toggleStatus(value)} />
-        </div>
-        <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
-        {query.error
-          ? <EmptyState title={query.error.message}><Button variant="link" onClick={() => void query.refetch()}>Retry</Button></EmptyState>
-          : (
-            <DocumentGroupTable groups={shown} loading={query.isLoading}
-              empty={<EmptyState title={queryBuilder || chips.length ? 'No document requests match' : 'No records available at the moment'} />}
-              open={open} onToggleOpen={toggleOpen} onExpandAll={() => setOpen(new Set(shown.map((documentRequest) => documentRequest.id)))} onCollapseAll={() => setOpen(new Set())}
-              selected={selected} onToggleItem={toggleItem} onToggleGroup={toggleGroup} onToggleAll={toggleAll}
-              onRowClick={setViewing} groupActions={groupActions} handlers={handlers} />
-          )}
-      </div>
+  const requestActions = (documentRequest: DocumentRequest) => <ActionsMenu label={`Actions for ${documentRequest.title}`} actions={groupActions(documentRequest)} />;
+  const columns: DataTableColumn<Row>[] = [
+    { key: 'status', header: 'Status', width: 130, text: (row) => documentStatusBadge(row).label, cell: (row) => <StatusCell status={documentStatusBadge(row)} /> },
+    { key: 'date', header: 'Date', width: 120, text: (row) => formatDate((row.uploaded_at ?? row.request.created_at).slice(0, 10)) },
+  ];
+  const primaryColumn: DataTableColumn<Row> = {
+    key: 'document', header: 'Document', width: 260,
+    text: (row) => `Upload ${row.request.title} -- ${row.employee.name}`,
+    cell: (row) => <span className="flex items-center gap-2"><Avatar size="xs" src={row.employee.photo_url} alt={row.employee.name} /><span className="truncate">Upload {row.request.title} -- {row.employee.name}</span></span>,
+  };
+  const actions = (row: Row) => (
+    <>
+      <RowActionButton label="View details" title="View details" onClick={() => setViewing(row)}><Eye /></RowActionButton>
+      {handlers.onUpload && handlers.isOwn(row) && <RowActionButton label={row.file_url ? 'Change document' : 'Upload document'} title={row.can.upload ? (row.file_url ? 'Change document' : 'Upload document') : `This document is already ${row.status}`} disabled={!row.can.upload} className="disabled:opacity-40" onClick={() => handlers.onUpload!(row)}><CloudUpload /></RowActionButton>}
+      {handlers.onApprove && <RowActionButton tone="success" label="Approve" disabled={!row.can.approve} className="disabled:opacity-50" onClick={() => handlers.onApprove!(row)}><Check /></RowActionButton>}
+      {handlers.onReject && <RowActionButton tone="danger" label="Reject" disabled={!row.can.reject} className="disabled:opacity-50" onClick={() => handlers.onReject!(row)}><CircleX /></RowActionButton>}
+      {handlers.onRequestAgain && <RowActionButton label="Request again" title={row.can.request_again ? 'Request again: the employee uploads a new file' : 'Only a rejected document can be requested again'} disabled={!row.can.request_again} className="disabled:opacity-40" onClick={() => handlers.onRequestAgain!(row)}><RotateCcw /></RowActionButton>}
+      {handlers.onDelete && <RowActionButton label="Delete" disabled={!row.can.delete} className="disabled:opacity-40" onClick={() => handlers.onDelete!(row)}><Trash2 /></RowActionButton>}
+    </>
+  );
 
-      <DocumentItemDialog item={shownItem} request={requestOf(shownItem)} items={openItems.length ? openItems : allItems} onNavigate={setViewing} onClose={() => setViewing(null)} {...handlers} />
+  return (
+    <ListPage<Row>
+      title={tab.title} embedded
+      searchText={list.searchText} onSearch={list.setSearchText} searchPlaceholder="Search request or employee" onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
+      toolbar={<RequestBulkMenu bulk={{
+        selectedCount: picked.length,
+        labels: { approve: 'Bulk Approve Requests', reject: 'Bulk Reject Requests', delete: 'Bulk Delete Requests' },
+        onApprove: allowed.approve ? () => (picked.length ? setConfirm({
+          message: `Approve ${plural(picked.length, 'selected document')}?`, label: 'Approve',
+          run: () => mutations.bulkApprove.mutateAsync(picked.map((documentRequestItem) => documentRequestItem.id)).then(bulkDone('approved')),
+        }) : needSelection()) : undefined,
+        onReject: allowed.approve ? () => (picked.length ? setRejecting(picked) : needSelection()) : undefined,
+        onDelete: allowed.delete ? () => {
+          const documentRequestItems = picked.filter((documentRequestItem) => documentRequestItem.can.delete);
+          if (!documentRequestItems.length) return needSelection();
+          setConfirm({ message: `Delete ${plural(documentRequestItems.length, 'selected document')}?`, label: 'Delete', run: () => mutations.removeItems.mutateAsync(documentRequestItems.map((documentRequestItem) => documentRequestItem.id)).then((result) => { clear(); return `${plural(result, 'document')} deleted.`; }) });
+        } : undefined,
+      }} />}
+      createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      tabs={<p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{tab.description}</p>}
+      quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ status: list.filters.status }} onToggle={(_key, value) => list.toggleStatus(value)} />}
+      selectionBar={<SelectionBar total={sel.ids.length} selected={picked.length} onSelectAll={sel.toggleAll} onClear={clear} />}
+      rows={rows} loading={query.isLoading} error={query.error} onRetry={() => void query.refetch()}
+      primaryColumn={primaryColumn} columns={columns}
+      selection={{ selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (row) => row.employee.name }}
+      rowAccent={(row) => DOCUMENT_STATUS_STYLE[documentStatus(row)].edge}
+      groupBy={(row) => ({ key: String(row.request.id), label: row.request.description ? `${row.request.title} — ${row.request.description}` : row.request.title, actions: groupActions(row.request).length ? requestActions(row.request) : undefined })}
+      expandAll={!!list.search} rowActions={actions} actionsWidth={210} onRowClick={setViewing} maxHeight="calc(100dvh - 360px)"
+      emptyTitle={list.search || chips.length ? 'No document requests match' : 'No records available at the moment'}
+    >
+      <DocumentItemDialog item={shownItem} request={requestOf(shownItem)} items={rows} onNavigate={setViewing} onClose={() => setViewing(null)} {...handlers} />
       <DocumentRequestFormDialog target={form} onClose={() => setForm(null)} />
       <DocumentUploadDialog item={latest(uploading)} request={requestOf(uploading)} onClose={() => setUploading(null)} />
       <ActionDialog open={!!rejecting} message={rejectPrompt(rejecting?.length ?? 0, 'document').message} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={busy}
@@ -188,6 +190,6 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
       <ActionDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.label} busy={busy}
         onConfirm={() => confirm && run(confirm.run)} onOpenChange={(currentOpen) => !currentOpen && !busy && setConfirm(null)} />
-    </section>
+    </ListPage>
   );
 }

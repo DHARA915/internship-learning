@@ -6,9 +6,20 @@ import { Button } from '@/components/ui/button';
 import { formatDate } from '@/utils/date';
 import { documentStatusBadge, formatOf } from '../constants/documentRequest.status';
 import type { DocumentRequest, DocumentRequestItem } from '../types/documentRequest.types';
-import type { DocumentItemHandlers } from './DocumentGroupTable';
 import { StatusCell } from './requestCells';
 import { personLabel } from './personLabel';
+
+/** The handlers the user's role allows (a missing one hides its button); each row's `can` enables it. */
+export interface DocumentItemHandlers {
+  /** The viewer's own document: only they upload, change or remove its file (others only view it). */
+  isOwn: (item: DocumentRequestItem) => boolean;
+  onUpload?: (item: DocumentRequestItem) => void;
+  onApprove?: (item: DocumentRequestItem) => void;
+  onReject?: (item: DocumentRequestItem) => void;
+  /** Ask again for a rejected document. */
+  onRequestAgain?: (item: DocumentRequestItem) => void;
+  onDelete?: (item: DocumentRequestItem) => void;
+}
 
 interface Props extends DocumentItemHandlers {
   item: DocumentRequestItem | null;

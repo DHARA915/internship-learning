@@ -36,6 +36,11 @@ export function applyView(query: Knex.QueryBuilder, view: 'own' | 'team', ctx: S
 
 /** Attendance → Attendances / My Attendances / Dashboard: the day rows. */
 export const attendanceDayRepository = {
+  /** Whether the employee exists and is active (HR adds days only for active employees). */
+  async employeeState(employeeId: number, trx: Knex.Transaction): Promise<{ id: number; is_active: boolean } | undefined> {
+    return trx('employees').where({ id: employeeId }).first('id', 'is_active');
+  },
+
   transaction<T>(work: (trx: Knex.Transaction) => Promise<T>): Promise<T> {
     return db.transaction(work);
   },
