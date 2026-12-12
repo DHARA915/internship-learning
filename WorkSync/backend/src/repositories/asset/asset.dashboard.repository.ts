@@ -1,10 +1,10 @@
 import { db } from '../../config/database.js';
+import { EMPLOYEE_NAME } from '../../utils/sqlText.js';
 import { applyOwnOrTeam } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { AssetDashboard, DashboardHeld, DashboardReturned } from '../../types/asset/asset.types.js';
 
 type View = 'own' | 'team';
-const NAME = "trim(e.first_name || ' ' || coalesce(e.last_name, ''))";
 const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD') as ${alias}`);
 
 /** Units the people in the view hold right now (mine, or my team's without me); only active employees. */
@@ -25,7 +25,7 @@ export const assetDashboardRepository = {
   },
 
   async held(view: View, ctx: ScopeCtx): Promise<DashboardHeld[]> {
-    return holding(view, ctx).select(db.raw(`${NAME} as employee_name`), 'e.badge_id', 'a.name as asset_name', 'i.serial_no', DATE('al.assigned_at', 'assigned_at')).orderBy('al.assigned_at', 'desc').orderBy('al.id', 'desc').limit(8) as unknown as Promise<DashboardHeld[]>;
+    return holding(view, ctx).select(db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'a.name as asset_name', 'i.serial_no', DATE('al.assigned_at', 'assigned_at')).orderBy('al.assigned_at', 'desc').orderBy('al.id', 'desc').limit(8) as unknown as Promise<DashboardHeld[]>;
   },
 
   async byCategory(view: View, ctx: ScopeCtx): Promise<{ name: string; count: number }[]> {
@@ -56,7 +56,7 @@ export const assetDashboardRepository = {
   async recentReturns(view: View, ctx: ScopeCtx): Promise<DashboardReturned[]> {
     return applyOwnOrTeam(db('asset_returns as rt').join('asset_allocations as al', 'al.id', 'rt.allocation_id').join('employees as e', 'e.id', 'al.employee_id')
       .join('asset_items as i', 'i.id', 'al.asset_item_id').join('assets as a', 'a.id', 'i.asset_id').where('rt.status', 'approved'), view, ctx)
-      .select(db.raw(`${NAME} as employee_name`), 'e.badge_id', 'a.name as asset_name', 'i.serial_no', DATE('rt.return_date', 'return_date'), 'rt.return_condition').orderBy('rt.return_date', 'desc').orderBy('rt.id', 'desc').limit(8) as unknown as Promise<DashboardReturned[]>;
+      .select(db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'a.name as asset_name', 'i.serial_no', DATE('rt.return_date', 'return_date'), 'rt.return_condition').orderBy('rt.return_date', 'desc').orderBy('rt.id', 'desc').limit(8) as unknown as Promise<DashboardReturned[]>;
   },
 
   /** The whole stock by unit status (company-wide: only shown to someone who may view assets). */

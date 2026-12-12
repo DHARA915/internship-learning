@@ -8,18 +8,10 @@ import { assetApproveSchema, assetRejectSchema, type AssetRequestQuery } from '.
 import type { AssetRequestRow } from '../../types/asset/asset.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { assetsChanged, audit, imageUrl, type ImageForm } from './asset.shared.js';
+import { assetsChanged, audit, imageUrl, parseFormData, type ImageForm } from './asset.shared.js';
 
 const keys = PERMISSION_KEYS.assetRequest;
 const NOT_FOUND = 'Asset request not found';
-
-function parse<T>(schema: { parse: (body: unknown) => T }, data: unknown): T {
-  let body = data;
-  if (typeof data === 'string') {
-    try { body = JSON.parse(data); } catch { throw AppError.badRequest('Invalid form data'); }
-  }
-  return schema.parse(body);
-}
 
 /** Nobody decides their own request (only the Super Admin, who has no employee record, is outside this). */
 const isOwn = (access: ResolvedAccess, facts: RequestFacts) => !access.all && facts.employee_id === access.employeeId;
@@ -76,7 +68,7 @@ export const assetRequestService = {
     try {
       const facts = await findOr404(id);
       await requireDecidable(actor, facts);
-      const input = parse(assetApproveSchema, data);
+      const input = parseFormData(assetApproveSchema, data);
       await repo.transaction(async (trx) => {
         const locked = await repo.lockRequest(id, trx);
         if (locked?.status !== 'requested') throw AppError.conflict('This request was just decided by someone else. Reload to see the result.');

@@ -12,8 +12,8 @@ const keys = PERMISSION_KEYS;
 export const assetDashboardService = {
   async get(access: ResolvedAccess, query: AssetDashboardQuery, now = new Date()): Promise<AssetDashboard> {
     const ctx = accessService.require(access, keys.assetDashboard.view);
-    // A viewer whose scope is only their own sees their own numbers whatever the tab says.
-    const view = query.view === 'team' && ctx.scope !== 'own' ? 'team' : 'own';
+    // A viewer whose scope is only their own sees their own numbers whatever the tab says; someone with no employee record (the Super Admin) has no "own" and sees the company.
+    const view = ctx.employeeId === null || (query.view === 'team' && ctx.scope !== 'own') ? 'team' : 'own';
     const today = dayOf(now);
     const year = Number(today.slice(0, 4));
     const mayDecideRequests = view === 'team' && accessService.can(access, keys.assetRequest.view);

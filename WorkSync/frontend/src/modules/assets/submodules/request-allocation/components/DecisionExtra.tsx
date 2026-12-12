@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { formatDateTime } from '@/utils/date';
 
-const Line = ({ label, children }: { label: string; children: ReactNode }) => (
+/** One "Label: value" line in a details window. */
+export const DetailLine = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="text-sm"><span className="text-text-soft">{label}: </span><span className="text-foreground">{children}</span></div>
 );
 
@@ -13,11 +14,10 @@ export const PhotoLink = ({ url, label }: { url: string | null; label: string })
 export function RequestExtra({ reason, decidedBy, decidedAt, decisionReason, rejected }: { reason?: string; decidedBy: string | null; decidedAt: string | null; decisionReason: string | null; rejected: boolean }) {
   return (
     <div className="mt-3 grid gap-1.5">
-      {reason && <Line label="Reason">{reason}</Line>}
-      {decidedBy && <Line label={rejected ? 'Rejected by' : 'Decided by'}>{decidedBy}{decidedAt ? ` · ${formatDateTime(decidedAt)}` : ''}</Line>}
-      {decisionReason && <Line label="Rejection reason">{decisionReason}</Line>}
+      {reason && <DetailLine label="Reason">{reason}</DetailLine>}
+      {decidedBy && <DetailLine label={rejected ? 'Rejected by' : 'Decided by'}>{decidedBy}{decidedAt ? ` · ${formatDateTime(decidedAt)}` : ''}</DetailLine>}
+      {decisionReason && <DetailLine label="Rejection reason">{decisionReason}</DetailLine>}
     </div>
   );
 }
 
-export { Line as DetailLine };

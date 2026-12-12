@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/asset/asset.repository.js', () => ({
   assetRepository: {
     transaction: vi.fn(), list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), existingSerials: vi.fn(), serialsStartingWith: vi.fn(),
-    listItems: vi.fn(), findItem: vi.fn(), allocatedSerials: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(),
+    listItems: vi.fn(), findItem: vi.fn(), allocatedSerials: vi.fn(), history: vi.fn(), itemHandovers: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(),
   },
 }));
 vi.mock('../../../../src/repositories/asset/asset.category.repository.js', () => ({ assetCategoryRepository: { findById: vi.fn() } }));
@@ -60,6 +60,8 @@ beforeEach(() => {
   assets.transaction.mockImplementation(async (work) => work({} as never));
   assets.create.mockResolvedValue(1);
   assets.allocatedSerials.mockResolvedValue([]);
+  assets.history.mockResolvedValue({ requests: 0, handovers: 0 });
+  assets.itemHandovers.mockResolvedValue(0);
   assets.findItem.mockResolvedValue(ITEM);
   assets.serialsStartingWith.mockResolvedValue(['LAP-001', 'LAP-002', 'LAP-010']);
   assets.addItem.mockResolvedValue(8);
@@ -236,5 +238,31 @@ describe('Assets: items', () => {
     const res = await (await signedIn(DELETE)).delete('/api/assets/assets/1/items/7');
     expect(res.status).toBe(404);
     expect(res.body.message).toMatch(/no longer exists/);
+  });
+});
+
+describe('Assets: what stays on record', () => {
+  it('refuses to delete an asset that has requests or hand-overs, naming them and the alternative', async () => {
+    assets.history.mockResolvedValue({ requests: 2, handovers: 1 });
+    const res = await (await signedIn(DELETE)).delete('/api/assets/assets/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/2 requests and 1 hand-over of its items on record/);
+    expect(res.body.message).toMatch(/Damaged or Lost/);
+    expect(assets.remove).not.toHaveBeenCalled();
+  });
+
+  it('deletes an asset nobody ever asked for or held', async () => {
+    expect((await (await signedIn(DELETE)).delete('/api/assets/assets/1')).status).toBe(200);
+    expect(assets.remove).toHaveBeenCalledWith(1);
+  });
+
+  it('refuses to delete an item that was handed over before, and deletes one that never was', async () => {
+    const agent = await signedIn(DELETE);
+    assets.itemHandovers.mockResolvedValue(2);
+    const refused = await agent.delete('/api/assets/assets/1/items/7');
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toMatch(/LAP-004 was handed over 2 times/);
+    assets.itemHandovers.mockResolvedValue(0);
+    expect((await agent.delete('/api/assets/assets/1/items/7')).status).toBe(200);
   });
 });

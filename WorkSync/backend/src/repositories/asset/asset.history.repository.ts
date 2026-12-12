@@ -1,9 +1,8 @@
 import { db } from '../../config/database.js';
+import { EMPLOYEE_NAME, escapeLike } from '../../utils/sqlText.js';
 import type { AssetHistoryRow, ReturnCondition } from '../../types/asset/asset.types.js';
 import type { AssetHistoryQuery } from '../../validators/asset/asset.history.validator.js';
 
-const NAME = "trim(e.first_name || ' ' || coalesce(e.last_name, ''))";
-const escapeLike = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 interface RawHistory {
   id: number; asset_id: number; asset_name: string; category_name: string; serial_no: string; employee_id: number; employee_name: string; badge_id: string | null; photo_url: string | null;
@@ -23,11 +22,11 @@ export const assetHistoryRepository = {
     if (filters.assigned_to) query.where('al.assigned_at', '<=', filters.assigned_to);
     if (filters.search) {
       const like = escapeLike(filters.search);
-      query.where((builder) => builder.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like));
+      query.where((builder) => builder.whereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like));
     }
     const total = Number((await db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('al.id').as('found')))[0]?.count ?? 0);
     const rows = (await query.clone().select(
-      'al.id', 'a.id as asset_id', 'a.name as asset_name', 'c.name as category_name', 'i.serial_no', 'al.employee_id', db.raw(`${NAME} as employee_name`), 'e.badge_id', 'e.photo_url',
+      'al.id', 'a.id as asset_id', 'a.name as asset_name', 'c.name as category_name', 'i.serial_no', 'al.employee_id', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'e.photo_url',
       db.raw("to_char(al.assigned_at, 'YYYY-MM-DD') as assigned_at"), db.raw("to_char(al.returned_at, 'YYYY-MM-DD') as returned_at"), 'rt.return_condition',
     ).orderBy('al.assigned_at', 'desc').orderBy('al.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page)) as unknown as RawHistory[];
     return {

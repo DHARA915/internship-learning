@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { EMPLOYEE_NAME, escapeLike } from '../../utils/sqlText.js';
 import { db } from '../../config/database.js';
 import type {
   AssetAllocationInfo, AssetChoice, AssetItem, AssetPerson, AssetRequestStatus, AssetReturnInfo, AssetReturnRow, MyAsset, ReturnCondition,
@@ -8,10 +9,8 @@ import type { AssetRequestQuery, AssetReturnQuery, MyAssetQuery } from '../../va
 /** A query runs on the plain connection, or inside a transaction when a rule must read and write under one lock. */
 export type Executor = Knex | Knex.Transaction;
 
-const NAME = "trim(e.first_name || ' ' || coalesce(e.last_name, ''))";
 const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD') as ${alias}`);
 const STAMP = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ${alias}`);
-const escapeLike = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 const LATEST_RETURN = 'left join lateral (select x.* from asset_returns x where x.allocation_id = al.id order by x.id desc limit 1) rt on true';
 
 /** One request with its employee, asset, the unit given (if approved) and its latest return: the shape the three lists read. */
@@ -22,7 +21,7 @@ function requestBase(executor: Executor) {
 }
 
 const REQUEST_COLUMNS = (): (string | Knex.Raw)[] => [
-  'r.id', 'r.employee_id', db.raw(`${NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'r.asset_id', 'a.name as asset_name', 'c.name as category_name', 'r.reason', 'r.status',
+  'r.id', 'r.employee_id', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'r.asset_id', 'a.name as asset_name', 'c.name as category_name', 'r.reason', 'r.status',
   'u.full_name as decided_by_name', STAMP('r.decided_at', 'decided_at'), 'r.decision_reason', STAMP('r.created_at', 'created_at'),
   db.raw("(select count(*)::int from asset_items x where x.asset_id = r.asset_id and x.status = 'available') as available"),
   'al.id as allocation_id', 'i.serial_no', 'ia.name as allocated_asset_name', DATE('al.assigned_at', 'assigned_at'), 'al.image_url as allocation_image_url', DATE('al.returned_at', 'returned_at'),
@@ -69,7 +68,7 @@ function returnBase(executor: Executor) {
     .join('assets as a', 'a.id', 'i.asset_id').leftJoin('users as u', 'u.id', 'rt.decided_by');
 }
 const RETURN_COLUMNS = (): (string | Knex.Raw)[] => [
-  'rt.id', 'rt.allocation_id', 'al.employee_id', db.raw(`${NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'a.name as asset_name', 'i.serial_no', DATE('al.assigned_at', 'assigned_at'),
+  'rt.id', 'rt.allocation_id', 'al.employee_id', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id', 'e.photo_url', 'a.name as asset_name', 'i.serial_no', DATE('al.assigned_at', 'assigned_at'),
   'rt.return_condition', DATE('rt.return_date', 'return_date'), 'rt.note', 'rt.image_url', 'rt.status', 'rt.decision_reason', 'u.full_name as decided_by_name', STAMP('rt.decided_at', 'decided_at'),
   STAMP('rt.created_at', 'created_at'),
 ];
@@ -133,7 +132,7 @@ export const assetRequestRepository = {
     const query = requestBase(db);
     if (excludeEmployeeId !== null) query.whereNot('r.employee_id', excludeEmployeeId);
     if (filters.status) query.where('r.status', filters.status);
-    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like)); }
+    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like)); }
     const result = await page(query, filters.page, filters.per_page, 'r.id', filters.status === 'requested' ? 'asc' : 'desc');
     return result;
   },
@@ -200,7 +199,7 @@ export const assetRequestRepository = {
     if (excludeEmployeeId !== null) query.whereNot('al.employee_id', excludeEmployeeId);
     if (filters.status) query.where('rt.status', filters.status);
     if (filters.condition) query.where('rt.return_condition', filters.condition);
-    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereRaw(`${NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like)); }
+    if (filters.search) { const like = escapeLike(filters.search); query.where((builder) => builder.whereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like)); }
     const total = Number((await db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('rt.id').as('found')))[0]?.count ?? 0);
     const rows = (await query.clone().select(RETURN_COLUMNS()).orderByRaw("(rt.status = 'requested') desc").orderBy('rt.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page)) as unknown as RawReturn[];
     return { rows: rows.map(shapeReturn), total };

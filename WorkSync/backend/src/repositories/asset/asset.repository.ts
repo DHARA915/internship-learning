@@ -1,4 +1,5 @@
 import type { Knex } from 'knex';
+import { escapeLike } from '../../utils/sqlText.js';
 import { db } from '../../config/database.js';
 import { companyToday } from '../../utils/companyTime.js';
 import type { Asset, AssetItem, AssetItemStatus } from '../../types/asset/asset.types.js';
@@ -8,7 +9,6 @@ interface RawAsset extends Omit<Asset, 'cost_per_item' | 'total' | 'allocated' |
   cost_per_item: string; total: string; allocated: string; available: string;
 }
 
-const escapeLike = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 /** The asset with its category, batch and the item counts the status is worked out from. */
 function base(connection: Knex | Knex.Transaction) {
@@ -108,6 +108,21 @@ export const assetRepository = {
   async allocatedSerials(assetId: number): Promise<string[]> {
     const rows = await db('asset_items').where({ asset_id: assetId, status: 'allocated' }).orderBy('serial_no').select('serial_no');
     return rows.map((row) => row.serial_no as string);
+  },
+
+  /** What keeps an asset on record: the requests made for it and the times its items were handed over. */
+  async history(assetId: number): Promise<{ requests: number; handovers: number }> {
+    const [requests, handovers] = await Promise.all([
+      db('asset_requests').where({ asset_id: assetId }).count<{ count: string }>('id as count').first(),
+      db('asset_allocations as al').join('asset_items as i', 'i.id', 'al.asset_item_id').where('i.asset_id', assetId).count<{ count: string }>('al.id as count').first(),
+    ]);
+    return { requests: Number(requests?.count ?? 0), handovers: Number(handovers?.count ?? 0) };
+  },
+
+  /** How many times one item was handed over. */
+  async itemHandovers(itemId: number): Promise<number> {
+    const row = await db('asset_allocations').where({ asset_item_id: itemId }).count<{ count: string }>('id as count').first();
+    return Number(row?.count ?? 0);
   },
 
   async addItem(assetId: number, serial: string): Promise<number> {

@@ -84,4 +84,16 @@ describe('Asset Dashboard: who sees what', () => {
     expect(res.body.view).toBe('own');
     expect(repo.stock).not.toHaveBeenCalled();
   });
+
+  it('the Super Admin (no employee record) always gets the company view, even when "own" is asked for', async () => {
+    const user = adminUser({ id: 5, username: 'olivia', employee_id: null });
+    users.findByLogin.mockResolvedValue(user);
+    users.findById.mockResolvedValue(user);
+    access.expand.mockResolvedValue({ roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+    const agent = request.agent(createApp());
+    await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
+    const res = await agent.get('/api/assets/dashboard?view=own');
+    expect(res.body.view).toBe('team');
+    expect(res.body.stock).not.toBeNull();
+  });
 });

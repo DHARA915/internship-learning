@@ -7,8 +7,6 @@ import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetBatches } from '@/hooks/queries/assets/useAssetBatches';
 import { useAssetCategories } from '@/hooks/queries/assets/useAssetCategories';
 import { useAssetMutations, useAssets } from '@/hooks/queries/assets/useAssets';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -20,10 +18,10 @@ import { AssetFormDialog, type AssetFormTarget } from '../components/AssetFormDi
 import { ASSET_COLUMNS, ASSET_PRIMARY_COLUMN, assetFilterSections } from '../constants/asset.columns';
 import { ASSET_QUICK_FILTERS } from '../constants/asset.status';
 import type { Asset } from '../types/asset.types';
+import { ASSETS_LIVE } from '../../../shared/assets.live';
 
 /** Shown on request through the column chooser; the rest fit one screen. */
 const HIDDEN_COLUMNS = ['purchase_date', 'cost'];
-const ASSETS_LIVE = { topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all } as const;
 
 /**
  * Assets → Assets: every purchase with its category, batch, cost, warranty and how many items there are, are with employees and remain.

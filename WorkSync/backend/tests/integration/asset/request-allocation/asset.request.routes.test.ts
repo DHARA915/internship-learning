@@ -24,6 +24,8 @@ const access = vi.mocked(accessRepository);
 const repo = vi.mocked(assetRequestRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
+/** The role the next login holds (a test changes it to put the viewer on the HR ladder). */
+let viewerRole = ROLE;
 const MY = { view: 'asset.my_asset.view', create: 'asset.my_asset.create', edit: 'asset.my_asset.edit', delete: 'asset.my_asset.delete' };
 const REQ = { view: 'asset.asset_request.view', approve: 'asset.asset_request.approve' };
 const RET = { view: 'asset.return_request.view', approve: 'asset.return_request.approve' };
@@ -33,7 +35,7 @@ async function signedIn(...keys: string[]) {
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
   access.expand.mockResolvedValue(keys.length
-    ? { roles: [ROLE], grants: keys.map((key) => ({ role_id: 4, key, scope: 'all' })), fields: [] }
+    ? { roles: [viewerRole], grants: keys.map((key) => ({ role_id: 4, key, scope: 'all' })), fields: [] }
     : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
@@ -56,6 +58,7 @@ const RETURN_ROW = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  viewerRole = ROLE;
   repo.transaction.mockImplementation(async (work) => work({} as never));
   repo.findRequest.mockResolvedValue(BASE);
   repo.askableAssets.mockResolvedValue([{ id: 1, name: 'Dell Latitude 5440', category_name: 'Laptop', available: 4 }]);
@@ -292,5 +295,42 @@ describe('Hand-over and return photos', () => {
     repo.imageOwner.mockResolvedValue(9);
     expect((await (await signedIn(MY.view)).get('/uploads/asset-images/a.png')).status).toBe(403);
     expect((await (await signedIn(REQ.view)).get('/uploads/asset-images/a.png')).status).not.toBe(403);
+  });
+});
+
+describe('The HR ladder applies to asset decisions', () => {
+  const HR_EXECUTIVE_RANK = 2;
+  const ABOVE = { ...THEIRS, id: 61, employee_id: 77, employee: { ...PERSON, id: 77, name: 'Priya Rao' } };
+  const HR_EXECUTIVE_ROLE = { id: 2, key: 'hr_executive', name: 'HR Executive', grants_all: false };
+  const rankOnly = (ranked: Record<number, number>) => access.ranksOf.mockImplementation(async (ids) => new Map(ids.filter((id) => id in ranked).map((id) => [id, ranked[id]!])));
+
+  it('an HR executive cannot decide the request or the return of another HR executive (403 naming them)', async () => {
+    viewerRole = HR_EXECUTIVE_ROLE;
+    rankOnly({ 77: HR_EXECUTIVE_RANK });
+    repo.findRequest.mockResolvedValue(ABOVE);
+    repo.findReturn.mockResolvedValue({ ...RETURN_ROW, employee_id: 77, employee: ABOVE.employee });
+    const agent = await signedIn(REQ.view, REQ.approve, RET.view, RET.approve);
+    const approved = await agent.post('/api/assets/requests/61/approve').field('data', JSON.stringify({ asset_id: 1, asset_item_id: 20 }));
+    expect(approved.status).toBe(403);
+    expect((await agent.post('/api/assets/requests/61/reject').send({ reason: 'No' })).status).toBe(403);
+    expect((await agent.post('/api/assets/returns/6/approve')).status).toBe(403);
+    expect(repo.createAllocation).not.toHaveBeenCalled();
+    expect(repo.decideRequest).not.toHaveBeenCalled();
+  });
+
+  it('the list offers no decision buttons for that row, but does for an ordinary employee', async () => {
+    viewerRole = HR_EXECUTIVE_ROLE;
+    rankOnly({ 77: HR_EXECUTIVE_RANK });
+    repo.listRequests.mockResolvedValue({ rows: [ABOVE, THEIRS], total: 2 });
+    const res = await (await signedIn(REQ.view, REQ.approve)).get('/api/assets/requests');
+    expect(res.body.data[0].can).toEqual({ approve: false, reject: false });
+    expect(res.body.data[1].can).toEqual({ approve: true, reject: true });
+  });
+
+  it('the Super Admin may decide an HR executive\'s request', async () => {
+    rankOnly({ 77: HR_EXECUTIVE_RANK });
+    repo.findRequest.mockResolvedValue(ABOVE);
+    repo.lockRequest.mockResolvedValue({ id: 61, employee_id: 77, asset_id: 1, status: 'requested' });
+    expect((await (await signedIn()).post('/api/assets/requests/61/reject').send({ reason: 'Out of stock' })).status).toBe(200);
   });
 });

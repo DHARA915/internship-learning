@@ -3,8 +3,6 @@ import { toast } from 'sonner';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetReturns, useRequestAllocationMutations } from '@/hooks/queries/assets/useRequestAllocation';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { rejectPrompt } from '@/components/common/actionText';
 import { ListPage } from '@/components/common/ListPage';
@@ -16,8 +14,8 @@ import { RETURN_COLUMNS, RETURN_PRIMARY_COLUMN } from '../constants/requestAlloc
 import { CONDITION_OUTCOME, RETURN_CHIPS } from '../constants/requestAllocation.status';
 import type { AssetReturn } from '../types/requestAllocation.types';
 import { DetailLine, PhotoLink } from './DecisionExtra';
+import { ASSETS_LIVE } from '../../../shared/assets.live';
 
-const LIVE = { topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all } as const;
 
 /** Request and Allocation → Return Requests: the assets employees give back. A row opens its details, where HR manager and Admin accept or reject; HR executive only looks. */
 export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
@@ -45,7 +43,7 @@ export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<AssetReturn>
-      live={LIVE} columnsKey="assets.returns" hiddenColumns={['assigned_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
+      live={ASSETS_LIVE} columnsKey="assets.returns" hiddenColumns={['assigned_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       rows={rows} loading={returns.isPending} error={returns.isError ? (returns.error as Error) : null} onRetry={() => void returns.refetch()}
       primaryColumn={RETURN_PRIMARY_COLUMN} columns={RETURN_COLUMNS} emptyTitle="No return requests found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={RETURN_CHIPS} values={filters} onToggle={list.toggleFilter} />}

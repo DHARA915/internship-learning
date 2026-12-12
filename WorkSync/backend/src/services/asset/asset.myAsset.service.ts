@@ -7,18 +7,10 @@ import { assetRequestFormSchema, assetReturnFormSchema, type MyAssetQuery } from
 import type { MyAsset } from '../../types/asset/asset.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { assetsChanged, audit, imageUrl, type ImageForm } from './asset.shared.js';
+import { assetsChanged, audit, imageUrl, parseFormData, type ImageForm } from './asset.shared.js';
 
 const keys = PERMISSION_KEYS.myAsset;
 const NOT_FOUND = 'Asset request not found';
-const parse = <T>(schema: { parse: (body: unknown) => T }, data: unknown): T => {
-  let body = data;
-  if (typeof data === 'string') {
-    try { body = JSON.parse(data); } catch { throw AppError.badRequest('Invalid form data'); }
-  }
-  return schema.parse(body);
-};
-
 /** The signed-in employee. Assets are always asked for in one's own name. */
 function ownerOf(access: ResolvedAccess): number {
   if (access.employeeId === null) throw AppError.forbidden('Only an employee can ask for an asset');
@@ -77,7 +69,7 @@ export const myAssetService = {
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const employeeId = ownerOf(actor.access);
-    const input = parse(assetRequestFormSchema, body);
+    const input = parseFormData(assetRequestFormSchema, body);
     await requireAskable(input.asset_id);
     if (await repo.hasOpenRequest(employeeId, input.asset_id)) throw invalid({ asset_id: 'You already have a waiting request for this asset. Edit that one instead.' });
     const id = await repo.createRequest(employeeId, input.asset_id, input.reason);
@@ -91,7 +83,7 @@ export const myAssetService = {
     accessService.require(actor.access, keys.edit);
     const before = await findOwn(actor.access, id);
     if (before.status !== 'requested') throw AppError.conflict('Only a request that is still waiting can be changed. Once it is decided it is final: ask again if needed.');
-    const input = parse(assetRequestFormSchema, body);
+    const input = parseFormData(assetRequestFormSchema, body);
     if (input.asset_id !== before.asset_id) await requireAskable(input.asset_id);
     if (await repo.hasOpenRequest(before.employee_id, input.asset_id, id)) throw invalid({ asset_id: 'You already have a waiting request for this asset.' });
     await repo.transaction(async (trx) => {
@@ -128,7 +120,7 @@ export const myAssetService = {
       const before = await findOwn(actor.access, id);
       const allocation = await repo.openAllocation(id);
       if (before.status !== 'approved' || !allocation) throw AppError.conflict('There is no asset with you to return for this request.');
-      const input = parse(assetReturnFormSchema, data);
+      const input = parseFormData(assetReturnFormSchema, data);
       if (input.return_date < allocation.assigned_at) throw invalid({ return_date: `The return date cannot be before the day it was given (${allocation.assigned_at})` });
       if (await repo.hasOpenReturn(allocation.id)) throw AppError.conflict('A return for this asset is already waiting for HR. Edit or delete it instead.');
       const returnId = await repo.createReturn({
@@ -151,7 +143,7 @@ export const myAssetService = {
       const before = await findOwn(actor.access, id);
       const waiting = before.return;
       if (!waiting || waiting.status !== 'requested') throw AppError.conflict('There is no waiting return to change. Once HR decides a return it is final.');
-      const input = parse(assetReturnFormSchema, data);
+      const input = parseFormData(assetReturnFormSchema, data);
       if (before.allocation && input.return_date < before.allocation.assigned_at) throw invalid({ return_date: `The return date cannot be before the day it was given (${before.allocation.assigned_at})` });
       const image = file ? { url: imageUrl(file), name: file.originalname.slice(0, 255) } : input.remove_image ? null : undefined;
       await repo.transaction(async (trx) => {

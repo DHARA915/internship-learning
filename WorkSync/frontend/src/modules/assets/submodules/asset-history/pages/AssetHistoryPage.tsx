@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetHistory } from '@/hooks/queries/assets/useAssetHistory';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
 import { Pagination } from '@/components/common/Pagination';
@@ -12,8 +10,8 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { HISTORY_CHIPS, HISTORY_COLUMNS, HISTORY_PRIMARY_COLUMN, historyFilterSections } from '../constants/assetHistory.columns';
 import type { AssetHistoryRow } from '../types/assetHistory.types';
+import { ASSETS_LIVE } from '../../../shared/assets.live';
 
-const LIVE = { topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all } as const;
 
 /** Assets → Asset History: who held which unit and when, newest first. Read-only; HR executive, HR manager and Admin. */
 export default function AssetHistoryPage() {
@@ -33,7 +31,7 @@ export default function AssetHistoryPage() {
 
   return (
     <ListPage<AssetHistoryRow>
-      live={LIVE} columnsKey="assets.history" hiddenColumns={['category']} title="Asset History" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={ASSETS_LIVE} columnsKey="assets.history" hiddenColumns={['category']} title="Asset History" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => (key === 'assigned_from' ? list.removeRange('assigned_from', 'assigned_to') : list.removeFilter(key))} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       rows={rows} loading={history.isPending} error={history.isError ? (history.error as Error) : null} onRetry={() => void history.refetch()}
       primaryColumn={HISTORY_PRIMARY_COLUMN} columns={HISTORY_COLUMNS} emptyTitle="No asset history found" onRowClick={(row) => setViewing(row.id)}

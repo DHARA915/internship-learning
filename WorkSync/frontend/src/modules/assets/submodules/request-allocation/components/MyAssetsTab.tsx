@@ -5,8 +5,6 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useMyAssets, useRequestAllocationMutations } from '@/hooks/queries/assets/useRequestAllocation';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
@@ -22,8 +20,8 @@ import type { MyAsset } from '../types/requestAllocation.types';
 import { AssetRequestDialog, type AssetRequestTarget } from './AssetRequestDialog';
 import { AssetReturnDialog, type AssetReturnTarget } from './AssetReturnDialog';
 import { DetailLine, PhotoLink, RequestExtra } from './DecisionExtra';
+import { ASSETS_LIVE } from '../../../shared/assets.live';
 
-const LIVE = { topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all } as const;
 const CHIPS = [...MY_ASSET_CHIPS, { key: 'return', value: 'any', label: 'Return', dot: STATE_LOOK.leave.dot, text: STATE_LOOK.leave.text }];
 type Removal = { row: MyAsset; what: 'request' | 'return' } | null;
 
@@ -57,7 +55,7 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<MyAsset>
-      live={LIVE} columnsKey="assets.my-assets" title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
+      live={ASSETS_LIVE} columnsKey="assets.my-assets" title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       createLabel="Request" onCreate={can(P.myAsset.create) ? () => setForm({ mode: 'ask' }) : undefined}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={MY_ASSET_PRIMARY_COLUMN} columns={MY_ASSET_COLUMNS} emptyTitle="You have not asked for any asset" onRowClick={(row) => setViewing(row.id)}

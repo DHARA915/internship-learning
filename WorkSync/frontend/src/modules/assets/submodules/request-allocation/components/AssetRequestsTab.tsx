@@ -4,8 +4,6 @@ import { toast } from 'sonner';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetRequests, useRequestAllocationMutations } from '@/hooks/queries/assets/useRequestAllocation';
-import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { queryKeys } from '@/hooks/queries/queryKeys';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { rejectPrompt } from '@/components/common/actionText';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
@@ -19,8 +17,8 @@ import { REQUEST_CHIPS } from '../constants/requestAllocation.status';
 import type { AssetRequest } from '../types/requestAllocation.types';
 import { ApproveRequestDialog } from './ApproveRequestDialog';
 import { PhotoLink, RequestExtra } from './DecisionExtra';
+import { ASSETS_LIVE } from '../../../shared/assets.live';
 
-const LIVE = { topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all } as const;
 
 /** Request and Allocation → Asset Requests: everyone's requests. HR manager and Admin give a unit (asset, then serial number) or reject with a reason; HR executive only looks. */
 export function AssetRequestsTab({ tabs }: { tabs: ReactNode }) {
@@ -46,7 +44,7 @@ export function AssetRequestsTab({ tabs }: { tabs: ReactNode }) {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<AssetRequest>
-      live={LIVE} columnsKey="assets.requests" hiddenColumns={['category', 'created_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
+      live={ASSETS_LIVE} columnsKey="assets.requests" hiddenColumns={['category', 'created_at']} title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={REQUEST_PRIMARY_COLUMN} columns={REQUEST_COLUMNS} emptyTitle="No asset requests found" onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={REQUEST_CHIPS} values={filters} onToggle={list.toggleFilter} />}

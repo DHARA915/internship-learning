@@ -108,6 +108,11 @@ export const assetService = {
     if (withEmployees.length) {
       throw AppError.conflict(`"${asset.name}" has ${plural(withEmployees.length, 'item')} with employees (${listOf(withEmployees)}), so it can't be deleted. Get ${withEmployees.length === 1 ? 'it' : 'them'} returned first.`);
     }
+    const kept = await repo.history(id);
+    if (kept.requests || kept.handovers) {
+      const parts = [kept.requests && plural(kept.requests, 'request'), kept.handovers && `${plural(kept.handovers, 'hand-over')} of its items`].filter(Boolean).join(' and ');
+      throw AppError.conflict(`"${asset.name}" has ${parts} on record, so it can't be deleted: the history of who held what stays. Mark the items you no longer use as Damaged or Lost to take them out of stock.`);
+    }
     await repo.remove(id);
     await audit(actor, 'asset', 'delete', id, { name: asset.name, items: asset.total });
     assetsChanged();
@@ -153,6 +158,8 @@ export const assetService = {
     await findOr404(assetId);
     const item = await findItemOr404(assetId, itemId);
     if (item.status === 'allocated') throw AppError.conflict(`${item.serial_no} is with an employee, so it can't be deleted. Delete it after it is returned.`);
+    const handovers = await repo.itemHandovers(itemId);
+    if (handovers) throw AppError.conflict(`${item.serial_no} was handed over ${plural(handovers, 'time')}, so it can't be deleted: the history of who held it stays. Mark it Damaged or Lost to take it out of stock.`);
     await repo.removeItem(itemId);
     await audit(actor, 'asset_item', 'delete', itemId, { asset_id: assetId, serial: item.serial_no });
     assetsChanged();

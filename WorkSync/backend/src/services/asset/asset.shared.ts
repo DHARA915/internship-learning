@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { AppError } from '../../utils/AppError.js';
 import { LIVE_TOPICS, liveEvents } from '../../utils/liveEvents.js';
 import { auditService } from '../audit/audit.log.service.js';
 import type { Actor } from '../shared/service.helpers.js';
@@ -15,3 +16,12 @@ export const imageUrl = (file: Express.Multer.File) => `/uploads/asset-images/${
 
 /** Multipart form: `data` (JSON) and an optional `image` file. */
 export type ImageForm = { data?: unknown; file?: Express.Multer.File };
+
+/** A multipart form's `data` field (JSON text) checked against its schema; bad JSON is a 400, a rule that fails is the usual 422. */
+export function parseFormData<T>(schema: { parse: (body: unknown) => T }, data: unknown): T {
+  let body = data;
+  if (typeof data === 'string') {
+    try { body = JSON.parse(data); } catch { throw AppError.badRequest('Invalid form data'); }
+  }
+  return schema.parse(body);
+}
