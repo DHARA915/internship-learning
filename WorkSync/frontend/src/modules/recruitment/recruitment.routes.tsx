@@ -2,6 +2,7 @@ import { Navigate, type RouteObject } from 'react-router';
 import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
 import { configurationRoutes } from './submodules/configuration/configuration.routes';
 import { skillZoneRoutes } from './submodules/skill-zone/skill-zone.routes';
+import { openJobRoutes } from './submodules/open-jobs/open-jobs.routes';
 
 /** A page whose submodule is not built yet: a placeholder, guarded by the permission it will use. */
 const comingSoon = (path: string, crumb: string, permission: PermissionReq): RouteObject => ({
@@ -19,7 +20,7 @@ export const recruitmentRoutes: RouteObject = {
     comingSoon('candidates', 'Candidates', P.candidate.view),
     comingSoon('interviews', 'Interviews', P.interview.view),
     comingSoon('open-recruitments', 'Open Recruitments', P.openRecruitment.view),
-    comingSoon('open-jobs', 'Open Jobs', P.openJob.view),
+    ...openJobRoutes,
     ...skillZoneRoutes,
     ...configurationRoutes,
   ],

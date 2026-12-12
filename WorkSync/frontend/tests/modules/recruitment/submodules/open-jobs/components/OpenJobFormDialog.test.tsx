@@ -1,0 +1,93 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/services/http/apiError';
+import { OpenJobFormDialog } from '@/modules/recruitment/submodules/open-jobs/components/OpenJobFormDialog';
+import type { OpenJob } from '@/modules/recruitment';
+
+const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), createLookup: vi.fn() }));
+vi.mock('@/hooks/queries/recruitment/useOpenJobs', () => ({
+  useOpenJobMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
+}));
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({
+  useEmployeeLookups: () => ({ data: { departments: [{ id: 1, name: 'Engineering' }], jobPositions: [{ id: 2, name: 'Backend Developer', department_id: 1 }, { id: 3, name: 'Office Manager', department_id: 9 }] } }),
+  useCreateLookup: () => ({ mutateAsync: state.createLookup }),
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const onClose = vi.fn();
+const JOB: OpenJob = {
+  id: 5, title: 'Backend Engineer', code: 'JOB-0001', department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
+  vacancies: 2, employment_type: 'full_time', location: 'Remote', experience_min: 1, experience_max: 4, description: 'Build the API', requirements: 'Node, SQL',
+  closing_date: '2027-03-01', status: 'draft', is_published: false, published_at: null, created_at: '',
+};
+const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('Create open job', () => {
+  it('shows what is missing under each field and sends nothing', async () => {
+    render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter the job title')).toBeInTheDocument();
+    expect(screen.getByText('Choose the employment type')).toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('sends the exact payload: numbers as numbers, empty fields as null', async () => {
+    render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/Job Title/), '  Backend Engineer ');
+    await pick(/Department/, 'Engineering');
+    await pick(/Job Position/, 'Backend Developer');
+    await pick(/Employment Type/, 'Full-Time');
+    await userEvent.clear(screen.getByLabelText(/Vacancies/));
+    await userEvent.type(screen.getByLabelText(/Vacancies/), '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.create).toHaveBeenCalledWith({
+      title: 'Backend Engineer', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
+      location: null, experience_min: null, experience_max: null, description: null, requirements: null, closing_date: null,
+    }, expect.anything());
+  });
+
+  it('choosing a department narrows the job positions to it, and clears a position from another department', async () => {
+    render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await pick(/Job Position/, 'Office Manager');
+    await pick(/Department/, 'Engineering');
+    expect(screen.queryByRole('option', { name: 'Office Manager' })).not.toBeInTheDocument();
+  });
+
+  it('the department and job position lists end with a create option, with what was typed', async () => {
+    render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Department/ }));
+    await userEvent.keyboard('Sales');
+    await userEvent.click(await screen.findByText('Create department'));
+    const dialog = await screen.findByRole('dialog', { name: 'Create Department' });
+    expect(within(dialog).getByLabelText(/Department/)).toHaveValue('Sales');
+  });
+
+  it('shows the server\'s message under its field and stays open', async () => {
+    state.create.mockImplementation((_body: unknown, handlers: { onError: (error: Error) => void }) => handlers.onError(new ApiError('Please correct the highlighted fields', 422, { title: 'A job with this title already exists.' })));
+    render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/Job Title/), 'X');
+    await pick(/Employment Type/, 'Full-Time');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/already exists/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Edit open job', () => {
+  it('opens filled in and sends the full payload', async () => {
+    render(<OpenJobFormDialog target={{ mode: 'edit', job: JOB }} onClose={onClose} />);
+    expect(screen.getByLabelText(/Job Title/)).toHaveValue('Backend Engineer');
+    await userEvent.type(screen.getByLabelText(/Job Title/), ' II');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: 5,
+      body: {
+        title: 'Backend Engineer II', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
+        location: 'Remote', experience_min: 1, experience_max: 4, description: 'Build the API', requirements: 'Node, SQL', closing_date: '2027-03-01',
+      },
+    }, expect.anything());
+  });
+});

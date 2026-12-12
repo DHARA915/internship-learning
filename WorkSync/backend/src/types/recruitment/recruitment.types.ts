@@ -15,3 +15,32 @@ export interface StageTemplate { id: number; name: string; stage_type: StageType
 
 /** What still uses a row, for the "in use" message: `{ count: 3, label: 'candidates' }`. */
 export interface UsageCount { count: number; label: string }
+
+export const EMPLOYMENT_TYPES = ['full_time', 'part_time', 'contract', 'intern'] as const;
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
+
+export const OPEN_JOB_STATUSES = ['draft', 'open', 'closed'] as const;
+export type OpenJobStatus = (typeof OPEN_JOB_STATUSES)[number];
+
+/** Recruitment → Open Jobs: a vacancy, before a recruitment (hiring drive) is opened for it. Published only while `status` is `open`. */
+export interface OpenJob {
+  id: number;
+  title: string;
+  code: string;
+  department_id: number | null;
+  department_name: string | null;
+  job_position_id: number | null;
+  job_position_name: string | null;
+  vacancies: number;
+  employment_type: EmploymentType;
+  location: string | null;
+  experience_min: number | null;
+  experience_max: number | null;
+  description: string | null;
+  requirements: string | null;
+  closing_date: string | null;
+  status: OpenJobStatus;
+  is_published: boolean;
+  published_at: string | null;
+  created_at: string;
+}

@@ -1,10 +1,9 @@
 import { db } from '../../config/database.js';
+import { escapeLike } from '../../utils/sqlText.js';
 import type { RecruitmentSource, RejectionReason, SkillZone, StageTemplate, UsageCount } from '../../types/recruitment/recruitment.types.js';
 import type { LookupQuery, NameInput, StageTemplateQuery } from '../../validators/recruitment/recruitment.config.validator.js';
 
 type LookupTable = 'recruitment_sources' | 'rejection_reasons' | 'skill_zones';
-
-const escapeLike = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 /**
  * The repository of a table made of unique names (sources, rejection reasons, skill zones). `usage` lists what still refers to a row:

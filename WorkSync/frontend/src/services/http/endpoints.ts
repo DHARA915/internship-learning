@@ -114,6 +114,9 @@ export const endpoints = {
     rejectionReasons: '/recruitment/rejection-reasons',
     stageTemplates: '/recruitment/stage-templates',
     skillZones: '/recruitment/skill-zones',
+    openJobs: '/recruitment/open-jobs',
+    openJob: (id: number) => `/recruitment/open-jobs/${id}`,
+    openJobPublish: (id: number) => `/recruitment/open-jobs/${id}/publish`,
   },
   assets: {
     categories: '/assets/categories',

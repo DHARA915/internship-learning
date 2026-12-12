@@ -50,7 +50,7 @@ const TABLE_LABEL: Record<string, string> = {
   disciplinary_actions: 'disciplinary actions', leave_types: 'leave types', leave_balances: 'employee leave balances', leave_requests: 'leave requests',
   roles: 'roles', user_roles: 'logins', attendances: 'attendance records', policies: 'policies',
   assets: 'assets', asset_items: 'asset items', asset_categories: 'asset categories', asset_batches: 'asset batches',
-  recruitment_sources: 'recruitment sources', rejection_reasons: 'rejection reasons', skill_zones: 'skill zones', stage_templates: 'stage templates',
+  recruitment_sources: 'recruitment sources', rejection_reasons: 'rejection reasons', skill_zones: 'skill zones', stage_templates: 'stage templates', open_jobs: 'open jobs',
   asset_requests: 'asset requests', asset_allocations: 'asset hand-overs', asset_returns: 'asset returns',
 };
 const labelOf = (table: string) => TABLE_LABEL[table] ?? table.replace(/_/g, ' ');

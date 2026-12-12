@@ -1,0 +1,82 @@
+import { PERMISSION_KEYS } from '../../permissions/index.js';
+import { AppError } from '../../utils/AppError.js';
+import { accessService } from '../access/access.service.js';
+import { openJobRepository as repo } from '../../repositories/recruitment/recruitment.openJob.repository.js';
+import { openJobPublishSchema, openJobSchema, type OpenJobQuery } from '../../validators/recruitment/recruitment.openJob.validator.js';
+import type { ResolvedAccess } from '../../types/access/access.types.js';
+import { invalid, type Actor } from '../shared/service.helpers.js';
+import { audit, recruitmentChanged } from './recruitment.shared.js';
+
+const keys = PERMISSION_KEYS.openJob;
+
+async function findOr404(id: number) {
+  const job = await repo.findById(id);
+  if (!job) throw AppError.notFound('This job no longer exists. Reload the list to see the current jobs.');
+  return job;
+}
+
+/** The chosen department and job position must still exist (someone may have removed them while the form was open). */
+async function checkReferences(departmentId: number | null, jobPositionId: number | null) {
+  const errors: Record<string, string> = {};
+  if (departmentId !== null && !(await repo.departmentExists(departmentId))) errors.department_id = 'This department no longer exists. Choose another one.';
+  if (jobPositionId !== null && !(await repo.jobPositionExists(jobPositionId))) errors.job_position_id = 'This job position no longer exists. Choose another one.';
+  if (Object.keys(errors).length) throw invalid(errors);
+}
+
+/** Recruitment → Open Jobs: the vacancies, before a recruitment (hiring drive) is opened for one. HR executive creates, edits and publishes; HR manager and Admin also delete. */
+export const openJobService = {
+  async list(access: ResolvedAccess, query: OpenJobQuery) {
+    accessService.require(access, keys.view);
+    const { rows, total } = await repo.list(query);
+    return { data: rows, total, page: query.page, per_page: query.per_page };
+  },
+
+  async get(access: ResolvedAccess, id: number) {
+    accessService.require(access, keys.view);
+    return findOr404(id);
+  },
+
+  async create(actor: Actor, body: unknown) {
+    accessService.require(actor.access, keys.create);
+    const input = openJobSchema.parse(body);
+    await checkReferences(input.department_id, input.job_position_id);
+    const code = await repo.nextCode();
+    const id = await repo.create({ ...input, code }, actor.userId);
+    await audit(actor, 'open_job', 'create', id, { title: input.title, code });
+    recruitmentChanged();
+    return findOr404(id);
+  },
+
+  async update(actor: Actor, id: number, body: unknown) {
+    accessService.require(actor.access, keys.edit);
+    const current = await findOr404(id);
+    const input = openJobSchema.parse(body);
+    await checkReferences(input.department_id, input.job_position_id);
+    const unpublish = current.is_published && input.status !== 'open';
+    await repo.update(id, input, unpublish);
+    await audit(actor, 'open_job', 'update', id, { title: input.title, status: input.status });
+    recruitmentChanged();
+    return findOr404(id);
+  },
+
+  /** Puts the job on, or takes it off, the careers page. Publishing is only possible while the job is open (a closed or draft job has nothing to show). */
+  async setPublished(actor: Actor, id: number, body: unknown) {
+    accessService.require(actor.access, keys.publish);
+    const job = await findOr404(id);
+    const input = openJobPublishSchema.parse(body);
+    if (input.is_published && job.status !== 'open') throw AppError.conflict(`"${job.title}" is ${job.status === 'draft' ? 'still a draft' : 'closed'}, so it can't be published. Open it first.`);
+    await repo.setPublished(id, input.is_published);
+    await audit(actor, 'open_job', input.is_published ? 'publish' : 'unpublish', id, { title: job.title });
+    recruitmentChanged();
+    return findOr404(id);
+  },
+
+  async remove(actor: Actor, id: number) {
+    accessService.require(actor.access, keys.delete);
+    const job = await findOr404(id);
+    await repo.remove(id);
+    await audit(actor, 'open_job', 'delete', id, { title: job.title, code: job.code });
+    recruitmentChanged();
+    return { id };
+  },
+};
