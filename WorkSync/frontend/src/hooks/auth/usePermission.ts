@@ -106,6 +106,16 @@ export const PERMISSIONS = {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',
   },
+  /** Recruitment (mirrors the backend registry; a backend test checks every key exists). */
+  recruitmentDashboard: { view: 'recruitment.dashboard.view' },
+  recruitmentPipeline: { view: 'recruitment.pipeline.view', edit: 'recruitment.pipeline.edit', approve: 'recruitment.pipeline.approve' },
+  candidate: { view: 'recruitment.candidate.view', create: 'recruitment.candidate.create', edit: 'recruitment.candidate.edit', delete: 'recruitment.candidate.delete', export: 'recruitment.candidate.export' },
+  interview: { view: 'recruitment.interview.view', create: 'recruitment.interview.create', edit: 'recruitment.interview.edit', delete: 'recruitment.interview.delete' },
+  openRecruitment: { view: 'recruitment.open_recruitment.view', edit: 'recruitment.open_recruitment.edit', delete: 'recruitment.open_recruitment.delete' },
+  openJob: { view: 'recruitment.open_job.view', create: 'recruitment.open_job.create', edit: 'recruitment.open_job.edit', delete: 'recruitment.open_job.delete', publish: 'recruitment.open_job.publish' },
+  recruitment: { view: 'recruitment.recruitment.view', create: 'recruitment.recruitment.create', edit: 'recruitment.recruitment.edit', delete: 'recruitment.recruitment.delete' },
+  skillZone: { view: 'recruitment.skill_zone.view', create: 'recruitment.skill_zone.create', edit: 'recruitment.skill_zone.edit', delete: 'recruitment.skill_zone.delete' },
+  recruitmentConfig: { view: 'recruitment.recruitment_config.view', create: 'recruitment.recruitment_config.create', edit: 'recruitment.recruitment_config.edit', delete: 'recruitment.recruitment_config.delete' },
   /** Per page, e.g. PERMISSIONS.orgPage.departments.view */
   orgPage: ORG_PAGE,
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },
