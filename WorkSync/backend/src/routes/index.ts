@@ -31,6 +31,7 @@ import { assetRequestRouter, assetReturnRouter, myAssetRouter } from './asset/as
 import { assetDashboardRouter } from './asset/asset.dashboard.routes.js';
 import { assetHistoryRouter } from './asset/asset.history.routes.js';
 import { assetCategoryRouter } from './asset/asset.category.routes.js';
+import { recruitmentSourceRouter, rejectionReasonRouter, skillZoneRouter, stageTemplateRouter } from './recruitment/recruitment.config.routes.js';
 import { attendanceCalendarRouter } from './attendance/attendance.calendar.routes.js';
 import { attendanceDashboardRouter, attendanceDayRouter, attendanceRequestRouter } from './attendance/attendance.day.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
@@ -80,6 +81,10 @@ apiRouter.use('/assets/requests', session, assetRequestRouter);
 apiRouter.use('/assets/returns', session, assetReturnRouter);
 apiRouter.use('/assets/history', session, assetHistoryRouter);
 apiRouter.use('/assets/dashboard', session, assetDashboardRouter);
+apiRouter.use('/recruitment/sources', session, recruitmentSourceRouter);
+apiRouter.use('/recruitment/rejection-reasons', session, rejectionReasonRouter);
+apiRouter.use('/recruitment/stage-templates', session, stageTemplateRouter);
+apiRouter.use('/recruitment/skill-zones', session, skillZoneRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

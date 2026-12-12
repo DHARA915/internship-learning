@@ -109,6 +109,12 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
+  recruitment: {
+    sources: '/recruitment/sources',
+    rejectionReasons: '/recruitment/rejection-reasons',
+    stageTemplates: '/recruitment/stage-templates',
+    skillZones: '/recruitment/skill-zones',
+  },
   assets: {
     categories: '/assets/categories',
     category: (id: number) => `/assets/categories/${id}`,
