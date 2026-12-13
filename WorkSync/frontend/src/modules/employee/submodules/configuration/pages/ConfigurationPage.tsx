@@ -6,11 +6,21 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useConfigurationList, useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
-import { SettingsFormDialog, SettingsListPanel, type SettingsValues } from '@/components/common/settings-list';
+import { SettingsListPanel } from '@/components/common/settings-list';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { TabbedCard } from '@/components/common/TabbedCard';
-import { CONFIG, CONFIG_TABS, toBody, toFormValues, type ConfigOptions } from '../constants/configuration.config';
-import type { AnyConfigRow, ConfigType } from '../types/configuration.types';
+import { CONFIG, CONFIG_TABS } from '../constants/configuration.config';
+import type {
+  AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, NamedItem, Rotation, Shift, ShiftSchedule,
+} from '../types/configuration.types';
+import { ShiftFormDialog } from '../components/ShiftFormDialog';
+import { ShiftScheduleFormDialog } from '../components/ShiftScheduleFormDialog';
+import { RotationFormDialog } from '../components/RotationFormDialog';
+import { WorkTypeFormDialog } from '../components/WorkTypeFormDialog';
+import { EmployeeTypeFormDialog } from '../components/EmployeeTypeFormDialog';
+import { EmployeeTagFormDialog } from '../components/EmployeeTagFormDialog';
+import { AdditionalInfoFieldFormDialog } from '../components/AdditionalInfoFieldFormDialog';
+import { DisciplinaryActionTypeFormDialog } from '../components/DisciplinaryActionTypeFormDialog';
 
 /** Employee → Configuration: Horilla's 9 tabs, each a list HR can manage (the tab is kept in ?tab=). Each tab has its own permission. */
 export default function ConfigurationPage() {
@@ -31,32 +41,14 @@ function ConfigTab({ type }: { type: ConfigType }) {
   const [order, setOrder] = useState<'asc' | 'desc'>('asc');
   const list = useConfigurationList(type, { search: search || undefined, order });
   const rows = useMemo(() => (list.data ?? []) as AnyConfigRow[], [list.data]);
-  const { create, update, remove } = useConfigurationMutations(type);
+  const { remove } = useConfigurationMutations(type);
 
   const { data: lookups } = useEmployeeLookups();
-  const fieldSets = useMemo(() => {
-    const opts: ConfigOptions = {
-      shifts: (lookups?.shifts ?? []).map((value) => ({ value: String(value.id), label: value.name })),
-      workTypes: (lookups?.workTypes ?? []).map((item) => ({ value: String(item.id), label: item.name })),
-    };
-    return { create: cfg.fields(opts, false), edit: cfg.fields(opts, true) };
-  }, [cfg, lookups]);
+  const shiftOptions = useMemo(() => (lookups?.shifts ?? []).map((value) => ({ value: String(value.id), label: value.name })), [lookups]);
+  const workTypeOptions = useMemo(() => (lookups?.workTypes ?? []).map((item) => ({ value: String(item.id), label: item.name })), [lookups]);
 
   const [target, setTarget] = useState<'new' | AnyConfigRow | null>(null);
-  const editing = target && target !== 'new' ? target : undefined;
-  // Some forms differ when editing (a schedule is created for several days, but edited one day at a time).
-  const fields = editing ? fieldSets.edit : fieldSets.create;
-
-  const submit = async (values: SettingsValues) => {
-    const body = toBody(fields, values);
-    if (editing) {
-      await update.mutateAsync({ id: editing.id, body });
-      toast.success(`${cfg.noun} updated successfully.`);
-    } else {
-      const made = await create.mutateAsync(body) as { created?: number };
-      toast.success(made?.created && made.created > 1 ? `${made.created} ${cfg.noun.toLowerCase()}s created successfully.` : `${cfg.noun} created successfully.`);
-    }
-  };
+  const onClose = () => setTarget(null);
 
   const onDelete = (ids: number[]) => remove.mutateAsync(ids).then(
     (result) => toast.success(result === 1 ? `${cfg.noun} deleted successfully.` : `${result} ${cfg.noun.toLowerCase()}s deleted successfully.`),
@@ -69,6 +61,29 @@ function ConfigTab({ type }: { type: ConfigType }) {
     text: (row) => (cfg.primaryText ? cfg.primaryText(row) : row.name), cell: cfg.primaryCell,
   };
 
+  const dialog = () => {
+    switch (type) {
+      case 'shifts':
+        return <ShiftFormDialog target={target as 'new' | Shift | null} onClose={onClose} />;
+      case 'shift-schedules':
+        return <ShiftScheduleFormDialog shiftOptions={shiftOptions} target={target as 'new' | ShiftSchedule | null} onClose={onClose} />;
+      case 'rotating-shifts':
+        return <RotationFormDialog type={type} item="Shift" options={shiftOptions} target={target as 'new' | Rotation | null} onClose={onClose} />;
+      case 'work-types':
+        return <WorkTypeFormDialog target={target as 'new' | NamedItem | null} onClose={onClose} />;
+      case 'rotating-work-types':
+        return <RotationFormDialog type={type} item="Work Type" options={workTypeOptions} target={target as 'new' | Rotation | null} onClose={onClose} />;
+      case 'employee-types':
+        return <EmployeeTypeFormDialog target={target as 'new' | NamedItem | null} onClose={onClose} />;
+      case 'employee-tags':
+        return <EmployeeTagFormDialog target={target as 'new' | EmployeeTag | null} onClose={onClose} />;
+      case 'additional-info-fields':
+        return <AdditionalInfoFieldFormDialog target={target as 'new' | AdditionalInfoField | null} onClose={onClose} />;
+      case 'disciplinary-action-types':
+        return <DisciplinaryActionTypeFormDialog target={target as 'new' | DisciplinaryActionType | null} onClose={onClose} />;
+    }
+  };
+
   return (
     <SettingsListPanel<AnyConfigRow>
       title={cfg.title} noun={cfg.noun} description={cfg.description}
@@ -78,16 +93,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
       columnsKey={cfg.chooseColumns ? `${PREFERENCE_KEYS.configurationColumns}.${type}` : undefined}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >
-      <SettingsFormDialog
-        open={!!target} onClose={() => setTarget(null)} resetKey={editing ? String(editing.id) : 'new'}
-        title={`${editing ? 'Update' : 'Create'} ${cfg.formNoun ?? cfg.noun}`} fields={fields} steps={cfg.steps} idPrefix="cfg"
-        initialValues={toFormValues(fields, editing)} onSubmit={submit}
-        onAddAnother={editing ? undefined : (saved) => {
-          const next = toFormValues(fields);
-          for (const key of cfg.keepOnAddAnother ?? []) next[key] = saved[key]!;
-          return next;
-        }}
-      />
+      {dialog()}
     </SettingsListPanel>
   );
 }

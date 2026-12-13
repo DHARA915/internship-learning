@@ -1,13 +1,15 @@
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { SettingsFormDialog, type SettingsField, type SettingsValues } from '@/components/common/settings-list';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { useAssetBatchMutations } from '@/hooks/queries/assets/useAssetBatches';
+import { assetBatchSchema, type AssetBatchValues } from '../schemas/assetBatch.schema';
 import type { AssetBatch } from '../types/assetBatch.types';
 
-const FIELDS: SettingsField[] = [
-  { name: 'batch_number', label: 'Batch Number', type: 'text', required: true, maxLength: 50, placeholder: 'BATCH-2026-04' },
-  { name: 'description', label: 'Description', type: 'text', maxLength: 500, wide: true, placeholder: 'What was bought, and when' },
-];
-const EMPTY: SettingsValues = { batch_number: '', description: '' };
+const EMPTY: AssetBatchValues = { batch_number: '', description: '' };
 
 interface Props {
   /** null = closed, 'new' = create, a batch = edit it. */
@@ -25,18 +27,40 @@ interface Props {
 export function AssetBatchFormDialog({ target, onClose, initialNumber = '', allowAddAnother, onSaved }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useAssetBatchMutations();
-  const initial = (): SettingsValues => ({ batch_number: editing?.batch_number ?? initialNumber, description: editing?.description ?? '' });
+  const { control, handleSubmit, reset, setError } = useForm<AssetBatchValues>({ resolver: zodResolver(assetBatchSchema), defaultValues: EMPTY });
 
-  const submit = async (values: SettingsValues) => {
-    const body = { batch_number: String(values.batch_number).trim(), description: String(values.description).trim() || null };
-    const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
-    toast.success(editing ? `Batch "${saved.batch_number}" updated.` : `Batch "${saved.batch_number}" created.`);
-    onSaved?.(saved);
-  };
+  useEffect(() => {
+    if (target) reset({ batch_number: editing?.batch_number ?? initialNumber, description: editing?.description ?? '' });
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = (another: boolean) => handleSubmit(async (values) => {
+    try {
+      const body = { batch_number: values.batch_number.trim(), description: values.description.trim() || null };
+      const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
+      toast.success(editing ? `Batch "${saved.batch_number}" updated.` : `Batch "${saved.batch_number}" created.`);
+      onSaved?.(saved);
+      if (another) reset(EMPTY); else onClose();
+    } catch (error) {
+      setServerErrors(error, setError);
+      toast.error(error instanceof Error ? error.message : 'Could not save the batch');
+    }
+  })();
+  const busy = create.isPending || update.isPending;
 
   return (
-    <SettingsFormDialog open={!!target} onClose={onClose} resetKey={editing ? String(editing.id) : `new-${initialNumber}`} idPrefix="asset-batch"
-      title={editing ? 'Update Asset Batch' : 'Create Asset Batch'} fields={FIELDS} initialValues={initial()} onSubmit={submit}
-      onAddAnother={!editing && allowAddAnother ? () => EMPTY : undefined} />
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
+      {target && (
+        <DialogContent title={editing ? 'Update Asset Batch' : 'Create Asset Batch'} footer={<>
+          {!editing && allowAddAnother && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
+          <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>}>
+          <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
+            <ControlledField control={control} name="batch_number" id="asset-batch-number" type="text" label="Batch Number" placeholder="BATCH-2026-04" required maxLength={50} />
+            <ControlledField control={control} name="description" id="asset-batch-description" type="text" label="Description" placeholder="What was bought, and when" maxLength={500} />
+            <Button variant="bare" type="submit" className="hidden" />
+          </form>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }

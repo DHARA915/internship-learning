@@ -14,3 +14,10 @@ export const faqSchema = z.object({
   tag_ids: z.array(z.string()),
 });
 export type FaqValues = z.infer<typeof faqSchema>;
+
+/** Horilla "Create Ticket Tag": Title and Color. */
+export const faqTagSchema = z.object({
+  name: z.string().trim().min(1, 'Title is required'),
+  color: z.string().trim().min(1, 'Color is required'),
+});
+export type FaqTagValues = z.infer<typeof faqTagSchema>;

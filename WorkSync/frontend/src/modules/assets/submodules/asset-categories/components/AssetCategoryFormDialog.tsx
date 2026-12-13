@@ -1,13 +1,15 @@
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { SettingsFormDialog, type SettingsField, type SettingsValues } from '@/components/common/settings-list';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { useAssetCategoryMutations } from '@/hooks/queries/assets/useAssetCategories';
+import { assetCategorySchema, type AssetCategoryValues } from '../schemas/assetCategory.schema';
 import type { AssetCategory } from '../types/assetCategory.types';
 
-const FIELDS: SettingsField[] = [
-  { name: 'name', label: 'Category Name', type: 'text', required: true, maxLength: 100, placeholder: 'Laptop' },
-  { name: 'description', label: 'Description', type: 'text', maxLength: 500, wide: true, placeholder: 'What kind of assets belong here' },
-];
-const EMPTY: SettingsValues = { name: '', description: '' };
+const EMPTY: AssetCategoryValues = { name: '', description: '' };
 
 interface Props {
   /** null = closed, 'new' = create, a category = edit it. */
@@ -25,18 +27,40 @@ interface Props {
 export function AssetCategoryFormDialog({ target, onClose, initialName = '', allowAddAnother, onSaved }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useAssetCategoryMutations();
-  const initial = (): SettingsValues => ({ name: editing?.name ?? initialName, description: editing?.description ?? '' });
+  const { control, handleSubmit, reset, setError } = useForm<AssetCategoryValues>({ resolver: zodResolver(assetCategorySchema), defaultValues: EMPTY });
 
-  const submit = async (values: SettingsValues) => {
-    const body = { name: String(values.name).trim(), description: String(values.description).trim() || null };
-    const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
-    toast.success(editing ? `Category "${saved.name}" updated.` : `Category "${saved.name}" created.`);
-    onSaved?.(saved);
-  };
+  useEffect(() => {
+    if (target) reset({ name: editing?.name ?? initialName, description: editing?.description ?? '' });
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = (another: boolean) => handleSubmit(async (values) => {
+    try {
+      const body = { name: values.name.trim(), description: values.description.trim() || null };
+      const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
+      toast.success(editing ? `Category "${saved.name}" updated.` : `Category "${saved.name}" created.`);
+      onSaved?.(saved);
+      if (another) reset(EMPTY); else onClose();
+    } catch (error) {
+      setServerErrors(error, setError);
+      toast.error(error instanceof Error ? error.message : 'Could not save the category');
+    }
+  })();
+  const busy = create.isPending || update.isPending;
 
   return (
-    <SettingsFormDialog open={!!target} onClose={onClose} resetKey={editing ? String(editing.id) : `new-${initialName}`} idPrefix="asset-category"
-      title={editing ? 'Update Asset Category' : 'Create Asset Category'} fields={FIELDS} initialValues={initial()} onSubmit={submit}
-      onAddAnother={!editing && allowAddAnother ? () => EMPTY : undefined} />
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
+      {target && (
+        <DialogContent title={editing ? 'Update Asset Category' : 'Create Asset Category'} footer={<>
+          {!editing && allowAddAnother && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
+          <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>}>
+          <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
+            <ControlledField control={control} name="name" id="asset-category-name" type="text" label="Category Name" placeholder="Laptop" required maxLength={100} />
+            <ControlledField control={control} name="description" id="asset-category-description" type="text" label="Description" placeholder="What kind of assets belong here" maxLength={500} />
+            <Button variant="bare" type="submit" className="hidden" />
+          </form>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }

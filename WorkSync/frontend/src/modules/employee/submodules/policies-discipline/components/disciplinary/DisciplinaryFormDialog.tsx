@@ -6,12 +6,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
-import { SettingsFormDialog, type SettingsValues } from '@/components/common/settings-list';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { queryKeys } from '@/hooks/queries/queryKeys';
-import { useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
 import { useDisciplinaryMutations, useDisciplinaryOptions } from '@/hooks/queries/employee/useDisciplinaryActions';
-import { CONFIG, toBody, toFormValues } from '../../../configuration/constants/configuration.config';
+import { DisciplinaryActionTypeFormDialog } from '../../../configuration/components/DisciplinaryActionTypeFormDialog';
 import { DESCRIPTION_MAX, disciplinarySchema, type DisciplinaryValues } from '../../schemas/disciplinary.schema';
 import type { DisciplinaryAction, DisciplinaryEmployee, DisciplinaryInput } from '../../types/disciplinary.types';
 import { AttachmentDrop } from './AttachmentDrop';
@@ -44,7 +42,6 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const queryClient = useQueryClient();
   const { data: options } = useDisciplinaryOptions(!!target);
   const { save } = useDisciplinaryMutations();
-  const createType = useConfigurationMutations('disciplinary-action-types').create;
   const row = target && target.mode !== 'create' ? target.row : null;
   const editing = target?.mode === 'edit';
 
@@ -112,14 +109,6 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
     }
   })();
 
-  const typeFields = CONFIG['disciplinary-action-types'].fields({ shifts: [], workTypes: [] }, false);
-  const createActionType = async (settingsValues: SettingsValues) => {
-    const created = await createType.mutateAsync(toBody(typeFields, settingsValues));
-    await queryClient.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
-    setValue('action_type_id', String(created.id), { shouldValidate: true });
-    toast.success('Action type created successfully.');
-  };
-
   const busy = save.isPending;
   const title = editing ? 'Edit Action' : target?.mode === 'duplicate' ? 'Duplicate' : 'Take An Action';
   const footer = (
@@ -164,8 +153,13 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
       </Dialog>
 
 
-      <SettingsFormDialog open={newType} onClose={() => setNewType(false)} resetKey="da-new-type" idPrefix="da-type" title="Create Disciplinary Action Type"
-        fields={typeFields} initialValues={toFormValues(typeFields)} onSubmit={createActionType} />
+      <DisciplinaryActionTypeFormDialog target={newType ? 'new' : null} onClose={() => setNewType(false)} allowAddAnother={false}
+        createdMessage="Action type created successfully."
+        onCreated={async (id) => {
+          await queryClient.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
+          setValue('action_type_id', String(id), { shouldValidate: true });
+          setNewType(false);
+        }} />
     </>
   );
 }

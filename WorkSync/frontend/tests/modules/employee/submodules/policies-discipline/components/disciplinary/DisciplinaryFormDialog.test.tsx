@@ -13,7 +13,7 @@ vi.mock('@/hooks/queries/employee/useDisciplinaryActions', () => ({
   } }),
   useDisciplinaryMutations: () => ({ save: { mutateAsync: state.save, isPending: false } }),
 }));
-vi.mock('@/hooks/queries/employee/useConfiguration', () => ({ useConfigurationMutations: () => ({ create: { mutateAsync: vi.fn() } }) }));
+vi.mock('@/hooks/queries/employee/useConfiguration', () => ({ useConfigurationMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }) }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { departments: [], jobPositions: [], jobRoles: [], shifts: [], employeeTypes: [], workTypes: [], companies: [] } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));

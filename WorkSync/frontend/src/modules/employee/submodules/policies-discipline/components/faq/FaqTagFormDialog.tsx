@@ -1,12 +1,14 @@
+import { useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { SettingsFormDialog, type SettingsField, type SettingsValues } from '@/components/common/settings-list';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { useFaqMutations } from '@/hooks/queries/employee/useFaq';
+import { faqTagSchema, type FaqTagValues } from '../../schemas/faq.schema';
 import type { FaqTag } from '../../types/faq.types';
 
-const FIELDS: SettingsField[] = [
-  { name: 'name', label: 'Title', type: 'text', required: true, maxLength: 50, placeholder: 'Title' },
-  { name: 'color', label: 'Color', type: 'color', required: true },
-];
 const DEFAULT_COLOR = '#000000';
 
 interface Props {
@@ -25,17 +27,39 @@ interface Props {
 export function FaqTagFormDialog({ target, onClose, initialName = '', allowAddAnother, onSaved }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { saveTag } = useFaqMutations();
-  const initial = (): SettingsValues => ({ name: editing?.name ?? initialName, color: editing?.color ?? DEFAULT_COLOR });
+  const { control, handleSubmit, reset, setError } = useForm<FaqTagValues>({ resolver: zodResolver(faqTagSchema), defaultValues: { name: '', color: DEFAULT_COLOR } });
 
-  const submit = async (values: SettingsValues) => {
-    const tag = await saveTag.mutateAsync({ id: editing?.id, input: { name: String(values.name).trim(), color: String(values.color) } });
-    toast.success(editing ? 'Tag updated successfully.' : 'Tag created successfully.');
-    onSaved?.(tag);
-  };
+  useEffect(() => {
+    if (target) reset({ name: editing?.name ?? initialName, color: editing?.color ?? DEFAULT_COLOR });
+  }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = (another: boolean) => handleSubmit(async (values) => {
+    try {
+      const tag = await saveTag.mutateAsync({ id: editing?.id, input: { name: values.name.trim(), color: values.color } });
+      toast.success(editing ? 'Tag updated successfully.' : 'Tag created successfully.');
+      onSaved?.(tag);
+      if (another) reset({ name: '', color: DEFAULT_COLOR }); else onClose();
+    } catch (error) {
+      setServerErrors(error, setError);
+      toast.error(error instanceof Error ? error.message : 'Could not save the tag');
+    }
+  })();
+  const busy = saveTag.isPending;
 
   return (
-    <SettingsFormDialog open={!!target} onClose={onClose} resetKey={editing ? String(editing.id) : `new-${initialName}`} idPrefix="faq-tag"
-      title={editing ? 'Update FAQ Tag' : 'Create FAQ Tag'} fields={FIELDS} initialValues={initial()} onSubmit={submit}
-      onAddAnother={!editing && allowAddAnother ? () => ({ name: '', color: DEFAULT_COLOR }) : undefined} />
+    <Dialog open={!!target} onOpenChange={(open) => !open && !busy && onClose()}>
+      {target && (
+        <DialogContent title={editing ? 'Update FAQ Tag' : 'Create FAQ Tag'} footer={<>
+          {!editing && allowAddAnother && <Button variant="soft" disabled={busy} onClick={() => void submit(true)}>Save And Add Another</Button>}
+          <Button disabled={busy} onClick={() => void submit(false)}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>}>
+          <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
+            <ControlledField control={control} name="name" type="text" label="Title" placeholder="Title" required maxLength={50} />
+            <ControlledField control={control} name="color" type="color" label="Color" required inputClassName="h-9 w-20 cursor-pointer p-1" />
+            <Button variant="bare" type="submit" className="hidden" />
+          </form>
+        </DialogContent>
+      )}
+    </Dialog>
   );
 }

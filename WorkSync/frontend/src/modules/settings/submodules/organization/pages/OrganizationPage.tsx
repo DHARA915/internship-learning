@@ -7,9 +7,13 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useOrganizationList, useOrganizationMutations } from '@/hooks/queries/settings/useOrganization';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { SettingsFormDialog, SettingsListPanel, type SettingsField, type SettingsValues } from '@/components/common/settings-list';
-import { ORG_CONFIG, toBody, toFormValues, type OptionSource } from '../constants/organization.config';
-import type { OrgRow, OrgType } from '../types/organization.types';
+import { SettingsListPanel } from '@/components/common/settings-list';
+import { ORG_CONFIG } from '../constants/organization.config';
+import { CompanyFormDialog } from '../components/CompanyFormDialog';
+import { DepartmentFormDialog } from '../components/DepartmentFormDialog';
+import { JobPositionFormDialog } from '../components/JobPositionFormDialog';
+import { JobRoleFormDialog } from '../components/JobRoleFormDialog';
+import type { Company, Department, JobPosition, JobRole, OrgRow, OrgType } from '../types/organization.types';
 
 const TYPES: OrgType[] = ['companies', 'departments', 'job-positions', 'job-roles'];
 
@@ -34,33 +38,17 @@ function OrgList({ type }: { type: OrgType }) {
   const [order, setOrder] = useState<'asc' | 'desc'>('asc');
   const list = useOrganizationList(type, { search: search || undefined, order });
   const rows = useMemo(() => list.data ?? [], [list.data]);
-  const { create, update, remove } = useOrganizationMutations(type);
+  const { remove } = useOrganizationMutations(type);
 
   // Dropdowns of the form (managers, departments, job positions "Name (Department)").
   const { data: lookups } = useEmployeeLookups();
-  const fields = useMemo<SettingsField[]>(() => {
-    const depts = new Map((lookups?.departments ?? []).map((data) => [data.id, data.name]));
-    const options: Record<OptionSource, { value: string; label: string }[]> = {
-      managers: (lookups?.managers ?? []).map((match) => ({ value: String(match.id), label: match.name })),
-      departments: (lookups?.departments ?? []).map((data) => ({ value: String(data.id), label: data.name })),
-      jobPositions: (lookups?.jobPositions ?? []).map((part) => ({ value: String(part.id), label: `${part.name} (${depts.get(part.department_id ?? 0) ?? '—'})` })),
-    };
-    return cfg.fields.map((field) => ({ ...field, options: field.options ? options[field.options] : undefined }));
-  }, [cfg, lookups]);
+  const departmentNames = useMemo(() => new Map((lookups?.departments ?? []).map((data) => [data.id, data.name])), [lookups]);
+  const managers = useMemo(() => (lookups?.managers ?? []).map((match) => ({ value: String(match.id), label: match.name })), [lookups]);
+  const departments = useMemo(() => (lookups?.departments ?? []).map((data) => ({ value: String(data.id), label: data.name })), [lookups]);
+  const jobPositions = useMemo(() => (lookups?.jobPositions ?? []).map((part) =>
+    ({ value: String(part.id), label: `${part.name} (${departmentNames.get(part.department_id ?? 0) ?? '—'})` })), [lookups, departmentNames]);
 
   const [target, setTarget] = useState<'new' | OrgRow | null>(null);
-  const editing = target && target !== 'new' ? target : undefined;
-
-  const submit = async (values: SettingsValues) => {
-    const body = toBody(type, values as Record<string, string | boolean>);
-    if (editing) {
-      await update.mutateAsync({ id: editing.id, body });
-      toast.success(`${cfg.noun} updated successfully.`);
-    } else {
-      await create.mutateAsync(body);
-      toast.success(`${cfg.noun} created successfully.`);
-    }
-  };
 
   const onDelete = (ids: number[]) => remove.mutateAsync(ids).then(
     (result) => toast.success(result === 1 ? `${cfg.noun} deleted successfully.` : `${result} ${plural} deleted successfully.`),
@@ -78,13 +66,10 @@ function OrgList({ type }: { type: OrgType }) {
       primaryColumn={nameColumn} columns={cfg.columns} groupBy={cfg.groupBy} groupStyle="list"
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
     >
-      <SettingsFormDialog
-        open={!!target} onClose={() => setTarget(null)} resetKey={editing ? String(editing.id) : 'new'} idPrefix="org"
-        title={`${editing ? 'Update' : 'Create'} ${cfg.noun}`} fields={fields}
-        initialValues={toFormValues(type, editing)} onSubmit={submit}
-        // Keeps the parent, so several positions can be added to one department in a row.
-        onAddAnother={editing ? undefined : (saved) => ({ ...toFormValues(type), ...(cfg.keepOnAddAnother ? { [cfg.keepOnAddAnother]: saved[cfg.keepOnAddAnother]! } : {}) })}
-      />
+      {type === 'companies' && <CompanyFormDialog target={target as 'new' | Company | null} onClose={() => setTarget(null)} />}
+      {type === 'departments' && <DepartmentFormDialog target={target as 'new' | Department | null} onClose={() => setTarget(null)} managers={managers} />}
+      {type === 'job-positions' && <JobPositionFormDialog target={target as 'new' | JobPosition | null} onClose={() => setTarget(null)} departments={departments} />}
+      {type === 'job-roles' && <JobRoleFormDialog target={target as 'new' | JobRole | null} onClose={() => setTarget(null)} jobPositions={jobPositions} />}
     </SettingsListPanel>
   );
 }

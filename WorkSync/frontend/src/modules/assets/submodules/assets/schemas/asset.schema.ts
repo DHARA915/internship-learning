@@ -37,3 +37,10 @@ export const assetSchema = (mode: 'create' | 'edit', today: string) => z.object(
 export interface AssetValues {
   name: string; serial_start: string; quantity: string; purchase_date: string; cost_per_item: string; category_id: string; batch_id: string; warranty_expiry: string; description: string;
 }
+
+/** Update one item of an asset: its serial number and whether it can be given out. */
+export const assetItemSchema = z.object({
+  serial_no: z.string().trim().min(1, 'Serial Number is required'),
+  status: z.enum(['available', 'damaged', 'lost']),
+});
+export type AssetItemValues = z.infer<typeof assetItemSchema>;
