@@ -1,0 +1,91 @@
+import { render as rtlRender, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import CandidatesPage from '@/modules/recruitment/submodules/candidates/pages/CandidatesPage';
+
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), live: vi.fn() }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
+  useCandidates: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
+  useCandidate: () => ({ data: undefined }),
+  useCandidateMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
+  useCandidateNotes: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useCandidateSkillZones: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useCandidateNoteMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+  useCandidateSkillZoneMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+}));
+vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
+  useRecruitments: () => ({ data: { data: [{ id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer' }], total: 1, page: 1, per_page: 100 } }),
+}));
+vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
+  useRecruitmentList: () => ({ data: [{ id: 1, name: 'LinkedIn', is_active: true, created_at: '' }] }),
+  useRecruitmentListMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }),
+}));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
+const candidate = (patch: object = {}) => ({
+  id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', stage_id: 2, stage_name: 'Screening',
+  name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn', resume_url: '/uploads/candidate-resumes/abc.pdf',
+  cover_note: null, status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z', ...patch,
+});
+const MANAGER = { 'recruitment.candidate.view': 'all', 'recruitment.candidate.create': 'all', 'recruitment.candidate.edit': 'all', 'recruitment.candidate.delete': 'all' };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.grants = { ...MANAGER };
+  state.rows = [candidate(), candidate({ id: 2, name: 'Raj Shah', status: 'hired' })];
+});
+
+describe('Candidates list', () => {
+  it('shows the recruitment, stage and status', () => {
+    render(<CandidatesPage />);
+    const row = screen.getByText('Nina Patel').closest('tr')!;
+    expect(within(row).getByText('Backend Engineer - Round 1')).toBeInTheDocument();
+    expect(within(row).getByText('Applied')).toBeInTheDocument();
+    expect(screen.getByText('Raj Shah').closest('tr')!).toHaveTextContent('Hired');
+  });
+
+  it('follows the recruitment live topic', () => {
+    render(<CandidatesPage />);
+    expect(state.live).toHaveBeenCalledWith('recruitment', ['recruitment'], true);
+  });
+
+  it('a viewer with only the view key has no Add, Edit or Delete', () => {
+    state.grants = { 'recruitment.candidate.view': 'all' };
+    render(<CandidatesPage />);
+    expect(screen.getByText('Nina Patel')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Add|Edit|Delete)/ })).not.toBeInTheDocument();
+  });
+
+  it('the status quick filters ask the server, and a second click clears them', async () => {
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Hired' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'hired' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hired' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
+  });
+
+  it('Delete names the candidate, asks first, then deletes', async () => {
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Nina Patel' }));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete "Nina Patel"? This cannot be undone.');
+    expect(state.remove).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('Add opens the form; clicking a row opens the details window with Notes and Skill Zone', async () => {
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Add Candidate/ }));
+    expect(screen.getByRole('dialog', { name: 'Add Candidate' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByText('Raj Shah'));
+    expect(screen.getByRole('dialog', { name: 'Raj Shah' })).toBeInTheDocument();
+    expect(screen.getByText('Notes (0)')).toBeInTheDocument();
+    expect(screen.getByText('Skill Zone (0)')).toBeInTheDocument();
+  });
+});

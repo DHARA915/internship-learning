@@ -9,6 +9,7 @@ import { policyService } from '../services/employee/employee.policy.service.js';
 import { leaveRequestService } from '../services/leave/leave.request.service.js';
 import { myAssetService } from '../services/asset/asset.myAsset.service.js';
 import { disciplinaryService } from '../services/employee/employee.disciplinary.service.js';
+import { candidateService } from '../services/recruitment/recruitment.candidate.service.js';
 
 /** Private files → [who owns it, permission needed]. Photos stay visible to every signed-in user (like the org chart). */
 const PRIVATE: [prefix: string, owner: (url: string) => Promise<number | undefined>, key: string][] = [
@@ -37,6 +38,11 @@ export async function uploadAccess(req: Request, _res: Response, next: NextFunct
   // Hand-over and return photos: the employee they concern and the HR roles that see requests and returns.
   if (req.path.startsWith('/asset-images/')) {
     await myAssetService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
+    return next();
+  }
+  // Candidate résumés: only users whose Candidates view scope reaches that candidate.
+  if (req.path.startsWith('/candidate-resumes/')) {
+    await candidateService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
     return next();
   }
   const rule = PRIVATE.find(([prefix]) => req.path.startsWith(prefix));

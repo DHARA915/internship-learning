@@ -1,0 +1,37 @@
+import { z } from 'zod';
+import { CANDIDATE_STATUSES } from '../types/candidate.types';
+
+/**
+ * Add Candidate / Edit Candidate (one schema, two modes). The recruitment is fixed at create and never edited afterwards (its stage moves only on the
+ * Pipeline board). A résumé is required on create; on edit it may be left as the one already on file. A Rejected status needs a reason; any other must not carry one.
+ */
+export const candidateSchema = (mode: 'create' | 'edit', hasSavedResume: boolean) => z.object({
+  recruitment_id: z.string().min(1, 'Choose a recruitment'),
+  name: z.string().trim().min(1, "Enter the candidate's name").max(150, 'Use at most 150 characters'),
+  email: z.email('Enter a valid email address').trim().max(150, 'Use at most 150 characters'),
+  phone: z.string().trim().max(20, 'Use at most 20 characters'),
+  source_id: z.string(),
+  cover_note: z.string().trim().max(5000, 'Use at most 5000 characters'),
+  resume: z.instanceof(File).nullable(),
+  status: z.enum(CANDIDATE_STATUSES),
+  rejection_reason_id: z.string(),
+}).superRefine((value, context) => {
+  if (mode === 'create' && !value.resume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the résumé' });
+  if (mode === 'edit' && !value.resume && !hasSavedResume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the résumé' });
+  if (mode === 'edit' && value.status === 'rejected' && !value.rejection_reason_id) context.addIssue({ code: 'custom', path: ['rejection_reason_id'], message: 'Choose why the candidate was rejected' });
+  if (mode === 'edit' && value.status !== 'rejected' && value.rejection_reason_id) context.addIssue({ code: 'custom', path: ['rejection_reason_id'], message: 'A rejection reason only applies when the status is Rejected' });
+});
+export type CandidateValues = z.infer<ReturnType<typeof candidateSchema>>;
+
+/** A note kept on a candidate. */
+export const candidateNoteSchema = z.object({
+  description: z.string().trim().min(1, 'Enter the note').max(2000, 'Use at most 2000 characters'),
+});
+export type CandidateNoteValues = z.infer<typeof candidateNoteSchema>;
+
+/** Adding a candidate to a skill zone pool. */
+export const candidateSkillZoneSchema = z.object({
+  skill_zone_id: z.string().min(1, 'Choose a skill zone'),
+  reason: z.string().trim().max(1000, 'Use at most 1000 characters'),
+});
+export type CandidateSkillZoneValues = z.infer<typeof candidateSkillZoneSchema>;

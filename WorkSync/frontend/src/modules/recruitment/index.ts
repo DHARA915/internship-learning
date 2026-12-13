@@ -7,3 +7,11 @@ export { recruitmentService } from './submodules/recruitments/services/recruitme
 export type {
   Recruitment, RecruitmentCreateBody, RecruitmentPage, RecruitmentParams, RecruitmentStage, RecruitmentStageBody, RecruitmentUpdateBody,
 } from './submodules/recruitments/types/recruitment.types';
+export { candidateService } from './submodules/candidates/services/candidate.service';
+export type {
+  Candidate, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone, CandidateStatus,
+} from './submodules/candidates/types/candidate.types';
+export { sourceList, rejectionReasonList } from './submodules/configuration/constants/configLists';
+export { skillZoneList } from './submodules/skill-zone/constants/skillZoneList';
+export { NameFormDialog } from './shared/NameFormDialog';
+export type { NameRow } from './shared/lookup.types';

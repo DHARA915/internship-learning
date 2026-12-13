@@ -6,7 +6,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { AppError } from '../utils/AppError.js';
 import { deleteStored, isCloud, storeFile } from '../utils/storage.js';
 import {
-  STAGING_ROOT, ASSET_IMAGE_DIR, DISCIPLINARY_DOC_DIR, LEAVE_REQUEST_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES,
+  STAGING_ROOT, ASSET_IMAGE_DIR, DISCIPLINARY_DOC_DIR, LEAVE_REQUEST_DIR, DOCUMENT_REQUEST_DIR, DOCUMENT_REQUEST_TYPES, POLICY_DOC_DIR, POLICY_FILE_MAX_BYTES, POLICY_FILE_TYPES, POLICY_MAX_FILES, CONTRACT_DOC_DIR, DOCUMENT_MAX_BYTES, DOCUMENT_TYPES, EMPLOYEE_DOC_DIR, EMPLOYEE_PHOTO_DIR, PHOTO_MAX_BYTES, PHOTO_TYPES, CANDIDATE_RESUME_DIR, RESUME_MAX_BYTES, RESUME_TYPES,
 } from '../config/uploads.js';
 
 /** Where a new upload lands: the uploads folder, or (cloud storage) a temp folder that never holds files for long. */
@@ -149,4 +149,10 @@ export const uploadDocumentRequestFile = singleUpload({
 export const uploadAssetImage = singleUpload({
   field: 'image', dir: ASSET_IMAGE_DIR, types: PHOTO_TYPES, maxBytes: PHOTO_MAX_BYTES, fields: 1, fieldSize: 32 * 1024, optional: true,
   invalid: 'Upload a JPG, PNG or WebP image', tooBig: 'Image must be 5 MB or smaller', missing: 'Choose an image to upload',
+});
+
+/** Candidate form: a `data` JSON field and a résumé (required on create; an edit may keep the one already on file, so the file itself is optional here and the service checks). */
+export const uploadCandidateForm = singleUpload({
+  field: 'resume', dir: CANDIDATE_RESUME_DIR, types: RESUME_TYPES, maxBytes: RESUME_MAX_BYTES, fields: 1, fieldSize: 32 * 1024, optional: true,
+  invalid: 'Upload a PDF or Word file', tooBig: 'Résumé must be 5 MB or smaller', missing: 'Attach the résumé',
 });

@@ -1,0 +1,57 @@
+export const CANDIDATE_STATUSES = ['applied', 'in_progress', 'hired', 'rejected', 'withdrawn'] as const;
+export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
+
+/** Recruitment → Candidates: a person who applied for one recruitment. The stage is set automatically (the recruitment's initial stage); it moves only on the Pipeline board (Step 6). */
+export interface Candidate {
+  id: number;
+  recruitment_id: number;
+  recruitment_title: string;
+  open_job_title: string;
+  stage_id: number;
+  stage_name: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  source_id: number | null;
+  source_name: string | null;
+  resume_url: string;
+  cover_note: string | null;
+  status: CandidateStatus;
+  rejection_reason_id: number | null;
+  rejection_reason_name: string | null;
+  hired_at: string | null;
+  created_at: string;
+}
+
+export interface CandidatePage { data: Candidate[]; total: number; page: number; per_page: number }
+
+export interface CandidateParams {
+  search?: string; recruitment_id?: string; status?: CandidateStatus; source_id?: string; page: number; per_page: number;
+}
+
+export interface CandidateInput {
+  recruitment_id?: number; name: string; email: string; phone: string | null; source_id: number | null; cover_note: string | null;
+  status?: CandidateStatus; rejection_reason_id?: number | null;
+}
+
+/** Recruitment → Candidates: a note HR kept on a candidate. */
+export interface CandidateNote {
+  id: number;
+  candidate_id: number;
+  description: string;
+  created_by: number | null;
+  created_by_name: string | null;
+  created_at: string;
+}
+
+/** Recruitment → Candidates / Skill Zone: a candidate kept in a pool for later roles. */
+export interface CandidateSkillZone {
+  id: number;
+  candidate_id: number;
+  skill_zone_id: number;
+  skill_zone_name: string;
+  reason: string | null;
+  added_by: number | null;
+  added_by_name: string | null;
+  added_on: string;
+}

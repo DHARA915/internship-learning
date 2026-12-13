@@ -19,12 +19,14 @@ interface Props {
   plural: string;
   /** Skill zones keep a description; sources and rejection reasons are only a name. */
   withDescription?: boolean;
+  /** Called with the saved row after a create (not an edit) — lets a form that opened this inline (e.g. "Create source") select it right away. */
+  onCreated?: (row: NameRow) => void;
 }
 
 const empty = (withDescription?: boolean): NameValues => ({ name: '', description: withDescription ? '' : '', is_active: true });
 
 /** Name (+ optional description) and Active switch: the form behind Sources, Rejection Reasons and Skill Zone. */
-export function NameFormDialog({ list, target, onClose, nounTitle, plural, withDescription }: Props) {
+export function NameFormDialog({ list, target, onClose, nounTitle, plural, withDescription, onCreated }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useRecruitmentListMutations(list);
   const schema = useMemo(() => nameSchema(Boolean(withDescription)), [withDescription]);
@@ -39,6 +41,7 @@ export function NameFormDialog({ list, target, onClose, nounTitle, plural, withD
       const body: NameBody = { name: values.name.trim(), is_active: values.is_active, ...(withDescription ? { description: values.description.trim() || null } : {}) };
       const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
       toast.success(`${nounTitle} "${saved.name}" ${editing ? 'updated' : 'created'}.`);
+      if (!editing) onCreated?.(saved);
       if (another) reset(empty(withDescription)); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

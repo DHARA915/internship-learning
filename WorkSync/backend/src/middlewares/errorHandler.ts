@@ -39,6 +39,8 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
   // Two assignments created at the same moment for one employee: the second is refused, under the Employees field.
   rotating_shift_assigns_one_active: ['employee_ids', 'An active Rotating Shift Assign for this employee'],
   rotating_work_type_assigns_one_active: ['employee_ids', 'An active Rotating Work Type Assign for this employee'],
+  candidates_recruitment_id_email_unique: ['email', 'A candidate with this email, for this recruitment,'],
+  candidate_skill_zones_candidate_id_skill_zone_id_unique: ['skill_zone_id', 'This candidate in this skill zone'],
 };
 
 /** Table → what a person calls its rows, for "is already in use by ..." messages. */
@@ -53,6 +55,7 @@ const TABLE_LABEL: Record<string, string> = {
   recruitment_sources: 'recruitment sources', rejection_reasons: 'rejection reasons', skill_zones: 'skill zones', stage_templates: 'stage templates', open_jobs: 'open jobs',
   recruitments: 'recruitments', recruitment_managers: 'recruitment managers', recruitment_stages: 'recruitment stages', stage_managers: 'stage managers',
   asset_requests: 'asset requests', asset_allocations: 'asset hand-overs', asset_returns: 'asset returns',
+  candidates: 'candidates', candidate_stage_history: 'candidate stage history', candidate_notes: 'candidate notes', candidate_skill_zones: 'skill zone candidates',
 };
 const labelOf = (table: string) => TABLE_LABEL[table] ?? table.replace(/_/g, ' ');
 

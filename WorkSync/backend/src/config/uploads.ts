@@ -33,3 +33,10 @@ export const LEAVE_REQUEST_DIR = path.join(UPLOAD_ROOT, 'leave-requests');
 export const DOCUMENT_REQUEST_DIR = path.join(UPLOAD_ROOT, 'document-requests');
 /** Document request uploads: the policy types plus plain text (each request may narrow the format and size). */
 export const DOCUMENT_REQUEST_TYPES: Record<string, string> = { ...POLICY_FILE_TYPES, 'text/plain': '.txt' };
+export const CANDIDATE_RESUME_DIR = path.join(UPLOAD_ROOT, 'candidate-resumes');
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+/** Résumés: PDF or Word. */
+export const RESUME_TYPES: Record<string, string> = {
+  'application/pdf': '.pdf', 'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+};

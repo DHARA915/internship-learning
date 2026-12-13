@@ -1,0 +1,232 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../../../src/app.js';
+import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
+import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
+import { candidateRepository } from '../../../../src/repositories/recruitment/recruitment.candidate.repository.js';
+import { liveEvents } from '../../../../src/utils/liveEvents.js';
+import { adminUser } from '../../../fixtures/users.js';
+
+vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
+vi.mock('../../../../src/repositories/recruitment/recruitment.candidate.repository.js', () => ({
+  candidateRepository: {
+    list: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), resumeOwner: vi.fn(),
+    listNotes: vi.fn(), addNote: vi.fn(), findNote: vi.fn(), removeNote: vi.fn(),
+    listSkillZones: vi.fn(), skillZoneExists: vi.fn(), addSkillZone: vi.fn(), findSkillZoneEntry: vi.fn(), removeSkillZone: vi.fn(),
+  },
+}));
+
+const users = vi.mocked(userRepository);
+const access = vi.mocked(accessRepository);
+const candidates = vi.mocked(candidateRepository);
+
+const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
+const VIEW = 'recruitment.candidate.view';
+const CREATE = 'recruitment.candidate.create';
+const EDIT = 'recruitment.candidate.edit';
+const DELETE = 'recruitment.candidate.delete';
+
+async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
+  const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
+  users.findByLogin.mockResolvedValue(user);
+  users.findById.mockResolvedValue(user);
+  access.expand.mockResolvedValue(keys.length
+    ? { roles: [ROLE], grants: keys.map((key) => ({ role_id: 4, key, scope })), fields: [] }
+    : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  const agent = request.agent(createApp());
+  await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
+  return agent;
+}
+const allScope = (...keys: string[]) => signedIn('all', ...keys);
+const ownScope = (...keys: string[]) => signedIn('own', ...keys);
+
+const CANDIDATE = {
+  id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer',
+  stage_id: 2, stage_name: 'Applied', name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210',
+  source_id: 1, source_name: 'LinkedIn', resume_url: '/uploads/candidate-resumes/abc.pdf', cover_note: 'Keen to join',
+  status: 'applied' as const, rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z',
+};
+const pdf = Buffer.from('%PDF-1.4\n%test\n');
+const create = (agent: ReturnType<typeof request.agent>, data: Record<string, unknown>, withFile = true) => {
+  const req = agent.post('/api/recruitment/candidates').field('data', JSON.stringify(data));
+  return withFile ? req.attach('resume', pdf, { filename: 'resume.pdf', contentType: 'application/pdf' }) : req;
+};
+const update = (agent: ReturnType<typeof request.agent>, id: number, data: Record<string, unknown>) =>
+  agent.put(`/api/recruitment/candidates/${id}`).field('data', JSON.stringify(data));
+
+const CREATE_FORM = { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join' };
+const EDIT_FORM = { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  candidates.list.mockResolvedValue({ rows: [CANDIDATE], total: 1 });
+  candidates.findById.mockResolvedValue(CANDIDATE);
+  candidates.recruitment.mockResolvedValue({ id: 9, status: 'open' });
+  candidates.initialStage.mockResolvedValue({ id: 2 });
+  candidates.emailTaken.mockResolvedValue(false);
+  candidates.create.mockResolvedValue(1);
+  candidates.resumeOwner.mockResolvedValue(1);
+  candidates.listNotes.mockResolvedValue([]);
+  candidates.addNote.mockResolvedValue(1);
+  candidates.findNote.mockResolvedValue({ id: 1, candidate_id: 1 });
+  candidates.listSkillZones.mockResolvedValue([]);
+  candidates.skillZoneExists.mockResolvedValue(true);
+  candidates.addSkillZone.mockResolvedValue(1);
+  candidates.findSkillZoneEntry.mockResolvedValue({ id: 1, candidate_id: 1 });
+});
+
+describe('Candidates: who may do what', () => {
+  it('a viewer reads the list and the details; without the key the answer is 403', async () => {
+    const list = await (await allScope(VIEW)).get('/api/recruitment/candidates');
+    expect(list.status).toBe(200);
+    expect(list.body.data[0]).toMatchObject({ name: 'Nina Patel' });
+    expect((await (await allScope(VIEW)).get('/api/recruitment/candidates/1')).status).toBe(200);
+    expect((await (await allScope('recruitment.pipeline.view')).get('/api/recruitment/candidates')).status).toBe(403);
+  });
+
+  it('a viewer cannot create, edit or delete', async () => {
+    const agent = await allScope(VIEW);
+    expect((await create(agent, CREATE_FORM)).status).toBe(403);
+    expect((await update(agent, 1, EDIT_FORM)).status).toBe(403);
+    expect((await agent.delete('/api/recruitment/candidates/1')).status).toBe(403);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('each action has its own key', async () => {
+    expect((await create(await allScope(CREATE), CREATE_FORM)).status).toBe(201);
+    expect((await update(await allScope(EDIT), 1, EDIT_FORM)).status).toBe(200);
+    expect((await (await allScope(DELETE)).delete('/api/recruitment/candidates/1')).status).toBe(200);
+  });
+
+  it('a reporting manager with "own" scope is passed their own employee id as the list scope', async () => {
+    const res = await (await ownScope(VIEW)).get('/api/recruitment/candidates');
+    expect(res.status).toBe(200);
+    expect(candidates.list).toHaveBeenCalledWith({ scope: 'own', employeeId: 7 }, expect.any(Object));
+  });
+});
+
+describe('Candidates: create', () => {
+  it('creates a candidate in the recruitment\'s initial stage and tells open screens to reload', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(201);
+    expect(candidates.create).toHaveBeenCalledWith(expect.objectContaining({ recruitment_id: 9, stage_id: 2, name: 'Nina Patel', email: 'nina@example.com' }), 5);
+    expect(publish).toHaveBeenCalledWith('recruitment');
+  });
+
+  it('refuses without a résumé', async () => {
+    const res = await create(await allScope(), CREATE_FORM, false);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.resume).toMatch(/résumé/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a recruitment that is not open', async () => {
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'closed' });
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/recruitment that is open/);
+  });
+
+  it('refuses a recruitment with no "Initial" stage', async () => {
+    candidates.initialStage.mockResolvedValue(undefined);
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/no "Initial" stage/);
+  });
+
+  it('refuses an email already used in this recruitment', async () => {
+    candidates.emailTaken.mockResolvedValue(true);
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.email).toMatch(/already applied/);
+  });
+
+  it('refuses a recruitment that no longer exists', async () => {
+    candidates.recruitment.mockResolvedValue(undefined);
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.recruitment_id).toMatch(/no longer exists/);
+  });
+});
+
+describe('Candidates: edit', () => {
+  it('a rejected status needs a reason', async () => {
+    const res = await update(await allScope(), 1, { ...EDIT_FORM, status: 'rejected', rejection_reason_id: null });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.rejection_reason_id).toMatch(/why the candidate was rejected/);
+  });
+
+  it('a reason only applies when rejected', async () => {
+    const res = await update(await allScope(), 1, { ...EDIT_FORM, status: 'applied', rejection_reason_id: 2 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.rejection_reason_id).toMatch(/only applies/);
+  });
+
+  it('accepts a rejected status with a reason', async () => {
+    const res = await update(await allScope(), 1, { ...EDIT_FORM, status: 'rejected', rejection_reason_id: 2 });
+    expect(res.status).toBe(200);
+    expect(candidates.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'rejected', rejection_reason_id: 2 }), null);
+  });
+
+  it('sets hired_at the first time a candidate is marked hired', async () => {
+    const res = await update(await allScope(), 1, { ...EDIT_FORM, status: 'hired' });
+    expect(res.status).toBe(200);
+    expect(candidates.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'hired', hired_at: expect.any(Date) }), null);
+  });
+
+  it('does not re-set hired_at once already hired', async () => {
+    candidates.findById.mockResolvedValue({ ...CANDIDATE, status: 'hired' });
+    const res = await update(await allScope(), 1, { ...EDIT_FORM, status: 'hired' });
+    expect(res.status).toBe(200);
+    expect(candidates.update).toHaveBeenCalledWith(1, expect.not.objectContaining({ hired_at: expect.any(Date) }), null);
+  });
+
+  it('a candidate that no longer exists answers 404', async () => {
+    candidates.findById.mockResolvedValue(undefined);
+    expect((await (await allScope()).get('/api/recruitment/candidates/9')).status).toBe(404);
+    expect((await update(await allScope(), 9, EDIT_FORM)).status).toBe(404);
+    expect((await (await allScope()).delete('/api/recruitment/candidates/9')).status).toBe(404);
+  });
+});
+
+describe('Candidates: notes', () => {
+  it('adds and removes a note behind the edit key', async () => {
+    const viewer = await allScope(VIEW);
+    expect((await viewer.post('/api/recruitment/candidates/1/notes').send({ description: 'Strong interview' })).status).toBe(403);
+
+    const editor = await allScope(VIEW, EDIT);
+    expect((await editor.get('/api/recruitment/candidates/1/notes')).status).toBe(200);
+    const added = await editor.post('/api/recruitment/candidates/1/notes').send({ description: 'Strong interview' });
+    expect(added.status).toBe(201);
+    expect(candidates.addNote).toHaveBeenCalledWith(1, 'Strong interview', 5);
+
+    expect((await editor.delete('/api/recruitment/candidates/notes/1')).status).toBe(200);
+  });
+
+  it('requires a non-empty note', async () => {
+    const res = await (await allScope(EDIT)).post('/api/recruitment/candidates/1/notes').send({ description: '  ' });
+    expect(res.status).toBe(422);
+    expect(candidates.addNote).not.toHaveBeenCalled();
+  });
+});
+
+describe('Candidates: skill zones', () => {
+  it('adds and removes a skill zone entry behind the edit key', async () => {
+    const editor = await allScope(VIEW, EDIT);
+    expect((await editor.get('/api/recruitment/candidates/1/skill-zones')).status).toBe(200);
+    const added = await editor.post('/api/recruitment/candidates/1/skill-zones').send({ skill_zone_id: 3, reason: 'Strong frontend skills' });
+    expect(added.status).toBe(201);
+    expect(candidates.addSkillZone).toHaveBeenCalledWith(1, 3, 'Strong frontend skills', 5);
+    expect((await editor.delete('/api/recruitment/candidates/skill-zones/1')).status).toBe(200);
+  });
+
+  it('refuses a skill zone that no longer exists', async () => {
+    candidates.skillZoneExists.mockResolvedValue(false);
+    const res = await (await allScope(EDIT)).post('/api/recruitment/candidates/1/skill-zones').send({ skill_zone_id: 99 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.skill_zone_id).toMatch(/no longer exists/);
+  });
+});

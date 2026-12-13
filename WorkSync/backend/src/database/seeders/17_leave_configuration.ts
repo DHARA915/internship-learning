@@ -27,7 +27,7 @@ export async function seed(knex: Knex): Promise<void> {
   if (!(await knex('leave_balances').first('id'))) {
     const [employees, limited] = await Promise.all([knex('employees').where({ is_active: true }).pluck('id'), knex('leave_types').where({ is_active: true }).where('total_days', '>', 0).select('id', 'total_days')]);
     const balances = employees.flatMap((employeeId: number) => limited.map((leaveType) => ({
-      employee_id: employeeId, leave_type_id: leaveType.id, assigned_days: leaveType.total_days, carryforward_days: 0, used_days: 0, assigned_date: ASSIGNED_DATE, ...by,
+      employee_id: employeeId, leave_type_id: leaveType.id, assigned_days: leaveType.total_days, carryforward_days: 0, used_days: 0, assigned_date: ASSIGNED_DATE, cycle_start: ASSIGNED_DATE, ...by,
     })));
     if (balances.length) {
       const created = await knex('leave_balances').insert(balances).returning(['id', 'assigned_days']);

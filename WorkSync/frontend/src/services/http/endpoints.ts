@@ -121,6 +121,12 @@ export const endpoints = {
     recruitment: (id: number) => `/recruitment/recruitments/${id}`,
     recruitmentStages: (id: number) => `/recruitment/recruitments/${id}/stages`,
     recruitmentStage: (stageId: number) => `/recruitment/recruitments/stages/${stageId}`,
+    candidates: '/recruitment/candidates',
+    candidate: (id: number) => `/recruitment/candidates/${id}`,
+    candidateNotes: (id: number) => `/recruitment/candidates/${id}/notes`,
+    candidateNote: (noteId: number) => `/recruitment/candidates/notes/${noteId}`,
+    candidateSkillZones: (id: number) => `/recruitment/candidates/${id}/skill-zones`,
+    candidateSkillZone: (entryId: number) => `/recruitment/candidates/skill-zones/${entryId}`,
   },
   assets: {
     categories: '/assets/categories',

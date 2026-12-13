@@ -1,0 +1,114 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/services/http/apiError';
+import { CandidateFormDialog } from '@/modules/recruitment/submodules/candidates/components/CandidateFormDialog';
+import type { Candidate } from '@/modules/recruitment';
+
+const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
+  useCandidateMutations: () => ({ create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: state.update, isPending: false } }),
+}));
+vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
+  useRecruitments: () => ({ data: { data: [{ id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer' }], total: 1, page: 1, per_page: 100 } }),
+}));
+vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
+  useRecruitmentList: (list: { name: string }) => (list.name === 'rejection-reasons'
+    ? { data: [{ id: 2, name: 'Not a fit', is_active: true, created_at: '' }] }
+    : { data: [{ id: 1, name: 'LinkedIn', is_active: true, created_at: '' }] }),
+  useRecruitmentListMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }),
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const onClose = vi.fn();
+const CANDIDATE: Candidate = {
+  id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', stage_id: 2, stage_name: 'Applied',
+  name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn',
+  resume_url: '/uploads/candidate-resumes/abc.pdf', cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, rejection_reason_name: null,
+  hired_at: null, created_at: '2027-01-16T09:00:00Z',
+};
+const pdf = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
+const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('Add Candidate', () => {
+  it('shows what is missing and sends nothing', async () => {
+    render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText("Enter the candidate's name")).toBeInTheDocument();
+    expect(screen.getByText('Attach the résumé')).toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('sends the exact payload with the résumé attached', async () => {
+    render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await pick(/Recruitment/, 'Backend Engineer - Round 1 (Backend Engineer)');
+    await userEvent.type(screen.getByLabelText(/Name/), ' Nina Patel ');
+    await userEvent.type(screen.getByLabelText(/Email/), 'nina@example.com');
+    await userEvent.upload(screen.getByLabelText('Attachments'), pdf);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.create).toHaveBeenCalledWith({
+      body: { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: null, source_id: null, cover_note: null },
+      file: pdf,
+    });
+  });
+
+  it('shows the server\'s message under its field and stays open', async () => {
+    state.create.mockImplementation(() => { throw new ApiError('Please correct the highlighted fields', 422, { email: 'A candidate with this email has already applied for this recruitment.' }); });
+    render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await pick(/Recruitment/, 'Backend Engineer - Round 1 (Backend Engineer)');
+    await userEvent.type(screen.getByLabelText(/Name/), 'Nina Patel');
+    await userEvent.type(screen.getByLabelText(/Email/), 'nina@example.com');
+    await userEvent.upload(screen.getByLabelText('Attachments'), pdf);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/already applied for this recruitment/)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Edit Candidate', () => {
+  it('opens filled in, with the recruitment fixed, and sends the edit payload', async () => {
+    render(<CandidateFormDialog target={{ mode: 'edit', row: CANDIDATE }} onClose={onClose} />);
+    expect(screen.getByLabelText(/Name/)).toHaveValue('Nina Patel');
+    expect(screen.getByText(/Backend Engineer - Round 1 — Applied/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Recruitment/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: 1,
+      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null },
+      file: null,
+    });
+  });
+
+  it('a rejected status requires a reason before saving', async () => {
+    render(<CandidateFormDialog target={{ mode: 'edit', row: CANDIDATE }} onClose={onClose} />);
+    await pick(/Status/, 'Rejected');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose why the candidate was rejected')).toBeInTheDocument();
+    expect(state.update).not.toHaveBeenCalled();
+
+    await pick(/Rejection Reason/, 'Not a fit');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: 1,
+      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'rejected', rejection_reason_id: 2 },
+      file: null,
+    });
+  });
+
+  it('clears a leftover rejection reason when moving a rejected candidate to another status', async () => {
+    const rejected: Candidate = { ...CANDIDATE, status: 'rejected', rejection_reason_id: 2, rejection_reason_name: 'Not a fit' };
+    render(<CandidateFormDialog target={{ mode: 'edit', row: rejected }} onClose={onClose} />);
+    expect(screen.getByRole('combobox', { name: /Rejection Reason/ })).toBeInTheDocument();
+
+    await pick(/Status/, 'Hired');
+    expect(screen.queryByRole('combobox', { name: /Rejection Reason/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: 1,
+      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'hired', rejection_reason_id: null },
+      file: null,
+    });
+  });
+});
