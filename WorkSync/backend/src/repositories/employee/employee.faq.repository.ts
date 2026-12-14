@@ -77,6 +77,10 @@ export const faqRepository = {
   async findTag(id: number): Promise<FaqTag | undefined> {
     return db('faq_tags').where({ id }).first('id', 'name', 'color');
   },
+  /** The FAQs a tag is on (questions, newest first), for the delete-confirmation dialog. */
+  async tagFaqQuestions(id: number): Promise<string[]> {
+    return db('faq_tag_links as l').join('faqs as f', 'f.id', 'l.faq_id').where('l.tag_id', id).orderBy('f.id', 'desc').pluck('f.question');
+  },
   async updateTag(id: number, row: { name: string; color: string }) {
     return db('faq_tags').where({ id }).update(row);
   },

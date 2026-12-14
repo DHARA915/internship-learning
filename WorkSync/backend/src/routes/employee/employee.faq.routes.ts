@@ -24,6 +24,7 @@ faqRouter.delete('/faqs/:id', authorize(PERMISSION_KEYS.faq.delete), c.removeFaq
 faqRouter.get('/tags', authorize(PERMISSION_KEYS.faq.view), validateQuery(faqTagQuerySchema), c.tags);
 faqRouter.post('/tags', authorize(PERMISSION_KEYS.faq.create, PERMISSION_KEYS.faq.edit), c.createTag);
 faqRouter.put('/tags/:id', authorize(PERMISSION_KEYS.faq.edit), c.updateTag);
+faqRouter.get('/tags/:id/usage', authorize(PERMISSION_KEYS.faq.delete), c.tagUsage);
 faqRouter.delete('/tags/:id', authorize(PERMISSION_KEYS.faq.delete), c.removeTag);
 
 faqRouter.get('/templates', authorize(PERMISSION_KEYS.faq.create), c.templates);

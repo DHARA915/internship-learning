@@ -90,6 +90,7 @@ export const endpoints = {
     faq: (id: number) => `/faq/faqs/${id}`,
     tags: '/faq/tags',
     tag: (id: number) => `/faq/tags/${id}`,
+    tagUsage: (id: number) => `/faq/tags/${id}/usage`,
     templates: '/faq/templates',
     loadTemplates: '/faq/templates/load',
   },

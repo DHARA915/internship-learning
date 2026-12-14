@@ -74,6 +74,10 @@ export const faqController = {
   async removeTag(req: Request, res: Response) {
     res.json(await service.removeTag(await actor(req), idParam(req)));
   },
+  /** What deleting a tag would affect, for the delete-confirmation dialog. */
+  async tagUsage(req: Request, res: Response) {
+    res.json(await service.tagUsage(await loadAccess(req), idParam(req)));
+  },
   /** Lists the prewritten FAQ templates, each marked when already in use. */
   async templates(req: Request, res: Response) {
     res.json({ data: await service.templates(await loadAccess(req)) });

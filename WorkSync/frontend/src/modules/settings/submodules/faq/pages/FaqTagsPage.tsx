@@ -6,7 +6,7 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqMutations, useFaqTagList } from '@/hooks/queries/employee/useFaq';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { SettingsListPanel } from '@/components/common/settings-list';
-import { FaqTagFormDialog, type FaqTag } from '@/modules/employee';
+import { FaqTagFormDialog, faqService, type FaqTag } from '@/modules/employee';
 
 const TITLE_COLUMN: DataTableColumn<FaqTag> = { key: 'name', header: 'Title', sortKey: 'name', width: 260, text: (faqTag) => faqTag.name };
 const COLUMNS: DataTableColumn<FaqTag>[] = [{
@@ -16,7 +16,8 @@ const COLUMNS: DataTableColumn<FaqTag>[] = [{
 
 /**
  * Settings → Employee → FAQ Tags (Horilla Tickets → Configuration → Ticket Tags): search, Create, and a Title / Color
- * table with edit and delete. Deleting a tag takes it off every FAQ that had it.
+ * table with edit and delete. Deleting a tag takes it off every FAQ that had it, so the delete confirmation shows
+ * which FAQs that is first.
  */
 export default function FaqTagsPage() {
   useDocumentTitle('FAQ Tags');
@@ -47,6 +48,7 @@ export default function FaqTagsPage() {
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={TITLE_COLUMN} columns={COLUMNS} bulkSelect={false}
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={removeTag.isPending}
+      deleteUsage={([id]) => faqService.tagUsage(id!)}
     >
       <FaqTagFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />
     </SettingsListPanel>

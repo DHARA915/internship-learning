@@ -65,4 +65,21 @@ describe('SettingsListPanel', () => {
     expect(screen.getByRole('dialog', { name: 'Details' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Edit|Delete)$/ })).not.toBeInTheDocument();
   });
+
+  it('with deleteUsage, shows the dependency breakdown and only deletes once every acknowledgement is ticked', async () => {
+    const onDelete = vi.fn(async () => undefined);
+    const deleteUsage = vi.fn(async () => ({ record_label: 'Engineer', blocked: [], related: [{ key: 'faqs', label: 'FAQs', count: 2, items: [{ label: 'How?' }, { label: 'Why?' }] }] }));
+    render(<SettingsListPanel {...base} can={all} onDelete={onDelete} deleteUsage={deleteUsage} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Engineer' }));
+    expect(deleteUsage).toHaveBeenCalledWith([1]);
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Engineer');
+    expect(dialog).toHaveTextContent('FAQs : 2');
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    expect(deleteButton).toBeEnabled();
+    await userEvent.click(deleteButton);
+    expect(onDelete).toHaveBeenCalledWith([1]);
+  });
 });

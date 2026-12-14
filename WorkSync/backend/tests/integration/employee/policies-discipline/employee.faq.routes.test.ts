@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/employee/employee.faq.repository.js', () =
     categories: vi.fn(async () => []), findCategory: vi.fn(), createCategory: vi.fn(async () => 3), updateCategory: vi.fn(), removeCategory: vi.fn(), categoryFaqQuestions: vi.fn(async () => []),
     faqs: vi.fn(async () => []), findFaq: vi.fn(), createFaq: vi.fn(async () => 9), updateFaq: vi.fn(), setTags: vi.fn(), removeFaq: vi.fn(),
     tags: vi.fn(async () => []), createTag: vi.fn(async (row: object) => ({ id: 4, ...row })), missingTags: vi.fn(async () => []), tagCount: vi.fn(async () => 1),
-    findTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(async () => 2),
+    findTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(async () => 2), tagFaqQuestions: vi.fn(async () => []),
     templates: vi.fn(async () => []), templatesByIds: vi.fn(async () => []), categoryIdByTitle: vi.fn(), tagByName: vi.fn(), faqExists: vi.fn(async () => false),
   },
 }));
@@ -174,5 +174,19 @@ describe('/api/faq', () => {
     expect(del.body).toEqual({ deleted: 1, faqs: 2 });
     repo.findTag.mockResolvedValueOnce(undefined);
     expect((await testAgent.delete('/api/faq/tags/99')).status).toBe(404);
+  });
+
+  it('reports the FAQs a tag would come off of, for the delete-confirmation dialog', async () => {
+    repo.findTag.mockResolvedValue({ id: 4, name: 'Leave', color: '#3fa37a' });
+    repo.tagFaqQuestions.mockResolvedValue(['How do I apply for leave?', 'What is the notice period?']);
+    const res = await (await signedIn(items)).get('/api/faq/tags/4/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: 'Leave', blocked: [],
+      related: [{ key: 'faqs', label: 'FAQs', count: 2, items: [{ label: 'How do I apply for leave?' }, { label: 'What is the notice period?' }] }],
+    });
+    expect((await (await signedIn(EMPLOYEE)).get('/api/faq/tags/4/usage')).status).toBe(403);
+    repo.findTag.mockResolvedValueOnce(undefined);
+    expect((await (await signedIn(items)).get('/api/faq/tags/99/usage')).status).toBe(404);
   });
 });

@@ -13,6 +13,7 @@ import { SelectionBar } from '@/components/common/SelectionBar';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog, type DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import { cn } from '@/lib/cn';
 
 export interface SettingsRow { id: number; name: string }
@@ -60,6 +61,12 @@ interface SettingsListPanelProps<T extends SettingsRow> {
   /** Deletes the ids; resolves when done (the caller shows the toast). */
   onDelete: (ids: number[]) => Promise<unknown>;
   deleting: boolean;
+  /**
+   * What deleting these ids would take with it: when given, the confirmation becomes the shared `DeleteConfirmationDialog`
+   * (dependency breakdown + three acknowledgements) instead of the plain "Are you sure?" `ActionDialog`. Omit it for an
+   * ordinary delete with nothing to show first.
+   */
+  deleteUsage?: (ids: number[]) => Promise<DeleteUsage>;
   /** Shows the "Columns — show, hide, or reorder" chooser; the choice is saved for the signed-in user under this preference key. */
   columnsKey?: string;
   /** Clicking a row opens a "Details" view (‹ › between rows, Edit / Delete with permission). */
@@ -86,6 +93,8 @@ const LOOK = {
  */
 export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps: SettingsListPanelProps<T>) {
   const [confirm, setConfirm] = useState<{ ids: number[]; label: string } | null>(null);
+  const [usage, setUsage] = useState<DeleteUsage | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
   const plural = settingsListPanelProps.plural ?? `${settingsListPanelProps.noun.toLowerCase()}s`;
   const look = LOOK[settingsListPanelProps.look ?? 'bar'];
   const selectable = settingsListPanelProps.can.delete && !settingsListPanelProps.groupBy && settingsListPanelProps.bulkSelect !== false;
@@ -101,6 +110,14 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
     if (viewing && confirm.ids.includes(viewing.id)) setViewing(null);
   }).finally(() => setConfirm(null));
 
+  const openConfirm = (ids: number[], label: string) => {
+    setConfirm({ ids, label });
+    if (!settingsListPanelProps.deleteUsage) return;
+    setUsage(null);
+    setUsageLoading(true);
+    settingsListPanelProps.deleteUsage(ids).then(setUsage).finally(() => setUsageLoading(false));
+  };
+
   const [viewing, setViewing] = useState<T | null>(null);
   // ‹ › follow the listed order (grouped rows sit under their group, groups in order of first appearance).
   const listed = useMemo(() => {
@@ -110,7 +127,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
   }, [settingsListPanelProps.rows, settingsListPanelProps.groupBy]);
   // Keep the shown row fresh after an edit.
   const shown = viewing ? (settingsListPanelProps.rows.find((row) => row.id === viewing.id) ?? viewing) : null;
-  const askDelete = (row: T) => setConfirm({ ids: [row.id], label: `this ${settingsListPanelProps.noun.toLowerCase()}` });
+  const askDelete = (row: T) => openConfirm([row.id], `this ${settingsListPanelProps.noun.toLowerCase()}`);
 
   const actions = settingsListPanelProps.can.edit || settingsListPanelProps.can.delete ? (row: T) => (
     <>
@@ -159,7 +176,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
         {selectable && settingsListPanelProps.rows.length > 0 && (
           <SelectionBar className={look.selection} total={settingsListPanelProps.rows.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
             <Button variant="destructive" size="sm" className="h-[34px] px-4"
-              onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? `the selected ${settingsListPanelProps.noun.toLowerCase()}` : `these ${sel.picked.length} ${plural}` })}>
+              onClick={() => openConfirm(sel.picked, sel.picked.length === 1 ? `the selected ${settingsListPanelProps.noun.toLowerCase()}` : `these ${sel.picked.length} ${plural}`)}>
               <Trash2 className="size-3.5" /> Delete
             </Button>
           </SelectionBar>
@@ -181,8 +198,14 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
           ]} />
       )}
       {settingsListPanelProps.children}
-      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
-        message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
+      {settingsListPanelProps.deleteUsage ? (
+        <DeleteConfirmationDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
+          loading={usageLoading} recordLabel={usage?.record_label ?? confirm?.label ?? ''} blocked={usage?.blocked ?? []} related={usage?.related ?? []}
+          blockedHint={usage?.blocked_hint} onConfirm={() => void runDelete()} />
+      ) : (
+        <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={settingsListPanelProps.deleting}
+          message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
+      )}
     </section>
   );
 }

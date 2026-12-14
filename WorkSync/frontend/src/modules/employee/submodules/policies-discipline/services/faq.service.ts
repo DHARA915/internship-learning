@@ -31,6 +31,7 @@ export const faqService = {
   createTag: async (body: FaqTagInput) => (await httpClient.post<FaqTag>(faqEndpoints.tags, body)).data,
   updateTag: async (id: number, body: FaqTagInput) => (await httpClient.put<FaqTag>(faqEndpoints.tag(id), body)).data,
   removeTag: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(faqEndpoints.tag(id))).data,
+  tagUsage: async (id: number) => (await httpClient.get<DeleteUsage>(faqEndpoints.tagUsage(id))).data,
 
   /** Load FAQs: prewritten FAQs, and adding the chosen ones. */
   templates: async () => (await httpClient.get<{ data: FaqTemplate[] }>(faqEndpoints.templates)).data.data,

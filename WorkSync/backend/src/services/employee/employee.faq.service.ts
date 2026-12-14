@@ -158,6 +158,18 @@ export const faqService = {
     await audit(actor, 'tag_deleted', 'faq_tag', id, { name: tag.name, faqs });
     return { deleted: 1, faqs };
   },
+  /** What deleting this tag would affect, for the delete-confirmation dialog: the FAQs it comes off, named. */
+  async tagUsage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, PERMISSION_KEYS.faq.delete);
+    const tag = await repo.findTag(id);
+    if (!tag) throw AppError.notFound('Tag not found');
+    const questions = await repo.tagFaqQuestions(id);
+    return {
+      record_label: tag.name,
+      blocked: [],
+      related: [{ key: 'faqs', label: 'FAQs', count: questions.length, items: questions.map((question) => ({ label: question })) }],
+    };
+  },
 
   /** Load FAQs: the prewritten FAQs, each marked when it is already in the FAQ tab. */
   templates(access: ResolvedAccess) {
