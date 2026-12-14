@@ -117,6 +117,14 @@ describe('/api/document-requests', () => {
     expect(repo.updateItem).not.toHaveBeenCalled();
   });
 
+  it('refuses an issue date in the future', async () => {
+    const emp = await signedIn(EMPLOYEE);
+    const res = await emp.put('/api/document-requests/items/7').field('version', '1').field('issue_date', '2099-01-01');
+    expect(res.status).toBe(422);
+    expect(res.body.errors.issue_date).toBe('Issue date cannot be in the future');
+    expect(repo.updateItem).not.toHaveBeenCalled();
+  });
+
   it('only pending documents can be changed by the employee; approve needs a file and never one\'s own', async () => {
     repo.item.mockResolvedValue({ ...ITEM, status: 'approved', file_url: '/uploads/document-requests/x.pdf' } as never);
     const emp = await signedIn(EMPLOYEE);

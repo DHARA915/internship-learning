@@ -57,6 +57,7 @@ export const documentUploadSchema = (hasSavedFile: boolean) => z.object({
   expiry_date: z.string(),
 }).superRefine((value, context) => {
   if (!value.file.length && !hasSavedFile) context.addIssue({ code: 'custom', path: ['file'], message: 'Choose a file to upload' });
+  if (value.issue_date && value.issue_date > new Date().toISOString().slice(0, 10)) context.addIssue({ code: 'custom', path: ['issue_date'], message: 'Issue date cannot be in the future' });
   if (value.issue_date && value.expiry_date && value.expiry_date < value.issue_date) context.addIssue({ code: 'custom', path: ['expiry_date'], message: 'Expiry date must be on or after the issue date' });
 });
 export interface DocumentUploadValues { file: File[]; issue_date: string; expiry_date: string }

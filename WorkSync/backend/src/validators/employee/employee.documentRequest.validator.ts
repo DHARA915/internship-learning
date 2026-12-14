@@ -27,7 +27,8 @@ export const documentUploadSchema = z.object({
   issue_date: z.preprocess(blankToNull, isoDate.nullable()).default(null),
   expiry_date: z.preprocess(blankToNull, isoDate.nullable()).default(null),
   version,
-}).refine((value) => !value.issue_date || !value.expiry_date || value.expiry_date >= value.issue_date, { path: ['expiry_date'], message: 'Expiry date must be on or after the issue date' });
+}).refine((value) => !value.issue_date || value.issue_date <= new Date().toISOString().slice(0, 10), { path: ['issue_date'], message: 'Issue date cannot be in the future' })
+  .refine((value) => !value.issue_date || !value.expiry_date || value.expiry_date >= value.issue_date, { path: ['expiry_date'], message: 'Expiry date must be on or after the issue date' });
 
 export const rejectSchema = z.object({
   reason: z.string({ error: 'Reason is required' }).trim().min(1, 'Reason is required').max(255, 'Use at most 255 characters'),
