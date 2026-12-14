@@ -1,0 +1,148 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Knex } from 'knex';
+import { CANDIDATE_RESUME_DIR } from '../../config/uploads.js';
+import { today } from '../../utils/date.js';
+
+const RESUME_FILE = 'demo-resume.pdf';
+/** The smallest PDF that opens: a one-page placeholder résumé, shared by every demo candidate. */
+const PDF = '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 48>>stream\nBT /F1 14 Tf 20 60 Td (Demo candidate resume) Tj ET\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n';
+
+/** `base` (YYYY-MM-DD) plus/minus `days`, as YYYY-MM-DD. */
+function addDays(base: string, days: number): string {
+  const date = new Date(`${base}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+const DEFAULT_STAGES = [
+  { name: 'Applied', stage_type: 'initial', sequence: 1 },
+  { name: 'Screening', stage_type: 'test', sequence: 2 },
+  { name: 'Interview', stage_type: 'interview', sequence: 3 },
+  { name: 'Offer', stage_type: 'offer', sequence: 4 },
+  { name: 'Hired', stage_type: 'hired', sequence: 5 },
+];
+/** Applied → Screening → Interview → Offer → Rejected → Hired: a "Rejected" (cancelled) stage in the middle, so the reject-with-a-reason flow is there to try, alongside the ordinary moves and Hired. */
+const STAGES_WITH_REJECTED = [
+  { name: 'Applied', stage_type: 'initial', sequence: 1 },
+  { name: 'Screening', stage_type: 'test', sequence: 2 },
+  { name: 'Interview', stage_type: 'interview', sequence: 3 },
+  { name: 'Offer', stage_type: 'offer', sequence: 4 },
+  { name: 'Rejected', stage_type: 'cancelled', sequence: 5 },
+  { name: 'Hired', stage_type: 'hired', sequence: 6 },
+];
+
+/** The employee a demo account belongs to (same lookup `06_demo_accounts.ts` uses), or undefined if that account was never seeded. */
+async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: number } | undefined> {
+  return knex('employees').whereRaw('lower(first_name) = ?', [name[0].toLowerCase()]).whereRaw('lower(last_name) = ?', [name[1].toLowerCase()]).first('id');
+}
+
+/**
+ * Recruitment demo data (development only): 3 recruitments covering the whole Pipeline board — an open application window with a
+ * full pipeline (including a "Rejected" stage and a stage a reporting manager manages, so "own" scope has something to show),
+ * one with no end date and no reject stage, and one whose window has already closed (so adding a new candidate there is refused,
+ * while its past candidates stay visible) — plus a Draft and a Closed job with no recruitment, for the Open Jobs screen's own states.
+ * Written only while there are no candidates at all; `npm run db:reset-recruitment` clears the demo and writes it again.
+ */
+export async function seed(knex: Knex): Promise<void> {
+  const already = await knex('candidates').first('id');
+  if (already) return;
+
+  const admin = await knex('users').where({ username: 'admin' }).first('id');
+  const createdBy = admin?.id ?? null;
+  const department = await knex('departments').orderBy('id').first('id');
+  const position = await knex('job_positions').orderBy('id').first('id');
+  const manager = await employeeFor(knex, ['Daniel', 'Nguyen']); // the "manager" demo account: a reporting manager, for the Pipeline's "own" scope
+  const hrExecutive = await employeeFor(knex, ['Ahmed', 'Hassan']);
+
+  const sourceRows = await knex('recruitment_sources').select('id', 'name');
+  const source = (name: string) => sourceRows.find((row) => row.name === name)?.id ?? null;
+  const reasonRows = await knex('rejection_reasons').select('id', 'name');
+  const reason = (name: string) => reasonRows.find((row) => row.name === name)?.id ?? null;
+
+  fs.mkdirSync(CANDIDATE_RESUME_DIR, { recursive: true });
+  fs.writeFileSync(path.join(CANDIDATE_RESUME_DIR, RESUME_FILE), PDF);
+  const resumeUrl = `/uploads/candidate-resumes/${RESUME_FILE}`;
+
+  const nextCode = async () => {
+    const row = await knex('open_jobs').whereRaw("code ~ '^JOB-[0-9]+$'").max<{ max: number | null }>({ max: knex.raw('substring(code from 5)::int') }).first();
+    return `JOB-${String((row?.max ?? 0) + 1).padStart(4, '0')}`;
+  };
+  const openJob = async (input: { title: string; employment_type: string; vacancies: number; status: string; is_published: boolean; closing_date: string | null; experience_min: number; experience_max: number | null; location: string }) => {
+    const [row] = await knex('open_jobs').insert({
+      title: input.title, code: await nextCode(), department_id: department?.id ?? null, job_position_id: position?.id ?? null, vacancies: input.vacancies, employment_type: input.employment_type,
+      location: input.location, experience_min: input.experience_min, experience_max: input.experience_max, closing_date: input.closing_date, status: input.status,
+      is_published: input.is_published, published_at: input.is_published ? knex.fn.now() : null, description: `Demo opening for ${input.title}.`, created_by: createdBy,
+    }).returning('id');
+    return row.id as number;
+  };
+
+  const openRecruitment = async (openJobId: number, title: string, startDate: string | null, endDate: string | null, stages: typeof DEFAULT_STAGES) => {
+    const [recruitmentRow] = await knex('recruitments').insert({
+      open_job_id: openJobId, title, start_date: startDate, end_date: endDate, status: 'open', created_by: createdBy,
+    }).returning('id');
+    const recruitmentId = recruitmentRow.id as number;
+    const stageIds: Record<string, number> = {};
+    for (const stage of stages) {
+      const [stageRow] = await knex('recruitment_stages').insert({ recruitment_id: recruitmentId, name: stage.name, stage_type: stage.stage_type, sequence: stage.sequence }).returning('id');
+      stageIds[stage.name] = stageRow.id as number;
+    }
+    return { recruitmentId, stageIds };
+  };
+
+  interface CandidateInput {
+    name: string; email: string; stage: string; status: string; source?: string | null; rejectionReason?: string | null; hiredDaysAgo?: number; phone?: string;
+  }
+  const addCandidates = async (recruitmentId: number, stageIds: Record<string, number>, candidates: CandidateInput[]) => {
+    for (const candidate of candidates) {
+      const stageId = stageIds[candidate.stage];
+      const [row] = await knex('candidates').insert({
+        recruitment_id: recruitmentId, stage_id: stageId, name: candidate.name, email: candidate.email, phone: candidate.phone ?? null,
+        source_id: candidate.source ? source(candidate.source) : null, resume_url: resumeUrl, status: candidate.status,
+        rejection_reason_id: candidate.rejectionReason ? reason(candidate.rejectionReason) : null,
+        hired_at: candidate.hiredDaysAgo !== undefined ? knex.raw(`now() - interval '${candidate.hiredDaysAgo} days'`) : null,
+        created_by: createdBy,
+      }).returning('id');
+      await knex('candidate_stage_history').insert({ candidate_id: row.id, stage_id: stageId, moved_by: createdBy });
+    }
+  };
+
+  // --- Recruitment 1: Backend Engineer — open window, full pipeline with a Rejected stage, Interview managed by "manager" (own scope). ---
+  const backendJobId = await openJob({ title: 'Backend Engineer', employment_type: 'full_time', vacancies: 2, status: 'open', is_published: true, closing_date: addDays(today(), 60), experience_min: 2, experience_max: 5, location: 'Remote' });
+  const backend = await openRecruitment(backendJobId, 'Backend Engineer', addDays(today(), -20), addDays(today(), 40), STAGES_WITH_REJECTED);
+  if (hrExecutive) await knex('recruitment_managers').insert({ recruitment_id: backend.recruitmentId, employee_id: hrExecutive.id });
+  if (manager) await knex('stage_managers').insert({ stage_id: backend.stageIds.Interview, employee_id: manager.id });
+  await addCandidates(backend.recruitmentId, backend.stageIds, [
+    { name: 'Alice Carter', email: 'alice.carter@example.com', stage: 'Applied', status: 'applied', source: 'LinkedIn' },
+    { name: 'Ben Walker', email: 'ben.walker@example.com', stage: 'Screening', status: 'in_progress', source: 'Employee Referral' },
+    { name: 'Carla Smith', email: 'carla.smith@example.com', stage: 'Interview', status: 'in_progress', source: 'Company Careers Page' }, // in the stage "manager" manages
+    { name: 'David Kumar', email: 'david.kumar@example.com', stage: 'Offer', status: 'in_progress', source: 'Job Portal' },
+    { name: 'Elena Ruiz', email: 'elena.ruiz@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 2 },
+    { name: 'Frank Osei', email: 'frank.osei@example.com', stage: 'Rejected', status: 'rejected', source: 'Campus Drive', rejectionReason: 'Failed the technical test' },
+    { name: 'Grace Lin', email: 'grace.lin@example.com', stage: 'Applied', status: 'withdrawn', source: 'Employee Referral' }, // withdrew on their own, no reject stage involved
+    { name: 'Henry Park', email: 'henry.park@example.com', stage: 'Screening', status: 'in_progress', source: 'Recruitment Agency' },
+  ]);
+
+  // --- Recruitment 2: QA Engineer — open-ended window (no end date), default pipeline (no Rejected stage), company-wide ("all") scope only. ---
+  const qaJobId = await openJob({ title: 'QA Engineer', employment_type: 'full_time', vacancies: 3, status: 'open', is_published: true, closing_date: addDays(today(), 90), experience_min: 1, experience_max: 4, location: 'Bengaluru' });
+  const qa = await openRecruitment(qaJobId, 'QA Engineer', today(), null, DEFAULT_STAGES);
+  await addCandidates(qa.recruitmentId, qa.stageIds, [
+    { name: 'Maria Gomez', email: 'maria.gomez@example.com', stage: 'Applied', status: 'applied', source: 'Job Portal' },
+    { name: 'Noah Bennett', email: 'noah.bennett@example.com', stage: 'Screening', status: 'in_progress', source: 'LinkedIn' },
+    { name: 'Olivia Chen', email: 'olivia.chen@example.com', stage: 'Interview', status: 'in_progress', source: 'Campus Drive' },
+    { name: 'Priya Nair', email: 'priya.nair@example.com', stage: 'Offer', status: 'in_progress', source: 'Employee Referral' },
+  ]);
+
+  // --- Recruitment 3: Product Designer — its application window already closed (adding a new candidate now is refused); its past candidates stay. ---
+  const designJobId = await openJob({ title: 'Product Designer', employment_type: 'contract', vacancies: 1, status: 'open', is_published: true, closing_date: addDays(today(), -5), experience_min: 3, experience_max: null, location: 'Hybrid — Bengaluru' });
+  const design = await openRecruitment(designJobId, 'Product Designer', addDays(today(), -30), addDays(today(), -2), DEFAULT_STAGES);
+  await addCandidates(design.recruitmentId, design.stageIds, [
+    { name: 'Liam Johnson', email: 'liam.johnson@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 10 },
+    { name: 'Sophia Turner', email: 'sophia.turner@example.com', stage: 'Screening', status: 'rejected', source: 'Job Portal', rejectionReason: 'Not a culture fit' }, // rejected by editing directly, without a Rejected stage to drag into
+    { name: 'Ethan Brooks', email: 'ethan.brooks@example.com', stage: 'Applied', status: 'applied', source: 'Company Careers Page' },
+  ]);
+
+  // --- A Draft job (never published, no recruitment) and a Closed one (closed, so unpublished), for the Open Jobs screen's other states. ---
+  await openJob({ title: 'Marketing Intern', employment_type: 'intern', vacancies: 2, status: 'draft', is_published: false, closing_date: addDays(today(), 45), experience_min: 0, experience_max: 1, location: 'Mumbai' });
+  await openJob({ title: 'Sales Executive', employment_type: 'full_time', vacancies: 1, status: 'closed', is_published: false, closing_date: addDays(today(), -15), experience_min: 2, experience_max: 8, location: 'Delhi' });
+}

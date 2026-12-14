@@ -21,6 +21,7 @@
     "db:seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:run",
     "db:reset-attendance": "tsx src/database/scripts/resetAttendance.ts",
     "db:reset-leave": "tsx src/database/scripts/resetLeave.ts",
+    "db:reset-recruitment": "tsx src/database/scripts/resetRecruitment.ts",
     "db:make-seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:make -x ts",
     "storage:check": "tsx scripts/storage.ts check",
     "storage:migrate": "tsx scripts/storage.ts migrate"
