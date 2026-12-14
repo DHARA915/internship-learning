@@ -1,6 +1,6 @@
+import { ChevronsLeft, MoreVertical } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import { Badge } from '@/components/ui/badge';
-import { STAGE_TYPE_LABEL } from '../../configuration/constants/stageTypes';
 import type { Candidate } from '../../candidates/types/candidate.types';
 import type { RecruitmentStage } from '../../recruitments/types/recruitment.types';
 import { PipelineCard } from './PipelineCard';
@@ -12,12 +12,11 @@ export function PipelineColumn({ stage, candidates, droppable, draggable, onCard
   const { setNodeRef, isOver } = useDroppable({ id: String(stage.id), disabled: !droppable });
   return (
     <div className="flex w-72 shrink-0 flex-col rounded-lg bg-muted/40">
-      <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-foreground">{stage.name}</p>
-          <p className="text-[11px] text-text-soft">{STAGE_TYPE_LABEL[stage.stage_type]}</p>
-        </div>
-        <Badge tone="neutral" size="dot">{candidates.length}</Badge>
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
+        <ChevronsLeft className="size-4 shrink-0 text-text-soft" aria-hidden="true" />
+        <Badge tone="primary" size="round">{candidates.length}</Badge>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold text-primary">{stage.name}</p>
+        <MoreVertical className="size-4 shrink-0 text-text-soft" aria-hidden="true" />
       </div>
       <div ref={setNodeRef} className={`flex min-h-[120px] flex-1 flex-col gap-2 overflow-y-auto p-2 transition-colors ${isOver && droppable ? 'bg-primary/5' : ''}`}>
         {candidates.map((candidate) => <PipelineCard key={candidate.id} candidate={candidate} draggable={draggable} onClick={() => onCardClick(candidate)} />)}
