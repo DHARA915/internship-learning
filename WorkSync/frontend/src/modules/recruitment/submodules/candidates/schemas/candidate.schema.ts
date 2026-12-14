@@ -9,7 +9,7 @@ export const candidateSchema = (mode: 'create' | 'edit', hasSavedResume: boolean
   recruitment_id: z.string().min(1, 'Choose a recruitment'),
   name: z.string().trim().min(1, "Enter the candidate's name").max(150, 'Use at most 150 characters'),
   email: z.email('Enter a valid email address').trim().max(150, 'Use at most 150 characters'),
-  phone: z.string().trim().max(20, 'Use at most 20 characters'),
+  phone: z.string().trim().refine((value) => value === '' || /^\d{10}$/.test(value), 'Enter a 10-digit phone number'),
   source_id: z.string(),
   cover_note: z.string().trim().max(5000, 'Use at most 5000 characters'),
   resume: z.instanceof(File).nullable(),

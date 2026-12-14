@@ -1,13 +1,22 @@
 import { z } from 'zod';
 
 const text = (max: number, msg = 'Too long') => z.string().trim().max(max, msg);
-const email = text(150).refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email address');
-const phone = text(30).refine((value) => !value || /^[+\d][\d\s()-]{4,}$/.test(value), 'Enter a valid phone number');
+/** A valid email's shape, checked with zod's own email validator (never a hand-rolled regex). */
+const isValidEmail = (value: string) => z.email().safeParse(value).success;
+/** Digits, spaces, parentheses, dashes and an optional leading "+" (a country code), with 7 to 15 actual digits (E.164's own range) — so a string of
+ * only symbols (e.g. "+----") is refused even though every character is on the allowed list. */
+const PHONE_PATTERN = /^\+?[\d\s()-]+$/;
+const isValidPhone = (value: string) => {
+  const digitCount = (value.match(/\d/g) ?? []).length;
+  return PHONE_PATTERN.test(value) && digitCount >= 7 && digitCount <= 15;
+};
+const email = text(150).refine((value) => !value || isValidEmail(value), 'Enter a valid email address');
+const phone = text(30).refine((value) => !value || isValidPhone(value), 'Enter a valid phone number');
 
 const REQUIRED = 'This field is required';
 const req = (max: number) => text(max).min(1, REQUIRED);
-const reqEmail = req(150).refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email address');
-const reqPhone = req(30).refine((value) => /^[+\d][\d\s()-]{4,}$/.test(value), 'Enter a valid phone number');
+const reqEmail = req(150).refine((value) => isValidEmail(value), 'Enter a valid email address');
+const reqPhone = req(30).refine((value) => isValidPhone(value), 'Enter a valid phone number');
 const reqCount = z.string().trim().min(1, REQUIRED).refine((value) => /^\d+$/.test(value) && Number(value) <= 100, 'Enter a number between 0 and 100');
 
 /**

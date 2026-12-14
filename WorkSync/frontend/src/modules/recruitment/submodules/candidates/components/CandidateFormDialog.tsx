@@ -117,7 +117,7 @@ export function CandidateFormDialog({ target, onClose }: Props) {
 
               <ControlledField control={control} name="name" type="text" label="Name" required maxLength={150} placeholder="Full name" />
               <ControlledField control={control} name="email" type="email" label="Email" required maxLength={150} placeholder="name@example.com" />
-              <ControlledField control={control} name="phone" type="text" label="Phone" maxLength={20} placeholder="9876543210" />
+              <ControlledField control={control} name="phone" type="tel" inputMode="numeric" label="Phone" maxLength={10} placeholder="9876543210" />
               <ControlledField control={control} name="source_id" type="select" label="Source" options={sourceOptions} placeholder="Select source"
                 createLabel="Create source" onCreate={() => setCreating('source')} />
 

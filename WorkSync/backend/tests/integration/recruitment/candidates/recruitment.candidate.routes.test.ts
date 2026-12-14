@@ -123,6 +123,13 @@ describe('Candidates: create', () => {
     expect(candidates.create).not.toHaveBeenCalled();
   });
 
+  it('refuses a phone number with letters or that is not exactly 10 digits', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, phone: 'n245hdwgdhwgeudhweiu' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.phone).toMatch(/10-digit/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
   it('refuses a recruitment that is not open', async () => {
     candidates.recruitment.mockResolvedValue({ id: 9, status: 'closed', open_job_is_published: true, start_date: null, end_date: null });
     const res = await create(await allScope(), CREATE_FORM);

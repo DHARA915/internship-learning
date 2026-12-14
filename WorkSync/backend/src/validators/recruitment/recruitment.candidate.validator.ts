@@ -21,7 +21,7 @@ export const candidateCreateSchema = z.object({
   recruitment_id: id,
   name: z.string({ error: 'Enter the candidate\'s name' }).trim().min(1, 'Enter the candidate\'s name').max(150, 'Use at most 150 characters'),
   email: z.email('Enter a valid email address').trim().max(150, 'Use at most 150 characters'),
-  phone: z.string().trim().max(20, 'Use at most 20 characters').nullish().transform((value) => value || null),
+  phone: z.string().trim().refine((value) => value === '' || /^\d{10}$/.test(value), 'Enter a 10-digit phone number').nullish().transform((value) => value || null),
   source_id: optionalId.transform((value) => value ?? null),
   cover_note: optionalText(5000),
 });

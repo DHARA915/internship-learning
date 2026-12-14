@@ -1,20 +1,29 @@
 import { z } from 'zod';
 
 const opt = (max: number) => z.string().trim().max(max).optional().nullable().transform((value) => (value ? value : null));
+/** A valid email's shape, checked with zod's own email validator (never a hand-rolled regex). */
+const isValidEmail = (value: string) => z.email().safeParse(value).success;
 const optEmail = z.string().trim().max(150).optional().nullable()
   .transform((value) => (value ? value.toLowerCase() : null))
-  .refine((value) => value === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email address');
+  .refine((value) => value === null || isValidEmail(value), 'Enter a valid email address');
 const optDate = z.string().optional().nullable().transform((value) => (value ? value : null))
   .refine((value) => value === null || /^\d{4}-\d{2}-\d{2}$/.test(value), 'Enter a valid date');
 const optId = z.union([z.number(), z.string()]).optional().nullable()
   .transform((value) => (value === '' || value === null || value === undefined ? null : Number(value)))
   .refine((value) => value === null || (Number.isInteger(value) && value > 0), 'Invalid selection');
-const phone = (max = 30) => opt(max).refine((value) => value === null || /^[+\d][\d\s()-]{4,}$/.test(value), 'Enter a valid phone number');
+/** Digits, spaces, parentheses, dashes and an optional leading "+" (a country code), with 7 to 15 actual digits (E.164's own range) — so a string of
+ * only symbols (e.g. "+----") is refused even though every character is on the allowed list. */
+const PHONE_PATTERN = /^\+?[\d\s()-]+$/;
+const isValidPhone = (value: string) => {
+  const digitCount = (value.match(/\d/g) ?? []).length;
+  return PHONE_PATTERN.test(value) && digitCount >= 7 && digitCount <= 15;
+};
+const phone = (max = 30) => opt(max).refine((value) => value === null || isValidPhone(value), 'Enter a valid phone number');
 
 const REQUIRED = 'This field is required';
 /** Required text (trimmed, max length). */
 const req = (max: number) => z.string({ error: REQUIRED }).trim().min(1, REQUIRED).max(max);
-const reqPhone = req(30).refine((value) => /^[+\d][\d\s()-]{4,}$/.test(value), 'Enter a valid phone number');
+const reqPhone = req(30).refine((value) => isValidPhone(value), 'Enter a valid phone number');
 const reqCount = z.union([z.number(), z.string()], { error: REQUIRED })
   .transform((value) => (value === '' ? Number.NaN : Number(value)))
   .refine((value) => Number.isInteger(value) && value >= 0 && value <= 100, 'Enter a number between 0 and 100');
@@ -25,7 +34,7 @@ export const personalSchema = z.object({
   badge_id: opt(30),
   first_name: z.string({ error: 'First name is required' }).trim().min(1, 'First name is required').max(100),
   last_name: req(100),
-  email: req(150).transform((value) => value.toLowerCase()).refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email address'),
+  email: req(150).transform((value) => value.toLowerCase()).refine((value) => isValidEmail(value), 'Enter a valid email address'),
   phone: reqPhone,
   gender: z.enum(['Male', 'Female', 'Other'], { error: REQUIRED }),
   address: req(500),

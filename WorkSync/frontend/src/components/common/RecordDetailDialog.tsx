@@ -55,9 +55,9 @@ function FactItem({ fact, layout }: { fact: DetailFact; layout: FactsLayout }) {
   const value = isEmpty(fact.value) && FACTS[layout].empty ? FACTS[layout].empty : fact.value;
   switch (layout) {
     case 'stacked':
-      return <div><dt className="text-xs text-text-soft">{fact.label}</dt><dd className={fact.valueClassName ?? 'mt-0.5 text-sm font-medium'}>{value}</dd></div>;
+      return <div className="min-w-0"><dt className="text-xs text-text-soft">{fact.label}</dt><dd className={fact.valueClassName ?? 'mt-0.5 text-sm font-medium break-words'}>{value}</dd></div>;
     case 'stackedFour':
-      return <div><dt className="text-xs text-text-soft">{fact.label}</dt><dd className={fact.valueClassName ?? 'text-sm font-medium tabular-nums'}>{value}</dd></div>;
+      return <div className="min-w-0"><dt className="text-xs text-text-soft">{fact.label}</dt><dd className={fact.valueClassName ?? 'text-sm font-medium tabular-nums break-words'}>{value}</dd></div>;
     case 'compact':
       return (
         <div className={cn('min-w-0 text-xs', fact.wide && 'col-span-2')}>

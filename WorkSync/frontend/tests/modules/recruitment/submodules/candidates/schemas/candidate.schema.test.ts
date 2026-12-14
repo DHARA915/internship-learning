@@ -21,6 +21,14 @@ describe('candidate form rules', () => {
     });
   });
 
+  it('requires the phone number to be exactly 10 digits, with no letters or symbols', () => {
+    expect(problems('create', false, { phone: 'n245hdwgdhwgeudhweiu' }).phone).toBe('Enter a 10-digit phone number');
+    expect(problems('create', false, { phone: '98765432' }).phone).toBe('Enter a 10-digit phone number');
+    expect(problems('create', false, { phone: '+91 9876543210' }).phone).toBe('Enter a 10-digit phone number');
+    expect(problems('create', false, { phone: '9876543210' })).toEqual({});
+    expect(problems('create', false, { phone: '' })).toEqual({});
+  });
+
   it('requires a resume on create', () => {
     expect(problems('create', false, { resume: null }).resume).toBe('Attach the resume');
   });
