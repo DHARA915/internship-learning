@@ -36,6 +36,8 @@ export const holidayController = {
   async update(req: Request, res: Response) { res.json(await holidayService.update(await actor(req), idParam(req, 'Holiday'), req.body)); },
   /** Deletes a holiday. */
   async remove(req: Request, res: Response) { res.json(await holidayService.remove(await actor(req), idParam(req, 'Holiday'))); },
+  /** What deleting this holiday would take with it. */
+  async usage(req: Request, res: Response) { res.json(await holidayService.usage(await loadAccess(req), idParam(req, 'Holiday'))); },
 };
 
 /** HTTP layer for Leave → Company Leaves. */
@@ -62,4 +64,6 @@ export const restrictedPeriodController = {
   async update(req: Request, res: Response) { res.json(await restrictedPeriodService.update(await actor(req), idParam(req, 'Restricted leave period'), req.body)); },
   /** Deletes a restricted leave period. */
   async remove(req: Request, res: Response) { res.json(await restrictedPeriodService.remove(await actor(req), idParam(req, 'Restricted leave period'))); },
+  /** What deleting this restricted period would take with it. */
+  async usage(req: Request, res: Response) { res.json(await restrictedPeriodService.usage(await loadAccess(req), idParam(req, 'Restricted leave period'))); },
 };

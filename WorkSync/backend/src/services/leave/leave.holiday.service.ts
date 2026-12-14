@@ -5,6 +5,7 @@ import { holidayRepository as repo } from '../../repositories/leave/leave.holida
 import { holidaySchema, type HolidayInput, type HolidayQuery } from '../../validators/leave/leave.configuration.validator.js';
 import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 const keys = PERMISSION_KEYS.holiday;
 
@@ -64,6 +65,18 @@ export const holidayService = {
     await audit(actor, 'holiday', 'update', id, { name: holiday.name, start_date: holiday.start_date });
     leaveChanged();
     return holiday;
+  },
+
+  /** What deleting this holiday would take with it: who it was scoped to. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, keys.delete);
+    const holiday = await findOr404(id);
+    const audience = holiday.department_ids.length + holiday.job_position_ids.length + holiday.employee_ids.length;
+    return {
+      record_label: holiday.name,
+      blocked: [],
+      related: [{ key: 'audience', label: 'Audience', count: audience }],
+    };
   },
 
   /** Deletes a holiday. */

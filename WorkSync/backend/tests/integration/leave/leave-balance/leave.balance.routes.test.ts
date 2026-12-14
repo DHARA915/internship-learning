@@ -268,6 +268,16 @@ describe('changing and removing a balance', () => {
     balances.findById.mockResolvedValue(undefined);
     expect((await (await signedIn('all', 'leave.assigned_leave.edit')).put('/api/leave/assigned-leaves/9').send(CHANGE)).status).toBe(404);
   });
+
+  it('reports a balance\'s ledger history, for the delete-confirmation dialog', async () => {
+    expect((await (await signedIn('all', 'leave.assigned_leave.view')).get('/api/leave/assigned-leaves/1/usage')).status).toBe(403);
+    balances.ledger.mockResolvedValue([{ id: 1, change_days: 20, reason: 'assigned', balance_after: 20, note: null, actor_name: 'Olivia Bennett', created_at: '2027-01-01T00:00:00Z' }] as never);
+    const res = await (await signedIn('all', 'leave.assigned_leave.delete')).get('/api/leave/assigned-leaves/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ record_label: 'Priya Raman — Annual Leave', blocked: [], related: [{ key: 'ledger', label: 'Ledger History', count: 1 }] });
+    balances.findById.mockResolvedValue(undefined);
+    expect((await (await signedIn('all', 'leave.assigned_leave.delete')).get('/api/leave/assigned-leaves/9/usage')).status).toBe(404);
+  });
 });
 
 describe('the history of a balance', () => {

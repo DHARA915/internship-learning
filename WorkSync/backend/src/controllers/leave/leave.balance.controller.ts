@@ -19,4 +19,6 @@ export const leaveBalanceController = {
   async adjust(req: Request, res: Response) { res.json(await service.adjust(await actor(req), idParam(req, 'Leave balance'), req.body)); },
   /** Removes a balance that has no leave used against it. */
   async remove(req: Request, res: Response) { res.json(await service.remove(await actor(req), idParam(req, 'Leave balance'))); },
+  /** What deleting this balance would take with it. */
+  async usage(req: Request, res: Response) { res.json(await service.usage(await loadAccess(req), idParam(req, 'Leave balance'))); },
 };

@@ -5,6 +5,7 @@ import { restrictedPeriodRepository as repo } from '../../repositories/leave/lea
 import { restrictedPeriodSchema, type RestrictedPeriodQuery } from '../../validators/leave/leave.configuration.validator.js';
 import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 const keys = PERMISSION_KEYS.restrictedPeriod;
 
@@ -63,6 +64,21 @@ export const restrictedPeriodService = {
     await audit(actor, 'restricted_period', 'update', id, { title: period.title, start_date: period.start_date, end_date: period.end_date });
     leaveChanged();
     return period;
+  },
+
+  /** What deleting this restricted period would take with it: its scope and the leave types it still allowed. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, keys.delete);
+    const period = await findOr404(id);
+    return {
+      record_label: period.title,
+      blocked: [],
+      related: [
+        { key: 'departments', label: 'Departments', count: period.department_names.length, items: period.department_names.map((name) => ({ label: name })) },
+        { key: 'job_positions', label: 'Job Positions', count: period.job_position_names.length, items: period.job_position_names.map((name) => ({ label: name })) },
+        { key: 'allowed_leave_types', label: 'Allowed Leave Types', count: period.allowed_leave_type_names.length, items: period.allowed_leave_type_names.map((name) => ({ label: name })) },
+      ],
+    };
   },
 
   /** Deletes a restricted period. */

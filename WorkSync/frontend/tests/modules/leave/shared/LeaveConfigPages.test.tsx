@@ -39,10 +39,12 @@ vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
   useLeaveTypeMutations: () => ({ create: mutation(state.createType), update: mutation(vi.fn()), setActive: mutation(state.setActive), remove: mutation(state.removeType) }),
   useHolidays: () => result([HOLIDAY]),
   useHoliday: () => result(undefined),
+  useHolidayUsage: () => result({ record_label: HOLIDAY.name, blocked: [], related: [{ key: 'audience', label: 'Audience', count: 0 }] }),
   useHolidayMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removeHoliday) }),
   useCompanyLeaves: () => result([WEEKLY_OFF]),
   useCompanyLeaveMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removeWeeklyOff) }),
   useRestrictedPeriods: () => result([PERIOD]),
+  useRestrictedPeriodUsage: () => result({ record_label: PERIOD.title, blocked: [], related: [{ key: 'departments', label: 'Departments', count: 0, items: [] }] }),
   useRestrictedPeriodMutations: () => ({ create: mutation(vi.fn()), update: mutation(vi.fn()), remove: mutation(state.removePeriod) }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -54,13 +56,13 @@ beforeEach(() => { vi.clearAllMocks(); state.grants = new Set(); });
 
 /** [page, feature key, the row's name, how its Edit / Delete icons are labelled, the remove mock, the create dialog title] */
 const PAGES = [
-  { name: 'Leave Types', page: () => <LeaveTypesPage />, feature: 'leave_type', row: 'Annual Leave', remove: () => state.removeType, dialog: 'Create Leave Type', id: 1, confirm: /delete the leave type Annual Leave/ },
-  { name: 'Holidays', page: () => <HolidaysPage />, feature: 'holiday', row: 'Labour Day', remove: () => state.removeHoliday, dialog: 'Create Holiday', id: 3, confirm: /delete the holiday Labour Day/ },
-  { name: 'Company Leaves', page: () => <CompanyLeavesPage />, feature: 'company_leave', row: 'Every Sunday', remove: () => state.removeWeeklyOff, dialog: 'Create Weekly Off', id: 4, confirm: /delete the weekly off Every Sunday/ },
-  { name: 'Restricted Leave', page: () => <RestrictedLeavePage />, feature: 'restricted_period', row: 'Year end freeze', remove: () => state.removePeriod, dialog: 'Create Restricted Leave Period', id: 5, confirm: /delete the restricted leave period Year end freeze/ },
+  { name: 'Leave Types', page: () => <LeaveTypesPage />, feature: 'leave_type', row: 'Annual Leave', remove: () => state.removeType, dialog: 'Create Leave Type', id: 1, confirm: /delete the leave type Annual Leave/, cascade: false },
+  { name: 'Holidays', page: () => <HolidaysPage />, feature: 'holiday', row: 'Labour Day', remove: () => state.removeHoliday, dialog: 'Create Holiday', id: 3, confirm: /delete the holiday Labour Day/, cascade: true },
+  { name: 'Company Leaves', page: () => <CompanyLeavesPage />, feature: 'company_leave', row: 'Every Sunday', remove: () => state.removeWeeklyOff, dialog: 'Create Weekly Off', id: 4, confirm: /delete the weekly off Every Sunday/, cascade: false },
+  { name: 'Restricted Leave', page: () => <RestrictedLeavePage />, feature: 'restricted_period', row: 'Year end freeze', remove: () => state.removePeriod, dialog: 'Create Restricted Leave Period', id: 5, confirm: /delete the restricted leave period Year end freeze/, cascade: true },
 ] as const;
 
-describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove, dialog, id, confirm }) => {
+describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove, dialog, id, confirm, cascade }) => {
   it('a viewer reads the list and has no Create, Edit, Delete or Actions column', () => {
     state.grants = new Set([`leave.${feature}.view`]);
     show(page());
@@ -90,6 +92,15 @@ describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove,
     state.grants = new Set([`leave.${feature}.view`, `leave.${feature}.delete`]);
     show(page());
     await userEvent.click(screen.getByRole('button', { name: new RegExp(`Delete ${row}`) }));
+    if (cascade) {
+      const confirmDialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+      expect(confirmDialog).toHaveTextContent(row);
+      expect(remove()).not.toHaveBeenCalled();
+      for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(remove()).toHaveBeenCalledWith(id, expect.anything());
+      return;
+    }
     expect(screen.getByText(confirm)).toBeInTheDocument();
     expect(remove()).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -97,7 +108,7 @@ describe.each(PAGES)('$name page, by role', ({ name, page, feature, row, remove,
   });
 });
 
-describe.each(PAGES)('$name details window', ({ page, feature, row, dialog, confirm }) => {
+describe.each(PAGES)('$name details window', ({ page, feature, row, dialog, confirm, cascade }) => {
   const detailsName = (title: string) => new RegExp(`^${title}$`);
   it('clicking a row opens its details with ‹ › and no Edit or Delete for a viewer', async () => {
     state.grants = new Set([`leave.${feature}.view`]);
@@ -123,6 +134,10 @@ describe.each(PAGES)('$name details window', ({ page, feature, row, dialog, conf
     show(page());
     await userEvent.click(firstMatch(row));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    if (cascade) {
+      expect(await screen.findByRole('dialog', { name: 'Delete Confirmation' })).toBeInTheDocument();
+      return;
+    }
     expect(screen.getByText(confirm)).toBeInTheDocument();
   });
 

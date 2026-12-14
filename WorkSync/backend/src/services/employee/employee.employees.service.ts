@@ -181,6 +181,7 @@ export const employeeService = {
       record_label: names.length > 1 ? `${names.length} employees` : firstName,
       blocked: [],
       related: [
+        { key: 'user_accounts', label: 'Login Accounts', count: usage.userAccounts.length, items: usage.userAccounts.map((username) => ({ label: username })) },
         { key: 'notes', label: 'Notes', count: usage.notes },
         { key: 'documents', label: 'Documents', count: usage.documents },
         { key: 'history', label: 'Employment History', count: usage.history },

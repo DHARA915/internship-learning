@@ -6,6 +6,7 @@ import { leaveTypeRepository as typeRepo } from '../../repositories/leave/leave.
 import { adjustSchema, assignSchema, type BalanceQuery } from '../../validators/leave/leave.balance.validator.js';
 import type { LeaveBalance, LeaveBalanceRow } from '../../types/leave/leave.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 import { GENDER_LABEL } from '../../utils/leavePolicy.js';
 import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 
@@ -126,6 +127,19 @@ export const leaveBalanceService = {
     await audit(actor, 'assigned_leave', 'adjust', id, { employee_id: balance.employee_id, leave_type: balance.leave_type_name, from: balance.assigned_days + balance.carryforward_days, to: input.assigned_days + input.carryforward_days });
     leaveChanged();
     return toBalance(await findOr404(id), actor.access);
+  },
+
+  /** What deleting this (unused) balance would take with it: its ledger history. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, keys.assignedLeave.delete);
+    const balance = await findOr404(id);
+    await accessService.requireReach(access, keys.assignedLeave.delete, [balance.employee_id]);
+    const ledger = await repo.ledger(id);
+    return {
+      record_label: `${balance.employee_name} — ${balance.leave_type_name}`,
+      blocked: [],
+      related: [{ key: 'ledger', label: 'Ledger History', count: ledger.length }],
+    };
   },
 
   /** Removes a balance that nothing has used. One with leave taken is kept: lower it instead. */

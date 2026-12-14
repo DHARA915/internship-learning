@@ -20,6 +20,7 @@ holidayRouter.get('/', authorize(keys.holiday.view), validateQuery(holidayQueryS
 holidayRouter.post('/', authorize(keys.holiday.create), holidayController.create);
 holidayRouter.get('/:id', authorize(keys.holiday.view), holidayController.get);
 holidayRouter.put('/:id', authorize(keys.holiday.edit), holidayController.update);
+holidayRouter.get('/:id/usage', authorize(keys.holiday.delete), holidayController.usage);
 holidayRouter.delete('/:id', authorize(keys.holiday.delete), holidayController.remove);
 
 /** /api/leave/company-leaves */
@@ -35,4 +36,5 @@ restrictedPeriodRouter.get('/', authorize(keys.restrictedPeriod.view), validateQ
 restrictedPeriodRouter.post('/', authorize(keys.restrictedPeriod.create), restrictedPeriodController.create);
 restrictedPeriodRouter.get('/:id', authorize(keys.restrictedPeriod.view), restrictedPeriodController.get);
 restrictedPeriodRouter.put('/:id', authorize(keys.restrictedPeriod.edit), restrictedPeriodController.update);
+restrictedPeriodRouter.get('/:id/usage', authorize(keys.restrictedPeriod.delete), restrictedPeriodController.usage);
 restrictedPeriodRouter.delete('/:id', authorize(keys.restrictedPeriod.delete), restrictedPeriodController.remove);

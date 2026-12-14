@@ -15,6 +15,10 @@ export const useAssignedLeaves = (params: LeaveBalanceParams, enabled = true) =>
 export const useBalanceLedger = (id: number | null) =>
   useQuery({ queryKey: queryKeys.leave.ledger(id ?? 0), queryFn: () => leaveBalanceService.ledger(id!), enabled: id !== null });
 
+/** What deleting this balance would affect (the delete-confirmation dialog). */
+export const useAssignedLeaveUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.leave.balanceUsage(id ?? 0), queryFn: () => assignedLeaveService.usage(id!), enabled: id !== null });
+
 /** Assign, change, remove: every success refreshes all leave lists (balances are also read by the request pages later). */
 export function useAssignedLeaveMutations() {
   const queryClient = useQueryClient();

@@ -28,7 +28,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{reactElement}</MemoryRouter></QueryClientProvider>);
 
-const TAB = { value: 'disciplinary' as const, label: 'Disciplinary Actions', title: 'Disciplinary Actions', permission: P.disciplinaryAction.view };
+const TAB = { value: 'disciplinary-actions' as const, label: 'Disciplinary Actions', title: 'Disciplinary Actions', permission: P.disciplinaryAction.view };
 const ACTION = {
   id: 5, action_type_id: 1, action_name: 'Verbal Warning', action_type: 'warning' as const, block_login: false, description: 'Late arrival',
   start_date: '2026-12-05', unit_in: null, days: null, hours: null, attachment_url: null, attachment_name: null, created_at: '2026-12-05',

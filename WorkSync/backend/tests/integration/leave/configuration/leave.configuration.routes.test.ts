@@ -211,6 +211,40 @@ describe('Holidays', () => {
     holidays.nameTaken.mockResolvedValue(true);
     expect((await (await signedIn()).post('/api/leave/holidays').send({ name: 'Labour Day', start_date: '2027-05-01', end_date: '2027-05-01' })).status).toBe(422);
   });
+  it('reports who a holiday applies to, for the delete-confirmation dialog', async () => {
+    expect((await (await signedIn('leave.holiday.view')).get('/api/leave/holidays/3/usage')).status).toBe(403);
+    const agent = await signedIn('leave.holiday.delete');
+    const everyone = await agent.get('/api/leave/holidays/3/usage');
+    expect(everyone.body).toEqual({ record_label: 'Labour Day', blocked: [], related: [{ key: 'audience', label: 'Audience', count: 0 }] });
+    holidays.findById.mockResolvedValueOnce({ ...HOLIDAY, is_for_all: false, department_ids: [1, 2], job_position_ids: [], employee_ids: [9] });
+    const scoped = await agent.get('/api/leave/holidays/3/usage');
+    expect(scoped.body.related).toEqual([{ key: 'audience', label: 'Audience', count: 3 }]);
+    holidays.findById.mockResolvedValueOnce(undefined);
+    expect((await agent.get('/api/leave/holidays/3/usage')).status).toBe(404);
+  });
+
+  it('reports a restricted period\'s departments, positions and still-allowed leave types, for the delete-confirmation dialog', async () => {
+    expect((await (await signedIn('leave.restricted_period.view')).get('/api/leave/restricted-periods/5/usage')).status).toBe(403);
+    const agent = await signedIn('leave.restricted_period.delete');
+    const empty = await agent.get('/api/leave/restricted-periods/5/usage');
+    expect(empty.body).toEqual({
+      record_label: 'Year end freeze', blocked: [],
+      related: [
+        { key: 'departments', label: 'Departments', count: 0, items: [] },
+        { key: 'job_positions', label: 'Job Positions', count: 0, items: [] },
+        { key: 'allowed_leave_types', label: 'Allowed Leave Types', count: 0, items: [] },
+      ],
+    });
+    periods.findById.mockResolvedValueOnce({ ...PERIOD, department_names: ['Engineering'], job_position_names: [], allowed_leave_type_names: ['Sick Leave'] });
+    const scoped = await agent.get('/api/leave/restricted-periods/5/usage');
+    expect(scoped.body.related).toEqual([
+      { key: 'departments', label: 'Departments', count: 1, items: [{ label: 'Engineering' }] },
+      { key: 'job_positions', label: 'Job Positions', count: 0, items: [] },
+      { key: 'allowed_leave_types', label: 'Allowed Leave Types', count: 1, items: [{ label: 'Sick Leave' }] },
+    ]);
+    periods.findById.mockResolvedValueOnce(undefined);
+    expect((await agent.get('/api/leave/restricted-periods/5/usage')).status).toBe(404);
+  });
 });
 
 describe('Company Leaves', () => {

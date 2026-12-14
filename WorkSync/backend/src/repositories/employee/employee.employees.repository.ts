@@ -183,21 +183,22 @@ export const employeeRepository = {
   /** What deleting these employees would remove along with them: every record their id cascades to, counted across all of them. */
   async usage(ids: number[]): Promise<{
     notes: number; documents: number; history: number; contracts: number; shiftRequests: number; workTypeRequests: number; documentRequests: number;
-    workSchedules: number; rosterEntries: number; attendances: number; leaveRequests: number; leaveBalances: number; disciplinaryActions: number;
+    workSchedules: number; rosterEntries: number; attendances: number; leaveRequests: number; leaveBalances: number; disciplinaryActions: number; userAccounts: string[];
   }> {
     const countIn = (table: string) => db(table).whereIn('employee_id', ids).count<{ count: string }[]>('employee_id as count').first().then((row) => Number(row?.count ?? 0));
     const [
       notes, documents, history, contracts, shiftRequests, workTypeRequests, documentRequests,
-      rotatingShifts, rotatingWorkTypes, rosterEntries, attendances, leaveRequests, leaveBalances, disciplinaryActions,
+      rotatingShifts, rotatingWorkTypes, rosterEntries, attendances, leaveRequests, leaveBalances, disciplinaryActions, userAccounts,
     ] = await Promise.all([
       countIn('employee_notes'), countIn('employee_documents'), countIn('employee_history'), countIn('employee_contracts'),
       countIn('shift_requests'), countIn('work_type_requests'), countIn('document_request_items'),
       countIn('rotating_shift_assigns'), countIn('rotating_work_type_assigns'), countIn('shift_roster_entries'),
       countIn('attendances'), countIn('leave_requests'), countIn('leave_balances'), countIn('disciplinary_action_employees'),
+      db('users').whereIn('employee_id', ids).orderBy('username').pluck<string[]>('username'),
     ]);
     return {
       notes, documents, history, contracts, shiftRequests, workTypeRequests, documentRequests,
-      workSchedules: rotatingShifts + rotatingWorkTypes, rosterEntries, attendances, leaveRequests, leaveBalances, disciplinaryActions,
+      workSchedules: rotatingShifts + rotatingWorkTypes, rosterEntries, attendances, leaveRequests, leaveBalances, disciplinaryActions, userAccounts,
     };
   },
 

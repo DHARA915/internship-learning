@@ -33,6 +33,7 @@ vi.mock('@/hooks/queries/leave/useLeaveBalances', () => ({
   useLeaveBalances: (params: unknown) => { state.listBalances(params); return page([balance()]); },
   useAssignedLeaves: (params: unknown) => { state.listAssigned(params); return page([balance()]); },
   useBalanceLedger: () => ({ data: [{ id: 1, change_days: 20, reason: 'assigned', balance_after: 20, note: null, actor_name: 'Olivia Bennett', created_at: '2026-01-01T00:00:00Z' }], isPending: false, isError: false }),
+  useAssignedLeaveUsage: () => ({ data: { record_label: 'Priya Raman — Annual Leave', blocked: [], related: [{ key: 'ledger', label: 'Ledger History', count: 1 }] }, isPending: false }),
   useAssignedLeaveMutations: () => ({ assign: { mutate: state.assign, isPending: false }, adjust: { mutate: state.adjust, isPending: false }, remove: { mutate: state.remove, isPending: false } }),
 }));
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
@@ -127,14 +128,19 @@ describe('Assigned Leave page, by role', () => {
     expect(screen.getByText(/4 days already taken/)).toBeInTheDocument();
   });
 
-  it('Delete asks first, and only sends the request after "Delete"', async () => {
+  it('Delete shows the ledger history it would take with it, and deletes once every acknowledgement is ticked', async () => {
     state.usedDays = 0;
     state.grants = { [VIEW]: 'all', 'leave.assigned_leave.delete': 'all' };
     show(<AssignedLeavePage />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete Annual Leave of Priya Raman' }));
-    expect(screen.getByText(/delete the Annual Leave balance of Priya Raman/)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Priya Raman — Annual Leave');
+    expect(dialog).toHaveTextContent('Ledger History : 1');
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
     expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    await userEvent.click(deleteButton);
     expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
   });
 

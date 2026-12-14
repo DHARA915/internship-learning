@@ -15,4 +15,5 @@ export const assignedLeaveRouter = Router();
 assignedLeaveRouter.get('/', authorize(keys.assignedLeave.view), validateQuery(balanceQuerySchema), controller.listAssigned);
 assignedLeaveRouter.post('/', authorize(keys.assignedLeave.create), controller.assign);
 assignedLeaveRouter.put('/:id', authorize(keys.assignedLeave.edit), controller.adjust);
+assignedLeaveRouter.get('/:id/usage', authorize(keys.assignedLeave.delete), controller.usage);
 assignedLeaveRouter.delete('/:id', authorize(keys.assignedLeave.delete), controller.remove);

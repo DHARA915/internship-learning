@@ -29,6 +29,10 @@ export const useHolidays = (params: YearParams = {}, enabled = true) =>
 export const useHoliday = (id: number | null) =>
   useQuery({ queryKey: queryKeys.leave.holiday(id ?? 0), queryFn: () => holidayService.get(id!), enabled: id !== null });
 
+/** What deleting this holiday would affect (the delete-confirmation dialog). */
+export const useHolidayUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.leave.holidayUsage(id ?? 0), queryFn: () => holidayService.usage(id!), enabled: id !== null });
+
 export function useHolidayMutations() {
   const refresh = useRefresh();
   return {
@@ -52,6 +56,10 @@ export function useCompanyLeaveMutations() {
 
 export const useRestrictedPeriods = (params: YearParams = {}, enabled = true) =>
   useQuery({ queryKey: queryKeys.leave.restrictedPeriods(params), queryFn: () => restrictedPeriodService.list(params), enabled });
+
+/** What deleting this restricted period would affect (the delete-confirmation dialog). */
+export const useRestrictedPeriodUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.leave.restrictedPeriodUsage(id ?? 0), queryFn: () => restrictedPeriodService.usage(id!), enabled: id !== null });
 
 export function useRestrictedPeriodMutations() {
   const refresh = useRefresh();

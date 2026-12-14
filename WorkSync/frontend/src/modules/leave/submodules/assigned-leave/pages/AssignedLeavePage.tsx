@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
-import { useAssignedLeaveMutations, useAssignedLeaves } from '@/hooks/queries/leave/useLeaveBalances';
+import { useAssignedLeaveMutations, useAssignedLeaveUsage, useAssignedLeaves } from '@/hooks/queries/leave/useLeaveBalances';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -32,6 +32,7 @@ export default function AssignedLeavePage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<LeaveBalance | null>(null);
   const mutations = useAssignedLeaveMutations();
+  const usage = useAssignedLeaveUsage(deleting?.id ?? null);
   const list = useAssignedLeaves(state.params, can(P.assignedLeave.view));
   const leaveTypes = useLeaveTypes({}, can(P.leaveType.view));
   const sections = balanceFilterSections(leaveTypes.data, true);
@@ -79,8 +80,9 @@ export default function AssignedLeavePage() {
         </RecordDetailDialog>
       )}
       <AssignLeaveDialog target={form} onClose={() => setForm(null)} />
-      <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the ${deleting.leave_type.name} balance of ${deleting.employee.name}? This cannot be undone.` : ''}
-        confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? (deleting ? `${deleting.leave_type.name} of ${deleting.employee.name}` : '')}
+        loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </ListPage>
   );
 }
