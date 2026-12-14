@@ -99,6 +99,8 @@ export const queryKeys = {
     candidate: (id: number) => [...queryKeys.recruitment.all, 'candidate', id] as const,
     candidateNotes: (id: number) => [...queryKeys.recruitment.all, 'candidate-notes', id] as const,
     candidateSkillZones: (id: number) => [...queryKeys.recruitment.all, 'candidate-skill-zones', id] as const,
+    pipelineRecruitments: () => [...queryKeys.recruitment.all, 'pipeline-recruitments'] as const,
+    pipelineBoard: (recruitmentId: number) => [...queryKeys.recruitment.all, 'pipeline-board', recruitmentId] as const,
   },
   assets: {
     all: ['assets'] as const,

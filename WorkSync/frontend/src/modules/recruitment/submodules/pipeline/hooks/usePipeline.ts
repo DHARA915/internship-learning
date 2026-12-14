@@ -1,0 +1,21 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { pipelineService } from '../services/pipeline.service';
+import type { MoveCandidateBody } from '../types/pipeline.types';
+
+/** Open recruitments the viewer has a board for (the picker above the board). */
+export const usePipelineRecruitments = () =>
+  useQuery({ queryKey: queryKeys.recruitment.pipelineRecruitments(), queryFn: () => pipelineService.recruitments() });
+
+/** The board (stages and candidates) for one recruitment. */
+export const usePipelineBoard = (recruitmentId: number | null) =>
+  useQuery({ queryKey: queryKeys.recruitment.pipelineBoard(recruitmentId ?? 0), queryFn: () => pipelineService.board(recruitmentId!), enabled: recruitmentId !== null });
+
+/** Moving a candidate reloads every open Recruitment screen (the module's `recruitment` live topic), the board included. */
+export function usePipelineMutations() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.recruitment.all });
+  return {
+    moveCandidate: useMutation({ mutationFn: (input: { candidateId: number; body: MoveCandidateBody }) => pipelineService.moveCandidate(input.candidateId, input.body), onSuccess: refresh }),
+  };
+}

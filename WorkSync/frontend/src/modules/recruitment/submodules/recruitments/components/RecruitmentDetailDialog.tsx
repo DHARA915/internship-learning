@@ -22,7 +22,7 @@ export function RecruitmentDetailDialog({ recruitment, can, onEdit, onDelete, on
       heading={{ look: 'record', title: recruitment.title, subtitle: recruitment.open_job_title, badge: <Badge tone={STATE_TONE[status.state]}>{status.label}</Badge> }}
       layout="stacked"
       facts={[
-        { label: 'Vacancies', value: String(recruitment.vacancies) },
+        { label: 'Vacancies', value: String(recruitment.open_job_vacancies) },
         { label: 'Start Date', value: recruitment.start_date ? formatDate(recruitment.start_date) : '-' },
         { label: 'End Date', value: recruitment.end_date ? formatDate(recruitment.end_date) : '-' },
         { label: 'Closed On', value: recruitment.closed_at ? formatDate(recruitment.closed_at) : '-' },

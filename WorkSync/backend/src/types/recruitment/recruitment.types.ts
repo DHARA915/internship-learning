@@ -48,15 +48,15 @@ export interface OpenJob {
 export const RECRUITMENT_STATUSES = ['open', 'closed'] as const;
 export type RecruitmentStatus = (typeof RECRUITMENT_STATUSES)[number];
 
-/** Recruitment → Recruitments: a hiring drive opened for one Open Job, with its own vacancies, dates and stages. */
+/** Recruitment → Recruitments: a hiring drive opened for one Open Job, with its own dates and stages (vacancies come from the job, there is only one recruitment per job). */
 export interface Recruitment {
   id: number;
   open_job_id: number;
   open_job_title: string;
   open_job_is_published: boolean;
+  open_job_vacancies: number;
   title: string;
   description: string | null;
-  vacancies: number;
   start_date: string | null;
   end_date: string | null;
   status: RecruitmentStatus;

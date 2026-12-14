@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { ActionDialog } from '@/components/common/ActionDialog';
+import { EmptyState } from '@/components/common/EmptyState';
+import { PageLoader } from '@/components/common/PageLoader';
+import { Button } from '@/components/ui/button';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
+import { CANDIDATE_COLUMNS, CANDIDATE_PRIMARY_COLUMN } from '../../candidates/constants/candidate.columns';
+import type { Candidate } from '../../candidates/types/candidate.types';
+import { usePipelineBoard, usePipelineMutations } from '../hooks/usePipeline';
+import { PipelineColumn } from './PipelineColumn';
+import { RejectCandidateDialog, type RejectTarget } from './RejectCandidateDialog';
+
+interface Props { recruitmentId: number; canEdit: boolean; canApprove: boolean }
+
+/** The Kanban board: a recruitment's stages as columns, its candidates as draggable cards. "own" (a stage manager) only sees and can only drag within the stages they manage. */
+export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
+  const board = usePipelineBoard(recruitmentId);
+  const { moveCandidate } = usePipelineMutations();
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [hiring, setHiring] = useState<{ candidate: Candidate; stageId: number } | null>(null);
+  const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  if (board.isError) return <EmptyState title={(board.error as Error).message}><Button variant="link" onClick={() => void board.refetch()}>Retry</Button></EmptyState>;
+  if (board.isPending || !board.data) return <PageLoader inline />;
+  const { stages, candidates } = board.data;
+  const stageOf = (id: number) => stages.find((stage) => stage.id === id);
+  const rows = candidates;
+  const viewed = rows.find((row) => row.id === viewing);
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over) return;
+    const candidate = candidates.find((row) => String(row.id) === String(active.id));
+    const destination = stageOf(Number(over.id));
+    if (!candidate || !destination || destination.id === candidate.stage_id) return;
+    if (destination.stage_type === 'hired') { setHiring({ candidate, stageId: destination.id }); return; }
+    if (destination.stage_type === 'cancelled') { setRejecting({ candidate, stageId: destination.id }); return; }
+    moveCandidate.mutate({ candidateId: candidate.id, body: { stage_id: destination.id } }, {
+      onSuccess: () => toast.success(`"${candidate.name}" moved to ${destination.name}.`),
+      onError: (error) => toast.error(error.message),
+    });
+  };
+
+  const confirmHire = () => {
+    if (!hiring) return;
+    moveCandidate.mutate({ candidateId: hiring.candidate.id, body: { stage_id: hiring.stageId } }, {
+      onSuccess: () => { toast.success(`"${hiring.candidate.name}" hired.`); setHiring(null); },
+      onError: (error) => { toast.error(error.message); setHiring(null); },
+    });
+  };
+
+  return (
+    <>
+      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+        <div className="flex gap-3 overflow-x-auto pb-2">
+          {stages.map((stage) => {
+            const draggableHere = canEdit && stage.stage_type !== 'hired' && stage.stage_type !== 'cancelled';
+            const droppableHere = stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit;
+            return (
+              <PipelineColumn key={stage.id} stage={stage} candidates={candidates.filter((candidate) => candidate.stage_id === stage.id)}
+                draggable={draggableHere} droppable={droppableHere} onCardClick={(candidate) => setViewing(candidate.id)} />
+            );
+          })}
+          {stages.length === 0 && <EmptyState title="No stages to show. Add stages to this recruitment first." />}
+        </div>
+      </DndContext>
+
+      {viewed && (
+        <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}>
+          <p className="text-sm">
+            <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View résumé</a>
+            {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}
+          </p>
+        </RecordDetailDialog>
+      )}
+
+      <ActionDialog open={!!hiring} confirmLabel="Hire" busy={moveCandidate.isPending} onConfirm={confirmHire} onOpenChange={(open) => !open && setHiring(null)}
+        message={hiring ? `Are you sure you want to hire "${hiring.candidate.name}"?` : ''} />
+      <RejectCandidateDialog target={rejecting} onClose={() => setRejecting(null)} />
+    </>
+  );
+}

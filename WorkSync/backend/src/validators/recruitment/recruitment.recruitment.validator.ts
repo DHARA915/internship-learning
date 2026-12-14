@@ -28,7 +28,6 @@ export const recruitmentCreateSchema = z.object({
   open_job_id: id,
   title: z.string({ error: 'Enter a title' }).trim().min(1, 'Enter a title').max(150, 'Use at most 150 characters'),
   description: optionalText(5000),
-  vacancies: z.number({ error: 'Enter how many vacancies' }).int('Use a whole number').min(1, 'Enter at least 1 vacancy').max(999, 'Use at most 999 vacancies'),
   start_date: isoDate.nullish().transform((value) => value || null),
   end_date: isoDate.nullish().transform((value) => value || null),
   manager_ids: employeeIds,
@@ -39,7 +38,6 @@ export type RecruitmentCreateInput = z.infer<typeof recruitmentCreateSchema>;
 export const recruitmentUpdateSchema = z.object({
   title: recruitmentCreateSchema.shape.title,
   description: optionalText(5000),
-  vacancies: recruitmentCreateSchema.shape.vacancies,
   start_date: isoDate.nullish().transform((value) => value || null),
   end_date: isoDate.nullish().transform((value) => value || null),
   status: z.enum(RECRUITMENT_STATUSES, { error: 'Choose a status' }),

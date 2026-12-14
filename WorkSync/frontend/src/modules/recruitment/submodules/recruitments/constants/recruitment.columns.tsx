@@ -12,7 +12,7 @@ export const RECRUITMENT_PRIMARY_COLUMN: DataTableColumn<Recruitment> = { key: '
 
 /** Columns shared by the Recruitments list embedded in an Open Job and the standalone Recruitments tab (which adds its own Job column in front). */
 export const RECRUITMENT_COLUMNS: DataTableColumn<Recruitment>[] = [
-  { key: 'vacancies', header: 'Vacancies', width: 100, text: (recruitment) => String(recruitment.vacancies) },
+  { key: 'vacancies', header: 'Vacancies', width: 100, text: (recruitment) => String(recruitment.open_job_vacancies) },
   { key: 'stage_count', header: 'Stages', width: 90, text: (recruitment) => String(recruitment.stage_count) },
   { key: 'start_date', header: 'Start Date', width: 130, text: (recruitment) => (recruitment.start_date ? formatDate(recruitment.start_date) : '-') },
   {

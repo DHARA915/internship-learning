@@ -40,11 +40,11 @@ async function signedIn(...keys: string[]) {
 }
 
 const RECRUITMENT = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
-  start_date: '2027-02-01', end_date: null, status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, title: 'Backend Engineer',
+  description: 'Hiring drive', start_date: '2027-02-01', end_date: null, status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
 };
-const FORM = { open_job_id: 9, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2, start_date: '2027-02-01', end_date: null, manager_ids: [3] };
-const EDIT_FORM = { title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2, start_date: '2027-02-01', end_date: null, status: 'open', manager_ids: [3] };
+const FORM = { open_job_id: 9, title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', end_date: null, manager_ids: [3] };
+const EDIT_FORM = { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', end_date: null, status: 'open', manager_ids: [3] };
 
 const STAGE = { id: 1, recruitment_id: 1, name: 'Applied', stage_type: 'initial' as const, sequence: 1, manager_ids: [], created_at: '2027-01-15T09:00:00Z' };
 const STAGE_FORM = { name: 'Applied', stage_type: 'initial', manager_ids: [] };
@@ -53,7 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   recruitments.list.mockResolvedValue({ rows: [RECRUITMENT], total: 1 });
   recruitments.findById.mockResolvedValue(RECRUITMENT);
-  recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', vacancies: 2 });
+  recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: null });
   recruitments.hasOpenRecruitment.mockResolvedValue(false);
   recruitments.hasRecruitment.mockResolvedValue(false);
   recruitments.create.mockResolvedValue(1);
@@ -69,7 +69,7 @@ describe('Recruitments: who may do what', () => {
   it('a viewer reads the list and the details; without the key the answer is 403', async () => {
     const list = await (await signedIn(VIEW)).get('/api/recruitment/recruitments');
     expect(list.status).toBe(200);
-    expect(list.body.data[0]).toMatchObject({ title: 'Backend Engineer - Round 1' });
+    expect(list.body.data[0]).toMatchObject({ title: 'Backend Engineer' });
     expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/1')).status).toBe(200);
     expect((await (await signedIn('recruitment.candidate.view')).get('/api/recruitment/recruitments')).status).toBe(403);
   });
@@ -99,8 +99,22 @@ describe('Recruitments: rules', () => {
     expect(publish).toHaveBeenCalledWith('recruitment');
   });
 
+  it('defaults the end date to the job\'s closing date when none is sent', async () => {
+    recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: '2027-03-01' });
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: null });
+    expect(res.status).toBe(201);
+    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ end_date: '2027-03-01' }), [3], 5);
+  });
+
+  it('keeps an explicitly chosen end date rather than the job\'s closing date', async () => {
+    recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: '2027-03-01' });
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: '2027-05-01' });
+    expect(res.status).toBe(201);
+    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ end_date: '2027-05-01' }), [3], 5);
+  });
+
   it('refuses a job that is not open', async () => {
-    recruitments.openJob.mockResolvedValue({ id: 9, status: 'draft', vacancies: 2 });
+    recruitments.openJob.mockResolvedValue({ id: 9, status: 'draft', closing_date: null });
     const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/can only be opened for a job that is Open/);

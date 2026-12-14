@@ -35,6 +35,7 @@ import { recruitmentSourceRouter, rejectionReasonRouter, skillZoneRouter, stageT
 import { openJobRouter } from './recruitment/recruitment.openJob.routes.js';
 import { recruitmentRouter } from './recruitment/recruitment.recruitment.routes.js';
 import { candidateRouter } from './recruitment/recruitment.candidate.routes.js';
+import { pipelineRouter } from './recruitment/recruitment.pipeline.routes.js';
 import { attendanceCalendarRouter } from './attendance/attendance.calendar.routes.js';
 import { attendanceDashboardRouter, attendanceDayRouter, attendanceRequestRouter } from './attendance/attendance.day.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
@@ -91,6 +92,7 @@ apiRouter.use('/recruitment/skill-zones', session, skillZoneRouter);
 apiRouter.use('/recruitment/open-jobs', session, openJobRouter);
 apiRouter.use('/recruitment/recruitments', session, recruitmentRouter);
 apiRouter.use('/recruitment/candidates', session, candidateRouter);
+apiRouter.use('/recruitment/pipeline', session, pipelineRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

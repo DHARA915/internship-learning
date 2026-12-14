@@ -13,10 +13,13 @@ import type { Recruitment } from '../types/recruitment.types';
 import { RecruitmentFormDialog, type RecruitmentFormTarget } from './RecruitmentFormDialog';
 import { RecruitmentDetailDialog } from './RecruitmentDetailDialog';
 
-interface Props { openJobId: number; jobOpen: boolean; jobVacancies: number; can: { create: boolean; edit: boolean; delete: boolean } }
+interface Props {
+  openJobId: number; jobOpen: boolean; jobTitle: string; jobVacancies: number; jobClosingDate: string | null;
+  can: { create: boolean; edit: boolean; delete: boolean };
+}
 
 /** The hiring drives (recruitments) opened for one job. A new one can only be opened while the job itself is Open. */
-export function RecruitmentsPanel({ openJobId, jobOpen, jobVacancies, can }: Props) {
+export function RecruitmentsPanel({ openJobId, jobOpen, jobTitle, jobVacancies, jobClosingDate, can }: Props) {
   const [status, setStatus] = useState('');
   const params = useMemo(() => ({ open_job_id: String(openJobId), status: (status || undefined) as Recruitment['status'] | undefined, page: 1, per_page: 50 }), [openJobId, status]);
   const recruitments = useRecruitments(params);
@@ -49,7 +52,7 @@ export function RecruitmentsPanel({ openJobId, jobOpen, jobVacancies, can }: Pro
           {jobOpen && hasRecruitment && <p className="text-xs text-text-soft">This job already has a recruitment. Edit it instead of opening a new one.</p>}
         </div>
       )}
-      createLabel="Open Recruitment" onCreate={can.create && jobOpen && !hasRecruitment ? () => setForm({ mode: 'create', openJobId, vacancies: jobVacancies }) : undefined}
+      createLabel="Open Recruitment" onCreate={can.create && jobOpen && !hasRecruitment ? () => setForm({ mode: 'create', openJobId, jobTitle, jobVacancies, jobClosingDate }) : undefined}
       quickFilters={<QuickFilters label="Status" items={RECRUITMENT_QUICK_FILTERS} values={{ status }} onToggle={(_key, value) => setStatus(status === value ? '' : value)} />}
       rows={rows} loading={recruitments.isPending} error={recruitments.isError ? (recruitments.error as Error) : null} onRetry={() => void recruitments.refetch()}
       primaryColumn={RECRUITMENT_PRIMARY_COLUMN} columns={RECRUITMENT_COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}

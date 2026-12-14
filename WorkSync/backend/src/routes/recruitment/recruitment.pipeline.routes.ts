@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { PERMISSION_KEYS as keys } from '../../permissions/index.js';
+import { authorize } from '../../middlewares/authorize.js';
+import { pipelineController } from '../../controllers/recruitment/recruitment.pipeline.controller.js';
+
+/** /api/recruitment/pipeline: the service checks the same keys again and applies the "own" scope (the stages a reporting manager manages). */
+export const pipelineRouter = Router();
+pipelineRouter.get('/', authorize(keys.recruitmentPipeline.view), pipelineController.recruitments);
+pipelineRouter.get('/:recruitmentId', authorize(keys.recruitmentPipeline.view), pipelineController.board);
+pipelineRouter.put('/candidates/:id/stage', authorize(keys.recruitmentPipeline.edit), pipelineController.moveCandidate);

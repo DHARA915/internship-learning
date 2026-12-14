@@ -2,15 +2,15 @@ import type { StageType } from '../../configuration/types/recruitmentConfig.type
 
 export type RecruitmentStatus = 'open' | 'closed';
 
-/** Recruitment → Recruitments: a hiring drive opened for one Open Job, with its own vacancies, dates and stages. */
+/** Recruitment → Recruitments: a hiring drive opened for one Open Job, with its own dates and stages (vacancies come from the job, there is only one recruitment per job). */
 export interface Recruitment {
   id: number;
   open_job_id: number;
   open_job_title: string;
   open_job_is_published: boolean;
+  open_job_vacancies: number;
   title: string;
   description: string | null;
-  vacancies: number;
   start_date: string | null;
   end_date: string | null;
   status: RecruitmentStatus;
@@ -27,11 +27,11 @@ export interface RecruitmentParams {
 }
 
 export interface RecruitmentCreateBody {
-  open_job_id: number; title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null; manager_ids: number[];
+  open_job_id: number; title: string; description: string | null; start_date: string | null; end_date: string | null; manager_ids: number[];
 }
 
 export interface RecruitmentUpdateBody {
-  title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null; status: RecruitmentStatus; manager_ids: number[];
+  title: string; description: string | null; start_date: string | null; end_date: string | null; status: RecruitmentStatus; manager_ids: number[];
 }
 
 /** Recruitment → Recruitments: one pipeline stage, with the employees who manage it. */

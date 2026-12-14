@@ -12,6 +12,8 @@ export type {
   Candidate, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone, CandidateStatus,
 } from './submodules/candidates/types/candidate.types';
 export { sourceList, rejectionReasonList } from './submodules/configuration/constants/configLists';
+export { pipelineService } from './submodules/pipeline/services/pipeline.service';
+export type { PipelineBoard, PipelineRecruitment } from './submodules/pipeline/types/pipeline.types';
 export { skillZoneList } from './submodules/skill-zone/constants/skillZoneList';
 export { NameFormDialog } from './shared/NameFormDialog';
 export type { NameRow } from './shared/lookup.types';

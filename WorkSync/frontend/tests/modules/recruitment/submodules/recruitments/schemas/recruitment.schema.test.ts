@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recruitmentSchema, recruitmentStageSchema, type RecruitmentStageValues, type RecruitmentValues } from '@/modules/recruitment/submodules/recruitments/schemas/recruitment.schema';
 
-const VALID: RecruitmentValues = { title: 'Backend Engineer - Round 1', description: '', vacancies: '2', start_date: '2027-02-01', end_date: '2027-03-01', status: 'open', manager_ids: [] };
+const VALID: RecruitmentValues = { title: 'Backend Engineer', description: '', start_date: '2027-02-01', end_date: '2027-03-01', status: 'open', manager_ids: [] };
 const problems = (patch: Partial<RecruitmentValues>, originalStartDate: string | null = null) => {
   const result = recruitmentSchema(originalStartDate).safeParse({ ...VALID, ...patch });
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
@@ -15,12 +15,6 @@ describe('recruitment form rules', () => {
 
   it('says what is missing under each field', () => {
     expect(problems({ title: ' ', status: '' })).toEqual({ title: 'Enter a title', status: 'Choose a status' });
-  });
-
-  it('vacancies is a whole number of at least 1 and at most 999', () => {
-    expect(problems({ vacancies: '' }).vacancies).toBe('Enter how many vacancies (a whole number)');
-    expect(problems({ vacancies: '0' }).vacancies).toBe('Enter at least 1 vacancy');
-    expect(problems({ vacancies: '1000' }).vacancies).toBe('Use at most 999 vacancies');
   });
 
   it('refuses an end date before the start date', () => {

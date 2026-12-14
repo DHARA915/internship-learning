@@ -105,7 +105,12 @@ export default function OpenJobsPage() {
             allowed.publish && viewed.status === 'open' && { label: viewed.is_published ? 'Unpublish' : 'Publish', variant: 'outline' as const, onClick: () => togglePublish(viewed) },
             allowed.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
           ]}>
-          {can(P.recruitment.view) && <RecruitmentsPanel openJobId={viewed.id} jobOpen={viewed.status === 'open'} jobVacancies={viewed.vacancies} can={recruitmentPerms} />}
+          {can(P.recruitment.view) && (
+            <RecruitmentsPanel
+              openJobId={viewed.id} jobOpen={viewed.status === 'open'} jobTitle={viewed.title} jobVacancies={viewed.vacancies} jobClosingDate={viewed.closing_date}
+              can={recruitmentPerms}
+            />
+          )}
         </RecordDetailDialog>
       )}
       <OpenJobFormDialog target={form} onClose={() => setForm(null)} />

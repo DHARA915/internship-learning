@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   candidates.list.mockResolvedValue({ rows: [CANDIDATE], total: 1 });
   candidates.findById.mockResolvedValue(CANDIDATE);
-  candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: true });
+  candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: true, start_date: null, end_date: null });
   candidates.initialStage.mockResolvedValue({ id: 2 });
   candidates.emailTaken.mockResolvedValue(false);
   candidates.create.mockResolvedValue(1);
@@ -124,17 +124,31 @@ describe('Candidates: create', () => {
   });
 
   it('refuses a recruitment that is not open', async () => {
-    candidates.recruitment.mockResolvedValue({ id: 9, status: 'closed', open_job_is_published: true });
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'closed', open_job_is_published: true, start_date: null, end_date: null });
     const res = await create(await allScope(), CREATE_FORM);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/recruitment that is open/);
   });
 
   it('refuses a recruitment whose job is not published', async () => {
-    candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: false });
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: false, start_date: null, end_date: null });
     const res = await create(await allScope(), CREATE_FORM);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/not published/);
+  });
+
+  it('refuses a recruitment whose application window has not opened yet', async () => {
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: true, start_date: '2099-01-01', end_date: null });
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/don't open until/);
+  });
+
+  it('refuses a recruitment whose application window has closed', async () => {
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: true, start_date: null, end_date: '2000-01-01' });
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/closed on/);
   });
 
   it('refuses a recruitment with no "Initial" stage', async () => {

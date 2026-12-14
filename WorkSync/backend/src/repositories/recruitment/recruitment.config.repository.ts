@@ -49,10 +49,24 @@ function lookupRepository<Row extends { id: number }>(table: LookupTable, column
 const NO_USE = async (): Promise<UsageCount[]> => [];
 const NAME_COLUMNS = ['id', 'name', 'is_active', 'created_at'];
 
+/** How many candidates reference this row through `column`, as the one `UsageCount` the delete check needs. */
+const candidateUsage = (column: 'source_id' | 'rejection_reason_id') => async (id: number): Promise<UsageCount[]> => {
+  const row = await db('candidates').where(column, id).count<{ count: string }>('id as count').first();
+  const count = Number(row?.count ?? 0);
+  return count ? [{ count, label: count === 1 ? 'candidate' : 'candidates' }] : [];
+};
+
+/** How many candidates are kept in this skill zone (`candidate_skill_zones`). */
+const skillZoneUsage = async (id: number): Promise<UsageCount[]> => {
+  const row = await db('candidate_skill_zones').where('skill_zone_id', id).count<{ count: string }>('id as count').first();
+  const count = Number(row?.count ?? 0);
+  return count ? [{ count, label: count === 1 ? 'candidate' : 'candidates' }] : [];
+};
+
 /** Recruitment → Configuration and Skill Zone. */
-export const recruitmentSourceRepository = lookupRepository<RecruitmentSource>('recruitment_sources', NAME_COLUMNS, NO_USE);
-export const rejectionReasonRepository = lookupRepository<RejectionReason>('rejection_reasons', NAME_COLUMNS, NO_USE);
-export const skillZoneRepository = lookupRepository<SkillZone>('skill_zones', [...NAME_COLUMNS, 'description'], NO_USE);
+export const recruitmentSourceRepository = lookupRepository<RecruitmentSource>('recruitment_sources', NAME_COLUMNS, candidateUsage('source_id'));
+export const rejectionReasonRepository = lookupRepository<RejectionReason>('rejection_reasons', NAME_COLUMNS, candidateUsage('rejection_reason_id'));
+export const skillZoneRepository = lookupRepository<SkillZone>('skill_zones', [...NAME_COLUMNS, 'description'], skillZoneUsage);
 
 const STAGE_COLUMNS = ['id', 'name', 'stage_type', 'sequence', 'created_at'];
 

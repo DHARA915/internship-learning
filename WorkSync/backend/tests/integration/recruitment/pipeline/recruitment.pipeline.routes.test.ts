@@ -1,0 +1,196 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../../../src/app.js';
+import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
+import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
+import { recruitmentRepository } from '../../../../src/repositories/recruitment/recruitment.recruitment.repository.js';
+import { candidateRepository } from '../../../../src/repositories/recruitment/recruitment.candidate.repository.js';
+import { rejectionReasonRepository } from '../../../../src/repositories/recruitment/recruitment.config.repository.js';
+import { pipelineRepository } from '../../../../src/repositories/recruitment/recruitment.pipeline.repository.js';
+import { liveEvents } from '../../../../src/utils/liveEvents.js';
+import { adminUser } from '../../../fixtures/users.js';
+
+vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
+vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
+  recruitmentRepository: { findById: vi.fn(), listStages: vi.fn(), findStageById: vi.fn() },
+}));
+vi.mock('../../../../src/repositories/recruitment/recruitment.candidate.repository.js', () => ({
+  candidateRepository: { forBoard: vi.fn(), findById: vi.fn() },
+}));
+vi.mock('../../../../src/repositories/recruitment/recruitment.config.repository.js', () => ({
+  recruitmentSourceRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), usage: vi.fn(), remove: vi.fn() },
+  rejectionReasonRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), usage: vi.fn(), remove: vi.fn() },
+  skillZoneRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), usage: vi.fn(), remove: vi.fn() },
+  stageTemplateRepository: { list: vi.fn(), findById: vi.fn(), findBySequence: vi.fn(), nextSequence: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}));
+vi.mock('../../../../src/repositories/recruitment/recruitment.pipeline.repository.js', () => ({
+  pipelineRepository: { recruitmentsForViewer: vi.fn(), candidateForMove: vi.fn(), moveCandidate: vi.fn() },
+}));
+
+const users = vi.mocked(userRepository);
+const access = vi.mocked(accessRepository);
+const recruitments = vi.mocked(recruitmentRepository);
+const candidates = vi.mocked(candidateRepository);
+const rejectionReasons = vi.mocked(rejectionReasonRepository);
+const pipeline = vi.mocked(pipelineRepository);
+
+const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
+const VIEW = 'recruitment.pipeline.view';
+const EDIT = 'recruitment.pipeline.edit';
+const APPROVE = 'recruitment.pipeline.approve';
+
+async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
+  const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
+  users.findByLogin.mockResolvedValue(user);
+  users.findById.mockResolvedValue(user);
+  access.expand.mockResolvedValue({ roles: [ROLE], grants: keys.map((key) => ({ role_id: 4, key, scope })), fields: [] });
+  const agent = request.agent(createApp());
+  await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
+  return agent;
+}
+const allScope = (...keys: string[]) => signedIn('all', ...keys);
+const ownScope = (...keys: string[]) => signedIn('own', ...keys);
+
+const RECRUITMENT = { id: 9, open_job_id: 1, open_job_title: 'Backend Engineer', title: 'Backend Engineer', status: 'open' };
+const STAGE_APPLIED = { id: 1, recruitment_id: 9, name: 'Applied', stage_type: 'initial' as const, sequence: 1, manager_ids: [7], created_at: '' };
+const STAGE_SCREEN = { id: 2, recruitment_id: 9, name: 'Screening', stage_type: 'test' as const, sequence: 2, manager_ids: [7], created_at: '' };
+const STAGE_HIRED = { id: 3, recruitment_id: 9, name: 'Hired', stage_type: 'hired' as const, sequence: 3, manager_ids: [], created_at: '' };
+const STAGE_CANCELLED = { id: 4, recruitment_id: 9, name: 'Cancelled', stage_type: 'cancelled' as const, sequence: 4, manager_ids: [], created_at: '' };
+const CANDIDATE = { id: 1, recruitment_id: 9, stage_id: 1, status: 'applied' };
+const FULL_CANDIDATE = { id: 1, name: 'Nina Patel', stage_id: 2, status: 'in_progress' };
+
+const stageById = (id: number) => [STAGE_APPLIED, STAGE_SCREEN, STAGE_HIRED, STAGE_CANCELLED].find((stage) => stage.id === id);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  recruitments.findById.mockResolvedValue(RECRUITMENT as never);
+  recruitments.listStages.mockResolvedValue([STAGE_APPLIED, STAGE_SCREEN, STAGE_HIRED, STAGE_CANCELLED] as never);
+  recruitments.findStageById.mockImplementation((id: number) => Promise.resolve(stageById(id) as never));
+  candidates.forBoard.mockResolvedValue([] as never);
+  candidates.findById.mockResolvedValue(FULL_CANDIDATE as never);
+  pipeline.recruitmentsForViewer.mockResolvedValue([{ id: 9, title: 'Backend Engineer', open_job_title: 'Backend Engineer' }] as never);
+  pipeline.candidateForMove.mockResolvedValue(CANDIDATE as never);
+  pipeline.moveCandidate.mockResolvedValue(undefined);
+  rejectionReasons.findById.mockResolvedValue({ id: 1, name: 'Not a fit' } as never);
+});
+
+describe('Pipeline: who may do what', () => {
+  it('a viewer reads the board; without the key the answer is 403', async () => {
+    const res = await (await allScope(VIEW)).get('/api/recruitment/pipeline/9');
+    expect(res.status).toBe(200);
+    expect((await (await allScope('recruitment.candidate.view')).get('/api/recruitment/pipeline/9')).status).toBe(403);
+  });
+
+  it('a viewer cannot move a candidate', async () => {
+    const res = await (await allScope(VIEW)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
+    expect(res.status).toBe(403);
+    expect(pipeline.moveCandidate).not.toHaveBeenCalled();
+  });
+
+  it('with "all" scope, an "own" stage manager is passed their own employee id', async () => {
+    const res = await (await ownScope(VIEW)).get('/api/recruitment/pipeline/9');
+    expect(res.status).toBe(200);
+    expect(res.body.stages.map((stage: { id: number }) => stage.id)).toEqual([1, 2]);
+    expect(candidates.forBoard).toHaveBeenCalledWith({ scope: 'own', employeeId: 7 }, 9);
+  });
+});
+
+describe('Pipeline: recruitments picker', () => {
+  it('lists the open recruitments the viewer has a board for, scoped for "own"', async () => {
+    const res = await (await ownScope(VIEW)).get('/api/recruitment/pipeline');
+    expect(res.status).toBe(200);
+    expect(pipeline.recruitmentsForViewer).toHaveBeenCalledWith({ scope: 'own', employeeId: 7 });
+  });
+
+  it('without the key the answer is 403', async () => {
+    expect((await (await allScope('recruitment.candidate.view')).get('/api/recruitment/pipeline')).status).toBe(403);
+  });
+});
+
+describe('Pipeline: board', () => {
+  it('"all" scope sees every stage', async () => {
+    const res = await (await allScope(VIEW)).get('/api/recruitment/pipeline/9');
+    expect(res.body.stages).toHaveLength(4);
+  });
+
+  it('a recruitment that no longer exists answers 404', async () => {
+    recruitments.findById.mockResolvedValue(undefined);
+    expect((await (await allScope(VIEW)).get('/api/recruitment/pipeline/9')).status).toBe(404);
+  });
+});
+
+describe('Pipeline: moving a candidate', () => {
+  it('moves a candidate to an ordinary stage and tells open screens to reload', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
+    expect(res.status).toBe(200);
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 2, 5, { status: 'in_progress' });
+    expect(publish).toHaveBeenCalledWith('recruitment');
+  });
+
+  it('refuses a stage from another recruitment', async () => {
+    recruitments.findStageById.mockImplementation((id: number) => Promise.resolve(id === 2 ? { ...STAGE_SCREEN, recruitment_id: 99 } as never : stageById(id) as never));
+    const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.stage_id).toMatch(/own recruitment/);
+  });
+
+  it('refuses moving to the same stage', async () => {
+    const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 1 });
+    expect(res.status).toBe(409);
+  });
+
+  it('refuses moving a candidate whose hiring process is already finished', async () => {
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 3, status: 'hired' } as never);
+    const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already finished/);
+  });
+
+  it('moving into "Hired" needs the approve key, not just edit', async () => {
+    const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 });
+    expect(res.status).toBe(403);
+    expect(pipeline.moveCandidate).not.toHaveBeenCalled();
+  });
+
+  it('moving into "Hired" with approve sets the candidate hired', async () => {
+    const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 });
+    expect(res.status).toBe(200);
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 3, 5, expect.objectContaining({ status: 'hired', hired_at: expect.any(Date) }));
+  });
+
+  it('moving into "Cancelled" needs a rejection reason', async () => {
+    const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.rejection_reason_id).toMatch(/Choose why/);
+  });
+
+  it('moving into "Cancelled" with a reason rejects the candidate', async () => {
+    const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 });
+    expect(res.status).toBe(200);
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 4, 5, { status: 'rejected', rejection_reason_id: 1 });
+  });
+
+  it('refuses a rejection reason that no longer exists', async () => {
+    rejectionReasons.findById.mockResolvedValue(undefined);
+    const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.rejection_reason_id).toMatch(/no longer exists/);
+  });
+
+  it('an "own" stage manager can only move within the stages they manage', async () => {
+    const outside = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 });
+    expect(outside.status).toBe(403);
+
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 1 } as never);
+    const inside = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
+    expect(inside.status).toBe(200);
+  });
+
+  it('a candidate that no longer exists answers 404', async () => {
+    pipeline.candidateForMove.mockResolvedValue(undefined);
+    expect((await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 })).status).toBe(404);
+  });
+});

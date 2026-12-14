@@ -17,34 +17,37 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const onClose = vi.fn();
 const RECRUITMENT: Recruitment = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
-  start_date: '2027-02-01', end_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, title: 'Backend Engineer',
+  description: 'Hiring drive', start_date: '2027-02-01', end_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
 };
+const CREATE_TARGET = { mode: 'create' as const, openJobId: 9, jobTitle: 'Backend Engineer', jobVacancies: 2, jobClosingDate: '2027-03-01' };
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('Open recruitment', () => {
   it('shows what is missing under each field and sends nothing', async () => {
-    render(<RecruitmentFormDialog target={{ mode: 'create', openJobId: 9, vacancies: 2 }} onClose={onClose} />);
+    render(<RecruitmentFormDialog target={CREATE_TARGET} onClose={onClose} />);
     await userEvent.clear(screen.getByLabelText(/Title/));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Enter a title')).toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('starts with the job\'s vacancies and sends the exact payload', async () => {
-    render(<RecruitmentFormDialog target={{ mode: 'create', openJobId: 9, vacancies: 2 }} onClose={onClose} />);
+  it('starts prefilled from the job (title, vacancies disabled, end date) and sends the exact payload', async () => {
+    render(<RecruitmentFormDialog target={CREATE_TARGET} onClose={onClose} />);
+    expect(screen.getByLabelText(/Title/)).toHaveValue('Backend Engineer');
     expect(screen.getByLabelText(/Vacancies/)).toHaveValue(2);
-    await userEvent.type(screen.getByLabelText(/Title/), '  Backend Engineer - Round 1 ');
+    expect(screen.getByLabelText(/Vacancies/)).toBeDisabled();
+    expect(screen.getByLabelText(/End Date/)).toHaveValue('2027-03-01');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
-      title: 'Backend Engineer - Round 1', description: null, vacancies: 2, start_date: null, end_date: null, manager_ids: [], open_job_id: 9,
+      title: 'Backend Engineer', description: null, start_date: expect.any(String), end_date: '2027-03-01', manager_ids: [], open_job_id: 9,
     }, expect.anything());
   });
 
   it('shows the server\'s message under its field and stays open', async () => {
     state.create.mockImplementation((_body: unknown, handlers: { onError: (error: Error) => void }) => handlers.onError(new ApiError('Please correct the highlighted fields', 409, { title: 'This job already has an open recruitment.' })));
-    render(<RecruitmentFormDialog target={{ mode: 'create', openJobId: 9, vacancies: 2 }} onClose={onClose} />);
+    render(<RecruitmentFormDialog target={CREATE_TARGET} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText(/Title/), 'X');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/already has an open recruitment/)).toBeInTheDocument();
@@ -53,13 +56,15 @@ describe('Open recruitment', () => {
 });
 
 describe('Edit recruitment', () => {
-  it('opens filled in, including status, and sends the full payload', async () => {
+  it('opens filled in, including status, with vacancies shown from the job and disabled, and sends the full payload', async () => {
     render(<RecruitmentFormDialog target={{ mode: 'edit', recruitment: RECRUITMENT }} onClose={onClose} />);
-    expect(screen.getByLabelText(/Title/)).toHaveValue('Backend Engineer - Round 1');
+    expect(screen.getByLabelText(/Title/)).toHaveValue('Backend Engineer');
+    expect(screen.getByLabelText(/Vacancies/)).toHaveValue(2);
+    expect(screen.getByLabelText(/Vacancies/)).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2, start_date: '2027-02-01', end_date: null, manager_ids: [], status: 'open' },
+      body: { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', end_date: null, manager_ids: [], status: 'open' },
     }, expect.anything());
   });
 });

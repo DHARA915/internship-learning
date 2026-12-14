@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
@@ -13,12 +13,17 @@ import { RECRUITMENT_STATUS_OPTIONS } from '../constants/recruitment.status';
 import { recruitmentSchema, type RecruitmentValues } from '../schemas/recruitment.schema';
 import type { Recruitment } from '../types/recruitment.types';
 
-export type RecruitmentFormTarget = { mode: 'create'; openJobId: number; vacancies: number } | { mode: 'edit'; recruitment: Recruitment } | null;
+export type RecruitmentFormTarget =
+  | { mode: 'create'; openJobId: number; jobTitle: string; jobVacancies: number; jobClosingDate: string | null }
+  | { mode: 'edit'; recruitment: Recruitment }
+  | null;
 
 const today = () => new Date().toISOString().slice(0, 10);
-const empty = (vacancies: number): RecruitmentValues => ({ title: '', description: '', vacancies: String(vacancies), start_date: '', end_date: '', status: 'open', manager_ids: [] });
+const empty = (jobTitle: string, jobClosingDate: string | null): RecruitmentValues => ({
+  title: jobTitle, description: '', start_date: today(), end_date: jobClosingDate ?? '', status: 'open', manager_ids: [],
+});
 const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
-  title: recruitment.title, description: recruitment.description ?? '', vacancies: String(recruitment.vacancies),
+  title: recruitment.title, description: recruitment.description ?? '',
   start_date: recruitment.start_date ?? '', end_date: recruitment.end_date ?? '', status: recruitment.status, manager_ids: recruitment.manager_ids.map(String),
 });
 
@@ -34,15 +39,18 @@ export function RecruitmentFormDialog({ target, onClose }: { target: Recruitment
 function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.recruitment : null;
   const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
+  const vacancies = target.mode === 'edit' ? target.recruitment.open_job_vacancies : target.jobVacancies;
   const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null)), [editing]);
-  const { control, handleSubmit, setError } = useForm<RecruitmentValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.vacancies : 1) });
+  const { control, handleSubmit, setError } = useForm<RecruitmentValues>({
+    resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : '', target.mode === 'create' ? target.jobClosingDate : null),
+  });
   const mutations = useRecruitmentMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.recruitment.edit);
 
   const submit = handleSubmit((values) => {
     const base = {
-      title: values.title.trim(), description: values.description.trim() || null, vacancies: Number(values.vacancies),
+      title: values.title.trim(), description: values.description.trim() || null,
       start_date: values.start_date || null, end_date: values.end_date || null, manager_ids: values.manager_ids.map(Number),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
@@ -56,8 +64,8 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
     <DialogContent size="lg" title={editing ? 'Update Recruitment' : 'Open Recruitment'}
       footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
-        <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer - Round 1" className="sm:col-span-2" />
-        <ControlledField control={control} name="vacancies" type="number" label="Vacancies" required placeholder="2" />
+        <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer" className="sm:col-span-2" />
+        <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
         {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} />}
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
         <ControlledField control={control} name="end_date" type="date" label="End Date" />

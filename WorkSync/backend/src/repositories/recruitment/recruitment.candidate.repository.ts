@@ -51,8 +51,14 @@ export const candidateRepository = {
     return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Candidate | undefined>;
   },
 
-  async recruitment(id: number): Promise<{ id: number; status: string; open_job_is_published: boolean } | undefined> {
-    return db('recruitments as r').join('open_jobs as j', 'j.id', 'r.open_job_id').where('r.id', id).first('r.id', 'r.status', 'j.is_published as open_job_is_published');
+  /** Every candidate of one recruitment, unpaginated, for the Pipeline board (scoped the same way as the list). */
+  async forBoard(ctx: ScopeCtx, recruitmentId: number): Promise<Candidate[]> {
+    return applyScope(base(), ctx).where('c.recruitment_id', recruitmentId).orderBy('c.created_at', 'asc') as unknown as Promise<Candidate[]>;
+  },
+
+  async recruitment(id: number): Promise<{ id: number; status: string; open_job_is_published: boolean; start_date: string | null; end_date: string | null } | undefined> {
+    return db('recruitments as r').join('open_jobs as j', 'j.id', 'r.open_job_id').where('r.id', id)
+      .first('r.id', 'r.status', 'j.is_published as open_job_is_published', 'r.start_date', 'r.end_date');
   },
 
   /** The recruitment's current initial stage (where every new candidate starts). */

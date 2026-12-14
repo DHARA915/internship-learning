@@ -2,6 +2,7 @@ import path from 'node:path';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
+import { formatDay, today } from '../../utils/date.js';
 import { accessService } from '../access/access.service.js';
 import { candidateRepository as repo } from '../../repositories/recruitment/recruitment.candidate.repository.js';
 import {
@@ -13,6 +14,17 @@ import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 
 const keys = PERMISSION_KEYS.candidate;
+
+/** A candidate can only be added while today falls inside the recruitment's own application window (either end left open means no limit there). */
+function checkApplicationWindow(recruitment: { start_date: string | null; end_date: string | null }) {
+  const now = today();
+  if (recruitment.start_date && now < recruitment.start_date) {
+    throw AppError.conflict(`Applications for this recruitment don't open until ${formatDay(recruitment.start_date)}.`);
+  }
+  if (recruitment.end_date && now > recruitment.end_date) {
+    throw AppError.conflict(`Applications for this recruitment closed on ${formatDay(recruitment.end_date)}.`);
+  }
+}
 const NOT_FOUND = 'This candidate no longer exists. Reload the list to see the current ones.';
 
 /** Multipart form: `data` (JSON) and a résumé file (required on create; kept as-is on edit when no new file is sent). */
@@ -59,6 +71,7 @@ export const candidateService = {
       if (!recruitment) throw invalid({ recruitment_id: 'This recruitment no longer exists. Choose another one.' });
       if (recruitment.status !== 'open') throw AppError.conflict('Candidates can only be added to a recruitment that is open.');
       if (!recruitment.open_job_is_published) throw AppError.conflict('This recruitment\'s job is not published, so it is not accepting candidates. Publish the job first.');
+      checkApplicationWindow(recruitment);
       const stage = await repo.initialStage(input.recruitment_id);
       if (!stage) throw AppError.conflict('This recruitment has no "Initial" stage yet. Add one before adding candidates.');
       if (await repo.emailTaken(input.recruitment_id, input.email)) {

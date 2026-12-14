@@ -74,8 +74,9 @@ export const recruitmentService = {
     if (await repo.hasRecruitment(input.open_job_id)) throw AppError.conflict('This job already has a recruitment. Edit it instead of opening a new one.');
     checkStartDate(input.start_date);
     await checkManagers(input.manager_ids);
-    const { open_job_id, title, description, vacancies, start_date, end_date, manager_ids } = input;
-    const id = await repo.create({ open_job_id, title, description, vacancies, start_date, end_date }, manager_ids, actor.userId);
+    const { open_job_id, title, description, start_date, manager_ids } = input;
+    const end_date = input.end_date ?? job.closing_date;
+    const id = await repo.create({ open_job_id, title, description, start_date, end_date }, manager_ids, actor.userId);
     await audit(actor, 'recruitment', 'create', id, { title: input.title });
     recruitmentChanged();
     return findOr404(id);
@@ -92,8 +93,8 @@ export const recruitmentService = {
     if (current.status === 'closed' && input.status === 'open' && await repo.hasOpenRecruitment(current.open_job_id, id)) {
       throw AppError.conflict('This job already has another open recruitment. Close it before reopening this one.');
     }
-    const { title, description, vacancies, start_date, end_date, status, manager_ids } = input;
-    await repo.update(id, { title, description, vacancies, start_date, end_date, status }, manager_ids, closing);
+    const { title, description, start_date, end_date, status, manager_ids } = input;
+    await repo.update(id, { title, description, start_date, end_date, status }, manager_ids, closing);
     await audit(actor, 'recruitment', 'update', id, { title: input.title, status: input.status });
     recruitmentChanged();
     return findOr404(id);
