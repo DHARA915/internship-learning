@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { recruitmentSchema, recruitmentStageSchema, type RecruitmentStageValues, type RecruitmentValues } from '@/modules/recruitment/submodules/recruitments/schemas/recruitment.schema';
 
 const VALID: RecruitmentValues = { title: 'Backend Engineer - Round 1', description: '', vacancies: '2', start_date: '2027-02-01', end_date: '2027-03-01', status: 'open', manager_ids: [] };
-const problems = (patch: Partial<RecruitmentValues>) => {
-  const result = recruitmentSchema.safeParse({ ...VALID, ...patch });
+const problems = (patch: Partial<RecruitmentValues>, originalStartDate: string | null = null) => {
+  const result = recruitmentSchema(originalStartDate).safeParse({ ...VALID, ...patch });
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
 };
 
@@ -25,6 +25,14 @@ describe('recruitment form rules', () => {
 
   it('refuses an end date before the start date', () => {
     expect(problems({ start_date: '2027-03-01', end_date: '2027-02-01' }).end_date).toBe('The end date cannot be before the start date');
+  });
+
+  it('refuses a newly chosen start date in the past', () => {
+    expect(problems({ start_date: '2020-01-01', end_date: '' }).start_date).toMatch(/Choose a start date that is today or later/);
+  });
+
+  it('leaves an already-past start date alone until it is actually changed', () => {
+    expect(problems({ start_date: '2020-01-01', end_date: '' }, '2020-01-01')).toEqual({});
   });
 });
 

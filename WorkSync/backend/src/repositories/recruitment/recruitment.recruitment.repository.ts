@@ -5,7 +5,7 @@ import type { Recruitment, RecruitmentStage } from '../../types/recruitment/recr
 import type { RecruitmentQuery } from '../../validators/recruitment/recruitment.recruitment.validator.js';
 
 const COLUMNS = [
-  'r.id', 'r.open_job_id', 'j.title as open_job_title', 'r.title', 'r.description', 'r.vacancies', 'r.start_date', 'r.end_date',
+  'r.id', 'r.open_job_id', 'j.title as open_job_title', 'j.is_published as open_job_is_published', 'r.title', 'r.description', 'r.vacancies', 'r.start_date', 'r.end_date',
   'r.status', 'r.closed_at', 'r.created_at',
   db.raw("coalesce((select array_agg(rm.employee_id) from recruitment_managers rm where rm.recruitment_id = r.id), '{}') as manager_ids"),
   db.raw('(select count(*)::int from recruitment_stages rs where rs.recruitment_id = r.id) as stage_count'),
@@ -44,6 +44,11 @@ export const recruitmentRepository = {
     const query = db('recruitments').where({ open_job_id: openJobId, status: 'open' });
     if (exceptId) query.whereNot('id', exceptId);
     return !!(await query.first('id'));
+  },
+
+  /** Whether the job already has a recruitment at all (open or closed): a job may have only one, ever. */
+  async hasRecruitment(openJobId: number): Promise<boolean> {
+    return !!(await db('recruitments').where({ open_job_id: openJobId }).first('id'));
   },
 
   /** Closes the job's own still-open recruitment(s) (there is normally at most one), returning the ids closed. */

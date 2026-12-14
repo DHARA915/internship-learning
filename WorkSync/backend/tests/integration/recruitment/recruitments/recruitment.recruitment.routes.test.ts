@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
-    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), employeesExist: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), employeesExist: vi.fn(),
     listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(),
   },
 }));
@@ -40,7 +40,7 @@ async function signedIn(...keys: string[]) {
 }
 
 const RECRUITMENT = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
   start_date: '2027-02-01', end_date: null, status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
 };
 const FORM = { open_job_id: 9, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2, start_date: '2027-02-01', end_date: null, manager_ids: [3] };
@@ -55,6 +55,7 @@ beforeEach(() => {
   recruitments.findById.mockResolvedValue(RECRUITMENT);
   recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', vacancies: 2 });
   recruitments.hasOpenRecruitment.mockResolvedValue(false);
+  recruitments.hasRecruitment.mockResolvedValue(false);
   recruitments.create.mockResolvedValue(1);
   recruitments.employeesExist.mockResolvedValue(new Set([3]));
   recruitments.listStages.mockResolvedValue([STAGE]);
@@ -105,11 +106,11 @@ describe('Recruitments: rules', () => {
     expect(res.body.message).toMatch(/can only be opened for a job that is Open/);
   });
 
-  it('refuses a job that already has an open recruitment', async () => {
-    recruitments.hasOpenRecruitment.mockResolvedValue(true);
+  it('refuses a job that already has a recruitment (open or closed) — a job may have only one, ever', async () => {
+    recruitments.hasRecruitment.mockResolvedValue(true);
     const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
     expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/already has an open recruitment/);
+    expect(res.body.message).toMatch(/already has a recruitment/);
   });
 
   it('refuses a manager who no longer exists', async () => {
@@ -123,6 +124,22 @@ describe('Recruitments: rules', () => {
     const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: '2027-01-01' });
     expect(res.status).toBe(422);
     expect(res.body.errors.end_date).toMatch(/cannot be before/);
+  });
+
+  it('refuses a start date in the past when opening a recruitment', async () => {
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, start_date: '2020-01-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.start_date).toMatch(/Choose a start date that is today or later/);
+  });
+
+  it('refuses a newly chosen past start date on edit, but leaves an unchanged historical one alone', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, start_date: '2020-01-01' });
+    const changed = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, start_date: '2020-06-01' });
+    expect(changed.status).toBe(422);
+    expect(changed.body.errors.start_date).toMatch(/Choose a start date that is today or later/);
+
+    const unchanged = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, start_date: '2020-01-01' });
+    expect(unchanged.status).toBe(200);
   });
 
   it('closing a recruitment records when', async () => {

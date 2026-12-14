@@ -6,9 +6,12 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
 import { FileDrop } from '@/components/common/FileDrop';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useRecruitments } from '@/hooks/queries/recruitment/useRecruitments';
 import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
 import { useCandidateMutations } from '@/hooks/queries/recruitment/useCandidates';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { NameFormDialog, rejectionReasonList, sourceList, type NameRow } from '@/modules/recruitment';
 import { CANDIDATE_STATUS_OPTIONS } from '../constants/candidate.status';
 import { candidateSchema, type CandidateValues } from '../schemas/candidate.schema';
@@ -58,7 +61,11 @@ export function CandidateFormDialog({ target, onClose }: Props) {
   }, [values.status, values.rejection_reason_id, setValue]);
 
   const recruitments = useRecruitments({ status: 'open', page: 1, per_page: 100 }, !!target && mode === 'create');
-  const recruitmentOptions = (recruitments.data?.data ?? []).map((recruitment) => ({ value: String(recruitment.id), label: `${recruitment.title} (${recruitment.open_job_title})` }));
+  // A job's open/published state can change elsewhere while this list sits cached, so follow the live topic to pick that up at once.
+  useLiveRefresh(LIVE_TOPICS.recruitment, queryKeys.recruitment.all, !!target && mode === 'create');
+  // A candidate can only apply to a recruitment whose job is published (candidates are not accepted while the job is not).
+  const recruitmentOptions = (recruitments.data?.data ?? []).filter((recruitment) => recruitment.open_job_is_published)
+    .map((recruitment) => ({ value: String(recruitment.id), label: `${recruitment.title} (${recruitment.open_job_title})` }));
   const sources = useRecruitmentList(sourceList, { active: 'true' }, !!target);
   const sourceOptions = (sources.data ?? []).map((source) => ({ value: String(source.id), label: source.name }));
   const reasons = useRecruitmentList(rejectionReasonList, { active: 'true' }, !!target && mode === 'edit');

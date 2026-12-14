@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   candidates.list.mockResolvedValue({ rows: [CANDIDATE], total: 1 });
   candidates.findById.mockResolvedValue(CANDIDATE);
-  candidates.recruitment.mockResolvedValue({ id: 9, status: 'open' });
+  candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: true });
   candidates.initialStage.mockResolvedValue({ id: 2 });
   candidates.emailTaken.mockResolvedValue(false);
   candidates.create.mockResolvedValue(1);
@@ -124,10 +124,17 @@ describe('Candidates: create', () => {
   });
 
   it('refuses a recruitment that is not open', async () => {
-    candidates.recruitment.mockResolvedValue({ id: 9, status: 'closed' });
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'closed', open_job_is_published: true });
     const res = await create(await allScope(), CREATE_FORM);
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/recruitment that is open/);
+  });
+
+  it('refuses a recruitment whose job is not published', async () => {
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: false });
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/not published/);
   });
 
   it('refuses a recruitment with no "Initial" stage', async () => {

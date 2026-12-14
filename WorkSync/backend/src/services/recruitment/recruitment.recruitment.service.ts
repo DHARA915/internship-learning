@@ -13,6 +13,14 @@ import { audit, recruitmentChanged } from './recruitment.shared.js';
 
 const keys = PERMISSION_KEYS.recruitment;
 
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** A newly chosen start date can never be in the past; a start date already on the recruitment is left as it is until someone picks a different one. */
+function checkStartDate(startDate: string | null, previousStartDate?: string | null) {
+  if (!startDate || startDate === previousStartDate) return;
+  if (startDate < today()) throw invalid({ start_date: `Choose a start date that is today or later; ${startDate} has already passed.` });
+}
+
 async function findOr404(id: number) {
   const recruitment = await repo.findById(id);
   if (!recruitment) throw AppError.notFound('This recruitment no longer exists. Reload the list to see the current ones.');
@@ -56,14 +64,15 @@ export const recruitmentService = {
     return findOr404(id);
   },
 
-  /** Opens a recruitment for an open job (the job must be Open and have no other open recruitment) and copies Stage Templates into its starting pipeline. */
+  /** Opens a recruitment for an open job (the job must be Open and have no recruitment yet — a job may have only one, ever) and copies Stage Templates into its starting pipeline. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = recruitmentCreateSchema.parse(body);
     const job = await repo.openJob(input.open_job_id);
     if (!job) throw invalid({ open_job_id: 'This job no longer exists. Choose another one.' });
     if (job.status !== 'open') throw AppError.conflict('A recruitment can only be opened for a job that is Open.');
-    if (await repo.hasOpenRecruitment(input.open_job_id)) throw AppError.conflict('This job already has an open recruitment. Close it before opening another.');
+    if (await repo.hasRecruitment(input.open_job_id)) throw AppError.conflict('This job already has a recruitment. Edit it instead of opening a new one.');
+    checkStartDate(input.start_date);
     await checkManagers(input.manager_ids);
     const { open_job_id, title, description, vacancies, start_date, end_date, manager_ids } = input;
     const id = await repo.create({ open_job_id, title, description, vacancies, start_date, end_date }, manager_ids, actor.userId);
@@ -77,6 +86,7 @@ export const recruitmentService = {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
     const input = recruitmentUpdateSchema.parse(body);
+    checkStartDate(input.start_date, current.start_date);
     await checkManagers(input.manager_ids);
     const closing = current.status === 'open' && input.status === 'closed';
     if (current.status === 'closed' && input.status === 'open' && await repo.hasOpenRecruitment(current.open_job_id, id)) {

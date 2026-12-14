@@ -53,6 +53,7 @@ export interface Recruitment {
   id: number;
   open_job_id: number;
   open_job_title: string;
+  open_job_is_published: boolean;
   title: string;
   description: string | null;
   vacancies: number;

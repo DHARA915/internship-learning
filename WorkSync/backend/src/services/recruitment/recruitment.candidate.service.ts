@@ -58,6 +58,7 @@ export const candidateService = {
       const recruitment = await repo.recruitment(input.recruitment_id);
       if (!recruitment) throw invalid({ recruitment_id: 'This recruitment no longer exists. Choose another one.' });
       if (recruitment.status !== 'open') throw AppError.conflict('Candidates can only be added to a recruitment that is open.');
+      if (!recruitment.open_job_is_published) throw AppError.conflict('This recruitment\'s job is not published, so it is not accepting candidates. Publish the job first.');
       const stage = await repo.initialStage(input.recruitment_id);
       if (!stage) throw AppError.conflict('This recruitment has no "Initial" stage yet. Add one before adding candidates.');
       if (await repo.emailTaken(input.recruitment_id, input.email)) {

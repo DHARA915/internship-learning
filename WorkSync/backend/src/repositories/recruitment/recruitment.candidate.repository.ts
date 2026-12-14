@@ -51,8 +51,8 @@ export const candidateRepository = {
     return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Candidate | undefined>;
   },
 
-  async recruitment(id: number): Promise<{ id: number; status: string } | undefined> {
-    return db('recruitments').where({ id }).first('id', 'status');
+  async recruitment(id: number): Promise<{ id: number; status: string; open_job_is_published: boolean } | undefined> {
+    return db('recruitments as r').join('open_jobs as j', 'j.id', 'r.open_job_id').where('r.id', id).first('r.id', 'r.status', 'j.is_published as open_job_is_published');
   },
 
   /** The recruitment's current initial stage (where every new candidate starts). */

@@ -15,6 +15,7 @@ import type { Recruitment } from '../types/recruitment.types';
 
 export type RecruitmentFormTarget = { mode: 'create'; openJobId: number; vacancies: number } | { mode: 'edit'; recruitment: Recruitment } | null;
 
+const today = () => new Date().toISOString().slice(0, 10);
 const empty = (vacancies: number): RecruitmentValues => ({ title: '', description: '', vacancies: String(vacancies), start_date: '', end_date: '', status: 'open', manager_ids: [] });
 const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
   title: recruitment.title, description: recruitment.description ?? '', vacancies: String(recruitment.vacancies),
@@ -33,7 +34,7 @@ export function RecruitmentFormDialog({ target, onClose }: { target: Recruitment
 function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.recruitment : null;
   const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
-  const resolver = useMemo(() => zodResolver(recruitmentSchema), []);
+  const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null)), [editing]);
   const { control, handleSubmit, setError } = useForm<RecruitmentValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.vacancies : 1) });
   const mutations = useRecruitmentMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
@@ -58,7 +59,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer - Round 1" className="sm:col-span-2" />
         <ControlledField control={control} name="vacancies" type="number" label="Vacancies" required placeholder="2" />
         {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} />}
-        <ControlledField control={control} name="start_date" type="date" label="Start Date" />
+        <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
         <ControlledField control={control} name="end_date" type="date" label="End Date" />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
           <EmployeesField id="recruitment-managers" label="Recruitment Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}

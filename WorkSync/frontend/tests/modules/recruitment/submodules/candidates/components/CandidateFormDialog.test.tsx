@@ -5,12 +5,15 @@ import { ApiError } from '@/services/http/apiError';
 import { CandidateFormDialog } from '@/modules/recruitment/submodules/candidates/components/CandidateFormDialog';
 import type { Candidate } from '@/modules/recruitment';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+const state = vi.hoisted(() => ({
+  create: vi.fn(), update: vi.fn(),
+  recruitments: [{ id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', open_job_is_published: true }] as Array<{ id: number; title: string; open_job_title: string; open_job_is_published: boolean }>,
+}));
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidateMutations: () => ({ create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: state.update, isPending: false } }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
-  useRecruitments: () => ({ data: { data: [{ id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer' }], total: 1, page: 1, per_page: 100 } }),
+  useRecruitments: () => ({ data: { data: state.recruitments, total: state.recruitments.length, page: 1, per_page: 100 } }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
   useRecruitmentList: (list: { name: string }) => (list.name === 'rejection-reasons'
@@ -19,6 +22,7 @@ vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
   useRecruitmentListMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => {} }));
 
 const onClose = vi.fn();
 const CANDIDATE: Candidate = {
@@ -30,7 +34,10 @@ const CANDIDATE: Candidate = {
 const pdf = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
 const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.recruitments = [{ id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', open_job_is_published: true }];
+});
 
 describe('Add Candidate', () => {
   it('shows what is missing and sends nothing', async () => {
@@ -52,6 +59,17 @@ describe('Add Candidate', () => {
       body: { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: null, source_id: null, cover_note: null },
       file: pdf,
     });
+  });
+
+  it('does not offer a recruitment whose job is not published', async () => {
+    state.recruitments = [
+      { id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', open_job_is_published: true },
+      { id: 11, title: 'Designer - Round 1', open_job_title: 'Product Designer', open_job_is_published: false },
+    ];
+    render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Recruitment/ }));
+    expect(await screen.findByRole('option', { name: 'Backend Engineer - Round 1 (Backend Engineer)' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Designer - Round 1/ })).not.toBeInTheDocument();
   });
 
   it('shows the server\'s message under its field and stays open', async () => {

@@ -8,7 +8,7 @@ import type { Recruitment, RecruitmentParams } from '@/modules/recruitment/submo
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 
 const OPEN: Recruitment = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', title: 'Round 1', description: null, vacancies: 2,
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, title: 'Round 1', description: null, vacancies: 2,
   start_date: null, end_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
 };
 const CLOSED: Recruitment = { ...OPEN, id: 2, title: 'Round 0', status: 'closed', closed_at: '2027-01-01' };
@@ -25,17 +25,23 @@ vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
 const CAN = { create: true, edit: true, delete: true };
 
 describe('RecruitmentsPanel', () => {
-  it('offers to open a recruitment when the job is open and none is open yet', () => {
-    state.rows = [CLOSED];
+  it('offers to open a recruitment when the job is open and has none yet', () => {
+    state.rows = [];
     render(<RecruitmentsPanel openJobId={9} jobOpen jobVacancies={2} can={CAN} />);
     expect(screen.getByRole('button', { name: /Open Recruitment/ })).toBeInTheDocument();
   });
 
-  it('hides Open Recruitment while one is already open, even if the status chip hides that row', () => {
-    state.rows = [OPEN, CLOSED];
+  it('hides Open Recruitment once the job has a recruitment, even a closed one and even if the status chip hides that row', () => {
+    state.rows = [CLOSED];
     render(<RecruitmentsPanel openJobId={9} jobOpen jobVacancies={2} can={CAN} />);
     expect(screen.queryByRole('button', { name: /Open Recruitment/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Close the open recruitment before starting another/)).toBeInTheDocument();
+    expect(screen.getByText(/already has a recruitment/)).toBeInTheDocument();
+  });
+
+  it('hides Open Recruitment while one is open', () => {
+    state.rows = [OPEN];
+    render(<RecruitmentsPanel openJobId={9} jobOpen jobVacancies={2} can={CAN} />);
+    expect(screen.queryByRole('button', { name: /Open Recruitment/ })).not.toBeInTheDocument();
   });
 
   it('hides Open Recruitment while the job itself is not open', () => {

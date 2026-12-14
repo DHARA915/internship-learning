@@ -17,7 +17,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const onClose = vi.fn();
 const RECRUITMENT: Recruitment = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, title: 'Backend Engineer - Round 1', description: 'Hiring drive', vacancies: 2,
   start_date: '2027-02-01', end_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
 };
 
