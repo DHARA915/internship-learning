@@ -55,7 +55,7 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
   return (
     <>
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <div className="flex gap-3 overflow-x-auto pb-2">
+        <div className="flex h-[calc(100vh-260px)] gap-3 overflow-x-auto pb-2">
           {stages.map((stage) => {
             const draggableHere = canEdit && stage.stage_type !== 'hired' && stage.stage_type !== 'cancelled';
             const droppableHere = stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit;

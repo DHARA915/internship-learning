@@ -11,7 +11,7 @@ interface Props { stage: RecruitmentStage; candidates: Candidate[]; droppable: b
 export function PipelineColumn({ stage, candidates, droppable, draggable, onCardClick }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: String(stage.id), disabled: !droppable });
   return (
-    <div className="flex w-72 shrink-0 flex-col rounded-lg bg-muted/40">
+    <div className="flex h-full w-72 shrink-0 flex-col rounded-lg bg-muted/40">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
         <ChevronsLeft className="size-4 shrink-0 text-text-soft" aria-hidden="true" />
         <Badge tone="primary" size="round">{candidates.length}</Badge>

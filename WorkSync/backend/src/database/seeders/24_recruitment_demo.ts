@@ -93,6 +93,17 @@ export async function seed(knex: Knex): Promise<void> {
   interface CandidateInput {
     name: string; email: string; stage: string; status: string; source?: string | null; rejectionReason?: string | null; hiredDaysAgo?: number; phone?: string;
   }
+  /** First/last name pools for generating realistic bulk candidates (e.g. to fill a stage enough to see its scrollbar), with no repeated full name across the range this seeder uses (under 60). */
+  const BULK_FIRST_NAMES = ['Mia', 'Noah', 'Zara', 'Leo', 'Ivy', 'Omar', 'Lucy', 'Kai', 'Ruby', 'Theo', 'Nora', 'Eli', 'Maya', 'Jack', 'Sara', 'Finn', 'Wren', 'Hugo', 'Nina', 'Milo', 'Tara', 'Axel', 'Luna', 'Remy', 'Jade', 'Owen', 'Cleo', 'Reed', 'Skye', 'Beau'];
+  const BULK_LAST_NAMES = ['Dunn', 'Ellison', 'Foster', 'Graham', 'Hale', 'Irwin', 'Jensen', 'Kerr', 'Lang', 'Moss', 'Novak', 'Ortiz', 'Pace', 'Quinn', 'Reyes', 'Shaw', 'Tate', 'Vance', 'Wade', 'Young'];
+  const BULK_REASONS = ['Skills do not match the role', 'Salary expectation too high', 'Failed the technical test', 'Not a culture fit', 'Candidate withdrew'];
+  const bulkCandidates = (stage: string, status: string, count: number, startIndex: number, extra: (offset: number) => Partial<CandidateInput> = () => ({})): CandidateInput[] =>
+    Array.from({ length: count }, (_unused, offset) => {
+      const index = startIndex + offset;
+      const first = BULK_FIRST_NAMES[index % BULK_FIRST_NAMES.length]!;
+      const last = BULK_LAST_NAMES[index % BULK_LAST_NAMES.length]!;
+      return { name: `${first} ${last}`, email: `${first.toLowerCase()}.${last.toLowerCase()}${index}@example.com`, stage, status, source: sourceRows[index % sourceRows.length]?.name ?? null, ...extra(offset) };
+    });
   const addCandidates = async (recruitmentId: number, stageIds: Record<string, number>, candidates: CandidateInput[]) => {
     for (const candidate of candidates) {
       const stageId = stageIds[candidate.stage];
@@ -121,6 +132,13 @@ export async function seed(knex: Knex): Promise<void> {
     { name: 'Frank Osei', email: 'frank.osei@example.com', stage: 'Rejected', status: 'rejected', source: 'Campus Drive', rejectionReason: 'Failed the technical test' },
     { name: 'Grace Lin', email: 'grace.lin@example.com', stage: 'Applied', status: 'withdrawn', source: 'Employee Referral' }, // withdrew on their own, no reject stage involved
     { name: 'Henry Park', email: 'henry.park@example.com', stage: 'Screening', status: 'in_progress', source: 'Recruitment Agency' },
+    // Bulk candidates (35 more), so Applied and every other stage has enough cards to see the column's own scrollbar: 10 more Applied, 25 more spread across the rest.
+    ...bulkCandidates('Applied', 'applied', 10, 0),
+    ...bulkCandidates('Screening', 'in_progress', 5, 10),
+    ...bulkCandidates('Interview', 'in_progress', 5, 15),
+    ...bulkCandidates('Offer', 'in_progress', 5, 20),
+    ...bulkCandidates('Rejected', 'rejected', 5, 25, (offset) => ({ rejectionReason: BULK_REASONS[offset % BULK_REASONS.length] })),
+    ...bulkCandidates('Hired', 'hired', 5, 30, (offset) => ({ hiredDaysAgo: offset + 1 })),
   ]);
 
   // --- Recruitment 2: QA Engineer — open-ended window (no end date), default pipeline (no Rejected stage), company-wide ("all") scope only. ---
