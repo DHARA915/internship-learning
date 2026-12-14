@@ -49,7 +49,7 @@ export default function LeaveTypesPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<LeaveType>
-      live={LEAVE_LIVE}
+      live={LEAVE_LIVE} columnsKey="leave.leave-types"
       title="Leave Types" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.leaveType.create) ? () => setForm({ mode: 'create' }) : undefined}

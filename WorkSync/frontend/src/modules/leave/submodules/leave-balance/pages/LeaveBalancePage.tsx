@@ -52,7 +52,7 @@ export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<LeaveBalance>
-      live={LEAVE_LIVE}
+      live={LEAVE_LIVE} columnsKey={`leave.leave-balance.${view}`}
       title="Leave Balance" embedded={embedded} searchText={state.searchText} onSearch={peopleList ? state.setSearchText : undefined} onOpenFilter={() => state.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => state.setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { state.setFilters({}); state.setSearchText(''); }}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}

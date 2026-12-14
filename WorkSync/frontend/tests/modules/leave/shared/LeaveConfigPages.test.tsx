@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,8 @@ import LeaveTypesPage from '@/modules/leave/submodules/leave-types/pages/LeaveTy
 import HolidaysPage from '@/modules/leave/submodules/holidays/pages/HolidaysPage';
 import CompanyLeavesPage from '@/modules/leave/submodules/company-leaves/pages/CompanyLeavesPage';
 import RestrictedLeavePage from '@/modules/leave/submodules/restricted-leave/pages/RestrictedLeavePage';
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 
 const state = vi.hoisted(() => ({
   grants: new Set<string>(),

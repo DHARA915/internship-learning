@@ -1,9 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AttendanceDay } from '@/modules/attendance/submodules/attendances/types/attendance.types';
 import AttendancesPage from '@/modules/attendance/submodules/attendances/pages/AttendancesPage';
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 
 const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,

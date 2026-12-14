@@ -1,9 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AttendanceRequest } from '@/modules/attendance/submodules/requests/types/request.types';
 import AttendanceRequestsPage from '@/modules/attendance/submodules/requests/pages/AttendanceRequestsPage';
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 
 const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>, employeeId: 9 as number | null, list: vi.fn(), decide: vi.fn(), bulk: vi.fn(), remove: vi.fn(),

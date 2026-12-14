@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render as rtlRender, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LeaveBalancePage from '@/modules/leave/submodules/leave-balance/pages/LeaveBalancePage';
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 
 const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>,

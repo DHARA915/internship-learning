@@ -151,7 +151,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
 
   return (
     <ListPage<AttendanceDay>
-      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title={title} embedded={embedded}
+      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title={title} embedded={embedded} columnsKey="attendance.attendances"
       searchText={searchText} onSearch={pinned === undefined ? setSearchText : undefined} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll}
       toolbar={team && can(P.attendance.export) && <Button variant="outline" onClick={() => attendanceService.exportCsv({ ...params, view: 'team' })}>Export</Button>}
       createLabel="Create" onCreate={team && can(P.attendance.create) ? () => setForm({ mode: 'create', employeeId: pinned }) : undefined}

@@ -152,7 +152,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
 
   return (
     <ListPage<AttendanceRequest>
-      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title="Attendance Requests" embedded={embedded}
+      live={{ topic: LIVE_TOPICS.attendance, queryKey: queryKeys.attendance.all }} title="Attendance Requests" embedded={embedded} columnsKey={`attendance.requests.${tab}`}
       searchText={searchText} onSearch={pinned === undefined ? setSearchText : undefined} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll}
       createLabel="Create" onCreate={pinned === undefined && can(P.attendanceRequest.create) && employeeId !== null ? () => (tab === 'overtime' ? setForm({ mode: 'create' }) : setDayForm({ mode: 'create' })) : undefined}
       tabs={(
