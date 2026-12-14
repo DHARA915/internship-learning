@@ -21,13 +21,13 @@ describe('candidate form rules', () => {
     });
   });
 
-  it('requires a résumé on create', () => {
-    expect(problems('create', false, { resume: null }).resume).toBe('Attach the résumé');
+  it('requires a resume on create', () => {
+    expect(problems('create', false, { resume: null }).resume).toBe('Attach the resume');
   });
 
-  it('on edit, keeps the saved résumé when no new file is chosen', () => {
+  it('on edit, keeps the saved resume when no new file is chosen', () => {
     expect(problems('edit', true, { resume: null })).toEqual({});
-    expect(problems('edit', false, { resume: null }).resume).toBe('Attach the résumé');
+    expect(problems('edit', false, { resume: null }).resume).toBe('Attach the resume');
   });
 
   it('a rejected status needs a reason; any other status must not carry one', () => {

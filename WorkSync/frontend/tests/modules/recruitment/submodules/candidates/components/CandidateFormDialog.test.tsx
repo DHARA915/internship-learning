@@ -44,11 +44,11 @@ describe('Add Candidate', () => {
     render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText("Enter the candidate's name")).toBeInTheDocument();
-    expect(screen.getByText('Attach the résumé')).toBeInTheDocument();
+    expect(screen.getByText('Attach the resume')).toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('sends the exact payload with the résumé attached', async () => {
+  it('sends the exact payload with the resume attached', async () => {
     render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await pick(/Recruitment/, 'Backend Engineer - Round 1 (Backend Engineer)');
     await userEvent.type(screen.getByLabelText(/Name/), ' Nina Patel ');

@@ -72,7 +72,7 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
         <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}>
           <p className="text-sm">
-            <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View résumé</a>
+            <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View resume</a>
             {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}
           </p>
         </RecordDetailDialog>

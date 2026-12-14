@@ -6,7 +6,7 @@ import type { Candidate, CandidateInput, CandidateNote, CandidatePage, Candidate
 const api = endpoints.recruitment;
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
 
-/** Multipart body: the form as JSON in `data`, plus the résumé (required on create; kept as-is on edit when no new file is sent). */
+/** Multipart body: the form as JSON in `data`, plus the resume (required on create; kept as-is on edit when no new file is sent). */
 const form = (input: CandidateInput, file?: File | null) => {
   const body = new FormData();
   body.append('data', JSON.stringify(input));

@@ -27,7 +27,7 @@ function checkApplicationWindow(recruitment: { start_date: string | null; end_da
 }
 const NOT_FOUND = 'This candidate no longer exists. Reload the list to see the current ones.';
 
-/** Multipart form: `data` (JSON) and a résumé file (required on create; kept as-is on edit when no new file is sent). */
+/** Multipart form: `data` (JSON) and a resume file (required on create; kept as-is on edit when no new file is sent). */
 type FormBody = { data?: unknown; file?: Express.Multer.File };
 
 const fileUrl = (file: Express.Multer.File) => `/uploads/candidate-resumes/${path.basename(file.path)}`;
@@ -62,7 +62,7 @@ export const candidateService = {
     return findOr404(ctx, id);
   },
 
-  /** Adds a candidate to an open recruitment's initial stage; requires a résumé and a unique email per recruitment. */
+  /** Adds a candidate to an open recruitment's initial stage; requires a resume and a unique email per recruitment. */
   async create(actor: Actor, { data, file }: FormBody) {
     try {
       accessService.require(actor.access, keys.create);
@@ -77,7 +77,7 @@ export const candidateService = {
       if (await repo.emailTaken(input.recruitment_id, input.email)) {
         throw invalid({ email: 'A candidate with this email has already applied for this recruitment.' });
       }
-      if (!file) throw AppError.unprocessable('Attach the résumé', { resume: 'Attach the résumé' });
+      if (!file) throw AppError.unprocessable('Attach the resume', { resume: 'Attach the resume' });
       const { recruitment_id, name, email, phone, source_id, cover_note } = input;
       const id = await repo.create({ recruitment_id, stage_id: stage.id, name, email, phone, source_id, resume_url: fileUrl(file), cover_note }, actor.userId);
       await audit(actor, 'candidate', 'create', id, { name, recruitment_id });
@@ -89,7 +89,7 @@ export const candidateService = {
     }
   },
 
-  /** Updates a candidate's details and status; replaces the résumé file when a new one is sent, stamps `hired_at` on first becoming hired. */
+  /** Updates a candidate's details and status; replaces the resume file when a new one is sent, stamps `hired_at` on first becoming hired. */
   async update(actor: Actor, id: number, { data, file }: FormBody) {
     try {
       const ctx = accessService.require(actor.access, keys.edit);
@@ -112,7 +112,7 @@ export const candidateService = {
     }
   },
 
-  /** Deletes a candidate and its résumé file. */
+  /** Deletes a candidate and its resume file. */
   async remove(actor: Actor, id: number) {
     const ctx = accessService.require(actor.access, keys.delete);
     const candidate = await findOr404(ctx, id);

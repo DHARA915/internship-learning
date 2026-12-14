@@ -3,7 +3,7 @@ import { CANDIDATE_STATUSES } from '../types/candidate.types';
 
 /**
  * Add Candidate / Edit Candidate (one schema, two modes). The recruitment is fixed at create and never edited afterwards (its stage moves only on the
- * Pipeline board). A résumé is required on create; on edit it may be left as the one already on file. A Rejected status needs a reason; any other must not carry one.
+ * Pipeline board). A resume is required on create; on edit it may be left as the one already on file. A Rejected status needs a reason; any other must not carry one.
  */
 export const candidateSchema = (mode: 'create' | 'edit', hasSavedResume: boolean) => z.object({
   recruitment_id: z.string().min(1, 'Choose a recruitment'),
@@ -16,8 +16,8 @@ export const candidateSchema = (mode: 'create' | 'edit', hasSavedResume: boolean
   status: z.enum(CANDIDATE_STATUSES),
   rejection_reason_id: z.string(),
 }).superRefine((value, context) => {
-  if (mode === 'create' && !value.resume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the résumé' });
-  if (mode === 'edit' && !value.resume && !hasSavedResume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the résumé' });
+  if (mode === 'create' && !value.resume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the resume' });
+  if (mode === 'edit' && !value.resume && !hasSavedResume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the resume' });
   if (mode === 'edit' && value.status === 'rejected' && !value.rejection_reason_id) context.addIssue({ code: 'custom', path: ['rejection_reason_id'], message: 'Choose why the candidate was rejected' });
   if (mode === 'edit' && value.status !== 'rejected' && value.rejection_reason_id) context.addIssue({ code: 'custom', path: ['rejection_reason_id'], message: 'A rejection reason only applies when the status is Rejected' });
 });

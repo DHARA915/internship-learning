@@ -151,8 +151,8 @@ export const uploadAssetImage = singleUpload({
   invalid: 'Upload a JPG, PNG or WebP image', tooBig: 'Image must be 5 MB or smaller', missing: 'Choose an image to upload',
 });
 
-/** Candidate form: a `data` JSON field and a résumé (required on create; an edit may keep the one already on file, so the file itself is optional here and the service checks). */
+/** Candidate form: a `data` JSON field and a resume (required on create; an edit may keep the one already on file, so the file itself is optional here and the service checks). */
 export const uploadCandidateForm = singleUpload({
   field: 'resume', dir: CANDIDATE_RESUME_DIR, types: RESUME_TYPES, maxBytes: RESUME_MAX_BYTES, fields: 1, fieldSize: 32 * 1024, optional: true,
-  invalid: 'Upload a PDF or Word file', tooBig: 'Résumé must be 5 MB or smaller', missing: 'Attach the résumé',
+  invalid: 'Upload a PDF or Word file', tooBig: 'Resume must be 5 MB or smaller', missing: 'Attach the resume',
 });

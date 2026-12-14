@@ -64,12 +64,12 @@ describe('PipelineBoard', () => {
     expect(screen.getByText('No stages to show. Add stages to this recruitment first.')).toBeInTheDocument();
   });
 
-  it('clicking a card opens its details, résumé link and cover note, view-only', async () => {
+  it('clicking a card opens its details, resume link and cover note, view-only', async () => {
     render(<PipelineBoard recruitmentId={9} canEdit canApprove />);
     await userEvent.click(screen.getByText('Nina Patel'));
     const dialog = screen.getByRole('dialog', { name: 'Nina Patel' });
     expect(dialog).toHaveTextContent('nina@example.com');
     expect(dialog).toHaveTextContent('Excited about this role.');
-    expect(screen.getByRole('link', { name: 'View résumé' })).toHaveAttribute('href', '/uploads/candidate-resumes/abc.pdf');
+    expect(screen.getByRole('link', { name: 'View resume' })).toHaveAttribute('href', '/uploads/candidate-resumes/abc.pdf');
   });
 });

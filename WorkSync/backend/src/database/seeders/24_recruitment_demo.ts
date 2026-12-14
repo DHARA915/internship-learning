@@ -5,7 +5,7 @@ import { CANDIDATE_RESUME_DIR } from '../../config/uploads.js';
 import { today } from '../../utils/date.js';
 
 const RESUME_FILE = 'demo-resume.pdf';
-/** The smallest PDF that opens: a one-page placeholder résumé, shared by every demo candidate. */
+/** The smallest PDF that opens: a one-page placeholder resume, shared by every demo candidate. */
 const PDF = '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 48>>stream\nBT /F1 14 Tf 20 60 Td (Demo candidate resume) Tj ET\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n';
 
 /** `base` (YYYY-MM-DD) plus/minus `days`, as YYYY-MM-DD. */

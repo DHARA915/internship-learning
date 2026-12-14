@@ -71,7 +71,7 @@ export function CandidateFormDialog({ target, onClose }: Props) {
   const reasons = useRecruitmentList(rejectionReasonList, { active: 'true' }, !!target && mode === 'edit');
   const reasonOptions = (reasons.data ?? []).map((reason) => ({ value: String(reason.id), label: reason.name }));
 
-  const saved = editing && hasSavedResume.current ? [{ id: editing.id, name: 'Résumé on file', url: editing.resume_url }] : [];
+  const saved = editing && hasSavedResume.current ? [{ id: editing.id, name: 'Resume on file', url: editing.resume_url }] : [];
   const mutations = useCandidateMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
 
@@ -132,7 +132,7 @@ export function CandidateFormDialog({ target, onClose }: Props) {
               )}
 
               <Controller control={control} name="resume" render={({ field, fieldState }) => (
-                <FieldWrapper id="candidate-resume" label="Résumé" required={mode === 'create'} error={fieldState.error?.message} className="sm:col-span-2">
+                <FieldWrapper id="candidate-resume" label="Resume" required={mode === 'create'} error={fieldState.error?.message} className="sm:col-span-2">
                   <FileDrop id="candidate-resume" files={field.value ? [field.value] : []} onChange={(files) => field.onChange(files[0] ?? null)}
                     saved={saved} onRemoveSaved={() => { hasSavedResume.current = false; setValue('resume', null); }}
                     types={RESUME_TYPES} accept=".pdf,.doc,.docx" maxBytes={RESUME_MAX_BYTES} maxFiles={1} invalid={!!fieldState.error} />

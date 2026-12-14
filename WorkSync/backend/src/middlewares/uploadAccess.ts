@@ -40,7 +40,7 @@ export async function uploadAccess(req: Request, _res: Response, next: NextFunct
     await myAssetService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
     return next();
   }
-  // Candidate résumés: only users whose Candidates view scope reaches that candidate.
+  // Candidate resumes: only users whose Candidates view scope reaches that candidate.
   if (req.path.startsWith('/candidate-resumes/')) {
     await candidateService.requireFileAccess(await loadAccess(req), `/uploads${req.path}`);
     return next();

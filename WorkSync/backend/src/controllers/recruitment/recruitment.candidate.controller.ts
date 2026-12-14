@@ -13,7 +13,7 @@ export const candidateController = {
   async list(req: Request, res: Response) { res.json(await candidateService.list(await loadAccess(req), res.locals.query as CandidateQuery)); },
   /** One candidate by id. */
   async get(req: Request, res: Response) { res.json(await candidateService.get(await loadAccess(req), idParam(req, 'Candidate'))); },
-  /** Creates a candidate (multipart: JSON `data` plus the résumé file). */
+  /** Creates a candidate (multipart: JSON `data` plus the resume file). */
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await candidateService.create(await actor(req), form(req))); },
   /** Updates a candidate's details and status. */
   async update(req: Request, res: Response) { res.json(await candidateService.update(await actor(req), idParam(req, 'Candidate'), form(req))); },

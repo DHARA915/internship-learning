@@ -116,10 +116,10 @@ describe('Candidates: create', () => {
     expect(publish).toHaveBeenCalledWith('recruitment');
   });
 
-  it('refuses without a résumé', async () => {
+  it('refuses without a resume', async () => {
     const res = await create(await allScope(), CREATE_FORM, false);
     expect(res.status).toBe(422);
-    expect(res.body.errors.resume).toMatch(/résumé/);
+    expect(res.body.errors.resume).toMatch(/resume/);
     expect(candidates.create).not.toHaveBeenCalled();
   });
 

@@ -96,7 +96,7 @@ export default function CandidatesPage() {
           ]}>
           <div className="grid gap-4">
             <p className="text-sm">
-              <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View résumé</a>
+              <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View resume</a>
               {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}
             </p>
             {viewed.status === 'rejected' && viewed.rejection_reason_name && (
