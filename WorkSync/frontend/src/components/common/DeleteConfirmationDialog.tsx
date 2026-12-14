@@ -4,6 +4,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { PageLoader } from '@/components/common/PageLoader';
+import { FormField } from '@/components/common/form-field';
 
 /** One kind of related record, with its count and, when known, who they are (shown on request, not forced into view). */
 export interface DeleteUsageGroup {
@@ -90,11 +91,8 @@ export function DeleteConfirmationDialog({ open, recordLabel, loading, busy, blo
               ) : (
                 <div className="space-y-2">
                   {CHECKS.map((label, index) => (
-                    <label key={label} className="flex items-start gap-2 text-sm text-foreground">
-                      <input type="checkbox" className="mt-0.5 shrink-0" checked={checked[index]}
-                        onChange={() => setChecked((previousChecked) => previousChecked.map((value, checkIndex) => (checkIndex === index ? !value : value)))} />
-                      <span>{label}</span>
-                    </label>
+                    <FormField key={label} type="checkbox" name={`delete-confirmation-check-${index}`} label={label} value={checked[index]}
+                      onChange={(value) => setChecked((previousChecked) => previousChecked.map((previousValue, checkIndex) => (checkIndex === index ? value : previousValue)))} />
                   ))}
                 </div>
               )}
