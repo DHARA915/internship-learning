@@ -6,6 +6,7 @@ const optionalId = id.optional().catch(undefined);
 const optionalIdField = z.number().int().positive().nullish().transform((value) => value ?? null);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
+const requiredIsoDate = z.string({ error: 'Enter the application closing date' }).regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 
 /** Open Jobs list: search, status/department/position/employment-type filters, closing-date range and paging. */
 export const openJobQuerySchema = z.object({
@@ -37,11 +38,11 @@ export const openJobSchema = z.object({
   employment_type: z.enum(EMPLOYMENT_TYPES, { error: 'Choose the employment type' }),
   status: z.enum(OPEN_JOB_STATUSES, { error: 'Choose a status' }),
   location: optionalText(150),
-  experience_min: z.number().int().min(0).max(60).nullish().transform((value) => value ?? null),
+  experience_min: z.number({ error: 'Enter the minimum years of experience' }).int('Use a whole number of years').min(0, 'Enter at least 0 years').max(60, 'Use at most 60 years'),
   experience_max: z.number().int().min(0).max(60).nullish().transform((value) => value ?? null),
   description: optionalText(5000),
   requirements: optionalText(5000),
-  closing_date: isoDate.nullish().transform((value) => value || null),
+  closing_date: requiredIsoDate,
 }).superRefine(experienceRange);
 export type OpenJobInput = z.infer<typeof openJobSchema>;
 

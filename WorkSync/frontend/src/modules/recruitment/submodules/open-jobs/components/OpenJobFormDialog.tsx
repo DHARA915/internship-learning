@@ -34,9 +34,11 @@ export function OpenJobFormDialog({ target, onClose }: { target: OpenJobFormTarg
   );
 }
 
+const today = () => new Date().toISOString().slice(0, 10);
+
 function Body({ target, onClose }: { target: NonNullable<OpenJobFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.job : null;
-  const resolver = useMemo(() => zodResolver(openJobSchema), []);
+  const resolver = useMemo(() => zodResolver(openJobSchema(editing?.closing_date ?? null)), [editing]);
   const { control, handleSubmit, setError, setValue } = useForm<OpenJobValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
   const mutations = useOpenJobMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
@@ -74,9 +76,9 @@ function Body({ target, onClose }: { target: NonNullable<OpenJobFormTarget>; onC
         <ControlledField control={control} name="vacancies" type="number" label="Vacancies" required placeholder="2" />
         <ControlledField control={control} name="location" type="text" label="Location" maxLength={150} placeholder="Remote, Bengaluru ..." />
         <ControlledField control={control} name="status" type="select" label="Status" required options={OPEN_JOB_STATUS_OPTIONS} />
-        <ControlledField control={control} name="experience_min" type="number" label="Experience (min, years)" placeholder="0" />
+        <ControlledField control={control} name="experience_min" type="number" label="Experience (min, years)" required placeholder="0" />
         <ControlledField control={control} name="experience_max" type="number" label="Experience (max, years)" placeholder="5" />
-        <ControlledField control={control} name="closing_date" type="date" label="Closing Date" help="Leave empty when the vacancy has no closing date." />
+        <ControlledField control={control} name="closing_date" type="date" label="Closing Date" required min={today()} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <ControlledField control={control} name="requirements" type="textarea" label="Requirements" rows={3} maxLength={5000} placeholder="Skills and qualifications" className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />

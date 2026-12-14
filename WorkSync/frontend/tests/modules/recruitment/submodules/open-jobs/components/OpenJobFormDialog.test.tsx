@@ -42,10 +42,12 @@ describe('Create open job', () => {
     await pick(/Employment Type/, 'Full-Time');
     await userEvent.clear(screen.getByLabelText(/Vacancies/));
     await userEvent.type(screen.getByLabelText(/Vacancies/), '2');
+    await userEvent.type(screen.getByLabelText(/Experience \(min, years\)/), '0');
+    await userEvent.type(screen.getByLabelText(/Closing Date/), '2027-03-01');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
       title: 'Backend Engineer', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
-      location: null, experience_min: null, experience_max: null, description: null, requirements: null, closing_date: null,
+      location: null, experience_min: 0, experience_max: null, description: null, requirements: null, closing_date: '2027-03-01',
     }, expect.anything());
   });
 
@@ -70,6 +72,8 @@ describe('Create open job', () => {
     render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText(/Job Title/), 'X');
     await pick(/Employment Type/, 'Full-Time');
+    await userEvent.type(screen.getByLabelText(/Experience \(min, years\)/), '0');
+    await userEvent.type(screen.getByLabelText(/Closing Date/), '2027-03-01');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/already exists/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();

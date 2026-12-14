@@ -1,9 +1,14 @@
 import { z } from 'zod';
 
 const isBlank = (value: string) => value.trim() === '';
+const today = () => new Date().toISOString().slice(0, 10);
 
-/** An open job as the form holds it: numbers are typed text (they become numbers on save), matching the server's rules so a mistake shows under its field before anything is sent. */
-export const openJobSchema = z.object({
+/**
+ * An open job as the form holds it: numbers are typed text (they become numbers on save), matching the server's rules so a mistake shows
+ * under its field before anything is sent. `originalClosingDate` is the job's own closing date when editing (null when creating): a newly
+ * chosen date can never be in the past, but a date already on the job is left alone until someone actually picks a different one.
+ */
+export const openJobSchema = (originalClosingDate: string | null = null) => z.object({
   title: z.string().trim().min(1, 'Enter the job title').max(150, 'Use at most 150 characters'),
   department_id: z.string(),
   job_position_id: z.string(),
@@ -24,9 +29,14 @@ export const openJobSchema = z.object({
   else if (vacancies > 999) problem('vacancies', 'Use at most 999 vacancies');
   const min = value.experience_min ? Number(value.experience_min) : null;
   const max = value.experience_max ? Number(value.experience_max) : null;
-  if (value.experience_min && (!Number.isInteger(min) || min! < 0)) problem('experience_min', 'Enter a whole number of years');
+  if (isBlank(value.experience_min)) problem('experience_min', 'Enter the minimum years of experience (0 if none)');
+  else if (!Number.isInteger(min) || min! < 0) problem('experience_min', 'Enter a whole number of years');
   if (value.experience_max && (!Number.isInteger(max) || max! < 0)) problem('experience_max', 'Enter a whole number of years');
   if (min !== null && max !== null && max < min) problem('experience_max', 'The maximum cannot be below the minimum');
+  if (isBlank(value.closing_date)) problem('closing_date', 'Enter the application closing date');
+  else if (value.closing_date !== originalClosingDate && value.closing_date < today()) {
+    problem('closing_date', `Choose a closing date that is today or later; ${value.closing_date} has already passed.`);
+  }
 });
 
 export interface OpenJobValues {

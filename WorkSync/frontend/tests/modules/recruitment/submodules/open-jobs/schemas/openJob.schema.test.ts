@@ -5,15 +5,21 @@ const VALID: OpenJobValues = {
   title: 'Backend Engineer', department_id: '1', job_position_id: '2', vacancies: '2', employment_type: 'full_time', status: 'draft',
   location: 'Remote', experience_min: '1', experience_max: '4', description: '', requirements: '', closing_date: '2027-03-01',
 };
-const problems = (patch: Partial<OpenJobValues>) => {
-  const result = openJobSchema.safeParse({ ...VALID, ...patch });
+const problems = (patch: Partial<OpenJobValues>, originalClosingDate: string | null = null) => {
+  const result = openJobSchema(originalClosingDate).safeParse({ ...VALID, ...patch });
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
 };
 
 describe('open job form rules', () => {
-  it('accepts a complete job, with department and job position optional', () => {
+  it('accepts a complete job, with department, job position, location and max experience optional', () => {
     expect(problems({})).toEqual({});
-    expect(problems({ department_id: '', job_position_id: '', location: '', experience_min: '', experience_max: '', closing_date: '' })).toEqual({});
+    expect(problems({ department_id: '', job_position_id: '', location: '', experience_max: '' })).toEqual({});
+  });
+
+  it('requires the minimum experience and the closing date', () => {
+    expect(problems({ experience_min: '' }).experience_min).toBe('Enter the minimum years of experience (0 if none)');
+    expect(problems({ experience_min: '0' })).toEqual({});
+    expect(problems({ closing_date: '' }).closing_date).toBe('Enter the application closing date');
   });
 
   it('says what is missing under each field', () => {
@@ -32,5 +38,11 @@ describe('open job form rules', () => {
   it('refuses a maximum experience below the minimum', () => {
     expect(problems({ experience_min: '5', experience_max: '2' }).experience_max).toBe('The maximum cannot be below the minimum');
     expect(problems({ experience_min: '2', experience_max: '5' })).toEqual({});
+  });
+
+  it('refuses a newly chosen closing date in the past, but keeps a job\'s own past closing date until it is actually changed', () => {
+    expect(problems({ closing_date: '2020-01-01' }).closing_date).toBe('Choose a closing date that is today or later; 2020-01-01 has already passed.');
+    expect(problems({ closing_date: '2020-01-01' }, '2020-01-01')).toEqual({});
+    expect(problems({ closing_date: '2020-02-02' }, '2020-01-01').closing_date).toBe('Choose a closing date that is today or later; 2020-02-02 has already passed.');
   });
 });

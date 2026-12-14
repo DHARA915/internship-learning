@@ -9,5 +9,9 @@ export const additionalInfoFieldSchema = z.object({
   is_required: z.boolean(),
   is_active: z.boolean(),
   sort_order: z.string(),
+}).superRefine((value, context) => {
+  if (value.field_type !== 'select') return;
+  const lines = value.options.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 2) context.addIssue({ code: 'custom', path: ['options'], message: 'A dropdown needs at least 2 options' });
 });
 export type AdditionalInfoFieldValues = z.infer<typeof additionalInfoFieldSchema>;

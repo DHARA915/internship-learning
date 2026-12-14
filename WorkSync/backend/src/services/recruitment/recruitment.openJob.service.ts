@@ -15,6 +15,14 @@ async function findOr404(id: number) {
   return job;
 }
 
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** A newly chosen closing date can never be in the past; a date already on the job (set before today) is left as it is until someone picks a different one. */
+function checkClosingDate(closingDate: string, previousClosingDate?: string | null) {
+  if (closingDate === previousClosingDate) return;
+  if (closingDate < today()) throw invalid({ closing_date: `Choose a closing date that is today or later; ${closingDate} has already passed.` });
+}
+
 /** The chosen department and job position must still exist (someone may have removed them while the form was open). */
 async function checkReferences(departmentId: number | null, jobPositionId: number | null) {
   const errors: Record<string, string> = {};
@@ -42,6 +50,7 @@ export const openJobService = {
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = openJobSchema.parse(body);
+    checkClosingDate(input.closing_date);
     await checkReferences(input.department_id, input.job_position_id);
     const code = await repo.nextCode();
     const id = await repo.create({ ...input, code }, actor.userId);
@@ -55,6 +64,7 @@ export const openJobService = {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
     const input = openJobSchema.parse(body);
+    checkClosingDate(input.closing_date, current.closing_date);
     await checkReferences(input.department_id, input.job_position_id);
     const unpublish = current.is_published && input.status !== 'open';
     await repo.update(id, input, unpublish);

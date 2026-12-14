@@ -47,4 +47,14 @@ describe('Additional info field form', () => {
     expect(await screen.findByText('Label is required')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Order/)).not.toBeInTheDocument();
   });
+
+  it('a Dropdown needs at least 2 options', async () => {
+    render(<AdditionalInfoFieldFormDialog target="new" onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/Label/), 'Hobby');
+    await pick(/^Type$/, 'Dropdown');
+    await userEvent.type(screen.getByLabelText(/Options/), 'Reading');
+    await userEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(await screen.findByText('A dropdown needs at least 2 options')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Order/)).not.toBeInTheDocument();
+  });
 });
