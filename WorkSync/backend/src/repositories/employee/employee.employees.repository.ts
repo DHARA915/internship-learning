@@ -175,6 +175,32 @@ export const employeeRepository = {
     return db('employees').whereIn('id', ids).update({ is_active: isActive, updated_at: db.fn.now() });
   },
 
+  /** Names of these employees, for the delete-confirmation dialog's label. */
+  async names(ids: number[]): Promise<string[]> {
+    return db('employees as e').whereIn('e.id', ids).orderBy('e.first_name').select(db.raw(`${FULL_NAME} as full_name`)).then((rows) => rows.map((row) => row.full_name as string));
+  },
+
+  /** What deleting these employees would remove along with them: every record their id cascades to, counted across all of them. */
+  async usage(ids: number[]): Promise<{
+    notes: number; documents: number; history: number; contracts: number; shiftRequests: number; workTypeRequests: number; documentRequests: number;
+    workSchedules: number; rosterEntries: number; attendances: number; leaveRequests: number; leaveBalances: number; disciplinaryActions: number;
+  }> {
+    const countIn = (table: string) => db(table).whereIn('employee_id', ids).count<{ count: string }[]>('employee_id as count').first().then((row) => Number(row?.count ?? 0));
+    const [
+      notes, documents, history, contracts, shiftRequests, workTypeRequests, documentRequests,
+      rotatingShifts, rotatingWorkTypes, rosterEntries, attendances, leaveRequests, leaveBalances, disciplinaryActions,
+    ] = await Promise.all([
+      countIn('employee_notes'), countIn('employee_documents'), countIn('employee_history'), countIn('employee_contracts'),
+      countIn('shift_requests'), countIn('work_type_requests'), countIn('document_request_items'),
+      countIn('rotating_shift_assigns'), countIn('rotating_work_type_assigns'), countIn('shift_roster_entries'),
+      countIn('attendances'), countIn('leave_requests'), countIn('leave_balances'), countIn('disciplinary_action_employees'),
+    ]);
+    return {
+      notes, documents, history, contracts, shiftRequests, workTypeRequests, documentRequests,
+      workSchedules: rotatingShifts + rotatingWorkTypes, rosterEntries, attendances, leaveRequests, leaveBalances, disciplinaryActions,
+    };
+  },
+
   /** Deletes employees; returns their photo paths so the files can be removed. */
   async remove(ids: number[]): Promise<{ deleted: number; photos: string[] }> {
     const photos: string[] = await db('employees').whereIn('id', ids).whereNotNull('photo_url').pluck('photo_url');

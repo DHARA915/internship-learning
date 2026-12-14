@@ -32,6 +32,10 @@ export const useScopedLookups = (permission: string | undefined): { data: Scoped
   return { data };
 };
 
+/** What deleting these employees would affect (the delete-confirmation dialog). Empty `ids` asks for nothing. */
+export const useEmployeeUsage = (ids: number[]) =>
+  useQuery({ queryKey: queryKeys.employees.usage(ids), queryFn: () => employeeService.usage(ids), enabled: ids.length > 0 });
+
 /** Badge ID suggestion for a new employee (always fresh). */
 export const useNextBadge = (enabled: boolean) =>
   useQuery({ queryKey: [...queryKeys.employees.all, 'next-badge'], queryFn: employeeService.nextBadge, enabled, staleTime: 0, gcTime: 0 });

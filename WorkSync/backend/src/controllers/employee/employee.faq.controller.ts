@@ -34,6 +34,10 @@ export const faqController = {
   async removeCategory(req: Request, res: Response) {
     res.json(await service.removeCategory(await actor(req), idParam(req)));
   },
+  /** What deleting an FAQ category would affect, for the delete-confirmation dialog. */
+  async categoryUsage(req: Request, res: Response) {
+    res.json(await service.categoryUsage(await loadAccess(req), idParam(req)));
+  },
   /** Lists FAQs of one category. */
   async categoryFaqs(req: Request, res: Response) {
     res.json({ data: await service.faqs(await loadAccess(req), { ...(res.locals.query as FaqQuery), categoryId: idParam(req) }) });

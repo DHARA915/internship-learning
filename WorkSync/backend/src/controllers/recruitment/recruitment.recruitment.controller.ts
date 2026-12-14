@@ -15,6 +15,8 @@ export const recruitmentController = {
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await recruitmentService.create(await actor(req), req.body)); },
   /** Updates a recruitment's details and status. */
   async update(req: Request, res: Response) { res.json(await recruitmentService.update(await actor(req), idParam(req, 'Recruitment'), req.body)); },
+  /** What deleting a recruitment would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) { res.json(await recruitmentService.usage(await loadAccess(req), idParam(req, 'Recruitment'))); },
   /** Deletes a recruitment. */
   async remove(req: Request, res: Response) { res.json(await recruitmentService.remove(await actor(req), idParam(req, 'Recruitment'))); },
 

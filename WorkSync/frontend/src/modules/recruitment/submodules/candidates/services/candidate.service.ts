@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { Candidate, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone } from '../types/candidate.types';
 
 const api = endpoints.recruitment;
@@ -20,6 +21,7 @@ export const candidateService = {
   async get(id: number): Promise<Candidate> { return (await httpClient.get<Candidate>(api.candidate(id))).data; },
   async create(input: CandidateInput, file: File): Promise<Candidate> { return (await httpClient.post<Candidate>(api.candidates, form(input, file), multipart)).data; },
   async update(id: number, input: CandidateInput, file?: File | null): Promise<Candidate> { return (await httpClient.put<Candidate>(api.candidate(id), form(input, file), multipart)).data; },
+  async usage(id: number): Promise<DeleteUsage> { return (await httpClient.get<DeleteUsage>(api.candidateUsage(id))).data; },
   async remove(id: number): Promise<void> { await httpClient.delete(api.candidate(id)); },
 
   async listNotes(id: number): Promise<CandidateNote[]> { return (await httpClient.get<CandidateNote[]>(api.candidateNotes(id))).data; },

@@ -19,6 +19,8 @@ export const assetController = {
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await assetService.create(await actor(req), req.body)); },
   /** Updates an asset's details. */
   async update(req: Request, res: Response) { res.json(await assetService.update(await actor(req), idParam(req, 'Asset'), req.body)); },
+  /** What deleting an asset would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) { res.json(await assetService.usage(await loadAccess(req), idParam(req, 'Asset'))); },
   /** Deletes an asset; blocked while any item is with an employee or was ever handed over. */
   async remove(req: Request, res: Response) { res.json(await assetService.remove(await actor(req), idParam(req, 'Asset'))); },
   /** Lists the items (units) of one asset. */

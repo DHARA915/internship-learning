@@ -33,6 +33,11 @@ export const faqRepository = {
     return db('faq_categories').where({ id }).del();
   },
 
+  /** The questions a category's FAQs would take with them if it were deleted. */
+  async categoryFaqQuestions(id: number): Promise<string[]> {
+    return db('faqs').where({ category_id: id }).orderBy('id', 'desc').pluck('question');
+  },
+
   /** FAQs of one category, or of every category (search across all). Search matches the question or the answer; tags narrow it (any of them). */
   async faqs(queryBuilder: { categoryId?: number; search?: string; tagIds?: number[] }): Promise<Faq[]> {
     const query = db('faqs as f').join('faq_categories as c', 'c.id', 'f.category_id')

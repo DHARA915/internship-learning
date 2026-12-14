@@ -8,6 +8,10 @@ export const usePolicies = (params: { search?: string }) =>
 export const usePolicy = (id: number | null) =>
   useQuery({ queryKey: queryKeys.policies.detail(id ?? 0), queryFn: () => policyService.get(id!), enabled: !!id });
 
+/** What deleting one policy would affect (the delete-confirmation dialog). */
+export const usePolicyUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.policies.usage(id ?? 0), queryFn: () => policyService.usage(id!), enabled: !!id });
+
 /** How many employees an audience reaches (form preview). Off while nothing is picked. */
 export const useAudiencePreview = (audience: AudienceIds, enabled: boolean) =>
   useQuery({

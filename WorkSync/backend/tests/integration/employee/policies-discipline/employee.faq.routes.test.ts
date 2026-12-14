@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/employee/employee.faq.repository.js', () => ({
   faqRepository: {
     transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({})),
-    categories: vi.fn(async () => []), findCategory: vi.fn(), createCategory: vi.fn(async () => 3), updateCategory: vi.fn(), removeCategory: vi.fn(),
+    categories: vi.fn(async () => []), findCategory: vi.fn(), createCategory: vi.fn(async () => 3), updateCategory: vi.fn(), removeCategory: vi.fn(), categoryFaqQuestions: vi.fn(async () => []),
     faqs: vi.fn(async () => []), findFaq: vi.fn(), createFaq: vi.fn(async () => 9), updateFaq: vi.fn(), setTags: vi.fn(), removeFaq: vi.fn(),
     tags: vi.fn(async () => []), createTag: vi.fn(async (row: object) => ({ id: 4, ...row })), missingTags: vi.fn(async () => []), tagCount: vi.fn(async () => 1),
     findTag: vi.fn(), updateTag: vi.fn(), removeTag: vi.fn(async () => 2),
@@ -100,6 +100,19 @@ describe('/api/faq', () => {
     expect((await agent.delete('/api/faq/faqs/9')).status).toBe(200);
     const del = await agent.delete('/api/faq/categories/3');
     expect(del.body).toEqual({ deleted: 1, faqs: 2 });
+  });
+
+  it('reports the FAQs a category would take with it, for the delete-confirmation dialog', async () => {
+    repo.categoryFaqQuestions.mockResolvedValue(['How do I apply for leave?', 'What is the notice period?']);
+    const res = await (await signedIn(items)).get('/api/faq/categories/3/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: 'Leave', blocked: [],
+      related: [{ key: 'faqs', label: 'FAQs', count: 2, items: [{ label: 'How do I apply for leave?' }, { label: 'What is the notice period?' }] }],
+    });
+    expect((await (await signedIn(EMPLOYEE)).get('/api/faq/categories/3/usage')).status).toBe(403);
+    repo.findCategory.mockResolvedValueOnce(undefined as never);
+    expect((await (await signedIn(items)).get('/api/faq/categories/77/usage')).status).toBe(404);
   });
 
   it('creates tags with a colour and answers 404 for missing records', async () => {

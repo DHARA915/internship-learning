@@ -12,6 +12,7 @@ candidateRouter.get('/', authorize(keys.candidate.view), validateQuery(candidate
 candidateRouter.post('/', authorize(keys.candidate.create), uploadCandidateForm, candidateController.create);
 candidateRouter.get('/:id', authorize(keys.candidate.view), candidateController.get);
 candidateRouter.put('/:id', authorize(keys.candidate.edit), uploadCandidateForm, candidateController.update);
+candidateRouter.get('/:id/usage', authorize(keys.candidate.delete), candidateController.usage);
 candidateRouter.delete('/:id', authorize(keys.candidate.delete), candidateController.remove);
 
 candidateRouter.get('/:id/notes', authorize(keys.candidate.view), candidateController.listNotes);

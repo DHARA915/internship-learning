@@ -148,6 +148,23 @@ describe('/api/policies', () => {
     expect((await (await signedIn(HR_MANAGER)).delete('/api/policies/8')).status).toBe(404);
   });
 
+  it('reports the attachments and audience a policy would take with it, for the delete-confirmation dialog', async () => {
+    repo.attachments.mockResolvedValue([{ id: 1, file_name: 'handbook.pdf' }, { id: 2, file_name: 'form.docx' }] as never);
+    repo.audience.mockResolvedValue({ employees: [{ id: 1, name: 'Olivia Reed' }], departments: [{ id: 1, name: 'Engineering' }], job_positions: [] } as never);
+    const res = await (await signedIn(HR_MANAGER)).get('/api/policies/7/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: 'Leave Policy', blocked: [],
+      related: [
+        { key: 'attachments', label: 'Attachments', count: 2, items: [{ label: 'handbook.pdf' }, { label: 'form.docx' }] },
+        { key: 'audience', label: 'Audience', count: 2 },
+      ],
+    });
+    expect((await (await signedIn(HR_EXECUTIVE)).get('/api/policies/7/usage')).status).toBe(403);
+    repo.findById.mockResolvedValueOnce(undefined as never);
+    expect((await (await signedIn(HR_MANAGER)).get('/api/policies/8/usage')).status).toBe(404);
+  });
+
   it('limits attachments to 5 per policy and checks file types', async () => {
     const agent = await signedIn();
     const pdf = Buffer.from('%PDF-1.4\n%test\n');

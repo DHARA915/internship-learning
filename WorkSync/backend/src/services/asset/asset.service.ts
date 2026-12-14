@@ -9,6 +9,7 @@ import { assetBatchRepository as batchRepo } from '../../repositories/asset/asse
 import { assetCreateSchema, assetItemSchema, assetPreviewSchema, assetUpdateSchema, type AssetItemQuery, type AssetQuery } from '../../validators/asset/asset.validator.js';
 import type { Asset, AssetDetail, AssetItem, AssetLifecycleStep, AssetPreview } from '../../types/asset/asset.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { assetsChanged, audit } from './asset.shared.js';
 
@@ -103,6 +104,22 @@ export const assetService = {
     await audit(actor, 'asset', 'update', id, { name: input.name });
     assetsChanged();
     return detailOf(id);
+  },
+
+  /** What deleting this asset would affect, for the delete-confirmation dialog: items with employees or ever handed over block it; its other items are removed along with it. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, keys.delete);
+    const asset = await findOr404(id);
+    const [withEmployees, handovers, itemCount] = await Promise.all([repo.allocatedSerials(id), repo.handovers(id), repo.itemCount(id)]);
+    return {
+      record_label: asset.name,
+      blocked: [
+        { key: 'with_employees', label: 'With Employees', count: withEmployees.length, items: withEmployees.map((serial) => ({ label: serial })) },
+        { key: 'handovers', label: 'Hand-over History', count: handovers },
+      ],
+      related: [{ key: 'items', label: 'Items', count: itemCount }],
+      blocked_hint: 'Get the items with employees returned first, or mark hand-over history items Damaged or Lost instead of deleting the asset.',
+    };
   },
 
   /** Deletes an asset; refused if any item is with an employee, or if any item was ever handed over (history stays). */

@@ -13,6 +13,10 @@ export const useRecruitment = (id: number | null) =>
 export const useRecruitmentStages = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.recruitmentStages(id ?? 0), queryFn: () => recruitmentService.listStages(id!), enabled: id !== null });
 
+/** What deleting this recruitment would affect (candidates in it, its managers and stages), for the delete-confirmation dialog. */
+export const useRecruitmentUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.recruitment.recruitmentUsage(id ?? 0), queryFn: () => recruitmentService.usage(id!), enabled: id !== null });
+
 /** What deleting this stage would affect (candidates in it, its managers), for the delete-confirmation dialog. */
 export const useStageUsage = (stageId: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.stageUsage(stageId ?? 0), queryFn: () => recruitmentService.stageUsage(stageId!), enabled: stageId !== null });

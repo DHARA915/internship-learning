@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { Faq, FaqCategory, FaqCategoryInput, FaqInput, FaqListParams, FaqTag, FaqTagInput, FaqTagListParams, FaqLoadResult, FaqTemplate } from '../types/faq.types';
 
 const faqEndpoints = endpoints.faq;
@@ -12,6 +13,7 @@ export const faqService = {
   createCategory: async (body: FaqCategoryInput) => (await httpClient.post<FaqCategory>(faqEndpoints.categories, body)).data,
   updateCategory: async (id: number, body: FaqCategoryInput) => (await httpClient.put<FaqCategory>(faqEndpoints.category(id), body)).data,
   removeCategory: async (id: number) => (await httpClient.delete<{ deleted: number; faqs: number }>(faqEndpoints.category(id))).data,
+  categoryUsage: async (id: number) => (await httpClient.get<DeleteUsage>(faqEndpoints.categoryUsage(id))).data,
 
   /** FAQs of one category, or across all categories when no category is given. */
   faqs: async ({ categoryId, search, tagIds }: FaqListParams) => {

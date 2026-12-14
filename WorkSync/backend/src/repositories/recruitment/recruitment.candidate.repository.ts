@@ -91,6 +91,16 @@ export const candidateRepository = {
     await db('candidates').where({ id }).delete();
   },
 
+  /** What deleting this candidate would remove along with it: its internal notes and skill-zone entries (both cascade away). */
+  async usage(id: number): Promise<{ noteCount: number; notes: { description: string }[]; skillZones: { name: string }[] }> {
+    const [noteCount, notes, skillZones] = await Promise.all([
+      db('candidate_notes').where({ candidate_id: id }).count<{ count: string }[]>('id as count').first(),
+      db('candidate_notes').where({ candidate_id: id }).orderBy('created_at', 'desc').limit(20).select('description'),
+      db('candidate_skill_zones as csz').join('skill_zones as sz', 'sz.id', 'csz.skill_zone_id').where('csz.candidate_id', id).orderBy('sz.name').select('sz.name'),
+    ]);
+    return { noteCount: Number(noteCount?.count ?? 0), notes, skillZones };
+  },
+
   async resumeOwner(url: string): Promise<number | undefined> {
     const row = await db('candidates').where({ resume_url: url }).first('id');
     return row?.id;

@@ -10,6 +10,7 @@ import {
   type CandidateQuery,
 } from '../../validators/recruitment/recruitment.candidate.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 
@@ -110,6 +111,21 @@ export const candidateService = {
       dropFile(file);
       throw err;
     }
+  },
+
+  /** What deleting this candidate would affect, for the delete-confirmation dialog: its notes and skill-zone entries, both removed along with it. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    const ctx = accessService.require(access, keys.delete);
+    const candidate = await findOr404(ctx, id);
+    const usage = await repo.usage(id);
+    return {
+      record_label: candidate.name,
+      blocked: [],
+      related: [
+        { key: 'notes', label: 'Notes', count: usage.noteCount, items: usage.notes.map((note) => ({ label: note.description })) },
+        { key: 'skill_zones', label: 'Skill Zones', count: usage.skillZones.length, items: usage.skillZones.map((skillZone) => ({ label: skillZone.name })) },
+      ],
+    };
   },
 
   /** Deletes a candidate and its resume file. */

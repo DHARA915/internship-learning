@@ -5,6 +5,7 @@ import { auditService } from '../audit/audit.log.service.js';
 import { faqRepository as repo } from '../../repositories/employee/employee.faq.repository.js';
 import { faqCategorySchema, faqLoadSchema, faqSchema, faqTagSchema, type FaqQuery, type FaqTagQuery } from '../../validators/employee/employee.faq.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
 
@@ -62,6 +63,18 @@ export const faqService = {
     await audit(actor, 'category_updated', 'faq_category', id, { before: before.title, after: input.title });
     return categoryOr404(id);
   },
+  /** What deleting this category would affect, for the delete-confirmation dialog: its FAQs, named, all removed with it. */
+  async categoryUsage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, PERMISSION_KEYS.faq.delete);
+    const faqCategory = await categoryOr404(id);
+    const questions = await repo.categoryFaqQuestions(id);
+    return {
+      record_label: faqCategory.title,
+      blocked: [],
+      related: [{ key: 'faqs', label: 'FAQs', count: faqCategory.faq_count, items: questions.map((question) => ({ label: question })) }],
+    };
+  },
+
   /** Deletes the category and its FAQs. */
   async removeCategory(actor: Actor, id: number) {
     accessService.require(actor.access, PERMISSION_KEYS.faq.delete);

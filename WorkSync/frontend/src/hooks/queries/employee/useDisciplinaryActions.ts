@@ -13,6 +13,10 @@ export const useDisciplinaryActionTypes = () =>
 export const useDisciplinaryOptions = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.disciplinaryActions.options(), queryFn: disciplinaryService.options, enabled, staleTime: 60_000 });
 
+/** What deleting these disciplinary actions would affect (the delete-confirmation dialog). Empty `ids` asks for nothing. */
+export const useDisciplinaryActionUsage = (ids: number[]) =>
+  useQuery({ queryKey: queryKeys.disciplinaryActions.usage(ids), queryFn: () => disciplinaryService.usage(ids), enabled: ids.length > 0 });
+
 /** Every change refreshes the list (and the form data, which lists action types). */
 export function useDisciplinaryMutations() {
   const queryClient = useQueryClient();

@@ -51,4 +51,12 @@ export const disciplinaryController = {
   async bulkRemove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), (req.body as { ids: number[] }).ids));
   },
+  /** What deleting one disciplinary action would take with it. */
+  async usage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), [idParam(req)]));
+  },
+  /** What deleting several disciplinary actions at once would take with them. */
+  async bulkUsage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), (req.body as { ids: number[] }).ids));
+  },
 };

@@ -3,6 +3,7 @@ import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type { EmployeeFormValues } from '../schemas/employee.schema';
 import { emptyEmployeeForm } from '../schemas/employee.schema';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { EmployeeDetail, EmployeeFilters, EmployeeListParams, EmployeeLookups, LookupType, EmployeePage, ScopedPeople } from '../types/employee.types';
 
 /** Form strings → API payload ('' → null, ids/numbers → numbers). */
@@ -59,6 +60,11 @@ export const employeeService = {
   async remove(ids: number[]) {
     if (ids.length === 1) await httpClient.delete(endpoints.employees.byId(ids[0]!));
     else await httpClient.post(endpoints.employees.bulkDelete, { ids });
+  },
+  /** What deleting these employees would affect, for the delete-confirmation dialog. */
+  async usage(ids: number[]): Promise<DeleteUsage> {
+    if (ids.length === 1) return (await httpClient.get<DeleteUsage>(endpoints.employees.usageOne(ids[0]!))).data;
+    return (await httpClient.post<DeleteUsage>(endpoints.employees.usage, { ids })).data;
   },
   /** Browser download of the CSV export (current filters, or the given ids). */
   exportCsv(params: Partial<EmployeeListParams> & EmployeeFilters, ids?: number[]) {

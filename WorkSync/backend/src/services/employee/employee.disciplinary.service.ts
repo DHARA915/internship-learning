@@ -9,6 +9,7 @@ import { auditService } from '../audit/audit.log.service.js';
 import { disciplinaryRepository as repo } from '../../repositories/employee/employee.disciplinary.repository.js';
 import { disciplinarySchema, type DisciplinaryInput, type DisciplinaryQuery } from '../../validators/employee/employee.disciplinary.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
 /** Multipart form: `data` (JSON) and an optional `attachment` file. */
@@ -138,6 +139,21 @@ export const disciplinaryService = {
     await repo.removeEmployee(id, employeeId);
     await audit(actor, 'employee_removed', id, { employee_id: employeeId });
     return this.get(actor.access, id);
+  },
+
+  /** What deleting these actions would take with them: the employees they are recorded against. */
+  async usage(access: ResolvedAccess, ids: number[]): Promise<DeleteUsage> {
+    const ctx = accessService.require(access, disciplinaryActionPermissions.delete);
+    const actions = await Promise.all(ids.map((id) => repo.findById(id, ctx)));
+    const found = actions.filter((action) => action && action.employees.length);
+    if (found.length !== ids.length) throw AppError.notFound(NOT_FOUND);
+    const record_label = found.length > 1 ? `${found.length} disciplinary actions` : found[0]!.action_name;
+    const employees = new Map(found.flatMap((action) => action!.employees.map((employee) => [employee.id, employee] as const)));
+    return {
+      record_label,
+      blocked: [],
+      related: [{ key: 'employees', label: 'Employees', count: employees.size, items: [...employees.values()].map((employee) => ({ label: employee.name, sublabel: employee.badge_id ?? undefined })) }],
+    };
   },
 
   /** Deletes actions whose employees are all within the delete scope. */

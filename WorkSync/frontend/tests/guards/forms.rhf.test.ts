@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
  * data to save; adding a file here is a decision that shows in review.
  */
 const SINGLE_CONTROLS = new Set([
+  'components/common/DeleteConfirmationDialog.tsx',
   'components/common/EmployeesField/EmployeePickerDialog.tsx', 'components/common/EmployeesField/EmployeesField.tsx', 'components/common/FilterDrawer/FilterDrawer.tsx',
   'components/common/Pagination.tsx', 'components/common/calendar/MonthPicker.tsx', 'components/common/dashboard/CustomizeDashboard.tsx',
   'modules/attendance/submodules/calendar/pages/AttendanceCalendarPage.tsx', 'modules/leave/submodules/calendar/pages/LeaveCalendarPage.tsx',

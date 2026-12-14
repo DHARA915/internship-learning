@@ -142,6 +142,19 @@ describe('/api/disciplinary-actions', () => {
     expect(repo.remove).toHaveBeenLastCalledWith([5, 6]);
   });
 
+  it('reports the employees a disciplinary action would take with it, and a combined label for several at once', async () => {
+    expect((await (await signedIn(HR_EXECUTIVE)).get('/api/disciplinary-actions/5/usage')).status).toBe(403);
+    const agent = await signedIn(grants('all', 'view', 'delete'));
+    const one = await agent.get('/api/disciplinary-actions/5/usage');
+    expect(one.body).toEqual({ record_label: 'Verbal Warning', blocked: [], related: [{ key: 'employees', label: 'Employees', count: 1, items: [{ label: 'Jacob', sublabel: 'E11' }] }] });
+    repo.findById.mockResolvedValueOnce(ACTION as never).mockResolvedValueOnce({ ...ACTION, id: 6, action_name: 'Late Arrival', employees: [{ id: 12, name: 'Mia', badge_id: null, photo_url: null }] } as never);
+    const many = await agent.post('/api/disciplinary-actions/usage').send({ ids: [5, 6] });
+    expect(many.body.record_label).toBe('2 disciplinary actions');
+    expect(many.body.related[0]).toEqual({ key: 'employees', label: 'Employees', count: 2, items: [{ label: 'Jacob', sublabel: 'E11' }, { label: 'Mia', sublabel: undefined }] });
+    repo.findById.mockResolvedValueOnce({ ...ACTION, employees: [] } as never);
+    expect((await agent.get('/api/disciplinary-actions/5/usage')).status).toBe(404);
+  });
+
   it('options hide login-blocking types without that permission', async () => {
     repo.options.mockResolvedValue({ action_types: [{ name: 'Verbal', ...WARNING }, { name: 'Suspension', ...SUSPENSION }], employees: [] } as never);
     const res = await (await signedIn(MANAGER)).get('/api/disciplinary-actions/options');

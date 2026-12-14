@@ -22,6 +22,7 @@ policyRouter.post('/', authorize(PERMISSION_KEYS.policy.create), c.create);
 policyRouter.get('/:id', authorize(PERMISSION_KEYS.policy.view), c.get);
 policyRouter.put('/:id', authorize(PERMISSION_KEYS.policy.edit), c.update);
 policyRouter.patch('/:id/publish', authorize(PERMISSION_KEYS.policy.publish), validate(publishSchema), c.publish);
+policyRouter.get('/:id/usage', authorize(PERMISSION_KEYS.policy.delete), c.usage);
 policyRouter.delete('/:id', authorize(PERMISSION_KEYS.policy.delete), c.remove);
 policyRouter.post('/:id/attachments', authorize(PERMISSION_KEYS.policy.edit), uploadPolicyFiles, c.addAttachments);
 policyRouter.delete('/:id/attachments/:attachmentId', authorize(PERMISSION_KEYS.policy.edit), c.removeAttachment);

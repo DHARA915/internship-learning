@@ -7,7 +7,7 @@ import RecruitmentsPage from '@/modules/recruitment/submodules/recruitments/page
 import type { Recruitment } from '@/modules/recruitment/submodules/recruitments/types/recruitment.types';
 
 const state = vi.hoisted(() => ({
-  grants: {} as Record<string, string>, rows: [] as Recruitment[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), stages: [] as unknown[],
+  grants: {} as Record<string, string>, rows: [] as Recruitment[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), stages: [] as unknown[], usage: undefined as unknown,
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
@@ -18,6 +18,7 @@ vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
     removeStage: { mutate: vi.fn(), isPending: false },
   }),
   useStageUsage: () => ({ data: undefined, isPending: false }),
+  useRecruitmentUsage: () => ({ data: state.usage, isPending: false }),
 }));
 vi.mock('@/hooks/queries/recruitment/useOpenJobs', () => ({
   useOpenJobs: () => ({ data: { data: [{ id: 9, title: 'Backend Engineer' }], total: 1, page: 1, per_page: 100 } }),
@@ -38,6 +39,7 @@ beforeEach(() => {
   state.grants = { ...MANAGER };
   state.rows = [recruitment(), recruitment({ id: 2, title: 'Round 2', open_job_title: 'Product Designer', status: 'closed' })];
   state.stages = [];
+  state.usage = { record_label: 'Round 1', blocked: [{ key: 'candidates', label: 'Candidates', count: 0, items: [] }], related: [{ key: 'managers', label: 'Recruitment Managers', count: 0 }, { key: 'stages', label: 'Pipeline Stages', count: 2 }] };
 });
 
 describe('Recruitments list', () => {
@@ -73,13 +75,26 @@ describe('Recruitments list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
   });
 
-  it('Delete names the recruitment, asks first, then deletes', async () => {
+  it('Delete names the recruitment, shows what goes with it, and deletes once every acknowledgement is ticked', async () => {
     render(<RecruitmentsPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete Round 1' }));
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete "Round 1"? This cannot be undone.');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Round 1');
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
     expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    await userEvent.click(deleteButton);
     expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('blocks deleting a recruitment that still has candidates in it', async () => {
+    state.usage = { record_label: 'Round 1', blocked: [{ key: 'candidates', label: 'Candidates', count: 4, items: [] }], related: [], blocked_hint: 'Close the recruitment instead of deleting it while it still has candidates.' };
+    render(<RecruitmentsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Round 1' }));
+    expect(await screen.findByText('Close the recruitment instead of deleting it while it still has candidates.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(state.remove).not.toHaveBeenCalled();
   });
 
   it('clicking a row opens the details window with its pipeline stages', async () => {

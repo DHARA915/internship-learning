@@ -16,6 +16,10 @@ export const useCandidateNotes = (id: number | null) =>
 export const useCandidateSkillZones = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.candidateSkillZones(id ?? 0), queryFn: () => candidateService.listSkillZones(id!), enabled: id !== null });
 
+/** What deleting a candidate would affect, for the delete-confirmation dialog. */
+export const useCandidateUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.recruitment.candidateUsage(id ?? 0), queryFn: () => candidateService.usage(id!), enabled: id !== null });
+
 /** After any change every open Candidates screen reloads (the module's `recruitment` live topic). */
 export function useCandidateMutations() {
   const queryClient = useQueryClient();

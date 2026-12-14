@@ -11,6 +11,10 @@ export const useAssets = (params: AssetParams, enabled = true) =>
 export const useAsset = (id: number | null) =>
   useQuery({ queryKey: queryKeys.assets.detail(id ?? 0), queryFn: () => assetService.get(id!), enabled: id !== null });
 
+/** What deleting one asset would affect (the delete-confirmation dialog). */
+export const useAssetUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.assets.usage(id ?? 0), queryFn: () => assetService.usage(id!), enabled: id !== null });
+
 /** The items of one asset (the details window). */
 export const useAssetItems = (id: number | null, params: AssetItemParams = {}) =>
   useQuery({ queryKey: queryKeys.assets.items(id ?? 0, params), queryFn: () => assetService.items(id!, params), enabled: id !== null, placeholderData: keepPreviousData });

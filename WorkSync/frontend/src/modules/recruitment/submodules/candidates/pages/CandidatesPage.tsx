@@ -5,11 +5,11 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { useCandidateMutations, useCandidates } from '@/hooks/queries/recruitment/useCandidates';
+import { useCandidateMutations, useCandidates, useCandidateUsage } from '@/hooks/queries/recruitment/useCandidates';
 import { useRecruitments } from '@/hooks/queries/recruitment/useRecruitments';
 import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
 import { queryKeys } from '@/hooks/queries/queryKeys';
-import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
@@ -44,6 +44,7 @@ export default function CandidatesPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Candidate | null>(null);
   const mutations = useCandidateMutations();
+  const usage = useCandidateUsage(deleting?.id ?? null);
 
   const candidates = useCandidates({
     search: search || undefined, recruitment_id: filters.recruitment_id || undefined, status: (filters.status as CandidateStatus) || undefined,
@@ -108,8 +109,9 @@ export default function CandidatesPage() {
         </RecordDetailDialog>
       )}
       <CandidateFormDialog target={form} onClose={() => setForm(null)} />
-      <ActionDialog open={!!deleting} confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)}
-        message={deleting ? `Are you sure you want to delete "${deleting.name}"? This cannot be undone.` : ''} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
+        loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </ListPage>
   );
 }

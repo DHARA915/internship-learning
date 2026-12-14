@@ -6,8 +6,8 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetBatches } from '@/hooks/queries/assets/useAssetBatches';
 import { useAssetCategories } from '@/hooks/queries/assets/useAssetCategories';
-import { useAssetMutations, useAssets } from '@/hooks/queries/assets/useAssets';
-import { ActionDialog } from '@/components/common/ActionDialog';
+import { useAssetMutations, useAssets, useAssetUsage } from '@/hooks/queries/assets/useAssets';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
@@ -38,6 +38,7 @@ export default function AssetsPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Asset | null>(null);
   const mutations = useAssetMutations();
+  const usage = useAssetUsage(deleting?.id ?? null);
 
   const assets = useAssets({
     search: search || undefined, status: filters.status || undefined, warranty: filters.warranty || undefined, category_id: filters.category_id || undefined, batch_id: filters.batch_id || undefined,
@@ -84,8 +85,9 @@ export default function AssetsPage() {
           onEdit={(asset) => { setViewing(null); setForm({ mode: 'edit', asset }); }} onDelete={setDeleting} />
       )}
       <AssetFormDialog target={form} onClose={() => setForm(null)} />
-      <ActionDialog open={!!deleting} confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)}
-        message={deleting ? `Are you sure you want to delete "${deleting.name}" and its ${deleting.total} ${deleting.total === 1 ? 'item' : 'items'}? This cannot be undone.` : ''} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
+        loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </ListPage>
   );
 }

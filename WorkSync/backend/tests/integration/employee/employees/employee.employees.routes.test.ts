@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/employee/employee.employees.repository.js', () => ({
-  employeeRepository: { list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), findById: vi.fn(), exists: vi.fn(), managerChain: vi.fn(), orgParents: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), getPhoto: vi.fn(), setPhoto: vi.fn(), nextBadgeId: vi.fn() },
+  employeeRepository: { list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), findById: vi.fn(), exists: vi.fn(), managerChain: vi.fn(), orgParents: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), names: vi.fn(), usage: vi.fn(), getPhoto: vi.fn(), setPhoto: vi.fn(), nextBadgeId: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/employee/employee.rotationAssign.repository.js', async (orig) => ({
   ...(await orig<object>()), rotationAssignRepository: { activeFor: vi.fn(async () => ({ rotation: { id: 1, name: 'Day / Evening Rotation', steps: [] }, based_on: 'after', rotate_after_days: 7, rotate_every: null })) },
@@ -163,6 +163,39 @@ describe('employee routes', () => {
     expect(accountRepository.deactivateForEmployees).toHaveBeenCalledWith([1, 2]);
     expect((await agent.post('/api/employees/bulk-delete').send({ ids: [1, 2] })).body).toEqual({ deleted: 2 });
     expect((await agent.post('/api/employees/bulk-delete').send({ ids: [] })).status).toBe(422);
+  });
+
+  it('reports what deleting one employee would affect, for the delete-confirmation dialog', async () => {
+    repo.names.mockResolvedValue(['Priya Shah']);
+    repo.usage.mockResolvedValue({
+      notes: 3, documents: 2, history: 5, contracts: 1, shiftRequests: 0, workTypeRequests: 0, documentRequests: 1,
+      workSchedules: 1, rosterEntries: 10, attendances: 40, leaveRequests: 4, leaveBalances: 3, disciplinaryActions: 0,
+    });
+    const res = await (await signedIn()).get('/api/employees/7/usage');
+    expect(res.status).toBe(200);
+    expect(repo.names).toHaveBeenCalledWith([7]);
+    expect(res.body).toMatchObject({
+      record_label: 'Priya Shah',
+      blocked: [],
+      related: expect.arrayContaining([
+        { key: 'notes', label: 'Notes', count: 3 },
+        { key: 'attendances', label: 'Attendance Records', count: 40 },
+        { key: 'leave_balances', label: 'Leave Balances', count: 3 },
+      ]),
+    });
+  });
+
+  it('reports a combined label for several employees at once, and 404s for one that no longer exists', async () => {
+    repo.names.mockResolvedValue(['Priya Shah', 'Rohan Mehta']);
+    repo.usage.mockResolvedValue({
+      notes: 0, documents: 0, history: 0, contracts: 0, shiftRequests: 0, workTypeRequests: 0, documentRequests: 0,
+      workSchedules: 0, rosterEntries: 0, attendances: 0, leaveRequests: 0, leaveBalances: 0, disciplinaryActions: 0,
+    });
+    const agent = await signedIn();
+    const res = await agent.post('/api/employees/usage').send({ ids: [7, 8] });
+    expect(res.body.record_label).toBe('2 employees');
+    repo.names.mockResolvedValue([]);
+    expect((await agent.get('/api/employees/9/usage')).status).toBe(404);
   });
 
   it('returns 404 for an unknown employee', async () => {

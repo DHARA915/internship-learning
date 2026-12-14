@@ -5,12 +5,13 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidatesPage from '@/modules/recruitment/submodules/candidates/pages/CandidatesPage';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), live: vi.fn() }));
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidates: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
   useCandidate: () => ({ data: undefined }),
   useCandidateMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
+  useCandidateUsage: () => ({ data: state.usage, isPending: false }),
   useCandidateNotes: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useCandidateSkillZones: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
   useCandidateNoteMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
@@ -38,6 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.grants = { ...MANAGER };
   state.rows = [candidate(), candidate({ id: 2, name: 'Raj Shah', status: 'hired' })];
+  state.usage = { record_label: 'Nina Patel', blocked: [], related: [{ key: 'notes', label: 'Notes', count: 0, items: [] }, { key: 'skill_zones', label: 'Skill Zones', count: 0, items: [] }] };
 });
 
 describe('Candidates list', () => {
@@ -69,12 +71,16 @@ describe('Candidates list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
   });
 
-  it('Delete names the candidate, asks first, then deletes', async () => {
+  it('Delete names the candidate, shows what goes with it, and deletes once every acknowledgement is ticked', async () => {
     render(<CandidatesPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete Nina Patel' }));
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete "Nina Patel"? This cannot be undone.');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Nina Patel');
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
     expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    await userEvent.click(deleteButton);
     expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
   });
 

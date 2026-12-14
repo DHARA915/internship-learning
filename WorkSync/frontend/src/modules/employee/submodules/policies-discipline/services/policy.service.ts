@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { AudienceIds, AudiencePreview, PolicyAttachment, PolicyDetail, PolicyInput, PolicyListItem } from '../types/policy.types';
 
 const policiesEndpoints = endpoints.policies;
@@ -13,6 +14,7 @@ export const policyService = {
   update: async (id: number, body: PolicyInput) => (await httpClient.put<PolicyDetail>(policiesEndpoints.byId(id), body)).data,
   setPublished: async (id: number, is_published: boolean) => (await httpClient.patch<PolicyDetail>(policiesEndpoints.publish(id), { is_published })).data,
   remove: async (id: number) => { await httpClient.delete(policiesEndpoints.byId(id)); },
+  usage: async (id: number) => (await httpClient.get<DeleteUsage>(policiesEndpoints.usage(id))).data,
   uploadAttachments: async (id: number, files: File[]) => {
     const form = new FormData();
     files.forEach((file) => form.append('files', file));

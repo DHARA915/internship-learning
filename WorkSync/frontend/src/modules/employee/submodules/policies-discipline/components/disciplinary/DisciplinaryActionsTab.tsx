@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Copy, Paperclip, SquarePen, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { SelectionBar } from '@/components/common/SelectionBar';
@@ -12,7 +13,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
-import { useDisciplinaryActionTypes, useDisciplinaryActions, useDisciplinaryMutations } from '@/hooks/queries/employee/useDisciplinaryActions';
+import { useDisciplinaryActionTypes, useDisciplinaryActionUsage, useDisciplinaryActions, useDisciplinaryMutations } from '@/hooks/queries/employee/useDisciplinaryActions';
 import { formatDate } from '@/utils/date';
 import type { PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { DisciplinaryAction, DisciplinaryListParams, DisciplinarySortKey } from '../../types/disciplinary.types';
@@ -96,6 +97,7 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const shown = viewing ? (rows.find((row) => row.id === viewing.id) ?? viewing) : null;
   const [confirm, setConfirm] = useState<{ ids: number[]; label: string } | null>(null);
   const [removing, setRemoving] = useState<{ row: Row; employeeId: number; name: string } | null>(null);
+  const usage = useDisciplinaryActionUsage(confirm?.ids ?? []);
 
   // Selection: only actions the user may delete.
   const sel = useRowSelection(rows, canDelete);
@@ -177,8 +179,9 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
       <DisciplinaryFormDialog target={form} onClose={() => setForm(null)} />
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Disciplinary Actions" sections={sections} values={filters}
         onApply={(filterValues) => { setFilters(filterValues); setFilterOpen(false); }} />
-      <ActionDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)} busy={remove.isPending}
-        message={confirm ? `Are you sure you want to delete ${confirm.label}? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={() => void runDelete()} />
+      <DeleteConfirmationDialog open={!!confirm} recordLabel={usage.data?.record_label ?? confirm?.label ?? ''}
+        loading={usage.isPending} busy={remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={() => void runDelete()} onOpenChange={(open) => !open && setConfirm(null)} />
       <ActionDialog open={!!removing} onOpenChange={(open) => !open && setRemoving(null)} busy={removeEmployee.isPending}
         message={removing ? `Are you sure you want to remove ${removing.name} from this action?` : ''} confirmLabel="Remove" onConfirm={() => void runRemoveEmployee()} />
     </ListPage>

@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { AssetBody, AssetCreateBody, AssetDetail, AssetItem, AssetItemBody, AssetItemParams, AssetPage, AssetParams, AssetPreview, AssetPreviewParams } from '../types/asset.types';
 
 const api = endpoints.assets;
@@ -9,6 +10,7 @@ const api = endpoints.assets;
 export const assetService = {
   async list(params: AssetParams): Promise<AssetPage> { return (await httpClient.get<AssetPage>(api.assets + toQueryString({ ...params }))).data; },
   async get(id: number): Promise<AssetDetail> { return (await httpClient.get<AssetDetail>(api.asset(id))).data; },
+  async usage(id: number): Promise<DeleteUsage> { return (await httpClient.get<DeleteUsage>(api.assetUsage(id))).data; },
   async preview(params: AssetPreviewParams): Promise<AssetPreview> { return (await httpClient.get<AssetPreview>(api.assetPreview + toQueryString({ ...params }))).data; },
   async create(body: AssetCreateBody): Promise<AssetDetail> { return (await httpClient.post<AssetDetail>(api.assets, body)).data; },
   async update(id: number, body: AssetBody): Promise<AssetDetail> { return (await httpClient.put<AssetDetail>(api.asset(id), body)).data; },

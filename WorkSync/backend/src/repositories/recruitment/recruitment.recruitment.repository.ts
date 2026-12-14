@@ -78,6 +78,17 @@ export const recruitmentRepository = {
     await db('recruitments').where({ id }).delete();
   },
 
+  /** What deleting this recruitment would touch: candidates (blocks the delete, so shown up to 20 by name) and its managers and stages (removed automatically with it). */
+  async usage(id: number): Promise<{ candidateCount: number; candidates: { name: string; email: string }[]; managerCount: number; stageCount: number }> {
+    const [candidateCount, candidates, managerCount, stageCount] = await Promise.all([
+      db('candidates').where({ recruitment_id: id }).count<{ count: string }[]>('id as count').first(),
+      db('candidates').where({ recruitment_id: id }).orderBy('name').limit(20).select('name', 'email'),
+      db('recruitment_managers').where({ recruitment_id: id }).count<{ count: string }[]>('recruitment_id as count').first(),
+      db('recruitment_stages').where({ recruitment_id: id }).count<{ count: string }[]>('id as count').first(),
+    ]);
+    return { candidateCount: Number(candidateCount?.count ?? 0), candidates, managerCount: Number(managerCount?.count ?? 0), stageCount: Number(stageCount?.count ?? 0) };
+  },
+
   async employeesExist(ids: number[]): Promise<Set<number>> {
     if (!ids.length) return new Set();
     return new Set((await db('employees').whereIn('id', ids).where('is_active', true).pluck('id')) as number[]);

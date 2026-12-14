@@ -14,6 +14,7 @@ export const recruitmentService = {
   async get(id: number): Promise<Recruitment> { return (await httpClient.get<Recruitment>(api.recruitment(id))).data; },
   async create(body: RecruitmentCreateBody): Promise<Recruitment> { return (await httpClient.post<Recruitment>(api.recruitments, body)).data; },
   async update(id: number, body: RecruitmentUpdateBody): Promise<Recruitment> { return (await httpClient.put<Recruitment>(api.recruitment(id), body)).data; },
+  async usage(id: number): Promise<DeleteUsage> { return (await httpClient.get<DeleteUsage>(api.recruitmentUsage(id))).data; },
   async remove(id: number): Promise<void> { await httpClient.delete(api.recruitment(id)); },
 
   async listStages(id: number): Promise<RecruitmentStage[]> { return (await httpClient.get<RecruitmentStage[]>(api.recruitmentStages(id))).data; },

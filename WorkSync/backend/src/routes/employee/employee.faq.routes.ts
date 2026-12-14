@@ -12,6 +12,7 @@ faqRouter.get('/categories', authorize(PERMISSION_KEYS.faq.view), validateQuery(
 faqRouter.post('/categories', authorize(PERMISSION_KEYS.faq.create), c.createCategory);
 faqRouter.get('/categories/:id', authorize(PERMISSION_KEYS.faq.view), c.category);
 faqRouter.put('/categories/:id', authorize(PERMISSION_KEYS.faq.edit), c.updateCategory);
+faqRouter.get('/categories/:id/usage', authorize(PERMISSION_KEYS.faq.delete), c.categoryUsage);
 faqRouter.delete('/categories/:id', authorize(PERMISSION_KEYS.faq.delete), c.removeCategory);
 faqRouter.get('/categories/:id/faqs', authorize(PERMISSION_KEYS.faq.view), validateQuery(faqQuerySchema), c.categoryFaqs);
 

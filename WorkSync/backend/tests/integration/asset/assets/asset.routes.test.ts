@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/asset/asset.repository.js', () => ({
   assetRepository: {
     transaction: vi.fn(), list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), existingSerials: vi.fn(), serialsStartingWith: vi.fn(),
-    listItems: vi.fn(), findItem: vi.fn(), allocatedSerials: vi.fn(), handovers: vi.fn(), itemHandovers: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(),
+    listItems: vi.fn(), findItem: vi.fn(), allocatedSerials: vi.fn(), handovers: vi.fn(), itemHandovers: vi.fn(), itemCount: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(),
   },
 }));
 vi.mock('../../../../src/repositories/asset/asset.category.repository.js', () => ({ assetCategoryRepository: { findById: vi.fn() } }));
@@ -62,6 +62,7 @@ beforeEach(() => {
   assets.allocatedSerials.mockResolvedValue([]);
   assets.handovers.mockResolvedValue(0);
   assets.itemHandovers.mockResolvedValue(0);
+  assets.itemCount.mockResolvedValue(10);
   assets.findItem.mockResolvedValue(ITEM);
   assets.serialsStartingWith.mockResolvedValue(['LAP-001', 'LAP-002', 'LAP-010']);
   assets.addItem.mockResolvedValue(8);
@@ -177,6 +178,35 @@ describe('Assets: edit and delete', () => {
     expect(res.status).toBe(409);
     expect(res.body.message).toBe('"Dell Latitude 5440" has 4 items with employees (LAP-001, LAP-002, LAP-003 and 1 more), so it can\'t be deleted. Get them returned first.');
     expect(assets.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('Assets: delete-confirmation usage', () => {
+  it('reports what deleting an asset would affect: nothing blocking, its items go with it', async () => {
+    const res = await (await signedIn(DELETE)).get('/api/assets/assets/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: 'Dell Latitude 5440',
+      blocked: [{ key: 'with_employees', label: 'With Employees', count: 0, items: [] }, { key: 'handovers', label: 'Hand-over History', count: 0 }],
+      related: [{ key: 'items', label: 'Items', count: 10 }],
+      blocked_hint: 'Get the items with employees returned first, or mark hand-over history items Damaged or Lost instead of deleting the asset.',
+    });
+  });
+
+  it('names the items that are with employees when the delete would be blocked', async () => {
+    assets.allocatedSerials.mockResolvedValue(['LAP-001', 'LAP-002']);
+    assets.handovers.mockResolvedValue(3);
+    const res = await (await signedIn(DELETE)).get('/api/assets/assets/1/usage');
+    expect(res.body.blocked).toEqual([
+      { key: 'with_employees', label: 'With Employees', count: 2, items: [{ label: 'LAP-001' }, { label: 'LAP-002' }] },
+      { key: 'handovers', label: 'Hand-over History', count: 3 },
+    ]);
+  });
+
+  it('refuses the usage check without the delete key, and 404s for an asset that no longer exists', async () => {
+    expect((await (await signedIn(VIEW)).get('/api/assets/assets/1/usage')).status).toBe(403);
+    assets.findById.mockResolvedValue(undefined);
+    expect((await (await signedIn(DELETE)).get('/api/assets/assets/9/usage')).status).toBe(404);
   });
 });
 

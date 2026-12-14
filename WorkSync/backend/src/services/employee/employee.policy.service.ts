@@ -11,6 +11,7 @@ import {
   isEmptyAudience, policySchema, type AudienceInput, type PolicyInput, type PolicyQuery,
 } from '../../validators/employee/employee.policy.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
 
@@ -116,6 +117,22 @@ export const policyService = {
       await audit(actor, published ? 'published' : 'unpublished', id, { title: policy.title });
     }
     return this.get(actor.access, id);
+  },
+
+  /** What deleting this policy would affect, for the delete-confirmation dialog: its attachments and audience, all removed with it. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, PERMISSION_KEYS.policy.delete);
+    const policy = await findOr404(id);
+    const [attachments, audience] = await Promise.all([repo.attachments(id), repo.audience(id)]);
+    const audienceCount = audience.employees.length + audience.departments.length + audience.job_positions.length;
+    return {
+      record_label: policy.title,
+      blocked: [],
+      related: [
+        { key: 'attachments', label: 'Attachments', count: attachments.length, items: attachments.map((attachment) => ({ label: attachment.file_name })) },
+        { key: 'audience', label: 'Audience', count: audienceCount },
+      ],
+    };
   },
 
   /** Deletes a policy and its attachments. */

@@ -58,6 +58,14 @@ export const employeeController = {
   async remove(req: Request, res: Response) {
     res.json(await employeeService.remove(await acc(req), [idParam(req)]));
   },
+  /** What deleting one employee would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) {
+    res.json(await employeeService.usage(await acc(req), [idParam(req)]));
+  },
+  /** What deleting several employees would affect, for the delete-confirmation dialog. */
+  async bulkUsage(req: Request, res: Response) {
+    res.json(await employeeService.usage(await acc(req), (req.body as { ids: number[] }).ids));
+  },
   /** Uploads/replaces an employee's photo. */
   async uploadPhoto(req: Request, res: Response) {
     res.json(await employeeService.setPhoto(await acc(req), idParam(req), req.file!));

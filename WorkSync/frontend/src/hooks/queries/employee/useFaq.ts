@@ -8,6 +8,10 @@ export const useFaqCategories = (search?: string) =>
 export const useFaqCategory = (id: number | null) =>
   useQuery({ queryKey: queryKeys.faq.category(id ?? 0), queryFn: () => faqService.category(id!), enabled: !!id });
 
+/** What deleting one FAQ category would affect (the delete-confirmation dialog). */
+export const useFaqCategoryUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.faq.categoryUsage(id ?? 0), queryFn: () => faqService.categoryUsage(id!), enabled: !!id });
+
 /** FAQs of a category, or search across all (`enabled` false = not needed yet). */
 export const useFaqs = (params: FaqListParams, enabled = true) =>
   useQuery({ queryKey: queryKeys.faq.faqs(params), queryFn: () => faqService.faqs(params), enabled, placeholderData: keepPreviousData });

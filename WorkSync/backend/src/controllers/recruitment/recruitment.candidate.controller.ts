@@ -17,6 +17,8 @@ export const candidateController = {
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await candidateService.create(await actor(req), form(req))); },
   /** Updates a candidate's details and status. */
   async update(req: Request, res: Response) { res.json(await candidateService.update(await actor(req), idParam(req, 'Candidate'), form(req))); },
+  /** What deleting a candidate would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) { res.json(await candidateService.usage(await loadAccess(req), idParam(req, 'Candidate'))); },
   /** Deletes a candidate. */
   async remove(req: Request, res: Response) { res.json(await candidateService.remove(await actor(req), idParam(req, 'Candidate'))); },
 

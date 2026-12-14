@@ -38,6 +38,10 @@ export const policyController = {
   async remove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), idParam(req)));
   },
+  /** What deleting this policy would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), idParam(req)));
+  },
   /** Adds files to a policy. */
   async addAttachments(req: Request, res: Response) {
     res.status(HTTP_STATUS.CREATED).json(await service.addAttachments(await actor(req), idParam(req), req.files as Express.Multer.File[]));

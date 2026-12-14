@@ -19,7 +19,9 @@ disciplinaryRouter.get('/action-types', authorize(disciplinaryActionPermissions.
 disciplinaryRouter.get('/options', authorize(disciplinaryActionPermissions.create, disciplinaryActionPermissions.edit), c.options);
 disciplinaryRouter.post('/', authorize(disciplinaryActionPermissions.create), uploadDisciplinaryForm, c.create);
 disciplinaryRouter.post('/bulk-delete', authorize(disciplinaryActionPermissions.delete), validate(bulkIdsSchema), c.bulkRemove);
+disciplinaryRouter.post('/usage', authorize(disciplinaryActionPermissions.delete), validate(bulkIdsSchema), c.bulkUsage);
 disciplinaryRouter.get('/:id', authorize(disciplinaryActionPermissions.view), c.get);
+disciplinaryRouter.get('/:id/usage', authorize(disciplinaryActionPermissions.delete), c.usage);
 disciplinaryRouter.put('/:id', authorize(disciplinaryActionPermissions.edit), uploadDisciplinaryForm, c.update);
 disciplinaryRouter.delete('/:id', authorize(disciplinaryActionPermissions.delete), c.remove);
 disciplinaryRouter.delete('/:id/employees/:employeeId', authorize(disciplinaryActionPermissions.edit), c.removeEmployee);

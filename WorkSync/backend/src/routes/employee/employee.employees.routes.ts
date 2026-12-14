@@ -17,9 +17,11 @@ employeeRouter.get('/ids', authorize(PERMISSION_KEYS.employee.view), validateQue
 employeeRouter.get('/export', authorize(PERMISSION_KEYS.employee.export), validateQuery(listQuerySchema), employeeController.exportCsv);
 employeeRouter.post('/archive', authorize(PERMISSION_KEYS.employee.archive), validate(archiveBodySchema), employeeController.archive);
 employeeRouter.post('/bulk-delete', authorize(PERMISSION_KEYS.employee.delete), validate(idsBodySchema), employeeController.bulkRemove);
+employeeRouter.post('/usage', authorize(PERMISSION_KEYS.employee.delete), validate(idsBodySchema), employeeController.bulkUsage);
 employeeRouter.get('/:id', authorize(PERMISSION_KEYS.employee.view), employeeController.get);
 employeeRouter.post('/', authorize(PERMISSION_KEYS.employee.create), validate(employeeSchema), employeeController.create);
 employeeRouter.put('/:id', authorize(PERMISSION_KEYS.employee.edit), validate(employeeSchema), employeeController.update);
+employeeRouter.get('/:id/usage', authorize(PERMISSION_KEYS.employee.delete), employeeController.usage);
 employeeRouter.delete('/:id', authorize(PERMISSION_KEYS.employee.delete), employeeController.remove);
 employeeRouter.post('/:id/photo', authorize(PERMISSION_KEYS.employee.edit), uploadPhoto, employeeController.uploadPhoto);
 employeeRouter.delete('/:id/photo', authorize(PERMISSION_KEYS.employee.edit), employeeController.removePhoto);

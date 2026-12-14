@@ -14,6 +14,7 @@ import { rotationBlockMessage } from './employee.rotationAssign.service.js';
 import { accountRepository } from '../../repositories/access/access.account.repository.js';
 import { PERSONAL_GROUP } from '../../repositories/employee/employee.employees.repository.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Found = NonNullable<Awaited<ReturnType<typeof employeeRepository.findById>>>;
 
@@ -168,6 +169,33 @@ export const employeeService = {
     const updated = await employeeRepository.setActive(ids, isActive);
     if (!isActive) await accountRepository.deactivateForEmployees(ids);
     return { updated };
+  },
+
+  /** What deleting these employees would affect, for the delete-confirmation dialog: every record of theirs removed along with them. */
+  async usage(access: ResolvedAccess, ids: number[]): Promise<DeleteUsage> {
+    await accessService.requireReach(access, PERMISSION_KEYS.employee.delete, ids);
+    const [names, usage] = await Promise.all([employeeRepository.names(ids), employeeRepository.usage(ids)]);
+    const [firstName] = names;
+    if (!firstName) throw AppError.notFound('Employee not found');
+    return {
+      record_label: names.length > 1 ? `${names.length} employees` : firstName,
+      blocked: [],
+      related: [
+        { key: 'notes', label: 'Notes', count: usage.notes },
+        { key: 'documents', label: 'Documents', count: usage.documents },
+        { key: 'history', label: 'Employment History', count: usage.history },
+        { key: 'contracts', label: 'Contracts', count: usage.contracts },
+        { key: 'shift_requests', label: 'Shift Requests', count: usage.shiftRequests },
+        { key: 'work_type_requests', label: 'Work Type Requests', count: usage.workTypeRequests },
+        { key: 'document_requests', label: 'Document Requests', count: usage.documentRequests },
+        { key: 'work_schedules', label: 'Work Schedules', count: usage.workSchedules },
+        { key: 'roster_entries', label: 'Shift Roster Entries', count: usage.rosterEntries },
+        { key: 'attendances', label: 'Attendance Records', count: usage.attendances },
+        { key: 'leave_requests', label: 'Leave Requests', count: usage.leaveRequests },
+        { key: 'leave_balances', label: 'Leave Balances', count: usage.leaveBalances },
+        { key: 'disciplinary_actions', label: 'Disciplinary Actions', count: usage.disciplinaryActions },
+      ],
+    };
   },
 
   /** Hard-deletes employees (never their own record), removing their photos. */

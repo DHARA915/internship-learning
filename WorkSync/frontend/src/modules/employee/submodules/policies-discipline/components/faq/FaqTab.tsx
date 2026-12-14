@@ -3,14 +3,14 @@ import { useSearchParams } from 'react-router';
 import { CircleHelp, Download, Settings, SquarePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { SearchInput } from '@/components/common/form-field';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { useFaqCategories, useFaqMutations, useFaqs } from '@/hooks/queries/employee/useFaq';
+import { useFaqCategories, useFaqCategoryUsage, useFaqMutations, useFaqs } from '@/hooks/queries/employee/useFaq';
 import { TOOLBAR_SEARCH_CLASS, type PolicyTabConfig } from '../../constants/policiesDiscipline.tabs';
 import type { FaqCategory } from '../../types/faq.types';
 import { TabPanel } from '../TabPanel';
@@ -49,6 +49,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
   const [form, setForm] = useState<'new' | FaqCategory | null>(null);
   const [deleting, setDeleting] = useState<FaqCategory | null>(null);
   const [loading, setLoading] = useState(false);
+  const usage = useFaqCategoryUsage(deleting?.id ?? null);
 
   const runDelete = () => deleting && removeCategory.mutate(deleting.id, {
     onSuccess: () => toast.success('FAQ category deleted successfully.'),
@@ -89,8 +90,9 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
       {body}
       <FaqCategoryFormDialog target={form} onClose={() => setForm(null)} />
       <LoadFaqsDialog open={loading} onClose={() => setLoading(false)} />
-      <ActionDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={removeCategory.isPending}
-        message={deleting ? `Are you sure you want to delete "${deleting.title}" and its ${deleting.faq_count} FAQ(s)? This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={runDelete} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.title ?? ''}
+        loading={usage.isPending} busy={removeCategory.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={runDelete} onOpenChange={(open) => !open && setDeleting(null)} />
     </TabPanel>
   );
 }

@@ -101,10 +101,30 @@ export const recruitmentService = {
     return findOr404(id);
   },
 
-  /** Deletes a recruitment. */
+  /** What deleting this recruitment would affect, for the delete-confirmation dialog: candidates in it (blocking) and its managers and stages (removed with it). */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, keys.delete);
+    const recruitment = await findOr404(id);
+    const usage = await repo.usage(id);
+    return {
+      record_label: recruitment.title,
+      blocked: [{ key: 'candidates', label: 'Candidates', count: usage.candidateCount, items: usage.candidates.map((candidate) => ({ label: candidate.name, sublabel: candidate.email })) }],
+      related: [
+        { key: 'managers', label: 'Recruitment Managers', count: usage.managerCount },
+        { key: 'stages', label: 'Pipeline Stages', count: usage.stageCount },
+      ],
+      blocked_hint: 'Close the recruitment instead of deleting it while it still has candidates.',
+    };
+  },
+
+  /** Deletes a recruitment; refused while it still has candidates in it. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const recruitment = await findOr404(id);
+    const { candidateCount } = await repo.usage(id);
+    if (candidateCount > 0) {
+      throw AppError.conflict(`"${recruitment.title}" still has ${candidateCount} candidate${candidateCount === 1 ? '' : 's'} in it. Close it instead of deleting it.`);
+    }
     await repo.remove(id);
     await audit(actor, 'recruitment', 'delete', id, { title: recruitment.title });
     recruitmentChanged();

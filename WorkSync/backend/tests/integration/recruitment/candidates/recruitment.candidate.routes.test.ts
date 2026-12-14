@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/recruitment/recruitment.candidate.repository.js', () => ({
   candidateRepository: {
-    list: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), resumeOwner: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), resumeOwner: vi.fn(),
     listNotes: vi.fn(), addNote: vi.fn(), findNote: vi.fn(), removeNote: vi.fn(),
     listSkillZones: vi.fn(), skillZoneExists: vi.fn(), addSkillZone: vi.fn(), findSkillZoneEntry: vi.fn(), removeSkillZone: vi.fn(),
   },
@@ -67,6 +67,7 @@ beforeEach(() => {
   candidates.initialStage.mockResolvedValue({ id: 2 });
   candidates.emailTaken.mockResolvedValue(false);
   candidates.create.mockResolvedValue(1);
+  candidates.usage.mockResolvedValue({ noteCount: 0, notes: [], skillZones: [] });
   candidates.resumeOwner.mockResolvedValue(1);
   candidates.listNotes.mockResolvedValue([]);
   candidates.addNote.mockResolvedValue(1);
@@ -217,6 +218,26 @@ describe('Candidates: edit', () => {
     expect((await (await allScope()).get('/api/recruitment/candidates/9')).status).toBe(404);
     expect((await update(await allScope(), 9, EDIT_FORM)).status).toBe(404);
     expect((await (await allScope()).delete('/api/recruitment/candidates/9')).status).toBe(404);
+  });
+
+  it('reports what deleting a candidate would affect, for the delete-confirmation dialog', async () => {
+    candidates.usage.mockResolvedValue({ noteCount: 1, notes: [{ description: 'Strong portfolio' }], skillZones: [{ name: 'Frontend Talent' }] });
+    const res = await (await allScope(DELETE)).get('/api/recruitment/candidates/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      record_label: 'Nina Patel',
+      blocked: [],
+      related: [
+        { key: 'notes', label: 'Notes', count: 1, items: [{ label: 'Strong portfolio' }] },
+        { key: 'skill_zones', label: 'Skill Zones', count: 1, items: [{ label: 'Frontend Talent' }] },
+      ],
+    });
+  });
+
+  it('refuses the usage check without the delete key, and 404s for a candidate that no longer exists', async () => {
+    expect((await (await allScope(VIEW)).get('/api/recruitment/candidates/1/usage')).status).toBe(403);
+    candidates.findById.mockResolvedValue(undefined);
+    expect((await (await allScope(DELETE)).get('/api/recruitment/candidates/9/usage')).status).toBe(404);
   });
 });
 

@@ -5,11 +5,15 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AssetsPage from '@/modules/assets/submodules/assets/pages/AssetsPage';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), live: vi.fn() }));
+const state = vi.hoisted(() => ({
+  grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), live: vi.fn(),
+  usage: { record_label: 'Dell Latitude 5440', blocked: [{ key: 'with_employees', label: 'With Employees', count: 0, items: [] }, { key: 'handovers', label: 'Hand-over History', count: 0 }], related: [{ key: 'items', label: 'Items', count: 10 }] } as unknown,
+}));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/assets/useAssets', () => ({
   useAssets: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
   useAsset: () => ({ data: undefined }),
+  useAssetUsage: () => ({ data: state.usage, isPending: false }),
   useAssetItems: () => ({ data: [], isPending: false }),
   useAssetPreview: () => ({ data: undefined }),
   useAssetMutations: () => ({
@@ -74,13 +78,31 @@ describe('Assets list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined, warranty: 'expired' }));
   });
 
-  it('Delete names the asset and its items, asks first, then deletes', async () => {
+  it('Delete names the asset, shows its items go with it, and deletes once every acknowledgement is ticked', async () => {
     render(<AssetsPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete Dell Latitude 5440' }));
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete "Dell Latitude 5440" and its 10 items? This cannot be undone.');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Dell Latitude 5440');
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
     expect(state.remove).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    await userEvent.click(deleteButton);
     expect(state.remove).toHaveBeenCalledWith(5, expect.anything());
+  });
+
+  it('blocks deleting an asset whose items are with employees or were handed over', async () => {
+    state.usage = {
+      record_label: 'Dell Latitude 5440',
+      blocked: [{ key: 'with_employees', label: 'With Employees', count: 2, items: [{ label: 'LAP-001' }, { label: 'LAP-002' }] }, { key: 'handovers', label: 'Hand-over History', count: 1 }],
+      related: [{ key: 'items', label: 'Items', count: 10 }],
+      blocked_hint: 'Get the items with employees returned first, or mark hand-over history items Damaged or Lost instead of deleting the asset.',
+    };
+    render(<AssetsPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Dell Latitude 5440' }));
+    expect(await screen.findByText('Get the items with employees returned first, or mark hand-over history items Damaged or Lost instead of deleting the asset.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(state.remove).not.toHaveBeenCalled();
   });
 
   it('Create opens the form; clicking a row opens the details window', async () => {

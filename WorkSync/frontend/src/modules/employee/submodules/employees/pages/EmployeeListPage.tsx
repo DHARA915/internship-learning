@@ -5,7 +5,7 @@ import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, Settings, Squ
 import { cn } from '@/lib/cn';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { fetchEmployeeIds, useScopedLookups, useEmployeeMutations, useEmployees } from '@/hooks/queries/employee/useEmployees';
+import { fetchEmployeeIds, useScopedLookups, useEmployeeMutations, useEmployees, useEmployeeUsage } from '@/hooks/queries/employee/useEmployees';
 import { employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
@@ -13,6 +13,7 @@ import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
 import { SelectionBar } from '@/components/common/SelectionBar';
@@ -56,6 +57,7 @@ export default function EmployeeListPage() {
   const mutations = useEmployeeMutations();
   const [filterOpen, setFilterOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const usage = useEmployeeUsage(confirm?.kind === 'delete' ? confirm.ids : []);
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -183,11 +185,15 @@ export default function EmployeeListPage() {
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Employees" sections={sections} values={filterValues} onApply={applyFilters} />
 
-      <ActionDialog open={!!confirm} busy={mutations.remove.isPending || mutations.setActive.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runConfirm}
-        confirmLabel={confirm?.kind === 'delete' ? 'Delete' : 'Confirm'}
-        message={confirm && (confirm.kind === 'delete'
-          ? `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}? This cannot be undone.`
-          : `Do you want to ${confirm.kind === 'archive' ? 'archive' : 'un-archive'} ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}?`)} />
+      <ActionDialog open={!!confirm && confirm.kind !== 'delete'} busy={mutations.setActive.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runConfirm}
+        confirmLabel="Confirm"
+        message={confirm && confirm.kind !== 'delete'
+          ? `Do you want to ${confirm.kind === 'archive' ? 'archive' : 'un-archive'} ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} employees`}?`
+          : ''} />
+      <DeleteConfirmationDialog open={!!confirm && confirm.kind === 'delete'}
+        recordLabel={usage.data?.record_label ?? (confirm?.name ?? (confirm ? `${confirm.ids.length} employees` : ''))}
+        loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={runConfirm} onOpenChange={(open) => !open && setConfirm(null)} />
     </ListPage>
   );
 }

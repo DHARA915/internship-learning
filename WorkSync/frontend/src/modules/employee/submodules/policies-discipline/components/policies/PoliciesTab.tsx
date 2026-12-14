@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { SquarePlus, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { SearchInput } from '@/components/common/form-field';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { usePolicies, usePolicyMutations } from '@/hooks/queries/employee/usePolicies';
+import { usePolicies, usePolicyMutations, usePolicyUsage } from '@/hooks/queries/employee/usePolicies';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
@@ -41,6 +41,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   const [form, setForm] = useState<'new' | number | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<PolicyListItem | null>(null);
+  const usage = usePolicyUsage(deleting?.id ?? null);
 
   const togglePublish = (policyListItem: PolicyListItem) => publish.mutate({ id: policyListItem.id, published: !policyListItem.is_published }, {
     onSuccess: () => toast.success(policyListItem.is_published ? 'Policy unpublished.' : 'Policy published.'),
@@ -75,8 +76,9 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
 
       <PolicyFormDialog target={form} onClose={() => setForm(null)} />
       <PolicyViewDialog id={viewing} onClose={() => setViewing(null)} />
-      <ActionDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)} busy={remove.isPending}
-        message={deleting ? `Are you sure you want to delete the policy "${deleting.title}"? Its files are deleted too. This cannot be undone.` : ''} confirmLabel="Delete" onConfirm={runDelete} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.title ?? ''}
+        loading={usage.isPending} busy={remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={runDelete} onOpenChange={(open) => !open && setDeleting(null)} />
     </TabPanel>
   );
 }

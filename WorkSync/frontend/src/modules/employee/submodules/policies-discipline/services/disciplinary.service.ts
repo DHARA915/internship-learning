@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { DisciplinaryAction, DisciplinaryKind, DisciplinaryInput, DisciplinaryListParams, DisciplinaryOptions } from '../types/disciplinary.types';
 
 const disciplinaryActionsEndpoints = endpoints.disciplinaryActions;
@@ -23,6 +24,12 @@ export const disciplinaryService = {
   create: async (input: DisciplinaryInput, file?: File | null) => (await httpClient.post<DisciplinaryAction>(disciplinaryActionsEndpoints.list, form(input, file), multipart)).data,
   update: async (id: number, input: DisciplinaryInput, file?: File | null) => (await httpClient.put<DisciplinaryAction>(disciplinaryActionsEndpoints.byId(id), form(input, file), multipart)).data,
   removeEmployee: async (id: number, employeeId: number) => (await httpClient.delete<DisciplinaryAction>(disciplinaryActionsEndpoints.employee(id, employeeId))).data,
+  usage: async (ids: number[]) => {
+    const { data } = ids.length === 1
+      ? await httpClient.get<DeleteUsage>(disciplinaryActionsEndpoints.usageOne(ids[0]!))
+      : await httpClient.post<DeleteUsage>(disciplinaryActionsEndpoints.usage, { ids });
+    return data;
+  },
   remove: async (ids: number[]) => {
     const { data } = ids.length === 1
       ? await httpClient.delete<{ deleted: number }>(disciplinaryActionsEndpoints.byId(ids[0]!))

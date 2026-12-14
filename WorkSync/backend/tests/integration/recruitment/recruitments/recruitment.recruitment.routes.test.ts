@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
-    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), employeesExist: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(),
     listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(), reorderStages: vi.fn(),
     stageUsage: vi.fn(),
   },
@@ -58,6 +58,7 @@ beforeEach(() => {
   recruitments.hasOpenRecruitment.mockResolvedValue(false);
   recruitments.hasRecruitment.mockResolvedValue(false);
   recruitments.create.mockResolvedValue(1);
+  recruitments.usage.mockResolvedValue({ candidateCount: 0, candidates: [], managerCount: 1, stageCount: 2 });
   recruitments.employeesExist.mockResolvedValue(new Set([3]));
   recruitments.listStages.mockResolvedValue([STAGE]);
   recruitments.findStageById.mockResolvedValue(STAGE);
@@ -90,6 +91,31 @@ describe('Recruitments: who may do what', () => {
     expect((await (await signedIn(CREATE)).post('/api/recruitment/recruitments').send(FORM)).status).toBe(201);
     expect((await (await signedIn(EDIT)).put('/api/recruitment/recruitments/1').send(EDIT_FORM)).status).toBe(200);
     expect((await (await signedIn(DELETE)).delete('/api/recruitment/recruitments/1')).status).toBe(200);
+  });
+
+  it('reports what deleting a recruitment would affect, for the delete-confirmation dialog', async () => {
+    recruitments.usage.mockResolvedValue({ candidateCount: 2, candidates: [{ name: 'Maria Gomez', email: 'maria@example.com' }], managerCount: 1, stageCount: 3 });
+    const res = await (await signedIn(DELETE)).get('/api/recruitment/recruitments/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      record_label: 'Backend Engineer',
+      blocked: [{ key: 'candidates', label: 'Candidates', count: 2, items: [{ label: 'Maria Gomez', sublabel: 'maria@example.com' }] }],
+      related: [{ key: 'managers', label: 'Recruitment Managers', count: 1 }, { key: 'stages', label: 'Pipeline Stages', count: 3 }],
+    });
+  });
+
+  it('refuses the usage check without the delete key, and 404s for a recruitment that no longer exists', async () => {
+    expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/1/usage')).status).toBe(403);
+    recruitments.findById.mockResolvedValue(undefined);
+    expect((await (await signedIn(DELETE)).get('/api/recruitment/recruitments/9/usage')).status).toBe(404);
+  });
+
+  it('refuses to delete a recruitment that still has candidates in it, naming how many', async () => {
+    recruitments.usage.mockResolvedValue({ candidateCount: 3, candidates: [], managerCount: 0, stageCount: 2 });
+    const res = await (await signedIn(DELETE)).delete('/api/recruitment/recruitments/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/"Backend Engineer" still has 3 candidates in it\. Close it instead of deleting it\./);
+    expect(recruitments.remove).not.toHaveBeenCalled();
   });
 });
 

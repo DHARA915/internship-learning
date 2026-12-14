@@ -116,6 +116,12 @@ export const assetRepository = {
     return Number(row?.count ?? 0);
   },
 
+  /** How many items this asset has (removed automatically along with it, once nothing blocks the delete). */
+  async itemCount(assetId: number): Promise<number> {
+    const row = await db('asset_items').where({ asset_id: assetId }).count<{ count: string }>('id as count').first();
+    return Number(row?.count ?? 0);
+  },
+
   /** How many times one item was handed over. */
   async itemHandovers(itemId: number): Promise<number> {
     const row = await db('asset_allocations').where({ asset_item_id: itemId }).count<{ count: string }>('id as count').first();

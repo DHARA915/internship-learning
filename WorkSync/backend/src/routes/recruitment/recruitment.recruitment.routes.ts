@@ -11,6 +11,7 @@ recruitmentRouter.get('/', authorize(keys.recruitment.view), validateQuery(recru
 recruitmentRouter.post('/', authorize(keys.recruitment.create), recruitmentController.create);
 recruitmentRouter.get('/:id', authorize(keys.recruitment.view), recruitmentController.get);
 recruitmentRouter.put('/:id', authorize(keys.recruitment.edit), recruitmentController.update);
+recruitmentRouter.get('/:id/usage', authorize(keys.recruitment.delete), recruitmentController.usage);
 recruitmentRouter.delete('/:id', authorize(keys.recruitment.delete), recruitmentController.remove);
 
 recruitmentRouter.get('/:id/stages', authorize(keys.recruitment.view), recruitmentController.listStages);
