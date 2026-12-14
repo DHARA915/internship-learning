@@ -7,7 +7,7 @@ import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqCategories, useFaqMutations, useFaqs } from '@/hooks/queries/employee/useFaq';

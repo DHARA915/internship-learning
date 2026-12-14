@@ -5,7 +5,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { useEmployeeHistory } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Select } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import type { HistoryEntry, HistoryParams, HistorySort } from '../../types/profile.types';

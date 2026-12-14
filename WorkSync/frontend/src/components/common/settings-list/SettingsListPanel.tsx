@@ -5,7 +5,7 @@ import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 import { GroupedList, type ListGroup } from '@/components/common/GroupedList';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';

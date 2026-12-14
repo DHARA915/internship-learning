@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { usePermission } from '@/hooks/auth/usePermission';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 import { NoAccess } from '@/components/common/can';
 import { visibleSettings } from '../constants/settings.nav';
 import { Button } from '@/components/ui/button';

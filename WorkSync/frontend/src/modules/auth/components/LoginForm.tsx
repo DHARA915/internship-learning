@@ -54,7 +54,7 @@ export function LoginForm({ onSuccess, initial }: LoginFormProps) {
       )} />
 
       <Controller control={control} name="password" render={({ field }) => (
-        <FormField type="password" look="auth" name="password" label="Password" size="lg" tone={tone} passwordToggle={false} inputClassName="pr-10"
+        <FormField type="password" look="auth" name="password" label="Password" size="lg" tone={tone}
           autoComplete="current-password" placeholder="Enter Password" value={field.value} onChange={(value) => field.onChange(value)}
           onBlur={field.onBlur} inputRef={field.ref} error={errors.password?.message} />
       )} />

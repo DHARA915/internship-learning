@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Archive, ArchiveRestore, Download, Filter as FilterIcon, Settings, SquarePlus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 
 /** Actions menu entries; each one shows only when its handler is given. */
 export interface WorkScheduleActions {

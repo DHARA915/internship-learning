@@ -4,7 +4,7 @@ import { ListFilter, SquarePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
 import { cn } from '@/lib/cn';
 import { PageTitle } from '@/components/common/PageTitle';

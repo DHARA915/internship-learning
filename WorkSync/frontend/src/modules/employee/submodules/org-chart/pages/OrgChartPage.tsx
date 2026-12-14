@@ -4,7 +4,7 @@ import { useOrgChart } from '@/hooks/queries/employee/useOrgChart';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { Combobox } from '@/components/ui/combobox';
-import { SearchInput } from '@/components/common/SearchInput';
+import { SearchInput } from '@/components/common/form-field';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { buildOrgTree, findOrgPath } from '../services/orgChart.service';

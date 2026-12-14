@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/common/PasswordInput';
+import { PasswordInput } from '../PasswordInput';
 import { FieldWrapper } from '../FieldWrapper';
 import type { InputFieldProps } from './Types';
 
