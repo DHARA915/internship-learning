@@ -32,6 +32,10 @@ export function RecruitmentsPanel({ openJobId, jobOpen, jobVacancies, can }: Pro
   const [status, setStatus] = useState('');
   const params = useMemo(() => ({ open_job_id: String(openJobId), status: (status || undefined) as Recruitment['status'] | undefined, page: 1, per_page: 50 }), [openJobId, status]);
   const recruitments = useRecruitments(params);
+  // Independent of the status chip above, so an open recruitment hidden by the chosen filter still blocks opening another one.
+  const openParams = useMemo(() => ({ open_job_id: String(openJobId), status: 'open' as const, page: 1, per_page: 1 }), [openJobId]);
+  const openRecruitments = useRecruitments(openParams);
+  const hasOpenRecruitment = (openRecruitments.data?.data.length ?? 0) > 0;
   const { remove } = useRecruitmentMutations();
   const [form, setForm] = useState<RecruitmentFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -51,8 +55,13 @@ export function RecruitmentsPanel({ openJobId, jobOpen, jobVacancies, can }: Pro
   return (
     <ListPage<Recruitment>
       title="Recruitments" embedded
-      summary={<h3 className="mb-2 text-sm font-semibold">Recruitments ({rows.length})</h3>}
-      createLabel="Open Recruitment" onCreate={can.create && jobOpen ? () => setForm({ mode: 'create', openJobId, vacancies: jobVacancies }) : undefined}
+      summary={(
+        <div className="mb-2">
+          <h3 className="text-sm font-semibold">Recruitments ({rows.length})</h3>
+          {jobOpen && hasOpenRecruitment && <p className="text-xs text-text-soft">Close the open recruitment before starting another one for this job.</p>}
+        </div>
+      )}
+      createLabel="Open Recruitment" onCreate={can.create && jobOpen && !hasOpenRecruitment ? () => setForm({ mode: 'create', openJobId, vacancies: jobVacancies }) : undefined}
       quickFilters={<QuickFilters label="Status" items={RECRUITMENT_QUICK_FILTERS} values={{ status }} onToggle={(_key, value) => setStatus(status === value ? '' : value)} />}
       rows={rows} loading={recruitments.isPending} error={recruitments.isError ? (recruitments.error as Error) : null} onRetry={() => void recruitments.refetch()}
       primaryColumn={PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}

@@ -2,6 +2,7 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { openJobRepository as repo } from '../../repositories/recruitment/recruitment.openJob.repository.js';
+import { recruitmentRepository } from '../../repositories/recruitment/recruitment.recruitment.repository.js';
 import { openJobPublishSchema, openJobSchema, type OpenJobQuery } from '../../validators/recruitment/recruitment.openJob.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
@@ -59,7 +60,7 @@ export const openJobService = {
     return findOr404(id);
   },
 
-  /** Updates a job's details and status; moving it off "open" also unpublishes it from the careers page. */
+  /** Updates a job's details and status; moving it off "open" also unpublishes it from the careers page and closes its own still-open recruitment. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
@@ -68,6 +69,10 @@ export const openJobService = {
     await checkReferences(input.department_id, input.job_position_id);
     const unpublish = current.is_published && input.status !== 'open';
     await repo.update(id, input, unpublish);
+    if (input.status !== 'open') {
+      const closedRecruitmentIds = await recruitmentRepository.closeOpenForJob(id);
+      for (const recruitmentId of closedRecruitmentIds) await audit(actor, 'recruitment', 'auto_close', recruitmentId, { reason: `its job moved to ${input.status}` });
+    }
     await audit(actor, 'open_job', 'update', id, { title: input.title, status: input.status });
     recruitmentChanged();
     return findOr404(id);

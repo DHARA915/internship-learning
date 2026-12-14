@@ -46,6 +46,12 @@ export const recruitmentRepository = {
     return !!(await query.first('id'));
   },
 
+  /** Closes the job's own still-open recruitment(s) (there is normally at most one), returning the ids closed. */
+  async closeOpenForJob(openJobId: number): Promise<number[]> {
+    const ids = await db('recruitments').where({ open_job_id: openJobId, status: 'open' }).update({ status: 'closed', closed_at: db.fn.now(), updated_at: db.fn.now() }).returning('id');
+    return ids.map((row: { id: number }) => row.id);
+  },
+
   async create(input: { open_job_id: number; title: string; description: string | null; vacancies: number; start_date: string | null; end_date: string | null }, managerIds: number[], userId: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('recruitments').insert({ ...input, created_by: userId }).returning('id');

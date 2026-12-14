@@ -4,6 +4,7 @@ import { createApp } from '../../../../src/app.js';
 import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { openJobRepository } from '../../../../src/repositories/recruitment/recruitment.openJob.repository.js';
+import { recruitmentRepository } from '../../../../src/repositories/recruitment/recruitment.recruitment.repository.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { adminUser } from '../../../fixtures/users.js';
 
@@ -16,10 +17,14 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.openJob.repository
     departmentExists: vi.fn(), jobPositionExists: vi.fn(),
   },
 }));
+vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
+  recruitmentRepository: { closeOpenForJob: vi.fn() },
+}));
 
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const jobs = vi.mocked(openJobRepository);
+const recruitments = vi.mocked(recruitmentRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const VIEW = 'recruitment.open_job.view';
@@ -60,6 +65,7 @@ beforeEach(() => {
   jobs.create.mockResolvedValue(1);
   jobs.departmentExists.mockResolvedValue(true);
   jobs.jobPositionExists.mockResolvedValue(true);
+  recruitments.closeOpenForJob.mockResolvedValue([]);
 });
 
 describe('Open Jobs: who may do what', () => {
@@ -119,6 +125,21 @@ describe('Open Jobs: rules', () => {
     const res = await (await signedIn()).put('/api/recruitment/open-jobs/1').send({ ...FORM, status: 'closed' });
     expect(res.status).toBe(200);
     expect(jobs.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'closed' }), true);
+  });
+
+  it('closing a job also closes its own still-open recruitment', async () => {
+    jobs.findById.mockResolvedValue({ ...JOB, status: 'open' });
+    recruitments.closeOpenForJob.mockResolvedValue([9]);
+    const res = await (await signedIn()).put('/api/recruitment/open-jobs/1').send({ ...FORM, status: 'closed' });
+    expect(res.status).toBe(200);
+    expect(recruitments.closeOpenForJob).toHaveBeenCalledWith(1);
+  });
+
+  it('leaves recruitments alone when the job stays open', async () => {
+    jobs.findById.mockResolvedValue({ ...JOB, status: 'open' });
+    const res = await (await signedIn()).put('/api/recruitment/open-jobs/1').send({ ...FORM, status: 'open' });
+    expect(res.status).toBe(200);
+    expect(recruitments.closeOpenForJob).not.toHaveBeenCalled();
   });
 
   it('refuses to publish a job that is not open', async () => {
