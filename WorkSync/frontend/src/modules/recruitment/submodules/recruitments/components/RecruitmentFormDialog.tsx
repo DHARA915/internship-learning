@@ -68,7 +68,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
         <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
         {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} />}
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
-        <ControlledField control={control} name="end_date" type="date" label="End Date" />
+        <ControlledField control={control} name="end_date" type="date" label="Application Deadline" helperText="Candidates can no longer apply after this date." />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
           <EmployeesField id="recruitment-managers" label="Recruitment Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
             helperText="They can view and edit this recruitment as a whole." />

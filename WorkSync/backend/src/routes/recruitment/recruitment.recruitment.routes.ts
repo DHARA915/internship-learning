@@ -15,5 +15,7 @@ recruitmentRouter.delete('/:id', authorize(keys.recruitment.delete), recruitment
 
 recruitmentRouter.get('/:id/stages', authorize(keys.recruitment.view), recruitmentController.listStages);
 recruitmentRouter.post('/:id/stages', authorize(keys.recruitment.edit), recruitmentController.createStage);
+recruitmentRouter.put('/:id/stages/reorder', authorize(keys.recruitment.edit), recruitmentController.reorderStages);
 recruitmentRouter.put('/stages/:stageId', authorize(keys.recruitment.edit), recruitmentController.updateStage);
+recruitmentRouter.get('/stages/:stageId/usage', authorize(keys.recruitment.edit), recruitmentController.stageUsage);
 recruitmentRouter.delete('/stages/:stageId', authorize(keys.recruitment.edit), recruitmentController.removeStage);

@@ -53,3 +53,9 @@ export const recruitmentStageSchema = z.object({
   manager_ids: employeeIds,
 });
 export type RecruitmentStageInput = z.infer<typeof recruitmentStageSchema>;
+
+/** Dragging a stage into a new order: the whole pipeline's stage ids, in their new order. */
+export const recruitmentStageReorderSchema = z.object({
+  stage_ids: z.array(id).min(1, 'Choose the new stage order'),
+});
+export type RecruitmentStageReorderInput = z.infer<typeof recruitmentStageReorderSchema>;

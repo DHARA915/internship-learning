@@ -3,11 +3,12 @@ import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { recruitmentRepository as repo } from '../../repositories/recruitment/recruitment.recruitment.repository.js';
 import {
-  recruitmentCreateSchema, recruitmentStageSchema, recruitmentUpdateSchema,
+  recruitmentCreateSchema, recruitmentStageReorderSchema, recruitmentStageSchema, recruitmentUpdateSchema,
   type RecruitmentQuery,
 } from '../../validators/recruitment/recruitment.recruitment.validator.js';
 import type { RecruitmentStage } from '../../types/recruitment/recruitment.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 
@@ -151,16 +152,51 @@ export const recruitmentService = {
     return findStageOr404(id);
   },
 
-  /** Removes a stage; refused if the remaining stages would no longer start "initial" and end "hired". */
+  /** What deleting this stage would affect, for the delete-confirmation dialog: candidates in it (blocking) and its managers (removed with it). */
+  async stageUsage(actor: Actor, id: number): Promise<DeleteUsage> {
+    accessService.require(actor.access, keys.edit);
+    const stage = await findStageOr404(id);
+    const recruitment = await findOr404(stage.recruitment_id);
+    const usage = await repo.stageUsage(id);
+    return {
+      record_label: `${stage.name} (${recruitment.title})`,
+      blocked: [{ key: 'candidates', label: 'Candidates', count: usage.candidateCount, items: usage.candidates.map((candidate) => ({ label: candidate.name, sublabel: candidate.email })) }],
+      related: [{ key: 'managers', label: 'Stage Managers', count: usage.managers.length, items: usage.managers.map((manager) => ({ label: manager.name })) }],
+      blocked_hint: 'Move these candidates to another stage before deleting it.',
+    };
+  },
+
+  /** Removes a stage; refused if the remaining stages would no longer start "initial" and end "hired", or candidates are still in it. */
   async removeStage(actor: Actor, id: number) {
     accessService.require(actor.access, keys.edit);
     const stage = await findStageOr404(id);
     const existing = await repo.listStages(stage.recruitment_id);
     assertStageOrder(existing.filter((row) => row.id !== id));
+    const { candidateCount } = await repo.stageUsage(id);
+    if (candidateCount > 0) {
+      throw AppError.conflict(`"${stage.name}" still has ${candidateCount} candidate${candidateCount === 1 ? '' : 's'} in it. Move them to another stage first.`);
+    }
     await repo.removeStage(id);
     await audit(actor, 'recruitment_stage', 'delete', id, { name: stage.name });
     recruitmentChanged();
     return { id };
+  },
+
+  /** Drags the pipeline stages into a new order; the set of ids must be exactly the recruitment's current stages, still starting "initial" and ending "hired". */
+  async reorderStages(actor: Actor, recruitmentId: number, body: unknown) {
+    accessService.require(actor.access, keys.edit);
+    await findOr404(recruitmentId);
+    const { stage_ids } = recruitmentStageReorderSchema.parse(body);
+    const existing = await repo.listStages(recruitmentId);
+    const byId = new Map(existing.map((stage) => [stage.id, stage]));
+    if (stage_ids.length !== existing.length || stage_ids.some((id) => !byId.has(id))) {
+      throw AppError.conflict('The stage list has changed. Reload and try again.');
+    }
+    assertStageOrder(stage_ids.map((id) => ({ stage_type: byId.get(id)!.stage_type })));
+    await repo.reorderStages(recruitmentId, stage_ids);
+    await audit(actor, 'recruitment_stage', 'reorder', recruitmentId, {});
+    recruitmentChanged();
+    return repo.listStages(recruitmentId);
   },
 };
 

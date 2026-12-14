@@ -13,6 +13,10 @@ export const useRecruitment = (id: number | null) =>
 export const useRecruitmentStages = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.recruitmentStages(id ?? 0), queryFn: () => recruitmentService.listStages(id!), enabled: id !== null });
 
+/** What deleting this stage would affect (candidates in it, its managers), for the delete-confirmation dialog. */
+export const useStageUsage = (stageId: number | null) =>
+  useQuery({ queryKey: queryKeys.recruitment.stageUsage(stageId ?? 0), queryFn: () => recruitmentService.stageUsage(stageId!), enabled: stageId !== null });
+
 /** After any change every Recruitments screen reloads (the module's `recruitment` live topic). */
 export function useRecruitmentMutations() {
   const queryClient = useQueryClient();
@@ -24,5 +28,6 @@ export function useRecruitmentMutations() {
     createStage: useMutation({ mutationFn: (input: { id: number; body: RecruitmentStageBody }) => recruitmentService.createStage(input.id, input.body), onSuccess: refresh }),
     updateStage: useMutation({ mutationFn: (input: { stageId: number; body: RecruitmentStageBody }) => recruitmentService.updateStage(input.stageId, input.body), onSuccess: refresh }),
     removeStage: useMutation({ mutationFn: (stageId: number) => recruitmentService.removeStage(stageId), onSuccess: refresh }),
+    reorderStages: useMutation({ mutationFn: (input: { id: number; stageIds: number[] }) => recruitmentService.reorderStages(input.id, input.stageIds), onSuccess: refresh }),
   };
 }

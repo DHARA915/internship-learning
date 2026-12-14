@@ -113,7 +113,7 @@ export default function OpenJobsPage() {
           )}
         </RecordDetailDialog>
       )}
-      <OpenJobFormDialog target={form} onClose={() => setForm(null)} />
+      <OpenJobFormDialog target={form} canPublish={allowed.publish} onClose={() => setForm(null)} />
       <ActionDialog open={!!deleting} confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)}
         message={deleting ? `Are you sure you want to delete "${deleting.title}"? This cannot be undone.` : ''} />
     </ListPage>

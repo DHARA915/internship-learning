@@ -21,6 +21,8 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
   description: z.string().max(5000, 'Use at most 5000 characters'),
   requirements: z.string().max(5000, 'Use at most 5000 characters'),
   closing_date: z.string(),
+  /** Create only, local to the form: opens the job and publishes it to the careers page right after saving, instead of whatever Status says. */
+  open_now: z.boolean(),
 }).superRefine((value, context) => {
   const problem = (path: keyof OpenJobValues, message: string) => context.addIssue({ code: 'custom', path: [path], message });
   const vacancies = Number(value.vacancies);
@@ -42,4 +44,5 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
 export interface OpenJobValues {
   title: string; department_id: string; job_position_id: string; vacancies: string; employment_type: string; status: string;
   location: string; experience_min: string; experience_max: string; description: string; requirements: string; closing_date: string;
+  open_now: boolean;
 }

@@ -38,7 +38,7 @@ describe('Open recruitment', () => {
     expect(screen.getByLabelText(/Title/)).toHaveValue('Backend Engineer');
     expect(screen.getByLabelText(/Vacancies/)).toHaveValue(2);
     expect(screen.getByLabelText(/Vacancies/)).toBeDisabled();
-    expect(screen.getByLabelText(/End Date/)).toHaveValue('2027-03-01');
+    expect(screen.getByLabelText(/Application Deadline/)).toHaveValue('2027-03-01');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
       title: 'Backend Engineer', description: null, start_date: expect.any(String), end_date: '2027-03-01', manager_ids: [], open_job_id: 9,

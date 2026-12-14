@@ -17,6 +17,7 @@ vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
     create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false },
     removeStage: { mutate: vi.fn(), isPending: false },
   }),
+  useStageUsage: () => ({ data: undefined, isPending: false }),
 }));
 vi.mock('@/hooks/queries/recruitment/useOpenJobs', () => ({
   useOpenJobs: () => ({ data: { data: [{ id: 9, title: 'Backend Engineer' }], total: 1, page: 1, per_page: 100 } }),

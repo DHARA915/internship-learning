@@ -58,6 +58,8 @@ interface ListPageProps<T extends { id: number }> {
   cards?: ReactNode;
   /** Colour class for a row's left edge (the row's state). */
   rowAccent?: (row: T) => string | undefined;
+  /** Adds a drag handle so rows can be put in a new order (e.g. pipeline stages); called with every row's id, in its new order. Not available together with `groupBy`. */
+  onReorderRows?: (orderedIds: T['id'][]) => void;
   /** Your own column chooser for the Actions header, for the lists that keep their column choice in the store (Employees, Contracts); the others pass `columnsKey`. */
   actionsHeader?: ReactNode;
   /** Sortable headers: the active sort and what happens when one is clicked. */
@@ -104,7 +106,7 @@ function ChoosableGrid<T extends { id: number }>({ columnsKey, hiddenColumns, ..
  * actions, and the empty / error states. Each page brings its own columns, actions and dialogs.
  */
 export function ListPage<T extends { id: number }>({
-  title, live, columnsKey, hiddenColumns, embedded = false, searchText, onSearch, searchPlaceholder, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, onSaveFilter, toolbarStart, toolbar, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, rowAccent, cards, actionsHeader, sort, onSort, groupBy, expandAll, maxHeight, emptyTitle, summary, tabs, quickFilters, viewSwitch, selection, selectionBar, pagination, children,
+  title, live, columnsKey, hiddenColumns, embedded = false, searchText, onSearch, searchPlaceholder, onOpenFilter, filters = [], onRemoveFilter, onClearFilters, onSaveFilter, toolbarStart, toolbar, createLabel, onCreate, rows, loading, error, onRetry, columns, primaryColumn, rowActions, actionsWidth, onRowClick, rowAccent, onReorderRows, cards, actionsHeader, sort, onSort, groupBy, expandAll, maxHeight, emptyTitle, summary, tabs, quickFilters, viewSwitch, selection, selectionBar, pagination, children,
 }: ListPageProps<T>) {
   useLiveRefresh(live?.topic ?? 'attendance', live?.queryKey ?? [], !!live);
   return (
@@ -134,7 +136,7 @@ export function ListPage<T extends { id: number }>({
         {error ? (
           <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>
         ) : cards ?? (
-          <Grid<T> columnsKey={columnsKey} hiddenColumns={hiddenColumns} rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick} rowAccent={rowAccent} actionsHeader={actionsHeader} sort={sort} onSort={onSort} groupBy={groupBy} expandAll={expandAll} maxHeight={maxHeight} selection={selection}
+          <Grid<T> columnsKey={columnsKey} hiddenColumns={hiddenColumns} rows={rows} loading={loading} columns={columns} primaryColumn={primaryColumn} rowActions={rowActions} actionsWidth={actionsWidth} onRowClick={onRowClick} rowAccent={rowAccent} onReorderRows={onReorderRows} actionsHeader={actionsHeader} sort={sort} onSort={onSort} groupBy={groupBy} expandAll={expandAll} maxHeight={maxHeight} selection={selection}
             empty={<EmptyState title={emptyTitle}>{filters.length > 0 && onClearFilters && <Button variant="link" className="text-xs" onClick={onClearFilters}>Clear filters</Button>}</EmptyState>} />
         )}
         {pagination}

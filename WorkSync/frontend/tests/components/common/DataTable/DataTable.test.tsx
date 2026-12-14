@@ -43,6 +43,16 @@ describe('DataTable', () => {
   });
 });
 
+describe('DataTable reordering', () => {
+  it('shows a drag handle per row only when onReorderRows is given', () => {
+    const { rerender } = render(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} onReorderRows={vi.fn()} />);
+    expect(screen.getAllByLabelText('Drag to reorder')).toHaveLength(2);
+    rerender(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} />);
+    expect(screen.queryByLabelText('Drag to reorder')).not.toBeInTheDocument();
+    // Dropping a row onto another (dnd-kit) needs real layout: covered by the browser e2e.
+  });
+});
+
 describe('DataTable groups', () => {
   const rows = [{ id: 1, day: 'Monday', shift: 'Regular' }, { id: 2, day: 'Tuesday', shift: 'Regular' }, { id: 3, day: 'Monday', shift: 'Night' }];
   it('shows rows under collapsible groups with counts, the first one open', async () => {

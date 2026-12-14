@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type {
   Recruitment, RecruitmentCreateBody, RecruitmentPage, RecruitmentParams, RecruitmentStage, RecruitmentStageBody, RecruitmentUpdateBody,
 } from '../types/recruitment.types';
@@ -18,5 +19,7 @@ export const recruitmentService = {
   async listStages(id: number): Promise<RecruitmentStage[]> { return (await httpClient.get<RecruitmentStage[]>(api.recruitmentStages(id))).data; },
   async createStage(id: number, body: RecruitmentStageBody): Promise<RecruitmentStage> { return (await httpClient.post<RecruitmentStage>(api.recruitmentStages(id), body)).data; },
   async updateStage(stageId: number, body: RecruitmentStageBody): Promise<RecruitmentStage> { return (await httpClient.put<RecruitmentStage>(api.recruitmentStage(stageId), body)).data; },
+  async stageUsage(stageId: number): Promise<DeleteUsage> { return (await httpClient.get<DeleteUsage>(api.recruitmentStageUsage(stageId))).data; },
   async removeStage(stageId: number): Promise<void> { await httpClient.delete(api.recruitmentStage(stageId)); },
+  async reorderStages(id: number, stageIds: number[]): Promise<RecruitmentStage[]> { return (await httpClient.put<RecruitmentStage[]>(api.recruitmentStagesReorder(id), { stage_ids: stageIds })).data; },
 };

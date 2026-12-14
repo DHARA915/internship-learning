@@ -39,7 +39,10 @@ export default function PipelinePage() {
             <FormField type="select" name="recruitment" id="pipeline-recruitment" label="Recruitment" value={recruitmentId ? String(recruitmentId) : ''}
               options={options} clearable={false} onChange={(value) => setRecruitmentId(value ? Number(value) : null)} />
           </div>
-          {recruitmentId !== null && <PipelineBoard recruitmentId={recruitmentId} canEdit={can(P.recruitmentPipeline.edit)} canApprove={can(P.recruitmentPipeline.approve)} />}
+          {recruitmentId !== null && (
+            <PipelineBoard recruitmentId={recruitmentId} canEdit={can(P.recruitmentPipeline.edit)} canApprove={can(P.recruitmentPipeline.approve)}
+              canManageStages={can(P.recruitment.edit)} />
+          )}
         </>
       )}
     </div>

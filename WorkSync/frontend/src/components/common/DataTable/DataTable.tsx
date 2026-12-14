@@ -1,5 +1,9 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, GripVertical } from 'lucide-react';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/cn';
 import type { DataTableColumn, SortOrder } from './types';
 import { Button } from '@/components/ui/button';
@@ -32,6 +36,8 @@ interface DataTableProps<T extends { id: number | string }> {
   groupBy?: (row: T) => { key: string; label: string; /** Buttons at the right of the group header (e.g. edit / delete the group). */ actions?: ReactNode };
   /** Open every group (e.g. while searching). */
   expandAll?: boolean;
+  /** Adds a drag handle (pinned left) so rows can be dragged into a new order; called with every row's id, in its new order. Not available together with `groupBy`. */
+  onReorderRows?: (orderedIds: T['id'][]) => void;
 }
 
 function SortHead({ label, state }: { label: string; state: SortOrder | null }) {
@@ -45,6 +51,10 @@ function SortHead({ label, state }: { label: string; state: SortOrder | null }) 
  */
 export function DataTable<T extends { id: number | string }>(dataTableProps: DataTableProps<T>) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   if (dataTableProps.loading && !dataTableProps.rows.length) {
     return <div className="space-y-1 p-1" aria-busy="true">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-10 animate-pulse rounded-sm bg-muted" />)}</div>;
   }
@@ -74,24 +84,44 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
 
   // The row's state as a coloured left edge: on the checkbox cell when there is one, otherwise on the first cell (so every list shows it).
   const edgeOf = (row: T) => (dataTableProps.rowAccent ? cn('border-l-4', dataTableProps.rowAccent(row)) : undefined);
-  const renderRow = (row: T) => (
-    <tr key={row.id} className={cn('group', dataTableProps.onRowClick && 'cursor-pointer')} onClick={() => dataTableProps.onRowClick?.(row)}>
+  const groupBy = dataTableProps.groupBy;
+  const reordering = !!dataTableProps.onReorderRows && !groupBy;
+  const rowCells = (row: T, handle?: ReactNode) => (
+    <>
+      {handle}
       {sel && (
-        <td className={cn(cellClasses, 'sticky left-0 z-[1] w-8 min-w-8 px-0 text-center', edgeOf(row))} onClick={(event) => event.stopPropagation()}>
+        <td className={cn(cellClasses, 'sticky z-[1] w-8 min-w-8 px-0 text-center', reordering ? 'left-9' : 'left-0', edgeOf(row))} onClick={(event) => event.stopPropagation()}>
           <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
         </td>
       )}
-      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', primaryLeft, !sel && edgeOf(row)))}
+      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', reordering && !sel ? 'left-9' : primaryLeft, !sel && edgeOf(row)))}
       {dataTableProps.columns.map((column, index) => cell(column, row, !sel && !dataTableProps.primaryColumn && index === 0 ? edgeOf(row) : ''))}
       {dataTableProps.rowActions && (
         <td className={cn(cellClasses, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center justify-start gap-1">{dataTableProps.rowActions(row)}</div>
         </td>
       )}
+    </>
+  );
+  const renderRow = (row: T) => (
+    <tr key={row.id} className={cn('group', dataTableProps.onRowClick && 'cursor-pointer')} onClick={() => dataTableProps.onRowClick?.(row)}>
+      {rowCells(row)}
     </tr>
   );
-
-  const groupBy = dataTableProps.groupBy;
+  const dragHandle = (attributes: ReturnType<typeof useSortable>['attributes'], listeners: ReturnType<typeof useSortable>['listeners']) => (
+    <td className={cn(cellClasses, 'sticky left-0 z-[1] w-8 min-w-8 cursor-grab touch-none px-0 text-center active:cursor-grabbing')} {...attributes} {...listeners}
+      onClick={(event) => event.stopPropagation()} aria-label="Drag to reorder">
+      <GripVertical className="mx-auto size-4 text-muted-foreground" />
+    </td>
+  );
+  const onRowDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id || !dataTableProps.onReorderRows) return;
+    const ids = dataTableProps.rows.map((row) => row.id);
+    const from = ids.indexOf(active.id as T['id']);
+    const to = ids.indexOf(over.id as T['id']);
+    if (from === -1 || to === -1) return;
+    dataTableProps.onReorderRows(arrayMove(ids, from, to));
+  };
   const groups = groupBy ? [...dataTableProps.rows.reduce((accumulator, row) => {
     const group = groupBy(row);
     accumulator.set(group.key, { label: group.label, actions: group.actions, rows: [...(accumulator.get(group.key)?.rows ?? []), row] });
@@ -105,13 +135,14 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
       <table className="w-full border-separate border-spacing-[2px]">
         <thead>
           <tr>
+            {reordering && <th aria-label="Reorder" className={cn(headerCellClasses, 'left-0 z-[3] w-8 min-w-8 px-0')} />}
             {sel && (
-              <th className={cn(headerCellClasses, 'left-0 z-[3] w-8 min-w-8 px-0 text-center')}>
+              <th className={cn(headerCellClasses, 'z-[3] w-8 min-w-8 px-0 text-center', reordering ? 'left-9' : 'left-0')}>
                 <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={sel.onTogglePage}
                   ref={(input) => { if (input) input.indeterminate = someOnPage; }} />
               </th>
             )}
-            {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(primaryLeft, 'z-[3]'))}
+            {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(reordering && !sel ? 'left-9' : primaryLeft, 'z-[3]'))}
             {dataTableProps.columns.map((column) => header(column))}
             {dataTableProps.rowActions && (
               <th className={cn(headerCellClasses, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
@@ -141,9 +172,25 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
                 {isOpen && group.rows.map(renderRow)}
               </Fragment>
             );
-          }) : dataTableProps.rows.map(renderRow)}
+          }) : reordering ? (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onRowDragEnd}>
+              <SortableContext items={dataTableProps.rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+                {dataTableProps.rows.map((row) => <DraggableRow key={row.id} id={row.id} content={(attributes, listeners) => rowCells(row, dragHandle(attributes, listeners))} />)}
+              </SortableContext>
+            </DndContext>
+          ) : dataTableProps.rows.map(renderRow)}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** One row of a reordering table: its own `useSortable` so it can carry the drag transform while the others stay put. */
+function DraggableRow<Id extends number | string>({ id, content }: { id: Id; content: (attributes: ReturnType<typeof useSortable>['attributes'], listeners: ReturnType<typeof useSortable>['listeners']) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('group', isDragging && 'relative z-10 bg-accent')}>
+      {content(attributes, listeners)}
+    </tr>
   );
 }

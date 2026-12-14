@@ -2,26 +2,34 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { DndContext, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { Button } from '@/components/ui/button';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
+import { useRecruitmentMutations, useStageUsage } from '@/hooks/queries/recruitment/useRecruitments';
 import { CANDIDATE_COLUMNS, CANDIDATE_PRIMARY_COLUMN } from '../../candidates/constants/candidate.columns';
 import type { Candidate } from '../../candidates/types/candidate.types';
+import type { RecruitmentStage } from '../../recruitments/types/recruitment.types';
+import { StageFormDialog, type StageFormTarget } from '../../recruitments/components/StageFormDialog';
 import { usePipelineBoard, usePipelineMutations } from '../hooks/usePipeline';
 import { PipelineColumn } from './PipelineColumn';
 import { RejectCandidateDialog, type RejectTarget } from './RejectCandidateDialog';
 
-interface Props { recruitmentId: number; canEdit: boolean; canApprove: boolean }
+interface Props { recruitmentId: number; canEdit: boolean; canApprove: boolean; canManageStages: boolean }
 
 /** The Kanban board: a recruitment's stages as columns, its candidates as draggable cards. "own" (a stage manager) only sees and can only drag within the stages they manage. */
-export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
+export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageStages }: Props) {
   const board = usePipelineBoard(recruitmentId);
   const { moveCandidate } = usePipelineMutations();
+  const { removeStage } = useRecruitmentMutations();
   const [viewing, setViewing] = useState<number | null>(null);
   const [hiring, setHiring] = useState<{ candidate: Candidate; stageId: number } | null>(null);
   const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
+  const [stageForm, setStageForm] = useState<StageFormTarget>(null);
+  const [deletingStage, setDeletingStage] = useState<RecruitmentStage | null>(null);
+  const stageUsage = useStageUsage(deletingStage?.id ?? null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   if (board.isError) return <EmptyState title={(board.error as Error).message}><Button variant="link" onClick={() => void board.refetch()}>Retry</Button></EmptyState>;
@@ -52,6 +60,13 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
     });
   };
 
+  const confirmDeleteStage = () => {
+    if (!deletingStage) return;
+    removeStage.mutate(deletingStage.id, {
+      onSuccess: () => { toast.success(`Stage "${deletingStage.name}" deleted.`); setDeletingStage(null); },
+      onError: (error) => { toast.error(error.message); setDeletingStage(null); },
+    });
+  };
   return (
     <>
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
@@ -61,7 +76,8 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
             const droppableHere = stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit;
             return (
               <PipelineColumn key={stage.id} stage={stage} candidates={candidates.filter((candidate) => candidate.stage_id === stage.id)}
-                draggable={draggableHere} droppable={droppableHere} onCardClick={(candidate) => setViewing(candidate.id)} />
+                draggable={draggableHere} droppable={droppableHere} onCardClick={(candidate) => setViewing(candidate.id)}
+                canManageStages={canManageStages} onEditStage={() => setStageForm({ mode: 'edit', stage })} onDeleteStage={() => setDeletingStage(stage)} />
             );
           })}
           {stages.length === 0 && <EmptyState title="No stages to show. Add stages to this recruitment first." />}
@@ -81,6 +97,11 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove }: Props) {
       <ActionDialog open={!!hiring} confirmLabel="Hire" busy={moveCandidate.isPending} onConfirm={confirmHire} onOpenChange={(open) => !open && setHiring(null)}
         message={hiring ? `Are you sure you want to hire "${hiring.candidate.name}"?` : ''} />
       <RejectCandidateDialog target={rejecting} onClose={() => setRejecting(null)} />
+
+      <StageFormDialog target={stageForm} onClose={() => setStageForm(null)} />
+      <DeleteConfirmationDialog open={!!deletingStage} recordLabel={stageUsage.data?.record_label ?? deletingStage?.name ?? ''}
+        loading={stageUsage.isPending} busy={removeStage.isPending} blocked={stageUsage.data?.blocked ?? []} related={stageUsage.data?.related ?? []}
+        blockedHint={stageUsage.data?.blocked_hint} onConfirm={confirmDeleteStage} onOpenChange={(open) => !open && setDeletingStage(null)} />
     </>
   );
 }

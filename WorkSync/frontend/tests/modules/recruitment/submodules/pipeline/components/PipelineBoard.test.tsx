@@ -7,11 +7,19 @@ import { PipelineBoard } from '@/modules/recruitment/submodules/pipeline/compone
 
 const state = vi.hoisted(() => ({
   board: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), moveCandidate: { mutate: vi.fn(), isPending: false },
+  removeStage: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), stageUsage: undefined as unknown,
 }));
 vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
   usePipelineBoard: () => ({ data: state.board, isPending: state.isPending, isError: state.isError, error: new Error('Could not load the board.'), refetch: state.refetch }),
   usePipelineMutations: () => ({ moveCandidate: state.moveCandidate }),
 }));
+vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
+  useRecruitmentMutations: () => ({
+    removeStage: { mutate: state.removeStage, isPending: false }, createStage: { mutate: state.createStage, isPending: false }, updateStage: { mutate: state.updateStage, isPending: false },
+  }),
+  useStageUsage: () => ({ data: state.stageUsage, isPending: false }),
+}));
+vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 
@@ -26,6 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.isPending = false;
   state.isError = false;
+  state.stageUsage = { record_label: 'Applied (Backend Engineer)', blocked: [{ key: 'candidates', label: 'Candidates', count: 0, items: [] }], related: [{ key: 'managers', label: 'Stage Managers', count: 0, items: [] }], blocked_hint: 'Move these candidates to another stage before deleting it.' };
   state.board = {
     recruitment: { id: 9, title: 'Backend Engineer' },
     stages: [stage(), stage({ id: 2, name: 'Screening', stage_type: 'test', sequence: 2 }), stage({ id: 3, name: 'Hired', stage_type: 'hired', sequence: 3 })],
@@ -37,21 +46,21 @@ describe('PipelineBoard', () => {
   it('shows a loader while the board is loading', () => {
     state.isPending = true;
     state.board = undefined;
-    render(<PipelineBoard recruitmentId={9} canEdit canApprove />);
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     expect(screen.queryByText('Applied')).not.toBeInTheDocument();
   });
 
   it('shows the server error and retries', async () => {
     state.isError = true;
     state.board = undefined;
-    render(<PipelineBoard recruitmentId={9} canEdit canApprove />);
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     expect(screen.getByText('Could not load the board.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(state.refetch).toHaveBeenCalled();
   });
 
   it('renders each stage as a column with its own candidates and count', () => {
-    render(<PipelineBoard recruitmentId={9} canEdit canApprove />);
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     expect(screen.getByText('Applied', { selector: 'p' })).toBeInTheDocument();
     expect(screen.getByText('Nina Patel')).toBeInTheDocument();
     expect(screen.getByText('Raj Shah')).toBeInTheDocument();
@@ -60,16 +69,59 @@ describe('PipelineBoard', () => {
 
   it('an empty recruitment with no stages shows an empty state', () => {
     state.board = { recruitment: { id: 9, title: 'Backend Engineer' }, stages: [], candidates: [] };
-    render(<PipelineBoard recruitmentId={9} canEdit canApprove />);
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     expect(screen.getByText('No stages to show. Add stages to this recruitment first.')).toBeInTheDocument();
   });
 
   it('clicking a card opens its details, resume link and cover note, view-only', async () => {
-    render(<PipelineBoard recruitmentId={9} canEdit canApprove />);
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     await userEvent.click(screen.getByText('Nina Patel'));
     const dialog = screen.getByRole('dialog', { name: 'Nina Patel' });
     expect(dialog).toHaveTextContent('nina@example.com');
     expect(dialog).toHaveTextContent('Excited about this role.');
     expect(screen.getByRole('link', { name: 'View resume' })).toHaveAttribute('href', '/uploads/candidate-resumes/abc.pdf');
+  });
+});
+
+describe('PipelineBoard: managing a stage from its column menu', () => {
+  it('shows no stage actions menu without canManageStages', () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    expect(screen.queryByRole('button', { name: 'Actions for Applied stage' })).not.toBeInTheDocument();
+  });
+
+  it('edits a stage from its column menu', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Applied stage' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit Stage' }));
+    expect(await screen.findByRole('dialog', { name: 'Update Stage' })).toBeInTheDocument();
+  });
+
+  it('deletes a stage from its column menu once every acknowledgement is ticked', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Applied stage' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete Stage' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Applied (Backend Engineer)');
+    const deleteButton = screen.getByRole('button', { name: 'Delete' });
+    expect(deleteButton).toBeDisabled();
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    expect(deleteButton).toBeEnabled();
+    await userEvent.click(deleteButton);
+    expect(state.removeStage).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('blocks deleting a stage that still has candidates in it', async () => {
+    state.stageUsage = {
+      record_label: 'Applied (Backend Engineer)',
+      blocked: [{ key: 'candidates', label: 'Candidates', count: 2, items: [{ label: 'Nina Patel', sublabel: 'nina@example.com' }] }],
+      related: [{ key: 'managers', label: 'Stage Managers', count: 0, items: [] }],
+      blocked_hint: 'Move these candidates to another stage before deleting it.',
+    };
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Applied stage' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete Stage' }));
+    expect(await screen.findByText('Move these candidates to another stage before deleting it.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    expect(state.removeStage).not.toHaveBeenCalled();
   });
 });

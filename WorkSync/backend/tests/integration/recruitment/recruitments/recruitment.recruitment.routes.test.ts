@@ -13,7 +13,8 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
     list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), employeesExist: vi.fn(),
-    listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(),
+    listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(), reorderStages: vi.fn(),
+    stageUsage: vi.fn(),
   },
 }));
 
@@ -63,6 +64,8 @@ beforeEach(() => {
   recruitments.findStageBySequence.mockResolvedValue(undefined);
   recruitments.nextStageSequence.mockResolvedValue(2);
   recruitments.createStage.mockResolvedValue(2);
+  recruitments.reorderStages.mockResolvedValue(undefined);
+  recruitments.stageUsage.mockResolvedValue({ candidateCount: 0, candidates: [], managers: [] });
 });
 
 describe('Recruitments: who may do what', () => {
@@ -223,5 +226,78 @@ describe('Recruitments: stages', () => {
     recruitments.findStageById.mockResolvedValue(undefined);
     expect((await (await signedIn()).put('/api/recruitment/recruitments/stages/9').send(STAGE_FORM)).status).toBe(404);
     expect((await (await signedIn()).delete('/api/recruitment/recruitments/stages/9')).status).toBe(404);
+  });
+
+  it('reports what deleting a stage would affect, for the delete-confirmation dialog', async () => {
+    recruitments.stageUsage.mockResolvedValue({
+      candidateCount: 2, candidates: [{ name: 'Maria Gomez', email: 'maria@example.com' }, { name: 'Noah Bennett', email: 'noah@example.com' }], managers: [{ name: 'Olivia Bennett' }],
+    });
+    const res = await (await signedIn(EDIT)).get('/api/recruitment/recruitments/stages/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      record_label: 'Applied (Backend Engineer)',
+      blocked: [{ key: 'candidates', label: 'Candidates', count: 2, items: [{ label: 'Maria Gomez', sublabel: 'maria@example.com' }, { label: 'Noah Bennett', sublabel: 'noah@example.com' }] }],
+      related: [{ key: 'managers', label: 'Stage Managers', count: 1, items: [{ label: 'Olivia Bennett' }] }],
+    });
+  });
+
+  it('refuses the usage check without the edit key, and 404s for a stage that no longer exists', async () => {
+    expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/stages/1/usage')).status).toBe(403);
+    recruitments.findStageById.mockResolvedValue(undefined);
+    expect((await (await signedIn(EDIT)).get('/api/recruitment/recruitments/stages/9/usage')).status).toBe(404);
+  });
+
+  it('refuses to delete a stage that still has candidates in it, naming how many', async () => {
+    recruitments.stageUsage.mockResolvedValue({ candidateCount: 2, candidates: [], managers: [] });
+    const res = await (await signedIn(EDIT)).delete('/api/recruitment/recruitments/stages/1');
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/"Applied" still has 2 candidates in it\. Move them to another stage first\./);
+    expect(recruitments.removeStage).not.toHaveBeenCalled();
+  });
+});
+
+describe('Recruitments: dragging stages into a new order', () => {
+  const INTERVIEW = { ...STAGE, id: 3, sequence: 2, stage_type: 'interview' as const };
+  const HIRED = { ...STAGE, id: 2, sequence: 3, stage_type: 'hired' as const };
+
+  it('puts the stages in the dragged order and tells open screens to reload', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    recruitments.listStages.mockResolvedValue([STAGE, INTERVIEW, HIRED]);
+    const res = await (await signedIn(EDIT)).put('/api/recruitment/recruitments/1/stages/reorder').send({ stage_ids: [1, 3, 2] });
+    expect(res.status).toBe(200);
+    expect(recruitments.reorderStages).toHaveBeenCalledWith(1, [1, 3, 2]);
+    expect(publish).toHaveBeenCalledWith('recruitment');
+  });
+
+  it('needs the edit key', async () => {
+    recruitments.listStages.mockResolvedValue([STAGE, INTERVIEW, HIRED]);
+    const res = await (await signedIn(VIEW)).put('/api/recruitment/recruitments/1/stages/reorder').send({ stage_ids: [1, 3, 2] });
+    expect(res.status).toBe(403);
+    expect(recruitments.reorderStages).not.toHaveBeenCalled();
+  });
+
+  it('refuses a dragged order whose stage ids no longer match the recruitment\'s current stages', async () => {
+    recruitments.listStages.mockResolvedValue([STAGE, INTERVIEW, HIRED]);
+    const missing = await (await signedIn()).put('/api/recruitment/recruitments/1/stages/reorder').send({ stage_ids: [1, 3] });
+    expect(missing.status).toBe(409);
+    expect(missing.body.message).toMatch(/stage list has changed/);
+
+    const foreign = await (await signedIn()).put('/api/recruitment/recruitments/1/stages/reorder').send({ stage_ids: [1, 3, 99] });
+    expect(foreign.status).toBe(409);
+    expect(recruitments.reorderStages).not.toHaveBeenCalled();
+  });
+
+  it('refuses a drag that would no longer start "initial" or end "hired"', async () => {
+    recruitments.listStages.mockResolvedValue([STAGE, INTERVIEW, HIRED]);
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1/stages/reorder').send({ stage_ids: [2, 3, 1] });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/first stage must be an "Initial"/);
+    expect(recruitments.reorderStages).not.toHaveBeenCalled();
+  });
+
+  it('a recruitment that no longer exists answers 404', async () => {
+    recruitments.findById.mockResolvedValue(undefined);
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/9/stages/reorder').send({ stage_ids: [1] });
+    expect(res.status).toBe(404);
   });
 });

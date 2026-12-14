@@ -16,36 +16,37 @@ export type OpenJobFormTarget = { mode: 'create' } | { mode: 'edit'; job: OpenJo
 
 const EMPTY: OpenJobValues = {
   title: '', department_id: '', job_position_id: '', vacancies: '1', employment_type: '', status: 'draft',
-  location: '', experience_min: '', experience_max: '', description: '', requirements: '', closing_date: '',
+  location: '', experience_min: '', experience_max: '', description: '', requirements: '', closing_date: '', open_now: false,
 };
 const valuesOf = (job: OpenJob): OpenJobValues => ({
   title: job.title, department_id: job.department_id ? String(job.department_id) : '', job_position_id: job.job_position_id ? String(job.job_position_id) : '',
   vacancies: String(job.vacancies), employment_type: job.employment_type, status: job.status, location: job.location ?? '',
   experience_min: job.experience_min !== null ? String(job.experience_min) : '', experience_max: job.experience_max !== null ? String(job.experience_max) : '',
-  description: job.description ?? '', requirements: job.requirements ?? '', closing_date: job.closing_date ?? '',
+  description: job.description ?? '', requirements: job.requirements ?? '', closing_date: job.closing_date ?? '', open_now: false,
 });
 
 /** Create and edit an open job (a vacancy). Department and Job Position come from the employee lookups and offer "Create new" inline, like the Employee form. */
-export function OpenJobFormDialog({ target, onClose }: { target: OpenJobFormTarget; onClose: () => void }) {
+export function OpenJobFormDialog({ target, canPublish = false, onClose }: { target: OpenJobFormTarget; canPublish?: boolean; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      {target && <Body key={target.mode === 'edit' ? target.job.id : 'create'} target={target} onClose={onClose} />}
+      {target && <Body key={target.mode === 'edit' ? target.job.id : 'create'} target={target} canPublish={canPublish} onClose={onClose} />}
     </Dialog>
   );
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-function Body({ target, onClose }: { target: NonNullable<OpenJobFormTarget>; onClose: () => void }) {
+function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobFormTarget>; canPublish: boolean; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.job : null;
   const resolver = useMemo(() => zodResolver(openJobSchema(editing?.closing_date ?? null)), [editing]);
   const { control, handleSubmit, setError, setValue } = useForm<OpenJobValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
   const mutations = useOpenJobMutations();
-  const busy = mutations.create.isPending || mutations.update.isPending;
+  const busy = mutations.create.isPending || mutations.update.isPending || mutations.setPublished.isPending;
   const lookups = useEmployeeLookups();
   const [creating, setCreating] = useState<{ target: LookupTarget; text: string } | null>(null);
 
   const departmentId = useWatch({ control, name: 'department_id' });
+  const openNow = useWatch({ control, name: 'open_now' });
   const departments = (lookups.data?.departments ?? []).map((department) => ({ value: String(department.id), label: department.name }));
   const jobPositions = (lookups.data?.jobPositions ?? [])
     .filter((position) => !departmentId || String(position.department_id) === departmentId)
@@ -54,13 +55,25 @@ function Body({ target, onClose }: { target: NonNullable<OpenJobFormTarget>; onC
   const submit = handleSubmit((values) => {
     const body = {
       title: values.title.trim(), department_id: values.department_id ? Number(values.department_id) : null, job_position_id: values.job_position_id ? Number(values.job_position_id) : null,
-      vacancies: Number(values.vacancies), employment_type: values.employment_type as OpenJob['employment_type'], status: values.status as OpenJob['status'],
+      vacancies: Number(values.vacancies), employment_type: values.employment_type as OpenJob['employment_type'], status: (values.open_now ? 'open' : values.status) as OpenJob['status'],
       location: values.location.trim() || null, experience_min: values.experience_min ? Number(values.experience_min) : null, experience_max: values.experience_max ? Number(values.experience_max) : null,
       description: values.description.trim() || null, requirements: values.requirements.trim() || null, closing_date: values.closing_date || null,
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
-    if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: () => { toast.success(`"${body.title}" updated.`); onClose(); }, onError: fail });
-    else mutations.create.mutate(body, { onSuccess: (created) => { toast.success(`"${created.title}" created (${created.code}).`); onClose(); }, onError: fail });
+    if (editing) {
+      mutations.update.mutate({ id: editing.id, body }, { onSuccess: () => { toast.success(`"${body.title}" updated.`); onClose(); }, onError: fail });
+    } else {
+      mutations.create.mutate(body, {
+        onSuccess: (created) => {
+          if (!values.open_now) { toast.success(`"${created.title}" created (${created.code}).`); onClose(); return; }
+          mutations.setPublished.mutate({ id: created.id, isPublished: true }, {
+            onSuccess: () => { toast.success(`"${created.title}" created (${created.code}), opened and published to the careers page.`); onClose(); },
+            onError: (error) => { toast.error(`"${created.title}" created (${created.code}), but publishing failed: ${error.message}`); onClose(); },
+          });
+        },
+        onError: fail,
+      });
+    }
   });
 
   return (
@@ -75,12 +88,18 @@ function Body({ target, onClose }: { target: NonNullable<OpenJobFormTarget>; onC
         <ControlledField control={control} name="employment_type" type="select" label="Employment Type" required options={EMPLOYMENT_TYPE_OPTIONS} placeholder="Select type" />
         <ControlledField control={control} name="vacancies" type="number" label="Vacancies" required placeholder="2" />
         <ControlledField control={control} name="location" type="text" label="Location" maxLength={150} placeholder="Remote, Bengaluru ..." />
-        <ControlledField control={control} name="status" type="select" label="Status" required options={OPEN_JOB_STATUS_OPTIONS} />
+        {!editing && openNow
+          ? <p className="self-end text-xs text-muted-foreground">Status: will open immediately.</p>
+          : <ControlledField control={control} name="status" type="select" label="Status" required options={OPEN_JOB_STATUS_OPTIONS} />}
         <ControlledField control={control} name="experience_min" type="number" label="Experience (min, years)" required placeholder="0" />
         <ControlledField control={control} name="experience_max" type="number" label="Experience (max, years)" placeholder="5" />
         <ControlledField control={control} name="closing_date" type="date" label="Closing Date" required min={today()} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <ControlledField control={control} name="requirements" type="textarea" label="Requirements" rows={3} maxLength={5000} placeholder="Skills and qualifications" className="sm:col-span-2" />
+        {!editing && canPublish && (
+          <ControlledField control={control} name="open_now" type="switch" label="Open & Publish Now" className="sm:col-span-2"
+            help="On: the job opens immediately and is published to the careers page. Off: saved with the Status above; open and publish it yourself when ready." />
+        )}
         <Button variant="bare" type="submit" className="hidden" />
       </form>
       <CreateLookupDialog target={creating?.target ?? null} initialName={creating?.text} onClose={() => setCreating(null)}

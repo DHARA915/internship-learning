@@ -123,6 +123,32 @@ export const recruitmentRepository = {
   async removeStage(id: number): Promise<void> {
     await db('recruitment_stages').where({ id }).delete();
   },
+
+  /**
+   * What deleting this stage would touch: candidates currently placed in it (blocks the delete, so shown up to 20 by name) and its stage
+   * managers (removed automatically with the stage, shown so the person knows who loses that assignment).
+   */
+  async stageUsage(id: number): Promise<{ candidateCount: number; candidates: { name: string; email: string }[]; managers: { name: string }[] }> {
+    const [candidateCount, candidates, managers] = await Promise.all([
+      db('candidates').where({ stage_id: id }).count<{ count: string }[]>('id as count').first(),
+      db('candidates').where({ stage_id: id }).orderBy('name').limit(20).select('name', 'email'),
+      db('stage_managers as sm').join('employees as e', 'e.id', 'sm.employee_id').where('sm.stage_id', id)
+        .orderBy('e.first_name').select(db.raw("trim(concat(e.first_name, ' ', coalesce(e.last_name, ''))) as name")),
+    ]);
+    return { candidateCount: Number(candidateCount?.count ?? 0), candidates, managers };
+  },
+
+  /** Puts the stages in `orderedIds` order (1, 2, 3 ...). Two passes avoid the `(recruitment_id, sequence)` unique constraint colliding on the way. */
+  async reorderStages(recruitmentId: number, orderedIds: number[]): Promise<void> {
+    await db.transaction(async (trx) => {
+      for (const [index, stageId] of orderedIds.entries()) {
+        await trx('recruitment_stages').where({ id: stageId, recruitment_id: recruitmentId }).update({ sequence: -(index + 1) });
+      }
+      for (const [index, stageId] of orderedIds.entries()) {
+        await trx('recruitment_stages').where({ id: stageId, recruitment_id: recruitmentId }).update({ sequence: index + 1, updated_at: trx.fn.now() });
+      }
+    });
+  },
 };
 
 function stageBase() {

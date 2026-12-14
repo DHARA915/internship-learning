@@ -24,6 +24,10 @@ export const recruitmentController = {
   async createStage(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await recruitmentService.createStage(await actor(req), idParam(req, 'Recruitment'), req.body)); },
   /** Edits a pipeline stage. */
   async updateStage(req: Request, res: Response) { res.json(await recruitmentService.updateStage(await actor(req), idParam(req, 'Stage', 'stageId'), req.body)); },
+  /** What deleting a stage would affect, for the delete-confirmation dialog. */
+  async stageUsage(req: Request, res: Response) { res.json(await recruitmentService.stageUsage(await actor(req), idParam(req, 'Stage', 'stageId'))); },
   /** Removes a pipeline stage. */
   async removeStage(req: Request, res: Response) { res.json(await recruitmentService.removeStage(await actor(req), idParam(req, 'Stage', 'stageId'))); },
+  /** Drags the pipeline stages into a new order. */
+  async reorderStages(req: Request, res: Response) { res.json(await recruitmentService.reorderStages(await actor(req), idParam(req, 'Recruitment'), req.body)); },
 };

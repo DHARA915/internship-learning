@@ -24,9 +24,9 @@ export function RecruitmentDetailDialog({ recruitment, can, onEdit, onDelete, on
       facts={[
         { label: 'Vacancies', value: String(recruitment.open_job_vacancies) },
         { label: 'Start Date', value: recruitment.start_date ? formatDate(recruitment.start_date) : '-' },
-        { label: 'End Date', value: recruitment.end_date ? formatDate(recruitment.end_date) : '-' },
+        { label: 'Application Deadline', value: recruitment.end_date ? formatDate(recruitment.end_date) : '-' },
         { label: 'Closed On', value: recruitment.closed_at ? formatDate(recruitment.closed_at) : '-' },
-        { label: 'Managers', value: String(recruitment.manager_ids.length) },
+        { label: 'Managers', value: recruitment.manager_ids.length ? String(recruitment.manager_ids.length) : 'No managers assigned' },
         { label: 'Description', value: recruitment.description, wide: true },
       ]}
       actions={[can.edit && { label: 'Edit', variant: 'outline', onClick: onEdit }, can.delete && { label: 'Delete', variant: 'destructive', onClick: onDelete }]}>

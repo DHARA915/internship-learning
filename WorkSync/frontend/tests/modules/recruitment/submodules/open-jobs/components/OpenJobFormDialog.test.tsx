@@ -5,9 +5,11 @@ import { ApiError } from '@/services/http/apiError';
 import { OpenJobFormDialog } from '@/modules/recruitment/submodules/open-jobs/components/OpenJobFormDialog';
 import type { OpenJob } from '@/modules/recruitment';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), createLookup: vi.fn() }));
+const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), setPublished: vi.fn(), createLookup: vi.fn() }));
 vi.mock('@/hooks/queries/recruitment/useOpenJobs', () => ({
-  useOpenJobMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
+  useOpenJobMutations: () => ({
+    create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false }, setPublished: { mutate: state.setPublished, isPending: false },
+  }),
 }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({
   useEmployeeLookups: () => ({ data: { departments: [{ id: 1, name: 'Engineering' }], jobPositions: [{ id: 2, name: 'Backend Developer', department_id: 1 }, { id: 3, name: 'Office Manager', department_id: 9 }] } }),
@@ -77,6 +79,35 @@ describe('Create open job', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/already exists/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Create open job: open & publish now', () => {
+  it('is offered only to someone who may publish, and hides Status while it is on', async () => {
+    const { rerender } = render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    expect(screen.queryByLabelText(/Open & Publish Now/)).not.toBeInTheDocument();
+
+    rerender(<OpenJobFormDialog target={{ mode: 'create' }} canPublish onClose={onClose} />);
+    expect(screen.getByLabelText('Status')).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText(/Open & Publish Now/));
+    expect(screen.queryByLabelText('Status')).not.toBeInTheDocument();
+    expect(screen.getByText(/will open immediately/)).toBeInTheDocument();
+  });
+
+  it('creates the job as Open, then publishes it', async () => {
+    state.create.mockImplementation((_body: unknown, handlers: { onSuccess: (job: { id: number; title: string; code: string }) => void }) =>
+      handlers.onSuccess({ id: 7, title: 'Backend Engineer', code: 'JOB-0002' }));
+    state.setPublished.mockImplementation((_input: unknown, handlers: { onSuccess: () => void }) => handlers.onSuccess());
+    render(<OpenJobFormDialog target={{ mode: 'create' }} canPublish onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/Job Title/), 'Backend Engineer');
+    await pick(/Employment Type/, 'Full-Time');
+    await userEvent.type(screen.getByLabelText(/Experience \(min, years\)/), '0');
+    await userEvent.type(screen.getByLabelText(/Closing Date/), '2027-03-01');
+    await userEvent.click(screen.getByLabelText(/Open & Publish Now/));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'open' }), expect.anything());
+    expect(state.setPublished).toHaveBeenCalledWith({ id: 7, isPublished: true }, expect.anything());
+    expect(onClose).toHaveBeenCalled();
   });
 });
 

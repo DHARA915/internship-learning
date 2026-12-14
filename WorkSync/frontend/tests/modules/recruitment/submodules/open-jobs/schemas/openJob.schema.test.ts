@@ -3,7 +3,7 @@ import { openJobSchema, type OpenJobValues } from '@/modules/recruitment/submodu
 
 const VALID: OpenJobValues = {
   title: 'Backend Engineer', department_id: '1', job_position_id: '2', vacancies: '2', employment_type: 'full_time', status: 'draft',
-  location: 'Remote', experience_min: '1', experience_max: '4', description: '', requirements: '', closing_date: '2027-03-01',
+  location: 'Remote', experience_min: '1', experience_max: '4', description: '', requirements: '', closing_date: '2027-03-01', open_now: false,
 };
 const problems = (patch: Partial<OpenJobValues>, originalClosingDate: string | null = null) => {
   const result = openJobSchema(originalClosingDate).safeParse({ ...VALID, ...patch });
