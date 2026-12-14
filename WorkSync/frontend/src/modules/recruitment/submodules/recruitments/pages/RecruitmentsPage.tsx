@@ -1,0 +1,91 @@
+import { useMemo, useState } from 'react';
+import { SquarePen, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { useDebounce } from '@/hooks/common/useDebounce';
+import { useListFilters } from '@/hooks/common/useListFilters';
+import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { useRecruitmentMutations, useRecruitments } from '@/hooks/queries/recruitment/useRecruitments';
+import { useOpenJobs } from '@/hooks/queries/recruitment/useOpenJobs';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { ActionDialog } from '@/components/common/ActionDialog';
+import { RowActionButton } from '@/components/common/DataTable';
+import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { ListPage } from '@/components/common/ListPage';
+import { Pagination } from '@/components/common/Pagination';
+import { QuickFilters } from '@/components/common/QuickFilters';
+import { STATE_LOOK } from '@/components/common/stateColors';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { RECRUITMENT_COLUMNS, RECRUITMENT_JOB_COLUMN, RECRUITMENT_PRIMARY_COLUMN, recruitmentFilterSections } from '../constants/recruitment.columns';
+import { RECRUITMENT_QUICK_FILTERS, RECRUITMENT_STATUS } from '../constants/recruitment.status';
+import type { Recruitment, RecruitmentStatus } from '../types/recruitment.types';
+import { RecruitmentFormDialog, type RecruitmentFormTarget } from '../components/RecruitmentFormDialog';
+import { RecruitmentDetailDialog } from '../components/RecruitmentDetailDialog';
+
+const RECRUITMENTS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
+const COLUMNS = [RECRUITMENT_JOB_COLUMN, ...RECRUITMENT_COLUMNS];
+
+/**
+ * Recruitment → Recruitments: every hiring drive across every Open Job, in one place. Opening a brand-new recruitment still starts
+ * from its Open Job (the job is fixed at create and chosen there); this tab is for finding, viewing, editing and closing the ones
+ * that already exist, wherever their job is. Its detail window embeds the same stages panel as the one nested inside Open Jobs.
+ */
+export default function RecruitmentsPage() {
+  useDocumentTitle('Recruitments');
+  const { can } = usePermission();
+  const [searchText, setSearchText] = useState('');
+  const search = useDebounce(searchText.trim(), 300);
+  const list = useListFilters(search);
+  const { filters } = list;
+  const [form, setForm] = useState<RecruitmentFormTarget>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<Recruitment | null>(null);
+  const mutations = useRecruitmentMutations();
+
+  const recruitments = useRecruitments({
+    search: search || undefined, status: (filters.status as RecruitmentStatus) || undefined, open_job_id: filters.open_job_id || undefined,
+    page: list.page, per_page: list.perPage,
+  }, can(P.recruitment.view));
+  const jobs = useOpenJobs({ page: 1, per_page: 100 }, can(P.openJob.view));
+  const sections = useMemo(() => recruitmentFilterSections((jobs.data?.data ?? []).map((job) => ({ value: String(job.id), label: job.title }))), [jobs.data]);
+  const chips = describeFilters(sections, filters);
+  const rows = recruitments.data?.data ?? [];
+  const allowed = { edit: can(P.recruitment.edit), delete: can(P.recruitment.delete) };
+
+  const remove = () => {
+    if (!deleting) return;
+    mutations.remove.mutate(deleting.id, {
+      onSuccess: () => { toast.success(`"${deleting.title}" deleted.`); setDeleting(null); setViewing(null); },
+      onError: (error) => { toast.error(error.message); setDeleting(null); },
+    });
+  };
+
+  const viewed = rows.find((row) => row.id === viewing);
+  return (
+    <ListPage<Recruitment>
+      live={RECRUITMENTS_LIVE} columnsKey="recruitment.recruitments" title="Recruitments" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
+      rows={rows} loading={recruitments.isPending} error={recruitments.isError ? (recruitments.error as Error) : null} onRetry={() => void recruitments.refetch()}
+      primaryColumn={RECRUITMENT_PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}
+      emptyTitle="No recruitments found" onRowClick={(recruitment) => setViewing(recruitment.id)}
+      quickFilters={<QuickFilters label="Status" items={RECRUITMENT_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
+      actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
+      rowActions={allowed.edit || allowed.delete ? (recruitment) => (
+        <>
+          {allowed.edit && <RowActionButton label={`Edit ${recruitment.title}`} onClick={() => setForm({ mode: 'edit', recruitment })}><SquarePen /></RowActionButton>}
+          {allowed.delete && <RowActionButton tone="danger" label={`Delete ${recruitment.title}`} onClick={() => setDeleting(recruitment)}><Trash2 /></RowActionButton>}
+        </>
+      ) : undefined}
+      pagination={(recruitments.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={recruitments.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
+    >
+      <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Recruitments" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
+      {viewed && (
+        <RecruitmentDetailDialog recruitment={viewed} can={{ create: false, edit: allowed.edit, delete: allowed.delete }} onClose={() => setViewing(null)}
+          onEdit={() => { setViewing(null); setForm({ mode: 'edit', recruitment: viewed }); }} onDelete={() => setDeleting(viewed)} />
+      )}
+      <RecruitmentFormDialog target={form} onClose={() => setForm(null)} />
+      <ActionDialog open={!!deleting} confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)}
+        message={deleting ? `Are you sure you want to delete "${deleting.title}"? This cannot be undone.` : ''} />
+    </ListPage>
+  );
+}

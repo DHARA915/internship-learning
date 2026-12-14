@@ -3,6 +3,7 @@ import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission
 import { configurationRoutes } from './submodules/configuration/configuration.routes';
 import { skillZoneRoutes } from './submodules/skill-zone/skill-zone.routes';
 import { openJobRoutes } from './submodules/open-jobs/open-jobs.routes';
+import { recruitmentsRoutes } from './submodules/recruitments/recruitments.routes';
 import { candidateRoutes } from './submodules/candidates/candidates.routes';
 
 /** A page whose submodule is not built yet: a placeholder, guarded by the permission it will use. */
@@ -21,6 +22,7 @@ export const recruitmentRoutes: RouteObject = {
     comingSoon('interviews', 'Interviews', P.interview.view),
     comingSoon('open-recruitments', 'Open Recruitments', P.openRecruitment.view),
     ...openJobRoutes,
+    ...recruitmentsRoutes,
     ...candidateRoutes,
     ...skillZoneRoutes,
     ...configurationRoutes,

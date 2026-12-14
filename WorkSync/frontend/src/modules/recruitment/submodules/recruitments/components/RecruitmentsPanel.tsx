@@ -3,27 +3,15 @@ import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRecruitmentMutations, useRecruitments } from '@/hooks/queries/recruitment/useRecruitments';
 import { ActionDialog } from '@/components/common/ActionDialog';
-import { RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
+import { RowActionButton } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters } from '@/components/common/QuickFilters';
-import { Badge } from '@/components/ui/badge';
-import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
-import { formatDate } from '@/utils/date';
+import { STATE_LOOK } from '@/components/common/stateColors';
+import { RECRUITMENT_COLUMNS, RECRUITMENT_PRIMARY_COLUMN } from '../constants/recruitment.columns';
 import { RECRUITMENT_QUICK_FILTERS, RECRUITMENT_STATUS } from '../constants/recruitment.status';
 import type { Recruitment } from '../types/recruitment.types';
 import { RecruitmentFormDialog, type RecruitmentFormTarget } from './RecruitmentFormDialog';
 import { RecruitmentDetailDialog } from './RecruitmentDetailDialog';
-
-const PRIMARY_COLUMN: DataTableColumn<Recruitment> = { key: 'title', header: 'Recruitment', width: 220, text: (recruitment) => recruitment.title };
-const COLUMNS: DataTableColumn<Recruitment>[] = [
-  { key: 'vacancies', header: 'Vacancies', width: 100, text: (recruitment) => String(recruitment.vacancies) },
-  { key: 'stage_count', header: 'Stages', width: 90, text: (recruitment) => String(recruitment.stage_count) },
-  { key: 'start_date', header: 'Start Date', width: 130, text: (recruitment) => (recruitment.start_date ? formatDate(recruitment.start_date) : '-') },
-  {
-    key: 'status', header: 'Status', width: 120, text: (recruitment) => RECRUITMENT_STATUS[recruitment.status].label,
-    cell: (recruitment) => <Badge tone={STATE_TONE[RECRUITMENT_STATUS[recruitment.status].state]}>{RECRUITMENT_STATUS[recruitment.status].label}</Badge>,
-  },
-];
 
 interface Props { openJobId: number; jobOpen: boolean; jobVacancies: number; can: { create: boolean; edit: boolean; delete: boolean } }
 
@@ -64,7 +52,7 @@ export function RecruitmentsPanel({ openJobId, jobOpen, jobVacancies, can }: Pro
       createLabel="Open Recruitment" onCreate={can.create && jobOpen && !hasRecruitment ? () => setForm({ mode: 'create', openJobId, vacancies: jobVacancies }) : undefined}
       quickFilters={<QuickFilters label="Status" items={RECRUITMENT_QUICK_FILTERS} values={{ status }} onToggle={(_key, value) => setStatus(status === value ? '' : value)} />}
       rows={rows} loading={recruitments.isPending} error={recruitments.isError ? (recruitments.error as Error) : null} onRetry={() => void recruitments.refetch()}
-      primaryColumn={PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}
+      primaryColumn={RECRUITMENT_PRIMARY_COLUMN} columns={RECRUITMENT_COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}
       emptyTitle={jobOpen ? 'No recruitments opened yet.' : 'No recruitments were opened for this job.'} onRowClick={(recruitment) => setViewing(recruitment.id)}
       rowActions={anyAction ? (recruitment) => (
         <>
