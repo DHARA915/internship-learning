@@ -22,6 +22,7 @@ const DAY_NOT_FOUND = 'Attendance not found';
 /** Nobody edits or deletes their own day, and HR only that of people below them on the HR ladder (access.service.ts). Needs `preloadRanks` for the row's employee. */
 const mayActOn = (access: ResolvedAccess, employeeId: number) => accessService.mayActOn(access, employeeId);
 
+/** Shapes a day row for the API: day credit, shift snapshot, pending reasons and the viewer's `can` flags. */
 function toDay(row: DayRow, access: ResolvedAccess, leave: LeaveMark | null = null): AttendanceDay {
   const running = row.clock_status === 'working';
   const others = mayActOn(access, row.employee_id);
@@ -62,6 +63,7 @@ function toDay(row: DayRow, access: ResolvedAccess, leave: LeaveMark | null = nu
 
 /** Attendance → Attendances (team) and My Attendances (own): one row per employee per day. */
 export const attendanceDayService = {
+  /** Lists attendance days (own or team) with each day's approved leave mark, paged. */
   async list(access: ResolvedAccess, query: AttendanceQuery): Promise<AttendanceList> {
     const ctx = query.view === 'own' ? accessService.require(access, keys.myAttendance.view) : accessService.require(access, keys.attendance.view);
     const { rows, total } = await repo.list(query, ctx);
@@ -76,6 +78,7 @@ export const attendanceDayService = {
     return { data: rows.map((row) => toDay(row, access, leaveOf(row))), total, page: query.page, per_page: query.per_page };
   },
 
+  /** The whole (unpaged) filtered team attendance list as a CSV string. */
   async exportCsv(access: ResolvedAccess, query: AttendanceQuery): Promise<string> {
     accessService.require(access, keys.attendance.export);
     const ctx = accessService.require(access, keys.attendance.view);
@@ -154,6 +157,7 @@ export const attendanceDayService = {
     return repo.autoConfirmClean(dayOf(now));
   },
 
+  /** Deletes an attendance day (its requests cascade) within the viewer's scope; refused while a session is still running. */
   async remove(access: ResolvedAccess, id: number) {
     const row = await repo.byId(id);
     if (!row) throw AppError.notFound(DAY_NOT_FOUND);

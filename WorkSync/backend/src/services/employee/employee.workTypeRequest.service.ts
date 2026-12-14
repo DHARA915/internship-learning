@@ -119,10 +119,12 @@ async function revert(row: Raw, trx: Knex) {
 
 /** Employee → Requests → Work Type Requests. */
 export const workTypeRequestService = {
+  /** Lists work type requests within the viewer's scope, with per-row `can` flags. */
   async list(access: ResolvedAccess, queryBuilder: WorkTypeRequestQuery) {
     return withCan(access, await repo.list(queryBuilder, accessService.require(access, workTypeRequestPermissions.view)));
   },
 
+  /** Fetches one work type request by id, 404 if it doesn't exist or is outside the viewer's scope. */
   async get(access: ResolvedAccess, id: number) {
     const row = await repo.findById(id, accessService.require(access, workTypeRequestPermissions.view));
     if (!row) throw AppError.notFound(NOT_FOUND);
@@ -130,16 +132,19 @@ export const workTypeRequestService = {
   },
 
   /** Form data: employees in the create / edit scope and the work types. */
+  /** The signed-in employee's current/upcoming work type, for the Requests page badge. */
   async myWorkType(access: ResolvedAccess) {
     return access.employeeId ? repo.myWorkType(access.employeeId, today()) : { work_type_name: null, till: null, back_to: null };
   },
 
+  /** Form data for the Work Type Request dialog: the signed-in employee and available work types. */
   async options(access: ResolvedAccess) {
     accessService.require(access, accessService.can(access, workTypeRequestPermissions.create) ? workTypeRequestPermissions.create : workTypeRequestPermissions.edit);
     // Requests are only made for oneself, so the form lists just the signed-in employee.
     return repo.options({ scope: 'own', employeeId: access.employeeId });
   },
 
+  /** Creates a work type request for the employee, refusing a second change on the same day. */
   async create(actor: Actor, body: unknown) {
     const { input, row } = await parse(actor, body, workTypeRequestPermissions.create);
     const id = await repo.create({ ...row, created_by: actor.userId, updated_by: actor.userId });
@@ -147,6 +152,7 @@ export const workTypeRequestService = {
     return this.get(actor.access, id);
   },
 
+  /** Edits a still-pending request owned by the employee. */
   async update(actor: Actor, id: number, body: unknown) {
     const before = await this.get(actor.access, id);
     if (!before.can.edit) throw AppError.forbidden('Only a pending request you can edit may be changed');
@@ -156,6 +162,7 @@ export const workTypeRequestService = {
     return this.get(actor.access, id);
   },
 
+  /** Approves a request: refuses it if a rotation or another approved change now conflicts, then applies the work type. */
   async approve(actor: Actor, id: number) {
     const row = await this.get(actor.access, id);
     if (!row.can.approve) {
@@ -213,11 +220,13 @@ export const workTypeRequestService = {
     return { deleted: ids.length };
   },
 
+  /** Lists comments on a request. */
   async comments(actor: Actor, id: number) {
     await this.get(actor.access, id);
     return repo.comments(id, actor.userId ?? 0);
   },
 
+  /** Adds a comment to a request that isn't closed (rejected/canceled). */
   async addComment(actor: Actor, id: number, comment: string) {
     const row = await this.get(actor.access, id);
     if (!row.can.comment) throw AppError.forbidden('This request is closed (rejected): its comments can be viewed but not added to');
@@ -225,6 +234,7 @@ export const workTypeRequestService = {
     return repo.comments(id, actor.userId ?? 0);
   },
 
+  /** CSV export of the current list within the viewer's scope. */
   async exportCsv(access: ResolvedAccess, queryBuilder: WorkTypeRequestQuery) {
     accessService.require(access, workTypeRequestPermissions.export);
     const rows = await repo.list(queryBuilder, accessService.require(access, workTypeRequestPermissions.view));

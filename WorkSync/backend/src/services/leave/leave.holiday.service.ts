@@ -33,16 +33,19 @@ async function parse(body: unknown, exceptId?: number): Promise<HolidayInput> {
 
 /** Leave → Holidays: public holidays, for everyone or for chosen departments, job positions and employees. */
 export const holidayService = {
+  /** Lists holidays. */
   list(access: ResolvedAccess, filters: HolidayQuery) {
     accessService.require(access, keys.view);
     return repo.list(filters);
   },
 
+  /** One holiday by id. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return findOr404(id);
   },
 
+  /** Creates a holiday (one-off or yearly, for everyone or chosen departments / positions / employees). */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const id = await repo.save(await parse(body), actor.userId);
@@ -52,6 +55,7 @@ export const holidayService = {
     return holiday;
   },
 
+  /** Updates a holiday's name, dates and scope. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -62,6 +66,7 @@ export const holidayService = {
     return holiday;
   },
 
+  /** Deletes a holiday. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const holiday = await findOr404(id);

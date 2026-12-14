@@ -113,6 +113,7 @@ export const attendanceClockService = {
     };
   },
 
+  /** Starts a new session; creates the day (with its shift snapshot) if needed. Refused if a session is already running or the day is confirmed. */
   async checkIn(access: ResolvedAccess, now = new Date()): Promise<ClockState> {
     const employeeId = requireEmployee(access);
     const employee = await repo.employee(employeeId);
@@ -137,6 +138,7 @@ export const attendanceClockService = {
     return this.state(access, now);
   },
 
+  /** Closes the running session (enforcing the minimum session length) and recomputes the day's totals and confirmation. */
   async checkOut(access: ResolvedAccess, now = new Date()): Promise<ClockState> {
     const employeeId = requireEmployee(access);
     await repo.transaction(async (trx) => {

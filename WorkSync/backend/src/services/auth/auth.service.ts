@@ -17,6 +17,7 @@ import type { ChangePasswordInput, LoginInput } from '../../validators/auth/auth
 const DUMMY_HASH = '$2b$12$WyYXlACVMiS3RJid2siQGO2bG0U9.f8KXmZEk.XPIDoPIEN/yKtKS';
 const INVALID = 'Invalid username or password';
 
+/** Strips the stored user record down to the public shape sent to the client (no password hash, no internal columns). */
 export const toAuthUser = (userRecord: UserRecord): AuthUser => ({
   id: userRecord.id,
   username: userRecord.username,
@@ -26,6 +27,7 @@ export const toAuthUser = (userRecord: UserRecord): AuthUser => ({
   mustChangePassword: userRecord.must_change_password,
 });
 
+/** Shapes resolved access (roles, permission grants, scoped fields) for the client. */
 export const toAuthAccess = (resolvedAccess: ResolvedAccess): AuthAccess => ({
   roles: resolvedAccess.roles.map((role) => ({ key: role.key, name: role.name })),
   all: resolvedAccess.all,
@@ -33,10 +35,12 @@ export const toAuthAccess = (resolvedAccess: ResolvedAccess): AuthAccess => ({
   fields: resolvedAccess.fields,
 });
 
+/** Hashes a plaintext password with the configured bcrypt cost. */
 export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_COST);
 
 type Meta = { ip?: string | null };
 
+/** Login, session tokens and password changes. */
 export const authService = {
   /** Checks credentials with lockout; returns the user and a token for a fresh session. Errors stay generic. */
   async login({ username, password }: LoginInput, meta: Meta = {}): Promise<{ user: AuthUser; token: string }> {
@@ -64,6 +68,7 @@ export const authService = {
     return { user: toAuthUser(user), token: this.signToken(user.id, user.session_version) };
   },
 
+  /** Signs a session JWT; `sessionVersion` is checked back on every request so "sign out everywhere" can invalidate it. */
   signToken(userId: number, sessionVersion: number): string {
     const payload: TokenPayload = { sub: String(userId), sv: sessionVersion };
     return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.SESSION_TTL_HOURS * 3600, algorithm: 'HS256' });
@@ -76,6 +81,7 @@ export const authService = {
     await attendanceClockService.assertCanLogout(user?.employeeId ?? null);
   },
 
+  /** Verifies the JWT and loads the user, returning null if it is invalid, expired, revoked, inactive or login-blocked. */
   async userFromToken(token: string): Promise<AuthUser | null> {
     try {
       const { sub, sv: sessionVersion } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
@@ -89,6 +95,7 @@ export const authService = {
     }
   },
 
+  /** Resolves and shapes a user's current access (roles, permissions, scoped fields). */
   async access(user: AuthUser): Promise<AuthAccess> {
     return toAuthAccess(await accessService.resolve(user));
   },

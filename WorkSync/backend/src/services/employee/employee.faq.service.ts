@@ -35,14 +35,17 @@ async function parseFaq(body: unknown) {
 
 /** Employee → Policies & Discipline → FAQ. Everyone with faq.view reads; create / edit / delete change categories, FAQs and tags. */
 export const faqService = {
+  /** Lists FAQ categories, optionally filtered by search text. */
   categories(access: ResolvedAccess, search?: string) {
     accessService.require(access, PERMISSION_KEYS.faq.view);
     return repo.categories(search);
   },
+  /** Fetches one FAQ category by id, 404 if missing. */
   async category(access: ResolvedAccess, id: number) {
     accessService.require(access, PERMISSION_KEYS.faq.view);
     return categoryOr404(id);
   },
+  /** Creates an FAQ category. */
   async createCategory(actor: Actor, body: unknown) {
     accessService.require(actor.access, PERMISSION_KEYS.faq.create);
     const input = faqCategorySchema.parse(body);
@@ -50,6 +53,7 @@ export const faqService = {
     await audit(actor, 'category_created', 'faq_category', id, { title: input.title });
     return categoryOr404(id);
   },
+  /** Renames/edits an FAQ category. */
   async updateCategory(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, PERMISSION_KEYS.faq.edit);
     const before = await categoryOr404(id);
@@ -73,6 +77,7 @@ export const faqService = {
     if (queryBuilder.categoryId) await categoryOr404(queryBuilder.categoryId);
     return repo.faqs({ categoryId: queryBuilder.categoryId, search: queryBuilder.search, tagIds: queryBuilder.tag_ids });
   },
+  /** Creates an FAQ with its tags, inside one transaction. */
   async createFaq(actor: Actor, body: unknown) {
     accessService.require(actor.access, PERMISSION_KEYS.faq.create);
     const input = await parseFaq(body);
@@ -86,6 +91,7 @@ export const faqService = {
     await audit(actor, 'created', 'faq', id, { question: input.question });
     return faqOr404(id);
   },
+  /** Edits an FAQ and replaces its tags, inside one transaction. */
   async updateFaq(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, PERMISSION_KEYS.faq.edit);
     const before = await faqOr404(id);
@@ -97,6 +103,7 @@ export const faqService = {
     await audit(actor, 'updated', 'faq', id, { before: before.question, after: input.question });
     return faqOr404(id);
   },
+  /** Deletes an FAQ. */
   async removeFaq(actor: Actor, id: number) {
     accessService.require(actor.access, PERMISSION_KEYS.faq.delete);
     const faq = await faqOr404(id);
@@ -105,6 +112,7 @@ export const faqService = {
     return { deleted: 1 };
   },
 
+  /** Lists FAQ tags. */
   tags(access: ResolvedAccess, queryBuilder: Partial<FaqTagQuery> = {}) {
     accessService.require(access, PERMISSION_KEYS.faq.view);
     return repo.tags(queryBuilder);

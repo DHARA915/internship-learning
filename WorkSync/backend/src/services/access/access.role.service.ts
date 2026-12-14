@@ -18,12 +18,14 @@ async function editBlock(actor: ResolvedAccess, role: RoleRow): Promise<string |
   return null;
 }
 
+/** Settings → Roles & Permissions: the roles catalog, their grants and field access, and who may edit which role. */
 export const roleService = {
   /** Feature × action catalog for the permission grid, with module and action labels (all from the permission registry). */
   catalog() {
     return { modules: MODULES, actions: ACTIONS, features: FEATURES, scopes: SCOPES, field_groups: FIELD_GROUPS };
   },
 
+  /** Lists every role with its own grants, field access and whether the viewer may edit it (`edit_block` names why not). */
   async list(access: ResolvedAccess) {
     accessService.require(access, PERMISSION_KEYS.role.view);
     const [roles, { grants, fields }] = await Promise.all([roleRepository.list(), roleRepository.grantsByRole()]);
@@ -35,6 +37,7 @@ export const roleService = {
     })));
   },
 
+  /** Creates a role, optionally inheriting from a parent; refused if the parent grants more than the actor holds. */
   async create(actor: Actor, input: CreateRoleInput) {
     accessService.require(actor.access, PERMISSION_KEYS.role.edit);
     if (input.parent_role_id) {
@@ -82,6 +85,7 @@ export const roleService = {
     return (await this.list(actor.access)).find((row) => row.id === id)!;
   },
 
+  /** Deletes a role; refused if it is system-defined or still held by any account or child role. */
   async remove(actor: Actor, id: number) {
     const role = await roleRepository.findById(id);
     if (!role) throw AppError.notFound(NOT_FOUND);

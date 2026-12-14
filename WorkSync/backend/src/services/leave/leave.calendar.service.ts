@@ -19,6 +19,7 @@ const lastDayOf = (month: string) => {
  * Company holidays and weekly offs show on every date they fall on (the ones that apply to the viewer's company).
  */
 export const leaveCalendarService = {
+  /** One month of calendar cells: leave counts/status per day plus that day's holidays and weekly-off flag. */
   async month(access: ResolvedAccess, query: LeaveCalendarQuery): Promise<LeaveCalendarMonth> {
     accessService.require(access, keys.leaveCalendar.view);
     const from = `${query.month}-01`;
@@ -42,6 +43,7 @@ export const leaveCalendarService = {
     };
   },
 
+  /** One day's detail: its holidays/weekly-off status and who is on or waiting for leave. */
   async day(access: ResolvedAccess, query: LeaveCalendarDayQuery): Promise<LeaveCalendarDayDetail> {
     accessService.require(access, keys.leaveCalendar.view);
     const [leaveDays, calendar] = await Promise.all([this.leaveOf(access, query, query.date, query.date), this.companyCalendar(access, query.date, query.date)]);

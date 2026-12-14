@@ -23,11 +23,13 @@ async function parse(body: unknown, exceptId?: number) {
 
 /** Assets → Asset Batches: the purchase lots assets are grouped under. HR manager and Admin manage them; HR executive only views. */
 export const assetBatchService = {
+  /** Lists asset batches. */
   list(access: ResolvedAccess, query: AssetBatchQuery) {
     accessService.require(access, keys.view);
     return repo.list(query);
   },
 
+  /** Creates a batch after checking the batch number is unique. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = await parse(body);
@@ -37,6 +39,7 @@ export const assetBatchService = {
     return findOr404(id);
   },
 
+  /** Edits a batch's details after checking the batch number is unique. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -47,6 +50,7 @@ export const assetBatchService = {
     return findOr404(id);
   },
 
+  /** Deletes a batch; refused with the usage counts if any asset still belongs to it. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const batch = await findOr404(id);

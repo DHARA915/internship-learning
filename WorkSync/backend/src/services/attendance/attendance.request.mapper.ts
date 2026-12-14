@@ -15,6 +15,7 @@ export const mayDecide = (access: ResolvedAccess, row: Pick<RequestRow, 'employe
   // Confirming a day is the validate permission's job: an approver without it cannot approve a confirmation request.
   && (row.kind !== 'confirmation' || accessService.can(access, PERMISSION_KEYS.attendance.validate));
 
+/** Shapes a request row for the API: parsed times, pending reasons (for a confirmation) and the viewer's `can` flags. */
 export function toRequest(row: RequestRow, access: ResolvedAccess): AttendanceRequest {
   const own = access.employeeId === row.employee_id;
   // The employee may change or withdraw their own request until it is approved (a rejected one can be corrected and sent again).

@@ -36,11 +36,13 @@ const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
 
 /** Employee business rules. */
 export const employeeService = {
+  /** Paged employee list, within the viewer's scope. */
   async list(access: ResolvedAccess, employeeListQuery: EmployeeListQuery): Promise<Paged<EmployeeListItem>> {
     const { rows, total } = await employeeRepository.list(employeeListQuery, accessService.require(access, PERMISSION_KEYS.employee.view));
     return { data: rows, total, page: employeeListQuery.page, per_page: employeeListQuery.per_page };
   },
 
+  /** Ids matching the current filters (e.g. for "select all" bulk actions). */
   listIds: (access: ResolvedAccess, employeeListQuery: Partial<EmployeeListQuery>) => employeeRepository.listIds(employeeListQuery, accessService.require(access, PERMISSION_KEYS.employee.view)),
 
   /** Raw record (no access checks); for internal use. */
@@ -57,6 +59,7 @@ export const employeeService = {
     return filterFields(found, accessService.fieldAccess(access, id));
   },
 
+  /** The next auto-generated EMP#### badge id, shown on the Create form before saving. */
   nextBadgeId: () => employeeRepository.nextBadgeId(),
 
   /** Creates an employee; an empty Badge ID gets the next EMP#### (retries once if two saves race). */
@@ -167,6 +170,7 @@ export const employeeService = {
     return { updated };
   },
 
+  /** Hard-deletes employees (never their own record), removing their photos. */
   async remove(access: ResolvedAccess, ids: number[]) {
     await accessService.requireReach(access, PERMISSION_KEYS.employee.delete, ids);
     if (ids.some((id) => accessService.isSelf(access, id))) throw AppError.forbidden("You can't delete your own record");
@@ -195,6 +199,7 @@ export const employeeService = {
     return { photo_url: url };
   },
 
+  /** Removes an employee's photo and its stored file. */
   async removePhoto(access: ResolvedAccess, id: number) {
     await accessService.requireReach(access, PERMISSION_KEYS.employee.edit, [id]);
     const old = await employeeRepository.getPhoto(id);
@@ -204,6 +209,7 @@ export const employeeService = {
     return { photo_url: null };
   },
 
+  /** CSV export of the employee list (current filters, or a given set of ids). */
   async exportCsv(access: ResolvedAccess, employeeListQuery: Partial<EmployeeListQuery>, ids?: number[]) {
     const rows = await employeeRepository.exportRows(employeeListQuery, accessService.require(access, PERMISSION_KEYS.employee.export), ids);
     const lines = [EXPORT_COLUMNS.map((column) => column[0]).join(','), ...rows.map((row) => EXPORT_COLUMNS.map((column) => csvCell(row[column[1]])).join(','))];

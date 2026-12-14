@@ -23,11 +23,13 @@ async function parse(body: unknown, exceptId?: number) {
 
 /** Assets → Asset Categories (Settings): the kinds of asset. Everyone who may open the page reads them; HR manager and Admin change them. */
 export const assetCategoryService = {
+  /** Lists asset categories. */
   list(access: ResolvedAccess, query: AssetCategoryQuery) {
     accessService.require(access, keys.view);
     return repo.list(query);
   },
 
+  /** Creates a category after checking the name is unique. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = await parse(body);
@@ -37,6 +39,7 @@ export const assetCategoryService = {
     return findOr404(id);
   },
 
+  /** Renames a category after checking the new name is unique. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -47,6 +50,7 @@ export const assetCategoryService = {
     return findOr404(id);
   },
 
+  /** Deletes a category; refused with the usage counts if it still has assets or requests. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const category = await findOr404(id);

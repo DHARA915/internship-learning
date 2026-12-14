@@ -32,16 +32,19 @@ async function parse(body: unknown) {
  * and their job position is chosen (or none is); the allowed leave types (for example sick leave) can still be taken.
  */
 export const restrictedPeriodService = {
+  /** Lists restricted leave periods. */
   list(access: ResolvedAccess, filters: RestrictedPeriodQuery) {
     accessService.require(access, keys.view);
     return repo.list(filters);
   },
 
+  /** One restricted leave period by id. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return findOr404(id);
   },
 
+  /** Creates a restricted period (dates, scope, and which leave types stay allowed). */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const id = await repo.save(await parse(body), actor.userId);
@@ -51,6 +54,7 @@ export const restrictedPeriodService = {
     return period;
   },
 
+  /** Updates a restricted period's dates, scope or allowed leave types. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -61,6 +65,7 @@ export const restrictedPeriodService = {
     return period;
   },
 
+  /** Deletes a restricted period. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const period = await findOr404(id);

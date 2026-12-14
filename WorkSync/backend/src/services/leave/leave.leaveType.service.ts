@@ -16,16 +16,19 @@ async function findOr404(id: number) {
 
 /** Leave → Leave Types. A type stays in the list when archived (so past leave keeps its name) but cannot be chosen for new leave. */
 export const leaveTypeService = {
+  /** Lists leave types, archived ones included. */
   list(access: ResolvedAccess, filters: LeaveTypeQuery) {
     accessService.require(access, keys.view);
     return repo.list(filters);
   },
 
+  /** One leave type by id. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return findOr404(id);
   },
 
+  /** Creates a leave type (yearly limit, carry forward, eligibility and attachment rules); the name must be unique. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = leaveTypeSchema.parse(body);
@@ -36,6 +39,7 @@ export const leaveTypeService = {
     return findOr404(id);
   },
 
+  /** Updates a leave type's rules. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -57,6 +61,7 @@ export const leaveTypeService = {
     return findOr404(id);
   },
 
+  /** Deletes a leave type; refused (409) while any balance or request uses it (archive instead). */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const leaveType = await findOr404(id);

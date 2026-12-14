@@ -15,30 +15,39 @@ const form = (req: Request) => ({ data: (req.body as { data?: unknown } | undefi
 
 /** HTTP layer for /api/disciplinary-actions. */
 export const disciplinaryController = {
+  /** Lists disciplinary actions within the viewer's scope. */
   async list(req: Request, res: Response) {
     res.json({ data: await service.list(await loadAccess(req), res.locals.query as DisciplinaryQuery) });
   },
+  /** Lists action types for the list filter. */
   async actionTypes(req: Request, res: Response) {
     res.json({ data: await service.actionTypes(await loadAccess(req)) });
   },
+  /** Form data for the Take An Action dialog. */
   async options(req: Request, res: Response) {
     res.json(await service.options(await loadAccess(req)));
   },
+  /** Fetches one disciplinary action by id. */
   async get(req: Request, res: Response) {
     res.json(await service.get(await loadAccess(req), idParam(req)));
   },
+  /** Creates (or duplicates) a disciplinary action, with an optional attachment. */
   async create(req: Request, res: Response) {
     res.status(HTTP_STATUS.CREATED).json(await service.create(await actor(req), form(req)));
   },
+  /** Edits a disciplinary action, with an optional attachment change. */
   async update(req: Request, res: Response) {
     res.json(await service.update(await actor(req), idParam(req), form(req)));
   },
+  /** Removes one employee from an action (the last one can't be removed). */
   async removeEmployee(req: Request, res: Response) {
     res.json(await service.removeEmployee(await actor(req), idParam(req), idParam(req, 'employeeId')));
   },
+  /** Deletes one disciplinary action. */
   async remove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), [idParam(req)]));
   },
+  /** Deletes several disciplinary actions at once. */
   async bulkRemove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), (req.body as { ids: number[] }).ids));
   },

@@ -14,16 +14,20 @@ const childId = (req: Request, name: string, label: string) => {
 
 /** HTTP layer for /api/employees/:id/{notes,documents,history}. */
 export const employeeProfileController = {
+  /** Lists an employee's profile notes. */
   async notes(req: Request, res: Response) {
     res.json(await service.notes(await acc(req), idParam(req)));
   },
+  /** Adds a note to an employee's profile. */
   async addNote(req: Request, res: Response) {
     res.status(201).json(await service.addNote(await acc(req), idParam(req), (req.body as NoteInput).description, actor(req)));
   },
+  /** Deletes a profile note. */
   async removeNote(req: Request, res: Response) {
     res.json(await service.removeNote(await acc(req), idParam(req), childId(req, 'noteId', 'Note')));
   },
 
+  /** Lists an employee's profile documents. */
   async documents(req: Request, res: Response) {
     res.json(await service.documents(await acc(req), idParam(req)));
   },
@@ -37,10 +41,12 @@ export const employeeProfileController = {
     }
     res.status(201).json(await service.addDocument(access, idParam(req), parsed.data.title, req.file!, actor(req)));
   },
+  /** Deletes a profile document. */
   async removeDocument(req: Request, res: Response) {
     res.json(await service.removeDocument(await acc(req), idParam(req), childId(req, 'docId', 'Document')));
   },
 
+  /** Lists an employee's change history, with hidden field-group sections left out. */
   async history(req: Request, res: Response) {
     res.json(await service.history(await acc(req), idParam(req), res.locals.query as HistoryQuery));
   },

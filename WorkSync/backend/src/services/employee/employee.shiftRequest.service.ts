@@ -147,10 +147,12 @@ async function revert(row: Raw, trx: Knex) {
 
 /** Employee → Requests → Shift Requests / Shift Allocations. */
 export const shiftRequestService = {
+  /** Lists shift requests/allocations within the viewer's scope, with per-row `can` flags. */
   async list(access: ResolvedAccess, queryBuilder: ShiftRequestQuery) {
     return withCan(access, await repo.list(queryBuilder, accessService.require(access, shiftRequestPermissions.view)));
   },
 
+  /** Fetches one shift request by id, 404 if it doesn't exist or is outside the viewer's scope. */
   async get(access: ResolvedAccess, id: number) {
     const row = await repo.findById(id, accessService.require(access, shiftRequestPermissions.view));
     if (!row) throw AppError.notFound(NOT_FOUND);
@@ -163,12 +165,14 @@ export const shiftRequestService = {
     return access.employeeId ? repo.myShift(access.employeeId, today()) : { shift_name: null, till: null, back_to: null };
   },
 
+  /** Form data for the Shift Request dialog: the signed-in employee, swap partners and available shifts. */
   async options(access: ResolvedAccess) {
     accessService.require(access, accessService.can(access, shiftRequestPermissions.create) ? shiftRequestPermissions.create : shiftRequestPermissions.edit);
     // Requests are only made for oneself, so the form lists just the signed-in employee.
     return repo.options({ scope: 'own', employeeId: access.employeeId });
   },
 
+  /** Creates a shift request (or swap) for the employee, rejecting a second change on the same day. */
   async create(actor: Actor, body: unknown) {
     const { input, row } = await parse(actor, body, shiftRequestPermissions.create);
     const id = await repo.create({ ...row, created_by: actor.userId, updated_by: actor.userId });
@@ -176,6 +180,7 @@ export const shiftRequestService = {
     return this.get(actor.access, id);
   },
 
+  /** Edits a still-pending request owned by the employee; a new swap partner is asked to respond again. */
   async update(actor: Actor, id: number, body: unknown) {
     const before = await this.get(actor.access, id);
     if (!before.can.edit) throw AppError.forbidden('Only a pending request you can edit may be changed');
@@ -187,6 +192,7 @@ export const shiftRequestService = {
     return this.get(actor.access, id);
   },
 
+  /** Approves a request: refuses it if a rotation or another approved change now conflicts, then applies the shift(s). */
   async approve(actor: Actor, id: number) {
     const row = await this.get(actor.access, id);
     if (!row.can.approve) {
@@ -275,6 +281,7 @@ export const shiftRequestService = {
     return repo.comments(id, actor.userId ?? 0);
   },
 
+  /** CSV export of the current list (requests or allocations tab) for the viewer's scope. */
   async exportCsv(access: ResolvedAccess, queryBuilder: ShiftRequestQuery) {
     accessService.require(access, shiftRequestPermissions.export);
     const rows = await repo.list(queryBuilder, accessService.require(access, shiftRequestPermissions.view));

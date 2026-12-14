@@ -25,17 +25,20 @@ async function checkReferences(departmentId: number | null, jobPositionId: numbe
 
 /** Recruitment → Open Jobs: the vacancies, before a recruitment (hiring drive) is opened for one. HR executive creates, edits and publishes; HR manager and Admin also delete. */
 export const openJobService = {
+  /** Lists open jobs (vacancies). */
   async list(access: ResolvedAccess, query: OpenJobQuery) {
     accessService.require(access, keys.view);
     const { rows, total } = await repo.list(query);
     return { data: rows, total, page: query.page, per_page: query.per_page };
   },
 
+  /** One open job by id. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return findOr404(id);
   },
 
+  /** Creates an open job, assigning its next `JOB-0001` code. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = openJobSchema.parse(body);
@@ -47,6 +50,7 @@ export const openJobService = {
     return findOr404(id);
   },
 
+  /** Updates a job's details and status; moving it off "open" also unpublishes it from the careers page. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
@@ -71,6 +75,7 @@ export const openJobService = {
     return findOr404(id);
   },
 
+  /** Deletes an open job. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const job = await findOr404(id);

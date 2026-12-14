@@ -8,6 +8,7 @@ import type { ActivityQuery } from '../../validators/attendance/attendance.activ
 
 /** Attendance → Check-in / Check-out Log: one row per session, limited to the employees the viewer's scope reaches (own, team or everyone). */
 export const attendanceActivityService = {
+  /** Lists check-in / check-out sessions (filtered, paged), with the running duration for still-open ones. */
   async list(access: ResolvedAccess, query: ActivityQuery, now = new Date()): Promise<ActivityList> {
     const ctx = accessService.require(access, PERMISSION_KEYS.attendanceActivity.view);
     const { rows, total } = await repo.activities(query, ctx);

@@ -37,17 +37,20 @@ async function findOr404(ctx: Parameters<typeof repo.findById>[1], id: number) {
 
 /** Recruitment → Candidates: a person who applied for one recruitment. "own" (reporting manager) sees only candidates in the stages they manage; create/edit/delete are HR only. */
 export const candidateService = {
+  /** Lists candidates, scoped to the stages the viewer manages when their view scope is "own". */
   async list(access: ResolvedAccess, query: CandidateQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
     return { data: rows, total, page: query.page, per_page: query.per_page };
   },
 
+  /** One candidate by id, within the viewer's scope. */
   async get(access: ResolvedAccess, id: number) {
     const ctx = accessService.require(access, keys.view);
     return findOr404(ctx, id);
   },
 
+  /** Adds a candidate to an open recruitment's initial stage; requires a résumé and a unique email per recruitment. */
   async create(actor: Actor, { data, file }: FormBody) {
     try {
       accessService.require(actor.access, keys.create);
@@ -72,6 +75,7 @@ export const candidateService = {
     }
   },
 
+  /** Updates a candidate's details and status; replaces the résumé file when a new one is sent, stamps `hired_at` on first becoming hired. */
   async update(actor: Actor, id: number, { data, file }: FormBody) {
     try {
       const ctx = accessService.require(actor.access, keys.edit);
@@ -94,6 +98,7 @@ export const candidateService = {
     }
   },
 
+  /** Deletes a candidate and its résumé file. */
   async remove(actor: Actor, id: number) {
     const ctx = accessService.require(actor.access, keys.delete);
     const candidate = await findOr404(ctx, id);
@@ -113,12 +118,14 @@ export const candidateService = {
 
   // --- Notes ---
 
+  /** Lists a candidate's internal notes. */
   async listNotes(access: ResolvedAccess, candidateId: number) {
     const ctx = accessService.require(access, keys.view);
     await findOr404(ctx, candidateId);
     return repo.listNotes(candidateId);
   },
 
+  /** Adds an internal note to a candidate. */
   async addNote(actor: Actor, candidateId: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     await findOr404(ctx, candidateId);
@@ -128,6 +135,7 @@ export const candidateService = {
     return repo.listNotes(candidateId);
   },
 
+  /** Deletes a note. */
   async removeNote(actor: Actor, id: number) {
     accessService.require(actor.access, keys.edit);
     const note = await repo.findNote(id);
@@ -139,12 +147,14 @@ export const candidateService = {
 
   // --- Skill zones ---
 
+  /** Lists the skill zones (talent pools) a candidate has been added to. */
   async listSkillZones(access: ResolvedAccess, candidateId: number) {
     const ctx = accessService.require(access, keys.view);
     await findOr404(ctx, candidateId);
     return repo.listSkillZones(candidateId);
   },
 
+  /** Adds a candidate to a skill zone with a reason, for later roles. */
   async addSkillZone(actor: Actor, candidateId: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     await findOr404(ctx, candidateId);
@@ -155,6 +165,7 @@ export const candidateService = {
     return repo.listSkillZones(candidateId);
   },
 
+  /** Removes a candidate from a skill zone. */
   async removeSkillZone(actor: Actor, id: number) {
     accessService.require(actor.access, keys.edit);
     const entry = await repo.findSkillZoneEntry(id);

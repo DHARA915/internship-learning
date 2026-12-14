@@ -48,6 +48,7 @@ async function requireAskable(categoryId: number) {
 
 /** Assets → Request and Allocation → My Assets: the employee's own requests, the unit they were given and the returns they make. */
 export const myAssetService = {
+  /** Lists the signed-in employee's own requests; empty for a user with no employee record (e.g. the Super Admin). */
   async list(access: ResolvedAccess, query: MyAssetQuery) {
     accessService.require(access, keys.view);
     if (access.employeeId === null) return { data: [], total: 0, page: query.page, per_page: query.per_page };
@@ -55,6 +56,7 @@ export const myAssetService = {
     return { data: rows.map((row) => toMyAsset(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
+  /** One of the employee's own requests. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return toMyAsset(await findOwn(access, id), access);
@@ -66,6 +68,7 @@ export const myAssetService = {
     return { data: await repo.askableCategories() };
   },
 
+  /** Asks for a category of asset (never a specific asset); refused if the employee already has a waiting request for that category. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const employeeId = ownerOf(actor.access);

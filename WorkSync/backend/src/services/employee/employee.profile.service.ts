@@ -56,24 +56,29 @@ async function ensureEmployee(access: ResolvedAccess, id: number, key: string) {
 
 /** Profile tabs: Notes, Documents, History. */
 export const employeeProfileService = {
+  /** Lists the employee's profile notes. */
   async notes(access: ResolvedAccess, id: number) {
     await ensureEmployee(access, id, PERMISSION_KEYS.note.view);
     return repo.listNotes(id);
   },
+  /** Adds a note to the employee's profile. */
   async addNote(access: ResolvedAccess, id: number, description: string, actor: Actor) {
     await ensureEmployee(access, id, PERMISSION_KEYS.note.create);
     return repo.createNote(id, description, actor);
   },
+  /** Deletes a profile note. */
   async removeNote(access: ResolvedAccess, id: number, noteId: number) {
     await ensureEmployee(access, id, PERMISSION_KEYS.note.delete);
     if (!(await repo.deleteNote(id, noteId))) throw AppError.notFound('Note not found');
     return { deleted: 1 };
   },
 
+  /** Lists the employee's profile documents. */
   async documents(access: ResolvedAccess, id: number) {
     await ensureEmployee(access, id, PERMISSION_KEYS.document.view);
     return repo.listDocuments(id);
   },
+  /** Attaches an uploaded file as a profile document; discards the upload if the permission check fails. */
   async addDocument(access: ResolvedAccess, id: number, title: string, file: Express.Multer.File, actor: Actor) {
     try {
       await ensureEmployee(access, id, PERMISSION_KEYS.document.create);
@@ -86,6 +91,7 @@ export const employeeProfileService = {
       file_name: file.originalname.slice(0, 255), mime_type: file.mimetype, size_bytes: file.size,
     }, actor);
   },
+  /** Deletes a profile document and its stored file. */
   async removeDocument(access: ResolvedAccess, id: number, docId: number) {
     await ensureEmployee(access, id, PERMISSION_KEYS.document.delete);
     const url = await repo.deleteDocument(id, docId);

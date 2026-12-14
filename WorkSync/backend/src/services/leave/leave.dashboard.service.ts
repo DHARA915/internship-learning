@@ -29,6 +29,7 @@ export function nextHolidays(rows: HolidayRow[], today: string): { name: string;
 
 /** Leave → Dashboard: my own leave, or (managers, HR) the team's / everyone's leave today, coming up and this year. */
 export const leaveDashboardService = {
+  /** Builds the dashboard: own or team numbers (on leave today, starting soon, waiting decisions, the year by type/month) plus upcoming company holidays. */
   async get(access: ResolvedAccess, query: LeaveDashboardQuery, now = new Date()): Promise<LeaveDashboard> {
     const ctx = accessService.require(access, keys.leaveDashboard.view);
     // A viewer whose scope is only their own sees their own numbers whatever the tab says.

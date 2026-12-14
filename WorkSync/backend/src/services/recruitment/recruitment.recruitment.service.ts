@@ -43,17 +43,20 @@ function assertStageOrder(stages: { stage_type: string }[]) {
 
 /** Recruitment → Recruitments: a hiring drive opened for one Open Job, its stages and managers. HR executive creates and edits; HR manager and Admin also delete. */
 export const recruitmentService = {
+  /** Lists recruitments (hiring drives). */
   async list(access: ResolvedAccess, query: RecruitmentQuery) {
     accessService.require(access, keys.view);
     const { rows, total } = await repo.list(query);
     return { data: rows, total, page: query.page, per_page: query.per_page };
   },
 
+  /** One recruitment by id. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return findOr404(id);
   },
 
+  /** Opens a recruitment for an open job (the job must be Open and have no other open recruitment) and copies Stage Templates into its starting pipeline. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = recruitmentCreateSchema.parse(body);
@@ -69,6 +72,7 @@ export const recruitmentService = {
     return findOr404(id);
   },
 
+  /** Updates a recruitment's details and status; reopening checks the job has no other open recruitment, closing stamps `closed_at`. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
@@ -85,6 +89,7 @@ export const recruitmentService = {
     return findOr404(id);
   },
 
+  /** Deletes a recruitment. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const recruitment = await findOr404(id);
@@ -96,12 +101,14 @@ export const recruitmentService = {
 
   // --- Stages (part of editing a recruitment) ---
 
+  /** Lists a recruitment's pipeline stages. */
   async listStages(access: ResolvedAccess, recruitmentId: number) {
     accessService.require(access, keys.view);
     await findOr404(recruitmentId);
     return repo.listStages(recruitmentId);
   },
 
+  /** Adds a stage, inserted at the given (or next) order; the whole pipeline must still start "initial" and end "hired". */
   async createStage(actor: Actor, recruitmentId: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(recruitmentId);
@@ -117,6 +124,7 @@ export const recruitmentService = {
     return findStageOr404(id);
   },
 
+  /** Edits a stage's name, type, order or managers; re-checks the pipeline still starts "initial" and ends "hired". */
   async updateStage(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findStageOr404(id);
@@ -132,6 +140,7 @@ export const recruitmentService = {
     return findStageOr404(id);
   },
 
+  /** Removes a stage; refused if the remaining stages would no longer start "initial" and end "hired". */
   async removeStage(actor: Actor, id: number) {
     accessService.require(actor.access, keys.edit);
     const stage = await findStageOr404(id);

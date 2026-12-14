@@ -29,6 +29,7 @@ export function nextCycle(balance: CycleBalance, type: CycleType, resetDate: str
  * reach their expiry date and were not used are taken off. Each balance is handled in its own transaction with the row locked, and every change is in the ledger.
  */
 export const leaveCycleService = {
+  /** Runs the job: expires carried-forward days past their date, then resets every balance whose type's reset date has passed. */
   async run(now = new Date()): Promise<{ reset: number; expired: number }> {
     const today = dayOf(now);
     let reset = 0;

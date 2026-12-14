@@ -18,7 +18,9 @@ const ACTS_ON_PEOPLE = new Set<string>([
 
 const KNOWN_PERMISSIONS = new Set(PERMISSIONS.map((permission) => permission.key));
 
+/** Shared lookup data for employee forms and filters: picker lists (people in scope) and "Create New …" dropdown values. */
 export const lookupService = {
+  /** Department / job position / job role lists for the Employees forms and filters. */
   employeeLookups: () => lookupRepository.employeeLookups(),
 
   /**

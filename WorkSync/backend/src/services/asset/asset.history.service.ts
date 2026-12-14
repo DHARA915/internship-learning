@@ -6,6 +6,7 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 /** Assets → Asset History: read-only, company-wide (HR executive, HR manager and Admin). */
 export const assetHistoryService = {
+  /** Lists hand-over history rows. */
   async list(access: ResolvedAccess, query: AssetHistoryQuery) {
     accessService.require(access, PERMISSION_KEYS.assetHistory.view);
     const { rows, total } = await assetHistoryRepository.list(query);

@@ -53,6 +53,7 @@ function range(queryBuilder: { date_from?: string; date_to?: string }) {
 
 /** Employee → Work Schedules → Shift Roster. Per day: a roster change, else an approved request, else the rotation, else the employee's shift. */
 export const shiftRosterService = {
+  /** Builds the roster grid for the date range: one row per employee, one cell per day, with each day's effective shift. */
   async list(access: ResolvedAccess, queryBuilder: ShiftRosterQuery) {
     const ctx = accessService.require(access, shiftRosterPermissions.view);
     const { from, to: until, days } = range(queryBuilder);
@@ -118,11 +119,13 @@ export const shiftRosterService = {
     return { updated: dates.length };
   },
 
+  /** Form data for editing the roster: employees the viewer may change, and the shifts to choose from. */
   async options(access: ResolvedAccess) {
     const ctx = accessService.require(access, shiftRosterPermissions.edit);
     return { employees: await repo.editable(ctx), shifts: await repo.shifts() };
   },
 
+  /** CSV export of the roster grid, each day a column with its shift or OFF. */
   async exportCsv(access: ResolvedAccess, queryBuilder: ShiftRosterQuery) {
     accessService.require(access, shiftRosterPermissions.export);
     const data = await this.list(access, { ...queryBuilder, page: 1, per_page: 200 });

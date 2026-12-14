@@ -7,14 +7,23 @@ import { actor, idParam } from '../shared/request.helpers.js';
 
 /** HTTP layer for Recruitment → Recruitments. */
 export const recruitmentController = {
+  /** Lists recruitments. */
   async list(req: Request, res: Response) { res.json(await recruitmentService.list(await loadAccess(req), res.locals.query as RecruitmentQuery)); },
+  /** One recruitment by id. */
   async get(req: Request, res: Response) { res.json(await recruitmentService.get(await loadAccess(req), idParam(req, 'Recruitment'))); },
+  /** Opens a recruitment for an open job. */
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await recruitmentService.create(await actor(req), req.body)); },
+  /** Updates a recruitment's details and status. */
   async update(req: Request, res: Response) { res.json(await recruitmentService.update(await actor(req), idParam(req, 'Recruitment'), req.body)); },
+  /** Deletes a recruitment. */
   async remove(req: Request, res: Response) { res.json(await recruitmentService.remove(await actor(req), idParam(req, 'Recruitment'))); },
 
+  /** Lists a recruitment's pipeline stages. */
   async listStages(req: Request, res: Response) { res.json(await recruitmentService.listStages(await loadAccess(req), idParam(req, 'Recruitment'))); },
+  /** Adds a stage to a recruitment's pipeline. */
   async createStage(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await recruitmentService.createStage(await actor(req), idParam(req, 'Recruitment'), req.body)); },
+  /** Edits a pipeline stage. */
   async updateStage(req: Request, res: Response) { res.json(await recruitmentService.updateStage(await actor(req), idParam(req, 'Stage', 'stageId'), req.body)); },
+  /** Removes a pipeline stage. */
   async removeStage(req: Request, res: Response) { res.json(await recruitmentService.removeStage(await actor(req), idParam(req, 'Stage', 'stageId'))); },
 };

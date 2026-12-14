@@ -13,6 +13,7 @@ const TREND_DAYS = 14;
 
 /** Attendance → Dashboard: your own month, or (managers / HR) the team's today and month. */
 export const attendanceDashboardService = {
+  /** Today's counts, the month's totals, a 14-day trend and the number of requests waiting, for own or team view. */
   async get(access: ResolvedAccess, query: DashboardQuery, now = new Date()): Promise<DashboardData> {
     const ctx = accessService.require(access, PERMISSION_KEYS.attendanceDashboard.view);
     // A viewer whose scope is only their own sees their own numbers whatever the tab says.

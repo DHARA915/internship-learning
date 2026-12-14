@@ -53,7 +53,9 @@ const alreadyClosed = (status: string | undefined, employeeName: string) =>
   status === 'cancelled' ? `${employeeName} already cancelled this request, so there is nothing to decide. Reload the list to see the current status.`
     : `This request was already ${status ?? 'closed'}, so it cannot be decided again. Reload the list to see the current status.`;
 
+/** Leave → Leave Requests: the approver's list and decisions (approve / reject / cancel) for other employees' leave. */
 export const leaveApprovalService = {
+  /** Lists requests within the approver's scope (reporting manager = direct reports, HR = all); a person's own requests never appear here. */
   async list(access: ResolvedAccess, query: ApprovalQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.listInScope(query, ctx, access.employeeId);

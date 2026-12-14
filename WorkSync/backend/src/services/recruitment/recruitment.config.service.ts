@@ -48,11 +48,13 @@ function lookupService<Row extends { id: number; name: string }>(config: LookupC
   }
 
   return {
+    /** Lists the rows of this lookup. */
     list(access: ResolvedAccess, query: LookupQuery) {
       accessService.require(access, keys.view);
       return repo.list(query);
     },
 
+    /** Creates a row; the name must be unique for this lookup. */
     async create(actor: Actor, body: unknown) {
       accessService.require(actor.access, keys.create);
       const input = await parse(body);
@@ -62,6 +64,7 @@ function lookupService<Row extends { id: number; name: string }>(config: LookupC
       return findOr404(id);
     },
 
+    /** Renames/edits a row; the new name must still be unique. */
     async update(actor: Actor, id: number, body: unknown) {
       accessService.require(actor.access, keys.edit);
       await findOr404(id);
@@ -72,6 +75,7 @@ function lookupService<Row extends { id: number; name: string }>(config: LookupC
       return findOr404(id);
     },
 
+    /** Deletes a row; refused (409, naming what uses it) if it is referenced anywhere. */
     async remove(actor: Actor, id: number) {
       accessService.require(actor.access, keys.delete);
       const row = await findOr404(id);
@@ -105,12 +109,15 @@ export const skillZoneService = lookupService({
 
 const stageKeys = PERMISSION_KEYS.recruitmentConfig;
 
+/** Recruitment → Configuration → Stage Templates: the default pipeline (name, stage_type, unique sequence) a new recruitment starts from. */
 export const stageTemplateService = {
+  /** Lists stage templates in order. */
   list(access: ResolvedAccess, query: StageTemplateQuery) {
     accessService.require(access, stageKeys.view);
     return stageTemplateRepository.list(query);
   },
 
+  /** Adds a stage template at the given (or next free) sequence. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, stageKeys.create);
     const input = stageTemplateSchema.parse(body);
@@ -122,6 +129,7 @@ export const stageTemplateService = {
     return this.findOr404(id);
   },
 
+  /** Edits a stage template's name, type or order. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, stageKeys.edit);
     const current = await this.findOr404(id);
@@ -134,6 +142,7 @@ export const stageTemplateService = {
     return this.findOr404(id);
   },
 
+  /** Deletes a stage template; refused (409) while any recruitment still uses it. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, stageKeys.delete);
     const stage = await this.findOr404(id);
@@ -151,6 +160,7 @@ export const stageTemplateService = {
     return stage;
   },
 
+  /** A sequence number already used by another stage template, if any. */
   async assertSequenceFree(sequence: number, exceptId?: number) {
     const holder = await stageTemplateRepository.findBySequence(sequence, exceptId);
     if (holder) throw invalid({ sequence: `Order ${sequence} is already used by "${holder.name}". Choose another order, or leave it empty to add the stage last.` });

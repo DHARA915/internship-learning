@@ -73,6 +73,7 @@ export const rotationAssignService = {
     }));
   },
 
+  /** Lists rotation assignments within the viewer's scope, filtered also by derived current/next step fields. */
   async list(kind: RotationKind, access: ResolvedAccess, queryBuilder: RotationAssignQuery) {
     const rows = await this.withCan(kind, access, await repo.list(kind, queryBuilder, accessService.require(access, KEYS[kind].view)));
     // Current / next shift and the next switch are worked out, so these filters run here.
@@ -80,6 +81,7 @@ export const rotationAssignService = {
     return rows.filter((row) => has(queryBuilder.current_item_id, row.current_item?.id) && has(queryBuilder.next_item_id, row.next_item?.id) && (!queryBuilder.next_switch_from || (!!row.next_switch && row.next_switch >= queryBuilder.next_switch_from)) && (!queryBuilder.next_switch_to || (!!row.next_switch && row.next_switch <= queryBuilder.next_switch_to)));
   },
 
+  /** Fetches one rotation assignment by id, 404 if outside the viewer's scope. */
   async get(kind: RotationKind, access: ResolvedAccess, id: number) {
     const row = await repo.findById(kind, id, accessService.require(access, KEYS[kind].view));
     if (!row) throw AppError.notFound(`${KINDS[kind].title} Assign not found`);
@@ -166,6 +168,7 @@ export const rotationAssignService = {
     return ids.length;
   },
 
+  /** Applies today's step of a stored assignment to its employee's work info. True when it changed. */
   async applyRow(kind: RotationKind, id: number, trx: Knex | Knex.Transaction) {
     const row = await repo.forApply(kind, id, trx);
     const date = today();
@@ -173,6 +176,7 @@ export const rotationAssignService = {
     return repo.setWork(kind, row.employee_id, row.steps[stepIndexOn(ruleOf(row), date, row.steps.length)]!, trx);
   },
 
+  /** Edits a rotation assignment (rotation, dates, cadence) and re-applies today's step. */
   async update(kind: RotationKind, actor: Actor, id: number, body: unknown) {
     const permissionKeys = KEYS[kind];
     const before = await this.get(kind, actor.access, id);
@@ -226,6 +230,7 @@ export const rotationAssignService = {
     return { done, skipped: ids.length - done, errors };
   },
 
+  /** Deletes rotation assignments the viewer may delete. */
   async remove(kind: RotationKind, actor: Actor, ids: number[]) {
     for (const id of ids) {
       const row = await this.get(kind, actor.access, id);

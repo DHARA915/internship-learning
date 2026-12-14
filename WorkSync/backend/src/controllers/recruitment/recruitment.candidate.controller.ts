@@ -9,17 +9,28 @@ const form = (req: Request) => ({ data: (req.body as { data?: unknown } | undefi
 
 /** HTTP layer for Recruitment → Candidates. */
 export const candidateController = {
+  /** Lists candidates. */
   async list(req: Request, res: Response) { res.json(await candidateService.list(await loadAccess(req), res.locals.query as CandidateQuery)); },
+  /** One candidate by id. */
   async get(req: Request, res: Response) { res.json(await candidateService.get(await loadAccess(req), idParam(req, 'Candidate'))); },
+  /** Creates a candidate (multipart: JSON `data` plus the résumé file). */
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await candidateService.create(await actor(req), form(req))); },
+  /** Updates a candidate's details and status. */
   async update(req: Request, res: Response) { res.json(await candidateService.update(await actor(req), idParam(req, 'Candidate'), form(req))); },
+  /** Deletes a candidate. */
   async remove(req: Request, res: Response) { res.json(await candidateService.remove(await actor(req), idParam(req, 'Candidate'))); },
 
+  /** Lists a candidate's notes. */
   async listNotes(req: Request, res: Response) { res.json(await candidateService.listNotes(await loadAccess(req), idParam(req, 'Candidate'))); },
+  /** Adds a note to a candidate. */
   async addNote(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await candidateService.addNote(await actor(req), idParam(req, 'Candidate'), req.body)); },
+  /** Deletes a candidate note. */
   async removeNote(req: Request, res: Response) { res.json(await candidateService.removeNote(await actor(req), idParam(req, 'Note', 'noteId'))); },
 
+  /** Lists the skill zones a candidate is in. */
   async listSkillZones(req: Request, res: Response) { res.json(await candidateService.listSkillZones(await loadAccess(req), idParam(req, 'Candidate'))); },
+  /** Adds a candidate to a skill zone. */
   async addSkillZone(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await candidateService.addSkillZone(await actor(req), idParam(req, 'Candidate'), req.body)); },
+  /** Removes a candidate from a skill zone. */
   async removeSkillZone(req: Request, res: Response) { res.json(await candidateService.removeSkillZone(await actor(req), idParam(req, 'Entry', 'entryId'))); },
 };

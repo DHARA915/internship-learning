@@ -62,6 +62,7 @@ async function parse(actor: Actor, data: unknown) {
 
 /** Employee → Policies & Discipline → Disciplinary Actions. Every check runs against the employees on the action. */
 export const disciplinaryService = {
+  /** Lists disciplinary actions within the viewer's scope. */
   list(access: ResolvedAccess, queryBuilder: DisciplinaryQuery) {
     return repo.list(queryBuilder, accessService.require(access, disciplinaryActionPermissions.view));
   },

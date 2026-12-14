@@ -37,6 +37,7 @@ async function requireDecidable(actor: Actor, facts: ReturnFacts) {
 
 /** Assets → Request and Allocation → Return Requests: everyone's returns; HR manager and Admin accept or reject, HR executive only looks. */
 export const assetReturnService = {
+  /** Lists every employee's return requests (narrowed to the viewer's own scope when not company-wide), with per-row `can` flags. */
   async list(access: ResolvedAccess, query: AssetReturnQuery) {
     accessService.require(access, keys.view);
     const { rows, total } = await repo.listReturns(query, access.all ? null : access.employeeId);
@@ -44,6 +45,7 @@ export const assetReturnService = {
     return { data: rows.map((row) => toRow(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
+  /** One return request; hidden from the requester themselves. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     const facts = await findOr404(id);

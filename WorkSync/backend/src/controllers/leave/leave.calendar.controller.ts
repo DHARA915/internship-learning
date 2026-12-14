@@ -5,6 +5,8 @@ import type { LeaveCalendarDayQuery, LeaveCalendarQuery } from '../../validators
 
 /** HTTP layer for Leave → Calendar. */
 export const leaveCalendarController = {
+  /** One month of calendar cells. */
   async month(req: Request, res: Response) { res.json(await service.month(await loadAccess(req), res.locals.query as LeaveCalendarQuery)); },
+  /** One day's detail. */
   async day(req: Request, res: Response) { res.json(await service.day(await loadAccess(req), res.locals.query as LeaveCalendarDayQuery)); },
 };

@@ -33,11 +33,13 @@ async function save(type: OrgType, input: Record<string, unknown>, id?: number) 
 
 /** Settings → Organization: companies, departments, job positions and job roles. */
 export const organizationService = {
+  /** Lists rows of the given organization type, filtered and paged. */
   list(access: ResolvedAccess, type: OrgType, queryBuilder: OrgQuery) {
     accessService.require(access, orgKey(type, 'view'));
     return repo.list(type, queryBuilder);
   },
 
+  /** Validates and creates a row, moving the headquarters flag to it if it is the new HQ company; audited. */
   async create(actor: Actor, type: OrgType, body: unknown) {
     accessService.require(actor.access, orgKey(type, 'create'));
     const input = await parse(type, body);
@@ -46,6 +48,7 @@ export const organizationService = {
     return repo.findById(type, id);
   },
 
+  /** Validates and updates a row; audited with the name before and after. */
   async update(actor: Actor, type: OrgType, id: number, body: unknown) {
     accessService.require(actor.access, orgKey(type, 'edit'));
     const before = await repo.findById(type, id);

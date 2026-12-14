@@ -100,6 +100,7 @@ export const documentRequestService = {
     return (await groupsWithCan(access, groups)).map((group) => ({ ...group, items: items.filter((item) => item.document_request_id === group.id) }));
   },
 
+  /** Fetches one document request with its items in the viewer's scope, 404 if none are visible. */
   async get(access: ResolvedAccess, id: number) {
     const ctx = accessService.require(access, documentRequestPermissions.view);
     const group = await repo.group(id);
@@ -116,10 +117,12 @@ export const documentRequestService = {
     return { ...(await itemsWithCan(access, [row]))[0]!, request };
   },
 
+  /** Form data for the Document Request dialog: employees in the create/edit scope. */
   async options(access: ResolvedAccess) {
     return repo.options(accessService.require(access, accessService.can(access, documentRequestPermissions.create) ? documentRequestPermissions.create : documentRequestPermissions.edit));
   },
 
+  /** Creates a document request for the chosen (active) employees, one item per employee. */
   async create(actor: Actor, body: unknown) {
     const input = documentRequestSchema.parse(body);
     const employeeIds = [...new Set(input.employee_ids)];
@@ -157,6 +160,7 @@ export const documentRequestService = {
     return this.get(actor.access, id);
   },
 
+  /** Deletes whole document requests, cleaning up any uploaded files. */
   async removeGroups(actor: Actor, ids: number[]) {
     for (const id of ids) {
       if (!(await this.get(actor.access, id)).can.delete) throw AppError.forbidden("You can't delete this document request");

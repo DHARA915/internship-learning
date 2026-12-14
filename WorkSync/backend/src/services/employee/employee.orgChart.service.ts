@@ -4,6 +4,7 @@ import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { OrgChart } from '../../types/employee/employee.orgChart.types.js';
 
+/** Employee → Org Chart: the company's reporting-manager tree within the viewer's scope. */
 export const orgChartService = {
   /** Members plus the "Reporting Managers" list: active employees that at least one active employee reports to. */
   async get(access: ResolvedAccess): Promise<OrgChart> {

@@ -19,18 +19,23 @@ const actor = async (req: Request) => ({ userId: req.user!.id, access: await loa
 
 /** HTTP layer for /api/configuration/:type. */
 export const configurationController = {
+  /** Lists the rows of one configuration list. */
   async list(req: Request, res: Response) {
     res.json({ data: await service.list(await loadAccess(req), typeParam(req), res.locals.query as ConfigQuery) });
   },
+  /** Creates a configuration row. */
   async create(req: Request, res: Response) {
     res.status(HTTP_STATUS.CREATED).json(await service.create(await actor(req), typeParam(req), req.body));
   },
+  /** Edits a configuration row. */
   async update(req: Request, res: Response) {
     res.json(await service.update(await actor(req), typeParam(req), idParam(req), req.body));
   },
+  /** Deletes a configuration row that nothing uses. */
   async remove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), typeParam(req), [idParam(req)]));
   },
+  /** Deletes several configuration rows at once. */
   async bulkRemove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), typeParam(req), (req.body as { ids: number[] }).ids));
   },

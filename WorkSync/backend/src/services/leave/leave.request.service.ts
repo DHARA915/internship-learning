@@ -143,6 +143,7 @@ async function findOwn(access: ResolvedAccess, id: number, executor: Executor = 
 
 /** Leave → My Leave Requests: always the signed-in employee's own. Apply, change while waiting (or after a rejection), cancel, delete. */
 export const leaveRequestService = {
+  /** Lists the signed-in employee's own leave requests. */
   async list(access: ResolvedAccess, query: MyRequestQuery) {
     accessService.require(access, keys.view);
     if (access.employeeId === null) return { data: [], total: 0, page: query.page, per_page: query.per_page };
@@ -150,6 +151,7 @@ export const leaveRequestService = {
     return { data: rows.map((row) => toRequest(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
+  /** One of the signed-in employee's own requests by id. */
   async get(access: ResolvedAccess, id: number) {
     accessService.require(access, keys.view);
     return toRequest(await findOwn(access, id), access);

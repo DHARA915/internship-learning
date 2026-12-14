@@ -90,6 +90,7 @@ export const attendanceRequestService = {
     return { shift: { id: snapshot.shift_id, name: (await repo.shiftName(snapshot.shift_id)) ?? '', start_time: snapshot.shift_start ? partsOf(snapshot.shift_start).time.slice(0, 5) : null, end_time: snapshot.shift_end ? partsOf(snapshot.shift_end).time.slice(0, 5) : null } };
   },
 
+  /** One request's detail: the employee's own, or one within the viewer's scope. */
   async get(access: ResolvedAccess, id: number): Promise<AttendanceRequest> {
     const row = await mustFind(id);
     if (access.employeeId !== row.employee_id) await accessService.requireReach(access, keys.attendanceRequest.view, [row.employee_id]);
@@ -98,6 +99,7 @@ export const attendanceRequestService = {
     return toRequest(row, access);
   },
 
+  /** Raises a request for the signed-in employee after checking it against the day's real state; only one waiting correction/confirmation per day. */
   async create(actor: Actor, body: RequestBody, now = new Date()): Promise<AttendanceRequest> {
     accessService.require(actor.access, keys.attendanceRequest.create);
     const employeeId = actor.access.employeeId;
@@ -164,6 +166,7 @@ export const attendanceRequestService = {
     });
   },
 
+  /** Approves a request and applies its effect: writes the corrected session, confirms the day, or approves the overtime, inside one transaction. */
   async approve(actor: Actor, id: number, reason: string | undefined, now = new Date()): Promise<AttendanceRequest> {
     await this.decidable(actor, id);
     await dayRepo.transaction(async (trx) => {
@@ -196,6 +199,7 @@ export const attendanceRequestService = {
     return toRequest(await mustFind(id), actor.access);
   },
 
+  /** Rejects a request with a reason; a rejected overtime request clears the day's pending overtime flag. */
   async reject(actor: Actor, id: number, reason: string, now = new Date()): Promise<AttendanceRequest> {
     await this.decidable(actor, id);
     await dayRepo.transaction(async (trx) => {

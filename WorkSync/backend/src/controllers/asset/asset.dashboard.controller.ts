@@ -5,5 +5,6 @@ import type { AssetDashboardQuery } from '../../validators/asset/asset.dashboard
 
 /** HTTP layer for Assets → Dashboard. */
 export const assetDashboardController = {
+  /** Dashboard data for the viewer's scope (own assets, or team/company numbers for managers and HR). */
   async get(req: Request, res: Response) { res.json(await service.get(await loadAccess(req), res.locals.query as AssetDashboardQuery)); },
 };

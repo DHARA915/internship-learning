@@ -19,6 +19,7 @@ const lastDayOf = (month: string) => {
  * (Super Admin) has no own days. Pending days never show: they appear once a manager or HR confirms them.
  */
 export const attendanceCalendarService = {
+  /** One month of calendar cells: Confirmed-day totals and who is on leave, per date. */
   async month(access: ResolvedAccess, query: CalendarQuery): Promise<CalendarMonth> {
     const ctx = accessService.require(access, PERMISSION_KEYS.attendanceCalendar.view);
     const filters = { employeeId: query.employee_id, departmentId: query.department_id };
@@ -44,6 +45,7 @@ export const attendanceCalendarService = {
     return { month: query.month, view: query.view, days: dates.map(cell) };
   },
 
+  /** One day's detail: everyone's entry for that date plus who is on leave. */
   async day(access: ResolvedAccess, query: CalendarDayQuery): Promise<CalendarDayDetail> {
     const ctx = accessService.require(access, PERMISSION_KEYS.attendanceCalendar.view);
     const [rows, leaveDays] = await Promise.all([

@@ -54,12 +54,14 @@ async function detailOf(id: number): Promise<AssetDetail> {
 
 /** Assets → Assets: one record per purchase, with its items. HR manager and Admin manage them; HR executive only views. */
 export const assetService = {
+  /** Lists assets with their status, counts and available/allocated numbers worked out from their items. */
   async list(access: ResolvedAccess, query: AssetQuery) {
     accessService.require(access, keys.view);
     const { rows, total } = await repo.list(query);
     return { data: rows, total, page: query.page, per_page: query.per_page };
   },
 
+  /** One asset with its lifecycle (purchased, items in use, warranty status). */
   async get(access: ResolvedAccess, id: number): Promise<AssetDetail> {
     accessService.require(access, keys.view);
     return detailOf(id);
@@ -74,6 +76,7 @@ export const assetService = {
     return { first: serials[0] ?? null, last: serials.at(-1) ?? null, count: serials.length, clashes: await repo.existingSerials(serials) };
   },
 
+  /** Creates an asset and its items from the serial series; refused if any generated serial already exists or is too long. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = assetCreateSchema.parse(body);
@@ -90,6 +93,7 @@ export const assetService = {
     return detailOf(id);
   },
 
+  /** Updates an asset's details after re-checking its category and batch still exist. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -101,6 +105,7 @@ export const assetService = {
     return detailOf(id);
   },
 
+  /** Deletes an asset; refused if any item is with an employee, or if any item was ever handed over (history stays). */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const asset = await findOr404(id);
@@ -116,6 +121,7 @@ export const assetService = {
     return { id };
   },
 
+  /** Lists the items (units) of one asset. */
   async listItems(access: ResolvedAccess, assetId: number, query: AssetItemQuery): Promise<AssetItem[]> {
     accessService.require(access, keys.view);
     await findOr404(assetId);
@@ -135,6 +141,7 @@ export const assetService = {
     return findItemOr404(assetId, newId);
   },
 
+  /** Edits an item's serial number or status; refused while it is with an employee, and serials must stay unique. */
   async updateItem(actor: Actor, assetId: number, itemId: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(assetId);
@@ -150,6 +157,7 @@ export const assetService = {
     return findItemOr404(assetId, itemId);
   },
 
+  /** Deletes an item; refused while it is with an employee, or if it was ever handed over (history stays). */
   async removeItem(actor: Actor, assetId: number, itemId: number) {
     accessService.require(actor.access, keys.delete);
     await findOr404(assetId);

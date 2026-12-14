@@ -58,6 +58,7 @@ async function loadRanks(employeeIds: number[], force: boolean): Promise<Map<num
 export const accessService = {
   rolesAccess,
 
+  /** Builds the signed-in user's resolved access (grants, field access, scope) from their current roles. */
   async resolve(user: { id: number; employeeId: number | null }): Promise<ResolvedAccess> {
     const currentRolesAccess = await rolesAccess(await accessRepository.baseRoleIds(user.id, user.employeeId));
     return { employeeId: user.employeeId, all: currentRolesAccess.grantsAll, roles: currentRolesAccess.roles, grants: currentRolesAccess.grants, fields: currentRolesAccess.fields };
@@ -68,6 +69,7 @@ export const accessService = {
     return access.all ? 'all' : (access.grants[key] ?? null);
   },
 
+  /** Whether the permission is granted at all (any scope). */
   can(access: ResolvedAccess, key: string) {
     return this.scopeOf(access, key) !== null;
   },

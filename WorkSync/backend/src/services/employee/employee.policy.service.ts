@@ -50,8 +50,10 @@ async function findOr404(id: number) {
 
 /** Employee → Policies & Discipline → Policies. Drafts and audiences are HR-only; employees read what is addressed to them. */
 export const policyService = {
+  /** Whether the viewer manages policies (create/edit/publish/delete), so they see drafts and every audience. */
   manages,
 
+  /** Lists policies: HR sees everything (drafts included), an employee only what is published and addressed to them. */
   list(access: ResolvedAccess, queryBuilder: PolicyQuery) {
     accessService.require(access, PERMISSION_KEYS.policy.view);
     return repo.list({ search: queryBuilder.search, readerId: access.employeeId, manage: manages(access) });
@@ -67,6 +69,7 @@ export const policyService = {
     return { ...policy, attachments, ...(audience && { audience }) };
   },
 
+  /** Creates a policy and its audience; publishing at create time needs the publish permission. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, PERMISSION_KEYS.policy.create);
     const input = await parse(body);
@@ -101,6 +104,7 @@ export const policyService = {
     return this.get(actor.access, id);
   },
 
+  /** Publishes or unpublishes a policy; refuses to publish one with no audience chosen. */
   async setPublished(actor: Actor, id: number, published: boolean) {
     accessService.require(actor.access, PERMISSION_KEYS.policy.publish);
     const policy = await findOr404(id);
@@ -114,6 +118,7 @@ export const policyService = {
     return this.get(actor.access, id);
   },
 
+  /** Deletes a policy and its attachments. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, PERMISSION_KEYS.policy.delete);
     const policy = await findOr404(id);
@@ -124,6 +129,7 @@ export const policyService = {
     return { deleted: 1 };
   },
 
+  /** Adds attachments to a policy, refusing past the per-policy file limit. */
   async addAttachments(actor: Actor, id: number, files: Express.Multer.File[]) {
     const drop = () => files.forEach((file) => discardUpload(file));
     try {
@@ -144,6 +150,7 @@ export const policyService = {
     return saved;
   },
 
+  /** Removes one attachment from a policy. */
   async removeAttachment(actor: Actor, id: number, attachmentId: number) {
     accessService.require(actor.access, PERMISSION_KEYS.policy.edit);
     const url = await repo.removeAttachment(id, attachmentId);

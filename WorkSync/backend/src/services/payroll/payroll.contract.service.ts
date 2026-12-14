@@ -42,14 +42,18 @@ async function employeesOf(ids: number[]) {
   return employeeIds;
 }
 
+/** Payroll → Contracts: an employee's wage terms and their optional signed document. */
 export const contractService = {
+  /** Lists contracts within the viewer's scope, filtered and paged. */
   async list(access: ResolvedAccess, queryBuilder: ContractListQuery): Promise<Paged<ContractListItem>> {
     const { rows, total } = await contractRepository.list(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.view));
     return { data: rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 
+  /** The matching contract ids only, for bulk-selection UI. */
   listIds: (access: ResolvedAccess, queryBuilder: Partial<ContractListQuery>) => contractRepository.listIds(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.view)),
 
+  /** The whole (unpaged) filtered, or explicitly chosen, contracts as CSV rows. */
   async exportCsv(access: ResolvedAccess, queryBuilder: Partial<ContractListQuery>, ids?: number[]) {
     return toCsv(EXPORT, await contractRepository.exportRows(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.export), ids));
   },
@@ -61,29 +65,34 @@ export const contractService = {
     return this.load(id);
   },
 
+  /** Fetches a contract by id with no access check (used internally once the check has already run). */
   async load(id: number) {
     const row = await contractRepository.findById(id);
     if (!row) throw AppError.notFound(NOT_FOUND);
     return row;
   },
 
+  /** One contract's detail, within the viewer's scope. */
   async get(access: ResolvedAccess, id: number) {
     const row = await this.load(id);
     await guard(access, PERMISSION_KEYS.contract.view, [row.employee_id], false);
     return row;
   },
 
+  /** The one active/current contract for an employee, for other modules (e.g. payroll runs) to read. */
   async current(access: ResolvedAccess, employeeId: number) {
     await guard(access, PERMISSION_KEYS.contract.view, [employeeId], false);
     return { contract: await contractRepository.currentForEmployee(employeeId) };
   },
 
+  /** Creates a contract for an employee; refuses to let someone create their own. */
   async create(access: ResolvedAccess, input: ContractInput) {
     await this.checkEmployee(input.employee_id);
     await guard(access, PERMISSION_KEYS.contract.create, [input.employee_id], true);
     return this.load(await contractRepository.create(input));
   },
 
+  /** Updates a contract, checking both its current and (if reassigned) its new employee; refuses to let someone change their own. */
   async update(access: ResolvedAccess, id: number, input: ContractInput) {
     await this.checkEmployee(input.employee_id);
     await guard(access, PERMISSION_KEYS.contract.edit, [...await employeesOf([id]), input.employee_id], true);
@@ -91,6 +100,7 @@ export const contractService = {
     return this.load(id);
   },
 
+  /** Deletes one or many contracts and removes their stored documents from disk. */
   async remove(access: ResolvedAccess, ids: number[]) {
     await guard(access, PERMISSION_KEYS.contract.delete, await employeesOf(ids), true);
     const { deleted, documents } = await contractRepository.remove(ids);
@@ -99,6 +109,7 @@ export const contractService = {
     return { deleted };
   },
 
+  /** Attaches an uploaded document to a contract, replacing and removing any earlier one; discards the upload if the check fails. */
   async setDocument(access: ResolvedAccess, id: number, file: Express.Multer.File) {
     try {
       await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
@@ -117,6 +128,7 @@ export const contractService = {
     return { contract_document: url };
   },
 
+  /** Detaches and deletes a contract's stored document. */
   async removeDocument(access: ResolvedAccess, id: number) {
     await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
     const old = await contractRepository.getDocument(id);
@@ -126,6 +138,7 @@ export const contractService = {
     return { contract_document: null };
   },
 
+  /** Confirms the employee a contract names still exists before writing. */
   async checkEmployee(id: number) {
     if (!(await employeeRepository.exists(id))) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'Employee not found' });
   },

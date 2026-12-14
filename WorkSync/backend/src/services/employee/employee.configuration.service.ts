@@ -72,11 +72,13 @@ async function createSchedules(actor: Actor, { days: rawDays, ...body }: Record<
  * employee types, tags, additional info fields and disciplinary action types.
  */
 export const configurationService = {
+  /** Lists the rows of one configuration list (shifts, work types, tags, ...). */
   list(access: ResolvedAccess, type: ConfigType, queryBuilder: ConfigQuery) {
     accessService.require(access, configKey(type, 'view'));
     return repo.list(type, queryBuilder);
   },
 
+  /** Creates a configuration row; shift schedules with several chosen days create one row per day instead. */
   async create(actor: Actor, type: ConfigType, body: unknown) {
     accessService.require(actor.access, configKey(type, 'create'));
     if (type === 'shift-schedules' && body && typeof body === 'object' && 'days' in body) return createSchedules(actor, body as Record<string, unknown>);
@@ -87,6 +89,7 @@ export const configurationService = {
     return row;
   },
 
+  /** Edits a configuration row. */
   async update(actor: Actor, type: ConfigType, id: number, body: unknown) {
     accessService.require(actor.access, configKey(type, 'edit'));
     const before = await repo.findById(type, id);

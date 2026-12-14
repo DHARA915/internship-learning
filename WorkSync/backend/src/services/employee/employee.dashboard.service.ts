@@ -33,6 +33,7 @@ const topSlices = (rows: { name: string; value: number }[]) => (rows.length <= T
 
 /** Employee → Dashboard. Company (everyone), Team (the viewer's reports) or Personal (the viewer only), each with the cards the viewer may open. */
 export const employeeDashboardService = {
+  /** Builds the dashboard (request cards, expiring documents, and the company/team/personal charts) for the viewer's scope. */
   async get(access: ResolvedAccess) {
     const ctx = accessService.require(access, PERMISSION_KEYS.dashboard.view);
     const view: DashboardView = ctx.scope === 'all' ? 'company' : ctx.scope === 'own' ? 'personal' : 'team';

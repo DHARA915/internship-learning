@@ -27,11 +27,13 @@ async function parse(body: unknown, exceptId?: number) {
 
 /** Leave → Company Leaves: the weekly offs (every Sunday, the 2nd and 4th Saturday ...). Leave days skip them when the leave type excludes company leaves. */
 export const companyLeaveService = {
+  /** Lists the weekly-off rules. */
   list(access: ResolvedAccess) {
     accessService.require(access, keys.view);
     return repo.list();
   },
 
+  /** Adds a weekly-off rule (every week, or the n-th of the month, for one weekday); refused if the same rule already exists. */
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = await parse(body);
@@ -41,6 +43,7 @@ export const companyLeaveService = {
     return findOr404(id);
   },
 
+  /** Updates a weekly-off rule. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(id);
@@ -51,6 +54,7 @@ export const companyLeaveService = {
     return findOr404(id);
   },
 
+  /** Deletes a weekly-off rule. */
   async remove(actor: Actor, id: number) {
     accessService.require(actor.access, keys.delete);
     const rule = await findOr404(id);

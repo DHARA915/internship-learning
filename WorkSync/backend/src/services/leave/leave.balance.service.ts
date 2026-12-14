@@ -72,6 +72,7 @@ export const leaveBalanceService = {
     return { data: rows.map((row) => toBalance(row, access)), total, page: query.page, per_page: query.per_page };
   },
 
+  /** The ledger history (reset, carryforward, used, refunded, ...) of one balance, visible to its owner or whoever's scope reaches them. */
   async ledger(access: ResolvedAccess, id: number) {
     const balance = await findOr404(id);
     await assertVisible(access, balance.employee_id);

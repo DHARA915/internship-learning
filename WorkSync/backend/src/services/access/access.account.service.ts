@@ -58,12 +58,15 @@ async function keepOneSuperAdmin(account: AccountListItem, removing: boolean) {
   }
 }
 
+/** Accounts → Accounts: logins for employees (one account per employee), roles, lockouts and sessions. */
 export const accountService = {
+  /** Lists accounts within the viewer's scope. */
   async list(access: ResolvedAccess, queryBuilder: AccountQueryInput) {
     const { rows, total } = await accountRepository.list(queryBuilder, accessService.require(access, PERMISSION_KEYS.account.view));
     return { data: rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 
+  /** Active employees who have no account yet, for the create-account picker. */
   candidates(access: ResolvedAccess, search?: string) {
     return accountRepository.candidates(accessService.require(access, PERMISSION_KEYS.account.create), search);
   },
@@ -77,6 +80,7 @@ export const accountService = {
     return out;
   },
 
+  /** One account, if it is within the viewer's scope. */
   async get(access: ResolvedAccess, id: number) {
     const account = await accountRepository.findById(id);
     if (!account) throw AppError.notFound(NOT_FOUND);
@@ -106,6 +110,7 @@ export const accountService = {
     return { account: (await accountRepository.findById(id))!, temporary_password: temporaryPassword, expires_in_hours: TEMP_PASSWORD_TTL_HOURS };
   },
 
+  /** Replaces the account's roles; keeps at least one active Super Admin and refuses roles the actor can't cover. */
   async setRoles(actor: Actor, id: number, roleIds: number[]) {
     const account = await manageable(actor, id);
     await checkAssignable(actor.access, roleIds);
@@ -127,6 +132,7 @@ export const accountService = {
     return { temporary_password: temporaryPassword, expires_in_hours: TEMP_PASSWORD_TTL_HOURS };
   },
 
+  /** Activates or deactivates the account; keeps at least one active Super Admin and refuses activating a login for an archived employee. */
   async setActive(actor: Actor, id: number, isActive: boolean) {
     const account = await manageable(actor, id);
     if (!isActive) await keepOneSuperAdmin(account, true);
@@ -139,6 +145,7 @@ export const accountService = {
     return (await accountRepository.findById(id))!;
   },
 
+  /** Clears a lockout after too many failed sign-ins. */
   async unlock(actor: Actor, id: number) {
     await manageable(actor, id);
     await accountRepository.unlock(id);
@@ -146,6 +153,7 @@ export const accountService = {
     return (await accountRepository.findById(id))!;
   },
 
+  /** Forces every active session of the account to sign out. */
   async revokeSessions(actor: Actor, id: number) {
     await manageable(actor, id);
     await userRepository.bumpSessionVersion(id);
