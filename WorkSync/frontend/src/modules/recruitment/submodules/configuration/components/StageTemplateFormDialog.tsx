@@ -11,7 +11,7 @@ import { stageTemplateList } from '../constants/configLists';
 import { stageTemplateSchema, type StageTemplateValues } from '../schemas/stageTemplate.schema';
 import type { StageTemplate, StageTemplateBody, StageType } from '../types/recruitmentConfig.types';
 
-const EMPTY: StageTemplateValues = { name: '', stage_type: '' as StageType, sequence: '' };
+const EMPTY: StageTemplateValues = { name: '', stage_type: '' as StageType };
 
 interface Props {
   target: 'new' | StageTemplate | null;
@@ -27,13 +27,12 @@ export function StageTemplateFormDialog({ target, onClose, onCreated }: Props) {
   const { control, handleSubmit, reset, setError } = useForm<StageTemplateValues>({ resolver: zodResolver(stageTemplateSchema), defaultValues: EMPTY });
 
   useEffect(() => {
-    if (target) reset(editing ? { name: editing.name, stage_type: editing.stage_type, sequence: String(editing.sequence) } : EMPTY);
+    if (target) reset(editing ? { name: editing.name, stage_type: editing.stage_type } : EMPTY);
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
     try {
-      const sequence = values.sequence.trim();
-      const body: StageTemplateBody = { name: values.name.trim(), stage_type: values.stage_type, sequence: sequence ? Number(sequence) : null };
+      const body: StageTemplateBody = { name: values.name.trim(), stage_type: values.stage_type };
       const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
       toast.success(`Stage "${saved.name}" ${editing ? 'updated' : 'created'}.`);
       if (!editing) onCreated?.(saved);
@@ -55,7 +54,6 @@ export function StageTemplateFormDialog({ target, onClose, onCreated }: Props) {
           <form className="space-y-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
             <ControlledField control={control} name="name" type="text" label="Stage Name" placeholder="Screening" required maxLength={100} />
             <ControlledField control={control} name="stage_type" type="select" label="Stage Type" options={STAGE_TYPE_OPTIONS} required />
-            <ControlledField control={control} name="sequence" type="number" label="Order" placeholder="Last" help="Where the stage sits in a new recruitment (1 is first). Leave empty to add it last." />
             <Button variant="bare" type="submit" className="hidden" />
           </form>
         </DialogContent>

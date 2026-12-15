@@ -5,7 +5,7 @@ import {
   recruitmentSourceRepository, rejectionReasonRepository, skillZoneRepository, stageTemplateRepository,
 } from '../../repositories/recruitment/recruitment.config.repository.js';
 import {
-  rejectionReasonSchema, skillZoneSchema, sourceSchema, stageTemplateSchema,
+  rejectionReasonSchema, skillZoneSchema, sourceSchema, stageTemplateReorderSchema, stageTemplateSchema,
   type LookupQuery, type NameInput, type StageTemplateQuery,
 } from '../../validators/recruitment/recruitment.config.validator.js';
 import type { UsageCount } from '../../types/recruitment/recruitment.types.js';
@@ -164,5 +164,20 @@ export const stageTemplateService = {
   async assertSequenceFree(sequence: number, exceptId?: number) {
     const holder = await stageTemplateRepository.findBySequence(sequence, exceptId);
     if (holder) throw invalid({ sequence: `Order ${sequence} is already used by "${holder.name}". Choose another order, or leave it empty to add the stage last.` });
+  },
+
+  /** Drags the stage templates into a new order; the set of ids must be exactly the current templates. */
+  async reorder(actor: Actor, body: unknown) {
+    accessService.require(actor.access, stageKeys.edit);
+    const { stage_ids } = stageTemplateReorderSchema.parse(body);
+    const existing = await stageTemplateRepository.list({});
+    const ids = new Set(existing.map((stage) => stage.id));
+    if (stage_ids.length !== existing.length || stage_ids.some((id) => !ids.has(id))) {
+      throw AppError.conflict('The stage list has changed. Reload and try again.');
+    }
+    await stageTemplateRepository.reorder(stage_ids);
+    await audit(actor, 'stage_template', 'reorder', null, {});
+    recruitmentChanged();
+    return stageTemplateRepository.list({});
   },
 };

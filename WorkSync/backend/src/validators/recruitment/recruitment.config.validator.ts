@@ -31,3 +31,6 @@ export const stageTemplateSchema = z.object({
     z.coerce.number({ error: 'Enter the order as a whole number' }).int('Enter the order as a whole number').min(1, 'The order starts at 1').max(1000, 'Use an order up to 1000').optional()),
 });
 export type StageTemplateInput = z.infer<typeof stageTemplateSchema>;
+
+export const stageTemplateReorderSchema = z.object({ stage_ids: z.array(z.coerce.number().int().positive()).min(1) });
+export type StageTemplateReorderInput = z.infer<typeof stageTemplateReorderSchema>;

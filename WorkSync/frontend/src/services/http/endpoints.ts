@@ -123,6 +123,7 @@ export const endpoints = {
     sources: '/recruitment/sources',
     rejectionReasons: '/recruitment/rejection-reasons',
     stageTemplates: '/recruitment/stage-templates',
+    stageTemplatesReorder: '/recruitment/stage-templates/reorder',
     skillZones: '/recruitment/skill-zones',
     openJobs: '/recruitment/open-jobs',
     openJob: (id: number) => `/recruitment/open-jobs/${id}`,

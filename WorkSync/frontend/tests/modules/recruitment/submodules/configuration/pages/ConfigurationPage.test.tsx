@@ -101,22 +101,23 @@ describe('Recruitment → Configuration', () => {
     await vi.waitFor(() => expect(state.list).toHaveBeenLastCalledWith('sources', { search: 'Link', order: 'asc' }));
   });
 
-  it('a stage is saved with its type and order, and an empty order means last', async () => {
+  it('a stage is saved with its name and type — there is no order field, order is set by dragging rows', async () => {
     render(<ConfigurationPage />);
     await userEvent.click(screen.getByRole('tab', { name: 'Stage Templates' }));
     await userEvent.click(screen.getByRole('button', { name: /Create/ }));
     expect(screen.getByRole('dialog', { name: 'Create Stage Template' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Order/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Stage Name/), 'Task');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Stage Type is required')).toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('editing a stage opens it filled in with its order', async () => {
+  it('editing a stage opens it filled in, with no order field', async () => {
     render(<ConfigurationPage />);
     await userEvent.click(screen.getByRole('tab', { name: 'Stage Templates' }));
     await userEvent.click(screen.getByRole('button', { name: 'Edit Interview' }));
     expect(screen.getByLabelText(/Stage Name/)).toHaveValue('Interview');
-    expect(screen.getByLabelText(/Order/)).toHaveValue(3);
+    expect(screen.queryByLabelText(/Order/)).not.toBeInTheDocument();
   });
 });

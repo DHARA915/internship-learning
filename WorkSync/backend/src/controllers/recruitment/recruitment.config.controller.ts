@@ -31,4 +31,8 @@ export const rejectionReasonController = controllerOf(rejectionReasonService as 
 /** HTTP layer for Recruitment → Skill Zone. */
 export const skillZoneController = controllerOf(skillZoneService as LookupService, 'Skill zone');
 /** HTTP layer for Recruitment → Configuration → Stage Templates. */
-export const stageTemplateController = controllerOf(stageTemplateService as unknown as LookupService, 'Stage');
+export const stageTemplateController = {
+  ...controllerOf(stageTemplateService as unknown as LookupService, 'Stage'),
+  /** Drags the stage templates into a new order. */
+  async reorder(req: Request, res: Response) { res.json(await stageTemplateService.reorder(await actor(req), req.body)); },
+};

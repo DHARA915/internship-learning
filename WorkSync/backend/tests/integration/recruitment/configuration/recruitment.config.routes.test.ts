@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.config.repository.
   const lookup = () => ({ list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn() });
   return {
     recruitmentSourceRepository: lookup(), rejectionReasonRepository: lookup(), skillZoneRepository: lookup(),
-    stageTemplateRepository: { list: vi.fn(), findById: vi.fn(), findBySequence: vi.fn(), nextSequence: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn() },
+    stageTemplateRepository: { list: vi.fn(), findById: vi.fn(), findBySequence: vi.fn(), nextSequence: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), reorder: vi.fn() },
   };
 });
 
@@ -197,5 +197,21 @@ describe('Recruitment stage templates', () => {
     expect(refused.body.message).toContain('Stage "Screening" is already in use (2 recruitments)');
     stages.usage.mockResolvedValue([]);
     expect((await agent.delete(`${URL}/2`)).status).toBe(200);
+  });
+
+  it('reorders the stage templates when the dragged set matches the current ones', async () => {
+    const OTHER: StageTemplate = { id: 3, name: 'Final', stage_type: 'offer', sequence: 1, created_at: '2027-01-05T09:00:00Z' };
+    stages.list.mockResolvedValue([OTHER, SCREENING]);
+    const res = await (await signedIn()).put(`${URL}/reorder`).send({ stage_ids: [2, 3] });
+    expect(res.status).toBe(200);
+    expect(stages.reorder).toHaveBeenCalledWith([2, 3]);
+  });
+
+  it('refuses reorder (and is guarded) when the set of ids does not match the current stages', async () => {
+    stages.list.mockResolvedValue([SCREENING]);
+    expect((await (await signedIn('recruitment.recruitment_config.view')).put(`${URL}/reorder`).send({ stage_ids: [2] })).status).toBe(403);
+    const res = await (await signedIn()).put(`${URL}/reorder`).send({ stage_ids: [2, 99] });
+    expect(res.status).toBe(409);
+    expect(stages.reorder).not.toHaveBeenCalled();
   });
 });

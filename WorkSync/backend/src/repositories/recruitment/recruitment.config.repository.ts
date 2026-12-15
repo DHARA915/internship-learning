@@ -107,4 +107,16 @@ export const stageTemplateRepository = {
   async remove(id: number): Promise<void> {
     await db('stage_templates').where({ id }).delete();
   },
+
+  /** Puts the templates in `orderedIds` order (1, 2, 3 ...). Two passes avoid the unique `sequence` constraint colliding on the way. */
+  async reorder(orderedIds: number[]): Promise<void> {
+    await db.transaction(async (trx) => {
+      for (const [index, id] of orderedIds.entries()) {
+        await trx('stage_templates').where({ id }).update({ sequence: -(index + 1) });
+      }
+      for (const [index, id] of orderedIds.entries()) {
+        await trx('stage_templates').where({ id }).update({ sequence: index + 1, updated_at: trx.fn.now() });
+      }
+    });
+  },
 };
