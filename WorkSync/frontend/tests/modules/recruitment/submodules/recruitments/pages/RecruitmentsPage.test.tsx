@@ -29,7 +29,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const recruitment = (patch: object = {}): Recruitment => ({
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, title: 'Round 1', description: null,
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_status: 'open', title: 'Round 1', description: null,
   start_date: null, open_job_closing_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '2027-01-16T09:00:00Z', ...patch,
 });
 const MANAGER = { 'recruitment.recruitment.view': 'all', 'recruitment.recruitment.edit': 'all', 'recruitment.recruitment.delete': 'all', 'recruitment.open_job.view': 'all' };

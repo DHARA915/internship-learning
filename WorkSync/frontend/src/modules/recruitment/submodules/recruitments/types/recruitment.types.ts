@@ -10,6 +10,7 @@ export interface Recruitment {
   open_job_is_published: boolean;
   open_job_vacancies: number;
   open_job_closing_date: string | null;
+  open_job_status: 'draft' | 'open' | 'closed';
   title: string;
   description: string | null;
   start_date: string | null;

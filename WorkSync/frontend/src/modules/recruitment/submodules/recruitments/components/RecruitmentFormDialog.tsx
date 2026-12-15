@@ -42,6 +42,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
   const vacancies = target.mode === 'edit' ? target.recruitment.open_job_vacancies : target.jobVacancies;
   const closingDate = target.mode === 'edit' ? target.recruitment.open_job_closing_date : target.jobClosingDate;
+  const jobOpen = target.mode === 'edit' ? target.recruitment.open_job_status === 'open' : true;
   const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null)), [editing]);
   const { control, handleSubmit, setError } = useForm<RecruitmentValues>({
     resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : ''),
@@ -68,7 +69,8 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer" className="sm:col-span-2" />
         <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
-        {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} />}
+        {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} disabled={!jobOpen}
+          helperText={jobOpen ? undefined : `"${editing.open_job_title}" is ${editing.open_job_status === 'draft' ? 'still a draft' : 'closed'}, so this recruitment can't be opened. Open the job first.`} />}
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
         <FormField name="closing_date" type="text" label="Application Deadline" value={closingDate ? formatDate(closingDate) : '—'} disabled
           helperText="Set on the job; edit the job to change it." />

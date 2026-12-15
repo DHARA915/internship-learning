@@ -17,7 +17,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const onClose = vi.fn();
 const RECRUITMENT: Recruitment = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_closing_date: '2027-03-01', title: 'Backend Engineer',
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_closing_date: '2027-03-01', open_job_status: 'open', title: 'Backend Engineer',
   description: 'Hiring drive', start_date: '2027-02-01', status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
 };
 const CREATE_TARGET = { mode: 'create' as const, openJobId: 9, jobTitle: 'Backend Engineer', jobVacancies: 2, jobClosingDate: '2027-03-01' };
@@ -67,5 +67,11 @@ describe('Edit recruitment', () => {
       id: 1,
       body: { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [], status: 'open' },
     }, expect.anything());
+  });
+
+  it('locks Status closed, with why, while the job itself is not open', async () => {
+    render(<RecruitmentFormDialog target={{ mode: 'edit', recruitment: { ...RECRUITMENT, status: 'closed', open_job_status: 'closed' } }} onClose={onClose} />);
+    expect(screen.getByLabelText(/Status/)).toBeDisabled();
+    expect(screen.getByText(/is closed, so this recruitment can't be opened/)).toBeInTheDocument();
   });
 });

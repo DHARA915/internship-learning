@@ -90,6 +90,9 @@ export const recruitmentService = {
     checkStartDate(input.start_date, current.start_date);
     await checkManagers(input.manager_ids);
     const closing = current.status === 'open' && input.status === 'closed';
+    if (input.status === 'open' && current.open_job_status !== 'open') {
+      throw AppError.conflict(`"${current.open_job_title}" is ${current.open_job_status === 'draft' ? 'still a draft' : 'closed'}, so its recruitment can't be open. Open the job first.`);
+    }
     if (current.status === 'closed' && input.status === 'open' && await repo.hasOpenRecruitment(current.open_job_id, id)) {
       throw AppError.conflict('This job already has another open recruitment. Close it before reopening this one.');
     }

@@ -41,7 +41,7 @@ async function signedIn(...keys: string[]) {
 }
 
 const RECRUITMENT = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_closing_date: null, title: 'Backend Engineer',
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_closing_date: null, open_job_status: 'open' as const, title: 'Backend Engineer',
   description: 'Hiring drive', start_date: '2027-02-01', status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
 };
 const FORM = { open_job_id: 9, title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [3] };
@@ -177,6 +177,21 @@ describe('Recruitments: rules', () => {
     const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/already has another open recruitment/);
+  });
+
+  it('refuses to open a recruitment whose own job is not open — a recruitment\'s status always follows its job', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, status: 'closed', open_job_status: 'closed' });
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/is closed, so its recruitment can't be open/);
+    expect(recruitments.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to open a recruitment whose job is still a draft', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, status: 'closed', open_job_status: 'draft' });
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/is still a draft, so its recruitment can't be open/);
   });
 
   it('a recruitment that no longer exists answers 404', async () => {

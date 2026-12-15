@@ -6,7 +6,7 @@ import type { RecruitmentQuery } from '../../validators/recruitment/recruitment.
 
 const COLUMNS = [
   'r.id', 'r.open_job_id', 'j.title as open_job_title', 'j.is_published as open_job_is_published', 'j.vacancies as open_job_vacancies', 'j.closing_date as open_job_closing_date',
-  'r.title', 'r.description', 'r.start_date', 'r.status', 'r.closed_at', 'r.created_at',
+  'j.status as open_job_status', 'r.title', 'r.description', 'r.start_date', 'r.status', 'r.closed_at', 'r.created_at',
   db.raw("coalesce((select array_agg(rm.employee_id) from recruitment_managers rm where rm.recruitment_id = r.id), '{}') as manager_ids"),
   db.raw('(select count(*)::int from recruitment_stages rs where rs.recruitment_id = r.id) as stage_count'),
 ];
