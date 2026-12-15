@@ -13,8 +13,15 @@ import type { StageTemplate, StageTemplateBody, StageType } from '../types/recru
 
 const EMPTY: StageTemplateValues = { name: '', stage_type: '' as StageType, sequence: '' };
 
+interface Props {
+  target: 'new' | StageTemplate | null;
+  onClose: () => void;
+  /** Called with the saved template after a create (not an edit) — lets a form that opened this inline (e.g. "Create stage template") pick it right away. */
+  onCreated?: (template: StageTemplate) => void;
+}
+
 /** The Stage Templates form: name, stage type, and an optional order. */
-export function StageTemplateFormDialog({ target, onClose }: { target: 'new' | StageTemplate | null; onClose: () => void }) {
+export function StageTemplateFormDialog({ target, onClose, onCreated }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useRecruitmentListMutations(stageTemplateList);
   const { control, handleSubmit, reset, setError } = useForm<StageTemplateValues>({ resolver: zodResolver(stageTemplateSchema), defaultValues: EMPTY });
@@ -29,6 +36,7 @@ export function StageTemplateFormDialog({ target, onClose }: { target: 'new' | S
       const body: StageTemplateBody = { name: values.name.trim(), stage_type: values.stage_type, sequence: sequence ? Number(sequence) : null };
       const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
       toast.success(`Stage "${saved.name}" ${editing ? 'updated' : 'created'}.`);
+      if (!editing) onCreated?.(saved);
       if (another) reset(EMPTY); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

@@ -1,12 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
+import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
 import { useRecruitmentMutations, useStageManagerCandidates } from '@/hooks/queries/recruitment/useRecruitments';
+import { StageTemplateFormDialog, stageTemplateList, type StageTemplate } from '@/modules/recruitment';
 import { STAGE_TYPE_OPTIONS } from '../../configuration/constants/stageTypes';
 import { recruitmentStageSchema, type RecruitmentStageValues } from '../schemas/recruitment.schema';
 import type { RecruitmentStage, RecruitmentStageBody } from '../types/recruitment.types';
@@ -29,10 +31,20 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
   const editing = target.mode === 'edit' ? target.stage : null;
   const recruitmentId = target.mode === 'edit' ? target.stage.recruitment_id : target.recruitmentId;
   const resolver = useMemo(() => zodResolver(recruitmentStageSchema), []);
-  const { control, handleSubmit, setError } = useForm<RecruitmentStageValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
+  const { control, handleSubmit, setError, setValue } = useForm<RecruitmentStageValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
   const mutations = useRecruitmentMutations();
   const busy = mutations.createStage.isPending || mutations.updateStage.isPending;
   const employees = useStageManagerCandidates(true).data ?? [];
+
+  const templates = useRecruitmentList(stageTemplateList, {}, true);
+  const templateOptions = (templates.data ?? []).map((template) => ({ value: String(template.id), label: template.name }));
+  const [templateId, setTemplateId] = useState('');
+  const [creatingTemplate, setCreatingTemplate] = useState(false);
+  const applyTemplate = (id: string, template?: StageTemplate) => {
+    setTemplateId(id);
+    const picked = template ?? (templates.data ?? []).find((item) => String(item.id) === id);
+    if (picked) { setValue('name', picked.name, { shouldValidate: true }); setValue('stage_type', picked.stage_type, { shouldValidate: true }); }
+  };
 
   const submit = handleSubmit((values) => {
     const body: RecruitmentStageBody = {
@@ -47,6 +59,9 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
     <DialogContent size="md" title={editing ? 'Update Stage' : 'Add Stage'}
       footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
+        <FormField type="select" id="stage-template" name="stage-template" label="Use A Stage Template" options={templateOptions} value={templateId} onChange={(value) => applyTemplate(value)}
+          placeholder="Select a template" createLabel="Create stage template" onCreate={() => setCreatingTemplate(true)} className="sm:col-span-2"
+          helperText="Picks a reusable stage's name and type; still freely editable below." />
         <ControlledField control={control} name="name" type="text" label="Stage Name" required maxLength={100} placeholder="Technical Interview" className="sm:col-span-2" />
         <ControlledField control={control} name="stage_type" type="select" label="Stage Type" required options={STAGE_TYPE_OPTIONS} placeholder="Select type" />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
@@ -55,6 +70,9 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
         )} />
         <Button variant="bare" type="submit" className="hidden" />
       </form>
+
+      <StageTemplateFormDialog target={creatingTemplate ? 'new' : null} onClose={() => setCreatingTemplate(false)}
+        onCreated={(template) => applyTemplate(String(template.id), template)} />
     </DialogContent>
   );
 }
