@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/recruitment/recruitment.candidate.repository.js', () => ({
   candidateRepository: {
-    list: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), resumeOwner: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), resumeOwner: vi.fn(), activeEmployeeExists: vi.fn(),
     listNotes: vi.fn(), addNote: vi.fn(), findNote: vi.fn(), removeNote: vi.fn(),
     listSkillZones: vi.fn(), skillZoneExists: vi.fn(), addSkillZone: vi.fn(), findSkillZoneEntry: vi.fn(), removeSkillZone: vi.fn(),
   },
@@ -46,6 +46,8 @@ const CANDIDATE = {
   id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer',
   stage_id: 2, stage_name: 'Applied', name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210',
   source_id: 1, source_name: 'LinkedIn', resume_url: '/uploads/candidate-resumes/abc.pdf', cover_note: 'Keen to join',
+  gender: 'Female' as const, dob: '1995-05-20', portfolio_url: 'https://portfolio.example.com/nina', address: '12 Baker Street',
+  city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001', referred_by: null, referred_by_name: null,
   status: 'applied' as const, rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z',
 };
 const pdf = Buffer.from('%PDF-1.4\n%test\n');
@@ -69,6 +71,7 @@ beforeEach(() => {
   candidates.create.mockResolvedValue(1);
   candidates.usage.mockResolvedValue({ noteCount: 0, notes: [], skillZones: [] });
   candidates.resumeOwner.mockResolvedValue(1);
+  candidates.activeEmployeeExists.mockResolvedValue(true);
   candidates.listNotes.mockResolvedValue([]);
   candidates.addNote.mockResolvedValue(1);
   candidates.findNote.mockResolvedValue({ id: 1, candidate_id: 1 });
@@ -128,6 +131,45 @@ describe('Candidates: create', () => {
     const res = await create(await allScope(), { ...CREATE_FORM, phone: 'n245hdwgdhwgeudhweiu' });
     expect(res.status).toBe(422);
     expect(res.body.errors.phone).toMatch(/10-digit/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('requires a phone number', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, phone: '' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.phone).toMatch(/phone number/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a date of birth in the future', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, dob: '2099-01-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.dob).toMatch(/cannot be in the future/);
+  });
+
+  it('refuses a date of birth under 18 years ago', async () => {
+    const recentYear = new Date().getUTCFullYear() - 5;
+    const res = await create(await allScope(), { ...CREATE_FORM, dob: `${recentYear}-01-01` });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.dob).toMatch(/at least 18/);
+  });
+
+  it('accepts a candidate with no date of birth, gender or portfolio (all optional)', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, dob: '', gender: '', portfolio_url: '' });
+    expect(res.status).toBe(201);
+  });
+
+  it('refuses a portfolio link that is not a valid URL', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, portfolio_url: 'not-a-url' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.portfolio_url).toMatch(/valid URL/);
+  });
+
+  it('refuses a "Referred By" who is not an active employee', async () => {
+    candidates.activeEmployeeExists.mockResolvedValue(false);
+    const res = await create(await allScope(), { ...CREATE_FORM, referred_by: 99 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.referred_by).toMatch(/active employee/);
     expect(candidates.create).not.toHaveBeenCalled();
   });
 

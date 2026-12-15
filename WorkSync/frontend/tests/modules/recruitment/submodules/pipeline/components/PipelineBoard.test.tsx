@@ -81,6 +81,39 @@ describe('PipelineBoard', () => {
     expect(dialog).toHaveTextContent('Excited about this role.');
     expect(screen.getByRole('link', { name: 'View resume' })).toHaveAttribute('href', '/uploads/candidate-resumes/abc.pdf');
   });
+
+  it('each stage has its own search, filtering only that stage\'s cards by name', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search Applied…' }), 'Raj');
+    expect(screen.queryByText('Nina Patel')).not.toBeInTheDocument();
+    expect(screen.getByText('No matching candidates')).toBeInTheDocument();
+    // The other stage's search and cards are unaffected.
+    expect(screen.getByText('Raj Shah')).toBeInTheDocument();
+  });
+
+  it('opening a candidate\'s details offers moving them to the next stage, which does the same move as dragging', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Move to Screening' }));
+    expect(state.moveCandidate.mutate).toHaveBeenCalledWith({ candidateId: 1, body: { stage_id: 2 } }, expect.anything());
+  });
+
+  it('the last stage\'s candidates have no "move to next stage" action', async () => {
+    state.board = {
+      ...(state.board as { stages: unknown }),
+      candidates: [candidate(), candidate({ id: 3, name: 'Elena Ruiz', stage_id: 3, stage_name: 'Hired', status: 'hired' })],
+    };
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Elena Ruiz'));
+    expect(await screen.findByRole('dialog', { name: 'Elena Ruiz' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Move to/ })).not.toBeInTheDocument();
+  });
+
+  it('moving to next stage is disabled without edit permission', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit={false} canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    expect(await screen.findByRole('button', { name: 'Move to Screening' })).toBeDisabled();
+  });
 });
 
 describe('PipelineBoard: managing a stage from its column menu', () => {

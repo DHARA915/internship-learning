@@ -8,6 +8,8 @@ const COLUMNS = [
   'c.id', 'c.recruitment_id', 'rec.title as recruitment_title', 'j.title as open_job_title',
   'c.stage_id', 's.name as stage_name', 'c.name', 'c.email', 'c.phone',
   'c.source_id', 'src.name as source_name', 'c.resume_url', 'c.cover_note',
+  'c.gender', 'c.dob', 'c.portfolio_url', 'c.address', 'c.city', 'c.state', 'c.country', 'c.zip',
+  'c.referred_by', db.raw("coalesce(ref.first_name || ' ' || ref.last_name, null) as referred_by_name"),
   'c.status', 'c.rejection_reason_id', 'rr.name as rejection_reason_name', 'c.hired_at', 'c.created_at',
 ];
 
@@ -18,6 +20,7 @@ function base() {
     .join('recruitment_stages as s', 's.id', 'c.stage_id')
     .leftJoin('recruitment_sources as src', 'src.id', 'c.source_id')
     .leftJoin('rejection_reasons as rr', 'rr.id', 'c.rejection_reason_id')
+    .leftJoin('employees as ref', 'ref.id', 'c.referred_by')
     .select(...COLUMNS);
 }
 
@@ -72,7 +75,10 @@ export const candidateRepository = {
     return !!(await query.first('id'));
   },
 
-  async create(input: { recruitment_id: number; stage_id: number; name: string; email: string; phone: string | null; source_id: number | null; resume_url: string; cover_note: string | null }, userId: number): Promise<number> {
+  async create(input: {
+    recruitment_id: number; stage_id: number; name: string; email: string; phone: string; source_id: number | null; resume_url: string; cover_note: string | null;
+    gender: string | null; dob: string | null; portfolio_url: string | null; address: string | null; city: string | null; state: string | null; country: string | null; zip: string | null; referred_by: number | null;
+  }, userId: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('candidates').insert({ ...input, created_by: userId }).returning('id');
       const id = created.id as number;
@@ -81,7 +87,10 @@ export const candidateRepository = {
     });
   },
 
-  async update(id: number, input: { name: string; email: string; phone: string | null; source_id: number | null; cover_note: string | null; status: string; rejection_reason_id: number | null; hired_at?: Date | null }, resumeUrl: string | null): Promise<void> {
+  async update(id: number, input: {
+    name: string; email: string; phone: string; source_id: number | null; cover_note: string | null; status: string; rejection_reason_id: number | null; hired_at?: Date | null;
+    gender: string | null; dob: string | null; portfolio_url: string | null; address: string | null; city: string | null; state: string | null; country: string | null; zip: string | null; referred_by: number | null;
+  }, resumeUrl: string | null): Promise<void> {
     await db('candidates').where({ id }).update({
       ...input, ...(resumeUrl ? { resume_url: resumeUrl } : {}), updated_at: db.fn.now(),
     });
@@ -104,6 +113,11 @@ export const candidateRepository = {
   async resumeOwner(url: string): Promise<number | undefined> {
     const row = await db('candidates').where({ resume_url: url }).first('id');
     return row?.id;
+  },
+
+  /** Whether `id` is an active employee (for the "Referred By" field). */
+  activeEmployeeExists(id: number): Promise<boolean> {
+    return db('employees').where({ id, is_active: true }).first('id').then(Boolean);
   },
 
   // --- Notes ---

@@ -79,8 +79,14 @@ export const candidateService = {
         throw invalid({ email: 'A candidate with this email has already applied for this recruitment.' });
       }
       if (!file) throw AppError.unprocessable('Attach the resume', { resume: 'Attach the resume' });
-      const { recruitment_id, name, email, phone, source_id, cover_note } = input;
-      const id = await repo.create({ recruitment_id, stage_id: stage.id, name, email, phone, source_id, resume_url: fileUrl(file), cover_note }, actor.userId);
+      if (input.referred_by && !(await repo.activeEmployeeExists(input.referred_by))) {
+        throw invalid({ referred_by: 'Choose an active employee' });
+      }
+      const { recruitment_id, name, email, phone, source_id, cover_note, gender, dob, portfolio_url, address, city, state, country, zip, referred_by } = input;
+      const id = await repo.create({
+        recruitment_id, stage_id: stage.id, name, email, phone, source_id, resume_url: fileUrl(file), cover_note,
+        gender, dob, portfolio_url, address, city, state, country, zip, referred_by,
+      }, actor.userId);
       await audit(actor, 'candidate', 'create', id, { name, recruitment_id });
       recruitmentChanged();
       return findOr404(undefined, id);
@@ -99,10 +105,16 @@ export const candidateService = {
       if (await repo.emailTaken(before.recruitment_id, input.email, id)) {
         throw invalid({ email: 'A candidate with this email has already applied for this recruitment.' });
       }
+      if (input.referred_by && !(await repo.activeEmployeeExists(input.referred_by))) {
+        throw invalid({ referred_by: 'Choose an active employee' });
+      }
       const wasHired = before.status === 'hired';
       const nowHired = input.status === 'hired';
-      const { name, email, phone, source_id, cover_note, status, rejection_reason_id } = input;
-      await repo.update(id, { name, email, phone, source_id, cover_note, status, rejection_reason_id, ...(nowHired && !wasHired ? { hired_at: new Date() } : {}) }, file ? fileUrl(file) : null);
+      const { name, email, phone, source_id, cover_note, status, rejection_reason_id, gender, dob, portfolio_url, address, city, state, country, zip, referred_by } = input;
+      await repo.update(id, {
+        name, email, phone, source_id, cover_note, status, rejection_reason_id, gender, dob, portfolio_url, address, city, state, country, zip, referred_by,
+        ...(nowHired && !wasHired ? { hired_at: new Date() } : {}),
+      }, file ? fileUrl(file) : null);
       if (file) removeUpload(before.resume_url);
       await audit(actor, 'candidate', 'update', id, { name: input.name, status: input.status });
       recruitmentChanged();

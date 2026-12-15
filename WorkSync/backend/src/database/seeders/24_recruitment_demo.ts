@@ -92,26 +92,43 @@ export async function seed(knex: Knex): Promise<void> {
 
   interface CandidateInput {
     name: string; email: string; stage: string; status: string; source?: string | null; rejectionReason?: string | null; hiredDaysAgo?: number; phone?: string;
+    gender?: 'Male' | 'Female' | 'Other'; dob?: string; portfolioUrl?: string; address?: string; city?: string; state?: string; country?: string; zip?: string; referredBy?: number | null;
   }
   /** First/last name pools for generating realistic bulk candidates (e.g. to fill a stage enough to see its scrollbar), with no repeated full name across the range this seeder uses (under 60). */
   const BULK_FIRST_NAMES = ['Mia', 'Noah', 'Zara', 'Leo', 'Ivy', 'Omar', 'Lucy', 'Kai', 'Ruby', 'Theo', 'Nora', 'Eli', 'Maya', 'Jack', 'Sara', 'Finn', 'Wren', 'Hugo', 'Nina', 'Milo', 'Tara', 'Axel', 'Luna', 'Remy', 'Jade', 'Owen', 'Cleo', 'Reed', 'Skye', 'Beau'];
   const BULK_LAST_NAMES = ['Dunn', 'Ellison', 'Foster', 'Graham', 'Hale', 'Irwin', 'Jensen', 'Kerr', 'Lang', 'Moss', 'Novak', 'Ortiz', 'Pace', 'Quinn', 'Reyes', 'Shaw', 'Tate', 'Vance', 'Wade', 'Young'];
   const BULK_REASONS = ['Skills do not match the role', 'Salary expectation too high', 'Failed the technical test', 'Not a culture fit', 'Candidate withdrew'];
+  const BULK_CITIES: [string, string][] = [['Bengaluru', 'Karnataka'], ['Mumbai', 'Maharashtra'], ['Pune', 'Maharashtra'], ['Hyderabad', 'Telangana'], ['Chennai', 'Tamil Nadu'], ['Delhi', 'Delhi']];
+  /** A plausible, deterministic phone/DOB/city for a bulk candidate — just enough for the fields to never be empty in a scrolled-through stage. */
+  const bulkDetails = (index: number): Pick<CandidateInput, 'phone' | 'gender' | 'dob' | 'city' | 'state' | 'country'> => {
+    const [city, state] = BULK_CITIES[index % BULK_CITIES.length]!;
+    return {
+      phone: `9${String(700000000 + index * 137).slice(0, 9)}`, gender: (['Male', 'Female', 'Other'] as const)[index % 3],
+      dob: `${1988 + (index % 15)}-${String(1 + (index % 12)).padStart(2, '0')}-${String(1 + (index % 27)).padStart(2, '0')}`,
+      city, state, country: 'India',
+    };
+  };
   const bulkCandidates = (stage: string, status: string, count: number, startIndex: number, extra: (offset: number) => Partial<CandidateInput> = () => ({})): CandidateInput[] =>
     Array.from({ length: count }, (_unused, offset) => {
       const index = startIndex + offset;
       const first = BULK_FIRST_NAMES[index % BULK_FIRST_NAMES.length]!;
       const last = BULK_LAST_NAMES[index % BULK_LAST_NAMES.length]!;
-      return { name: `${first} ${last}`, email: `${first.toLowerCase()}.${last.toLowerCase()}${index}@example.com`, stage, status, source: sourceRows[index % sourceRows.length]?.name ?? null, ...extra(offset) };
+      return {
+        name: `${first} ${last}`, email: `${first.toLowerCase()}.${last.toLowerCase()}${index}@example.com`, stage, status,
+        source: sourceRows[index % sourceRows.length]?.name ?? null, ...bulkDetails(index), ...extra(offset),
+      };
     });
   const addCandidates = async (recruitmentId: number, stageIds: Record<string, number>, candidates: CandidateInput[]) => {
     for (const candidate of candidates) {
       const stageId = stageIds[candidate.stage];
       const [row] = await knex('candidates').insert({
-        recruitment_id: recruitmentId, stage_id: stageId, name: candidate.name, email: candidate.email, phone: candidate.phone ?? null,
+        recruitment_id: recruitmentId, stage_id: stageId, name: candidate.name, email: candidate.email, phone: candidate.phone ?? '9000000000',
         source_id: candidate.source ? source(candidate.source) : null, resume_url: resumeUrl, status: candidate.status,
         rejection_reason_id: candidate.rejectionReason ? reason(candidate.rejectionReason) : null,
         hired_at: candidate.hiredDaysAgo !== undefined ? knex.raw(`now() - interval '${candidate.hiredDaysAgo} days'`) : null,
+        gender: candidate.gender ?? null, dob: candidate.dob ?? null, portfolio_url: candidate.portfolioUrl ?? null,
+        address: candidate.address ?? null, city: candidate.city ?? null, state: candidate.state ?? null, country: candidate.country ?? null, zip: candidate.zip ?? null,
+        referred_by: candidate.referredBy ?? null,
         created_by: createdBy,
       }).returning('id');
       await knex('candidate_stage_history').insert({ candidate_id: row.id, stage_id: stageId, moved_by: createdBy });
@@ -124,14 +141,14 @@ export async function seed(knex: Knex): Promise<void> {
   if (hrExecutive) await knex('recruitment_managers').insert({ recruitment_id: backend.recruitmentId, employee_id: hrExecutive.id });
   if (manager) await knex('stage_managers').insert({ stage_id: backend.stageIds.Interview, employee_id: manager.id });
   await addCandidates(backend.recruitmentId, backend.stageIds, [
-    { name: 'Alice Carter', email: 'alice.carter@example.com', stage: 'Applied', status: 'applied', source: 'LinkedIn' },
-    { name: 'Ben Walker', email: 'ben.walker@example.com', stage: 'Screening', status: 'in_progress', source: 'Employee Referral' },
-    { name: 'Carla Smith', email: 'carla.smith@example.com', stage: 'Interview', status: 'in_progress', source: 'Company Careers Page' }, // in the stage "manager" manages
-    { name: 'David Kumar', email: 'david.kumar@example.com', stage: 'Offer', status: 'in_progress', source: 'Job Portal' },
-    { name: 'Elena Ruiz', email: 'elena.ruiz@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 2 },
-    { name: 'Frank Osei', email: 'frank.osei@example.com', stage: 'Rejected', status: 'rejected', source: 'Campus Drive', rejectionReason: 'Failed the technical test' },
-    { name: 'Grace Lin', email: 'grace.lin@example.com', stage: 'Applied', status: 'withdrawn', source: 'Employee Referral' }, // withdrew on their own, no reject stage involved
-    { name: 'Henry Park', email: 'henry.park@example.com', stage: 'Screening', status: 'in_progress', source: 'Recruitment Agency' },
+    { name: 'Alice Carter', email: 'alice.carter@example.com', stage: 'Applied', status: 'applied', source: 'LinkedIn', phone: '9810000001', gender: 'Female', dob: '1996-03-12', portfolioUrl: 'https://portfolio.example.com/alice-carter', address: '221B Residency Road', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560025' },
+    { name: 'Ben Walker', email: 'ben.walker@example.com', stage: 'Screening', status: 'in_progress', source: 'Employee Referral', phone: '9810000002', gender: 'Male', dob: '1993-07-24', city: 'Pune', state: 'Maharashtra', country: 'India', referredBy: hrExecutive?.id ?? null }, // referred by the HR executive, via "Employee Referral"
+    { name: 'Carla Smith', email: 'carla.smith@example.com', stage: 'Interview', status: 'in_progress', source: 'Company Careers Page', phone: '9810000003', gender: 'Female', dob: '1990-11-05', portfolioUrl: 'https://portfolio.example.com/carla-smith', city: 'Hyderabad', state: 'Telangana', country: 'India' }, // in the stage "manager" manages
+    { name: 'David Kumar', email: 'david.kumar@example.com', stage: 'Offer', status: 'in_progress', source: 'Job Portal', phone: '9810000004', gender: 'Male', dob: '1989-02-18', address: '14 MG Road', city: 'Chennai', state: 'Tamil Nadu', country: 'India', zip: '600002' },
+    { name: 'Elena Ruiz', email: 'elena.ruiz@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 2, phone: '9810000005', gender: 'Female', dob: '1992-09-30', portfolioUrl: 'https://portfolio.example.com/elena-ruiz', city: 'Mumbai', state: 'Maharashtra', country: 'India' },
+    { name: 'Frank Osei', email: 'frank.osei@example.com', stage: 'Rejected', status: 'rejected', source: 'Campus Drive', rejectionReason: 'Failed the technical test', phone: '9810000006', gender: 'Male', dob: '2001-04-14', city: 'Delhi', state: 'Delhi', country: 'India' },
+    { name: 'Grace Lin', email: 'grace.lin@example.com', stage: 'Applied', status: 'withdrawn', source: 'Employee Referral', phone: '9810000007', gender: 'Female', dob: '1995-12-08', city: 'Bengaluru', state: 'Karnataka', country: 'India', referredBy: manager?.id ?? null }, // withdrew on their own, no reject stage involved; referred by "manager"
+    { name: 'Henry Park', email: 'henry.park@example.com', stage: 'Screening', status: 'in_progress', source: 'Recruitment Agency', phone: '9810000008', gender: 'Male', dob: '1994-06-21', city: 'Pune', state: 'Maharashtra', country: 'India' },
     // Bulk candidates (35 more), so Applied and every other stage has enough cards to see the column's own scrollbar: 10 more Applied, 25 more spread across the rest.
     ...bulkCandidates('Applied', 'applied', 10, 0),
     ...bulkCandidates('Screening', 'in_progress', 5, 10),
@@ -145,19 +162,19 @@ export async function seed(knex: Knex): Promise<void> {
   const qaJobId = await openJob({ title: 'QA Engineer', employment_type: 'full_time', vacancies: 3, status: 'open', is_published: true, closing_date: addDays(today(), 90), experience_min: 1, experience_max: 4, location: 'Bengaluru' });
   const qa = await openRecruitment(qaJobId, 'QA Engineer', today(), null, DEFAULT_STAGES);
   await addCandidates(qa.recruitmentId, qa.stageIds, [
-    { name: 'Maria Gomez', email: 'maria.gomez@example.com', stage: 'Applied', status: 'applied', source: 'Job Portal' },
-    { name: 'Noah Bennett', email: 'noah.bennett@example.com', stage: 'Screening', status: 'in_progress', source: 'LinkedIn' },
-    { name: 'Olivia Chen', email: 'olivia.chen@example.com', stage: 'Interview', status: 'in_progress', source: 'Campus Drive' },
-    { name: 'Priya Nair', email: 'priya.nair@example.com', stage: 'Offer', status: 'in_progress', source: 'Employee Referral' },
+    { name: 'Maria Gomez', email: 'maria.gomez@example.com', stage: 'Applied', status: 'applied', source: 'Job Portal', phone: '9820000001', gender: 'Female', dob: '1997-01-17', city: 'Bengaluru', state: 'Karnataka', country: 'India' },
+    { name: 'Noah Bennett', email: 'noah.bennett@example.com', stage: 'Screening', status: 'in_progress', source: 'LinkedIn', phone: '9820000002', gender: 'Male', dob: '1991-08-09', portfolioUrl: 'https://portfolio.example.com/noah-bennett', city: 'Chennai', state: 'Tamil Nadu', country: 'India' },
+    { name: 'Olivia Chen', email: 'olivia.chen@example.com', stage: 'Interview', status: 'in_progress', source: 'Campus Drive', phone: '9820000003', gender: 'Female', dob: '1999-05-27', city: 'Hyderabad', state: 'Telangana', country: 'India' },
+    { name: 'Priya Nair', email: 'priya.nair@example.com', stage: 'Offer', status: 'in_progress', source: 'Employee Referral', phone: '9820000004', gender: 'Female', dob: '1994-10-02', address: '7 Marine Drive', city: 'Mumbai', state: 'Maharashtra', country: 'India', zip: '400020', referredBy: hrExecutive?.id ?? null },
   ]);
 
   // --- Recruitment 3: Product Designer — its application window already closed (adding a new candidate now is refused); its past candidates stay. ---
   const designJobId = await openJob({ title: 'Product Designer', employment_type: 'contract', vacancies: 1, status: 'open', is_published: true, closing_date: addDays(today(), -5), experience_min: 3, experience_max: null, location: 'Hybrid — Bengaluru' });
   const design = await openRecruitment(designJobId, 'Product Designer', addDays(today(), -30), addDays(today(), -2), DEFAULT_STAGES);
   await addCandidates(design.recruitmentId, design.stageIds, [
-    { name: 'Liam Johnson', email: 'liam.johnson@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 10 },
-    { name: 'Sophia Turner', email: 'sophia.turner@example.com', stage: 'Screening', status: 'rejected', source: 'Job Portal', rejectionReason: 'Not a culture fit' }, // rejected by editing directly, without a Rejected stage to drag into
-    { name: 'Ethan Brooks', email: 'ethan.brooks@example.com', stage: 'Applied', status: 'applied', source: 'Company Careers Page' },
+    { name: 'Liam Johnson', email: 'liam.johnson@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 10, phone: '9830000001', gender: 'Male', dob: '1990-03-03', portfolioUrl: 'https://portfolio.example.com/liam-johnson', city: 'Bengaluru', state: 'Karnataka', country: 'India' },
+    { name: 'Sophia Turner', email: 'sophia.turner@example.com', stage: 'Screening', status: 'rejected', source: 'Job Portal', rejectionReason: 'Not a culture fit', phone: '9830000002', gender: 'Female', dob: '1996-12-19', city: 'Pune', state: 'Maharashtra', country: 'India' }, // rejected by editing directly, without a Rejected stage to drag into
+    { name: 'Ethan Brooks', email: 'ethan.brooks@example.com', stage: 'Applied', status: 'applied', source: 'Company Careers Page', phone: '9830000003', gender: 'Male', dob: '1998-07-07', address: '9 Indiranagar', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560038' },
   ]);
 
   // --- A Draft job (never published, no recruitment) and a Closed one (closed, so unpublished), for the Open Jobs screen's other states. ---

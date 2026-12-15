@@ -1,5 +1,7 @@
 export const CANDIDATE_STATUSES = ['applied', 'in_progress', 'hired', 'rejected', 'withdrawn'] as const;
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
+export const CANDIDATE_GENDERS = ['Male', 'Female', 'Other'] as const;
+export type CandidateGender = (typeof CANDIDATE_GENDERS)[number];
 
 /** Recruitment → Candidates: a person who applied for one recruitment. The stage is set automatically (the recruitment's initial stage); it moves only on the Pipeline board (Step 6). */
 export interface Candidate {
@@ -11,11 +13,21 @@ export interface Candidate {
   stage_name: string;
   name: string;
   email: string;
-  phone: string | null;
+  phone: string;
   source_id: number | null;
   source_name: string | null;
   resume_url: string;
   cover_note: string | null;
+  gender: CandidateGender | null;
+  dob: string | null;
+  portfolio_url: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  zip: string | null;
+  referred_by: number | null;
+  referred_by_name: string | null;
   status: CandidateStatus;
   rejection_reason_id: number | null;
   rejection_reason_name: string | null;
@@ -30,7 +42,9 @@ export interface CandidateParams {
 }
 
 export interface CandidateInput {
-  recruitment_id?: number; name: string; email: string; phone: string | null; source_id: number | null; cover_note: string | null;
+  recruitment_id?: number; name: string; email: string; phone: string; source_id: number | null; cover_note: string | null;
+  gender: CandidateGender | null; dob: string | null; portfolio_url: string | null;
+  address: string | null; city: string | null; state: string | null; country: string | null; zip: string | null; referred_by: number | null;
   status?: CandidateStatus; rejection_reason_id?: number | null;
 }
 

@@ -1,9 +1,30 @@
 import { z } from 'zod';
-import { CANDIDATE_STATUSES } from '../../types/recruitment/recruitment.types.js';
+import { today } from '../../utils/date.js';
+import { CANDIDATE_GENDERS, CANDIDATE_STATUSES } from '../../types/recruitment/recruitment.types.js';
 
 const id = z.coerce.number().int().positive();
 const optionalId = id.optional().catch(undefined);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
+const blank = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
+
+/** `dob - 18 years` as YYYY-MM-DD, for the "at least 18" check below. */
+function adultCutoff(): string {
+  const date = new Date(`${today()}T00:00:00Z`);
+  date.setUTCFullYear(date.getUTCFullYear() - 18);
+  return date.toISOString().slice(0, 10);
+}
+
+const candidatePhone = z.string({ error: 'Enter the candidate\'s phone number' }).trim().regex(/^\d{10}$/, 'Enter a 10-digit phone number');
+const candidateGender = z.preprocess(blank, z.enum(CANDIDATE_GENDERS).nullish()).transform((value) => value ?? null);
+const candidateDob = z.preprocess(blank, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date').nullish())
+  .superRefine((value, context) => {
+    if (!value) return;
+    if (value > today()) context.addIssue({ code: 'custom', message: 'Date of birth cannot be in the future' });
+    else if (value > adultCutoff()) context.addIssue({ code: 'custom', message: 'The candidate must be at least 18 years old' });
+  })
+  .transform((value) => value ?? null);
+const candidatePortfolio = z.preprocess(blank, z.url('Enter a valid URL').max(200, 'Use at most 200 characters').nullish()).transform((value) => value ?? null);
+const candidateReferredBy = optionalId.transform((value) => value ?? null);
 
 /** Candidates list: search, recruitment/status/source filters and paging. */
 export const candidateQuerySchema = z.object({
@@ -21,9 +42,18 @@ export const candidateCreateSchema = z.object({
   recruitment_id: id,
   name: z.string({ error: 'Enter the candidate\'s name' }).trim().min(1, 'Enter the candidate\'s name').max(150, 'Use at most 150 characters'),
   email: z.email('Enter a valid email address').trim().max(150, 'Use at most 150 characters'),
-  phone: z.string().trim().refine((value) => value === '' || /^\d{10}$/.test(value), 'Enter a 10-digit phone number').nullish().transform((value) => value || null),
+  phone: candidatePhone,
   source_id: optionalId.transform((value) => value ?? null),
   cover_note: optionalText(5000),
+  gender: candidateGender,
+  dob: candidateDob,
+  portfolio_url: candidatePortfolio,
+  address: optionalText(255),
+  city: optionalText(30),
+  state: optionalText(30),
+  country: optionalText(30),
+  zip: optionalText(30),
+  referred_by: candidateReferredBy,
 });
 export type CandidateCreateInput = z.infer<typeof candidateCreateSchema>;
 
@@ -34,6 +64,15 @@ export const candidateUpdateSchema = z.object({
   phone: candidateCreateSchema.shape.phone,
   source_id: candidateCreateSchema.shape.source_id,
   cover_note: optionalText(5000),
+  gender: candidateGender,
+  dob: candidateDob,
+  portfolio_url: candidatePortfolio,
+  address: optionalText(255),
+  city: optionalText(30),
+  state: optionalText(30),
+  country: optionalText(30),
+  zip: optionalText(30),
+  referred_by: candidateReferredBy,
   status: z.enum(CANDIDATE_STATUSES, { error: 'Choose a status' }),
   rejection_reason_id: optionalId.transform((value) => value ?? null),
 }).superRefine((value, context) => {

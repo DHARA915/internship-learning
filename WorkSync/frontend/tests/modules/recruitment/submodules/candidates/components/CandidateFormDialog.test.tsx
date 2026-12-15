@@ -23,13 +23,15 @@ vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => {} }));
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { managers: [{ id: 3, name: 'Daniel Nguyen' }] } }) }));
 
 const onClose = vi.fn();
+const NEW_FIELDS = { gender: null, dob: null, portfolio_url: null, address: null, city: null, state: null, country: null, zip: null, referred_by: null };
 const CANDIDATE: Candidate = {
   id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', stage_id: 2, stage_name: 'Applied',
   name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn',
   resume_url: '/uploads/candidate-resumes/abc.pdf', cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, rejection_reason_name: null,
-  hired_at: null, created_at: '2027-01-16T09:00:00Z',
+  hired_at: null, created_at: '2027-01-16T09:00:00Z', referred_by_name: null, ...NEW_FIELDS,
 };
 const pdf = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
 const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
@@ -53,10 +55,11 @@ describe('Add Candidate', () => {
     await pick(/Recruitment/, 'Backend Engineer - Round 1 (Backend Engineer)');
     await userEvent.type(screen.getByLabelText(/Name/), ' Nina Patel ');
     await userEvent.type(screen.getByLabelText(/Email/), 'nina@example.com');
+    await userEvent.type(screen.getByLabelText(/Phone/), '9876543210');
     await userEvent.upload(screen.getByLabelText('Attachments'), pdf);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
-      body: { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: null, source_id: null, cover_note: null },
+      body: { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: null, cover_note: null, ...NEW_FIELDS },
       file: pdf,
     });
   });
@@ -78,6 +81,7 @@ describe('Add Candidate', () => {
     await pick(/Recruitment/, 'Backend Engineer - Round 1 (Backend Engineer)');
     await userEvent.type(screen.getByLabelText(/Name/), 'Nina Patel');
     await userEvent.type(screen.getByLabelText(/Email/), 'nina@example.com');
+    await userEvent.type(screen.getByLabelText(/Phone/), '9876543210');
     await userEvent.upload(screen.getByLabelText('Attachments'), pdf);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/already applied for this recruitment/)).toBeInTheDocument();
@@ -94,7 +98,7 @@ describe('Edit Candidate', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null },
+      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, ...NEW_FIELDS },
       file: null,
     });
   });
@@ -110,7 +114,7 @@ describe('Edit Candidate', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'rejected', rejection_reason_id: 2 },
+      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'rejected', rejection_reason_id: 2, ...NEW_FIELDS },
       file: null,
     });
   });
@@ -125,7 +129,7 @@ describe('Edit Candidate', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'hired', rejection_reason_id: null },
+      body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'hired', rejection_reason_id: null, ...NEW_FIELDS },
       file: null,
     });
   });

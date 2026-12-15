@@ -28,6 +28,7 @@ import { CANDIDATE_QUICK_FILTERS, CANDIDATE_STATUS } from '../constants/candidat
 import type { Candidate, CandidateStatus } from '../types/candidate.types';
 
 const CANDIDATES_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
+const HIDDEN_COLUMNS = ['gender', 'dob', 'portfolio', 'address', 'referred_by'];
 
 /**
  * Recruitment → Candidates: people who applied for a recruitment. "own" (a reporting manager) sees only candidates in the stages they manage; create, edit and
@@ -71,7 +72,7 @@ export default function CandidatesPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Candidate>
-      live={CANDIDATES_LIVE} columnsKey="recruitment.candidates" title="Candidates" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={CANDIDATES_LIVE} columnsKey="recruitment.candidates" hiddenColumns={HIDDEN_COLUMNS} title="Candidates" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Add Candidate" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={candidates.isPending} error={candidates.isError ? (candidates.error as Error) : null} onRetry={() => void candidates.refetch()}

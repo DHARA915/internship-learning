@@ -35,21 +35,33 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
   if (board.isError) return <EmptyState title={(board.error as Error).message}><Button variant="link" onClick={() => void board.refetch()}>Retry</Button></EmptyState>;
   if (board.isPending || !board.data) return <PageLoader inline />;
   const { stages, candidates } = board.data;
+  const orderedStages = [...stages].sort((a, b) => a.sequence - b.sequence);
   const stageOf = (id: number) => stages.find((stage) => stage.id === id);
+  // The same rule drag-and-drop uses for whether a stage may be dropped into: "own" (a stage manager) may only move candidates into a stage they manage, out of hiring/rejecting which need the approve key.
+  const droppableStage = (stage: RecruitmentStage) => (stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit);
   const rows = candidates;
   const viewed = rows.find((row) => row.id === viewing);
+  const nextStageFor = (candidate: Candidate) => {
+    const index = orderedStages.findIndex((stage) => stage.id === candidate.stage_id);
+    return index >= 0 ? orderedStages[index + 1] : undefined;
+  };
 
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over) return;
-    const candidate = candidates.find((row) => String(row.id) === String(active.id));
-    const destination = stageOf(Number(over.id));
-    if (!candidate || !destination || destination.id === candidate.stage_id) return;
+  const moveTo = (candidate: Candidate, destination: RecruitmentStage) => {
+    if (destination.id === candidate.stage_id) return;
     if (destination.stage_type === 'hired') { setHiring({ candidate, stageId: destination.id }); return; }
     if (destination.stage_type === 'cancelled') { setRejecting({ candidate, stageId: destination.id }); return; }
     moveCandidate.mutate({ candidateId: candidate.id, body: { stage_id: destination.id } }, {
       onSuccess: () => toast.success(`"${candidate.name}" moved to ${destination.name}.`),
       onError: (error) => toast.error(error.message),
     });
+  };
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over) return;
+    const candidate = candidates.find((row) => String(row.id) === String(active.id));
+    const destination = stageOf(Number(over.id));
+    if (!candidate || !destination) return;
+    moveTo(candidate, destination);
   };
 
   const confirmHire = () => {
@@ -84,15 +96,20 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
         </div>
       </DndContext>
 
-      {viewed && (
-        <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
-          facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}>
-          <p className="text-sm">
-            <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View resume</a>
-            {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}
-          </p>
-        </RecordDetailDialog>
-      )}
+      {viewed && (() => {
+        const next = nextStageFor(viewed);
+        const canMoveNext = canEdit && !!next && droppableStage(next);
+        return (
+          <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+            facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}
+            actions={[next && { label: `Move to ${next.name}`, disabled: !canMoveNext || moveCandidate.isPending, onClick: () => moveTo(viewed, next) }]}>
+            <p className="text-sm">
+              <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View resume</a>
+              {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}
+            </p>
+          </RecordDetailDialog>
+        );
+      })()}
 
       <ActionDialog open={!!hiring} confirmLabel="Hire" busy={moveCandidate.isPending} onConfirm={confirmHire} onOpenChange={(open) => !open && setHiring(null)}
         message={hiring ? `Are you sure you want to hire "${hiring.candidate.name}"?` : ''} />
