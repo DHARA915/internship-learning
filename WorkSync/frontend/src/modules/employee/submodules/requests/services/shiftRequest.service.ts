@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { ShiftRequest, ShiftRequestComment, ShiftRequestInput, ShiftRequestListParams, ShiftRequestOptions, MyShift } from '../types/shiftRequest.types';
 
 const shiftRequestsEndpoints = endpoints.shiftRequests;
@@ -22,6 +23,13 @@ export const shiftRequestService = {
       ? await httpClient.delete<{ deleted: number }>(shiftRequestsEndpoints.byId(ids[0]!))
       : await httpClient.post<{ deleted: number }>(shiftRequestsEndpoints.bulk('delete'), { ids });
     return data.deleted;
+  },
+  /** What deleting these requests would take with them (their comments), for the delete-confirmation dialog. */
+  usage: async (ids: number[]) => {
+    const { data } = ids.length === 1
+      ? await httpClient.get<DeleteUsage>(shiftRequestsEndpoints.action(ids[0]!, 'usage'))
+      : await httpClient.post<DeleteUsage>(shiftRequestsEndpoints.usage, { ids });
+    return data;
   },
   comments: async (id: number) => (await httpClient.get<{ data: ShiftRequestComment[] }>(shiftRequestsEndpoints.action(id, 'comments'))).data.data,
   addComment: async (id: number, comment: string) => (await httpClient.post<{ data: ShiftRequestComment[] }>(shiftRequestsEndpoints.action(id, 'comments'), { comment })).data.data,

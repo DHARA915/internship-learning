@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { plural } from '@/utils/plural';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 
 type Decision = 'approve' | 'reject';
 type Person = { id: number; status: string; employee: { name: string } };
@@ -18,6 +19,11 @@ interface Options<Row> {
   extra?: Record<string, { label: string; run: (row: Row) => Promise<string> }>;
   /** After a bulk action: clear the selection, close the details if they showed one of `ids`. */
   onBulkDone: (ids: number[]) => void;
+  /**
+   * What deleting these ids would take with them (their comments): when given, the delete confirmation becomes the
+   * shared `DeleteConfirmationDialog` (dependency breakdown + three acknowledgements) instead of the plain `ActionDialog`.
+   */
+  deleteUsage?: (ids: number[]) => Promise<DeleteUsage>;
 }
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -29,8 +35,17 @@ const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export function useRequestConfirm<Row extends Person>(options: Options<Row>) {
   const [confirm, setConfirm] = useState<RequestConfirm<Row>>(null);
   const [busy, setBusy] = useState(false);
+  const [usage, setUsage] = useState<DeleteUsage | null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
   const needSelection = () => toast.info('Select at least one request first.');
   const deleteMessage = (count: number) => (count === 1 ? `Are you sure you want to delete this ${options.noun}? This cannot be undone.` : `Are you sure you want to delete these ${count} ${options.noun}s? This cannot be undone.`);
+
+  useEffect(() => {
+    if (confirm?.kind !== 'delete' || !options.deleteUsage) return;
+    setUsage(null);
+    setUsageLoading(true);
+    options.deleteUsage(confirm.ids).then(setUsage).finally(() => setUsageLoading(false));
+  }, [confirm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = () => {
     if (!confirm) return;
@@ -71,12 +86,26 @@ export function useRequestConfirm<Row extends Person>(options: Options<Row>) {
       else if (picked.length) toast.info('Approved requests can’t be deleted. Reject them first.');
       else needSelection();
     },
+    /** True while the open dialog is a delete whose dependency breakdown should show (`deleteUsageDialog`, not `dialog`). */
+    isDeleteUsage: confirm?.kind === 'delete' && !!options.deleteUsage,
     dialog: {
       open: !!confirm,
       onOpenChange: (enabled: boolean) => { if (!enabled) setConfirm(null); },
       busy,
       message: confirm?.message ?? '',
       confirmLabel: confirm ? (options.extra?.[confirm.kind]?.label ?? { approve: 'Approve', reject: 'Reject', delete: 'Delete' }[confirm.kind as 'approve' | 'reject' | 'delete']) : undefined,
+      onConfirm: run,
+    },
+    /** Props for `DeleteConfirmationDialog`, used only while `isDeleteUsage` is true. */
+    deleteUsageDialog: {
+      open: !!confirm,
+      onOpenChange: (enabled: boolean) => { if (!enabled) setConfirm(null); },
+      busy,
+      loading: usageLoading,
+      recordLabel: usage?.record_label ?? '',
+      blocked: usage?.blocked ?? [],
+      related: usage?.related ?? [],
+      blockedHint: usage?.blocked_hint,
       onConfirm: run,
     },
   };

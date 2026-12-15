@@ -178,6 +178,22 @@ describe('/api/shift-requests', () => {
     expect((await (await signedIn(OWN_DELETE)).delete('/api/shift-requests/5')).status).toBe(403);
   });
 
+  it('reports the comments a request would take with it, for the delete-confirmation dialog', async () => {
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(9) } as never);
+    repo.comments.mockResolvedValue([{ id: 1, comment: 'Looks fine', user_name: 'Ahmed', created_at: '2027-01-01', mine: false }] as never);
+    const OWN_DELETE = grants('own', 'view', 'delete');
+    const employee = await signedIn(OWN_DELETE);
+    const res = await employee.get('/api/shift-requests/5/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: "E9's shift request", blocked: [],
+      related: [{ key: 'comments', label: 'Comments', count: 1, items: [{ label: 'Looks fine', sublabel: 'Ahmed' }] }],
+    });
+    const bulk = await employee.post('/api/shift-requests/usage').send({ ids: [5] });
+    expect(bulk.body).toEqual(res.body);
+    expect((await (await signedIn(EMPLOYEE)).get('/api/shift-requests/5/usage')).status).toBe(403);
+  });
+
   it("doesn't let a manager reject a swap before the partner answers (Super Admin / HR with all scope still can)", async () => {
     repo.findById.mockResolvedValue({ ...ROW, reallocate: person(12), partner_response: 'pending' } as never);
     expect((await (await signedIn(MANAGER)).post('/api/shift-requests/5/reject')).status).toBe(403);

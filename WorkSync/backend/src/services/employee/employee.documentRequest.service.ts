@@ -13,6 +13,7 @@ import {
 } from '../../validators/employee/employee.documentRequest.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { DocumentRequest, DocumentRequestItem } from '../../types/employee/employee.documentRequest.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
 
@@ -158,6 +159,23 @@ export const documentRequestService = {
     (files || []).forEach(removeUpload);
     await audit(actor, 'updated', id, { title: input.title, added: added.length, removed: removed.length });
     return this.get(actor.access, id);
+  },
+
+  /** What deleting these document requests would take with them, for the delete-confirmation dialog: every employee's document in them, named. */
+  async groupsUsage(access: ResolvedAccess, ids: number[]): Promise<DeleteUsage> {
+    const groups = [];
+    for (const id of ids) {
+      const group = await this.get(access, id);
+      if (!group.can.delete) throw AppError.forbidden("You can't delete this document request");
+      groups.push(group);
+    }
+    const statusLabel = { requested: 'Requested', approved: 'Approved', rejected: 'Rejected' };
+    const employees = groups.flatMap((group) => group.items.map((item) => ({ label: item.employee.name, sublabel: statusLabel[item.status] })));
+    return {
+      record_label: groups.length === 1 ? groups[0]!.title : `${groups.length} document requests`,
+      blocked: [],
+      related: [{ key: 'employees', label: 'Employees', count: employees.length, items: employees }],
+    };
   },
 
   /** Deletes whole document requests, cleaning up any uploaded files. */

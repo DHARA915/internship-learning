@@ -26,8 +26,10 @@ shiftRequestRouter.post('/', authorize(shiftRequestPermissions.create), c.create
 shiftRequestRouter.post('/bulk-approve', authorize(shiftRequestPermissions.approve), validate(bulkIdsSchema), c.bulkApprove);
 shiftRequestRouter.post('/bulk-reject', authorize(shiftRequestPermissions.approve), validate(bulkIdsSchema), c.bulkReject);
 shiftRequestRouter.post('/bulk-delete', authorize(shiftRequestPermissions.delete), validate(bulkIdsSchema), c.bulkRemove);
+shiftRequestRouter.post('/usage', authorize(shiftRequestPermissions.delete), validate(bulkIdsSchema), c.bulkUsage);
 shiftRequestRouter.get('/:id', authorize(shiftRequestPermissions.view), c.get);
 shiftRequestRouter.put('/:id', authorize(shiftRequestPermissions.edit), c.update);
+shiftRequestRouter.get('/:id/usage', authorize(shiftRequestPermissions.delete), c.usage);
 shiftRequestRouter.delete('/:id', authorize(shiftRequestPermissions.delete), c.remove);
 shiftRequestRouter.post('/:id/approve', authorize(shiftRequestPermissions.approve), c.approve);
 shiftRequestRouter.post('/:id/reject', authorize(shiftRequestPermissions.approve), c.reject);

@@ -4,6 +4,7 @@ import { toQueryString } from '@/utils/url';
 import type {
   DocumentRequest, DocumentRequestInput, DocumentRequestItem, DocumentRequestListParams, DocumentRequestOptions, DocumentUploadInput,
 } from '../types/documentRequest.types';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 
 const documentRequestsEndpoints = endpoints.documentRequests;
 type Bulk = { done: number; skipped: number };
@@ -17,6 +18,10 @@ export const documentRequestService = {
   remove: async (ids: number[]) => (ids.length === 1
     ? await httpClient.delete<{ deleted: number }>(documentRequestsEndpoints.byId(ids[0]!))
     : await httpClient.post<{ deleted: number }>(documentRequestsEndpoints.bulkDelete, { ids })).data.deleted,
+  /** What deleting these document requests would take with them (every employee's document in them), for the delete-confirmation dialog. */
+  usage: async (ids: number[]) => (ids.length === 1
+    ? await httpClient.get<DeleteUsage>(documentRequestsEndpoints.groupUsage(ids[0]!))
+    : await httpClient.post<DeleteUsage>(documentRequestsEndpoints.usage, { ids })).data,
 
   /** Upload / replace the file and set its dates (multipart; the file may be left out to change only the dates). */
   upload: async (id: number, input: DocumentUploadInput) => {

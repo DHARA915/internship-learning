@@ -11,6 +11,7 @@ import { rotationAssignRepository as rotationRepo } from '../../repositories/emp
 import { rotationBlockMessage, rotationOverlaps } from './employee.rotationAssign.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { WorkTypeRequest } from '../../types/employee/employee.workTypeRequest.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number | null; access: ResolvedAccess; ip?: string | null };
 type Raw = NonNullable<Awaited<ReturnType<typeof repo.raw>>>;
@@ -218,6 +219,22 @@ export const workTypeRequestService = {
     await repo.remove(ids);
     await audit(actor, 'deleted', null, { ids });
     return { deleted: ids.length };
+  },
+
+  /** What deleting these requests would take with them, for the delete-confirmation dialog: their comment threads. */
+  async usage(access: ResolvedAccess, ids: number[]): Promise<DeleteUsage> {
+    const rows = [];
+    for (const id of ids) {
+      const row = await this.get(access, id);
+      if (!row.can.delete) throw AppError.forbidden(row.status === 'approved' ? "An approved request can't be deleted" : "You can't delete this request");
+      rows.push(row);
+    }
+    const comments = (await Promise.all(rows.map((row) => repo.comments(row.id, 0)))).flat();
+    return {
+      record_label: rows.length === 1 ? `${rows[0]!.employee.name}'s work type request` : `${rows.length} work type requests`,
+      blocked: [],
+      related: [{ key: 'comments', label: 'Comments', count: comments.length, items: comments.map((comment) => ({ label: comment.comment, sublabel: comment.user_name ?? undefined })) }],
+    };
   },
 
   /** Lists comments on a request. */

@@ -44,6 +44,14 @@ export const documentRequestController = {
   async bulkRemove(req: Request, res: Response) {
     res.json(await service.removeGroups(await actor(req), body(req).ids));
   },
+  /** What deleting one document request would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) {
+    res.json(await service.groupsUsage(await loadAccess(req), [idParam(req)]));
+  },
+  /** What deleting several document requests would affect, for the delete-confirmation dialog. */
+  async bulkUsage(req: Request, res: Response) {
+    res.json(await service.groupsUsage(await loadAccess(req), body(req).ids));
+  },
   /** Fetches one employee's document (the row modal). */
   async item(req: Request, res: Response) {
     res.json(await service.item(await loadAccess(req), idParam(req)));

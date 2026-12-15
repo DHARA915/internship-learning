@@ -3,6 +3,7 @@ import { Clock, UserCheck, UserX } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/components/ui/badge';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters } from '@/components/common/QuickFilters';
@@ -132,6 +133,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
     noun: 'shift request', putBack: 'shift',
     remove: mutations.remove.mutateAsync, approve: mutations.approve.mutateAsync, reject: mutations.reject.mutateAsync,
     bulk: (action, ids) => mutations.bulk.mutateAsync({ action, ids }),
+    deleteUsage: shiftRequestService.usage,
     // Swaps: the colleague accepts or declines.
     extra: {
       available: { label: 'Accept', run: (shiftRequest) => mutations.respond.mutateAsync({ id: shiftRequest.id, available: true }).then(() => 'You accepted the swap. It now waits for approval.') },
@@ -228,7 +230,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
       <ShiftRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ActionDialog {...confirm.dialog} />
+      {confirm.isDeleteUsage ? <DeleteConfirmationDialog {...confirm.deleteUsageDialog} /> : <ActionDialog {...confirm.dialog} />}
     </ListPage>
   );
 }

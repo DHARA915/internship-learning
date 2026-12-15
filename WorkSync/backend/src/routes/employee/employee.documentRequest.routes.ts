@@ -25,6 +25,7 @@ documentRequestRouter.get('/', authorize(documentRequestPermissions.view), valid
 documentRequestRouter.get('/options', authorize(documentRequestPermissions.create, documentRequestPermissions.edit), c.options);
 documentRequestRouter.post('/', authorize(documentRequestPermissions.create), c.create);
 documentRequestRouter.post('/bulk-delete', authorize(documentRequestPermissions.delete), validate(bulkIdsSchema), c.bulkRemove);
+documentRequestRouter.post('/usage', authorize(documentRequestPermissions.delete), validate(bulkIdsSchema), c.bulkUsage);
 
 documentRequestRouter.post('/items/bulk-approve', authorize(documentRequestPermissions.approve), validate(bulkIdsSchema), c.bulkApprove);
 documentRequestRouter.post('/items/bulk-reject', authorize(documentRequestPermissions.approve), validate(bulkRejectSchema), c.bulkReject);
@@ -39,4 +40,5 @@ documentRequestRouter.delete('/items/:id', authorize(documentRequestPermissions.
 
 documentRequestRouter.get('/:id', authorize(documentRequestPermissions.view), c.get);
 documentRequestRouter.put('/:id', authorize(documentRequestPermissions.edit), c.update);
+documentRequestRouter.get('/:id/usage', authorize(documentRequestPermissions.delete), c.usage);
 documentRequestRouter.delete('/:id', authorize(documentRequestPermissions.delete), c.remove);

@@ -173,4 +173,31 @@ describe('/api/document-requests', () => {
   it('live updates (/events) need the view permission', async () => {
     expect((await (await signedIn(grants('all', 'create'))).get('/api/document-requests/events')).status).toBe(403);
   });
+
+  it('reports the employees a document request would take with it, for the delete-confirmation dialog', async () => {
+    repo.listItems.mockResolvedValue([ITEM, { ...ITEM, id: 8, employee: person(11), status: 'approved' }] as never);
+    const admin = await signedIn();
+    const res = await admin.get('/api/document-requests/3/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: 'Passport', blocked: [],
+      related: [{ key: 'employees', label: 'Employees', count: 2, items: [{ label: 'E9', sublabel: 'Requested' }, { label: 'E11', sublabel: 'Approved' }] }],
+    });
+    repo.group.mockResolvedValueOnce(undefined as never);
+    expect((await admin.get('/api/document-requests/77/usage')).status).toBe(404);
+    // Switching the signed-in agent's grants last: signedIn() changes what the shared access mock returns for every agent.
+    expect((await (await signedIn(HR_EXEC)).get('/api/document-requests/3/usage')).status).toBe(403);
+  });
+
+  it('reports the employees several document requests would take with them, for a bulk delete-confirmation dialog', async () => {
+    repo.listItems.mockImplementation(async (_filters, _ctx, requestId) => (requestId === 3 ? [ITEM] : [{ ...ITEM, id: 8, employee: person(11), status: 'approved' }]) as never);
+    repo.group.mockImplementation(async (id) => (id === 4 ? { ...GROUP, id: 4, title: 'Visa' } : GROUP) as never);
+    const admin = await signedIn();
+    const res = await admin.post('/api/document-requests/usage').send({ ids: [3, 4] });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: '2 document requests', blocked: [],
+      related: [{ key: 'employees', label: 'Employees', count: 2, items: [{ label: 'E9', sublabel: 'Requested' }, { label: 'E11', sublabel: 'Approved' }] }],
+    });
+  });
 });

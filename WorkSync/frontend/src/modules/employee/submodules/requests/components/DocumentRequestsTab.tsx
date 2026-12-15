@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, CircleX, CloudUpload, Eye, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog, type DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { ActionsMenu } from '@/components/common/ActionsMenu';
 import { RowActionButton, type DataTableColumn } from '@/components/common/DataTable';
@@ -13,6 +14,7 @@ import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer'
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useDocumentRequestMutations, useDocumentRequests } from '@/hooks/queries/employee/useDocumentRequests';
+import { documentRequestService } from '../services/documentRequest.service';
 import type { RequestTabConfig } from '../constants/requests.tabs';
 import { DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE, documentStatus, documentStatusBadge, statusParams } from '../constants/documentRequest.status';
 import { documentRequestFilterSections } from '../constants/documentRequest.filters';
@@ -76,6 +78,16 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const [rejecting, setRejecting] = useState<Item[] | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [busy, setBusy] = useState(false);
+  // Deleting a whole document request (the group, not one employee's document): the dependency-breakdown dialog.
+  const [groupDeleting, setGroupDeleting] = useState<DocumentRequest | null>(null);
+  const [groupUsage, setGroupUsage] = useState<DeleteUsage | null>(null);
+  const [groupUsageLoading, setGroupUsageLoading] = useState(false);
+  useEffect(() => {
+    if (!groupDeleting) return;
+    setGroupUsage(null);
+    setGroupUsageLoading(true);
+    documentRequestService.usage([groupDeleting.id]).then(setGroupUsage).finally(() => setGroupUsageLoading(false));
+  }, [groupDeleting]);
   const shownItem = latest(viewing);
 
   const run = (work: () => Promise<string>, after?: () => void) => {
@@ -114,10 +126,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const groupActions = (documentRequest: DocumentRequest) => [
     ...(documentRequest.can.edit ? [{ label: 'Edit', onSelect: () => setForm({ mode: 'edit', row: documentRequest }) }] : []),
     ...(documentRequest.can.delete ? [{
-      label: 'Delete', tone: 'danger' as const, onSelect: () => setConfirm({
-        message: `Delete "${documentRequest.title}" and its ${plural(documentRequest.items.length, 'document')}? Approved copies stay in the employees' profiles.`, label: 'Delete',
-        run: () => mutations.remove.mutateAsync([documentRequest.id]).then(() => 'Document request deleted.'),
-      }),
+      label: 'Delete', tone: 'danger' as const, onSelect: () => setGroupDeleting(documentRequest),
     }] : []),
   ];
   const needSelection = () => toast.info('Select at least one document first.');
@@ -190,6 +199,10 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
       <ActionDialog open={!!confirm} message={confirm?.message ?? ''} confirmLabel={confirm?.label} busy={busy}
         onConfirm={() => confirm && run(confirm.run)} onOpenChange={(currentOpen) => !currentOpen && !busy && setConfirm(null)} />
+      <DeleteConfirmationDialog open={!!groupDeleting} busy={busy} loading={groupUsageLoading}
+        recordLabel={groupUsage?.record_label ?? groupDeleting?.title ?? ''} blocked={groupUsage?.blocked ?? []} related={groupUsage?.related ?? []} blockedHint={groupUsage?.blocked_hint}
+        onOpenChange={(currentOpen) => !currentOpen && !busy && setGroupDeleting(null)}
+        onConfirm={() => { if (!groupDeleting) return; setBusy(true); void mutations.remove.mutateAsync([groupDeleting.id]).then(() => toast.success('Document request deleted.')).catch((error: Error) => toast.error(error.message)).finally(() => { setBusy(false); setGroupDeleting(null); }); }} />
     </ListPage>
   );
 }

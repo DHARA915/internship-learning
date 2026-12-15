@@ -26,8 +26,10 @@ workTypeRequestRouter.post('/', authorize(workTypeRequestPermissions.create), c.
 workTypeRequestRouter.post('/bulk-approve', authorize(workTypeRequestPermissions.approve), validate(bulkIdsSchema), c.bulkApprove);
 workTypeRequestRouter.post('/bulk-reject', authorize(workTypeRequestPermissions.approve), validate(bulkIdsSchema), c.bulkReject);
 workTypeRequestRouter.post('/bulk-delete', authorize(workTypeRequestPermissions.delete), validate(bulkIdsSchema), c.bulkRemove);
+workTypeRequestRouter.post('/usage', authorize(workTypeRequestPermissions.delete), validate(bulkIdsSchema), c.bulkUsage);
 workTypeRequestRouter.get('/:id', authorize(workTypeRequestPermissions.view), c.get);
 workTypeRequestRouter.put('/:id', authorize(workTypeRequestPermissions.edit), c.update);
+workTypeRequestRouter.get('/:id/usage', authorize(workTypeRequestPermissions.delete), c.usage);
 workTypeRequestRouter.delete('/:id', authorize(workTypeRequestPermissions.delete), c.remove);
 workTypeRequestRouter.post('/:id/approve', authorize(workTypeRequestPermissions.approve), c.approve);
 workTypeRequestRouter.post('/:id/reject', authorize(workTypeRequestPermissions.approve), c.reject);

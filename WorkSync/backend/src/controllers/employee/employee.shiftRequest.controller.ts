@@ -75,6 +75,14 @@ export const shiftRequestController = {
   async bulkRemove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), ids(req)));
   },
+  /** What deleting one request would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), [idParam(req)]));
+  },
+  /** What deleting several requests would affect, for the delete-confirmation dialog. */
+  async bulkUsage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), ids(req)));
+  },
   /** Lists comments on a request. */
   async comments(req: Request, res: Response) {
     res.json({ data: await service.comments(await actor(req), idParam(req)) });

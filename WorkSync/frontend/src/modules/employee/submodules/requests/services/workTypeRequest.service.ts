@@ -1,6 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
+import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type { MyWorkType, WorkTypeRequest, WorkTypeRequestComment, WorkTypeRequestInput, WorkTypeRequestListParams, WorkTypeRequestOptions } from '../types/workTypeRequest.types';
 
 const workTypeRequestsEndpoints = endpoints.workTypeRequests;
@@ -21,6 +22,13 @@ export const workTypeRequestService = {
       ? await httpClient.delete<{ deleted: number }>(workTypeRequestsEndpoints.byId(ids[0]!))
       : await httpClient.post<{ deleted: number }>(workTypeRequestsEndpoints.bulk('delete'), { ids });
     return data.deleted;
+  },
+  /** What deleting these requests would take with them (their comments), for the delete-confirmation dialog. */
+  usage: async (ids: number[]) => {
+    const { data } = ids.length === 1
+      ? await httpClient.get<DeleteUsage>(workTypeRequestsEndpoints.action(ids[0]!, 'usage'))
+      : await httpClient.post<DeleteUsage>(workTypeRequestsEndpoints.usage, { ids });
+    return data;
   },
   comments: async (id: number) => (await httpClient.get<{ data: WorkTypeRequestComment[] }>(workTypeRequestsEndpoints.action(id, 'comments'))).data.data,
   addComment: async (id: number, comment: string) => (await httpClient.post<{ data: WorkTypeRequestComment[] }>(workTypeRequestsEndpoints.action(id, 'comments'), { comment })).data.data,

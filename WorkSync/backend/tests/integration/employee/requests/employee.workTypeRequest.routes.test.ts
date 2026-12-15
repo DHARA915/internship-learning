@@ -160,6 +160,22 @@ describe('/api/work-type-requests', () => {
     }
   });
 
+  it('reports the comments a request would take with it, for the delete-confirmation dialog', async () => {
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(9) } as never);
+    repo.comments.mockResolvedValue([{ id: 1, comment: 'Looks fine', user_name: 'Ahmed', created_at: '2027-01-01', mine: false }] as never);
+    const employee = await signedIn(EMPLOYEE);
+    const res = await employee.get('/api/work-type-requests/5/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: "E9's work type request", blocked: [],
+      related: [{ key: 'comments', label: 'Comments', count: 1, items: [{ label: 'Looks fine', sublabel: 'Ahmed' }] }],
+    });
+    const bulk = await employee.post('/api/work-type-requests/usage').send({ ids: [5] });
+    expect(bulk.body).toEqual(res.body);
+    repo.findById.mockResolvedValue({ ...ROW, employee: person(9), status: 'approved' } as never);
+    expect((await employee.get('/api/work-type-requests/5/usage')).status).toBe(403);
+  });
+
   it('applies on approval when the date has come, and puts the work type back on a later reject', async () => {
     repo.findById.mockResolvedValue({ ...ROW, requested_date: '2000-01-01' } as never);
     repo.currentWorkType.mockResolvedValue(1);

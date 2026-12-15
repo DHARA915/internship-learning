@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { BriefcaseBusiness } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters } from '@/components/common/QuickFilters';
@@ -103,6 +104,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
     noun: 'work type request', putBack: 'work type',
     remove: mutations.remove.mutateAsync, approve: mutations.approve.mutateAsync, reject: mutations.reject.mutateAsync,
     bulk: (action, ids) => mutations.bulk.mutateAsync({ action, ids }),
+    deleteUsage: workTypeRequestService.usage,
     onBulkDone: (ids) => { sel.clear(); if (viewing && ids.includes(viewing.id)) setViewing(null); },
   });
 
@@ -166,7 +168,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
       <WorkTypeRequestComments row={commentsFor} onClose={() => setCommentsFor(null)} />
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title={`Filter ${tab.title}`} sections={sections} values={list.filters}
         onApply={(filterValues) => { list.setFilters(filterValues); list.setFilterOpen(false); }} />
-      <ActionDialog {...confirm.dialog} />
+      {confirm.isDeleteUsage ? <DeleteConfirmationDialog {...confirm.deleteUsageDialog} /> : <ActionDialog {...confirm.dialog} />}
     </ListPage>
   );
 }
