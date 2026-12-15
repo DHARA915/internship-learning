@@ -62,17 +62,18 @@ export default function CareersPage() {
         <h1 className="text-[28px] leading-9 font-bold text-foreground">Join our team</h1>
         <p className="mt-2 max-w-2xl text-sm text-text-soft">Browse our open roles below and apply directly — no account needed.</p>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-soft" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by role or department" className="pl-9" />
+        <div className="mt-6 max-w-xl">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative max-w-md flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-soft" />
+              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by role or department" className="pl-9" />
+            </div>
+            <Button variant="outline" onClick={() => list.setFilterOpen(true)} className="gap-1.5">
+              <FilterIcon className="size-4" /> Filter
+            </Button>
           </div>
-          <Button variant="outline" onClick={() => list.setFilterOpen(true)} className="gap-1.5">
-            <FilterIcon className="size-4" /> Filter
-          </Button>
+          <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
         </div>
-
-        <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
 
         <div className="mt-8">
           {openings.isLoading
