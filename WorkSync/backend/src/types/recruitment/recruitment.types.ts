@@ -36,6 +36,8 @@ export interface OpenJob {
   location: string | null;
   experience_min: number | null;
   experience_max: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
   description: string | null;
   requirements: string | null;
   closing_date: string | null;
@@ -152,8 +154,12 @@ export interface PublicOpening {
   location: string | null;
   experience_min: number | null;
   experience_max: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
   requirements: string | null;
   closing_date: string | null;
+  /** When the recruitment was opened — "Posted X ago" on the careers page. */
+  created_at: string;
 }
 
 export const INTERVIEW_MODES = ['in_person', 'phone', 'video'] as const;

@@ -11,7 +11,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const OPENING: CareerOpening = {
   id: 9, title: 'Backend Engineer - Round 1', description: null, open_job_title: 'Backend Engineer', department_id: null, department_name: null,
   job_position_id: null, job_position_name: null, vacancies: 1, employment_type: 'full_time', location: null, experience_min: null, experience_max: null,
-  requirements: null, closing_date: null,
+  salary_min: null, salary_max: null, requirements: null, closing_date: null, created_at: '2027-01-14T09:00:00Z',
 };
 const onClose = vi.fn();
 const onApplied = vi.fn();

@@ -16,6 +16,15 @@ export const formatExperience = (job: Pick<OpenJob, 'experience_min' | 'experien
   return '-';
 };
 
+/** "₹6,00,000 - ₹12,00,000", "₹6,00,000+", "Up to ₹12,00,000", or nothing when neither is set. */
+export const formatSalary = (job: Pick<OpenJob, 'salary_min' | 'salary_max'>) => {
+  const amount = (value: number) => `₹${value.toLocaleString('en-IN')}`;
+  if (job.salary_min !== null && job.salary_max !== null) return `${amount(job.salary_min)} - ${amount(job.salary_max)}`;
+  if (job.salary_min !== null) return `${amount(job.salary_min)}+`;
+  if (job.salary_max !== null) return `Up to ${amount(job.salary_max)}`;
+  return '-';
+};
+
 export const OPEN_JOB_PRIMARY_COLUMN: DataTableColumn<OpenJob> = { key: 'title', header: 'Job', sortKey: 'title', width: 220, text: (job) => job.title };
 
 /** Columns of the Open Jobs list; the user can hide or reorder them with the column chooser. */
@@ -26,6 +35,7 @@ export const OPEN_JOB_COLUMNS: DataTableColumn<OpenJob>[] = [
   { key: 'vacancies', header: 'Vacancies', width: 100, text: (job) => String(job.vacancies) },
   { key: 'employment_type', header: 'Type', width: 120, text: (job) => EMPLOYMENT_TYPE_LABEL[job.employment_type] },
   { key: 'experience', header: 'Experience', width: 130, text: (job) => formatExperience(job) },
+  { key: 'salary', header: 'Salary', width: 160, text: (job) => formatSalary(job) },
   { key: 'closing_date', header: 'Closing Date', width: 130, text: (job) => (job.closing_date ? formatDate(job.closing_date) : '-') },
   {
     key: 'status', header: 'Status', width: 170, text: (job) => OPEN_JOB_STATUS[job.status].label,

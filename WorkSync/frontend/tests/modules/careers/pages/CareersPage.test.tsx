@@ -7,7 +7,8 @@ import type { CareerOpening, CareerOpeningParams } from '@/modules/careers/types
 const OPENING: CareerOpening = {
   id: 9, title: 'Backend Engineer - Round 1', description: 'Build and ship our API.', open_job_title: 'Backend Engineer',
   department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
-  vacancies: 2, employment_type: 'full_time', location: 'Bengaluru', experience_min: 1, experience_max: 4, requirements: 'Node.js', closing_date: null,
+  vacancies: 2, employment_type: 'full_time', location: 'Bengaluru', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000,
+  requirements: 'Node.js', closing_date: null, created_at: '2027-01-14T09:00:00Z',
 };
 
 const state = vi.hoisted(() => ({ openings: [] as CareerOpening[], params: undefined as CareerOpeningParams | undefined }));

@@ -15,6 +15,8 @@ export interface OpenJob {
   location: string | null;
   experience_min: number | null;
   experience_max: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
   description: string | null;
   requirements: string | null;
   closing_date: string | null;
@@ -33,5 +35,6 @@ export interface OpenJobParams {
 
 export interface OpenJobBody {
   title: string; department_id: number | null; job_position_id: number | null; vacancies: number; employment_type: EmploymentType; status: OpenJobStatus;
-  location: string | null; experience_min: number | null; experience_max: number | null; description: string | null; requirements: string | null; closing_date: string | null;
+  location: string | null; experience_min: number | null; experience_max: number | null; salary_min: number | null; salary_max: number | null;
+  description: string | null; requirements: string | null; closing_date: string | null;
 }

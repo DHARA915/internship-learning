@@ -1,17 +1,22 @@
 import { useState } from 'react';
-import { Briefcase, MapPin, Search, Users } from 'lucide-react';
+import { Briefcase, Clock, Filter as FilterIcon, MapPin, Search, Users } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
+import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { useListFilters } from '@/hooks/common/useListFilters';
 import { APP_NAME } from '@/constants/app';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { formatTimeAgo } from '@/utils/date';
 import { EMPLOYMENT_TYPE_LABEL } from '../constants/careers.options';
+import { CAREER_FILTER_SECTIONS } from '../constants/careers.filters';
 import { useCareerOpenings } from '../hooks/useCareerOpenings';
-import type { CareerOpening } from '../types/careers.types';
+import type { CareerOpening, EmploymentType } from '../types/careers.types';
 import { CareerApplyDialog } from '../components/CareerApplyDialog';
+import { CareerDetailDrawer } from '../components/CareerDetailDrawer';
 
 /** `experience_min`/`max` as "1–4 years", "2+ years" or "Fresher", for a card that may have either, both or neither. */
 function experienceLabel(opening: CareerOpening): string | null {
@@ -31,7 +36,15 @@ export default function CareersPage() {
   useDocumentTitle('Careers');
   const [search, setSearch] = useState('');
   const [applying, setApplying] = useState<CareerOpening | null>(null);
-  const openings = useCareerOpenings({ search: search.trim() || undefined, page: 1, per_page: 50 });
+  const [viewing, setViewing] = useState<CareerOpening | null>(null);
+  const list = useListFilters(search);
+  const { filters } = list;
+  const openings = useCareerOpenings({
+    search: search.trim() || undefined, page: 1, per_page: 50,
+    employment_type: (filters.employment_type as EmploymentType) || undefined,
+    location: filters.location || undefined, experience: filters.experience || undefined, min_salary: filters.min_salary || undefined,
+  });
+  const chips = describeFilters(CAREER_FILTER_SECTIONS, filters);
 
   return (
     <main className="min-h-dvh bg-background">
@@ -49,10 +62,17 @@ export default function CareersPage() {
         <h1 className="text-[28px] leading-9 font-bold text-foreground">Join our team</h1>
         <p className="mt-2 max-w-2xl text-sm text-text-soft">Browse our open roles below and apply directly — no account needed.</p>
 
-        <div className="relative mt-6 max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-soft" />
-          <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by role or department" className="pl-9" />
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <div className="relative max-w-md flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-soft" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by role or department" className="pl-9" />
+          </div>
+          <Button variant="outline" onClick={() => list.setFilterOpen(true)} className="gap-1.5">
+            <FilterIcon className="size-4" /> Filter
+          </Button>
         </div>
+
+        <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
 
         <div className="mt-8">
           {openings.isLoading
@@ -66,6 +86,7 @@ export default function CareersPage() {
                       <div>
                         <h2 className="text-base font-bold text-foreground">{opening.title}</h2>
                         <p className="text-sm text-text-soft">{opening.open_job_title}{opening.department_name ? ` · ${opening.department_name}` : ''}</p>
+                        <p className="mt-1 flex items-center gap-1 text-xs text-text-soft"><Clock className="size-3" /> Posted {formatTimeAgo(opening.created_at)}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Badge tone="primary">{EMPLOYMENT_TYPE_LABEL[opening.employment_type]}</Badge>
@@ -74,7 +95,10 @@ export default function CareersPage() {
                         <Badge tone="neutral"><Users className="size-3" /> {opening.vacancies} {opening.vacancies === 1 ? 'opening' : 'openings'}</Badge>
                       </div>
                       {opening.description && <p className="line-clamp-3 text-sm text-text-body">{opening.description}</p>}
-                      <Button className="mt-auto self-start" onClick={() => setApplying(opening)}>Apply Now</Button>
+                      <div className="mt-auto flex gap-2">
+                        <Button variant="outline" onClick={() => setViewing(opening)}>View Details</Button>
+                        <Button onClick={() => setApplying(opening)}>Apply Now</Button>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -82,6 +106,9 @@ export default function CareersPage() {
         </div>
       </section>
 
+      <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Openings" sections={CAREER_FILTER_SECTIONS} values={filters}
+        onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
+      <CareerDetailDrawer opening={viewing} onClose={() => setViewing(null)} onApply={() => { setApplying(viewing); setViewing(null); }} />
       <CareerApplyDialog opening={applying} onClose={() => setApplying(null)} onApplied={() => setApplying(null)} />
     </main>
   );

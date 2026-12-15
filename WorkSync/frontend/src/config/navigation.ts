@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText,
+  LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText, Briefcase,
 } from 'lucide-react';
 import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
 import { POLICIES_DISCIPLINE_PERMISSION, REQUESTS_PERMISSION, WORK_SCHEDULES_PERMISSION } from '@/modules/employee';
@@ -97,6 +97,7 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Configuration', to: '/recruitment/configuration', permission: P.recruitmentConfig.view },
     ],
   },
+  { label: 'Career', icon: Briefcase, to: '/careers' },
   { label: 'Onboarding', icon: Rocket },
   { label: 'Offboarding', icon: LogOut },
   { label: 'Surveys', icon: ClipboardList },

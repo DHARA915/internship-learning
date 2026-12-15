@@ -21,7 +21,7 @@ const OPENING = {
   id: 9, title: 'Backend Engineer - Round 1', description: 'Build the API.', open_job_title: 'Backend Engineer',
   department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
   vacancies: 2, employment_type: 'full_time' as const, location: 'Bengaluru', experience_min: 1, experience_max: 4,
-  requirements: 'Node.js', closing_date: null,
+  salary_min: 800000, salary_max: 1400000, requirements: 'Node.js', closing_date: null, created_at: '2027-01-14T09:00:00Z',
 };
 const pdf = Buffer.from('%PDF-1.4\n%test\n');
 const applicant = {
@@ -45,6 +45,21 @@ describe('GET /api/public/recruitment/openings', () => {
     const res = await request(app).get('/api/public/recruitment/openings');
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual([OPENING]);
+  });
+
+  it('passes the employment type, location, experience and minimum salary filters through', async () => {
+    openings.list.mockResolvedValue({ rows: [OPENING], total: 1 });
+    await request(app).get('/api/public/recruitment/openings?employment_type=full_time&location=Bengaluru&experience=2&min_salary=900000');
+    expect(openings.list).toHaveBeenCalledWith(expect.objectContaining({
+      employment_type: 'full_time', location: 'Bengaluru', experience: 2, min_salary: 900000,
+    }));
+  });
+
+  it('drops an unknown employment type rather than failing', async () => {
+    openings.list.mockResolvedValue({ rows: [], total: 0 });
+    const res = await request(app).get('/api/public/recruitment/openings?employment_type=weird');
+    expect(res.status).toBe(200);
+    expect(openings.list).toHaveBeenCalledWith(expect.objectContaining({ employment_type: undefined }));
   });
 });
 

@@ -69,10 +69,11 @@ export async function seed(knex: Knex): Promise<void> {
     const row = await knex('open_jobs').whereRaw("code ~ '^JOB-[0-9]+$'").max<{ max: number | null }>({ max: knex.raw('substring(code from 5)::int') }).first();
     return `JOB-${String((row?.max ?? 0) + 1).padStart(4, '0')}`;
   };
-  const openJob = async (input: { title: string; employment_type: string; vacancies: number; status: string; is_published: boolean; closing_date: string | null; experience_min: number; experience_max: number | null; location: string }) => {
+  const openJob = async (input: { title: string; employment_type: string; vacancies: number; status: string; is_published: boolean; closing_date: string | null; experience_min: number; experience_max: number | null; location: string; salaryMin?: number; salaryMax?: number }) => {
     const [row] = await knex('open_jobs').insert({
       title: input.title, code: await nextCode(), department_id: department?.id ?? null, job_position_id: position?.id ?? null, vacancies: input.vacancies, employment_type: input.employment_type,
-      location: input.location, experience_min: input.experience_min, experience_max: input.experience_max, closing_date: input.closing_date, status: input.status,
+      location: input.location, experience_min: input.experience_min, experience_max: input.experience_max, salary_min: input.salaryMin ?? null, salary_max: input.salaryMax ?? null,
+      closing_date: input.closing_date, status: input.status,
       is_published: input.is_published, published_at: input.is_published ? knex.fn.now() : null, description: `Demo opening for ${input.title}.`, created_by: createdBy,
     }).returning('id');
     return row.id as number;
@@ -141,7 +142,7 @@ export async function seed(knex: Knex): Promise<void> {
   };
 
   // --- Recruitment 1: Backend Engineer — open window, full pipeline with a Rejected stage, Interview managed by "manager" (own scope). ---
-  const backendJobId = await openJob({ title: 'Backend Engineer', employment_type: 'full_time', vacancies: 2, status: 'open', is_published: true, closing_date: addDays(today(), 60), experience_min: 2, experience_max: 5, location: 'Remote' });
+  const backendJobId = await openJob({ title: 'Backend Engineer', employment_type: 'full_time', vacancies: 2, status: 'open', is_published: true, closing_date: addDays(today(), 60), experience_min: 2, experience_max: 5, location: 'Remote', salaryMin: 1200000, salaryMax: 2000000 });
   const backend = await openRecruitment(backendJobId, 'Backend Engineer', addDays(today(), -20), STAGES_WITH_REJECTED);
   if (hrExecutive) await knex('recruitment_managers').insert({ recruitment_id: backend.recruitmentId, employee_id: hrExecutive.id });
   if (manager) await knex('stage_managers').insert({ stage_id: backend.stageIds.Interview, employee_id: manager.id });
@@ -164,7 +165,7 @@ export async function seed(knex: Knex): Promise<void> {
   ]);
 
   // --- Recruitment 2: QA Engineer — open-ended window (no closing date on its job), default pipeline (no Rejected stage), company-wide ("all") scope only. ---
-  const qaJobId = await openJob({ title: 'QA Engineer', employment_type: 'full_time', vacancies: 3, status: 'open', is_published: true, closing_date: addDays(today(), 90), experience_min: 1, experience_max: 4, location: 'Bengaluru' });
+  const qaJobId = await openJob({ title: 'QA Engineer', employment_type: 'full_time', vacancies: 3, status: 'open', is_published: true, closing_date: addDays(today(), 90), experience_min: 1, experience_max: 4, location: 'Bengaluru', salaryMin: 700000, salaryMax: 1200000 });
   const qa = await openRecruitment(qaJobId, 'QA Engineer', today(), DEFAULT_STAGES);
   await addCandidates(qa.recruitmentId, qa.stageIds, [
     { name: 'Maria Gomez', email: 'maria.gomez@example.com', stage: 'Applied', status: 'applied', source: 'Job Portal', phone: '9820000001', gender: 'Female', dob: '1997-01-17', city: 'Bengaluru', state: 'Karnataka', country: 'India' },

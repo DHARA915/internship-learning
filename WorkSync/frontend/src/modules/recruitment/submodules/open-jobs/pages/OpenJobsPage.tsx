@@ -27,7 +27,7 @@ import type { OpenJob, OpenJobStatus } from '../types/openJob.types';
 const OPEN_JOBS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 
 /** Shown on request through the column chooser; the rest fit one screen. */
-const HIDDEN_COLUMNS = ['experience'];
+const HIDDEN_COLUMNS = ['experience', 'salary'];
 
 /**
  * Recruitment → Open Jobs: the vacancies, before a recruitment (hiring drive) is opened for one. Quick filters Draft / Open / Closed, the Filter drawer,

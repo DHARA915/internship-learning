@@ -20,7 +20,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const onClose = vi.fn();
 const JOB: OpenJob = {
   id: 5, title: 'Backend Engineer', code: 'JOB-0001', department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
-  vacancies: 2, employment_type: 'full_time', location: 'Remote', experience_min: 1, experience_max: 4, description: 'Build the API', requirements: 'Node, SQL',
+  vacancies: 2, employment_type: 'full_time', location: 'Remote', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000, description: 'Build the API', requirements: 'Node, SQL',
   closing_date: '2027-03-01', status: 'draft', is_published: false, published_at: null, created_at: '',
 };
 const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
@@ -49,7 +49,7 @@ describe('Create open job', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
       title: 'Backend Engineer', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
-      location: null, experience_min: 0, experience_max: null, description: null, requirements: null, closing_date: '2027-03-01',
+      location: null, experience_min: 0, experience_max: null, salary_min: null, salary_max: null, description: null, requirements: null, closing_date: '2027-03-01',
     }, expect.anything());
   });
 
@@ -121,7 +121,7 @@ describe('Edit open job', () => {
       id: 5,
       body: {
         title: 'Backend Engineer II', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
-        location: 'Remote', experience_min: 1, experience_max: 4, description: 'Build the API', requirements: 'Node, SQL', closing_date: '2027-03-01',
+        location: 'Remote', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000, description: 'Build the API', requirements: 'Node, SQL', closing_date: '2027-03-01',
       },
     }, expect.anything());
   });

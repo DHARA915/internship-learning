@@ -49,12 +49,13 @@ async function signedIn(...keys: string[]) {
 
 const JOB = {
   id: 1, title: 'Backend Engineer', code: 'JOB-0001', department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
-  vacancies: 2, employment_type: 'full_time' as const, location: 'Remote', experience_min: 1, experience_max: 4, description: 'Build the API', requirements: 'Node, SQL',
+  vacancies: 2, employment_type: 'full_time' as const, location: 'Remote', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000,
+  description: 'Build the API', requirements: 'Node, SQL',
   closing_date: '2027-03-01', status: 'draft' as const, is_published: false, published_at: null, created_at: '2027-01-14T09:00:00Z',
 };
 const FORM = {
   title: 'Backend Engineer', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
-  location: 'Remote', experience_min: 1, experience_max: 4, description: 'Build the API', requirements: 'Node, SQL', closing_date: '2027-03-01',
+  location: 'Remote', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000, description: 'Build the API', requirements: 'Node, SQL', closing_date: '2027-03-01',
 };
 
 beforeEach(() => {

@@ -28,6 +28,12 @@ const experienceRange = (value: { experience_min: number | null; experience_max:
     context.addIssue({ code: 'custom', path: ['experience_max'], message: 'The maximum cannot be below the minimum' });
   }
 };
+const salaryRange = (value: { salary_min: number | null; salary_max: number | null }, context: z.RefinementCtx) => {
+  if (value.salary_min !== null && value.salary_max !== null && value.salary_max < value.salary_min) {
+    context.addIssue({ code: 'custom', path: ['salary_max'], message: 'The maximum cannot be below the minimum' });
+  }
+};
+const optionalAmount = z.number().int().min(0).max(100_000_000).nullish().transform((value) => value ?? null);
 
 /** Create and edit share the same shape; `status` moves the job between Draft, Open and Closed (closing also unpublishes it). `is_published` has its own action (Publish), allowed only while the job is open. */
 export const openJobSchema = z.object({
@@ -40,10 +46,12 @@ export const openJobSchema = z.object({
   location: optionalText(150),
   experience_min: z.number({ error: 'Enter the minimum years of experience' }).int('Use a whole number of years').min(0, 'Enter at least 0 years').max(60, 'Use at most 60 years'),
   experience_max: z.number().int().min(0).max(60).nullish().transform((value) => value ?? null),
+  salary_min: optionalAmount,
+  salary_max: optionalAmount,
   description: optionalText(5000),
   requirements: optionalText(5000),
   closing_date: requiredIsoDate,
-}).superRefine(experienceRange);
+}).superRefine(experienceRange).superRefine(salaryRange);
 export type OpenJobInput = z.infer<typeof openJobSchema>;
 
 export const openJobPublishSchema = z.object({ is_published: z.boolean({ error: 'Say whether to publish it' }) });

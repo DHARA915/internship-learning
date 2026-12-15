@@ -18,6 +18,8 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
   location: z.string().max(150, 'Use at most 150 characters'),
   experience_min: z.string(),
   experience_max: z.string(),
+  salary_min: z.string(),
+  salary_max: z.string(),
   description: z.string().max(5000, 'Use at most 5000 characters'),
   requirements: z.string().max(5000, 'Use at most 5000 characters'),
   closing_date: z.string(),
@@ -35,6 +37,11 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
   else if (!Number.isInteger(min) || min! < 0) problem('experience_min', 'Enter a whole number of years');
   if (value.experience_max && (!Number.isInteger(max) || max! < 0)) problem('experience_max', 'Enter a whole number of years');
   if (min !== null && max !== null && max < min) problem('experience_max', 'The maximum cannot be below the minimum');
+  const salaryMin = value.salary_min ? Number(value.salary_min) : null;
+  const salaryMax = value.salary_max ? Number(value.salary_max) : null;
+  if (value.salary_min && (!Number.isInteger(salaryMin) || salaryMin! < 0)) problem('salary_min', 'Enter a whole number');
+  if (value.salary_max && (!Number.isInteger(salaryMax) || salaryMax! < 0)) problem('salary_max', 'Enter a whole number');
+  if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) problem('salary_max', 'The maximum cannot be below the minimum');
   if (isBlank(value.closing_date)) problem('closing_date', 'Enter the application closing date');
   else if (value.closing_date !== originalClosingDate && value.closing_date < today()) {
     problem('closing_date', `Choose a closing date that is today or later; ${value.closing_date} has already passed.`);
@@ -43,6 +50,7 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
 
 export interface OpenJobValues {
   title: string; department_id: string; job_position_id: string; vacancies: string; employment_type: string; status: string;
-  location: string; experience_min: string; experience_max: string; description: string; requirements: string; closing_date: string;
+  location: string; experience_min: string; experience_max: string; salary_min: string; salary_max: string;
+  description: string; requirements: string; closing_date: string;
   open_now: boolean;
 }

@@ -5,7 +5,7 @@ import type { OpenJobInput, OpenJobQuery } from '../../validators/recruitment/re
 
 const COLUMNS = [
   'j.id', 'j.title', 'j.code', 'j.department_id', 'd.name as department_name', 'j.job_position_id', 'p.name as job_position_name',
-  'j.vacancies', 'j.employment_type', 'j.location', 'j.experience_min', 'j.experience_max', 'j.description', 'j.requirements',
+  'j.vacancies', 'j.employment_type', 'j.location', 'j.experience_min', 'j.experience_max', 'j.salary_min', 'j.salary_max', 'j.description', 'j.requirements',
   'j.closing_date', 'j.status', 'j.is_published', 'j.published_at', 'j.created_at',
 ];
 

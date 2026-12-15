@@ -16,12 +16,14 @@ export type OpenJobFormTarget = { mode: 'create' } | { mode: 'edit'; job: OpenJo
 
 const EMPTY: OpenJobValues = {
   title: '', department_id: '', job_position_id: '', vacancies: '1', employment_type: '', status: 'draft',
-  location: '', experience_min: '', experience_max: '', description: '', requirements: '', closing_date: '', open_now: false,
+  location: '', experience_min: '', experience_max: '', salary_min: '', salary_max: '',
+  description: '', requirements: '', closing_date: '', open_now: false,
 };
 const valuesOf = (job: OpenJob): OpenJobValues => ({
   title: job.title, department_id: job.department_id ? String(job.department_id) : '', job_position_id: job.job_position_id ? String(job.job_position_id) : '',
   vacancies: String(job.vacancies), employment_type: job.employment_type, status: job.status, location: job.location ?? '',
   experience_min: job.experience_min !== null ? String(job.experience_min) : '', experience_max: job.experience_max !== null ? String(job.experience_max) : '',
+  salary_min: job.salary_min !== null ? String(job.salary_min) : '', salary_max: job.salary_max !== null ? String(job.salary_max) : '',
   description: job.description ?? '', requirements: job.requirements ?? '', closing_date: job.closing_date ?? '', open_now: false,
 });
 
@@ -57,6 +59,7 @@ function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobForm
       title: values.title.trim(), department_id: values.department_id ? Number(values.department_id) : null, job_position_id: values.job_position_id ? Number(values.job_position_id) : null,
       vacancies: Number(values.vacancies), employment_type: values.employment_type as OpenJob['employment_type'], status: (values.open_now ? 'open' : values.status) as OpenJob['status'],
       location: values.location.trim() || null, experience_min: values.experience_min ? Number(values.experience_min) : null, experience_max: values.experience_max ? Number(values.experience_max) : null,
+      salary_min: values.salary_min ? Number(values.salary_min) : null, salary_max: values.salary_max ? Number(values.salary_max) : null,
       description: values.description.trim() || null, requirements: values.requirements.trim() || null, closing_date: values.closing_date || null,
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
@@ -93,6 +96,8 @@ function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobForm
           : <ControlledField control={control} name="status" type="select" label="Status" required options={OPEN_JOB_STATUS_OPTIONS} />}
         <ControlledField control={control} name="experience_min" type="number" label="Experience (min, years)" required placeholder="0" />
         <ControlledField control={control} name="experience_max" type="number" label="Experience (max, years)" placeholder="5" />
+        <ControlledField control={control} name="salary_min" type="number" label="Salary (min)" placeholder="e.g. 600000" />
+        <ControlledField control={control} name="salary_max" type="number" label="Salary (max)" placeholder="e.g. 1200000" />
         <ControlledField control={control} name="closing_date" type="date" label="Closing Date" required min={today()} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <ControlledField control={control} name="requirements" type="textarea" label="Requirements" rows={3} maxLength={5000} placeholder="Skills and qualifications" className="sm:col-span-2" />

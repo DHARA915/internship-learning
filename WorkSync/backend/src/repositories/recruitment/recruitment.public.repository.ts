@@ -4,9 +4,9 @@ import type { PublicOpening } from '../../types/recruitment/recruitment.types.js
 import type { PublicOpeningQuery } from '../../validators/recruitment/recruitment.public.validator.js';
 
 const COLUMNS = [
-  'r.id', 'r.title', 'r.description', 'j.title as open_job_title', 'j.department_id', 'd.name as department_name',
+  'r.id', 'r.title', 'r.description', 'r.created_at', 'j.title as open_job_title', 'j.department_id', 'd.name as department_name',
   'j.job_position_id', 'p.name as job_position_name', 'j.vacancies', 'j.employment_type', 'j.location',
-  'j.experience_min', 'j.experience_max', 'j.requirements', 'j.closing_date',
+  'j.experience_min', 'j.experience_max', 'j.salary_min', 'j.salary_max', 'j.requirements', 'j.closing_date',
 ];
 
 /** Only recruitments whose job is open and published, and whose recruitment itself is open: the openings a visitor may apply to. */
@@ -27,6 +27,15 @@ export const publicOpeningRepository = {
     if (filters.search) {
       const like = escapeLike(filters.search);
       query.where((builder) => builder.whereILike('r.title', like).orWhereILike('j.title', like).orWhereILike('d.name', like));
+    }
+    if (filters.employment_type) query.where('j.employment_type', filters.employment_type);
+    if (filters.location) query.whereILike('j.location', escapeLike(filters.location));
+    if (filters.experience !== undefined) {
+      const years = filters.experience;
+      query.where('j.experience_min', '<=', years).andWhere((builder) => builder.whereNull('j.experience_max').orWhere('j.experience_max', '>=', years));
+    }
+    if (filters.min_salary !== undefined) {
+      query.whereRaw('coalesce(j.salary_max, j.salary_min) >= ?', [filters.min_salary]);
     }
     const [counted, rows] = await Promise.all([
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('r.id').as('found')),

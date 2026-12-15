@@ -15,13 +15,20 @@ export interface CareerOpening {
   location: string | null;
   experience_min: number | null;
   experience_max: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
   requirements: string | null;
   closing_date: string | null;
+  /** When the recruitment opened — shown on the careers page as "Posted X ago". */
+  created_at: string;
 }
 
 export interface CareerOpeningPage { data: CareerOpening[]; total: number; page: number; per_page: number }
 
-export interface CareerOpeningParams { search?: string; page: number; per_page: number }
+export interface CareerOpeningParams {
+  search?: string; page: number; per_page: number;
+  employment_type?: EmploymentType; location?: string; experience?: string; min_salary?: string;
+}
 
 /** The public application form: the candidate's own details, minus anything only HR chooses (source, referred by, the recruitment itself). */
 export interface CareerApplicationInput {

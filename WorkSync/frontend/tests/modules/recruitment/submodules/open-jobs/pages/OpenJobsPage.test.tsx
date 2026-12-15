@@ -25,7 +25,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const job = (patch: object = {}) => ({
   id: 5, title: 'Backend Engineer', code: 'JOB-0001', department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
-  vacancies: 2, employment_type: 'full_time', location: 'Remote', experience_min: 1, experience_max: 4, description: null, requirements: null,
+  vacancies: 2, employment_type: 'full_time', location: 'Remote', experience_min: 1, experience_max: 4, salary_min: null, salary_max: null, description: null, requirements: null,
   closing_date: '2027-03-01', status: 'open', is_published: false, published_at: null, created_at: '', ...patch,
 });
 const MANAGER = { 'recruitment.open_job.view': 'all', 'recruitment.open_job.create': 'all', 'recruitment.open_job.edit': 'all', 'recruitment.open_job.publish': 'all', 'recruitment.open_job.delete': 'all' };
