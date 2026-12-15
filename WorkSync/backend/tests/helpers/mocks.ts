@@ -18,6 +18,9 @@ export const accessRepositoryMock = () => ({
     // Nobody in a route test holds an HR rank unless a test says so.
     ranksOf: vi.fn(async () => new Map<number, number>()),
     namesOf: vi.fn(async (ids: number[]) => ids.map((id) => `Employee ${id}`)),
+    // By default every employee counts as holding the permission (a stand-in "has everything" set); a test that checks the
+    // permission-holders restriction mocks this with a real Set naming only the employees who should pass.
+    employeesWithPermission: vi.fn(async (_key: string) => ({ has: () => true }) as unknown as Set<number>),
   },
 });
 

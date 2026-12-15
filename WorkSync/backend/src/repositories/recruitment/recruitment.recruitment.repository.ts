@@ -94,6 +94,14 @@ export const recruitmentRepository = {
     return new Set((await db('employees').whereIn('id', ids).where('is_active', true).pluck('id')) as number[]);
   },
 
+  /** Basic picker info (name, badge, department) for these employees, for the Stage Managers field. */
+  async employeesBasicInfo(ids: number[]) {
+    if (!ids.length) return [];
+    return db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').whereIn('e.id', ids).where('e.is_active', true)
+      .select('e.id', 'e.badge_id', 'e.photo_url', 'w.department_id', db.raw("trim(e.first_name || ' ' || coalesce(e.last_name, '')) as name"))
+      .orderBy('e.first_name').orderBy('e.id');
+  },
+
   // --- Stages ---
 
   async listStages(recruitmentId: number): Promise<RecruitmentStage[]> {

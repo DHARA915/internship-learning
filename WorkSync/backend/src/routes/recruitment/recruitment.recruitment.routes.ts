@@ -9,6 +9,7 @@ import { recruitmentQuerySchema } from '../../validators/recruitment/recruitment
 export const recruitmentRouter = Router();
 recruitmentRouter.get('/', authorize(keys.recruitment.view), validateQuery(recruitmentQuerySchema), recruitmentController.list);
 recruitmentRouter.post('/', authorize(keys.recruitment.create), recruitmentController.create);
+recruitmentRouter.get('/stage-manager-candidates', authorize(keys.recruitment.edit), recruitmentController.stageManagerCandidates);
 recruitmentRouter.get('/:id', authorize(keys.recruitment.view), recruitmentController.get);
 recruitmentRouter.put('/:id', authorize(keys.recruitment.edit), recruitmentController.update);
 recruitmentRouter.get('/:id/usage', authorize(keys.recruitment.delete), recruitmentController.usage);

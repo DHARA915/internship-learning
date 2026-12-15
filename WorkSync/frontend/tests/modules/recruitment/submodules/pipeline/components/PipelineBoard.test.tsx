@@ -18,8 +18,8 @@ vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
     removeStage: { mutate: state.removeStage, isPending: false }, createStage: { mutate: state.createStage, isPending: false }, updateStage: { mutate: state.updateStage, isPending: false },
   }),
   useStageUsage: () => ({ data: state.stageUsage, isPending: false }),
+  useStageManagerCandidates: () => ({ data: [] }),
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 

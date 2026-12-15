@@ -6,9 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
-import { PERMISSIONS } from '@/hooks/auth/usePermission';
-import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useRecruitmentMutations } from '@/hooks/queries/recruitment/useRecruitments';
+import { useRecruitmentMutations, useStageManagerCandidates } from '@/hooks/queries/recruitment/useRecruitments';
 import { STAGE_TYPE_OPTIONS } from '../../configuration/constants/stageTypes';
 import { recruitmentStageSchema, type RecruitmentStageValues } from '../schemas/recruitment.schema';
 import type { RecruitmentStage, RecruitmentStageBody } from '../types/recruitment.types';
@@ -34,7 +32,7 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
   const { control, handleSubmit, setError } = useForm<RecruitmentStageValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
   const mutations = useRecruitmentMutations();
   const busy = mutations.createStage.isPending || mutations.updateStage.isPending;
-  const employees = usePickerEmployees(PERMISSIONS.recruitment.edit);
+  const employees = useStageManagerCandidates(true).data ?? [];
 
   const submit = handleSubmit((values) => {
     const body: RecruitmentStageBody = {
@@ -53,7 +51,7 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
         <ControlledField control={control} name="stage_type" type="select" label="Stage Type" required options={STAGE_TYPE_OPTIONS} placeholder="Select type" />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
           <EmployeesField id="stage-managers" label="Stage Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
-            helperText="They see and work the candidates in this stage." />
+            helperText="They see and work the candidates in this stage. Only employees who already have Recruitment Pipeline access (Reporting Manager role, or HR) are offered." />
         )} />
         <Button variant="bare" type="submit" className="hidden" />
       </form>

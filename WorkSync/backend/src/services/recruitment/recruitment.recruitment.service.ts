@@ -42,6 +42,21 @@ async function checkManagers(managerIds: number[]) {
   if (missing.length) throw invalid({ manager_ids: 'One of the chosen employees no longer exists or is inactive. Reload and choose again.' });
 }
 
+/**
+ * A stage manager must also hold Recruitment Pipeline access (the "own" scope a reporting manager is granted, or HR's company-wide one) — otherwise being
+ * listed here does nothing: the person still can't open the Pipeline board or move a candidate, since the server re-checks that permission on every request.
+ */
+async function checkStageManagers(managerIds: number[]) {
+  if (!managerIds.length) return;
+  await checkManagers(managerIds);
+  const holders = await accessService.employeesHolding(PERMISSION_KEYS.recruitmentPipeline.edit);
+  const unqualified = managerIds.filter((managerId) => !holders.has(managerId));
+  if (unqualified.length) {
+    const names = (await repo.employeesBasicInfo(unqualified)).map((employee) => employee.name);
+    throw invalid({ manager_ids: `${names.join(', ')} ${names.length === 1 ? 'does' : 'do'} not have Recruitment Pipeline access yet, so they could not see or work this stage. Grant them the Reporting Manager role (or an HR role) first.` });
+  }
+}
+
 /** First stage must be where candidates start, last must be where they are hired — checked whenever the stage list changes. */
 function assertStageOrder(stages: { stage_type: string }[]) {
   if (stages.length === 0) return;
@@ -135,6 +150,13 @@ export const recruitmentService = {
 
   // --- Stages (part of editing a recruitment) ---
 
+  /** Who the Stage Managers field may offer: active employees who actually hold Recruitment Pipeline access (a reporting manager, or HR) — anyone else would be listed for nothing. */
+  async stageManagerCandidates(access: ResolvedAccess) {
+    accessService.require(access, keys.edit);
+    const holders = await accessService.employeesHolding(PERMISSION_KEYS.recruitmentPipeline.edit);
+    return repo.employeesBasicInfo([...holders]);
+  },
+
   /** Lists a recruitment's pipeline stages. */
   async listStages(access: ResolvedAccess, recruitmentId: number) {
     accessService.require(access, keys.view);
@@ -147,7 +169,7 @@ export const recruitmentService = {
     accessService.require(actor.access, keys.edit);
     await findOr404(recruitmentId);
     const input = recruitmentStageSchema.parse(body);
-    await checkManagers(input.manager_ids);
+    await checkStageManagers(input.manager_ids);
     const sequence = input.sequence ?? await repo.nextStageSequence(recruitmentId);
     await assertSequenceFree(recruitmentId, sequence);
     const existing = await repo.listStages(recruitmentId);
@@ -163,7 +185,7 @@ export const recruitmentService = {
     accessService.require(actor.access, keys.edit);
     const current = await findStageOr404(id);
     const input = recruitmentStageSchema.parse(body);
-    await checkManagers(input.manager_ids);
+    await checkStageManagers(input.manager_ids);
     const sequence = input.sequence ?? current.sequence;
     await assertSequenceFree(current.recruitment_id, sequence, id);
     const existing = await repo.listStages(current.recruitment_id);

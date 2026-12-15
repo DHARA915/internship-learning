@@ -5,11 +5,14 @@ import { ApiError } from '@/services/http/apiError';
 import { StageFormDialog } from '@/modules/recruitment/submodules/recruitments/components/StageFormDialog';
 import type { RecruitmentStage } from '@/modules/recruitment';
 
-const state = vi.hoisted(() => ({ createStage: vi.fn(), updateStage: vi.fn() }));
+const state = vi.hoisted(() => ({
+  createStage: vi.fn(), updateStage: vi.fn(),
+  candidates: [{ id: 5, name: 'Daniel Nguyen', badge_id: null, photo_url: null, department_id: null }],
+}));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitmentMutations: () => ({ createStage: { mutate: state.createStage, isPending: false }, updateStage: { mutate: state.updateStage, isPending: false } }),
+  useStageManagerCandidates: () => ({ data: state.candidates }),
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({
   useEmployeeLookups: () => ({ data: { departments: [], jobPositions: [], jobRoles: [], shifts: [], employeeTypes: [], workTypes: [], companies: [] } }),
 }));
@@ -22,6 +25,12 @@ const STAGE: RecruitmentStage = { id: 1, recruitment_id: 2, name: 'Applied', sta
 beforeEach(() => vi.clearAllMocks());
 
 describe('Add stage', () => {
+  it('only offers Stage Managers who already have Recruitment Pipeline access', async () => {
+    render(<StageFormDialog target={{ mode: 'create', recruitmentId: 2 }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Stage Managers/ }));
+    expect(await screen.findByRole('option', { name: 'Daniel Nguyen' })).toBeInTheDocument();
+  });
+
   it('shows what is missing under each field and sends nothing', async () => {
     render(<StageFormDialog target={{ mode: 'create', recruitmentId: 2 }} onClose={onClose} />);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

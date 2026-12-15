@@ -6,7 +6,7 @@ import { passwordProblem, generateTemporaryPassword } from '../../../../src/util
 import type { ResolvedAccess } from '../../../../src/types/access/access.types.js';
 
 // Only the HR rank lookups are mocked; the other tests here never reach the database.
-vi.mock('../../../../src/repositories/access/access.repository.js', () => ({ accessRepository: { ranksOf: vi.fn(), namesOf: vi.fn() } }));
+vi.mock('../../../../src/repositories/access/access.repository.js', () => ({ accessRepository: { ranksOf: vi.fn(), namesOf: vi.fn(), employeesWithPermission: vi.fn() } }));
 
 const actor = (over: Partial<ResolvedAccess> = {}): ResolvedAccess => ({
   employeeId: 7, all: false, roles: [], grants: { 'employee.employee.view': 'all', 'employee.employee.edit': 'direct_reports' },
@@ -36,6 +36,12 @@ describe('accessService', () => {
     const resolvedAccess = actor({ fields: { personal: 'hidden', sensitive: 'hidden' } });
     expect(accessService.fieldAccess(resolvedAccess, 7)).toEqual({ personal: 'view', sensitive: 'view' });
     expect(accessService.fieldAccess(resolvedAccess, 8)).toEqual({ personal: 'hidden', sensitive: 'hidden' });
+  });
+
+  it('reports who actually holds a permission — for handing out a permission-gated duty, not for the viewer\'s own scope', async () => {
+    vi.mocked(accessRepository).employeesWithPermission.mockResolvedValue(new Set([3, 8]));
+    await expect(accessService.employeesHolding('recruitment.pipeline.edit')).resolves.toEqual(new Set([3, 8]));
+    expect(accessRepository.employeesWithPermission).toHaveBeenCalledWith('recruitment.pipeline.edit');
   });
 });
 

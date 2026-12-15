@@ -55,6 +55,27 @@ export const accessRepository = {
     return new Map(rows.map((row) => [row.employee_id, Number(row.hr_rank)]));
   },
 
+  /**
+   * The active employees whose account holds `key` (any scope), through their roles and those roles' ancestors, or a role that grants everything.
+   * For pickers that choose who is handed a permission-gated duty (a pipeline stage manager, an interview panel) — not the viewer's own scope.
+   */
+  async employeesWithPermission(key: string): Promise<Set<number>> {
+    const rows: { employee_id: number }[] = await db.raw(`
+      with recursive held as (
+        select u.employee_id, ur.role_id from user_roles ur join users u on u.id = ur.user_id where u.employee_id is not null
+        union
+        select held.employee_id, r.parent_role_id from held join roles r on r.id = held.role_id where r.parent_role_id is not null
+      )
+      select distinct held.employee_id
+      from held join roles r on r.id = held.role_id
+      left join role_permissions rp on rp.role_id = r.id
+      left join permissions p on p.id = rp.permission_id
+      join employees e on e.id = held.employee_id and e.is_active
+      where r.grants_all or p.key = :key
+    `, { key }).then((result: { rows: { employee_id: number }[] }) => result.rows);
+    return new Set(rows.map((row) => row.employee_id));
+  },
+
   /** Full names of employees, for messages that say who was out of reach. */
   async namesOf(employeeIds: number[]): Promise<string[]> {
     const rows: { name: string }[] = await db('employees').whereIn('id', employeeIds).orderBy('first_name').select(db.raw("trim(first_name || ' ' || coalesce(last_name, '')) as name"));

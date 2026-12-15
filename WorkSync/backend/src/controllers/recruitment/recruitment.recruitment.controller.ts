@@ -20,6 +20,8 @@ export const recruitmentController = {
   /** Deletes a recruitment. */
   async remove(req: Request, res: Response) { res.json(await recruitmentService.remove(await actor(req), idParam(req, 'Recruitment'))); },
 
+  /** Who the Stage Managers field may offer (employees who actually hold Recruitment Pipeline access). */
+  async stageManagerCandidates(req: Request, res: Response) { res.json(await recruitmentService.stageManagerCandidates(await loadAccess(req))); },
   /** Lists a recruitment's pipeline stages. */
   async listStages(req: Request, res: Response) { res.json(await recruitmentService.listStages(await loadAccess(req), idParam(req, 'Recruitment'))); },
   /** Adds a stage to a recruitment's pipeline. */

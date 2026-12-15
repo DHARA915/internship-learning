@@ -47,3 +47,6 @@ export interface RecruitmentStage {
 }
 
 export interface RecruitmentStageBody { name: string; stage_type: StageType; sequence?: number; manager_ids: number[] }
+
+/** An employee who actually holds Recruitment Pipeline access — who the Stage Managers field may offer. */
+export interface StageManagerCandidate { id: number; name: string; badge_id: string | null; photo_url: string | null; department_id: number | null }

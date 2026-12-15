@@ -13,6 +13,10 @@ export const useRecruitment = (id: number | null) =>
 export const useRecruitmentStages = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.recruitmentStages(id ?? 0), queryFn: () => recruitmentService.listStages(id!), enabled: id !== null });
 
+/** Who the Stage Managers field may offer: employees who actually hold Recruitment Pipeline access, so assigning them is never a no-op. */
+export const useStageManagerCandidates = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.recruitment.stageManagerCandidates(), queryFn: () => recruitmentService.stageManagerCandidates(), enabled });
+
 /** What deleting this recruitment would affect (candidates in it, its managers and stages), for the delete-confirmation dialog. */
 export const useRecruitmentUsage = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.recruitmentUsage(id ?? 0), queryFn: () => recruitmentService.usage(id!), enabled: id !== null });

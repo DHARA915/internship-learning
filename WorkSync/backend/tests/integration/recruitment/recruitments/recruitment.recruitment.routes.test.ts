@@ -13,6 +13,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
     list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(),
+    employeesBasicInfo: vi.fn(),
     listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(), reorderStages: vi.fn(),
     stageUsage: vi.fn(),
   },
@@ -60,6 +61,8 @@ beforeEach(() => {
   recruitments.create.mockResolvedValue(1);
   recruitments.usage.mockResolvedValue({ candidateCount: 0, candidates: [], managerCount: 1, stageCount: 2 });
   recruitments.employeesExist.mockResolvedValue(new Set([3]));
+  recruitments.employeesBasicInfo.mockResolvedValue([]);
+  access.employeesWithPermission.mockResolvedValue({ has: () => true } as unknown as Set<number>);
   recruitments.listStages.mockResolvedValue([STAGE]);
   recruitments.findStageById.mockResolvedValue(STAGE);
   recruitments.findStageBySequence.mockResolvedValue(undefined);
@@ -202,6 +205,21 @@ describe('Recruitments: rules', () => {
   });
 });
 
+describe('Recruitments: who the Stage Managers field may offer', () => {
+  it('lists only the active employees who hold Recruitment Pipeline access', async () => {
+    access.employeesWithPermission.mockResolvedValue(new Set([3, 8]));
+    recruitments.employeesBasicInfo.mockResolvedValue([{ id: 3, name: 'Priya Rao' }, { id: 8, name: 'Liam Carter' }]);
+    const res = await (await signedIn(EDIT)).get('/api/recruitment/recruitments/stage-manager-candidates');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: 3, name: 'Priya Rao' }, { id: 8, name: 'Liam Carter' }]);
+    expect(recruitments.employeesBasicInfo).toHaveBeenCalledWith(expect.arrayContaining([3, 8]));
+  });
+
+  it('refuses without the edit key', async () => {
+    expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/stage-manager-candidates')).status).toBe(403);
+  });
+});
+
 describe('Recruitments: stages', () => {
   it('lists, creates, edits and removes stages behind the recruitment keys', async () => {
     const MIDDLE = { ...STAGE, id: 3, sequence: 2, stage_type: 'test' as const };
@@ -260,6 +278,24 @@ describe('Recruitments: stages', () => {
       blocked: [{ key: 'candidates', label: 'Candidates', count: 2, items: [{ label: 'Maria Gomez', sublabel: 'maria@example.com' }, { label: 'Noah Bennett', sublabel: 'noah@example.com' }] }],
       related: [{ key: 'managers', label: 'Stage Managers', count: 1, items: [{ label: 'Olivia Bennett' }] }],
     });
+  });
+
+  it('refuses a stage manager who does not hold Recruitment Pipeline access — being listed would do nothing for them', async () => {
+    access.employeesWithPermission.mockResolvedValue(new Set());
+    recruitments.employeesBasicInfo.mockResolvedValue([{ id: 3, name: 'Ivy Reed' }]);
+    const res = await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, manager_ids: [3] });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.manager_ids).toMatch(/Ivy Reed does not have Recruitment Pipeline access yet/);
+    expect(recruitments.createStage).not.toHaveBeenCalled();
+  });
+
+  it('accepts a stage manager who holds Recruitment Pipeline access', async () => {
+    access.employeesWithPermission.mockResolvedValue(new Set([3]));
+    recruitments.listStages.mockResolvedValue([STAGE, { ...STAGE, id: 2, sequence: 3, stage_type: 'hired' }]);
+    recruitments.nextStageSequence.mockResolvedValue(2);
+    const res = await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, name: 'Screening', stage_type: 'test', manager_ids: [3] });
+    expect(res.status).toBe(201);
+    expect(recruitments.createStage).toHaveBeenCalled();
   });
 
   it('refuses the usage check without the edit key, and 404s for a stage that no longer exists', async () => {

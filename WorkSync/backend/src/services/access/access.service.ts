@@ -147,4 +147,9 @@ export const accessService = {
 
   /** Roles and accounts changed: forget the ranks that were read. */
   forgetRanks() { rankMemory.clear(); },
+
+  /** The active employees whose own account holds `key` (any scope) — who a permission-gated duty may actually be handed to. */
+  employeesHolding(key: string): Promise<Set<number>> {
+    return accessRepository.employeesWithPermission(key);
+  },
 };
