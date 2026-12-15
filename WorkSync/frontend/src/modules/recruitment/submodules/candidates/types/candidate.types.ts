@@ -18,14 +18,14 @@ export interface Candidate {
   source_name: string | null;
   resume_url: string;
   cover_note: string | null;
-  gender: CandidateGender | null;
-  dob: string | null;
+  gender: CandidateGender;
+  dob: string;
   portfolio_url: string | null;
-  address: string | null;
-  city: string | null;
-  state: string | null;
-  country: string | null;
-  zip: string | null;
+  address: string;
+  city: string;
+  state: string;
+  country: string;
+  zip: string;
   referred_by: number | null;
   referred_by_name: string | null;
   status: CandidateStatus;
@@ -42,9 +42,9 @@ export interface CandidateParams {
 }
 
 export interface CandidateInput {
-  recruitment_id?: number; name: string; email: string; phone: string; source_id: number | null; cover_note: string | null;
-  gender: CandidateGender | null; dob: string | null; portfolio_url: string | null;
-  address: string | null; city: string | null; state: string | null; country: string | null; zip: string | null; referred_by: number | null;
+  recruitment_id?: number; name: string; email: string; phone: string; source_id: number; cover_note: string | null;
+  gender: CandidateGender; dob: string; portfolio_url: string | null;
+  address: string; city: string; state: string; country: string; zip: string; referred_by: number | null;
   status?: CandidateStatus; rejection_reason_id?: number | null;
 }
 

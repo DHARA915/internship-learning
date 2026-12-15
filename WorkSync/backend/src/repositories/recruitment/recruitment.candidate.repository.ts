@@ -54,9 +54,17 @@ export const candidateRepository = {
     return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Candidate | undefined>;
   },
 
-  /** Every candidate of one recruitment, unpaginated, for the Pipeline board (scoped the same way as the list). */
+  /**
+   * Every candidate of one recruitment, unpaginated, for the Pipeline board (scoped the same way as the list) — except a candidate
+   * whose status was changed by editing directly, with no stage to match it (Withdrawn, or Rejected outside a "cancelled" stage):
+   * they are done, so the board (a count and cards per stage) no longer carries them; they still show in the Candidates list.
+   */
   async forBoard(ctx: ScopeCtx, recruitmentId: number): Promise<Candidate[]> {
-    return applyScope(base(), ctx).where('c.recruitment_id', recruitmentId).orderBy('c.created_at', 'asc') as unknown as Promise<Candidate[]>;
+    return applyScope(base(), ctx).where('c.recruitment_id', recruitmentId)
+      .where('c.status', '!=', 'withdrawn')
+      .andWhere((builder) => builder.where('c.status', '!=', 'rejected').orWhere('s.stage_type', 'cancelled'))
+      .andWhere((builder) => builder.where('c.status', '!=', 'hired').orWhere('s.stage_type', 'hired'))
+      .orderBy('c.created_at', 'asc') as unknown as Promise<Candidate[]>;
   },
 
   async recruitment(id: number): Promise<{ id: number; status: string; open_job_is_published: boolean; start_date: string | null; end_date: string | null } | undefined> {
@@ -77,7 +85,7 @@ export const candidateRepository = {
 
   async create(input: {
     recruitment_id: number; stage_id: number; name: string; email: string; phone: string; source_id: number | null; resume_url: string; cover_note: string | null;
-    gender: string | null; dob: string | null; portfolio_url: string | null; address: string | null; city: string | null; state: string | null; country: string | null; zip: string | null; referred_by: number | null;
+    gender: string; dob: string; portfolio_url: string | null; address: string; city: string; state: string; country: string; zip: string; referred_by: number | null;
   }, userId: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('candidates').insert({ ...input, created_by: userId }).returning('id');
@@ -89,7 +97,7 @@ export const candidateRepository = {
 
   async update(id: number, input: {
     name: string; email: string; phone: string; source_id: number | null; cover_note: string | null; status: string; rejection_reason_id: number | null; hired_at?: Date | null;
-    gender: string | null; dob: string | null; portfolio_url: string | null; address: string | null; city: string | null; state: string | null; country: string | null; zip: string | null; referred_by: number | null;
+    gender: string; dob: string; portfolio_url: string | null; address: string; city: string; state: string; country: string; zip: string; referred_by: number | null;
   }, resumeUrl: string | null): Promise<void> {
     await db('candidates').where({ id }).update({
       ...input, ...(resumeUrl ? { resume_url: resumeUrl } : {}), updated_at: db.fn.now(),

@@ -4,6 +4,7 @@ import { createApp } from '../../../../src/app.js';
 import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { candidateRepository } from '../../../../src/repositories/recruitment/recruitment.candidate.repository.js';
+import { recruitmentSourceRepository } from '../../../../src/repositories/recruitment/recruitment.config.repository.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { adminUser } from '../../../fixtures/users.js';
 
@@ -17,10 +18,15 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.candidate.reposito
     listSkillZones: vi.fn(), skillZoneExists: vi.fn(), addSkillZone: vi.fn(), findSkillZoneEntry: vi.fn(), removeSkillZone: vi.fn(),
   },
 }));
+vi.mock('../../../../src/repositories/recruitment/recruitment.config.repository.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  recruitmentSourceRepository: { findById: vi.fn() },
+}));
 
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const candidates = vi.mocked(candidateRepository);
+const sources = vi.mocked(recruitmentSourceRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const VIEW = 'recruitment.candidate.view';
@@ -58,8 +64,9 @@ const create = (agent: ReturnType<typeof request.agent>, data: Record<string, un
 const update = (agent: ReturnType<typeof request.agent>, id: number, data: Record<string, unknown>) =>
   agent.put(`/api/recruitment/candidates/${id}`).field('data', JSON.stringify(data));
 
-const CREATE_FORM = { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join' };
-const EDIT_FORM = { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null };
+const REQUIRED_DETAILS = { gender: 'Female', dob: '1995-05-20', address: '12 Baker Street', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001' };
+const CREATE_FORM = { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', ...REQUIRED_DETAILS };
+const EDIT_FORM = { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, ...REQUIRED_DETAILS };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -72,6 +79,7 @@ beforeEach(() => {
   candidates.usage.mockResolvedValue({ noteCount: 0, notes: [], skillZones: [] });
   candidates.resumeOwner.mockResolvedValue(1);
   candidates.activeEmployeeExists.mockResolvedValue(true);
+  sources.findById.mockResolvedValue({ id: 1, name: 'LinkedIn', is_active: true, created_at: '' });
   candidates.listNotes.mockResolvedValue([]);
   candidates.addNote.mockResolvedValue(1);
   candidates.findNote.mockResolvedValue({ id: 1, candidate_id: 1 });
@@ -154,8 +162,8 @@ describe('Candidates: create', () => {
     expect(res.body.errors.dob).toMatch(/at least 18/);
   });
 
-  it('accepts a candidate with no date of birth, gender or portfolio (all optional)', async () => {
-    const res = await create(await allScope(), { ...CREATE_FORM, dob: '', gender: '', portfolio_url: '' });
+  it('accepts a candidate with no portfolio link or referrer (both optional)', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, portfolio_url: '', referred_by: '' });
     expect(res.status).toBe(201);
   });
 
@@ -165,11 +173,51 @@ describe('Candidates: create', () => {
     expect(res.body.errors.portfolio_url).toMatch(/valid URL/);
   });
 
+  it('requires a gender', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, gender: '' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.gender).toMatch(/gender/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('requires a date of birth', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, dob: '' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.dob).toMatch(/date of birth/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('requires an address, city, state, country and zip code', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, address: '', city: '', state: '', country: '', zip: '' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.address).toMatch(/address/);
+    expect(res.body.errors.city).toMatch(/city/);
+    expect(res.body.errors.state).toMatch(/state/);
+    expect(res.body.errors.country).toMatch(/country/);
+    expect(res.body.errors.zip).toMatch(/zip code/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
   it('refuses a "Referred By" who is not an active employee', async () => {
     candidates.activeEmployeeExists.mockResolvedValue(false);
     const res = await create(await allScope(), { ...CREATE_FORM, referred_by: 99 });
     expect(res.status).toBe(422);
     expect(res.body.errors.referred_by).toMatch(/active employee/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('requires a source', async () => {
+    const res = await create(await allScope(), { ...CREATE_FORM, source_id: '' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.source_id).toMatch(/Choose a source/);
+    expect(candidates.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a source that no longer exists', async () => {
+    sources.findById.mockResolvedValue(undefined);
+    const res = await create(await allScope(), CREATE_FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.source_id).toMatch(/no longer exists/);
     expect(candidates.create).not.toHaveBeenCalled();
   });
 

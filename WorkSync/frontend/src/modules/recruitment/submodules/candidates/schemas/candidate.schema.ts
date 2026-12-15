@@ -31,11 +31,17 @@ export const candidateSchema = (mode: 'create' | 'edit', hasSavedResume: boolean
 }).superRefine((value, context) => {
   if (!value.phone) context.addIssue({ code: 'custom', path: ['phone'], message: "Enter the candidate's phone number" });
   else if (!/^\d{10}$/.test(value.phone)) context.addIssue({ code: 'custom', path: ['phone'], message: 'Enter a 10-digit phone number' });
-  if (value.dob) {
-    if (value.dob > today()) context.addIssue({ code: 'custom', path: ['dob'], message: 'Date of birth cannot be in the future' });
-    else if (value.dob > adultCutoff()) context.addIssue({ code: 'custom', path: ['dob'], message: 'The candidate must be at least 18 years old' });
-  }
+  if (!value.source_id) context.addIssue({ code: 'custom', path: ['source_id'], message: 'Choose a source' });
+  if (!value.gender) context.addIssue({ code: 'custom', path: ['gender'], message: "Select the candidate's gender" });
+  if (!value.dob) context.addIssue({ code: 'custom', path: ['dob'], message: "Enter the candidate's date of birth" });
+  else if (value.dob > today()) context.addIssue({ code: 'custom', path: ['dob'], message: 'Date of birth cannot be in the future' });
+  else if (value.dob > adultCutoff()) context.addIssue({ code: 'custom', path: ['dob'], message: 'The candidate must be at least 18 years old' });
   if (value.portfolio_url && !z.url().safeParse(value.portfolio_url).success) context.addIssue({ code: 'custom', path: ['portfolio_url'], message: 'Enter a valid URL' });
+  if (!value.address) context.addIssue({ code: 'custom', path: ['address'], message: "Enter the candidate's address" });
+  if (!value.city) context.addIssue({ code: 'custom', path: ['city'], message: "Enter the candidate's city" });
+  if (!value.state) context.addIssue({ code: 'custom', path: ['state'], message: "Enter the candidate's state" });
+  if (!value.country) context.addIssue({ code: 'custom', path: ['country'], message: "Enter the candidate's country" });
+  if (!value.zip) context.addIssue({ code: 'custom', path: ['zip'], message: "Enter the candidate's zip code" });
   if (mode === 'create' && !value.resume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the resume' });
   if (mode === 'edit' && !value.resume && !hasSavedResume) context.addIssue({ code: 'custom', path: ['resume'], message: 'Attach the resume' });
   if (mode === 'edit' && value.status === 'rejected' && !value.rejection_reason_id) context.addIssue({ code: 'custom', path: ['rejection_reason_id'], message: 'Choose why the candidate was rejected' });

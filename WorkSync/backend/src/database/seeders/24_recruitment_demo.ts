@@ -98,14 +98,17 @@ export async function seed(knex: Knex): Promise<void> {
   const BULK_FIRST_NAMES = ['Mia', 'Noah', 'Zara', 'Leo', 'Ivy', 'Omar', 'Lucy', 'Kai', 'Ruby', 'Theo', 'Nora', 'Eli', 'Maya', 'Jack', 'Sara', 'Finn', 'Wren', 'Hugo', 'Nina', 'Milo', 'Tara', 'Axel', 'Luna', 'Remy', 'Jade', 'Owen', 'Cleo', 'Reed', 'Skye', 'Beau'];
   const BULK_LAST_NAMES = ['Dunn', 'Ellison', 'Foster', 'Graham', 'Hale', 'Irwin', 'Jensen', 'Kerr', 'Lang', 'Moss', 'Novak', 'Ortiz', 'Pace', 'Quinn', 'Reyes', 'Shaw', 'Tate', 'Vance', 'Wade', 'Young'];
   const BULK_REASONS = ['Skills do not match the role', 'Salary expectation too high', 'Failed the technical test', 'Not a culture fit', 'Candidate withdrew'];
-  const BULK_CITIES: [string, string][] = [['Bengaluru', 'Karnataka'], ['Mumbai', 'Maharashtra'], ['Pune', 'Maharashtra'], ['Hyderabad', 'Telangana'], ['Chennai', 'Tamil Nadu'], ['Delhi', 'Delhi']];
-  /** A plausible, deterministic phone/DOB/city for a bulk candidate — just enough for the fields to never be empty in a scrolled-through stage. */
-  const bulkDetails = (index: number): Pick<CandidateInput, 'phone' | 'gender' | 'dob' | 'city' | 'state' | 'country'> => {
-    const [city, state] = BULK_CITIES[index % BULK_CITIES.length]!;
+  const BULK_CITIES: [string, string, string][] = [
+    ['Bengaluru', 'Karnataka', '560001'], ['Mumbai', 'Maharashtra', '400001'], ['Pune', 'Maharashtra', '411001'],
+    ['Hyderabad', 'Telangana', '500001'], ['Chennai', 'Tamil Nadu', '600001'], ['Delhi', 'Delhi', '110001'],
+  ];
+  /** A plausible, deterministic phone/DOB/address for a bulk candidate — just enough for every required field to never be empty in a scrolled-through stage. */
+  const bulkDetails = (index: number): Pick<CandidateInput, 'phone' | 'gender' | 'dob' | 'address' | 'city' | 'state' | 'country' | 'zip'> => {
+    const [city, state, zip] = BULK_CITIES[index % BULK_CITIES.length]!;
     return {
       phone: `9${String(700000000 + index * 137).slice(0, 9)}`, gender: (['Male', 'Female', 'Other'] as const)[index % 3],
       dob: `${1988 + (index % 15)}-${String(1 + (index % 12)).padStart(2, '0')}-${String(1 + (index % 27)).padStart(2, '0')}`,
-      city, state, country: 'India',
+      address: `${index + 1} Residency Road`, city, state, country: 'India', zip,
     };
   };
   const bulkCandidates = (stage: string, status: string, count: number, startIndex: number, extra: (offset: number) => Partial<CandidateInput> = () => ({})): CandidateInput[] =>
@@ -126,8 +129,9 @@ export async function seed(knex: Knex): Promise<void> {
         source_id: candidate.source ? source(candidate.source) : null, resume_url: resumeUrl, status: candidate.status,
         rejection_reason_id: candidate.rejectionReason ? reason(candidate.rejectionReason) : null,
         hired_at: candidate.hiredDaysAgo !== undefined ? knex.raw(`now() - interval '${candidate.hiredDaysAgo} days'`) : null,
-        gender: candidate.gender ?? null, dob: candidate.dob ?? null, portfolio_url: candidate.portfolioUrl ?? null,
-        address: candidate.address ?? null, city: candidate.city ?? null, state: candidate.state ?? null, country: candidate.country ?? null, zip: candidate.zip ?? null,
+        gender: candidate.gender ?? 'Other', dob: candidate.dob ?? '2000-01-01', portfolio_url: candidate.portfolioUrl ?? null,
+        address: candidate.address ?? 'Not provided', city: candidate.city ?? 'Not provided', state: candidate.state ?? 'Not provided',
+        country: candidate.country ?? 'Not provided', zip: candidate.zip ?? '000000',
         referred_by: candidate.referredBy ?? null,
         created_by: createdBy,
       }).returning('id');

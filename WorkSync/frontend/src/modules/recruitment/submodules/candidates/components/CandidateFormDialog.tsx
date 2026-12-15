@@ -90,11 +90,10 @@ export function CandidateFormDialog({ target, onClose }: Props) {
     const body: CandidateInput = {
       ...(mode === 'create' ? { recruitment_id: Number(formValues.recruitment_id) } : {}),
       name: formValues.name.trim(), email: formValues.email.trim(), phone: formValues.phone.trim(),
-      source_id: formValues.source_id ? Number(formValues.source_id) : null, cover_note: formValues.cover_note.trim() || null,
-      gender: formValues.gender ? (formValues.gender as CandidateInput['gender']) : null,
-      dob: formValues.dob || null, portfolio_url: formValues.portfolio_url.trim() || null,
-      address: formValues.address.trim() || null, city: formValues.city.trim() || null, state: formValues.state.trim() || null,
-      country: formValues.country.trim() || null, zip: formValues.zip.trim() || null,
+      source_id: Number(formValues.source_id), cover_note: formValues.cover_note.trim() || null,
+      gender: formValues.gender as CandidateInput['gender'], dob: formValues.dob, portfolio_url: formValues.portfolio_url.trim() || null,
+      address: formValues.address.trim(), city: formValues.city.trim(), state: formValues.state.trim(),
+      country: formValues.country.trim(), zip: formValues.zip.trim(),
       referred_by: formValues.referred_by ? Number(formValues.referred_by) : null,
       ...(mode === 'edit' ? { status: formValues.status, rejection_reason_id: formValues.status === 'rejected' ? Number(formValues.rejection_reason_id) : null } : {}),
     };
@@ -134,17 +133,17 @@ export function CandidateFormDialog({ target, onClose }: Props) {
               <ControlledField control={control} name="name" type="text" label="Name" required maxLength={150} placeholder="Full name" />
               <ControlledField control={control} name="email" type="email" label="Email" required maxLength={150} placeholder="name@example.com" />
               <ControlledField control={control} name="phone" type="tel" inputMode="numeric" label="Phone" required maxLength={10} placeholder="9876543210" />
-              <ControlledField control={control} name="source_id" type="select" label="Source" options={sourceOptions} placeholder="Select source"
+              <ControlledField control={control} name="source_id" type="select" label="Source" required options={sourceOptions} placeholder="Select source"
                 createLabel="Create source" onCreate={() => setCreating('source')} />
-              <ControlledField control={control} name="gender" type="select" label="Gender" options={GENDER_OPTIONS} placeholder="Select gender" />
-              <ControlledField control={control} name="dob" type="date" label="Date of Birth" max={new Date().toISOString().slice(0, 10)} />
+              <ControlledField control={control} name="gender" type="select" label="Gender" required options={GENDER_OPTIONS} placeholder="Select gender" />
+              <ControlledField control={control} name="dob" type="date" label="Date of Birth" required max={new Date().toISOString().slice(0, 10)} />
               <ControlledField control={control} name="portfolio_url" type="url" label="Portfolio / LinkedIn" maxLength={200} placeholder="https://…" />
               <ControlledField control={control} name="referred_by" type="select" label="Referred By" options={employeeOptions} placeholder="Select employee" />
-              <ControlledField control={control} name="address" type="text" label="Address" maxLength={255} placeholder="Street address" className="sm:col-span-2" />
-              <ControlledField control={control} name="city" type="text" label="City" maxLength={30} />
-              <ControlledField control={control} name="state" type="text" label="State" maxLength={30} />
-              <ControlledField control={control} name="country" type="text" label="Country" maxLength={30} />
-              <ControlledField control={control} name="zip" type="text" label="Zip Code" maxLength={30} />
+              <ControlledField control={control} name="address" type="text" label="Address" required maxLength={255} placeholder="Street address" className="sm:col-span-2" />
+              <ControlledField control={control} name="city" type="text" label="City" required maxLength={30} />
+              <ControlledField control={control} name="state" type="text" label="State" required maxLength={30} />
+              <ControlledField control={control} name="country" type="text" label="Country" required maxLength={30} />
+              <ControlledField control={control} name="zip" type="text" label="Zip Code" required maxLength={30} />
 
               {mode === 'edit' && (
                 <>

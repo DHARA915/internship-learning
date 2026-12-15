@@ -26,12 +26,22 @@ vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => {} }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { managers: [{ id: 3, name: 'Daniel Nguyen' }] } }) }));
 
 const onClose = vi.fn();
-const NEW_FIELDS = { gender: null, dob: null, portfolio_url: null, address: null, city: null, state: null, country: null, zip: null, referred_by: null };
+const REQUIRED_FIELDS = { gender: 'Female' as const, dob: '1995-05-20', address: '12 Baker Street', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001' };
+const NEW_FIELDS = { ...REQUIRED_FIELDS, portfolio_url: null, referred_by: null };
 const CANDIDATE: Candidate = {
   id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', stage_id: 2, stage_name: 'Applied',
   name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn',
   resume_url: '/uploads/candidate-resumes/abc.pdf', cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, rejection_reason_name: null,
   hired_at: null, created_at: '2027-01-16T09:00:00Z', referred_by_name: null, ...NEW_FIELDS,
+};
+const fillRequiredDetails = async () => {
+  await pick(/Gender/, 'Female');
+  await userEvent.type(screen.getByLabelText(/Date of Birth/), REQUIRED_FIELDS.dob);
+  await userEvent.type(screen.getByLabelText(/^Address/), REQUIRED_FIELDS.address);
+  await userEvent.type(screen.getByLabelText(/^City/), REQUIRED_FIELDS.city);
+  await userEvent.type(screen.getByLabelText(/^State/), REQUIRED_FIELDS.state);
+  await userEvent.type(screen.getByLabelText(/^Country/), REQUIRED_FIELDS.country);
+  await userEvent.type(screen.getByLabelText(/Zip Code/), REQUIRED_FIELDS.zip);
 };
 const pdf = new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' });
 const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
@@ -56,10 +66,12 @@ describe('Add Candidate', () => {
     await userEvent.type(screen.getByLabelText(/Name/), ' Nina Patel ');
     await userEvent.type(screen.getByLabelText(/Email/), 'nina@example.com');
     await userEvent.type(screen.getByLabelText(/Phone/), '9876543210');
+    await fillRequiredDetails();
+    await pick(/Source/, 'LinkedIn');
     await userEvent.upload(screen.getByLabelText('Attachments'), pdf);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
-      body: { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: null, cover_note: null, ...NEW_FIELDS },
+      body: { recruitment_id: 9, name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: null, ...NEW_FIELDS },
       file: pdf,
     });
   });
@@ -82,6 +94,8 @@ describe('Add Candidate', () => {
     await userEvent.type(screen.getByLabelText(/Name/), 'Nina Patel');
     await userEvent.type(screen.getByLabelText(/Email/), 'nina@example.com');
     await userEvent.type(screen.getByLabelText(/Phone/), '9876543210');
+    await fillRequiredDetails();
+    await pick(/Source/, 'LinkedIn');
     await userEvent.upload(screen.getByLabelText('Attachments'), pdf);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/already applied for this recruitment/)).toBeInTheDocument();

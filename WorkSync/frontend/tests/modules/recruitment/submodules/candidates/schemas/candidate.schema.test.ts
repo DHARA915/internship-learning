@@ -3,7 +3,7 @@ import { candidateSchema, type CandidateValues } from '@/modules/recruitment/sub
 
 const VALID: CandidateValues = {
   recruitment_id: '9', name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: '1', cover_note: 'Keen to join',
-  gender: '', dob: '', portfolio_url: '', address: '', city: '', state: '', country: '', zip: '', referred_by: '',
+  gender: 'Female', dob: '1995-05-20', portfolio_url: '', address: '12 Baker Street', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001', referred_by: '',
   resume: new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' }), status: 'applied', rejection_reason_id: '',
 };
 const problems = (mode: 'create' | 'edit', hasSavedResume: boolean, patch: Partial<CandidateValues>) => {
@@ -33,8 +33,22 @@ describe('candidate form rules', () => {
     expect(problems('create', false, { phone: '' }).phone).toBe("Enter the candidate's phone number");
   });
 
-  it('accepts no gender, date of birth or portfolio link (all optional)', () => {
-    expect(problems('create', false, {})).toEqual({});
+  it('accepts no portfolio link or referrer (both optional)', () => {
+    expect(problems('create', false, { portfolio_url: '', referred_by: '' })).toEqual({});
+  });
+
+  it('requires a source', () => {
+    expect(problems('create', false, { source_id: '' }).source_id).toBe('Choose a source');
+  });
+
+  it('requires a gender, date of birth, address, city, state, country and zip code', () => {
+    expect(problems('create', false, { gender: '' }).gender).toBe("Select the candidate's gender");
+    expect(problems('create', false, { dob: '' }).dob).toBe("Enter the candidate's date of birth");
+    expect(problems('create', false, { address: '' }).address).toBe("Enter the candidate's address");
+    expect(problems('create', false, { city: '' }).city).toBe("Enter the candidate's city");
+    expect(problems('create', false, { state: '' }).state).toBe("Enter the candidate's state");
+    expect(problems('create', false, { country: '' }).country).toBe("Enter the candidate's country");
+    expect(problems('create', false, { zip: '' }).zip).toBe("Enter the candidate's zip code");
   });
 
   it('refuses a date of birth in the future, or under 18 years ago', () => {

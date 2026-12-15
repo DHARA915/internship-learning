@@ -5,6 +5,7 @@ import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { formatDay, today } from '../../utils/date.js';
 import { accessService } from '../access/access.service.js';
 import { candidateRepository as repo } from '../../repositories/recruitment/recruitment.candidate.repository.js';
+import { recruitmentSourceRepository } from '../../repositories/recruitment/recruitment.config.repository.js';
 import {
   candidateCreateSchema, candidateNoteSchema, candidateSkillZoneSchema, candidateUpdateSchema,
   type CandidateQuery,
@@ -82,6 +83,9 @@ export const candidateService = {
       if (input.referred_by && !(await repo.activeEmployeeExists(input.referred_by))) {
         throw invalid({ referred_by: 'Choose an active employee' });
       }
+      if (!(await recruitmentSourceRepository.findById(input.source_id))) {
+        throw invalid({ source_id: 'This source no longer exists. Choose another one.' });
+      }
       const { recruitment_id, name, email, phone, source_id, cover_note, gender, dob, portfolio_url, address, city, state, country, zip, referred_by } = input;
       const id = await repo.create({
         recruitment_id, stage_id: stage.id, name, email, phone, source_id, resume_url: fileUrl(file), cover_note,
@@ -107,6 +111,9 @@ export const candidateService = {
       }
       if (input.referred_by && !(await repo.activeEmployeeExists(input.referred_by))) {
         throw invalid({ referred_by: 'Choose an active employee' });
+      }
+      if (!(await recruitmentSourceRepository.findById(input.source_id))) {
+        throw invalid({ source_id: 'This source no longer exists. Choose another one.' });
       }
       const wasHired = before.status === 'hired';
       const nowHired = input.status === 'hired';
