@@ -192,6 +192,7 @@ export const employeeService = {
         { key: 'work_schedules', label: 'Work Schedules', count: usage.workSchedules },
         { key: 'roster_entries', label: 'Shift Roster Entries', count: usage.rosterEntries },
         { key: 'attendances', label: 'Attendance Records', count: usage.attendances },
+        { key: 'attendance_requests', label: 'Attendance Requests', count: usage.attendanceRequests },
         { key: 'leave_requests', label: 'Leave Requests', count: usage.leaveRequests },
         { key: 'leave_balances', label: 'Leave Balances', count: usage.leaveBalances },
         { key: 'disciplinary_actions', label: 'Disciplinary Actions', count: usage.disciplinaryActions },

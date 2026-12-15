@@ -169,7 +169,7 @@ describe('employee routes', () => {
     repo.names.mockResolvedValue(['Priya Shah']);
     repo.usage.mockResolvedValue({
       notes: 3, documents: 2, history: 5, contracts: 1, shiftRequests: 0, workTypeRequests: 0, documentRequests: 1,
-      workSchedules: 1, rosterEntries: 10, attendances: 40, leaveRequests: 4, leaveBalances: 3, disciplinaryActions: 0, userAccounts: ['priya.shah'],
+      workSchedules: 1, rosterEntries: 10, attendances: 40, attendanceRequests: 2, leaveRequests: 4, leaveBalances: 3, disciplinaryActions: 0, userAccounts: ['priya.shah'],
     });
     const res = await (await signedIn()).get('/api/employees/7/usage');
     expect(res.status).toBe(200);
@@ -181,6 +181,7 @@ describe('employee routes', () => {
         { key: 'user_accounts', label: 'Login Accounts', count: 1, items: [{ label: 'priya.shah' }] },
         { key: 'notes', label: 'Notes', count: 3 },
         { key: 'attendances', label: 'Attendance Records', count: 40 },
+        { key: 'attendance_requests', label: 'Attendance Requests', count: 2 },
         { key: 'leave_balances', label: 'Leave Balances', count: 3 },
       ]),
     });
@@ -190,7 +191,7 @@ describe('employee routes', () => {
     repo.names.mockResolvedValue(['Priya Shah', 'Rohan Mehta']);
     repo.usage.mockResolvedValue({
       notes: 0, documents: 0, history: 0, contracts: 0, shiftRequests: 0, workTypeRequests: 0, documentRequests: 0,
-      workSchedules: 0, rosterEntries: 0, attendances: 0, leaveRequests: 0, leaveBalances: 0, disciplinaryActions: 0, userAccounts: [],
+      workSchedules: 0, rosterEntries: 0, attendances: 0, attendanceRequests: 0, leaveRequests: 0, leaveBalances: 0, disciplinaryActions: 0, userAccounts: [],
     });
     const agent = await signedIn();
     const res = await agent.post('/api/employees/usage').send({ ids: [7, 8] });
