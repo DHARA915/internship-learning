@@ -37,6 +37,7 @@ const mutation = (mutate: unknown) => ({ mutate, isPending: false });
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
   useLeaveTypes: () => result([LEAVE_TYPE]),
   useLeaveTypeMutations: () => ({ create: mutation(state.createType), update: mutation(vi.fn()), setActive: mutation(state.setActive), remove: mutation(state.removeType) }),
+  useLeaveTypeUsage: () => result({ record_label: LEAVE_TYPE.name, blocked: [], related: [{ key: 'restricted_periods', label: 'Restricted Periods', count: 0, items: [] }] }),
   useHolidays: () => result([HOLIDAY]),
   useHoliday: () => result(undefined),
   useHolidayUsage: () => result({ record_label: HOLIDAY.name, blocked: [], related: [{ key: 'audience', label: 'Audience', count: 0 }] }),
@@ -56,7 +57,7 @@ beforeEach(() => { vi.clearAllMocks(); state.grants = new Set(); });
 
 /** [page, feature key, the row's name, how its Edit / Delete icons are labelled, the remove mock, the create dialog title] */
 const PAGES = [
-  { name: 'Leave Types', page: () => <LeaveTypesPage />, feature: 'leave_type', row: 'Annual Leave', remove: () => state.removeType, dialog: 'Create Leave Type', id: 1, confirm: /delete the leave type Annual Leave/, cascade: false },
+  { name: 'Leave Types', page: () => <LeaveTypesPage />, feature: 'leave_type', row: 'Annual Leave', remove: () => state.removeType, dialog: 'Create Leave Type', id: 1, confirm: /delete the leave type Annual Leave/, cascade: true },
   { name: 'Holidays', page: () => <HolidaysPage />, feature: 'holiday', row: 'Labour Day', remove: () => state.removeHoliday, dialog: 'Create Holiday', id: 3, confirm: /delete the holiday Labour Day/, cascade: true },
   { name: 'Company Leaves', page: () => <CompanyLeavesPage />, feature: 'company_leave', row: 'Every Sunday', remove: () => state.removeWeeklyOff, dialog: 'Create Weekly Off', id: 4, confirm: /delete the weekly off Every Sunday/, cascade: false },
   { name: 'Restricted Leave', page: () => <RestrictedLeavePage />, feature: 'restricted_period', row: 'Year end freeze', remove: () => state.removePeriod, dialog: 'Create Restricted Leave Period', id: 5, confirm: /delete the restricted leave period Year end freeze/, cascade: true },

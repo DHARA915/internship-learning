@@ -13,6 +13,8 @@ const can = (action: string) => authorizeBy((req) => (isOrgType(String(req.param
 
 organizationRouter.get('/:type', can('view'), validateQuery(orgQuerySchema), c.list);
 organizationRouter.post('/:type', can('create'), c.create);
+organizationRouter.post('/:type/usage', can('delete'), validate(orgBulkDeleteSchema), c.bulkUsage);
 organizationRouter.post('/:type/bulk-delete', can('delete'), validate(orgBulkDeleteSchema), c.bulkRemove);
+organizationRouter.get('/:type/:id/usage', can('delete'), c.usage);
 organizationRouter.put('/:type/:id', can('edit'), c.update);
 organizationRouter.delete('/:type/:id', can('delete'), c.remove);

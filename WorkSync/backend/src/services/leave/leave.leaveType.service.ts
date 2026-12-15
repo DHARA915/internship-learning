@@ -5,6 +5,7 @@ import { leaveTypeRepository as repo } from '../../repositories/leave/leave.leav
 import { leaveTypeSchema, type LeaveTypeQuery } from '../../validators/leave/leave.configuration.validator.js';
 import { audit, invalid, leaveChanged, type Actor } from './leave.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 const keys = PERMISSION_KEYS.leaveType;
 
@@ -59,6 +60,18 @@ export const leaveTypeService = {
     await audit(actor, 'leave_type', isActive ? 'restore' : 'archive', id, { name: leaveType.name });
     leaveChanged();
     return findOr404(id);
+  },
+
+  /** What deleting this type would take with it, for the delete-confirmation dialog: restricted periods that still allow it. */
+  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
+    accessService.require(access, keys.delete);
+    const leaveType = await findOr404(id);
+    const periods = await repo.restrictedPeriodTitles(id);
+    return {
+      record_label: leaveType.name,
+      blocked: [],
+      related: [{ key: 'restricted_periods', label: 'Restricted Periods', count: periods.length, items: periods.map((title) => ({ label: title })) }],
+    };
   },
 
   /** Deletes a leave type; refused (409) while any balance or request uses it (archive instead). */

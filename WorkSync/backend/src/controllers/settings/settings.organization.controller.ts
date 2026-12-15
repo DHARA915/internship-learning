@@ -34,6 +34,14 @@ export const organizationController = {
   async update(req: Request, res: Response) {
     res.json(await service.update(await actor(req), typeParam(req), idParam(req), req.body));
   },
+  /** What deleting one row would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), typeParam(req), [idParam(req)]));
+  },
+  /** What deleting several rows at once would affect, for the delete-confirmation dialog. */
+  async bulkUsage(req: Request, res: Response) {
+    res.json(await service.usage(await loadAccess(req), typeParam(req), (req.body as { ids: number[] }).ids));
+  },
   /** Deletes one row; refused (409) if anything still uses it. */
   async remove(req: Request, res: Response) {
     res.json(await service.remove(await actor(req), typeParam(req), [idParam(req)]));

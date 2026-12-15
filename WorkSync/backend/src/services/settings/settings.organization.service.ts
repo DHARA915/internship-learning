@@ -5,6 +5,7 @@ import { auditService } from '../audit/audit.log.service.js';
 import { organizationRepository as repo, orgLabel } from '../../repositories/settings/settings.organization.repository.js';
 import { ORG_SCHEMAS, type OrgQuery, type OrgType } from '../../validators/settings/settings.organization.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
 
@@ -57,6 +58,28 @@ export const organizationService = {
     await save(type, input, id);
     await audit(actor, type, 'updated', id, { before: before.name, after: input.name });
     return repo.findById(type, id);
+  },
+
+  /**
+   * What deleting these rows would affect, for the delete-confirmation dialog: what still references them blocks the
+   * delete (shown with a hint to move or remove it first); for departments and job positions, holidays, policies and
+   * restricted periods that still name them in their audience are only removed from those lists, not blocked.
+   */
+  async usage(access: ResolvedAccess, type: OrgType, ids: number[]): Promise<DeleteUsage> {
+    accessService.require(access, orgKey(type, 'delete'));
+    const rows = await repo.findNames(type, ids);
+    if (rows.length !== ids.length) throw AppError.notFound(`${orgLabel(type)} not found`);
+    const [blocked, audience] = await Promise.all([repo.blockedCounts(type, ids), repo.audienceUsage(type, ids)]);
+    return {
+      record_label: rows.length > 1 ? `${rows.length} ${type.replace('-', ' ')}` : rows[0]!.name,
+      blocked,
+      related: (type === 'departments' || type === 'job-positions') ? [
+        { key: 'holidays', label: 'Holidays', count: audience.holidays.length, items: audience.holidays.map((name) => ({ label: name })) },
+        { key: 'policies', label: 'Policies', count: audience.policies.length, items: audience.policies.map((title) => ({ label: title })) },
+        { key: 'restricted_periods', label: 'Restricted Periods', count: audience.restrictedPeriods.length, items: audience.restrictedPeriods.map((title) => ({ label: title })) },
+      ] : [],
+      blocked_hint: 'Move or remove them first, then delete.',
+    };
   },
 
   /** Deletes rows that nothing uses; if any is still used, nothing is deleted and the message says where. */

@@ -39,6 +39,8 @@ export const endpoints = {
     list: (type: string) => `/organization/${type}`,
     byId: (type: string, id: number) => `/organization/${type}/${id}`,
     bulkDelete: (type: string) => `/organization/${type}/bulk-delete`,
+    usage: (type: string, id: number) => `/organization/${type}/${id}/usage`,
+    bulkUsage: (type: string) => `/organization/${type}/usage`,
   },
   roles: {
     root: '/roles',
@@ -188,6 +190,7 @@ export const endpoints = {
     leaveTypes: '/leave/leave-types',
     leaveType: (id: number) => `/leave/leave-types/${id}`,
     leaveTypeActive: (id: number) => `/leave/leave-types/${id}/active`,
+    leaveTypeUsage: (id: number) => `/leave/leave-types/${id}/usage`,
     holidays: '/leave/holidays',
     holiday: (id: number) => `/leave/holidays/${id}`,
     holidayUsage: (id: number) => `/leave/holidays/${id}/usage`,

@@ -12,6 +12,7 @@ leaveTypeRouter.post('/', authorize(keys.leaveType.create), leaveTypeController.
 leaveTypeRouter.get('/:id', authorize(keys.leaveType.view), leaveTypeController.get);
 leaveTypeRouter.put('/:id', authorize(keys.leaveType.edit), leaveTypeController.update);
 leaveTypeRouter.patch('/:id/active', authorize(keys.leaveType.edit), validate(archiveSchema), leaveTypeController.setActive);
+leaveTypeRouter.get('/:id/usage', authorize(keys.leaveType.delete), leaveTypeController.usage);
 leaveTypeRouter.delete('/:id', authorize(keys.leaveType.delete), leaveTypeController.remove);
 
 /** /api/leave/holidays */

@@ -20,6 +20,8 @@ export const leaveTypeController = {
   async update(req: Request, res: Response) { res.json(await leaveTypeService.update(await actor(req), idParam(req, 'Leave type'), req.body)); },
   /** Archives or restores a leave type. */
   async setActive(req: Request, res: Response) { res.json(await leaveTypeService.setActive(await actor(req), idParam(req, 'Leave type'), (req.body as { is_active: boolean }).is_active)); },
+  /** What deleting this leave type would affect, for the delete-confirmation dialog. */
+  async usage(req: Request, res: Response) { res.json(await leaveTypeService.usage(await loadAccess(req), idParam(req, 'Leave type'))); },
   /** Deletes a leave type. */
   async remove(req: Request, res: Response) { res.json(await leaveTypeService.remove(await actor(req), idParam(req, 'Leave type'))); },
 };

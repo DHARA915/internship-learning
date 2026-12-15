@@ -6,6 +6,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useOrganizationList, useOrganizationMutations } from '@/hooks/queries/settings/useOrganization';
+import { organizationService } from '../services/organization.service';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { SettingsListPanel } from '@/components/common/settings-list';
 import { ORG_CONFIG } from '../constants/organization.config';
@@ -65,6 +66,7 @@ function OrgList({ type }: { type: OrgType }) {
       search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
       primaryColumn={nameColumn} columns={cfg.columns} groupBy={cfg.groupBy} groupStyle="list"
       can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
+      deleteUsage={(type === 'departments' || type === 'job-positions') ? (ids) => organizationService.usage(type, ids) : undefined}
     >
       {type === 'companies' && <CompanyFormDialog target={target as 'new' | Company | null} onClose={() => setTarget(null)} />}
       {type === 'departments' && <DepartmentFormDialog target={target as 'new' | Department | null} onClose={() => setTarget(null)} managers={managers} />}

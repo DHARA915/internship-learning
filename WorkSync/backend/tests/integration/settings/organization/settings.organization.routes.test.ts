@@ -14,6 +14,7 @@ vi.mock('../../../../src/repositories/settings/settings.organization.repository.
   organizationRepository: {
     list: vi.fn(), findById: vi.fn(), findNames: vi.fn(), create: vi.fn(), update: vi.fn(), clearHq: vi.fn(),
     usage: vi.fn(async () => new Map()), remove: vi.fn(), activeEmployeeExists: vi.fn(async () => true),
+    blockedCounts: vi.fn(async () => []), audienceUsage: vi.fn(async () => ({ holidays: [], policies: [], restrictedPeriods: [] })),
     transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({})),
   },
 }));
@@ -86,6 +87,33 @@ describe('/api/organization/:type', () => {
     expect(repo.update).toHaveBeenCalledWith('job-roles', 9, { name: 'Tech Lead', job_position_id: 2 }, {});
   });
 
+  it('reports what blocks a department, and the holidays, policies and restricted periods it would come off of, for the delete-confirmation dialog', async () => {
+    repo.findNames.mockResolvedValue([{ id: 1, name: 'Operations' }]);
+    repo.blockedCounts.mockResolvedValue([{ key: 'employee_work_info', label: 'Employees', count: 2 }, { key: 'job_positions', label: 'Job positions', count: 0 }, { key: 'employee_contracts', label: 'Contracts', count: 0 }]);
+    repo.audienceUsage.mockResolvedValue({ holidays: ['Founders Day'], policies: [], restrictedPeriods: ['Year-End Freeze'] });
+    const res = await (await signedIn()).get('/api/organization/departments/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      record_label: 'Operations',
+      blocked: [{ key: 'employee_work_info', label: 'Employees', count: 2 }, { key: 'job_positions', label: 'Job positions', count: 0 }, { key: 'employee_contracts', label: 'Contracts', count: 0 }],
+      related: [
+        { key: 'holidays', label: 'Holidays', count: 1, items: [{ label: 'Founders Day' }] },
+        { key: 'policies', label: 'Policies', count: 0, items: [] },
+        { key: 'restricted_periods', label: 'Restricted Periods', count: 1, items: [{ label: 'Year-End Freeze' }] },
+      ],
+      blocked_hint: 'Move or remove them first, then delete.',
+    });
+    expect(repo.audienceUsage).toHaveBeenCalledWith('departments', [1]);
+  });
+  it('reports no audience breakdown for companies and job roles, which are never in one', async () => {
+    repo.findNames.mockResolvedValue([{ id: 1, name: 'Acme Inc' }]);
+    const res = await (await signedIn()).get('/api/organization/companies/1/usage');
+    expect(res.body.related).toEqual([]);
+  });
+  it('404s a usage request for a row that no longer exists', async () => {
+    repo.findNames.mockResolvedValue([]);
+    expect((await (await signedIn()).get('/api/organization/departments/99/usage')).status).toBe(404);
+  });
   it('refuses to delete anything still in use and says where it is used', async () => {
     repo.findNames.mockResolvedValue([{ id: 1, name: 'Operations' }, { id: 2, name: 'Legal' }]);
     repo.usage.mockResolvedValue(new Map([[1, ['2 employees', '1 job position']]]));

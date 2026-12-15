@@ -59,6 +59,11 @@ export const leaveTypeRepository = {
     return { balances: Number(balances?.count ?? 0), requests: Number(requests?.count ?? 0) };
   },
 
+  /** Restricted periods that still allow this type (removed from their allow-list along with it), for the delete-confirmation dialog. */
+  async restrictedPeriodTitles(id: number): Promise<string[]> {
+    return db('restricted_period_leave_types as l').join('restricted_periods as p', 'p.id', 'l.period_id').where('l.leave_type_id', id).orderBy('p.id', 'desc').pluck('p.title');
+  },
+
   async remove(id: number): Promise<void> {
     await db('leave_types').where({ id }).delete();
   },

@@ -12,6 +12,9 @@ function useRefresh() {
 export const useLeaveTypes = (params: LeaveTypeParams = {}, enabled = true) =>
   useQuery({ queryKey: queryKeys.leave.leaveTypes(params), queryFn: () => leaveTypeService.list(params), enabled });
 
+export const useLeaveTypeUsage = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.leave.leaveTypeUsage(id ?? 0), queryFn: () => leaveTypeService.usage(id!), enabled: id !== null });
+
 export function useLeaveTypeMutations() {
   const refresh = useRefresh();
   return {

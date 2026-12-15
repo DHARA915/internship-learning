@@ -3,8 +3,8 @@ import { Archive, ArchiveRestore, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useLeaveTypeMutations, useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
-import { ActionDialog } from '@/components/common/ActionDialog';
+import { useLeaveTypeMutations, useLeaveTypeUsage, useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
@@ -30,6 +30,7 @@ export default function LeaveTypesPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<LeaveType | null>(null);
   const mutations = useLeaveTypeMutations();
+  const usage = useLeaveTypeUsage(deleting?.id ?? null);
 
   const params: LeaveTypeParams = useMemo(() => ({ search: search || undefined, payment: filters.payment || undefined, is_active: filters.is_active || undefined }), [search, filters]);
   const list = useLeaveTypes(params, can(P.leaveType.view));
@@ -80,8 +81,9 @@ export default function LeaveTypesPage() {
         </RecordDetailDialog>
       )}
       <LeaveTypeFormDialog target={form} onClose={() => setForm(null)} />
-      <ActionDialog open={!!deleting} message={deleting ? `Are you sure you want to delete the leave type ${deleting.name}? This cannot be undone. Archive it instead to keep past leave.` : ''}
-        confirmLabel="Delete" busy={mutations.remove.isPending} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
+        loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </ListPage>
   );
 }

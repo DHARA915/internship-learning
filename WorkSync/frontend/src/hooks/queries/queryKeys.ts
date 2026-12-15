@@ -141,6 +141,7 @@ export const queryKeys = {
     assigned: (params: object) => [...queryKeys.leave.all, 'assigned', params] as const,
     ledger: (id: number) => [...queryKeys.leave.all, 'ledger', id] as const,
     leaveTypes: (params: object) => [...queryKeys.leave.all, 'leave-types', params] as const,
+    leaveTypeUsage: (id: number) => [...queryKeys.leave.all, 'leave-type', id, 'usage'] as const,
     holidays: (params: object) => [...queryKeys.leave.all, 'holidays', params] as const,
     holiday: (id: number) => [...queryKeys.leave.all, 'holiday', id] as const,
     holidayUsage: (id: number) => [...queryKeys.leave.all, 'holiday', id, 'usage'] as const,

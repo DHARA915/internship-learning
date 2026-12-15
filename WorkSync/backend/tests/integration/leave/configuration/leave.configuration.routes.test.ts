@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/leave/leave.leaveType.repository.js', () => ({
-  leaveTypeRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), usage: vi.fn() },
+  leaveTypeRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), remove: vi.fn(), usage: vi.fn(), restrictedPeriodTitles: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/leave/leave.holiday.repository.js', () => ({
   holidayRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), missing: vi.fn(), save: vi.fn(), remove: vi.fn() },
@@ -60,6 +60,7 @@ beforeEach(() => {
   types.list.mockResolvedValue([LEAVE_TYPE]);
   types.findById.mockResolvedValue(LEAVE_TYPE);
   types.usage.mockResolvedValue({ balances: 0, requests: 0 });
+  types.restrictedPeriodTitles.mockResolvedValue([]);
   types.nameTaken.mockResolvedValue(false);
   types.create.mockResolvedValue(1);
   holidays.list.mockResolvedValue([HOLIDAY]);
@@ -161,6 +162,17 @@ describe('Leave Types', () => {
   it('a type that always needs an attachment keeps no "longer than" rule', async () => {
     await (await signedIn()).post('/api/leave/leave-types').send({ name: 'Cert', require_attachment: true, attachment_after_days: 3 });
     expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ require_attachment: true, attachment_after_days: null }), 5);
+  });
+  it('reports the restricted periods that still allow it, for the delete-confirmation dialog', async () => {
+    expect((await (await signedIn('leave.leave_type.view')).get('/api/leave/leave-types/1/usage')).status).toBe(403);
+    const agent = await signedIn('leave.leave_type.delete');
+    const empty = await agent.get('/api/leave/leave-types/1/usage');
+    expect(empty.body).toEqual({ record_label: LEAVE_TYPE.name, blocked: [], related: [{ key: 'restricted_periods', label: 'Restricted Periods', count: 0, items: [] }] });
+    types.restrictedPeriodTitles.mockResolvedValueOnce(['Year end freeze']);
+    const found = await agent.get('/api/leave/leave-types/1/usage');
+    expect(found.body.related).toEqual([{ key: 'restricted_periods', label: 'Restricted Periods', count: 1, items: [{ label: 'Year end freeze' }] }]);
+    types.findById.mockResolvedValueOnce(undefined);
+    expect((await agent.get('/api/leave/leave-types/1/usage')).status).toBe(404);
   });
   it('refuses to delete a type that is in use, says what uses it and points to archiving', async () => {
     types.usage.mockResolvedValue({ balances: 29, requests: 1 });

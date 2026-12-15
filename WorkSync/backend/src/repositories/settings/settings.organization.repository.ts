@@ -84,6 +84,14 @@ export const organizationRepository = {
     return trx('companies').where('is_hq', true).modify((queryBuilder) => { if (exceptId) queryBuilder.whereNot('id', exceptId); }).update({ is_hq: false });
   },
 
+  /** Each of this type's usage tables, with how many rows across all `ids` use it (for the delete-confirmation dialog's blocked groups). */
+  async blockedCounts(type: OrgType, ids: number[]): Promise<{ key: string; label: string; count: number }[]> {
+    return Promise.all(DEFS[type].usage.map(async (usage) => {
+      const row = await db(usage.table).whereIn(usage.column, ids).count<{ count: string }>('* as count').first();
+      return { key: usage.table, label: usage.many.replace(/^./, (ch) => ch.toUpperCase()), count: Number(row?.count ?? 0) };
+    }));
+  },
+
   /** "Used by 2 employees, 1 job position" per id; ids that aren't used are left out. */
   async usage(type: OrgType, ids: number[]): Promise<Map<number, string[]>> {
     const out = new Map<number, string[]>();
@@ -99,6 +107,22 @@ export const organizationRepository = {
 
   async remove(type: OrgType, ids: number[]) {
     return db(DEFS[type].table).whereIn('id', ids).del();
+  },
+
+  /**
+   * Holidays, policies and restricted periods whose audience still names these departments or job positions (removed
+   * from their audience lists along with them): only departments and job positions are ever in an audience.
+   */
+  async audienceUsage(type: OrgType, ids: number[]): Promise<{ holidays: string[]; policies: string[]; restrictedPeriods: string[] }> {
+    if (type !== 'departments' && type !== 'job-positions') return { holidays: [], policies: [], restrictedPeriods: [] };
+    const column = type === 'departments' ? 'department_id' : 'job_position_id';
+    const periodTable = type === 'departments' ? 'restricted_period_departments' : 'restricted_period_job_positions';
+    const [holidays, policies, restrictedPeriods] = await Promise.all([
+      db('holiday_audiences as a').join('holidays as h', 'h.id', 'a.holiday_id').whereIn(`a.${column}`, ids).groupBy('h.id', 'h.name').orderBy('h.id').pluck<string[]>('h.name'),
+      db('policy_audiences as a').join('policies as p', 'p.id', 'a.policy_id').whereIn(`a.${column}`, ids).groupBy('p.id', 'p.title').orderBy('p.id').pluck<string[]>('p.title'),
+      db(`${periodTable} as a`).join('restricted_periods as r', 'r.id', 'a.period_id').whereIn(`a.${column}`, ids).groupBy('r.id', 'r.title').orderBy('r.id').pluck<string[]>('r.title'),
+    ]);
+    return { holidays, policies, restrictedPeriods };
   },
 
   transaction<T>(callback: (trx: Knex.Transaction) => Promise<T>) {
