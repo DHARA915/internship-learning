@@ -137,6 +137,25 @@ export interface CandidateSkillZone {
   added_on: string;
 }
 
+/** Recruitment → Open Recruitments: one opening shown on the public careers page (open + published only). */
+export interface PublicOpening {
+  id: number;
+  title: string;
+  description: string | null;
+  open_job_title: string;
+  department_id: number | null;
+  department_name: string | null;
+  job_position_id: number | null;
+  job_position_name: string | null;
+  vacancies: number;
+  employment_type: EmploymentType;
+  location: string | null;
+  experience_min: number | null;
+  experience_max: number | null;
+  requirements: string | null;
+  closing_date: string | null;
+}
+
 export const INTERVIEW_MODES = ['in_person', 'phone', 'video'] as const;
 export type InterviewMode = (typeof INTERVIEW_MODES)[number];
 

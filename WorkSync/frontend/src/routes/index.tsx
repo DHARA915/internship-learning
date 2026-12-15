@@ -13,10 +13,12 @@ import { paths } from './paths';
 
 /**
  * Root router.
+ *  /careers       → the public careers page: no login either way, no AppLayout, reachable whether signed in or not
  *  GuestRoute     → public pages (login)
  *  ProtectedRoute → AppLayout (sidebar + header) → feature modules (lazy-loaded)
  */
 export const router = createBrowserRouter([
+  { path: 'careers', lazy: async () => ({ Component: (await import('@/modules/careers/pages/CareersPage')).default }) },
   { Component: GuestRoute, children: authRoutes },
   {
     Component: ProtectedRoute,

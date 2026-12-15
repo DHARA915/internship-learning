@@ -37,6 +37,7 @@ import { recruitmentRouter } from './recruitment/recruitment.recruitment.routes.
 import { candidateRouter } from './recruitment/recruitment.candidate.routes.js';
 import { pipelineRouter } from './recruitment/recruitment.pipeline.routes.js';
 import { interviewRouter } from './recruitment/recruitment.interview.routes.js';
+import { publicOpeningRouter } from './recruitment/recruitment.public.routes.js';
 import { attendanceCalendarRouter } from './attendance/attendance.calendar.routes.js';
 import { attendanceDashboardRouter, attendanceDayRouter, attendanceRequestRouter } from './attendance/attendance.day.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
@@ -47,6 +48,7 @@ export const apiRouter = Router();
 const session = [authenticate, requirePasswordChanged];
 
 apiRouter.use('/auth', authRouter);
+apiRouter.use('/public/recruitment', publicOpeningRouter);
 apiRouter.use('/preferences', session, preferenceRouter);
 apiRouter.use('/live', session, liveRouter);
 apiRouter.use('/employee-dashboard', session, employeeDashboardRouter);

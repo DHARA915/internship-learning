@@ -1,0 +1,47 @@
+import { db } from '../../config/database.js';
+import { escapeLike } from '../../utils/sqlText.js';
+import type { PublicOpening } from '../../types/recruitment/recruitment.types.js';
+import type { PublicOpeningQuery } from '../../validators/recruitment/recruitment.public.validator.js';
+
+const COLUMNS = [
+  'r.id', 'r.title', 'r.description', 'j.title as open_job_title', 'j.department_id', 'd.name as department_name',
+  'j.job_position_id', 'p.name as job_position_name', 'j.vacancies', 'j.employment_type', 'j.location',
+  'j.experience_min', 'j.experience_max', 'j.requirements', 'j.closing_date',
+];
+
+/** Only recruitments whose job is open and published, and whose recruitment itself is open: the openings a visitor may apply to. */
+function base() {
+  return db('recruitments as r')
+    .join('open_jobs as j', 'j.id', 'r.open_job_id')
+    .leftJoin('departments as d', 'd.id', 'j.department_id')
+    .leftJoin('job_positions as p', 'p.id', 'j.job_position_id')
+    .where('r.status', 'open')
+    .andWhere('j.status', 'open')
+    .andWhere('j.is_published', true)
+    .select(...COLUMNS);
+}
+
+export const publicOpeningRepository = {
+  async list(filters: PublicOpeningQuery): Promise<{ rows: PublicOpening[]; total: number }> {
+    const query = base();
+    if (filters.search) {
+      const like = escapeLike(filters.search);
+      query.where((builder) => builder.whereILike('r.title', like).orWhereILike('j.title', like).orWhereILike('d.name', like));
+    }
+    const [counted, rows] = await Promise.all([
+      db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('r.id').as('found')),
+      query.clone().orderBy('r.created_at', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
+    ]);
+    return { rows: rows as unknown as PublicOpening[], total: Number(counted[0]?.count ?? 0) };
+  },
+
+  async findById(id: number): Promise<PublicOpening | undefined> {
+    return base().where('r.id', id).first() as unknown as Promise<PublicOpening | undefined>;
+  },
+
+  /** The "Company Careers Page" source every public application is filed under (seeded in recruitment configuration). */
+  async careersSourceId(): Promise<number | undefined> {
+    const row = await db('recruitment_sources').whereRaw('lower(name) = lower(?)', ['Company Careers Page']).first('id');
+    return row?.id;
+  },
+};

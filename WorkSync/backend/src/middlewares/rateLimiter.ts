@@ -18,6 +18,15 @@ export const loginLimiter = rateLimit({
   message: { message: 'Too many login attempts. Please try again in a few minutes.' },
 });
 
+/** Public careers page applications (no session to rely on): 10 per 15 minutes per IP. */
+export const publicApplyLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { message: 'Too many applications from this connection. Please try again in a few minutes.' },
+});
+
 /** Password changes and admin resets: 20 per 15 minutes per IP. */
 export const sensitiveLimiter = rateLimit({
   windowMs: 15 * 60_000,

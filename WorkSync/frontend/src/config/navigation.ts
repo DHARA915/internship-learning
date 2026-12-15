@@ -91,7 +91,6 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Recruitment Pipeline', to: '/recruitment/pipeline', permission: P.recruitmentPipeline.view },
       { label: 'Candidates', to: '/recruitment/candidates', permission: P.candidate.view },
       { label: 'Interviews', to: '/recruitment/interviews', permission: P.interview.view },
-      { label: 'Open Recruitments', to: '/recruitment/open-recruitments', permission: P.openRecruitment.view },
       { label: 'Open Jobs', to: '/recruitment/open-jobs', permission: P.openJob.view },
       { label: 'Recruitments', to: '/recruitment/recruitments', permission: P.recruitment.view },
       { label: 'Skill Zone', to: '/recruitment/skill-zone', permission: P.skillZone.view },

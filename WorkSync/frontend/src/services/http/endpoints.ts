@@ -148,6 +148,11 @@ export const endpoints = {
     pipelineBoard: (recruitmentId: number) => `/recruitment/pipeline/${recruitmentId}`,
     pipelineMove: (candidateId: number) => `/recruitment/pipeline/candidates/${candidateId}/stage`,
   },
+  careers: {
+    openings: '/public/recruitment/openings',
+    opening: (id: number) => `/public/recruitment/openings/${id}`,
+    apply: (id: number) => `/public/recruitment/openings/${id}/apply`,
+  },
   assets: {
     categories: '/assets/categories',
     category: (id: number) => `/assets/categories/${id}`,

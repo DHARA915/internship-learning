@@ -86,7 +86,7 @@ export const candidateRepository = {
   async create(input: {
     recruitment_id: number; stage_id: number; name: string; email: string; phone: string; source_id: number | null; resume_url: string; cover_note: string | null;
     gender: string; dob: string; portfolio_url: string | null; address: string; city: string; state: string; country: string; zip: string; referred_by: number | null;
-  }, userId: number): Promise<number> {
+  }, userId: number | null): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('candidates').insert({ ...input, created_by: userId }).returning('id');
       const id = created.id as number;

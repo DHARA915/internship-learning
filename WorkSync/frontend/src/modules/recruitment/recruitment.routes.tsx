@@ -20,7 +20,6 @@ export const recruitmentRoutes: RouteObject = {
   children: [
     { index: true, element: <Navigate to="dashboard" replace /> },
     comingSoon('dashboard', 'Dashboard', P.recruitmentDashboard.view),
-    comingSoon('open-recruitments', 'Open Recruitments', P.openRecruitment.view),
     ...openJobRoutes,
     ...recruitmentsRoutes,
     ...candidateRoutes,

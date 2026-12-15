@@ -1,0 +1,46 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import CareersPage from '@/modules/careers/pages/CareersPage';
+import type { CareerOpening, CareerOpeningParams } from '@/modules/careers/types/careers.types';
+
+const OPENING: CareerOpening = {
+  id: 9, title: 'Backend Engineer - Round 1', description: 'Build and ship our API.', open_job_title: 'Backend Engineer',
+  department_id: 1, department_name: 'Engineering', job_position_id: 2, job_position_name: 'Backend Developer',
+  vacancies: 2, employment_type: 'full_time', location: 'Bengaluru', experience_min: 1, experience_max: 4, requirements: 'Node.js', closing_date: null,
+};
+
+const state = vi.hoisted(() => ({ openings: [] as CareerOpening[], params: undefined as CareerOpeningParams | undefined }));
+vi.mock('@/modules/careers/hooks/useCareerOpenings', () => ({
+  useCareerOpenings: (params: CareerOpeningParams) => { state.params = params; return { data: { data: state.openings, total: state.openings.length, page: 1, per_page: 50 }, isLoading: false }; },
+  useApplyMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+beforeEach(() => { state.openings = [OPENING]; });
+
+describe('CareersPage', () => {
+  it('renders with no app layout (no sidebar) and shows the open roles', () => {
+    render(<CareersPage />);
+    expect(screen.getByRole('heading', { name: 'Join our team' })).toBeInTheDocument();
+    expect(screen.getByText('Backend Engineer - Round 1')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('shows an empty state when nothing is open', () => {
+    state.openings = [];
+    render(<CareersPage />);
+    expect(screen.getByText('No open roles right now')).toBeInTheDocument();
+  });
+
+  it('searches by passing the typed text to the openings query', async () => {
+    render(<CareersPage />);
+    await userEvent.type(screen.getByPlaceholderText('Search by role or department'), 'engineer');
+    expect(state.params?.search).toBe('engineer');
+  });
+
+  it('opens the apply dialog for the chosen opening', async () => {
+    render(<CareersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Apply Now' }));
+    expect(screen.getByRole('heading', { name: /Apply — Backend Engineer - Round 1/ })).toBeInTheDocument();
+  });
+});
