@@ -109,7 +109,7 @@ export default function CandidatesPage() {
           </div>
         </RecordDetailDialog>
       )}
-      <CandidateFormDialog target={form} onClose={() => setForm(null)} />
+      <CandidateFormDialog target={form} onClose={() => setForm(null)} canEdit={allowed.edit} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
         loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
         blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

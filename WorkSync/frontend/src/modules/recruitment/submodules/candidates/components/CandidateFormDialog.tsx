@@ -17,6 +17,8 @@ import { NameFormDialog, rejectionReasonList, sourceList, type NameRow } from '@
 import { CANDIDATE_STATUS_OPTIONS } from '../constants/candidate.status';
 import { candidateSchema, type CandidateValues } from '../schemas/candidate.schema';
 import { CANDIDATE_GENDERS, type Candidate, type CandidateInput } from '../types/candidate.types';
+import { CandidateNotesPanel } from './CandidateNotesPanel';
+import { CandidateSkillZonePanel } from './CandidateSkillZonePanel';
 
 const GENDER_OPTIONS = CANDIDATE_GENDERS.map((gender) => ({ value: gender, label: gender }));
 
@@ -42,10 +44,10 @@ const valuesOf = (candidate: Candidate): CandidateValues => ({
   referred_by: candidate.referred_by ? String(candidate.referred_by) : '',
 });
 
-interface Props { target: CandidateFormTarget; onClose: () => void }
+interface Props { target: CandidateFormTarget; onClose: () => void; canEdit?: boolean }
 
-/** Add Candidate (an application to an open recruitment) / Edit Candidate (contact details, source, status — the recruitment and stage are fixed; moving stages is the Pipeline board). */
-export function CandidateFormDialog({ target, onClose }: Props) {
+/** Add Candidate (an application to an open recruitment) / Edit Candidate (contact details, source, status — the recruitment and stage are fixed; moving stages is the Pipeline board). Editing an existing candidate also shows their Notes and Skill Zone (the same panels as the Record Detail window). */
+export function CandidateFormDialog({ target, onClose, canEdit = false }: Props) {
   const editing = target?.mode === 'edit' ? target.row : null;
   const mode = target?.mode === 'edit' ? 'edit' : 'create';
 
@@ -166,6 +168,13 @@ export function CandidateFormDialog({ target, onClose }: Props) {
               <ControlledField control={control} name="cover_note" type="textarea" label="Cover Note" rows={3} maxLength={5000} className="sm:col-span-2" />
               <Button variant="bare" type="submit" className="hidden" />
             </form>
+
+            {editing && (
+              <div className="mt-4 grid gap-4 border-t border-border pt-4">
+                <CandidateNotesPanel candidateId={editing.id} canEdit={canEdit} />
+                <CandidateSkillZonePanel candidateId={editing.id} canEdit={canEdit} />
+              </div>
+            )}
           </DialogContent>
         )}
       </Dialog>

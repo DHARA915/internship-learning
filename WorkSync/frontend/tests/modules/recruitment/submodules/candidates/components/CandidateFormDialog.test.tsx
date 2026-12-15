@@ -11,6 +11,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidateMutations: () => ({ create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: state.update, isPending: false } }),
+  useCandidateNotes: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useCandidateSkillZones: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
+  useCandidateNoteMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+  useCandidateSkillZoneMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitments: () => ({ data: { data: state.recruitments, total: state.recruitments.length, page: 1, per_page: 100 } }),
@@ -58,6 +62,12 @@ describe('Add Candidate', () => {
     expect(await screen.findByText("Enter the candidate's name")).toBeInTheDocument();
     expect(screen.getByText('Attach the resume')).toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('has no Notes or Skill Zone yet — the candidate has not been saved', () => {
+    render(<CandidateFormDialog target={{ mode: 'create' }} onClose={onClose} canEdit />);
+    expect(screen.queryByText(/^Notes/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Skill Zone/)).not.toBeInTheDocument();
   });
 
   it('sends the exact payload with the resume attached', async () => {
@@ -109,12 +119,21 @@ describe('Edit Candidate', () => {
     expect(screen.getByLabelText(/Name/)).toHaveValue('Nina Patel');
     expect(screen.getByText(/Backend Engineer - Round 1 — Applied/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Recruitment/)).not.toBeInTheDocument();
+    expect(screen.getByText('Notes (0)')).toBeInTheDocument();
+    expect(screen.getByText('Skill Zone (0)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add Note' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
       body: { name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, ...NEW_FIELDS },
       file: null,
     });
+  });
+
+  it('offers to add a Note and a Skill Zone entry when the viewer can edit', () => {
+    render(<CandidateFormDialog target={{ mode: 'edit', row: CANDIDATE }} onClose={onClose} canEdit />);
+    expect(screen.getByRole('button', { name: 'Add Note' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add To Skill Zone' })).toBeInTheDocument();
   });
 
   it('a rejected status requires a reason before saving', async () => {
