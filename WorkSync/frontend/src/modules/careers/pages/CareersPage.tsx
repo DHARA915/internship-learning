@@ -72,7 +72,11 @@ export default function CareersPage() {
               <FilterIcon className="size-4" /> Filter
             </Button>
           </div>
-          <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
+          {chips.length > 0 && (
+            <div className="mt-3 flex justify-start">
+              <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
+            </div>
+          )}
         </div>
 
         <div className="mt-8">

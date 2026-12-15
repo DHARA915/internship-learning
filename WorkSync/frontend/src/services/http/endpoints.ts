@@ -120,6 +120,7 @@ export const endpoints = {
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
   recruitment: {
+    dashboard: '/recruitment/dashboard',
     sources: '/recruitment/sources',
     rejectionReasons: '/recruitment/rejection-reasons',
     stageTemplates: '/recruitment/stage-templates',

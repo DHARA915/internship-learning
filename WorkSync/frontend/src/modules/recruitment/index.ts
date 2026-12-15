@@ -23,3 +23,5 @@ export type {
 } from './submodules/interviews/types/interview.types';
 export { NameFormDialog } from './shared/NameFormDialog';
 export type { NameRow } from './shared/lookup.types';
+export { recruitmentDashboardService } from './submodules/dashboard/services/dashboard.service';
+export type { RecentHire, RecruitmentDashboard, UpcomingInterview } from './submodules/dashboard/types/dashboard.types';

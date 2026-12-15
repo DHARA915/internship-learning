@@ -188,3 +188,16 @@ export interface Interview {
   panelist_names: string | null;
   created_at: string;
 }
+
+/** Recruitment → Dashboard: open jobs, applications, hires, the funnel (candidates by current stage type) and interviews. Company-wide (HR only). */
+export interface RecruitmentDashboard {
+  today: string;
+  open_jobs: { open: number; draft: number; closed: number; published: number };
+  applications: { total: number; this_month: number };
+  hires: { total: number; this_month: number };
+  funnel: { stage_type: StageType; count: number }[];
+  interviews_upcoming: number;
+  year: { year: number; applications_by_month: { month: number; count: number }[] };
+  upcoming_interviews: { id: number; candidate_name: string; recruitment_title: string; scheduled_at: string; mode: InterviewMode }[];
+  recent_hires: { id: number; name: string; recruitment_title: string; hired_at: string }[];
+}

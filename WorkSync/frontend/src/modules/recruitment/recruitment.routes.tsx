@@ -1,5 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router';
-import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
+import { recruitmentDashboardRoutes } from './submodules/dashboard/dashboard.routes';
 import { configurationRoutes } from './submodules/configuration/configuration.routes';
 import { skillZoneRoutes } from './submodules/skill-zone/skill-zone.routes';
 import { openJobRoutes } from './submodules/open-jobs/open-jobs.routes';
@@ -8,18 +8,13 @@ import { candidateRoutes } from './submodules/candidates/candidates.routes';
 import { pipelineRoutes } from './submodules/pipeline/pipeline.routes';
 import { interviewRoutes } from './submodules/interviews/interviews.routes';
 
-/** A page whose submodule is not built yet: a placeholder, guarded by the permission it will use. */
-const comingSoon = (path: string, crumb: string, permission: PermissionReq): RouteObject => ({
-  path, handle: { crumb, to: `/recruitment/${path}`, permission }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }),
-});
-
-/** Recruitment module base route: /recruitment/*. Each submodule replaces its placeholder with its own routes as it is built. */
+/** Recruitment module base route: /recruitment/*. Each submodule brings its own routes. */
 export const recruitmentRoutes: RouteObject = {
   path: 'recruitment',
   handle: { crumb: 'Recruitment', to: '/recruitment/dashboard' },
   children: [
     { index: true, element: <Navigate to="dashboard" replace /> },
-    comingSoon('dashboard', 'Dashboard', P.recruitmentDashboard.view),
+    ...recruitmentDashboardRoutes,
     ...openJobRoutes,
     ...recruitmentsRoutes,
     ...candidateRoutes,

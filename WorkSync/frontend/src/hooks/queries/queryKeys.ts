@@ -93,6 +93,7 @@ export const queryKeys = {
   },
   recruitment: {
     all: ['recruitment'] as const,
+    dashboard: () => [...queryKeys.recruitment.all, 'dashboard'] as const,
     list: (resource: string, params: object) => [...queryKeys.recruitment.all, resource, params] as const,
     openJobs: (params: object) => [...queryKeys.recruitment.all, 'open-jobs', params] as const,
     openJob: (id: number) => [...queryKeys.recruitment.all, 'open-job', id] as const,
