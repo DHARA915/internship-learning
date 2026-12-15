@@ -6,17 +6,12 @@ import { StageFormDialog } from '@/modules/recruitment/submodules/recruitments/c
 import type { RecruitmentStage } from '@/modules/recruitment';
 
 const state = vi.hoisted(() => ({
-  createStage: vi.fn(), updateStage: vi.fn(), createTemplate: vi.fn(),
+  createStage: vi.fn(), updateStage: vi.fn(),
   candidates: [{ id: 5, name: 'Daniel Nguyen', badge_id: null, photo_url: null, department_id: null }],
-  templates: [{ id: 1, name: 'Technical Interview', stage_type: 'interview' as const, sequence: 3, created_at: '' }],
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitmentMutations: () => ({ createStage: { mutate: state.createStage, isPending: false }, updateStage: { mutate: state.updateStage, isPending: false } }),
   useStageManagerCandidates: () => ({ data: state.candidates }),
-}));
-vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
-  useRecruitmentList: () => ({ data: state.templates }),
-  useRecruitmentListMutations: () => ({ create: { mutateAsync: state.createTemplate, isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({
   useEmployeeLookups: () => ({ data: { departments: [], jobPositions: [], jobRoles: [], shifts: [], employeeTypes: [], workTypes: [], companies: [] } }),
@@ -36,23 +31,9 @@ describe('Add stage', () => {
     expect(await screen.findByRole('option', { name: 'Daniel Nguyen' })).toBeInTheDocument();
   });
 
-  it('picking a stage template fills the name and type, which stay editable', async () => {
+  it('has no stage template picker — just its own Stage Name and Stage Type', () => {
     render(<StageFormDialog target={{ mode: 'create', recruitmentId: 2 }} onClose={onClose} />);
-    await pick(/Use A Stage Template/, 'Technical Interview');
-    expect(screen.getByLabelText(/Stage Name/)).toHaveValue('Technical Interview');
-    await userEvent.clear(screen.getByLabelText(/Stage Name/));
-    await userEvent.type(screen.getByLabelText(/Stage Name/), 'Technical Interview — Round 2');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(state.createStage).toHaveBeenCalledWith({
-      id: 2, body: { name: 'Technical Interview — Round 2', stage_type: 'interview', manager_ids: [] },
-    }, expect.anything());
-  });
-
-  it('"Create stage template" opens the Stage Templates form', async () => {
-    render(<StageFormDialog target={{ mode: 'create', recruitmentId: 2 }} onClose={onClose} />);
-    await userEvent.click(screen.getByRole('combobox', { name: /Use A Stage Template/ }));
-    await userEvent.click(await screen.findByRole('option', { name: /Create stage template/ }));
-    expect(await screen.findByText('Create Stage Template')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Use A Stage Template/ })).not.toBeInTheDocument();
   });
 
   it('shows what is missing under each field and sends nothing', async () => {
