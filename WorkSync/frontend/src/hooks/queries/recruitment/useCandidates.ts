@@ -45,7 +45,7 @@ export function useCandidateSkillZoneMutations(candidateId: number) {
   const queryClient = useQueryClient();
   const setEntries = (entries: Awaited<ReturnType<typeof candidateService.listSkillZones>>) => queryClient.setQueryData(queryKeys.recruitment.candidateSkillZones(candidateId), entries);
   return {
-    add: useMutation({ mutationFn: (input: { skillZoneId: number; reason: string | null }) => candidateService.addSkillZone(candidateId, input.skillZoneId, input.reason), onSuccess: setEntries }),
+    add: useMutation({ mutationFn: (skillZoneId: number) => candidateService.addSkillZone(candidateId, skillZoneId), onSuccess: setEntries }),
     remove: useMutation({ mutationFn: (entryId: number) => candidateService.removeSkillZone(entryId), onSuccess: setEntries }),
   };
 }

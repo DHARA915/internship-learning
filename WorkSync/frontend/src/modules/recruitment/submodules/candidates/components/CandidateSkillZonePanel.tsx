@@ -10,7 +10,6 @@ import type { CandidateSkillZone } from '../types/candidate.types';
 import { CandidateSkillZoneFormDialog } from './CandidateSkillZoneFormDialog';
 
 const COLUMNS: DataTableColumn<CandidateSkillZone>[] = [
-  { key: 'reason', header: 'Reason', width: 220, text: (entry) => entry.reason ?? '-' },
   { key: 'added_by', header: 'Added By', width: 150, text: (entry) => entry.added_by_name ?? '-' },
   { key: 'added_on', header: 'Added On', width: 160, text: (entry) => formatDateTime(entry.added_on) },
 ];

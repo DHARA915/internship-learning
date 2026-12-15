@@ -58,6 +58,5 @@ export type CandidateNoteValues = z.infer<typeof candidateNoteSchema>;
 /** Adding a candidate to a skill zone pool. */
 export const candidateSkillZoneSchema = z.object({
   skill_zone_id: z.string().min(1, 'Choose a skill zone'),
-  reason: z.string().trim().max(1000, 'Use at most 1000 characters'),
 });
 export type CandidateSkillZoneValues = z.infer<typeof candidateSkillZoneSchema>;

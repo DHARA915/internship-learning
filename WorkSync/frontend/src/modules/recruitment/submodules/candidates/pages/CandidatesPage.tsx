@@ -9,6 +9,8 @@ import { useCandidateMutations, useCandidates, useCandidateUsage } from '@/hooks
 import { useRecruitments } from '@/hooks/queries/recruitment/useRecruitments';
 import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
 import { queryKeys } from '@/hooks/queries/queryKeys';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -17,7 +19,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
-import { STATE_LOOK } from '@/components/common/stateColors';
+import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { sourceList } from '@/modules/recruitment';
 import { InterviewsPanel } from '@/modules/recruitment/submodules/interviews/components/InterviewsPanel';
@@ -27,6 +29,10 @@ import { CandidateSkillZonePanel } from '../components/CandidateSkillZonePanel';
 import { CANDIDATE_COLUMNS, CANDIDATE_PRIMARY_COLUMN, candidateFilterSections } from '../constants/candidate.columns';
 import { CANDIDATE_QUICK_FILTERS, CANDIDATE_STATUS } from '../constants/candidate.status';
 import type { Candidate, CandidateStatus } from '../types/candidate.types';
+
+const SUMMARY_KEYS = ['recruitment', 'stage', 'source', 'applied_on'];
+const PERSONAL_KEYS = ['email', 'phone', 'gender', 'dob', 'portfolio', 'address', 'referred_by'];
+const byKeys = (keys: string[]) => CANDIDATE_COLUMNS.filter((column) => keys.includes(column.key));
 
 const CANDIDATES_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 const HIDDEN_COLUMNS = ['gender', 'dob', 'portfolio', 'address', 'referred_by'];
@@ -92,26 +98,49 @@ export default function CandidatesPage() {
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Candidates" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
       {viewed && (
         <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
-          facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}
+          heading={{ title: viewed.name, subtitle: `${viewed.recruitment_title} — ${viewed.stage_name}`, badge: <Badge tone={STATE_TONE[CANDIDATE_STATUS[viewed.status].state]}>{CANDIDATE_STATUS[viewed.status].label}</Badge>, look: 'person' }}
+          facts={factsFromColumns(byKeys(SUMMARY_KEYS), viewed)} layout="compact"
           actions={[
             allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
             allowed.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
           ]}>
-          <div className="grid gap-4">
-            <p className="text-sm">
+          <Tabs key={viewed.id} defaultValue="personal" className="mt-4">
+            <TabsList look="sub" aria-label="Candidate sections">
+              <TabsTrigger look="sub" value="personal">Personal Info</TabsTrigger>
+              <TabsTrigger look="sub" value="resume">Resume</TabsTrigger>
+              <TabsTrigger look="sub" value="skills">Skill Zone</TabsTrigger>
+              <TabsTrigger look="sub" value="notes">Notes</TabsTrigger>
+              {can(P.interview.view) && <TabsTrigger look="sub" value="interviews">Interviews</TabsTrigger>}
+            </TabsList>
+            <TabsContent value="personal" className="mt-4">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                {factsFromColumns(byKeys(PERSONAL_KEYS), viewed).map((fact) => (
+                  <div key={fact.label} className="min-w-0"><dt className="text-xs text-text-soft">{fact.label}</dt><dd className="mt-0.5 text-sm font-medium break-words">{fact.value ?? '-'}</dd></div>
+                ))}
+              </dl>
+            </TabsContent>
+            <TabsContent value="resume" className="mt-4 grid gap-3 text-sm">
               <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View resume</a>
-              {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}
-            </p>
-            {viewed.status === 'rejected' && viewed.rejection_reason_name && (
-              <p className="text-sm text-text-soft">Rejection reason: <span className="text-text">{viewed.rejection_reason_name}</span></p>
+              {viewed.cover_note && <p className="text-text-soft"><span className="font-medium text-text">Cover note: </span>{viewed.cover_note}</p>}
+              {viewed.status === 'rejected' && viewed.rejection_reason_name && (
+                <p className="text-text-soft">Rejection reason: <span className="text-text">{viewed.rejection_reason_name}</span></p>
+              )}
+            </TabsContent>
+            <TabsContent value="skills" className="mt-4">
+              <CandidateSkillZonePanel candidateId={viewed.id} canEdit={allowed.edit} />
+            </TabsContent>
+            <TabsContent value="notes" className="mt-4">
+              <CandidateNotesPanel candidateId={viewed.id} canEdit={allowed.edit} />
+            </TabsContent>
+            {can(P.interview.view) && (
+              <TabsContent value="interviews" className="mt-4">
+                <InterviewsPanel candidateId={viewed.id} candidateName={viewed.name} canSchedule={can(P.interview.create)} />
+              </TabsContent>
             )}
-            <CandidateNotesPanel candidateId={viewed.id} canEdit={allowed.edit} />
-            <CandidateSkillZonePanel candidateId={viewed.id} canEdit={allowed.edit} />
-            {can(P.interview.view) && <InterviewsPanel candidateId={viewed.id} candidateName={viewed.name} canSchedule={can(P.interview.create)} />}
-          </div>
+          </Tabs>
         </RecordDetailDialog>
       )}
-      <CandidateFormDialog target={form} onClose={() => setForm(null)} canEdit={allowed.edit} />
+      <CandidateFormDialog target={form} onClose={() => setForm(null)} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
         loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
         blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

@@ -88,27 +88,31 @@ describe('Candidates list', () => {
     expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
   });
 
-  it('Add opens the form; clicking a row opens the details window with Notes and Skill Zone', async () => {
+  it('Add opens the form; clicking a row opens the tabbed profile window with Skill Zone and Notes tabs', async () => {
     render(<CandidatesPage />);
     await userEvent.click(screen.getByRole('button', { name: /Add Candidate/ }));
     expect(screen.getByRole('dialog', { name: 'Add Candidate' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await userEvent.click(screen.getByText('Raj Shah'));
     expect(screen.getByRole('dialog', { name: 'Raj Shah' })).toBeInTheDocument();
-    expect(screen.getByText('Notes (0)')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Skill Zone' }));
     expect(screen.getByText('Skill Zone (0)')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Notes' }));
+    expect(screen.getByText('Notes (0)')).toBeInTheDocument();
   });
 
-  it('hides Interviews from a viewer without that permission', async () => {
+  it('hides the Interviews tab from a viewer without that permission', async () => {
     render(<CandidatesPage />);
     await userEvent.click(screen.getByText('Raj Shah'));
-    expect(screen.queryByText(/Interviews/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Interviews' })).not.toBeInTheDocument();
   });
 
-  it('shows Interviews, with Schedule, when the viewer holds that permission', async () => {
+  it('shows an Interviews tab, with Schedule, when the viewer holds that permission', async () => {
     state.grants = { ...MANAGER, 'recruitment.interview.view': 'all', 'recruitment.interview.create': 'all' };
     render(<CandidatesPage />);
     await userEvent.click(screen.getByText('Raj Shah'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Interviews' }));
     expect(screen.getByText('Interviews (0)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Schedule Interview' })).toBeInTheDocument();
   });

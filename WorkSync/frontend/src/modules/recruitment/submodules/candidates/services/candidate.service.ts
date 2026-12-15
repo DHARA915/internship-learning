@@ -29,8 +29,8 @@ export const candidateService = {
   async removeNote(noteId: number): Promise<CandidateNote[]> { return (await httpClient.delete<CandidateNote[]>(api.candidateNote(noteId))).data; },
 
   async listSkillZones(id: number): Promise<CandidateSkillZone[]> { return (await httpClient.get<CandidateSkillZone[]>(api.candidateSkillZones(id))).data; },
-  async addSkillZone(id: number, skillZoneId: number, reason: string | null): Promise<CandidateSkillZone[]> {
-    return (await httpClient.post<CandidateSkillZone[]>(api.candidateSkillZones(id), { skill_zone_id: skillZoneId, reason })).data;
+  async addSkillZone(id: number, skillZoneId: number): Promise<CandidateSkillZone[]> {
+    return (await httpClient.post<CandidateSkillZone[]>(api.candidateSkillZones(id), { skill_zone_id: skillZoneId })).data;
   },
   async removeSkillZone(entryId: number): Promise<CandidateSkillZone[]> { return (await httpClient.delete<CandidateSkillZone[]>(api.candidateSkillZone(entryId))).data; },
 };
