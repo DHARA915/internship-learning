@@ -5,6 +5,7 @@ import { userRepository } from '../../../../src/repositories/auth/auth.user.repo
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { openJobRepository } from '../../../../src/repositories/recruitment/recruitment.openJob.repository.js';
 import { recruitmentRepository } from '../../../../src/repositories/recruitment/recruitment.recruitment.repository.js';
+import { openJobService } from '../../../../src/services/recruitment/recruitment.openJob.service.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { adminUser } from '../../../fixtures/users.js';
 
@@ -14,7 +15,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/recruitment/recruitment.openJob.repository.js', () => ({
   openJobRepository: {
     list: vi.fn(), findById: vi.fn(), codeTaken: vi.fn(), nextCode: vi.fn(), create: vi.fn(), update: vi.fn(), setPublished: vi.fn(), remove: vi.fn(),
-    departmentExists: vi.fn(), jobPositionExists: vi.fn(),
+    departmentExists: vi.fn(), jobPositionExists: vi.fn(), dueToClose: vi.fn(), closeExpired: vi.fn(),
   },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
@@ -162,5 +163,31 @@ describe('Open Jobs: rules', () => {
     expect((await (await signedIn()).get('/api/recruitment/open-jobs/9')).status).toBe(404);
     expect((await (await signedIn()).put('/api/recruitment/open-jobs/9').send(FORM)).status).toBe(404);
     expect((await (await signedIn()).delete('/api/recruitment/open-jobs/9')).status).toBe(404);
+  });
+});
+
+describe('the auto-close job: jobs past their closing date', () => {
+  it('closes every due job and its own open recruitment', async () => {
+    jobs.dueToClose.mockResolvedValue([{ id: 1, title: 'Product Designer' }, { id: 2, title: 'Sales Executive' }]);
+    recruitments.closeOpenForJob.mockResolvedValueOnce([11]).mockResolvedValueOnce([]);
+    const publish = vi.spyOn(liveEvents, 'publish');
+
+    const closed = await openJobService.closeExpired();
+
+    expect(closed).toBe(2);
+    expect(jobs.closeExpired).toHaveBeenCalledWith(1);
+    expect(jobs.closeExpired).toHaveBeenCalledWith(2);
+    expect(recruitments.closeOpenForJob).toHaveBeenCalledWith(1);
+    expect(recruitments.closeOpenForJob).toHaveBeenCalledWith(2);
+    expect(publish).toHaveBeenCalledWith('recruitment');
+  });
+
+  it('does nothing, and tells nobody, when no job is due', async () => {
+    jobs.dueToClose.mockResolvedValue([]);
+    const publish = vi.spyOn(liveEvents, 'publish');
+
+    expect(await openJobService.closeExpired()).toBe(0);
+    expect(jobs.closeExpired).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
   });
 });

@@ -17,8 +17,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const onClose = vi.fn();
 const RECRUITMENT: Recruitment = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, title: 'Backend Engineer',
-  description: 'Hiring drive', start_date: '2027-02-01', end_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_closing_date: '2027-03-01', title: 'Backend Engineer',
+  description: 'Hiring drive', start_date: '2027-02-01', status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
 };
 const CREATE_TARGET = { mode: 'create' as const, openJobId: 9, jobTitle: 'Backend Engineer', jobVacancies: 2, jobClosingDate: '2027-03-01' };
 
@@ -33,15 +33,16 @@ describe('Open recruitment', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('starts prefilled from the job (title, vacancies disabled, end date) and sends the exact payload', async () => {
+  it('starts prefilled from the job (title, vacancies and the job\'s own closing date, all disabled) and sends the exact payload', async () => {
     render(<RecruitmentFormDialog target={CREATE_TARGET} onClose={onClose} />);
     expect(screen.getByLabelText(/Title/)).toHaveValue('Backend Engineer');
     expect(screen.getByLabelText(/Vacancies/)).toHaveValue(2);
     expect(screen.getByLabelText(/Vacancies/)).toBeDisabled();
-    expect(screen.getByLabelText(/Application Deadline/)).toHaveValue('2027-03-01');
+    expect(screen.getByLabelText(/Application Deadline/)).toHaveValue('Mar. 1, 2027');
+    expect(screen.getByLabelText(/Application Deadline/)).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
-      title: 'Backend Engineer', description: null, start_date: expect.any(String), end_date: '2027-03-01', manager_ids: [], open_job_id: 9,
+      title: 'Backend Engineer', description: null, start_date: expect.any(String), manager_ids: [], open_job_id: 9,
     }, expect.anything());
   });
 
@@ -64,7 +65,7 @@ describe('Edit recruitment', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', end_date: null, manager_ids: [], status: 'open' },
+      body: { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [], status: 'open' },
     }, expect.anything());
   });
 });

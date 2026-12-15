@@ -41,11 +41,11 @@ async function signedIn(...keys: string[]) {
 }
 
 const RECRUITMENT = {
-  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, title: 'Backend Engineer',
-  description: 'Hiring drive', start_date: '2027-02-01', end_date: null, status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
+  id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, open_job_closing_date: null, title: 'Backend Engineer',
+  description: 'Hiring drive', start_date: '2027-02-01', status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
 };
-const FORM = { open_job_id: 9, title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', end_date: null, manager_ids: [3] };
-const EDIT_FORM = { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', end_date: null, status: 'open', manager_ids: [3] };
+const FORM = { open_job_id: 9, title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [3] };
+const EDIT_FORM = { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', status: 'open', manager_ids: [3] };
 
 const STAGE = { id: 1, recruitment_id: 1, name: 'Applied', stage_type: 'initial' as const, sequence: 1, manager_ids: [], created_at: '2027-01-15T09:00:00Z' };
 const STAGE_FORM = { name: 'Applied', stage_type: 'initial', manager_ids: [] };
@@ -128,20 +128,6 @@ describe('Recruitments: rules', () => {
     expect(publish).toHaveBeenCalledWith('recruitment');
   });
 
-  it('defaults the end date to the job\'s closing date when none is sent', async () => {
-    recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: '2027-03-01' });
-    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: null });
-    expect(res.status).toBe(201);
-    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ end_date: '2027-03-01' }), [3], 5);
-  });
-
-  it('keeps an explicitly chosen end date rather than the job\'s closing date', async () => {
-    recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: '2027-03-01' });
-    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: '2027-05-01' });
-    expect(res.status).toBe(201);
-    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ end_date: '2027-05-01' }), [3], 5);
-  });
-
   it('refuses a job that is not open', async () => {
     recruitments.openJob.mockResolvedValue({ id: 9, status: 'draft', closing_date: null });
     const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
@@ -161,12 +147,6 @@ describe('Recruitments: rules', () => {
     const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
     expect(res.status).toBe(422);
     expect(res.body.errors.manager_ids).toMatch(/no longer exists/);
-  });
-
-  it('refuses an end date before the start date', async () => {
-    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, end_date: '2027-01-01' });
-    expect(res.status).toBe(422);
-    expect(res.body.errors.end_date).toMatch(/cannot be before/);
   });
 
   it('refuses a start date in the past when opening a recruitment', async () => {

@@ -74,4 +74,14 @@ export const openJobRepository = {
   async jobPositionExists(id: number): Promise<boolean> {
     return !!(await db('job_positions').where({ id }).first('id'));
   },
+
+  /** Open jobs whose closing date has already passed, for the auto-close job. */
+  async dueToClose(today: string): Promise<{ id: number; title: string }[]> {
+    return db('open_jobs').where({ status: 'open' }).where('closing_date', '<', today).select('id', 'title');
+  },
+
+  /** Closes an expired job: takes it off the careers page and marks it closed. */
+  async closeExpired(id: number): Promise<void> {
+    await db('open_jobs').where({ id }).update({ status: 'closed', is_published: false, updated_at: db.fn.now() });
+  },
 };

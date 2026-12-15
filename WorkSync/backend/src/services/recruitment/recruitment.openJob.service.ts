@@ -6,7 +6,7 @@ import { recruitmentRepository } from '../../repositories/recruitment/recruitmen
 import { openJobPublishSchema, openJobSchema, type OpenJobQuery } from '../../validators/recruitment/recruitment.openJob.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { audit, recruitmentChanged } from './recruitment.shared.js';
+import { audit, auditSystem, recruitmentChanged } from './recruitment.shared.js';
 
 const keys = PERMISSION_KEYS.openJob;
 
@@ -98,5 +98,18 @@ export const openJobService = {
     await audit(actor, 'open_job', 'delete', id, { title: job.title, code: job.code });
     recruitmentChanged();
     return { id };
+  },
+
+  /** The auto-close job: every Open job whose closing date has passed is closed (taken off the careers page), which also closes its own still-open recruitment. */
+  async closeExpired(): Promise<number> {
+    const due = await repo.dueToClose(today());
+    for (const job of due) {
+      await repo.closeExpired(job.id);
+      const closedRecruitmentIds = await recruitmentRepository.closeOpenForJob(job.id);
+      await auditSystem('open_job', 'auto_close', job.id, { title: job.title });
+      for (const recruitmentId of closedRecruitmentIds) await auditSystem('recruitment', 'auto_close', recruitmentId, { reason: 'its job\'s closing date passed' });
+    }
+    if (due.length) recruitmentChanged();
+    return due.length;
   },
 };

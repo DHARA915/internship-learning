@@ -45,7 +45,7 @@ export function RecruitmentStagesPanel({ recruitmentId, can }: Props) {
       summary={<h3 className="mb-2 text-sm font-semibold">Pipeline Stages ({rows.length})</h3>}
       createLabel="Add Stage" onCreate={can.edit ? () => setForm({ mode: 'create', recruitmentId }) : undefined}
       rows={rows} loading={stages.isPending} error={stages.isError ? (stages.error as Error) : null} onRetry={() => void stages.refetch()}
-      primaryColumn={SEQUENCE_COLUMN} columns={[{ key: 'name', header: 'Name', width: 180, text: (stage) => stage.name }, TYPE_COLUMN, MANAGERS_COLUMN]}
+      primaryColumn={SEQUENCE_COLUMN} columns={[TYPE_COLUMN, MANAGERS_COLUMN]}
       onReorderRows={can.edit ? reorder : undefined}
       emptyTitle="This recruitment has no stages yet."
       rowActions={anyAction ? (stage) => (

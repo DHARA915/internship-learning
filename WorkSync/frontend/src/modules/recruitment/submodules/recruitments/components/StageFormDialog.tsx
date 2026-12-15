@@ -15,8 +15,8 @@ import type { RecruitmentStage, RecruitmentStageBody } from '../types/recruitmen
 
 export type StageFormTarget = { mode: 'create'; recruitmentId: number } | { mode: 'edit'; stage: RecruitmentStage } | null;
 
-const EMPTY: RecruitmentStageValues = { name: '', stage_type: '', sequence: '', manager_ids: [] };
-const valuesOf = (stage: RecruitmentStage): RecruitmentStageValues => ({ name: stage.name, stage_type: stage.stage_type, sequence: String(stage.sequence), manager_ids: stage.manager_ids.map(String) });
+const EMPTY: RecruitmentStageValues = { name: '', stage_type: '', manager_ids: [] };
+const valuesOf = (stage: RecruitmentStage): RecruitmentStageValues => ({ name: stage.name, stage_type: stage.stage_type, manager_ids: stage.manager_ids.map(String) });
 
 /** Add or edit one pipeline stage of a recruitment. The first stage must be "Initial" and the last "Hired" — the server checks this and explains if it would break. */
 export function StageFormDialog({ target, onClose }: { target: StageFormTarget; onClose: () => void }) {
@@ -38,8 +38,7 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
 
   const submit = handleSubmit((values) => {
     const body: RecruitmentStageBody = {
-      name: values.name.trim(), stage_type: values.stage_type as RecruitmentStage['stage_type'], sequence: values.sequence ? Number(values.sequence) : undefined,
-      manager_ids: values.manager_ids.map(Number),
+      name: values.name.trim(), stage_type: values.stage_type as RecruitmentStage['stage_type'], manager_ids: values.manager_ids.map(Number),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.updateStage.mutate({ stageId: editing.id, body }, { onSuccess: () => { toast.success(`Stage "${body.name}" updated.`); onClose(); }, onError: fail });
@@ -52,7 +51,6 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         <ControlledField control={control} name="name" type="text" label="Stage Name" required maxLength={100} placeholder="Technical Interview" className="sm:col-span-2" />
         <ControlledField control={control} name="stage_type" type="select" label="Stage Type" required options={STAGE_TYPE_OPTIONS} placeholder="Select type" />
-        <ControlledField control={control} name="sequence" type="number" label="Order" placeholder="Leave empty to add last" />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
           <EmployeesField id="stage-managers" label="Stage Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
             helperText="They see and work the candidates in this stage." />

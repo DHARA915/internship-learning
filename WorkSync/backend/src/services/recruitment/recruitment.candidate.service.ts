@@ -17,14 +17,14 @@ import { audit, recruitmentChanged } from './recruitment.shared.js';
 
 const keys = PERMISSION_KEYS.candidate;
 
-/** A candidate can only be added while today falls inside the recruitment's own application window (either end left open means no limit there). */
-function checkApplicationWindow(recruitment: { start_date: string | null; end_date: string | null }) {
+/** A candidate can only be added while today falls inside the recruitment's own application window (its start date) and before its job's closing date — either left open means no limit there. */
+function checkApplicationWindow(recruitment: { start_date: string | null; open_job_closing_date: string | null }) {
   const now = today();
   if (recruitment.start_date && now < recruitment.start_date) {
     throw AppError.conflict(`Applications for this recruitment don't open until ${formatDay(recruitment.start_date)}.`);
   }
-  if (recruitment.end_date && now > recruitment.end_date) {
-    throw AppError.conflict(`Applications for this recruitment closed on ${formatDay(recruitment.end_date)}.`);
+  if (recruitment.open_job_closing_date && now > recruitment.open_job_closing_date) {
+    throw AppError.conflict(`Applications for this recruitment closed on ${formatDay(recruitment.open_job_closing_date)}.`);
   }
 }
 const NOT_FOUND = 'This candidate no longer exists. Reload the list to see the current ones.';

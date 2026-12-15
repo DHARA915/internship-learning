@@ -55,10 +55,10 @@ export interface Recruitment {
   open_job_title: string;
   open_job_is_published: boolean;
   open_job_vacancies: number;
+  open_job_closing_date: string | null;
   title: string;
   description: string | null;
   start_date: string | null;
-  end_date: string | null;
   status: RecruitmentStatus;
   closed_at: string | null;
   manager_ids: number[];

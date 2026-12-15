@@ -67,9 +67,9 @@ export const candidateRepository = {
       .orderBy('c.created_at', 'asc') as unknown as Promise<Candidate[]>;
   },
 
-  async recruitment(id: number): Promise<{ id: number; status: string; open_job_is_published: boolean; start_date: string | null; end_date: string | null } | undefined> {
+  async recruitment(id: number): Promise<{ id: number; status: string; open_job_is_published: boolean; start_date: string | null; open_job_closing_date: string | null } | undefined> {
     return db('recruitments as r').join('open_jobs as j', 'j.id', 'r.open_job_id').where('r.id', id)
-      .first('r.id', 'r.status', 'j.is_published as open_job_is_published', 'r.start_date', 'r.end_date');
+      .first('r.id', 'r.status', 'j.is_published as open_job_is_published', 'r.start_date', 'j.closing_date as open_job_closing_date');
   },
 
   /** The recruitment's current initial stage (where every new candidate starts). */

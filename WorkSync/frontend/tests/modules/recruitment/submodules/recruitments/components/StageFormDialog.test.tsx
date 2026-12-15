@@ -17,7 +17,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const pick = async (name: RegExp, option: string) => { await userEvent.click(screen.getByRole('combobox', { name })); await userEvent.click(await screen.findByRole('option', { name: option })); };
 const onClose = vi.fn();
-const STAGE: RecruitmentStage = { id: 1, recruitment_id: 2, name: 'Applied', stage_type: 'initial', sequence: 1, manager_ids: [], created_at: '' };
+const STAGE: RecruitmentStage = { id: 1, recruitment_id: 2, name: 'Applied', stage_type: 'initial', sequence: 1, manager_ids: [], created_at: '' }; // sequence is set by dragging, not this form
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -30,23 +30,23 @@ describe('Add stage', () => {
     expect(state.createStage).not.toHaveBeenCalled();
   });
 
-  it('sends the exact payload, with no order so it is added last', async () => {
+  it('sends the exact payload (it is always added last; drag it to reorder)', async () => {
     render(<StageFormDialog target={{ mode: 'create', recruitmentId: 2 }} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText(/Stage Name/), '  Technical Interview ');
     await pick(/Stage Type/, 'Interview');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.createStage).toHaveBeenCalledWith({
-      id: 2, body: { name: 'Technical Interview', stage_type: 'interview', sequence: undefined, manager_ids: [] },
+      id: 2, body: { name: 'Technical Interview', stage_type: 'interview', manager_ids: [] },
     }, expect.anything());
   });
 
   it('shows the server\'s message under its field and stays open', async () => {
-    state.createStage.mockImplementation((_body: unknown, handlers: { onError: (error: Error) => void }) => handlers.onError(new ApiError('Please correct the highlighted fields', 422, { sequence: 'Order 1 is already used by "Applied".' })));
+    state.createStage.mockImplementation((_body: unknown, handlers: { onError: (error: Error) => void }) => handlers.onError(new ApiError('Please correct the highlighted fields', 422, { name: 'This recruitment already has a stage named "Technical Interview".' })));
     render(<StageFormDialog target={{ mode: 'create', recruitmentId: 2 }} onClose={onClose} />);
-    await userEvent.type(screen.getByLabelText(/Stage Name/), 'X');
+    await userEvent.type(screen.getByLabelText(/Stage Name/), 'Technical Interview');
     await pick(/Stage Type/, 'Interview');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText(/already used by/)).toBeInTheDocument();
+    expect(await screen.findByText(/already has a stage named/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 });
@@ -57,7 +57,7 @@ describe('Edit stage', () => {
     expect(screen.getByLabelText(/Stage Name/)).toHaveValue('Applied');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.updateStage).toHaveBeenCalledWith({
-      stageId: 1, body: { name: 'Applied', stage_type: 'initial', sequence: 1, manager_ids: [] },
+      stageId: 1, body: { name: 'Applied', stage_type: 'initial', manager_ids: [] },
     }, expect.anything());
   });
 });

@@ -9,7 +9,7 @@ const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider cl
 
 const OPEN: Recruitment = {
   id: 1, open_job_id: 9, open_job_title: 'Backend Engineer', open_job_is_published: true, open_job_vacancies: 2, title: 'Round 1', description: null,
-  start_date: null, end_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
+  start_date: null, open_job_closing_date: null, status: 'open', closed_at: null, manager_ids: [], stage_count: 2, created_at: '',
 };
 const CLOSED: Recruitment = { ...OPEN, id: 2, title: 'Round 0', status: 'closed', closed_at: '2027-01-01' };
 

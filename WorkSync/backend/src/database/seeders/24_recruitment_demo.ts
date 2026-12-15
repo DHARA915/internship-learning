@@ -40,8 +40,9 @@ async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: nu
 /**
  * Recruitment demo data (development only): 3 recruitments covering the whole Pipeline board — an open application window with a
  * full pipeline (including a "Rejected" stage and a stage a reporting manager manages, so "own" scope has something to show),
- * one with no end date and no reject stage, and one whose window has already closed (so adding a new candidate there is refused,
- * while its past candidates stay visible) — plus a Draft and a Closed job with no recruitment, for the Open Jobs screen's own states.
+ * one with no closing date on its job and no reject stage, and one whose job's closing date has already passed (so adding a new
+ * candidate there is refused, and the auto-close job closes both the job and the recruitment, while its past candidates stay
+ * visible) — plus a Draft and a Closed job with no recruitment, for the Open Jobs screen's own states.
  * Written only while there are no candidates at all; `npm run db:reset-recruitment` clears the demo and writes it again.
  */
 export async function seed(knex: Knex): Promise<void> {
@@ -77,9 +78,9 @@ export async function seed(knex: Knex): Promise<void> {
     return row.id as number;
   };
 
-  const openRecruitment = async (openJobId: number, title: string, startDate: string | null, endDate: string | null, stages: typeof DEFAULT_STAGES) => {
+  const openRecruitment = async (openJobId: number, title: string, startDate: string | null, stages: typeof DEFAULT_STAGES) => {
     const [recruitmentRow] = await knex('recruitments').insert({
-      open_job_id: openJobId, title, start_date: startDate, end_date: endDate, status: 'open', created_by: createdBy,
+      open_job_id: openJobId, title, start_date: startDate, status: 'open', created_by: createdBy,
     }).returning('id');
     const recruitmentId = recruitmentRow.id as number;
     const stageIds: Record<string, number> = {};
@@ -141,7 +142,7 @@ export async function seed(knex: Knex): Promise<void> {
 
   // --- Recruitment 1: Backend Engineer — open window, full pipeline with a Rejected stage, Interview managed by "manager" (own scope). ---
   const backendJobId = await openJob({ title: 'Backend Engineer', employment_type: 'full_time', vacancies: 2, status: 'open', is_published: true, closing_date: addDays(today(), 60), experience_min: 2, experience_max: 5, location: 'Remote' });
-  const backend = await openRecruitment(backendJobId, 'Backend Engineer', addDays(today(), -20), addDays(today(), 40), STAGES_WITH_REJECTED);
+  const backend = await openRecruitment(backendJobId, 'Backend Engineer', addDays(today(), -20), STAGES_WITH_REJECTED);
   if (hrExecutive) await knex('recruitment_managers').insert({ recruitment_id: backend.recruitmentId, employee_id: hrExecutive.id });
   if (manager) await knex('stage_managers').insert({ stage_id: backend.stageIds.Interview, employee_id: manager.id });
   await addCandidates(backend.recruitmentId, backend.stageIds, [
@@ -162,9 +163,9 @@ export async function seed(knex: Knex): Promise<void> {
     ...bulkCandidates('Hired', 'hired', 5, 30, (offset) => ({ hiredDaysAgo: offset + 1 })),
   ]);
 
-  // --- Recruitment 2: QA Engineer — open-ended window (no end date), default pipeline (no Rejected stage), company-wide ("all") scope only. ---
+  // --- Recruitment 2: QA Engineer — open-ended window (no closing date on its job), default pipeline (no Rejected stage), company-wide ("all") scope only. ---
   const qaJobId = await openJob({ title: 'QA Engineer', employment_type: 'full_time', vacancies: 3, status: 'open', is_published: true, closing_date: addDays(today(), 90), experience_min: 1, experience_max: 4, location: 'Bengaluru' });
-  const qa = await openRecruitment(qaJobId, 'QA Engineer', today(), null, DEFAULT_STAGES);
+  const qa = await openRecruitment(qaJobId, 'QA Engineer', today(), DEFAULT_STAGES);
   await addCandidates(qa.recruitmentId, qa.stageIds, [
     { name: 'Maria Gomez', email: 'maria.gomez@example.com', stage: 'Applied', status: 'applied', source: 'Job Portal', phone: '9820000001', gender: 'Female', dob: '1997-01-17', city: 'Bengaluru', state: 'Karnataka', country: 'India' },
     { name: 'Noah Bennett', email: 'noah.bennett@example.com', stage: 'Screening', status: 'in_progress', source: 'LinkedIn', phone: '9820000002', gender: 'Male', dob: '1991-08-09', portfolioUrl: 'https://portfolio.example.com/noah-bennett', city: 'Chennai', state: 'Tamil Nadu', country: 'India' },
@@ -172,9 +173,9 @@ export async function seed(knex: Knex): Promise<void> {
     { name: 'Priya Nair', email: 'priya.nair@example.com', stage: 'Offer', status: 'in_progress', source: 'Employee Referral', phone: '9820000004', gender: 'Female', dob: '1994-10-02', address: '7 Marine Drive', city: 'Mumbai', state: 'Maharashtra', country: 'India', zip: '400020', referredBy: hrExecutive?.id ?? null },
   ]);
 
-  // --- Recruitment 3: Product Designer — its application window already closed (adding a new candidate now is refused); its past candidates stay. ---
+  // --- Recruitment 3: Product Designer — its job's closing date has already passed, so the auto-close job closes both the job and this recruitment at the next run; its past candidates stay. ---
   const designJobId = await openJob({ title: 'Product Designer', employment_type: 'contract', vacancies: 1, status: 'open', is_published: true, closing_date: addDays(today(), -5), experience_min: 3, experience_max: null, location: 'Hybrid — Bengaluru' });
-  const design = await openRecruitment(designJobId, 'Product Designer', addDays(today(), -30), addDays(today(), -2), DEFAULT_STAGES);
+  const design = await openRecruitment(designJobId, 'Product Designer', addDays(today(), -30), DEFAULT_STAGES);
   await addCandidates(design.recruitmentId, design.stageIds, [
     { name: 'Liam Johnson', email: 'liam.johnson@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 10, phone: '9830000001', gender: 'Male', dob: '1990-03-03', portfolioUrl: 'https://portfolio.example.com/liam-johnson', city: 'Bengaluru', state: 'Karnataka', country: 'India' },
     { name: 'Sophia Turner', email: 'sophia.turner@example.com', stage: 'Screening', status: 'rejected', source: 'Job Portal', rejectionReason: 'Not a culture fit', phone: '9830000002', gender: 'Female', dob: '1996-12-19', city: 'Pune', state: 'Maharashtra', country: 'India' }, // rejected by editing directly, without a Rejected stage to drag into

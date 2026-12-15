@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { formatDate } from '@/utils/date';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useRecruitmentMutations } from '@/hooks/queries/recruitment/useRecruitments';
 import { RECRUITMENT_STATUS_OPTIONS } from '../constants/recruitment.status';
@@ -19,12 +20,12 @@ export type RecruitmentFormTarget =
   | null;
 
 const today = () => new Date().toISOString().slice(0, 10);
-const empty = (jobTitle: string, jobClosingDate: string | null): RecruitmentValues => ({
-  title: jobTitle, description: '', start_date: today(), end_date: jobClosingDate ?? '', status: 'open', manager_ids: [],
+const empty = (jobTitle: string): RecruitmentValues => ({
+  title: jobTitle, description: '', start_date: today(), status: 'open', manager_ids: [],
 });
 const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
   title: recruitment.title, description: recruitment.description ?? '',
-  start_date: recruitment.start_date ?? '', end_date: recruitment.end_date ?? '', status: recruitment.status, manager_ids: recruitment.manager_ids.map(String),
+  start_date: recruitment.start_date ?? '', status: recruitment.status, manager_ids: recruitment.manager_ids.map(String),
 });
 
 /** Opens or edits a recruitment (a hiring drive) for one Open Job. Closing is done through `status`, like Open Jobs. */
@@ -40,9 +41,10 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const editing = target.mode === 'edit' ? target.recruitment : null;
   const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
   const vacancies = target.mode === 'edit' ? target.recruitment.open_job_vacancies : target.jobVacancies;
+  const closingDate = target.mode === 'edit' ? target.recruitment.open_job_closing_date : target.jobClosingDate;
   const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null)), [editing]);
   const { control, handleSubmit, setError } = useForm<RecruitmentValues>({
-    resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : '', target.mode === 'create' ? target.jobClosingDate : null),
+    resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : ''),
   });
   const mutations = useRecruitmentMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
@@ -51,7 +53,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const submit = handleSubmit((values) => {
     const base = {
       title: values.title.trim(), description: values.description.trim() || null,
-      start_date: values.start_date || null, end_date: values.end_date || null, manager_ids: values.manager_ids.map(Number),
+      start_date: values.start_date || null, manager_ids: values.manager_ids.map(Number),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body: { ...base, status: values.status as Recruitment['status'] } },
@@ -68,7 +70,8 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
         <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
         {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} />}
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
-        <ControlledField control={control} name="end_date" type="date" label="Application Deadline" helperText="Candidates can no longer apply after this date." />
+        <FormField name="closing_date" type="text" label="Application Deadline" value={closingDate ? formatDate(closingDate) : '—'} disabled
+          helperText="Set on the job; edit the job to change it." />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
           <EmployeesField id="recruitment-managers" label="Recruitment Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
             helperText="They can view and edit this recruitment as a whole." />

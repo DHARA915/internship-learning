@@ -9,6 +9,7 @@ import { startRotationAssignJob } from './jobs/rotationAssign.job.js';
 import { startAttendanceJob } from './jobs/attendance.job.js';
 import { seed as syncPermissions } from './database/seeders/05_access_control.js';
 import { startLeaveJob } from './jobs/leave.job.js';
+import { startRecruitmentJob } from './jobs/recruitment.job.js';
 
 // New modules bring new permissions: write them (and the default grants of the system roles) at start-up, so a menu never stays hidden until someone runs `db:seed`.
 void syncPermissions(db).then(() => logger.info('Permissions synced')).catch((error: unknown) => logger.error({ err: error }, 'Permission sync failed'));
@@ -21,6 +22,7 @@ const workTypeRequestJob = startWorkTypeRequestJob();
 const rotationAssignJob = startRotationAssignJob();
 const attendanceJob = startAttendanceJob();
 const leaveJob = startLeaveJob();
+const recruitmentJob = startRecruitmentJob();
 
 /** Graceful shutdown: stop accepting requests, then close the DB pool. */
 function shutdown(signal: string) {
@@ -30,6 +32,7 @@ function shutdown(signal: string) {
   clearInterval(rotationAssignJob);
   clearInterval(attendanceJob);
   clearInterval(leaveJob);
+  clearInterval(recruitmentJob);
   server.close(async () => {
     await db.destroy();
     process.exit(0);

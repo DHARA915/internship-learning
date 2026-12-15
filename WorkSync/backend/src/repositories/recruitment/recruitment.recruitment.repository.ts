@@ -5,8 +5,8 @@ import type { Recruitment, RecruitmentStage } from '../../types/recruitment/recr
 import type { RecruitmentQuery } from '../../validators/recruitment/recruitment.recruitment.validator.js';
 
 const COLUMNS = [
-  'r.id', 'r.open_job_id', 'j.title as open_job_title', 'j.is_published as open_job_is_published', 'j.vacancies as open_job_vacancies', 'r.title', 'r.description', 'r.start_date', 'r.end_date',
-  'r.status', 'r.closed_at', 'r.created_at',
+  'r.id', 'r.open_job_id', 'j.title as open_job_title', 'j.is_published as open_job_is_published', 'j.vacancies as open_job_vacancies', 'j.closing_date as open_job_closing_date',
+  'r.title', 'r.description', 'r.start_date', 'r.status', 'r.closed_at', 'r.created_at',
   db.raw("coalesce((select array_agg(rm.employee_id) from recruitment_managers rm where rm.recruitment_id = r.id), '{}') as manager_ids"),
   db.raw('(select count(*)::int from recruitment_stages rs where rs.recruitment_id = r.id) as stage_count'),
 ];
@@ -57,7 +57,7 @@ export const recruitmentRepository = {
     return ids.map((row: { id: number }) => row.id);
   },
 
-  async create(input: { open_job_id: number; title: string; description: string | null; start_date: string | null; end_date: string | null }, managerIds: number[], userId: number): Promise<number> {
+  async create(input: { open_job_id: number; title: string; description: string | null; start_date: string | null }, managerIds: number[], userId: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('recruitments').insert({ ...input, created_by: userId }).returning('id');
       const id = created.id as number;
@@ -67,7 +67,7 @@ export const recruitmentRepository = {
     });
   },
 
-  async update(id: number, input: { title: string; description: string | null; start_date: string | null; end_date: string | null; status: string }, managerIds: number[], closing: boolean): Promise<void> {
+  async update(id: number, input: { title: string; description: string | null; start_date: string | null; status: string }, managerIds: number[], closing: boolean): Promise<void> {
     await db.transaction(async (trx) => {
       await trx('recruitments').where({ id }).update({ ...input, ...(closing ? { closed_at: trx.fn.now() } : {}), updated_at: trx.fn.now() });
       await setManagers(trx, id, managerIds);
