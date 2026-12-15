@@ -24,6 +24,10 @@ vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
   useRecruitmentList: () => ({ data: [{ id: 1, name: 'LinkedIn', is_active: true, created_at: '' }] }),
   useRecruitmentListMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }),
 }));
+vi.mock('@/hooks/queries/recruitment/useInterviews', () => ({
+  useInterviews: () => ({ data: { data: [], total: 0, page: 1, per_page: 50 }, isPending: false, isError: false, refetch: vi.fn() }),
+  useInterviewMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+}));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -93,5 +97,19 @@ describe('Candidates list', () => {
     expect(screen.getByRole('dialog', { name: 'Raj Shah' })).toBeInTheDocument();
     expect(screen.getByText('Notes (0)')).toBeInTheDocument();
     expect(screen.getByText('Skill Zone (0)')).toBeInTheDocument();
+  });
+
+  it('hides Interviews from a viewer without that permission', async () => {
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Raj Shah'));
+    expect(screen.queryByText(/Interviews/)).not.toBeInTheDocument();
+  });
+
+  it('shows Interviews, with Schedule, when the viewer holds that permission', async () => {
+    state.grants = { ...MANAGER, 'recruitment.interview.view': 'all', 'recruitment.interview.create': 'all' };
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Raj Shah'));
+    expect(screen.getByText('Interviews (0)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schedule Interview' })).toBeInTheDocument();
   });
 });

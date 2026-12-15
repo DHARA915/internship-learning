@@ -56,6 +56,7 @@ const TABLE_LABEL: Record<string, string> = {
   recruitments: 'recruitments', recruitment_managers: 'recruitment managers', recruitment_stages: 'recruitment stages', stage_managers: 'stage managers',
   asset_requests: 'asset requests', asset_allocations: 'asset hand-overs', asset_returns: 'asset returns',
   candidates: 'candidates', candidate_stage_history: 'candidate stage history', candidate_notes: 'candidate notes', candidate_skill_zones: 'skill zone candidates',
+  interviews: 'interviews', interview_panelists: 'interview panels',
 };
 const labelOf = (table: string) => TABLE_LABEL[table] ?? table.replace(/_/g, ' ');
 

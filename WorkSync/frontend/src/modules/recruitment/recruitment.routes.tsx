@@ -6,6 +6,7 @@ import { openJobRoutes } from './submodules/open-jobs/open-jobs.routes';
 import { recruitmentsRoutes } from './submodules/recruitments/recruitments.routes';
 import { candidateRoutes } from './submodules/candidates/candidates.routes';
 import { pipelineRoutes } from './submodules/pipeline/pipeline.routes';
+import { interviewRoutes } from './submodules/interviews/interviews.routes';
 
 /** A page whose submodule is not built yet: a placeholder, guarded by the permission it will use. */
 const comingSoon = (path: string, crumb: string, permission: PermissionReq): RouteObject => ({
@@ -19,12 +20,12 @@ export const recruitmentRoutes: RouteObject = {
   children: [
     { index: true, element: <Navigate to="dashboard" replace /> },
     comingSoon('dashboard', 'Dashboard', P.recruitmentDashboard.view),
-    comingSoon('interviews', 'Interviews', P.interview.view),
     comingSoon('open-recruitments', 'Open Recruitments', P.openRecruitment.view),
     ...openJobRoutes,
     ...recruitmentsRoutes,
     ...candidateRoutes,
     ...pipelineRoutes,
+    ...interviewRoutes,
     ...skillZoneRoutes,
     ...configurationRoutes,
   ],

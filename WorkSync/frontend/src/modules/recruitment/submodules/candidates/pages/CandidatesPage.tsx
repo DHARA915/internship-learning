@@ -20,6 +20,7 @@ import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { sourceList } from '@/modules/recruitment';
+import { InterviewsPanel } from '@/modules/recruitment/submodules/interviews/components/InterviewsPanel';
 import { CandidateFormDialog, type CandidateFormTarget } from '../components/CandidateFormDialog';
 import { CandidateNotesPanel } from '../components/CandidateNotesPanel';
 import { CandidateSkillZonePanel } from '../components/CandidateSkillZonePanel';
@@ -106,6 +107,7 @@ export default function CandidatesPage() {
             )}
             <CandidateNotesPanel candidateId={viewed.id} canEdit={allowed.edit} />
             <CandidateSkillZonePanel candidateId={viewed.id} canEdit={allowed.edit} />
+            {can(P.interview.view) && <InterviewsPanel candidateId={viewed.id} candidateName={viewed.name} canSchedule={can(P.interview.create)} />}
           </div>
         </RecordDetailDialog>
       )}

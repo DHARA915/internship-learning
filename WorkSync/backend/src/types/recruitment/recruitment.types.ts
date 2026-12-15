@@ -136,3 +136,30 @@ export interface CandidateSkillZone {
   added_by_name: string | null;
   added_on: string;
 }
+
+export const INTERVIEW_MODES = ['in_person', 'phone', 'video'] as const;
+export type InterviewMode = (typeof INTERVIEW_MODES)[number];
+
+export const INTERVIEW_STATUSES = ['scheduled', 'completed', 'cancelled'] as const;
+export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
+
+/**
+ * Recruitment → Interviews: a scheduled interview for a candidate, with its panel. "own" (any employee asked to take it) sees and can only add
+ * their rating/feedback and mark it done; scheduling, rescheduling, the panel and deleting are HR only.
+ */
+export interface Interview {
+  id: number;
+  candidate_id: number;
+  candidate_name: string;
+  candidate_email: string;
+  recruitment_title: string;
+  scheduled_at: string;
+  mode: InterviewMode;
+  location: string | null;
+  status: InterviewStatus;
+  rating: number | null;
+  feedback: string | null;
+  panelist_ids: number[];
+  panelist_names: string | null;
+  created_at: string;
+}
