@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -17,10 +18,10 @@ const valuesOf = (position: JobPosition): JobPositionValues => ({ name: position
 export function JobPositionFormDialog({ target, onClose, departments }: { target: 'new' | JobPosition | null; onClose: () => void; departments: readonly Option[] }) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useOrganizationMutations('job-positions');
-  const { control, handleSubmit, reset, setError } = useForm<JobPositionValues>({ resolver: zodResolver(jobPositionSchema), defaultValues: empty() });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<JobPositionValues>({ resolver: zodResolver(jobPositionSchema), defaultValues: empty() }, { key: target === 'new' ? 'job-position' : null });
 
   useEffect(() => {
-    if (target) reset(editing ? valuesOf(editing) : empty());
+    if (target) reset(editing ? valuesOf(editing) : applyDraft(empty()));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
@@ -29,6 +30,7 @@ export function JobPositionFormDialog({ target, onClose, departments }: { target
       if (editing) await update.mutateAsync({ id: editing.id, body });
       else await create.mutateAsync(body);
       toast.success(editing ? 'Job Position updated successfully.' : 'Job Position created successfully.');
+      if (!editing) clearDraft();
       // Keeps the department, so several positions can be added to one department in a row.
       if (another) reset(empty(values.department_id)); else onClose();
     } catch (error) {

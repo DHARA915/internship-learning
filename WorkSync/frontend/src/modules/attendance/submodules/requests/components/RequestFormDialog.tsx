@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -31,14 +32,15 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
   // What the day allows decides the rules, so the resolver reads the latest ones when the form is validated.
   const rules = useRef<OvertimeRules>({ editing: false, hasDay: false, available: 0, alreadyApproved: false });
   const resolver: Resolver<OvertimeValues> = (formValues, context, options) => zodResolver(overtimeRequestSchema(rules.current))(formValues, context, options);
-  const { control, handleSubmit, reset, setError, setValue, getValues, formState: { errors } } = useForm<OvertimeValues>({ resolver, defaultValues: EMPTY });
+  // The hours are filled from the day's overtime, so only the date and the reason are kept as a draft.
+  const { control, handleSubmit, reset, setError, setValue, getValues, applyDraft, clearDraft, formState: { errors } } = useDraftForm<OvertimeValues>({ resolver, defaultValues: EMPTY }, { key: target?.mode === 'create' ? `overtime-request:${target.date ?? 'any'}` : null, omit: ['overtime'] });
   const values = useWatch({ control }) as OvertimeValues;
 
   useEffect(() => {
     if (!target) return;
     setOvertimeEdited(target.mode === 'edit');
-    reset(target.mode === 'edit' ? { date: target.row.attendance_date, overtime: formatHoursMinutes(target.row.overtime_minutes), description: target.row.description } : { ...EMPTY, date: target.date ?? '' });
-  }, [target, reset]);
+    reset(target.mode === 'edit' ? { date: target.row.attendance_date, overtime: formatHoursMinutes(target.row.overtime_minutes), description: target.row.description } : applyDraft({ ...EMPTY, date: target.date ?? '' }));
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dayList = useAttendances({ view: 'own', date_from: values.date, date_to: values.date, page: 1, per_page: 1 }, !!target && !!values.date);
   // The list keeps the previous day on screen while the next loads: only use it when it is the chosen date's day.
@@ -61,7 +63,7 @@ export function RequestFormDialog({ target, onClose }: { target: RequestFormTarg
     const minutes = parseHoursMinutes(formValues.overtime);
     if (minutes === null) return;
     const body = { kind: 'overtime' as const, attendance_date: formValues.date, overtime_minutes: minutes, description: formValues.description.trim() };
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Overtime request updated.'), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done('Overtime request created.'), onError: fail });

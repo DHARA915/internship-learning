@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -24,10 +25,10 @@ interface Props {
 export function StageTemplateFormDialog({ target, onClose, onCreated }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useRecruitmentListMutations(stageTemplateList);
-  const { control, handleSubmit, reset, setError } = useForm<StageTemplateValues>({ resolver: zodResolver(stageTemplateSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<StageTemplateValues>({ resolver: zodResolver(stageTemplateSchema), defaultValues: EMPTY }, { key: target === 'new' ? 'stage-template' : null });
 
   useEffect(() => {
-    if (target) reset(editing ? { name: editing.name, stage_type: editing.stage_type } : EMPTY);
+    if (target) reset(editing ? { name: editing.name, stage_type: editing.stage_type } : applyDraft(EMPTY));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
@@ -35,7 +36,7 @@ export function StageTemplateFormDialog({ target, onClose, onCreated }: Props) {
       const body: StageTemplateBody = { name: values.name.trim(), stage_type: values.stage_type };
       const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
       toast.success(`Stage "${saved.name}" ${editing ? 'updated' : 'created'}.`);
-      if (!editing) onCreated?.(saved);
+      if (!editing) { clearDraft(); onCreated?.(saved); }
       if (another) reset(EMPTY); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

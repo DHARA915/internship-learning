@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -53,7 +54,8 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
   // What the day allows decides the rules, so the resolver reads the latest ones when the form is validated.
   const rules = useRef<DayRequestRules>({ editing: false, waiting: false, running: false, confirmed: false, pending: false, hasDay: false });
   const resolver: Resolver<DayRequestValues> = (formValues, context, options) => zodResolver(dayRequestSchema(rules.current))(formValues, context, options);
-  const { control, handleSubmit, reset, setError, setValue, getValues, formState: { errors } } = useForm<DayRequestValues>({ resolver, defaultValues: EMPTY });
+  // The answer type and the times are filled from the day itself, so only the date and the reason are kept as a draft.
+  const { control, handleSubmit, reset, setError, setValue, getValues, applyDraft, clearDraft, formState: { errors } } = useDraftForm<DayRequestValues>({ resolver, defaultValues: EMPTY }, { key: target?.mode === 'create' ? `day-request:${target.day?.attendance_date ?? 'any'}` : null, omit: ['type', 'inDate', 'inTime', 'outDate', 'outTime'] });
   const values = useWatch({ control }) as DayRequestValues;
   const patch = (changes: Partial<DayRequestValues>) => { for (const [key, value] of Object.entries(changes) as [keyof DayRequestValues, string][]) setValue(key, value as never, { shouldValidate: !!errors[key] }); };
 
@@ -62,8 +64,8 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
     setTouched({ type: target.mode === 'edit', times: target.mode === 'edit' });
     reset(target.mode === 'edit'
       ? { date: target.row.attendance_date, type: target.row.kind === 'confirmation' ? 'confirmation' : 'attendance', reason: target.row.description, inDate: target.row.check_in_date ?? '', inTime: target.row.check_in_time ?? '', outDate: target.row.check_out_date ?? '', outTime: target.row.check_out_time ?? '' }
-      : { ...EMPTY, date: target.day?.attendance_date ?? '' });
-  }, [target, reset]);
+      : applyDraft({ ...EMPTY, date: target.day?.attendance_date ?? '' }));
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The day: handed over by the row, or looked up by the date typed. The list keeps the previous day on screen while the next loads, so check the date.
   const lookup = useAttendances({ view: 'own', date_from: values.date, date_to: values.date, page: 1, per_page: 1 }, !!target && !givenDay && !!values.date);
@@ -109,7 +111,7 @@ export function DayRequestDialog({ target, onClose }: { target: DayRequestTarget
       ? { kind: 'attendance', attendance_date: formValues.date, check_in_date: formValues.inDate, check_in_time: formValues.inTime, check_out_date: formValues.outDate, check_out_time: formValues.outTime, description: formValues.reason.trim() }
       : { kind: 'confirmation', attendance_date: formValues.date, description: formValues.reason.trim() };
     const noun = formValues.type === 'confirmation' ? 'Confirmation request' : 'Time change request';
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done(`${noun} updated.`), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done(`${noun} sent.`), onError: fail });

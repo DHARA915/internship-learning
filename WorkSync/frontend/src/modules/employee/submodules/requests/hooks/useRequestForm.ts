@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { useForm, type DefaultValues, type FieldValues, type Resolver, type UseFormReturn } from 'react-hook-form';
+import { type DefaultValues, type FieldValues, type Resolver, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import type { ZodType } from 'zod';
 import { setServerErrors } from '@/components/common/form-field';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 
 /** Create, Duplicate (a copy of `row`) or Edit. */
 export type RequestFormTarget<Row> = { mode: 'create' } | { mode: 'duplicate' | 'edit'; row: Row } | null;
@@ -37,17 +38,22 @@ export function useRequestForm<Values extends FieldValues, Row extends { id: num
 } {
   const row = options.target && options.target.mode !== 'create' ? options.target.row : null;
   const editing = options.target?.mode === 'edit';
-  const form = useForm<Values>({ resolver: zodResolver(options.schema) as unknown as Resolver<Values>, defaultValues: options.empty() as DefaultValues<Values> });
+  // A new request keeps what was typed until it is sent; the person it is for (fixed on a profile) is part of the draft's key.
+  const lockedPerson = String((options.empty() as { employee_id?: unknown }).employee_id ?? '');
+  const form = useDraftForm<Values>(
+    { resolver: zodResolver(options.schema) as unknown as Resolver<Values>, defaultValues: options.empty() as DefaultValues<Values> },
+    { key: options.target?.mode === 'create' ? `request:${options.noun}:${lockedPerson}` : null },
+  );
   const filledFor = useRef<string | null>(null);
   const { target, empty, fromRow } = options;
-  const { reset } = form;
+  const { reset, applyDraft, clearDraft } = form;
   useEffect(() => {
     const key = target ? `${target.mode}-${row?.id ?? ''}` : null;
     if (!key) filledFor.current = null;
     if (!key || filledFor.current === key) return;
     filledFor.current = key;
-    reset(target && target.mode !== 'create' ? fromRow(target.row, target.mode) : empty());
-  }, [target, row, empty, fromRow, reset]);
+    reset(target && target.mode !== 'create' ? fromRow(target.row, target.mode) : applyDraft(empty()));
+  }, [target, row, empty, fromRow, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (another: boolean) => {
     await form.handleSubmit(async (values) => {
@@ -55,6 +61,7 @@ export function useRequestForm<Values extends FieldValues, Row extends { id: num
       try {
         await options.save(values, editing ? row?.id : undefined);
         toast.success(`${noun} ${editing ? 'updated' : 'created'} successfully.`);
+        if (!editing && options.target?.mode === 'create') clearDraft();
         if (another) reset(options.empty()); else options.onClose();
       } catch (error) {
         setServerErrors(error, form.setError);

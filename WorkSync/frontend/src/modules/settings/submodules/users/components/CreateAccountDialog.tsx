@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useMemo } from 'react';
+import { Controller } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,18 +26,24 @@ export function CreateAccountDialog({ open, onClose, onCreated }: Props) {
   const { data: candidates = [], isPending: loadingPeople } = useAccountCandidates('', open);
   const { data: roles = [] } = useAssignableRoles(open);
   const { create } = useAccountMutations();
-  const { control, handleSubmit, reset, setError, formState: { errors } } = useForm<CreateAccountValues>({
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft, formState: { errors } } = useDraftForm<CreateAccountValues>({
     resolver: zodResolver(createAccountSchema), defaultValues: EMPTY,
-  });
+  }, { key: open ? 'create-account' : null });
+  // Closing the dialog keeps what was chosen until the login is created.
+  useEffect(() => {
+    if (open) reset(applyDraft(EMPTY));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const options = useMemo(() => candidates.map((candidate) => ({ value: String(candidate.id), label: candidate.badge_id ? `${candidate.name} (${candidate.badge_id})` : candidate.name })), [candidates]);
 
-  const close = () => { reset(EMPTY); create.reset(); onClose(); };
+  const close = () => { create.reset(); onClose(); };
   const submit = handleSubmit((value) => create.mutate(
     { employee_id: Number(value.employee_id), username: value.username || undefined, role_ids: value.role_ids },
     {
       onSuccess: (res) => {
         toast.success('Login created successfully.');
         onCreated({ ...res, username: res.account.username, name: res.account.full_name });
+        clearDraft();
+        reset(EMPTY);
         close();
       },
       onError: (err) => {

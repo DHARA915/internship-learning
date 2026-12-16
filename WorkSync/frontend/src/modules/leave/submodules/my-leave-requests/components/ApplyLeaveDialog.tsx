@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -36,7 +37,7 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
   // The attachment and live-check rules depend on what is filled in, so the resolver reads the latest ones when the form is validated.
   const rules = useRef<ApplyLeaveRules>({ attachmentMessage: null, hasSavedAttachment: false });
   const resolver: Resolver<ApplyLeaveValues> = (formValues, context, options) => zodResolver(applyLeaveSchema(rules.current))(formValues, context, options);
-  const { control, handleSubmit, reset, setError, setValue, getValues } = useForm<ApplyLeaveValues>({ defaultValues: EMPTY, resolver });
+  const { control, handleSubmit, reset, setError, setValue, getValues, applyDraft, clearDraft } = useDraftForm<ApplyLeaveValues>({ defaultValues: EMPTY, resolver }, { key: target?.mode === 'apply' ? 'apply-leave' : null, omit: ['attachment'] });
   const values = useWatch({ control });
 
   useEffect(() => {
@@ -44,8 +45,8 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
     rules.current = { attachmentMessage: null, hasSavedAttachment: target.mode === 'edit' && !!target.row.attachment_url };
     reset(target.mode === 'edit'
       ? { leave_type_id: String(target.row.leave_type.id), start_date: target.row.start_date, end_date: target.row.end_date, start_breakdown: target.row.start_breakdown, end_breakdown: target.row.end_breakdown, description: target.row.description, attachment: [], keep_saved_attachment: true }
-      : EMPTY);
-  }, [target, reset]);
+      : applyDraft(EMPTY));
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The live check waits for a pause in typing, and only runs for a complete, sensible range.
   const settled = useDebounce(values, 400);
@@ -87,7 +88,7 @@ export function ApplyLeaveDialog({ target, onClose }: { target: ApplyLeaveTarget
       end_breakdown: formValues.start_date === formValues.end_date ? formValues.start_breakdown : formValues.end_breakdown, description: formValues.description.trim(),
       ...(editing && !formValues.keep_saved_attachment ? { remove_attachment: true } : {}),
     };
-    const done = (request: LeaveRequest) => { toast.success(request.status === 'approved' ? 'Leave approved. Your balance is updated.' : editing ? 'Leave request updated.' : 'Leave request sent.'); onClose(); };
+    const done = (request: LeaveRequest) => { toast.success(request.status === 'approved' ? 'Leave approved. Your balance is updated.' : editing ? 'Leave request updated.' : 'Leave request sent.'); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body, file }, { onSuccess: done, onError: fail });
     else mutations.create.mutate({ body, file }, { onSuccess: done, onError: fail });

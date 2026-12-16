@@ -1,4 +1,6 @@
-import { useForm } from 'react-hook-form';
+import { useEffect } from 'react';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -13,7 +15,12 @@ const EMPTY: CandidateSkillZoneValues = { skill_zone_id: '' };
 
 /** Keeps a candidate in a skill zone pool for later roles. "Save And Add Another" keeps the dialog open so several pools can be added in a row. */
 export function CandidateSkillZoneFormDialog({ candidateId, open, onClose }: { candidateId: number; open: boolean; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError } = useForm<CandidateSkillZoneValues>({ resolver: zodResolver(candidateSkillZoneSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<CandidateSkillZoneValues>({ resolver: zodResolver(candidateSkillZoneSchema), defaultValues: EMPTY }, { key: open ? `candidate-skill-zone:${candidateId}` : null });
+
+  // Reopening brings back a skill zone that was picked but not saved.
+  useEffect(() => {
+    if (open) reset(applyDraft(EMPTY));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const zones = useRecruitmentList(skillZoneList, { active: 'true' }, open);
   const options = (zones.data ?? []).map((zone) => ({ value: String(zone.id), label: zone.name }));
   const { add } = useCandidateSkillZoneMutations(candidateId);
@@ -22,6 +29,7 @@ export function CandidateSkillZoneFormDialog({ candidateId, open, onClose }: { c
     try {
       await add.mutateAsync(Number(values.skill_zone_id));
       toast.success('Candidate added to the skill zone.');
+      clearDraft();
       if (another) reset(EMPTY); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

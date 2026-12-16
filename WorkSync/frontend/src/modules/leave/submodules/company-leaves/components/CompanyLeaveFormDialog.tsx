@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -19,18 +20,18 @@ const valuesOf = (target: CompanyLeaveFormTarget): CompanyLeaveValues => (target
 
 /** Create and edit a weekly off: a weekday, every week or only its 1st to 5th occurrence in the month. */
 export function CompanyLeaveFormDialog({ target, onClose }: { target: CompanyLeaveFormTarget; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError } = useForm<CompanyLeaveValues>({ resolver: zodResolver(companyLeaveSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<CompanyLeaveValues>({ resolver: zodResolver(companyLeaveSchema), defaultValues: EMPTY }, { key: target?.mode === 'create' ? 'weekly-off' : null });
   const mutations = useCompanyLeaveMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const editing = target?.mode === 'edit' ? target.row : null;
   const { data: lookups } = useEmployeeLookups();
 
-  useEffect(() => { if (target) reset(valuesOf(target)); }, [target, reset]);
+  useEffect(() => { if (target) reset(target.mode === 'edit' ? valuesOf(target) : applyDraft(valuesOf(target))); }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!target) return null;
   const submit = handleSubmit((values) => {
     const body = { weekday: Number(values.weekday), week_of_month: values.week_of_month ? Number(values.week_of_month) : null, company_id: values.company_id ? Number(values.company_id) : null };
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Weekly off updated.'), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done('Weekly off created.'), onError: fail });

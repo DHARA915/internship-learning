@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -55,10 +56,10 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
 
   // The schema reads the closing date of whichever job is chosen at the moment of saving.
   const closingRef = useRef<string | null>(editing ? editing.open_job_closing_date : (fixedJob?.closingDate ?? null));
-  const { control, handleSubmit, setError, setValue, getValues } = useForm<RecruitmentValues>({
+  const { control, handleSubmit, setError, setValue, getValues, clearDraft, rebase } = useDraftForm<RecruitmentValues>({
     defaultValues: editing ? valuesOf(editing) : empty(fixedJob),
     resolver: (values, context, resolverOptions) => zodResolver(recruitmentSchema(editing?.start_date ?? null, closingRef.current, !editing && !fixedJob))(values, context, resolverOptions),
-  });
+  }, { key: editing ? null : `recruitment:${fixedJob?.id ?? 'any'}` });
   const chosenJobId = useWatch({ control, name: 'open_job_id' });
   const chosenJob = options.data?.jobs.find((job) => String(job.id) === chosenJobId);
   const vacancies = editing ? editing.open_job_vacancies : fixedJob ? fixedJob.vacancies : chosenJob?.vacancies;
@@ -70,8 +71,16 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   useEffect(() => {
     if (stagesReady) return;
     if (editing && savedStages.data) { setValue('stages', savedStages.data.map(draftFromStage)); setStagesReady(true); }
-    if (!editing && options.data) { setValue('stages', options.data.stage_templates.map(draftFromTemplate)); setStagesReady(true); }
-  }, [stagesReady, editing, savedStages.data, options.data, setValue]);
+    if (!editing && options.data) {
+      // A draft that already holds stages keeps them; otherwise the pipeline starts from the Stage Templates (which are not something the person typed).
+      if (getValues('stages').length === 0) { const templates = options.data.stage_templates.map(draftFromTemplate); setValue('stages', templates); rebase({ stages: templates }); }
+      setStagesReady(true);
+    }
+  }, [stagesReady, editing, savedStages.data, options.data, setValue, getValues, rebase]);
+  // A job chosen in a draft may have been given a recruitment (or unpublished) since: it is no longer offered, so the choice is cleared.
+  useEffect(() => {
+    if (!editing && !fixedJob && options.data && chosenJobId && !options.data.jobs.some((job) => String(job.id) === chosenJobId)) setValue('open_job_id', '');
+  }, [editing, fixedJob, options.data, chosenJobId, setValue]);
   const stagesLoading = !stagesReady;
 
   const mutations = useRecruitmentMutations();
@@ -93,7 +102,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
     if (editing) mutations.update.mutate({ id: editing.id, body: base },
       { onSuccess: () => { toast.success(`"${base.title}" updated.`); onClose(); }, onError: fail });
     else mutations.create.mutate({ ...base, open_job_id: Number(values.open_job_id) },
-      { onSuccess: () => { toast.success(`"${base.title}" opened.`); onClose(); }, onError: fail });
+      { onSuccess: () => { toast.success(`"${base.title}" opened.`); clearDraft(); onClose(); }, onError: fail });
   });
 
   return (

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -25,7 +26,7 @@ const valuesOf = (holiday: HolidayDetail): HolidayValues => ({
 
 /** Create and edit a public holiday: for everyone, or only chosen departments, job positions and employees. The audience is read when editing. */
 export function HolidayFormDialog({ target, onClose }: { target: HolidayFormTarget; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError, setValue, getValues } = useForm<HolidayValues>({ resolver: zodResolver(holidaySchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, setValue, getValues, applyDraft, clearDraft } = useDraftForm<HolidayValues>({ resolver: zodResolver(holidaySchema), defaultValues: EMPTY }, { key: target?.mode === 'create' ? 'holiday' : null });
   const startDate = useWatch({ control, name: 'start_date' });
   const isForAll = useWatch({ control, name: 'is_for_all' });
   const mutations = useHolidayMutations();
@@ -35,7 +36,7 @@ export function HolidayFormDialog({ target, onClose }: { target: HolidayFormTarg
   const { data: lookups } = useEmployeeLookups();
   const employees = usePickerEmployees(target ? P.holiday.edit : undefined);
 
-  useEffect(() => { if (target?.mode === 'create') reset(EMPTY); }, [target, reset]);
+  useEffect(() => { if (target?.mode === 'create') reset(applyDraft(EMPTY)); }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const holiday = detail.data;
     if (!target || target.mode !== 'edit' || !holiday || holiday.id !== target.row.id) return;
@@ -51,7 +52,7 @@ export function HolidayFormDialog({ target, onClose }: { target: HolidayFormTarg
       company_id: values.company_id ? Number(values.company_id) : null, description: values.description.trim() || null,
       department_ids: asIds(values.department_ids), job_position_ids: asIds(values.job_position_ids), employee_ids: asIds(values.employee_ids),
     };
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Holiday updated.'), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done('Holiday created.'), onError: fail });

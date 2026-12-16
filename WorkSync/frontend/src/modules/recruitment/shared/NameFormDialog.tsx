@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -30,10 +31,10 @@ export function NameFormDialog({ list, target, onClose, nounTitle, plural, withD
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useRecruitmentListMutations(list);
   const schema = useMemo(() => nameSchema(Boolean(withDescription)), [withDescription]);
-  const { control, handleSubmit, reset, setError } = useForm<NameValues>({ resolver: zodResolver(schema), defaultValues: empty(withDescription) });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<NameValues>({ resolver: zodResolver(schema), defaultValues: empty(withDescription) }, { key: target === 'new' ? `name:${list.name}` : null });
 
   useEffect(() => {
-    if (target) reset({ name: editing?.name ?? '', description: (withDescription ? editing?.description : '') ?? '', is_active: editing?.is_active ?? true });
+    if (target) reset(editing ? { name: editing.name, description: (withDescription ? editing.description : '') ?? '', is_active: editing.is_active } : applyDraft(empty(withDescription)));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
@@ -41,7 +42,7 @@ export function NameFormDialog({ list, target, onClose, nounTitle, plural, withD
       const body: NameBody = { name: values.name.trim(), is_active: values.is_active, ...(withDescription ? { description: values.description.trim() || null } : {}) };
       const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
       toast.success(`${nounTitle} "${saved.name}" ${editing ? 'updated' : 'created'}.`);
-      if (!editing) onCreated?.(saved);
+      if (!editing) { clearDraft(); onCreated?.(saved); }
       if (another) reset(empty(withDescription)); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

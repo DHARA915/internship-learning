@@ -1,6 +1,7 @@
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Controller, useForm, type FieldPath } from 'react-hook-form';
+import { Controller, type FieldPath } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, Check, LoaderCircle } from 'lucide-react';
 import { cva } from 'class-variance-authority';
@@ -66,9 +67,10 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
   const [discardOpen, setDiscardOpen] = useState(false);
   const [photo, setPhoto] = useState<PhotoChange>(null);
   const [creating, setCreating] = useState<{ field: Path; target: LookupTarget; name: string } | null>(null);
-  const form = useForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' });
-  const { control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, formState: { errors, isDirty, dirtyFields } } = form;
-  useEffect(() => { reset(defaultValues); }, [defaultValues, reset]);
+  // A new employee's details are kept as a draft while the form is closed; the bank details are never stored.
+  const form = useDraftForm<EmployeeFormValues>({ resolver: zodResolver(employeeFormSchema), defaultValues, mode: 'onTouched' }, { key: mode === 'create' ? 'employee' : null, omit: ['bank'] });
+  const { control: formControl, handleSubmit, trigger, setError, watch, getValues, setValue, reset, applyDraft, clearDraft, formState: { errors, isDirty, dirtyFields } } = form;
+  useEffect(() => { reset(mode === 'create' ? applyDraft(defaultValues) : defaultValues); }, [defaultValues, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const personalCountry = watch('personal.country');
   const bankCountry = watch('bank.country');
@@ -216,6 +218,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
     setFormError('');
     try {
       await onSubmit(values, andNew, photo);
+      if (mode === 'create') clearDraft();
       if (andNew) { reset(defaultValues); setStep(0); setPhoto(null); }
     } catch (err) {
       const apiErr = err as ApiError;

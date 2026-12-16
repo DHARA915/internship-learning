@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -15,10 +16,10 @@ interface Props { target: 'new' | EmployeeTag | null; onClose: () => void }
 export function EmployeeTagFormDialog({ target, onClose }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations('employee-tags');
-  const { control, handleSubmit, reset, setError } = useForm<EmployeeTagValues>({ resolver: zodResolver(employeeTagSchema), defaultValues: { name: '', color: '#000000' } });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<EmployeeTagValues>({ resolver: zodResolver(employeeTagSchema), defaultValues: { name: '', color: '#000000' } }, { key: target === 'new' ? 'employee-tag' : null });
 
   useEffect(() => {
-    if (target) reset({ name: editing?.name ?? '', color: editing?.color ?? '#000000' });
+    if (target) reset(editing ? { name: editing.name, color: editing.color } : applyDraft({ name: '', color: '#000000' }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = create.isPending || update.isPending;
@@ -32,6 +33,7 @@ export function EmployeeTagFormDialog({ target, onClose }: Props) {
         const made = (await create.mutateAsync(body)) as { created?: number };
         toast.success(made.created && made.created > 1 ? `${made.created} employee tags created successfully.` : 'Employee Tag created successfully.');
       }
+      if (!editing) clearDraft();
       if (another && !editing) reset({ name: '', color: '#000000' }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

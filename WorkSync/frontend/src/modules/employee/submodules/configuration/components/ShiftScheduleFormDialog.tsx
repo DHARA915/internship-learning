@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -37,11 +38,11 @@ interface Props {
 export function ShiftScheduleFormDialog({ shiftOptions, target, onClose }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations('shift-schedules');
-  const { control, handleSubmit, reset, setError } = useForm<ShiftScheduleValues>({ resolver: zodResolver(shiftScheduleSchema(!!editing)), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<ShiftScheduleValues>({ resolver: zodResolver(shiftScheduleSchema(!!editing)), defaultValues: EMPTY }, { key: target === 'new' ? 'shift-schedule' : null });
   const autoCheckout = useWatch({ control, name: 'auto_checkout' });
 
   useEffect(() => {
-    if (target) reset(editing ? fromRow(editing) : EMPTY);
+    if (target) reset(editing ? fromRow(editing) : applyDraft(EMPTY));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = create.isPending || update.isPending;
@@ -61,6 +62,7 @@ export function ShiftScheduleFormDialog({ shiftOptions, target, onClose }: Props
         const made = (await create.mutateAsync(body)) as { created?: number };
         toast.success(made.created && made.created > 1 ? `${made.created} shift schedules created successfully.` : 'Shift Schedule created successfully.');
       }
+      if (!editing) clearDraft();
       if (another && !editing) {
         const next: ShiftScheduleValues = { ...EMPTY };
         for (const key of KEEP_ON_ADD_ANOTHER) (next as Record<string, unknown>)[key] = values[key];

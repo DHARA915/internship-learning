@@ -1,4 +1,6 @@
-import { useForm } from 'react-hook-form';
+import { useEffect } from 'react';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -11,13 +13,19 @@ const EMPTY: CandidateNoteValues = { description: '' };
 
 /** A note kept on a candidate (interview impressions, follow-ups). */
 export function CandidateNoteFormDialog({ candidateId, open, onClose }: { candidateId: number; open: boolean; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError } = useForm<CandidateNoteValues>({ resolver: zodResolver(candidateNoteSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<CandidateNoteValues>({ resolver: zodResolver(candidateNoteSchema), defaultValues: EMPTY }, { key: open ? `candidate-note:${candidateId}` : null });
+
+  // Reopening brings back a note that was typed but not saved.
+  useEffect(() => {
+    if (open) reset(applyDraft(EMPTY));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const { add } = useCandidateNoteMutations(candidateId);
 
   const submit = handleSubmit(async (values) => {
     try {
       await add.mutateAsync(values.description.trim());
       toast.success('Note added.');
+      clearDraft();
       reset(EMPTY);
       onClose();
     } catch (error) {

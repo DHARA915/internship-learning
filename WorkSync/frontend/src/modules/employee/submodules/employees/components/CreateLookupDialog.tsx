@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -29,13 +30,13 @@ export function CreateLookupDialog({ target, initialName = '', onClose, onCreate
   const create = useCreateLookup();
   const hasParent = useRef(Boolean(target?.parent));
   hasParent.current = Boolean(target?.parent);
-  const { control, handleSubmit, reset, setError } = useForm<LookupValues>({
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<LookupValues>({
     resolver: (values, context, options) => zodResolver(lookupSchema(hasParent.current))(values, context, options),
     defaultValues: { name: '', parent_id: '' },
-  });
+  }, { key: target ? `lookup:${target.type}` : null });
 
   useEffect(() => {
-    if (target) reset({ name: initialName, parent_id: target.parent?.value ?? '' });
+    if (target) reset(applyDraft({ name: initialName, parent_id: target.parent?.value ?? '' }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = handleSubmit(async (values) => {
@@ -44,6 +45,7 @@ export function CreateLookupDialog({ target, initialName = '', onClose, onCreate
       const parentId = target.parent ? values.parent_id : undefined;
       const created = await create.mutateAsync({ type: target.type, name: values.name.trim(), parentId });
       toast.success(`${target.label} has been created successfully!`);
+      clearDraft();
       onCreated(String(created.id), parentId);
     } catch (error) {
       setServerErrors(error, setError);

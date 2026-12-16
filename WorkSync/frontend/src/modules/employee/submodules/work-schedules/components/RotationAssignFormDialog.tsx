@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -42,7 +43,7 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
   // The rules depend on the mode and the assignment's own start date, so the resolver reads the latest ones when the form is validated.
   const rules = useRef<RotationRules>({ editing: false, rotationWord: rotationConfig.rotationLabel, superAdmin: isSuperAdmin, currentStartDate: null });
   const resolver: Resolver<RotationAssignValues> = (formValues, context, resolverOptions) => zodResolver(rotationAssignSchema(rules.current))(formValues, context, resolverOptions);
-  const { control, handleSubmit, reset, setError, setValue, formState: { isSubmitting: busy } } = useForm<RotationAssignValues>({ resolver, defaultValues: blank() });
+  const { control, handleSubmit, reset, setError, setValue, applyDraft, clearDraft, formState: { isSubmitting: busy } } = useDraftForm<RotationAssignValues>({ resolver, defaultValues: blank() }, { key: target && !row ? `rotation-assign:${kind}:${lockedEmployee ?? 'any'}` : null });
   const basedOn = useWatch({ control, name: 'based_on' });
   const filledFor = useRef<string | null>(null);
 
@@ -54,7 +55,7 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
     if (!key) filledFor.current = null;
     if (!key || filledFor.current === key) return;
     filledFor.current = key;
-    reset(row ? fromRow(row) : blank());
+    reset(row ? fromRow(row) : applyDraft(blank()));
   }, [target, row]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scopedEmployees = usePickerEmployees(open ? (kind === 'shift' ? PERMISSIONS.rotatingShift.create : PERMISSIONS.rotatingWorkType.create) : undefined);
@@ -80,6 +81,7 @@ export function RotationAssignFormDialog({ kind, target, lockedEmployee, onClose
         if (made.closed_requests) toast.info(`${made.closed_requests} pending ${rotationConfig.item} request${made.closed_requests === 1 ? ' was' : 's were'} closed, because the rotation replaces ${made.closed_requests === 1 ? 'it' : 'them'}.`, { duration: 8000 });
       }
       if (row) toast.success(`${rotationConfig.noun} updated successfully.`);
+      if (!row) clearDraft();
       if (another) reset(blank()); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

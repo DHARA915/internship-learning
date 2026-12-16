@@ -1,4 +1,5 @@
-import { useForm } from 'react-hook-form';
+import { useEffect } from 'react';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,13 +17,17 @@ const EMPTY: CreateRoleValues = { name: '', description: '', parent_role_id: '' 
 /** New custom role, optionally built on an existing one (it inherits that role's permissions). */
 export function CreateRoleDialog({ open, roles, onClose, onCreated }: Props) {
   const { create } = useRoleMutations();
-  const { control, handleSubmit, reset, setError } = useForm<CreateRoleValues>({ resolver: zodResolver(createRoleSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<CreateRoleValues>({ resolver: zodResolver(createRoleSchema), defaultValues: EMPTY }, { key: open ? 'create-role' : null });
+  // Closing the dialog keeps what was typed until the role is created.
+  useEffect(() => {
+    if (open) reset(applyDraft(EMPTY));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const parents = roles.filter((role) => !role.grants_all).map((role) => ({ value: String(role.id), label: role.name }));
 
-  const close = () => { reset(EMPTY); onClose(); };
+  const close = () => onClose();
   const submit = handleSubmit((values) => {
     create.mutate({ name: values.name.trim(), description: values.description.trim() || undefined, parent_role_id: values.parent_role_id ? Number(values.parent_role_id) : null }, {
-      onSuccess: (role) => { toast.success('Role created. Now choose its permissions.'); onCreated(role); close(); },
+      onSuccess: (role) => { toast.success('Role created. Now choose its permissions.'); clearDraft(); reset(EMPTY); onCreated(role); close(); },
       onError: (error) => { if (!setServerErrors(error, setError)) toast.error(error.message); },
     });
   });

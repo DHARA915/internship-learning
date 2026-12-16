@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -27,10 +28,10 @@ interface Props {
 export function AssetBatchFormDialog({ target, onClose, initialNumber = '', allowAddAnother, onSaved }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { create, update } = useAssetBatchMutations();
-  const { control, handleSubmit, reset, setError } = useForm<AssetBatchValues>({ resolver: zodResolver(assetBatchSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<AssetBatchValues>({ resolver: zodResolver(assetBatchSchema), defaultValues: EMPTY }, { key: target === 'new' ? 'asset-batch' : null });
 
   useEffect(() => {
-    if (target) reset({ batch_number: editing?.batch_number ?? initialNumber, description: editing?.description ?? '' });
+    if (target) reset(editing ? { batch_number: editing.batch_number, description: editing.description ?? '' } : applyDraft({ batch_number: initialNumber, description: '' }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
@@ -38,6 +39,7 @@ export function AssetBatchFormDialog({ target, onClose, initialNumber = '', allo
       const body = { batch_number: values.batch_number.trim(), description: values.description.trim() || null };
       const saved = editing ? await update.mutateAsync({ id: editing.id, body }) : await create.mutateAsync(body);
       toast.success(editing ? `Batch "${saved.batch_number}" updated.` : `Batch "${saved.batch_number}" created.`);
+      if (!editing) clearDraft();
       onSaved?.(saved);
       if (another) reset(EMPTY); else onClose();
     } catch (error) {

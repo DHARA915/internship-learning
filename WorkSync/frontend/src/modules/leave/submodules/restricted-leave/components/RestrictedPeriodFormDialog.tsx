@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -20,7 +21,7 @@ const valuesOf = (target: RestrictedPeriodFormTarget): RestrictedPeriodValues =>
 
 /** Create and edit a restricted leave period. No department and no job position chosen = everyone; the allowed leave types can still be taken. */
 export function RestrictedPeriodFormDialog({ target, onClose }: { target: RestrictedPeriodFormTarget; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError, setValue, getValues } = useForm<RestrictedPeriodValues>({ resolver: zodResolver(restrictedPeriodSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, setValue, getValues, applyDraft, clearDraft } = useDraftForm<RestrictedPeriodValues>({ resolver: zodResolver(restrictedPeriodSchema), defaultValues: EMPTY }, { key: target?.mode === 'create' ? 'restricted-period' : null });
   const startDate = useWatch({ control, name: 'start_date' });
   const mutations = useRestrictedPeriodMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
@@ -28,7 +29,7 @@ export function RestrictedPeriodFormDialog({ target, onClose }: { target: Restri
   const { data: lookups } = useEmployeeLookups();
   const leaveTypes = useLeaveTypes({ is_active: 'true' }, !!target);
 
-  useEffect(() => { if (target) reset(valuesOf(target)); }, [target, reset]);
+  useEffect(() => { if (target) reset(target.mode === 'edit' ? valuesOf(target) : applyDraft(valuesOf(target))); }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!target) return null;
   const options = (list: { id: number; name: string }[] | undefined) => (list ?? []).map((item) => ({ label: item.name, value: String(item.id) }));
@@ -38,7 +39,7 @@ export function RestrictedPeriodFormDialog({ target, onClose }: { target: Restri
       title: values.title.trim(), start_date: values.start_date, end_date: values.end_date, description: values.description.trim() || null,
       department_ids: asIds(values.department_ids), job_position_ids: asIds(values.job_position_ids), allowed_leave_type_ids: asIds(values.allowed_leave_type_ids),
     };
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Restricted leave period updated.'), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done('Restricted leave period created.'), onError: fail });

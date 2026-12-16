@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Controller, useForm, type FieldPath } from 'react-hook-form';
+import { Controller, type FieldPath } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -56,9 +57,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     if (detail) return toContractFormValues(detail);
     return { ...emptyContractForm(), employee_id: defaultEmployeeId };
   }, [detail, defaultEmployeeId]);
-  const form = useForm<ContractFormValues>({ resolver: zodResolver(contractFormSchema), defaultValues: defaults, mode: 'onTouched' });
-  const { control, handleSubmit, setError, setValue, watch, reset, formState: { errors } } = form;
-  useEffect(() => { reset(defaults); }, [defaults, reset]);
+  const form = useDraftForm<ContractFormValues>({ resolver: zodResolver(contractFormSchema), defaultValues: defaults, mode: 'onTouched' }, { key: detail ? null : `contract:${defaultEmployeeId || 'any'}` });
+  const { control, handleSubmit, setError, setValue, watch, reset, applyDraft, clearDraft, formState: { errors } } = form;
+  useEffect(() => { reset(detail ? defaults : applyDraft(defaults)); }, [defaults, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dept = watch('department_id');
   const pos = watch('job_position_id');
@@ -83,6 +84,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
         catch (error) { toast.error(`Contract saved, but the document was not: ${(error as Error).message}`); }
       }
       toast.success(contractId ? 'Contract updated successfully.' : 'Contract created successfully.');
+      if (!contractId) clearDraft();
       onSaved(saved, !contractId);
     } catch (err) {
       const fieldErrors = err instanceof ApiError ? Object.entries(err.errors) : [];

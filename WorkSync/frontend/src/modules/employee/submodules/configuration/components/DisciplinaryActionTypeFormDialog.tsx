@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -28,13 +29,11 @@ interface Props {
 export function DisciplinaryActionTypeFormDialog({ target, onClose, onCreated, allowAddAnother = true, createdMessage = 'Action Type created successfully.' }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations('disciplinary-action-types');
-  const { control, handleSubmit, reset, setError } = useForm<DisciplinaryActionTypeValues>({
-    resolver: zodResolver(disciplinaryActionTypeSchema), defaultValues: EMPTY,
-  });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<DisciplinaryActionTypeValues>({ resolver: zodResolver(disciplinaryActionTypeSchema), defaultValues: EMPTY }, { key: target === 'new' ? 'disciplinary-action-type' : null });
   const actionType = useWatch({ control, name: 'action_type' });
 
   useEffect(() => {
-    if (target) reset(editing ? { name: editing.name, action_type: editing.action_type, block_login: editing.block_login } : EMPTY);
+    if (target) reset(editing ? { name: editing.name, action_type: editing.action_type, block_login: editing.block_login } : applyDraft(EMPTY));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = create.isPending || update.isPending;
@@ -49,6 +48,7 @@ export function DisciplinaryActionTypeFormDialog({ target, onClose, onCreated, a
         toast.success(made.created && made.created > 1 ? `${made.created} action types created successfully.` : createdMessage);
         if (made.id) await onCreated?.(made.id);
       }
+      if (!editing) clearDraft();
       if (another && !editing && allowAddAnother) reset(EMPTY); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

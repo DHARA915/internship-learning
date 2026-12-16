@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -34,7 +35,7 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
   // The rules depend on the chosen leave type, so the resolver reads the latest ones when the form is validated.
   const rules = useRef<AssignLeaveRules>({ editing: false, typeName: undefined, carriesNothing: false, carryMax: 366, currentCarry: undefined });
   const resolver: Resolver<AssignLeaveValues> = (values, context, options) => zodResolver(assignLeaveSchema(rules.current))(values, context, options);
-  const { control, handleSubmit, reset, setError, setValue } = useForm<AssignLeaveValues>({ defaultValues: EMPTY(), resolver });
+  const { control, handleSubmit, reset, setError, setValue, applyDraft, clearDraft } = useDraftForm<AssignLeaveValues>({ defaultValues: EMPTY(), resolver }, { key: target?.mode === 'assign' ? 'assign-leave' : null });
   const chosenTypeId = useWatch({ control, name: 'leave_type_id' });
   const chosen = (leaveTypes.data ?? []).find((leaveType) => String(leaveType.id) === (editing ? String(editing.leave_type.id) : chosenTypeId));
   const carryMax = carryLimit(chosen);
@@ -46,8 +47,8 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
     if (!target) return;
     reset(target.mode === 'edit'
       ? { employee_ids: [String(target.row.employee.id)], leave_type_id: String(target.row.leave_type.id), days: String(target.row.assigned_days), carryforward_days: String(target.row.carryforward_days), assigned_date: target.row.assigned_date, note: '' }
-      : EMPTY());
-  }, [target, reset]);
+      : applyDraft(EMPTY()));
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!target) return null;
   const types = (leaveTypes.data ?? []).filter((leaveType) => leaveType.total_days > 0 && leaveType.is_active);
@@ -56,7 +57,7 @@ export function AssignLeaveDialog({ target, onClose }: { target: AssignLeaveTarg
       : `Up to ${formatDays(carryMax)} can carry forward${chosen.carryforward === 'carry_expire' && chosen.carryforward_expire_months ? `, expiring after ${chosen.carryforward_expire_months} months` : ''}.`;
 
   const submit = handleSubmit((values) => {
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) {
       mutations.adjust.mutate({ id: editing.id, body: { assigned_days: Number(values.days), carryforward_days: Number(values.carryforward_days), assigned_date: values.assigned_date, note: values.note.trim() || null } },

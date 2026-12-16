@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -42,7 +43,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobFormTarget>; canPublish: boolean; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.job : null;
   const resolver = useMemo(() => zodResolver(openJobSchema(editing?.closing_date ?? null)), [editing]);
-  const { control, handleSubmit, setError, setValue } = useForm<OpenJobValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
+  const { control, handleSubmit, setError, setValue, clearDraft } = useDraftForm<OpenJobValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY }, { key: editing ? null : 'open-job' });
   const mutations = useOpenJobMutations();
   const busy = mutations.create.isPending || mutations.update.isPending || mutations.setPublished.isPending;
   const lookups = useEmployeeLookups();
@@ -69,6 +70,7 @@ function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobForm
     } else {
       mutations.create.mutate(body, {
         onSuccess: (created) => {
+          clearDraft();
           if (!values.open_now) { toast.success(`"${created.title}" created (${created.code}).`); onClose(); return; }
           mutations.setPublished.mutate({ id: created.id, isPublished: true }, {
             onSuccess: () => { toast.success(`"${created.title}" created (${created.code}), opened and published to the careers page.`); onClose(); },

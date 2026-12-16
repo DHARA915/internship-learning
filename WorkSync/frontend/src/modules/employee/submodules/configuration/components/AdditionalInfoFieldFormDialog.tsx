@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
@@ -26,12 +27,12 @@ interface Props { target: 'new' | AdditionalInfoField | null; onClose: () => voi
 export function AdditionalInfoFieldFormDialog({ target, onClose }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations('additional-info-fields');
-  const { control, handleSubmit, reset, setError, trigger } = useForm<AdditionalInfoFieldValues>({ resolver: zodResolver(additionalInfoFieldSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, trigger, applyDraft, clearDraft } = useDraftForm<AdditionalInfoFieldValues>({ resolver: zodResolver(additionalInfoFieldSchema), defaultValues: EMPTY }, { key: target === 'new' ? 'additional-info-field' : null });
   const fieldType = useWatch({ control, name: 'field_type' });
   const [step, setStep] = useState(0);
 
   useEffect(() => {
-    if (target) { reset(editing ? fromRow(editing) : EMPTY); setStep(0); }
+    if (target) { reset(editing ? fromRow(editing) : applyDraft(EMPTY)); setStep(0); }
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = async () => {
@@ -55,6 +56,7 @@ export function AdditionalInfoFieldFormDialog({ target, onClose }: Props) {
         const made = (await create.mutateAsync(body)) as { created?: number };
         toast.success(made.created && made.created > 1 ? `${made.created} additional info fields created successfully.` : 'Additional Info Field created successfully.');
       }
+      if (!editing) clearDraft();
       if (another && !editing) { reset(EMPTY); setStep(0); } else onClose();
     } catch (error) {
       setServerErrors(error, setError);

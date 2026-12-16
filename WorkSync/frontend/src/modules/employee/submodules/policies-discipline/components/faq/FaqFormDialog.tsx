@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -24,10 +25,10 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
   const { can } = usePermission();
   const { data: tags = [] } = useFaqTags();
   const { saveFaq } = useFaqMutations();
-  const { control, handleSubmit, reset, setError, getValues, setValue } = useForm<FaqValues>({ resolver: zodResolver(faqSchema), defaultValues: { question: '', answer: '', tag_ids: [] } });
+  const { control, handleSubmit, reset, setError, getValues, setValue, applyDraft, clearDraft } = useDraftForm<FaqValues>({ resolver: zodResolver(faqSchema), defaultValues: { question: '', answer: '', tag_ids: [] } }, { key: target === 'new' ? `faq:${categoryId}` : null });
 
   useEffect(() => {
-    if (target) reset({ question: editing?.question ?? '', answer: editing?.answer ?? '', tag_ids: editing?.tags.map((tag) => String(tag.id)) ?? [] });
+    if (target) reset(editing ? { question: editing.question, answer: editing.answer, tag_ids: editing.tags.map((tag) => String(tag.id)) } : applyDraft({ question: '', answer: '', tag_ids: [] }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "Create Tags" opens the Create FAQ Tag dialog (Title + Color); the new tag is ticked on this FAQ.
@@ -41,6 +42,7 @@ export function FaqFormDialog({ target, categoryId, onClose }: Props) {
         input: { category_id: editing?.category_id ?? categoryId, question: values.question.trim(), answer: values.answer.trim(), tag_ids: values.tag_ids.map(Number) },
       });
       toast.success(editing ? 'FAQ updated successfully.' : 'FAQ created successfully.');
+      if (!editing) clearDraft();
       if (another) reset({ question: '', answer: '', tag_ids: [] }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

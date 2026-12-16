@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -51,7 +52,8 @@ export function CandidateFormDialog({ target, onClose }: Props) {
   const [creating, setCreating] = useState<'source' | 'reason' | null>(null);
   const hasSavedResume = useRef(false);
   const resolver: Resolver<CandidateValues> = (formValues, context, options) => zodResolver(candidateSchema(mode, hasSavedResume.current))(formValues, context, options);
-  const { control, handleSubmit, reset, setError, setValue } = useForm<CandidateValues>({ resolver, defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, setValue, applyDraft, clearDraft } = useDraftForm<CandidateValues>({ resolver, defaultValues: EMPTY },
+    { key: target && mode === 'create' ? 'candidate' : null, omit: ['resume'] });
   const values = useWatch({ control }) as CandidateValues;
 
   const filledFor = useRef<string | null>(null);
@@ -61,8 +63,8 @@ export function CandidateFormDialog({ target, onClose }: Props) {
     if (filledFor.current === key) return;
     filledFor.current = key;
     hasSavedResume.current = !!editing;
-    reset(editing ? valuesOf(editing) : EMPTY);
-  }, [target, editing, reset]);
+    reset(editing ? valuesOf(editing) : applyDraft(EMPTY));
+  }, [target, editing, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (values.status !== 'rejected' && values.rejection_reason_id) setValue('rejection_reason_id', '');
@@ -104,6 +106,7 @@ export function CandidateFormDialog({ target, onClose }: Props) {
       } else {
         await mutations.create.mutateAsync({ body, file: formValues.resume! });
         toast.success(`"${body.name}" added.`);
+        clearDraft();
       }
       if (another) reset(EMPTY); else onClose();
     } catch (error) {

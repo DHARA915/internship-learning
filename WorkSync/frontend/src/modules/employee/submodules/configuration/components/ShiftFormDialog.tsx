@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -23,10 +24,10 @@ interface Props {
 export function ShiftFormDialog({ target, onClose, onCreated, allowAddAnother = true }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations('shifts');
-  const { control, handleSubmit, reset, setError } = useForm<ShiftValues>({ resolver: zodResolver(shiftSchema), defaultValues: { name: '', grace_minutes: '' } });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<ShiftValues>({ resolver: zodResolver(shiftSchema), defaultValues: { name: '', grace_minutes: '' } }, { key: target === 'new' ? 'shift' : null });
 
   useEffect(() => {
-    if (target) reset({ name: editing?.name ?? '', grace_minutes: editing?.grace_minutes ? String(editing.grace_minutes) : '' });
+    if (target) reset(editing ? { name: editing.name, grace_minutes: editing.grace_minutes ? String(editing.grace_minutes) : '' } : applyDraft({ name: '', grace_minutes: '' }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = create.isPending || update.isPending;
@@ -41,6 +42,7 @@ export function ShiftFormDialog({ target, onClose, onCreated, allowAddAnother = 
         toast.success(made.created && made.created > 1 ? `${made.created} shifts created successfully.` : 'Shift created successfully.');
         if (made.id) onCreated?.(made.id);
       }
+      if (!editing) clearDraft();
       if (another && !editing && allowAddAnother) reset({ name: '', grace_minutes: '' }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

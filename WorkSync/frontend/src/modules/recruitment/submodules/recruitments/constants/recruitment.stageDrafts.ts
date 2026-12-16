@@ -1,9 +1,9 @@
 import type { StageDraftValues } from '../schemas/recruitment.schema';
 import type { RecruitmentFormOptions, RecruitmentStage, RecruitmentStageBody, RecruitmentStageDraftBody } from '../types/recruitment.types';
 
-let counter = 0;
-/** A key for a stage row while it is being edited (the stage may not exist in the database yet). */
-export const newStageUid = () => ++counter;
+let lastUid = 0;
+/** A key for a stage row while it is being edited (the stage may not exist in the database yet). Time-based, so a row kept in a draft can never share a key with a new one. */
+export const newStageUid = () => { lastUid = Math.max(lastUid + 1, Date.now()); return lastUid; };
 
 export const draftFromStage = (stage: RecruitmentStage): StageDraftValues => ({ uid: newStageUid(), id: stage.id, name: stage.name, stage_type: stage.stage_type, manager_ids: stage.manager_ids });
 export const draftFromTemplate = (template: RecruitmentFormOptions['stage_templates'][number]): StageDraftValues => ({ uid: newStageUid(), name: template.name, stage_type: template.stage_type, manager_ids: [] });

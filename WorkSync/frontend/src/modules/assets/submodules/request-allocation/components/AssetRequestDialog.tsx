@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -17,9 +18,9 @@ export function AssetRequestDialog({ target, onClose }: { target: AssetRequestTa
   const askable = useAskableCategories(!!target);
   const busy = mutations.ask.isPending || mutations.change.isPending;
   const editing = target?.mode === 'edit' ? target.row : null;
-  const { control, handleSubmit, reset, setError } = useForm<RequestValues>({ defaultValues: { category_id: '', description: '' }, resolver: zodResolver(requestSchema) });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<RequestValues>({ defaultValues: { category_id: '', description: '' }, resolver: zodResolver(requestSchema) }, { key: target && !editing ? 'asset-request' : null });
 
-  useEffect(() => { if (target) reset(target.mode === 'edit' ? { category_id: String(target.row.category_id), description: target.row.description } : { category_id: '', description: '' }); }, [target, reset]);
+  useEffect(() => { if (target) reset(target.mode === 'edit' ? { category_id: String(target.row.category_id), description: target.row.description } : applyDraft({ category_id: '', description: '' })); }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!target) return null;
 
   const options = (askable.data ?? []).map((category) => ({ value: String(category.id), label: `${category.name} (${category.available} available)` }));
@@ -28,7 +29,7 @@ export function AssetRequestDialog({ target, onClose }: { target: AssetRequestTa
 
   const submit = handleSubmit((values) => {
     const body = { category_id: Number(values.category_id), description: values.description.trim() };
-    const done = (message: string) => ({ onSuccess: () => { toast.success(message); onClose(); }, onError: (error: Error) => { setServerErrors(error, setError); toast.error(error.message); } });
+    const done = (message: string) => ({ onSuccess: () => { toast.success(message); if (!editing) clearDraft(); onClose(); }, onError: (error: Error) => { setServerErrors(error, setError); toast.error(error.message); } });
     if (editing) mutations.change.mutate({ id: editing.id, body }, done('Asset request updated.'));
     else mutations.ask.mutate(body, done('Asset request sent. HR will choose the asset and the item.'));
   });

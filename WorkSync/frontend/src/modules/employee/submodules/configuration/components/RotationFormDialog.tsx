@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
@@ -34,10 +35,10 @@ const idsOf = (target: 'new' | Rotation | null): string[] => (target && target !
 export function RotationFormDialog({ type, item, options, target, onClose, onCreated, allowAddAnother = true }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations(type);
-  const { control, handleSubmit, reset, setError } = useForm<RotationValues>({ resolver: zodResolver(rotationSchema(item, MIN)), defaultValues: { name: '', steps: idsOf(null) } });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<RotationValues>({ resolver: zodResolver(rotationSchema(item, MIN)), defaultValues: { name: '', steps: idsOf(null) } }, { key: target === 'new' ? 'rotation' : null });
 
   useEffect(() => {
-    if (target) reset({ name: editing?.name ?? '', steps: idsOf(target) });
+    if (target) reset(editing ? { name: editing.name, steps: idsOf(target) } : applyDraft({ name: '', steps: idsOf(null) }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = create.isPending || update.isPending;
@@ -53,6 +54,7 @@ export function RotationFormDialog({ type, item, options, target, onClose, onCre
         toast.success(made.created && made.created > 1 ? `${made.created} ${noun}s created successfully.` : `${item === 'Shift' ? 'Rotating Shift' : 'Rotating Work Type'} created successfully.`);
         if (made.id) onCreated?.(made.id);
       }
+      if (!editing) clearDraft();
       if (another && !editing && allowAddAnother) reset({ name: '', steps: idsOf(null) }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -20,10 +21,10 @@ const valuesOf = (company: Company): CompanyValues => ({
 export function CompanyFormDialog({ target, onClose }: { target: 'new' | Company | null; onClose: () => void }) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useOrganizationMutations('companies');
-  const { control, handleSubmit, reset, setError } = useForm<CompanyValues>({ resolver: zodResolver(companySchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<CompanyValues>({ resolver: zodResolver(companySchema), defaultValues: EMPTY }, { key: target === 'new' ? 'company' : null });
 
   useEffect(() => {
-    if (target) reset(editing ? valuesOf(editing) : EMPTY);
+    if (target) reset(editing ? valuesOf(editing) : applyDraft(EMPTY));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
@@ -35,6 +36,7 @@ export function CompanyFormDialog({ target, onClose }: { target: 'new' | Company
       if (editing) await update.mutateAsync({ id: editing.id, body });
       else await create.mutateAsync(body);
       toast.success(editing ? 'Company updated successfully.' : 'Company created successfully.');
+      if (!editing) clearDraft();
       if (another) reset(EMPTY); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

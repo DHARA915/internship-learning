@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -32,13 +33,13 @@ const numberOrNull = (value: string) => (value.trim() === '' ? null : Number(val
 
 /** Create and edit a leave type (one form, two modes). The server checks every rule again, and a duplicate name is shown under the name. */
 export function LeaveTypeFormDialog({ target, onClose }: { target: LeaveTypeFormTarget; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError } = useForm<LeaveTypeValues>({ resolver: zodResolver(leaveTypeSchema), defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<LeaveTypeValues>({ resolver: zodResolver(leaveTypeSchema), defaultValues: EMPTY }, { key: target?.mode === 'create' ? 'leave-type' : null });
   const [resetPeriod, carryforward, attachment] = useWatch({ control, name: ['reset_period', 'carryforward', 'attachment'] });
   const mutations = useLeaveTypeMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const editing = target?.mode === 'edit' ? target.row : null;
 
-  useEffect(() => { if (target) reset(target.mode === 'edit' ? toValues(target.row) : EMPTY); }, [target, reset]);
+  useEffect(() => { if (target) reset(target.mode === 'edit' ? toValues(target.row) : applyDraft(EMPTY)); }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!target) return null;
 
@@ -55,7 +56,7 @@ export function LeaveTypeFormDialog({ target, onClose }: { target: LeaveTypeForm
       eligible_gender: values.eligible_gender as LeaveTypeBody['eligible_gender'], min_service_months: Number(values.min_service_months),
       attachment_after_days: values.attachment === 'after' ? numberOrNull(values.attachment_after_days) : null,
     };
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Leave type updated.'), onError: fail });
     else mutations.create.mutate(body, { onSuccess: done('Leave type created.'), onError: fail });

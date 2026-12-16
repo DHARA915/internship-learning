@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -13,16 +14,17 @@ import type { FaqCategory } from '../../types/faq.types';
 export function FaqCategoryFormDialog({ target, onClose }: { target: 'new' | FaqCategory | null; onClose: () => void }) {
   const editing = target && target !== 'new' ? target : null;
   const { saveCategory } = useFaqMutations();
-  const { control, handleSubmit, reset, setError } = useForm<FaqCategoryValues>({ resolver: zodResolver(faqCategorySchema), defaultValues: { title: '', description: '' } });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<FaqCategoryValues>({ resolver: zodResolver(faqCategorySchema), defaultValues: { title: '', description: '' } }, { key: target === 'new' ? 'faq-category' : null });
 
   useEffect(() => {
-    if (target) reset({ title: editing?.title ?? '', description: editing?.description ?? '' });
+    if (target) reset(editing ? { title: editing.title, description: editing.description ?? '' } : applyDraft({ title: '', description: '' }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
     try {
       await saveCategory.mutateAsync({ id: editing?.id, input: { title: values.title.trim(), description: values.description.trim() || null } });
       toast.success(editing ? 'FAQ category updated successfully.' : 'FAQ category created successfully.');
+      if (!editing) clearDraft();
       if (another) reset({ title: '', description: '' }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

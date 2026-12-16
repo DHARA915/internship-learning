@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -43,7 +44,8 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
   const candidates = useCandidates({ active: 'true', page: 1, per_page: 100 }, !fixedCandidate);
   const candidateOptions = (candidates.data?.data ?? []).map((candidate) => ({ value: String(candidate.id), label: `${candidate.name} — ${candidate.recruitment_title}` }));
   const resolver = useMemo(() => zodResolver(interviewSchema(editing ? editing.scheduled_at.slice(0, 16) : null)), [editing]);
-  const { control, handleSubmit, setError } = useForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(fixedCandidate?.id) });
+  const { control, handleSubmit, setError, clearDraft } = useDraftForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(fixedCandidate?.id) },
+    { key: editing ? null : `interview:${fixedCandidate?.id ?? 'any'}` });
   const mutations = useInterviewMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.interview.create);
@@ -59,7 +61,7 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
         onSuccess: () => { toast.success('Interview updated.'); onClose(); }, onError: fail,
       });
     } else {
-      mutations.create.mutate({ candidate_id: Number(values.candidate_id), ...body }, { onSuccess: () => { toast.success('Interview scheduled.'); onClose(); }, onError: fail });
+      mutations.create.mutate({ candidate_id: Number(values.candidate_id), ...body }, { onSuccess: () => { toast.success('Interview scheduled.'); clearDraft(); onClose(); }, onError: fail });
     }
   });
 

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -15,10 +16,10 @@ interface Props { target: 'new' | NamedItem | null; onClose: () => void }
 export function EmployeeTypeFormDialog({ target, onClose }: Props) {
   const editing = target && target !== 'new' ? target : null;
   const { create, update } = useConfigurationMutations('employee-types');
-  const { control, handleSubmit, reset, setError } = useForm<NamedValues>({ resolver: zodResolver(namedSchema('Employee Type')), defaultValues: { name: '' } });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<NamedValues>({ resolver: zodResolver(namedSchema('Employee Type')), defaultValues: { name: '' } }, { key: target === 'new' ? 'employee-type' : null });
 
   useEffect(() => {
-    if (target) reset({ name: editing?.name ?? '' });
+    if (target) reset(editing ? { name: editing.name } : applyDraft({ name: '' }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = create.isPending || update.isPending;
@@ -32,6 +33,7 @@ export function EmployeeTypeFormDialog({ target, onClose }: Props) {
         const made = (await create.mutateAsync(body)) as { created?: number };
         toast.success(made.created && made.created > 1 ? `${made.created} employee types created successfully.` : 'Employee Type created successfully.');
       }
+      if (!editing) clearDraft();
       if (another && !editing) reset({ name: '' }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

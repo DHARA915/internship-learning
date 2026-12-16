@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -27,16 +28,17 @@ interface Props {
 export function FaqTagFormDialog({ target, onClose, initialName = '', allowAddAnother, onSaved }: Props) {
   const editing = target && target !== 'new' ? target : undefined;
   const { saveTag } = useFaqMutations();
-  const { control, handleSubmit, reset, setError } = useForm<FaqTagValues>({ resolver: zodResolver(faqTagSchema), defaultValues: { name: '', color: DEFAULT_COLOR } });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<FaqTagValues>({ resolver: zodResolver(faqTagSchema), defaultValues: { name: '', color: DEFAULT_COLOR } }, { key: target === 'new' ? 'faq-tag' : null });
 
   useEffect(() => {
-    if (target) reset({ name: editing?.name ?? initialName, color: editing?.color ?? DEFAULT_COLOR });
+    if (target) reset(editing ? { name: editing.name, color: editing.color } : applyDraft({ name: initialName, color: DEFAULT_COLOR }));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (another: boolean) => handleSubmit(async (values) => {
     try {
       const tag = await saveTag.mutateAsync({ id: editing?.id, input: { name: values.name.trim(), color: values.color } });
       toast.success(editing ? 'Tag updated successfully.' : 'Tag created successfully.');
+      if (!editing) clearDraft();
       onSaved?.(tag);
       if (another) reset({ name: '', color: DEFAULT_COLOR }); else onClose();
     } catch (error) {

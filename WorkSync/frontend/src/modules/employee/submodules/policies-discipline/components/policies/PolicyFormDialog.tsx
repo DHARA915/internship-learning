@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -39,8 +40,8 @@ export function PolicyFormDialog({ target, onClose }: Props) {
   const { data: policy, isLoading } = usePolicy(editId);
   const { save } = usePolicyMutations();
 
-  const form = useForm<PolicyValues>({ resolver: zodResolver(policySchema), defaultValues: EMPTY });
-  const { control, handleSubmit, reset, setError } = form;
+  const form = useDraftForm<PolicyValues>({ resolver: zodResolver(policySchema), defaultValues: EMPTY }, { key: target === 'new' ? 'policy' : null, omit: ['files'] });
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = form;
   const removed = useWatch({ control, name: 'removed_file_ids' });
 
   // Fill the form once per opening (for an edit, once the policy has loaded); a background refresh never wipes typing.
@@ -50,8 +51,8 @@ export function PolicyFormDialog({ target, onClose }: Props) {
     if (!target) filledFor.current = null;
     if (!key || filledFor.current === key) return;
     filledFor.current = key;
-    reset(editId && policy ? fromPolicy(policy) : EMPTY);
-  }, [target, editId, policy, reset]);
+    reset(editId && policy ? fromPolicy(policy) : applyDraft(EMPTY));
+  }, [target, editId, policy, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // HR Executive may fix the wording of a published policy, but not who sees it.
   const audienceLocked = !!policy?.is_published && !canPublish;
@@ -68,6 +69,7 @@ export function PolicyFormDialog({ target, onClose }: Props) {
         },
       });
       toast.success(editId ? 'Policy updated successfully.' : 'Policy created successfully.');
+      if (!editId) clearDraft();
       if (another) reset({ ...EMPTY, files: [] }); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

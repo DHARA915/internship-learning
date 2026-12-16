@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -23,21 +24,21 @@ export function AssetReturnDialog({ target, onClose }: { target: AssetReturnTarg
   const row = target?.row;
   const saved = target?.mode === 'edit' ? target.row.return : null;
   const assignedAt = row?.allocation?.assigned_at ?? '';
-  const { control, handleSubmit, reset, setError, setValue, watch } = useForm<ReturnValues>({ defaultValues: EMPTY, resolver: (values, context, options) => zodResolver(returnSchema(today(), assignedAt))(values, context, options) });
+  const { control, handleSubmit, reset, setError, setValue, watch, applyDraft, clearDraft } = useDraftForm<ReturnValues>({ defaultValues: EMPTY, resolver: (values, context, options) => zodResolver(returnSchema(today(), assignedAt))(values, context, options) }, { key: row && !saved ? `asset-return:${row.id}` : null, omit: ['image'] });
   const keepSaved = watch('keep_saved_image');
 
   useEffect(() => {
     if (!target) return;
     reset(target.mode === 'edit' && target.row.return
       ? { return_condition: target.row.return.return_condition, return_date: target.row.return.return_date, note: target.row.return.note ?? '', image: [], keep_saved_image: true }
-      : { ...EMPTY, return_date: today() });
-  }, [target, reset]);
+      : applyDraft({ ...EMPTY, return_date: today() }));
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!target || !row) return null;
 
   const submit = handleSubmit((values) => {
     const body = { return_condition: values.return_condition as 'healthy', return_date: values.return_date, note: values.note.trim(), ...(saved && !values.keep_saved_image ? { remove_image: true } : {}) };
     const file = values.image[0] ?? null;
-    const done = (message: string) => ({ onSuccess: () => { toast.success(message); onClose(); }, onError: (error: Error) => { setServerErrors(error, setError); toast.error(error.message); } });
+    const done = (message: string) => ({ onSuccess: () => { toast.success(message); if (!saved) clearDraft(); onClose(); }, onError: (error: Error) => { setServerErrors(error, setError); toast.error(error.message); } });
     if (saved) mutations.changeReturn.mutate({ id: row.id, body, file }, done('Return updated.'));
     else mutations.giveBack.mutate({ id: row.id, body, file }, done('Return sent. HR will check it.'));
   });

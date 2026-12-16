@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
@@ -49,7 +50,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
   // Whether the chosen action is a suspension decides if its length is asked, so the resolver reads it when the form is validated.
   const suspensionRule = useRef(false);
   const resolver: Resolver<DisciplinaryValues> = (formValues, context, resolverOptions) => zodResolver(disciplinarySchema(suspensionRule.current))(formValues, context, resolverOptions);
-  const { control, handleSubmit, reset, setError, setValue } = useForm<DisciplinaryValues>({ resolver, defaultValues: empty() });
+  const { control, handleSubmit, reset, setError, setValue, applyDraft, clearDraft } = useDraftForm<DisciplinaryValues>({ resolver, defaultValues: empty() }, { key: target?.mode === 'create' ? 'disciplinary-action' : null, omit: ['attachment'] });
   const values = useWatch({ control }) as DisciplinaryValues;
 
   // Fill once per opening; a background refresh never wipes typing.
@@ -59,8 +60,8 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
     if (!key) filledFor.current = null;
     if (!key || filledFor.current === key) return;
     filledFor.current = key;
-    reset(row ? fromRow(row, target?.mode === 'duplicate') : empty());
-  }, [target, row, reset]);
+    reset(row ? fromRow(row, target?.mode === 'duplicate') : applyDraft(empty()));
+  }, [target, row, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Employees already on the action stay listed even when the picker data no longer offers them (e.g. moved team).
   const people = useMemo(() => {
@@ -102,6 +103,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
     try {
       await save.mutateAsync({ id: editing ? row?.id : undefined, input, file: attachment });
       toast.success(editing ? 'Disciplinary action updated successfully.' : 'Disciplinary action created successfully.');
+      if (!row) clearDraft();
       if (another) reset(empty()); else onClose();
     } catch (error) {
       setServerErrors(error, setError);

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { useForm, type Resolver } from 'react-hook-form';
+import { type Resolver } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -29,17 +30,17 @@ export function SessionFormDialog({ target, onClose }: { target: SessionFormTarg
   // Whether the employee and the date are asked for depends on the mode, so the resolver reads it when the form is validated.
   const creating = useRef(false);
   const resolver: Resolver<SessionFormValues> = (values, context, options) => zodResolver(sessionSchema(creating.current))(values, context, options);
-  const { control, handleSubmit, reset, setError, setValue, getValues } = useForm<SessionFormValues>({ resolver, defaultValues: EMPTY });
+  const { control, handleSubmit, reset, setError, setValue, getValues, applyDraft, clearDraft } = useDraftForm<SessionFormValues>({ resolver, defaultValues: EMPTY }, { key: target?.mode === 'create' ? `attendance-session:${target.employeeId ?? 'any'}` : null });
   useEffect(() => {
     if (!target) return;
     creating.current = target.mode === 'create';
-    reset(target.mode === 'edit' ? { ...EMPTY, ...target.values } : { ...EMPTY, employee_id: target.employeeId ? String(target.employeeId) : '' });
-  }, [target, reset]);
+    reset(target.mode === 'edit' ? { ...EMPTY, ...target.values } : applyDraft({ ...EMPTY, employee_id: target.employeeId ? String(target.employeeId) : '' }));
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!target) return null;
 
   const submit = handleSubmit((values) => {
     const session: SessionValues = { check_in_date: values.check_in_date, check_in_time: values.check_in_time, check_out_date: values.check_out_date, check_out_time: values.check_out_time };
-    const done = (message: string) => () => { toast.success(message); onClose(); };
+    const done = (message: string) => () => { toast.success(message); if (target.mode === 'create') clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (target.mode === 'edit') mutations.editSession.mutate({ id: target.dayId, sessionId: target.sessionId, values: session }, { onSuccess: done('Attendance updated.'), onError: fail });
     else mutations.create.mutate({ ...session, employee_id: Number(values.employee_id), attendance_date: values.attendance_date, notes: values.notes || undefined }, { onSuccess: done('Attendance created.'), onError: fail });

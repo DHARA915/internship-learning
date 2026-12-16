@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useWatch } from 'react-hook-form';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -35,7 +36,7 @@ export function AssetFormDialog({ target, onClose }: { target: AssetFormTarget; 
 function Body({ target, onClose }: { target: NonNullable<AssetFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.asset : null;
   const resolver = useMemo(() => zodResolver(assetSchema(editing ? 'edit' : 'create', today())), [editing]);
-  const { control, handleSubmit, setError, setValue } = useForm<AssetValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
+  const { control, handleSubmit, setError, setValue, clearDraft } = useDraftForm<AssetValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY }, { key: editing ? null : 'asset' });
   const mutations = useAssetMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const categories = useAssetCategories();
@@ -60,7 +61,7 @@ function Body({ target, onClose }: { target: NonNullable<AssetFormTarget>; onClo
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: () => { toast.success(`Asset "${body.name}" updated.`); onClose(); }, onError: fail });
     else {
       mutations.create.mutate({ ...body, serial_start: values.serial_start.trim(), quantity: Number(values.quantity) }, {
-        onSuccess: (created) => { toast.success(`Asset "${created.name}" created with ${created.total} ${created.total === 1 ? 'item' : 'items'}.`); onClose(); }, onError: fail,
+        onSuccess: (created) => { toast.success(`Asset "${created.name}" created with ${created.total} ${created.total === 1 ? 'item' : 'items'}.`); clearDraft(); onClose(); }, onError: fail,
       });
     }
   });
