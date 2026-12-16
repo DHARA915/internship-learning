@@ -12,7 +12,6 @@ export const recruitmentSchema = (originalStartDate: string | null = null, closi
   title: z.string().trim().min(1, 'Enter a title').max(150, 'Use at most 150 characters'),
   description: z.string().max(5000, 'Use at most 5000 characters'),
   start_date: z.string(),
-  status: z.string().min(1, 'Choose a status'),
   manager_ids: z.array(z.string()),
 }).superRefine((value, context) => {
   if (value.start_date && value.start_date !== originalStartDate && value.start_date < today()) {
@@ -23,7 +22,7 @@ export const recruitmentSchema = (originalStartDate: string | null = null, closi
 });
 
 export interface RecruitmentValues {
-  title: string; description: string; start_date: string; status: string; manager_ids: string[];
+  title: string; description: string; start_date: string; manager_ids: string[];
 }
 
 /** A pipeline stage as the form holds it. Its order is set by dragging it in the list, never typed. */

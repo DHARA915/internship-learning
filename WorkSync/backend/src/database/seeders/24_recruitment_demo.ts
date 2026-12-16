@@ -79,9 +79,10 @@ export async function seed(knex: Knex): Promise<void> {
     return row.id as number;
   };
 
-  const openRecruitment = async (openJobId: number, title: string, startDate: string | null, stages: typeof DEFAULT_STAGES) => {
+  /** A recruitment follows its job: Open while the job is Open, Closed (with `closed_at`) otherwise. */
+  const openRecruitment = async (openJobId: number, title: string, startDate: string | null, stages: typeof DEFAULT_STAGES, closed = false) => {
     const [recruitmentRow] = await knex('recruitments').insert({
-      open_job_id: openJobId, title, start_date: startDate, status: 'open', created_by: createdBy,
+      open_job_id: openJobId, title, start_date: startDate, status: closed ? 'closed' : 'open', closed_at: closed ? knex.fn.now() : null, created_by: createdBy,
     }).returning('id');
     const recruitmentId = recruitmentRow.id as number;
     const stageIds: Record<string, number> = {};
@@ -176,13 +177,28 @@ export async function seed(knex: Knex): Promise<void> {
     { name: 'Priya Nair', email: 'priya.nair@example.com', stage: 'Offer', status: 'in_progress', source: 'Employee Referral', phone: '9820000004', gender: 'Female', dob: '1994-10-02', address: '7 Marine Drive', city: 'Mumbai', state: 'Maharashtra', country: 'India', zip: '400020', referredBy: hrExecutive?.id ?? null },
   ]);
 
-  // --- Recruitment 3: Product Designer — its job's closing date has already passed, so the auto-close job closes both the job and this recruitment at the next run; its past candidates stay. ---
-  const designJobId = await openJob({ title: 'Product Designer', employment_type: 'contract', vacancies: 1, status: 'open', is_published: true, closing_date: addDays(today(), -5), experience_min: 3, experience_max: null, location: 'Hybrid — Bengaluru' });
-  const design = await openRecruitment(designJobId, 'Product Designer', addDays(today(), -30), DEFAULT_STAGES);
+  // --- Recruitment 3: Product Designer — its job's deadline passed 5 days ago, so the auto-close already closed and unpublished the job and closed this recruitment (it follows its job). Past candidates stay; set the job to Open with a new closing date to reopen both. ---
+  const designJobId = await openJob({ title: 'Product Designer', employment_type: 'contract', vacancies: 1, status: 'closed', is_published: false, closing_date: addDays(today(), -5), experience_min: 3, experience_max: null, location: 'Hybrid — Bengaluru' });
+  const design = await openRecruitment(designJobId, 'Product Designer', addDays(today(), -30), DEFAULT_STAGES, true);
   await addCandidates(design.recruitmentId, design.stageIds, [
     { name: 'Liam Johnson', email: 'liam.johnson@example.com', stage: 'Hired', status: 'hired', source: 'LinkedIn', hiredDaysAgo: 10, phone: '9830000001', gender: 'Male', dob: '1990-03-03', portfolioUrl: 'https://portfolio.example.com/liam-johnson', city: 'Bengaluru', state: 'Karnataka', country: 'India' },
     { name: 'Sophia Turner', email: 'sophia.turner@example.com', stage: 'Screening', status: 'rejected', source: 'Job Portal', rejectionReason: 'Not a culture fit', phone: '9830000002', gender: 'Female', dob: '1996-12-19', city: 'Pune', state: 'Maharashtra', country: 'India' }, // rejected by editing directly, without a Rejected stage to drag into
     { name: 'Ethan Brooks', email: 'ethan.brooks@example.com', stage: 'Applied', status: 'applied', source: 'Company Careers Page', phone: '9830000003', gender: 'Male', dob: '1998-07-07', address: '9 Indiranagar', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560038' },
+  ]);
+
+  // --- Recruitment 4: Data Analyst — job Open but NOT published (hiring paused): off the careers page, hidden from the Recruitments tab and the Pipeline picker, HR cannot add candidates until it is published again. ---
+  const analystJobId = await openJob({ title: 'Data Analyst', employment_type: 'full_time', vacancies: 1, status: 'open', is_published: false, closing_date: addDays(today(), 30), experience_min: 2, experience_max: 6, location: 'Remote', salaryMin: 900000, salaryMax: 1500000 });
+  const analyst = await openRecruitment(analystJobId, 'Data Analyst', today(), DEFAULT_STAGES);
+  await addCandidates(analyst.recruitmentId, analyst.stageIds, [
+    { name: 'Ravi Menon', email: 'ravi.menon@example.com', stage: 'Applied', status: 'applied', source: 'Job Portal', phone: '9840000001', gender: 'Male', dob: '1995-02-11', city: 'Bengaluru', state: 'Karnataka', country: 'India' },
+    { name: 'Tina Das', email: 'tina.das@example.com', stage: 'Screening', status: 'in_progress', source: 'LinkedIn', phone: '9840000002', gender: 'Female', dob: '1993-09-23', city: 'Kolkata', state: 'West Bengal', country: 'India' },
+  ]);
+
+  // --- Recruitment 5: HR Coordinator — the job was closed by hand before its deadline (so unpublished, recruitment closed). Set the job back to Open to see its recruitment reopen with it. ---
+  const coordinatorJobId = await openJob({ title: 'HR Coordinator', employment_type: 'part_time', vacancies: 1, status: 'closed', is_published: false, closing_date: addDays(today(), 20), experience_min: 1, experience_max: 3, location: 'Pune' });
+  const coordinator = await openRecruitment(coordinatorJobId, 'HR Coordinator', addDays(today(), -10), DEFAULT_STAGES, true);
+  await addCandidates(coordinator.recruitmentId, coordinator.stageIds, [
+    { name: 'Uma Kapoor', email: 'uma.kapoor@example.com', stage: 'Interview', status: 'in_progress', source: 'Employee Referral', phone: '9850000001', gender: 'Female', dob: '1992-06-05', city: 'Pune', state: 'Maharashtra', country: 'India' },
   ]);
 
   // --- A Draft job (never published, no recruitment) and a Closed one (closed, so unpublished), for the Open Jobs screen's other states. ---

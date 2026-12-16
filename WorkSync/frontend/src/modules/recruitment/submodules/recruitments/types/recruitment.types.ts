@@ -32,7 +32,7 @@ export interface RecruitmentCreateBody {
 }
 
 export interface RecruitmentUpdateBody {
-  title: string; description: string | null; start_date: string | null; status: RecruitmentStatus; manager_ids: number[];
+  title: string; description: string | null; start_date: string | null; manager_ids: number[];
 }
 
 /** Recruitment → Recruitments: one pipeline stage, with the employees who manage it. */

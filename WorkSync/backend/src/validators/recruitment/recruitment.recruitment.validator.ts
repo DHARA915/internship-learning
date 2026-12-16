@@ -12,7 +12,7 @@ export const recruitmentQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(RECRUITMENT_STATUSES).optional().catch(undefined),
   open_job_id: optionalId,
-  // `yes` = only recruitments whose job is published (the Recruitments tab; an unpublished job's recruitment is not listed there).
+  // `yes` = the Recruitments tab: a recruitment whose job is open but unpublished (paused) is not listed there; closed ones stay as history.
   published: z.enum(['yes']).optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
@@ -29,12 +29,11 @@ export const recruitmentCreateSchema = z.object({
 });
 export type RecruitmentCreateInput = z.infer<typeof recruitmentCreateSchema>;
 
-/** Editing: everything but the job, plus `status` (closing a recruitment is done through the ordinary edit form). */
+/** Editing: everything but the job and the status. A recruitment is Open while its job is Open and Closed otherwise (the job service sets it), so there is no status to send. */
 export const recruitmentUpdateSchema = z.object({
   title: recruitmentCreateSchema.shape.title,
   description: optionalText(5000),
   start_date: isoDate.nullish().transform((value) => value || null),
-  status: z.enum(RECRUITMENT_STATUSES, { error: 'Choose a status' }),
   manager_ids: employeeIds,
 });
 export type RecruitmentUpdateInput = z.infer<typeof recruitmentUpdateSchema>;

@@ -10,7 +10,7 @@ import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { formatDate } from '@/utils/date';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useRecruitmentMutations } from '@/hooks/queries/recruitment/useRecruitments';
-import { RECRUITMENT_STATUS_OPTIONS } from '../constants/recruitment.status';
+import { RECRUITMENT_STATUS } from '../constants/recruitment.status';
 import { recruitmentSchema, type RecruitmentValues } from '../schemas/recruitment.schema';
 import type { Recruitment } from '../types/recruitment.types';
 
@@ -21,15 +21,15 @@ export type RecruitmentFormTarget =
 
 const today = () => new Date().toISOString().slice(0, 10);
 const empty = (jobTitle: string): RecruitmentValues => ({
-  title: jobTitle, description: '', start_date: today(), status: 'open', manager_ids: [],
+  title: jobTitle, description: '', start_date: today(), manager_ids: [],
 });
 const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
   title: recruitment.title, description: recruitment.description ?? '',
-  start_date: recruitment.start_date ?? '', status: recruitment.status, manager_ids: recruitment.manager_ids.map(String),
+  start_date: recruitment.start_date ?? '', manager_ids: recruitment.manager_ids.map(String),
 });
 
 /**
- * Opens or edits a recruitment (a hiring drive) for one Open Job. Closing is done through `status`, like Open Jobs. Choosing the Recruitment Managers (who run the
+ * Opens or edits a recruitment (a hiring drive) for one Open Job. Its status is not edited here: it follows its job (open job = open recruitment), so it is shown read-only. Choosing the Recruitment Managers (who run the
  * whole recruitment and may move its candidates through every stage) takes `recruitment.recruitment.manage` (HR Manager and Admin); everyone else sees them read-only.
  */
 export function RecruitmentFormDialog({ target, onClose }: { target: RecruitmentFormTarget; onClose: () => void }) {
@@ -45,7 +45,6 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
   const vacancies = target.mode === 'edit' ? target.recruitment.open_job_vacancies : target.jobVacancies;
   const closingDate = target.mode === 'edit' ? target.recruitment.open_job_closing_date : target.jobClosingDate;
-  const jobOpen = target.mode === 'edit' ? target.recruitment.open_job_status === 'open' : true;
   const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null, closingDate)), [editing, closingDate]);
   const { control, handleSubmit, setError } = useForm<RecruitmentValues>({
     resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : ''),
@@ -64,7 +63,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
       start_date: values.start_date || null, manager_ids: mayChooseManagers ? values.manager_ids.map(Number) : currentManagerIds,
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
-    if (editing) mutations.update.mutate({ id: editing.id, body: { ...base, status: values.status as Recruitment['status'] } },
+    if (editing) mutations.update.mutate({ id: editing.id, body: base },
       { onSuccess: () => { toast.success(`"${base.title}" updated.`); onClose(); }, onError: fail });
     else mutations.create.mutate({ ...base, open_job_id: openJobId },
       { onSuccess: () => { toast.success(`"${base.title}" opened.`); onClose(); }, onError: fail });
@@ -76,8 +75,8 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer" className="sm:col-span-2" />
         <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
-        {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} disabled={!jobOpen}
-          helperText={jobOpen ? undefined : `"${editing.open_job_title}" is ${editing.open_job_status === 'draft' ? 'still a draft' : 'closed'}, so this recruitment can't be opened. Open the job first.`} />}
+        {editing && <FormField name="status" type="text" label="Status" value={RECRUITMENT_STATUS[editing.status].label} disabled
+          helperText={`Follows the job "${editing.open_job_title}": open while the job is Open, closed otherwise. Open or close the job to change it.`} />}
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} max={closingDate ?? undefined} />
         <FormField name="closing_date" type="text" label="Application Deadline" value={closingDate ? formatDate(closingDate) : '—'} disabled
           helperText="Set on the job; edit the job to change it." />

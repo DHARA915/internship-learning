@@ -88,7 +88,7 @@ export const recruitmentService = {
     return findOr404(id);
   },
 
-  /** Updates a recruitment's details and status; reopening checks the job has no other open recruitment, closing stamps `closed_at`. */
+  /** Updates a recruitment's details, managers and start date. Its status is never edited here: it follows its job (open job = open recruitment). */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
@@ -96,16 +96,9 @@ export const recruitmentService = {
     checkStartDate(input.start_date, current.open_job_closing_date, current.start_date);
     checkManagersChange(actor.access, input.manager_ids, current.manager_ids);
     await checkManagers(input.manager_ids);
-    const closing = current.status === 'open' && input.status === 'closed';
-    if (input.status === 'open' && current.open_job_status !== 'open') {
-      throw AppError.conflict(`"${current.open_job_title}" is ${current.open_job_status === 'draft' ? 'still a draft' : 'closed'}, so its recruitment can't be open. Open the job first.`);
-    }
-    if (current.status === 'closed' && input.status === 'open' && await repo.hasOpenRecruitment(current.open_job_id, id)) {
-      throw AppError.conflict('This job already has another open recruitment. Close it before reopening this one.');
-    }
-    const { title, description, start_date, status, manager_ids } = input;
-    await repo.update(id, { title, description, start_date, status }, manager_ids, closing);
-    await audit(actor, 'recruitment', 'update', id, { title: input.title, status: input.status });
+    const { title, description, start_date, manager_ids } = input;
+    await repo.update(id, { title, description, start_date }, manager_ids);
+    await audit(actor, 'recruitment', 'update', id, { title: input.title });
     recruitmentChanged();
     return findOr404(id);
   },

@@ -60,7 +60,7 @@ export const openJobService = {
     return findOr404(id);
   },
 
-  /** Updates a job's details and status; moving it off "open" also unpublishes it from the careers page and closes its own still-open recruitment. */
+  /** Updates a job's details and status; the job owns the lifecycle: moving it off "open" unpublishes it and closes its recruitment, opening it again reopens that recruitment. */
   async update(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
@@ -72,6 +72,9 @@ export const openJobService = {
     if (input.status !== 'open') {
       const closedRecruitmentIds = await recruitmentRepository.closeOpenForJob(id);
       for (const recruitmentId of closedRecruitmentIds) await audit(actor, 'recruitment', 'auto_close', recruitmentId, { reason: `its job moved to ${input.status}` });
+    } else if (current.status !== 'open') {
+      const reopenedRecruitmentIds = await recruitmentRepository.reopenForJob(id);
+      for (const recruitmentId of reopenedRecruitmentIds) await audit(actor, 'recruitment', 'auto_reopen', recruitmentId, { reason: 'its job was opened again' });
     }
     await audit(actor, 'open_job', 'update', id, { title: input.title, status: input.status });
     recruitmentChanged();

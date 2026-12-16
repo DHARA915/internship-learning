@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
-    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(),
     employeesBasicInfo: vi.fn(), activeEmployeesBasicInfo: vi.fn(),
     listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(), reorderStages: vi.fn(),
     stageUsage: vi.fn(),
@@ -47,7 +47,7 @@ const RECRUITMENT = {
   description: 'Hiring drive', start_date: '2027-02-01', status: 'open' as const, closed_at: null, manager_ids: [3], stage_count: 2, created_at: '2027-01-15T09:00:00Z',
 };
 const FORM = { open_job_id: 9, title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [3] };
-const EDIT_FORM = { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', status: 'open', manager_ids: [3] };
+const EDIT_FORM = { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [3] };
 
 const STAGE = { id: 1, recruitment_id: 1, name: 'Applied', stage_type: 'initial' as const, sequence: 1, manager_ids: [], created_at: '2027-01-15T09:00:00Z' };
 const STAGE_FORM = { name: 'Applied', stage_type: 'initial', manager_ids: [] };
@@ -57,7 +57,6 @@ beforeEach(() => {
   recruitments.list.mockResolvedValue({ rows: [RECRUITMENT], total: 1 });
   recruitments.findById.mockResolvedValue(RECRUITMENT);
   recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: null });
-  recruitments.hasOpenRecruitment.mockResolvedValue(false);
   recruitments.hasRecruitment.mockResolvedValue(false);
   recruitments.create.mockResolvedValue(1);
   recruitments.usage.mockResolvedValue({ candidateCount: 0, candidates: [], managerCount: 1, stageCount: 2 });
@@ -207,33 +206,10 @@ describe('Recruitments: rules', () => {
     expect(recruitments.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ published: 'yes' }));
   });
 
-  it('closing a recruitment records when', async () => {
+  it('has no status of its own to edit: whatever status is sent is ignored, the job decides', async () => {
     const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'closed' });
     expect(res.status).toBe(200);
-    expect(recruitments.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'closed' }), [3], true);
-  });
-
-  it('refuses to reopen into a job that already has another open recruitment', async () => {
-    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, status: 'closed' });
-    recruitments.hasOpenRecruitment.mockResolvedValue(true);
-    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/already has another open recruitment/);
-  });
-
-  it('refuses to open a recruitment whose own job is not open — a recruitment\'s status always follows its job', async () => {
-    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, status: 'closed', open_job_status: 'closed' });
-    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/is closed, so its recruitment can't be open/);
-    expect(recruitments.update).not.toHaveBeenCalled();
-  });
-
-  it('refuses to open a recruitment whose job is still a draft', async () => {
-    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, status: 'closed', open_job_status: 'draft' });
-    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'open' });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/is still a draft, so its recruitment can't be open/);
+    expect(recruitments.update).toHaveBeenCalledWith(1, { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01' }, [3]);
   });
 
   it('a recruitment that no longer exists answers 404', async () => {

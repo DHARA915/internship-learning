@@ -19,7 +19,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.openJob.repository
   },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
-  recruitmentRepository: { closeOpenForJob: vi.fn() },
+  recruitmentRepository: { closeOpenForJob: vi.fn(), reopenForJob: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -68,6 +68,7 @@ beforeEach(() => {
   jobs.departmentExists.mockResolvedValue(true);
   jobs.jobPositionExists.mockResolvedValue(true);
   recruitments.closeOpenForJob.mockResolvedValue([]);
+  recruitments.reopenForJob.mockResolvedValue([]);
 });
 
 describe('Open Jobs: who may do what', () => {
@@ -141,6 +142,16 @@ describe('Open Jobs: rules', () => {
     jobs.findById.mockResolvedValue({ ...JOB, status: 'open' });
     const res = await (await signedIn()).put('/api/recruitment/open-jobs/1').send({ ...FORM, status: 'open' });
     expect(res.status).toBe(200);
+    expect(recruitments.closeOpenForJob).not.toHaveBeenCalled();
+    expect(recruitments.reopenForJob).not.toHaveBeenCalled();
+  });
+
+  it('opening a closed or draft job again reopens its own recruitment (the job owns the lifecycle)', async () => {
+    jobs.findById.mockResolvedValue({ ...JOB, status: 'closed' });
+    recruitments.reopenForJob.mockResolvedValue([9]);
+    const res = await (await signedIn()).put('/api/recruitment/open-jobs/1').send({ ...FORM, status: 'open' });
+    expect(res.status).toBe(200);
+    expect(recruitments.reopenForJob).toHaveBeenCalledWith(1);
     expect(recruitments.closeOpenForJob).not.toHaveBeenCalled();
   });
 

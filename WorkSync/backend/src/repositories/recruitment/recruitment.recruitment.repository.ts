@@ -24,7 +24,8 @@ export const recruitmentRepository = {
     }
     if (filters.status) query.where('r.status', filters.status);
     if (filters.open_job_id) query.where('r.open_job_id', filters.open_job_id);
-    if (filters.published) query.where('j.is_published', true);
+    // Hides a paused hiring drive (job open but unpublished); closed recruitments stay listed as history.
+    if (filters.published) query.where((builder) => builder.where('j.is_published', true).orWhere('r.status', 'closed'));
     const [counted, rows] = await Promise.all([
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('r.id').as('found')),
       query.clone().orderBy('r.created_at', 'desc').orderBy('r.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
@@ -40,13 +41,6 @@ export const recruitmentRepository = {
     return db('open_jobs').where({ id }).first('id', 'status', 'closing_date');
   },
 
-  /** Whether the job already has a recruitment that is still open. */
-  async hasOpenRecruitment(openJobId: number, exceptId?: number): Promise<boolean> {
-    const query = db('recruitments').where({ open_job_id: openJobId, status: 'open' });
-    if (exceptId) query.whereNot('id', exceptId);
-    return !!(await query.first('id'));
-  },
-
   /** Whether the job already has a recruitment at all (open or closed): a job may have only one, ever. */
   async hasRecruitment(openJobId: number): Promise<boolean> {
     return !!(await db('recruitments').where({ open_job_id: openJobId }).first('id'));
@@ -55,6 +49,12 @@ export const recruitmentRepository = {
   /** Closes the job's own still-open recruitment(s) (there is normally at most one), returning the ids closed. */
   async closeOpenForJob(openJobId: number): Promise<number[]> {
     const ids = await db('recruitments').where({ open_job_id: openJobId, status: 'open' }).update({ status: 'closed', closed_at: db.fn.now(), updated_at: db.fn.now() }).returning('id');
+    return ids.map((row: { id: number }) => row.id);
+  },
+
+  /** Reopens the job's own closed recruitment (there is at most one) when the job becomes Open again, returning the ids reopened. */
+  async reopenForJob(openJobId: number): Promise<number[]> {
+    const ids = await db('recruitments').where({ open_job_id: openJobId, status: 'closed' }).update({ status: 'open', closed_at: null, updated_at: db.fn.now() }).returning('id');
     return ids.map((row: { id: number }) => row.id);
   },
 
@@ -68,9 +68,9 @@ export const recruitmentRepository = {
     });
   },
 
-  async update(id: number, input: { title: string; description: string | null; start_date: string | null; status: string }, managerIds: number[], closing: boolean): Promise<void> {
+  async update(id: number, input: { title: string; description: string | null; start_date: string | null }, managerIds: number[]): Promise<void> {
     await db.transaction(async (trx) => {
-      await trx('recruitments').where({ id }).update({ ...input, ...(closing ? { closed_at: trx.fn.now() } : {}), updated_at: trx.fn.now() });
+      await trx('recruitments').where({ id }).update({ ...input, updated_at: trx.fn.now() });
       await setManagers(trx, id, managerIds);
     });
   },

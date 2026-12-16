@@ -88,7 +88,7 @@ describe('Recruitment managers', () => {
 });
 
 describe('Edit recruitment', () => {
-  it('opens filled in, including status, with vacancies shown from the job and disabled, and sends the full payload', async () => {
+  it('opens filled in, with vacancies shown from the job and disabled, and sends the full payload', async () => {
     render(<RecruitmentFormDialog target={{ mode: 'edit', recruitment: RECRUITMENT }} onClose={onClose} />);
     expect(screen.getByLabelText(/Title/)).toHaveValue('Backend Engineer');
     expect(screen.getByLabelText(/Vacancies/)).toHaveValue(2);
@@ -96,13 +96,16 @@ describe('Edit recruitment', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [], status: 'open' },
+      body: { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01', manager_ids: [] },
     }, expect.anything());
   });
 
-  it('locks Status closed, with why, while the job itself is not open', async () => {
+  it('shows the status read-only, saying it follows the job, and never sends it', async () => {
     render(<RecruitmentFormDialog target={{ mode: 'edit', recruitment: { ...RECRUITMENT, status: 'closed', open_job_status: 'closed' } }} onClose={onClose} />);
     expect(screen.getByLabelText(/Status/)).toBeDisabled();
-    expect(screen.getByText(/is closed, so this recruitment can't be opened/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Status/)).toHaveValue('Closed');
+    expect(screen.getByText(/Follows the job "Backend Engineer"/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update.mock.calls[0]![0].body).not.toHaveProperty('status');
   });
 });
