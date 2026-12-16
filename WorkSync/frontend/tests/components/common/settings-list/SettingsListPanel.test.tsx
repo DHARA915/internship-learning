@@ -82,4 +82,39 @@ describe('SettingsListPanel', () => {
     await userEvent.click(deleteButton);
     expect(onDelete).toHaveBeenCalledWith([1]);
   });
+
+  describe('pagination', () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({ id: index + 1, name: `Position ${String(index + 1).padStart(2, '0')}`, dept: 'Tech' }));
+
+    it('has no footer while the list fits the smallest page size', () => {
+      render(<SettingsListPanel {...base} can={all} onDelete={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+    });
+
+    it('shows ten rows at a time with page controls once the list is longer', async () => {
+      render(<SettingsListPanel {...base} rows={many} can={all} onDelete={vi.fn()} />);
+      expect(screen.getByText('Position 10')).toBeInTheDocument();
+      expect(screen.queryByText('Position 11')).not.toBeInTheDocument();
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(screen.getByText('Position 11')).toBeInTheDocument();
+      expect(screen.queryByText('Position 10')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Last page' }));
+      expect(screen.getByText('Position 25')).toBeInTheDocument();
+      expect(screen.getByText('Page 3 of 3')).toBeInTheDocument();
+    });
+
+    it('goes back to page 1 when the search changes', async () => {
+      const { rerender } = render(<SettingsListPanel {...base} rows={many} can={all} onDelete={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+      rerender(<SettingsListPanel {...base} rows={many} search="Position" can={all} onDelete={vi.fn()} />);
+      expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    });
+
+    it('does not cut a grouped list into pages (a group would be split)', () => {
+      render(<SettingsListPanel {...base} rows={many} groupBy={(row) => ({ key: row.dept, label: row.dept })} can={all} onDelete={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+    });
+  });
 });

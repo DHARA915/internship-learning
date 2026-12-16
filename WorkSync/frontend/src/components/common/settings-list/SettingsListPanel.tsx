@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
@@ -9,6 +9,8 @@ import { FormField } from '@/components/common/form-field';
 import { GroupedList, type ListGroup } from '@/components/common/GroupedList';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
+import { Pagination } from '@/components/common/Pagination';
+import { PAGE_SIZES } from '@/constants/app';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { ColumnChooser } from '@/components/common/ColumnChooser';
 import { Button } from '@/components/ui/button';
@@ -89,7 +91,8 @@ const LOOK = {
 /**
  * One settings list (Horilla Employee → Configuration and Settings → Organization): title, search and Create,
  * the description, "Select (N)" with bulk delete, the table (optionally grouped) with edit / delete per row,
- * the optional Columns chooser and the delete confirmation. Buttons appear only with the matching permission.
+ * the optional Columns chooser, pages of 10/20/50/100 rows once the list is longer than 10 (not for grouped lists) and the delete confirmation.
+ * Buttons appear only with the matching permission.
  */
 export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps: SettingsListPanelProps<T>) {
   const [confirm, setConfirm] = useState<{ ids: number[]; label: string } | null>(null);
@@ -99,6 +102,16 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
   const look = LOOK[settingsListPanelProps.look ?? 'bar'];
   const selectable = settingsListPanelProps.can.delete && !settingsListPanelProps.groupBy && settingsListPanelProps.bulkSelect !== false;
   const sel = useRowSelection(settingsListPanelProps.rows);
+
+  // The rows are all loaded already, so the pages are cut here. A grouped list is never cut (a group would be split across pages), and the footer
+  // only shows once the list is longer than the smallest page size.
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState<number>(PAGE_SIZES[0]);
+  const paged = !settingsListPanelProps.groupBy;
+  const lastPage = Math.max(1, Math.ceil(settingsListPanelProps.rows.length / perPage));
+  const currentPage = Math.min(page, lastPage);
+  const visibleRows = paged ? settingsListPanelProps.rows.slice((currentPage - 1) * perPage, currentPage * perPage) : settingsListPanelProps.rows;
+  useEffect(() => setPage(1), [settingsListPanelProps.search, settingsListPanelProps.order]);
 
   const layout = useColumnLayout(settingsListPanelProps.columns ?? [], settingsListPanelProps.columnsKey);
   const columns = settingsListPanelProps.columnsKey ? layout.columns : (settingsListPanelProps.columns ?? []);
@@ -143,7 +156,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
       : empty
   ) : (
     <DataTable<T>
-      rows={settingsListPanelProps.rows}
+      rows={visibleRows}
       loading={settingsListPanelProps.loading}
       empty={empty}
       primaryColumn={settingsListPanelProps.primaryColumn}
@@ -185,6 +198,9 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
         {settingsListPanelProps.error
           ? <EmptyState title={settingsListPanelProps.error.message}>{settingsListPanelProps.onRetry && <Button variant="link" onClick={settingsListPanelProps.onRetry}>Retry</Button>}</EmptyState>
           : table}
+        {paged && !settingsListPanelProps.loading && !settingsListPanelProps.error && settingsListPanelProps.rows.length > PAGE_SIZES[0] && (
+          <Pagination page={currentPage} perPage={perPage} total={settingsListPanelProps.rows.length} onPage={setPage} onPerPage={(count) => { setPerPage(count); setPage(1); }} />
+        )}
       </div>
 
       {settingsListPanelProps.details && shown && (
