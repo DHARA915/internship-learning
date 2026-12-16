@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable } from '@/components/common/DataTable/DataTable';
+import { swapIds } from '@/components/common/DataTable/swapIds';
 
 type Row = { id: number; name: string; city: string | null };
 const rows: Row[] = [{ id: 1, name: 'Ada', city: 'London' }, { id: 2, name: 'Linus', city: null }];
@@ -74,5 +75,18 @@ describe('DataTable groups', () => {
     expect(screen.getAllByText('Monday')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: /Night/ }));
     expect(screen.getAllByText('Monday')).toHaveLength(2);
+  });
+});
+
+describe('swapIds (dropping a dragged row on another)', () => {
+  it('swaps the two places and leaves every other row where it was', () => {
+    expect(swapIds([1, 2, 3, 4, 5], 0, 3)).toEqual([4, 2, 3, 1, 5]);
+    expect(swapIds([1, 2, 3, 4, 5], 4, 1)).toEqual([1, 5, 3, 4, 2]);
+  });
+
+  it('does not change the list it is given', () => {
+    const ids = [1, 2, 3];
+    swapIds(ids, 0, 2);
+    expect(ids).toEqual([1, 2, 3]);
   });
 });

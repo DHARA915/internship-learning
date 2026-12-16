@@ -64,11 +64,11 @@ export function MultiCombobox({ id, value, onChange, onBlur, options, placeholde
   return (
     <Popover.Root open={open} onOpenChange={(currentOpen) => { setOpen(currentOpen); if (!currentOpen) setQuery(''); }}>
       <Popover.Anchor asChild>
-        <div className={cn(boxVariants({ state }), disabled && 'cursor-not-allowed opacity-60')} aria-disabled={disabled || undefined} onMouseDown={(event) => { if (!disabled && event.target === event.currentTarget) { event.preventDefault(); input.current?.focus(); setOpen(true); } }}>
+        <div className={cn(boxVariants({ state }), disabled && 'cursor-default opacity-60')} aria-disabled={disabled || undefined} onMouseDown={(event) => { if (!disabled && event.target === event.currentTarget) { event.preventDefault(); input.current?.focus(); setOpen(true); } }}>
           {chosen.map((comboboxOption) => (
             <span key={comboboxOption.value} className="inline-flex items-center gap-1 rounded border border-primary-line bg-accent py-0.5 pr-1 pl-2 text-xs text-primary">
               {comboboxOption.label}
-              <Button variant="bare" type="button" aria-label={`Remove ${comboboxOption.label}`} tabIndex={-1} disabled={disabled} onClick={() => remove(comboboxOption.value)} className="grid place-items-center hover:text-primary-hover disabled:cursor-not-allowed">
+              <Button variant="bare" type="button" aria-label={`Remove ${comboboxOption.label}`} tabIndex={-1} disabled={disabled} onClick={() => remove(comboboxOption.value)} className="grid place-items-center hover:text-primary-hover disabled:cursor-default">
                 <X className="size-3" />
               </Button>
             </span>
@@ -84,7 +84,7 @@ export function MultiCombobox({ id, value, onChange, onBlur, options, placeholde
             aria-activedescendant={open && active < count ? `${listId}-${active}` : undefined}
             aria-label={aria['aria-label']}
             autoComplete="off"
-            className="h-6 min-w-[80px] flex-1 bg-transparent px-1 text-xs text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            className="h-6 min-w-[80px] flex-1 bg-transparent px-1 text-xs text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-default"
             placeholder={chosen.length ? '' : placeholder}
             value={query}
             onChange={(event) => { setQuery(event.target.value); setActive(0); if (!open) setOpen(true); }}

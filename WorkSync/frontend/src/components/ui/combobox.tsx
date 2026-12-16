@@ -105,7 +105,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             aria-activedescendant={open && active < count ? `${listId}-${active}` : undefined}
             aria-label={aria['aria-label']}
             autoComplete="off"
-            className={cn(fieldVariants({ look, state }), selected && !open && 'placeholder:text-foreground', disabled && 'cursor-not-allowed opacity-60')}
+            className={cn(fieldVariants({ look, state }), selected && !open && 'placeholder:text-foreground', disabled && 'cursor-default opacity-60')}
             placeholder={selected?.label ?? placeholder}
             value={open ? query : ''}
             onChange={(event) => { setQuery(event.target.value); setActive(0); if (!open) setOpen(true); }}

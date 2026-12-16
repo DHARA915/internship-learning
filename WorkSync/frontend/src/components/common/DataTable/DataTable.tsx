@@ -1,11 +1,12 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, GripVertical } from 'lucide-react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, rectSwappingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/cn';
 import type { DataTableColumn, SortOrder } from './types';
+import { swapIds } from './swapIds';
 import { Button } from '@/components/ui/button';
 
 const headerCellClasses = 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line-cell bg-surface-cell px-1.5 text-left text-base font-medium whitespace-nowrap text-foreground';
@@ -120,7 +121,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
     const from = ids.indexOf(active.id as T['id']);
     const to = ids.indexOf(over.id as T['id']);
     if (from === -1 || to === -1) return;
-    dataTableProps.onReorderRows(arrayMove(ids, from, to));
+    dataTableProps.onReorderRows(swapIds(ids, from, to));
   };
   const groups = groupBy ? [...dataTableProps.rows.reduce((accumulator, row) => {
     const group = groupBy(row);
@@ -174,7 +175,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
             );
           }) : reordering ? (
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onRowDragEnd}>
-              <SortableContext items={dataTableProps.rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+              <SortableContext items={dataTableProps.rows.map((row) => row.id)} strategy={rectSwappingStrategy}>
                 {dataTableProps.rows.map((row) => <DraggableRow key={row.id} id={row.id} onClick={dataTableProps.onRowClick && (() => dataTableProps.onRowClick?.(row))} content={(attributes, listeners) => rowCells(row, dragHandle(attributes, listeners))} />)}
               </SortableContext>
             </DndContext>

@@ -277,6 +277,11 @@
   }
   input[type='checkbox']:focus-visible { @apply outline-none ring-2 ring-primary/30; }
 
+  /* A disabled control shows the plain arrow: no text cursor, no pointer, no caret (the browser's date / time picker icon included). */
+  input:disabled, textarea:disabled, select:disabled { cursor: default; caret-color: transparent; }
+  input[type='checkbox']:disabled, input[type='radio']:disabled { cursor: default; }
+  input[type='date']:disabled::-webkit-calendar-picker-indicator, input[type='time']:disabled::-webkit-calendar-picker-indicator { cursor: default; }
+
   /* Flip theme instantly (no half-faded elements). */
   .theme-switching *, .theme-switching *::before, .theme-switching *::after { transition: none !important; }
 }

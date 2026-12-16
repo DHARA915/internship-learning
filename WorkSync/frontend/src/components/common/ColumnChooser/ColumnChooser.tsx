@@ -143,7 +143,7 @@ export function ColumnChooser({
               <li className={ROW} title="Always shown">
                 <Lock aria-hidden className={ICON} />
                 <span className="flex-1 truncate">{locked.header}</span>
-                <input type="checkbox" className="shrink-0 cursor-not-allowed opacity-50" checked disabled aria-label={`${locked.header} (always shown)`} />
+                <input type="checkbox" className="shrink-0 cursor-default opacity-50" checked disabled aria-label={`${locked.header} (always shown)`} />
               </li>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>

@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 export const inputVariants = cva(
   'w-full rounded-md border text-xs transition-colors duration-300 ' +
     'placeholder:font-medium placeholder:text-foreground/25 focus-visible:outline-none ' +
-    'disabled:cursor-not-allowed disabled:opacity-60',
+    'disabled:cursor-default disabled:opacity-60',
   {
     variants: {
       size: {

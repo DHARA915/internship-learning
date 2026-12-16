@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 
 /** Native <select> styled like Horilla's form selects (fast, accessible, works with react-hook-form). */
 export const selectVariants = cva(
-  'w-full rounded-md border bg-card pl-3 pr-8 text-xs text-foreground transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60',
+  'w-full rounded-md border bg-card pl-3 pr-8 text-xs text-foreground transition-colors focus-visible:outline-none disabled:cursor-default disabled:opacity-60',
   {
     variants: {
       size: { sm: 'h-8', md: 'h-9', lg: 'h-[38px]' },
