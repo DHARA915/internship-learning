@@ -4,10 +4,10 @@ import { accessService } from '../access/access.service.js';
 import { interviewRepository as repo } from '../../repositories/recruitment/recruitment.interview.repository.js';
 import { recruitmentRepository } from '../../repositories/recruitment/recruitment.recruitment.repository.js';
 import {
-  interviewCreateSchema, interviewFeedbackSchema, interviewUpdateSchema, type InterviewQuery,
+  interviewAvailabilityQuerySchema, interviewCreateSchema, interviewFeedbackSchema, interviewUpdateSchema, type InterviewQuery,
 } from '../../validators/recruitment/recruitment.interview.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
-import type { Interview, InterviewRow } from '../../types/recruitment/recruitment.types.js';
+import type { Interview, InterviewClash, InterviewRow } from '../../types/recruitment/recruitment.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 
@@ -48,6 +48,24 @@ function checkScheduledAt(scheduledAt: string, previous?: string) {
   if (chosen.getTime() < Date.now()) throw invalid({ scheduled_at: 'Choose a date and time that has not already passed.' });
 }
 
+const TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false };
+const DAY_FORMAT: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };
+const timeRange = (clash: InterviewClash) => `${clash.scheduled_at.toLocaleTimeString('en-GB', TIME_FORMAT)} to ${clash.ends_at.toLocaleTimeString('en-GB', TIME_FORMAT)} on ${clash.scheduled_at.toLocaleDateString('en-GB', DAY_FORMAT)}`;
+
+/** Turns the clashes found into the messages shown under the panel and the time fields: who is busy, with whom, and when. */
+function clashErrors(clashes: InterviewClash[]): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const busyPanel = new Map<number, InterviewClash>();
+  for (const clash of clashes) if (clash.kind === 'panelist' && clash.employee_id !== null && !busyPanel.has(clash.employee_id)) busyPanel.set(clash.employee_id, clash);
+  if (busyPanel.size) {
+    errors.panelist_ids = [...busyPanel.values()].map((clash) => `${clash.employee_name} already has an interview with ${clash.candidate_name} from ${timeRange(clash)}.`).join(' ')
+      + ' Choose another time or another panel member.';
+  }
+  const candidateClash = clashes.find((clash) => clash.kind === 'candidate');
+  if (candidateClash) errors.scheduled_time = `${candidateClash.candidate_name} already has an interview from ${timeRange(candidateClash)}. Choose a different time.`;
+  return errors;
+}
+
 /**
  * Recruitment → Interviews: a scheduled interview for a candidate, with a panel of employees who take it. "own" (any employee on the panel) sees only
  * their own interviews. Scheduling, rescheduling, the panel and deleting are HR's (`keys.create/edit/delete`, scope "all"); the rating, the feedback and marking
@@ -76,8 +94,10 @@ export const interviewService = {
     if (['hired', 'rejected', 'withdrawn'].includes(candidate.status)) throw AppError.conflict(DONE_CANDIDATE);
     checkScheduledAt(input.scheduled_at);
     await checkPanelists(input.panelist_ids);
-    const id = await repo.create({ ...input, scheduled_at: new Date(input.scheduled_at) }, actor.userId);
-    await audit(actor, 'interview', 'create', id, { candidate_id: input.candidate_id, scheduled_at: input.scheduled_at });
+    const saved = await repo.create({ ...input, scheduled_at: new Date(input.scheduled_at), ends_at: new Date(input.ends_at) }, actor.userId);
+    if ('clashes' in saved) throw invalid(clashErrors(saved.clashes));
+    const { id } = saved;
+    await audit(actor, 'interview', 'create', id, { candidate_id: input.candidate_id, scheduled_at: input.scheduled_at, ends_at: input.ends_at });
     recruitmentChanged();
     return withCan(actor.access)(await findOr404(undefined, id));
   },
@@ -95,7 +115,8 @@ export const interviewService = {
     }
     checkScheduledAt(input.scheduled_at, before.scheduled_at);
     await checkPanelists(input.panelist_ids);
-    await repo.update(id, { ...input, scheduled_at: new Date(input.scheduled_at) });
+    const clash = await repo.update(id, before.candidate_id, { ...input, scheduled_at: new Date(input.scheduled_at), ends_at: new Date(input.ends_at) });
+    if (clash) throw invalid(clashErrors(clash.clashes));
     await audit(actor, 'interview', 'update', id, { candidate_id: before.candidate_id, status: input.status });
     recruitmentChanged();
     return withCan(actor.access)(await findOr404(ctx, id));
@@ -114,6 +135,22 @@ export const interviewService = {
     await audit(actor, 'interview', 'feedback', id, { candidate_id: before.candidate_id, status: input.status });
     recruitmentChanged();
     return withCan(actor.access)(await findOr404(ctx, id));
+  },
+
+  /** Who among the chosen panel (and the candidate) already has a scheduled interview in this time: the form shows it before saving. */
+  async availability(access: ResolvedAccess, query: unknown) {
+    accessService.require(access, keys.create);
+    const input = interviewAvailabilityQuerySchema.parse(query);
+    const start = new Date(input.scheduled_at);
+    const end = new Date(input.ends_at);
+    if (end <= start) return { busy: [] };
+    const clashes = await repo.findClashes({ candidateId: input.candidate_id ?? null, panelistIds: input.panelist_ids, start, end, excludeId: input.exclude_id });
+    return {
+      busy: clashes.map((clash) => ({
+        kind: clash.kind, employee_id: clash.employee_id, employee_name: clash.employee_name, candidate_name: clash.candidate_name,
+        scheduled_at: clash.scheduled_at, ends_at: clash.ends_at,
+      })),
+    };
   },
 
   /** Deletes an interview. */

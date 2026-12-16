@@ -13,12 +13,16 @@ const nowLocal = () => {
 export const interviewSchema = (originalScheduledAt: string | null = null) => z.object({
   candidate_id: z.string().min(1, 'Choose a candidate'),
   scheduled_date: z.string().min(1, 'Choose a date'),
-  scheduled_time: z.string().min(1, 'Choose a time'),
+  scheduled_time: z.string().min(1, 'Choose a start time'),
+  ends_time: z.string().min(1, 'Choose an end time'),
   mode: z.string().min(1, 'Choose how the interview will be held'),
   location: z.string().trim().max(255, 'Use at most 255 characters'),
   panelist_ids: z.array(z.string()).min(1, 'Choose at least one panel member'),
   status: z.enum(INTERVIEW_STATUSES),
 }).superRefine((value, context) => {
+  if (value.scheduled_time && value.ends_time && value.ends_time <= value.scheduled_time) {
+    context.addIssue({ code: 'custom', path: ['ends_time'], message: 'The interview must end after it starts.' });
+  }
   if (value.scheduled_date && value.scheduled_time) {
     const chosen = `${value.scheduled_date}T${value.scheduled_time}`;
     if (chosen !== originalScheduledAt && chosen < nowLocal()) {

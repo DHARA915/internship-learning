@@ -9,6 +9,7 @@ import type { Interview } from '@/modules/recruitment';
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Interview[], list: vi.fn(), remove: vi.fn(), giveFeedback: vi.fn(), live: vi.fn() }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/recruitment/useInterviews', () => ({
+  useInterviewAvailability: () => ({ data: { busy: [] } }),
   useInterviews: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
   useInterviewMutations: () => ({
     create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false },
@@ -26,7 +27,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const interview = (patch: object = {}): Interview => ({
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
-  scheduled_at: '2027-03-01T10:00', mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null,
+  scheduled_at: '2027-03-01T10:00', ends_at: '2027-03-01T11:00', mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null,
   panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '', can: { edit: true, feedback: false, delete: true }, ...patch,
 });
 const HR = { 'recruitment.interview.view': 'all', 'recruitment.interview.create': 'all', 'recruitment.interview.edit': 'all', 'recruitment.interview.delete': 'all' };

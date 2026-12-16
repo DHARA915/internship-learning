@@ -19,7 +19,7 @@ export type { PipelineBoard, PipelineRecruitment } from './submodules/pipeline/t
 export { skillZoneList } from './submodules/skill-zone/constants/skillZoneList';
 export { interviewService } from './submodules/interviews/services/interview.service';
 export type {
-  Interview, InterviewCreateInput, InterviewFeedbackInput, InterviewMode, InterviewPage, InterviewParams, InterviewStatus, InterviewUpdateInput,
+  Interview, InterviewAvailabilityParams, InterviewBusy, InterviewCreateInput, InterviewFeedbackInput, InterviewMode, InterviewPage, InterviewParams, InterviewStatus, InterviewUpdateInput,
 } from './submodules/interviews/types/interview.types';
 export { NameFormDialog } from './shared/NameFormDialog';
 export type { NameRow } from './shared/lookup.types';

@@ -39,6 +39,7 @@ function Body({ interview, onClose }: { interview: Interview; onClose: () => voi
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4">
         <FormField name="candidate" type="text" label="Candidate" value={interview.candidate_name} disabled />
         <FormField name="scheduled_at" type="text" label="Scheduled At" value={formatDateTime(interview.scheduled_at)} disabled />
+        <FormField name="ends_at" type="text" label="Ends At" value={formatDateTime(interview.ends_at)} disabled />
         <ControlledField control={control} name="rating" type="select" label="Rating" options={INTERVIEW_RATING_OPTIONS} placeholder="Select rating" />
         <ControlledField control={control} name="feedback" type="textarea" label="Feedback" rows={4} maxLength={2000} />
         <ControlledField control={control} name="status" type="select" label="Status" required options={[{ value: 'scheduled', label: 'Still Scheduled' }, { value: 'completed', label: 'Completed' }]} />

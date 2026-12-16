@@ -14,7 +14,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.reposi
   recruitmentRepository: { employeesExist: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.interview.repository.js', () => ({
-  interviewRepository: { list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), updateFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
+  interviewRepository: { findClashes: vi.fn(), list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), updateFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -41,9 +41,10 @@ const allScope = (...keys: string[]) => signedIn('all', ...keys);
 const ownScope = (...keys: string[]) => signedIn('own', ...keys);
 
 const FUTURE = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
+const FUTURE_END = new Date(Date.now() + 86_400_000 + 3_600_000).toISOString().slice(0, 16);
 const INTERVIEW = {
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
-  scheduled_at: FUTURE, mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null, panelist_ids: [7], panelist_names: 'Olivia Admin', created_at: '',
+  scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null, panelist_ids: [7], panelist_names: 'Olivia Admin', created_at: '',
 };
 
 beforeEach(() => {
@@ -52,8 +53,9 @@ beforeEach(() => {
   interviews.list.mockResolvedValue({ rows: [INTERVIEW] as never, total: 1 });
   interviews.findById.mockResolvedValue(INTERVIEW as never);
   interviews.candidate.mockResolvedValue({ id: 1, status: 'in_progress' });
-  interviews.create.mockResolvedValue(1);
-  interviews.update.mockResolvedValue(undefined);
+  interviews.create.mockResolvedValue({ id: 1 });
+  interviews.update.mockResolvedValue(null);
+  interviews.findClashes.mockResolvedValue([]);
   interviews.updateFeedback.mockResolvedValue(undefined);
   interviews.isPanelist.mockResolvedValue(true);
   interviews.remove.mockResolvedValue(undefined);
@@ -79,7 +81,7 @@ describe('Interviews: who may do what', () => {
 });
 
 describe('Interviews: scheduling', () => {
-  const BODY = { candidate_id: 1, scheduled_at: FUTURE, mode: 'video', location: 'https://meet', panelist_ids: [7] };
+  const BODY = { candidate_id: 1, scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'video', location: 'https://meet', panelist_ids: [7] };
 
   it('schedules an interview with a panel of active employees', async () => {
     const res = await (await allScope(CREATE)).post('/api/recruitment/interviews').send(BODY);
@@ -109,14 +111,67 @@ describe('Interviews: scheduling', () => {
   });
 
   it('refuses a scheduled time that has already passed', async () => {
-    const res = await (await allScope(CREATE)).post('/api/recruitment/interviews').send({ ...BODY, scheduled_at: '2020-01-01T09:00' });
+    const res = await (await allScope(CREATE)).post('/api/recruitment/interviews').send({ ...BODY, scheduled_at: '2020-01-01T09:00', ends_at: '2020-01-01T10:00' });
     expect(res.status).toBe(422);
     expect(res.body.errors.scheduled_at).toMatch(/already passed/);
+  });
+
+  it('needs an end that comes after the start, and at most 12 hours long', async () => {
+    const before = await (await allScope(CREATE)).post('/api/recruitment/interviews').send({ ...BODY, ends_at: FUTURE });
+    expect(before.status).toBe(422);
+    expect(before.body.errors.ends_at).toMatch(/must end after it starts/);
+    const tooLong = await (await allScope(CREATE)).post('/api/recruitment/interviews').send({ ...BODY, ends_at: new Date(Date.now() + 86_400_000 + 13 * 3_600_000).toISOString().slice(0, 16) });
+    expect(tooLong.body.errors.ends_at).toMatch(/at most 12 hours/);
+    const missing = await (await allScope(CREATE)).post('/api/recruitment/interviews').send({ ...BODY, ends_at: undefined });
+    expect(missing.status).toBe(422);
+    expect(interviews.create).not.toHaveBeenCalled();
+  });
+
+  const BUSY = { interview_id: 9, kind: 'panelist' as const, employee_id: 7, employee_name: 'Olivia Admin', candidate_name: 'Ravi Shah', scheduled_at: new Date(FUTURE), ends_at: new Date(FUTURE_END) };
+
+  it('refuses a panel member who already has an interview at that time, naming who, with whom and when', async () => {
+    interviews.create.mockResolvedValue({ clashes: [BUSY] });
+    const res = await (await allScope(CREATE)).post('/api/recruitment/interviews').send(BODY);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.panelist_ids).toMatch(/Olivia Admin already has an interview with Ravi Shah from .+ to .+ on /);
+    expect(res.body.errors.panelist_ids).toMatch(/Choose another time or another panel member/);
+  });
+
+  it('refuses a candidate who already has an interview at that time', async () => {
+    interviews.create.mockResolvedValue({ clashes: [{ ...BUSY, kind: 'candidate', employee_id: null, employee_name: null, candidate_name: 'Nina Patel' }] });
+    const res = await (await allScope(CREATE)).post('/api/recruitment/interviews').send(BODY);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.scheduled_time).toMatch(/Nina Patel already has an interview from/);
+  });
+
+  it('passes the chosen start and end to the repository, which checks the clash while it saves', async () => {
+    await (await allScope(CREATE)).post('/api/recruitment/interviews').send(BODY);
+    const saved = interviews.create.mock.calls[0]![0];
+    expect(saved.scheduled_at).toEqual(new Date(FUTURE));
+    expect(saved.ends_at).toEqual(new Date(FUTURE_END));
+  });
+});
+
+describe('Interviews: availability of the panel', () => {
+  const QUERY = `scheduled_at=${FUTURE}&ends_at=${FUTURE_END}&panelist_ids=7,8&candidate_id=1&exclude_id=3`;
+
+  it('lists who is busy in the chosen time, leaving out the interview being rescheduled', async () => {
+    interviews.findClashes.mockResolvedValue([{ interview_id: 9, kind: 'panelist', employee_id: 8, employee_name: 'Sam Lee', candidate_name: 'Ravi Shah', scheduled_at: new Date(FUTURE), ends_at: new Date(FUTURE_END) }]);
+    const res = await (await allScope(CREATE)).get(`/api/recruitment/interviews/availability?${QUERY}`);
+    expect(res.status).toBe(200);
+    expect(res.body.busy).toEqual([expect.objectContaining({ kind: 'panelist', employee_id: 8, employee_name: 'Sam Lee', candidate_name: 'Ravi Shah' })]);
+    expect(interviews.findClashes).toHaveBeenCalledWith(expect.objectContaining({ panelistIds: [7, 8], candidateId: 1, excludeId: 3 }));
+  });
+
+  it('answers nobody is busy for an end that is not after the start, and needs the create key', async () => {
+    const res = await (await allScope(CREATE)).get(`/api/recruitment/interviews/availability?scheduled_at=${FUTURE}&ends_at=${FUTURE}&panelist_ids=7`);
+    expect(res.body.busy).toEqual([]);
+    expect((await (await allScope(VIEW)).get(`/api/recruitment/interviews/availability?${QUERY}`)).status).toBe(403);
   });
 });
 
 describe('Interviews: HR reschedules', () => {
-  const BODY = { scheduled_at: FUTURE, mode: 'in_person', location: 'Office', panelist_ids: [7], status: 'scheduled' };
+  const BODY = { scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'in_person', location: 'Office', panelist_ids: [7], status: 'scheduled' };
 
   it('reschedules or changes the panel, and the row says what the viewer may do', async () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
@@ -127,8 +182,16 @@ describe('Interviews: HR reschedules', () => {
 
   it('never writes a rating or feedback: HR only reads them', async () => {
     await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send({ ...BODY, rating: 5, feedback: 'sneaky' });
-    expect(interviews.update.mock.calls[0]![1]).not.toHaveProperty('rating');
-    expect(interviews.update.mock.calls[0]![1]).not.toHaveProperty('feedback');
+    expect(interviews.update.mock.calls[0]![2]).not.toHaveProperty('rating');
+    expect(interviews.update.mock.calls[0]![2]).not.toHaveProperty('feedback');
+  });
+
+  it('refuses a reschedule onto a time a panel member is busy, and checks nothing for a cancelled one', async () => {
+    interviews.update.mockResolvedValue({ clashes: [{ interview_id: 9, kind: 'panelist', employee_id: 7, employee_name: 'Olivia Admin', candidate_name: 'Ravi Shah', scheduled_at: new Date(FUTURE), ends_at: new Date(FUTURE_END) }] });
+    const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.panelist_ids).toMatch(/Olivia Admin already has an interview/);
+    expect(interviews.update.mock.calls[0]![1]).toBe(1);
   });
 
   it('HR cannot mark an interview completed (that happens when a panelist gives feedback)', async () => {

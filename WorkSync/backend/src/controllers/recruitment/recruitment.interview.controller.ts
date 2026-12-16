@@ -9,6 +9,8 @@ import { actor, idParam } from '../shared/request.helpers.js';
 export const interviewController = {
   /** Lists interviews, "own" scope narrowed to the viewer's own panel. */
   async list(req: Request, res: Response) { res.json(await interviewService.list(await loadAccess(req), res.locals.query as InterviewQuery)); },
+  /** Who is already busy at the chosen time (panel members and the candidate). */
+  async availability(req: Request, res: Response) { res.json(await interviewService.availability(await loadAccess(req), req.query)); },
   /** One interview by id. */
   async get(req: Request, res: Response) { res.json(await interviewService.get(await loadAccess(req), idParam(req, 'Interview'))); },
   /** Schedules an interview for a candidate. */

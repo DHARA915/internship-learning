@@ -9,6 +9,7 @@ import { interviewQuerySchema } from '../../validators/recruitment/recruitment.i
 export const interviewRouter = Router();
 interviewRouter.get('/', authorize(keys.interview.view), validateQuery(interviewQuerySchema), interviewController.list);
 interviewRouter.post('/', authorize(keys.interview.create), interviewController.create);
+interviewRouter.get('/availability', authorize(keys.interview.create), interviewController.availability);
 interviewRouter.get('/:id', authorize(keys.interview.view), interviewController.get);
 interviewRouter.put('/:id', authorize(keys.interview.edit), interviewController.update);
 interviewRouter.put('/:id/feedback', authorize(keys.interview.edit), interviewController.giveFeedback);

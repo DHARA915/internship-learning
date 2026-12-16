@@ -189,6 +189,7 @@ export interface InterviewRow {
   candidate_email: string;
   recruitment_title: string;
   scheduled_at: string;
+  ends_at: string;
   mode: InterviewMode;
   location: string | null;
   status: InterviewStatus;
@@ -197,6 +198,17 @@ export interface InterviewRow {
   panelist_ids: number[];
   panelist_names: string | null;
   created_at: string;
+}
+
+/** Someone (a panel member, or the candidate) who already has a scheduled interview overlapping the time being chosen. */
+export interface InterviewClash {
+  interview_id: number;
+  kind: 'panelist' | 'candidate';
+  employee_id: number | null;
+  employee_name: string | null;
+  candidate_name: string;
+  scheduled_at: Date;
+  ends_at: Date;
 }
 
 /** An interview as the API returns it: `can` is what the signed-in person may do with this row (the server decides). */

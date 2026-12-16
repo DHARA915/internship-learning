@@ -15,6 +15,7 @@ export const INTERVIEW_PRIMARY_COLUMN: DataTableColumn<Interview> = { key: 'cand
 export const INTERVIEW_COLUMNS: DataTableColumn<Interview>[] = [
   { key: 'recruitment', header: 'Recruitment', width: 180, text: (interview) => interview.recruitment_title },
   { key: 'scheduled_at', header: 'Scheduled At', width: 170, text: (interview) => formatDateTime(interview.scheduled_at) },
+  { key: 'ends_at', header: 'Ends At', width: 170, text: (interview) => formatDateTime(interview.ends_at) },
   { key: 'mode', header: 'Mode', width: 110, text: (interview) => MODE_LABEL[interview.mode] ?? interview.mode },
   { key: 'panel', header: 'Panel', width: 200, text: (interview) => interview.panelist_names ?? '-' },
   {

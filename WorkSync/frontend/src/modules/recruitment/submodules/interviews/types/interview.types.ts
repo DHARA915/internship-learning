@@ -15,6 +15,7 @@ export interface Interview {
   candidate_email: string;
   recruitment_title: string;
   scheduled_at: string;
+  ends_at: string;
   mode: InterviewMode;
   location: string | null;
   status: InterviewStatus;
@@ -30,8 +31,13 @@ export interface InterviewPage { data: Interview[]; total: number; page: number;
 
 export interface InterviewParams { candidate_id?: number; status?: InterviewStatus; page: number; per_page: number }
 
-export interface InterviewCreateInput { candidate_id: number; scheduled_at: string; mode: InterviewMode; location: string | null; panelist_ids: number[] }
+export interface InterviewCreateInput { candidate_id: number; scheduled_at: string; ends_at: string; mode: InterviewMode; location: string | null; panelist_ids: number[] }
 
 export interface InterviewUpdateInput extends Omit<InterviewCreateInput, 'candidate_id'> { status: 'scheduled' | 'cancelled' | 'completed' }
+
+/** Who already has a scheduled interview overlapping a chosen time: a panel member, or the candidate. */
+export interface InterviewBusy { kind: 'panelist' | 'candidate'; employee_id: number | null; employee_name: string | null; candidate_name: string; scheduled_at: string; ends_at: string }
+
+export interface InterviewAvailabilityParams { scheduled_at: string; ends_at: string; panelist_ids: string; candidate_id?: number; exclude_id?: number }
 
 export interface InterviewFeedbackInput { status: 'scheduled' | 'completed'; rating: number | null; feedback: string | null }

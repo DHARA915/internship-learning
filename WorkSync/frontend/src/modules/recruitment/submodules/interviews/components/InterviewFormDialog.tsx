@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Controller } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
 import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -10,21 +10,23 @@ import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useCandidates } from '@/hooks/queries/recruitment/useCandidates';
-import { useInterviewMutations } from '@/hooks/queries/recruitment/useInterviews';
+import { useInterviewAvailability, useInterviewMutations } from '@/hooks/queries/recruitment/useInterviews';
 import { INTERVIEW_MODE_OPTIONS, INTERVIEW_STATUS_OPTIONS } from '../constants/interview.status';
 import { interviewSchema, type InterviewValues } from '../schemas/interview.schema';
-import type { Interview } from '../types/interview.types';
+import { formatDateTime } from '@/utils/date';
+import type { Interview, InterviewBusy } from '../types/interview.types';
 
 /** `create` with a candidate: the candidate is fixed (opened from their details). `create` without one: pick any active candidate in the dropdown. */
 export type InterviewFormTarget = { mode: 'create'; candidate?: { id: number; name: string } } | { mode: 'edit'; interview: Interview } | null;
 
 const empty = (candidateId: number | undefined): InterviewValues => ({
-  candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled',
+  candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', ends_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled',
 });
 const valuesOf = (interview: Interview): InterviewValues => {
   const [date = '', time = ''] = interview.scheduled_at.slice(0, 16).split('T');
+  const endTime = interview.ends_at.slice(11, 16);
   return {
-    candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, mode: interview.mode, location: interview.location ?? '',
+    candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, ends_time: endTime, mode: interview.mode, location: interview.location ?? '',
     panelist_ids: interview.panelist_ids.map(String), status: interview.status,
   };
 };
@@ -50,9 +52,24 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.interview.create);
 
+  // While the time and panel are filled in, ask who is already busy then, so the clash shows before Save (the server checks again on save).
+  const [chosenDate, startTime, endTime, chosenPanel, chosenCandidate, chosenStatus] = useWatch({ control, name: ['scheduled_date', 'scheduled_time', 'ends_time', 'panelist_ids', 'candidate_id', 'status'] });
+  const timeChosen = !!chosenDate && !!startTime && !!endTime && endTime > startTime;
+  const availability = useInterviewAvailability({
+    scheduled_at: `${chosenDate}T${startTime}`, ends_at: `${chosenDate}T${endTime}`, panelist_ids: chosenPanel.join(','),
+    candidate_id: chosenCandidate ? Number(chosenCandidate) : undefined, exclude_id: editing?.id,
+  }, timeChosen && chosenStatus === 'scheduled' && (chosenPanel.length > 0 || !!chosenCandidate));
+  const busyNow: InterviewBusy[] = timeChosen && chosenStatus === 'scheduled' ? availability.data?.busy ?? [] : [];
+  const panelBusy = busyNow.filter((entry) => entry.kind === 'panelist' && entry.employee_id !== null && chosenPanel.includes(String(entry.employee_id)));
+  const busyMessage = panelBusy.length
+    ? `${panelBusy.map((entry) => `${entry.employee_name} already has an interview with ${entry.candidate_name} from ${formatDateTime(entry.scheduled_at)} to ${formatDateTime(entry.ends_at)}.`).join(' ')} Choose another time or another panel member.`
+    : undefined;
+  const candidateBusy = busyNow.find((entry) => entry.kind === 'candidate');
+  const candidateMessage = candidateBusy ? `${candidateBusy.candidate_name} already has an interview from ${formatDateTime(candidateBusy.scheduled_at)} to ${formatDateTime(candidateBusy.ends_at)}. Choose a different time.` : undefined;
+
   const submit = handleSubmit((values) => {
     const body = {
-      scheduled_at: `${values.scheduled_date}T${values.scheduled_time}`, mode: values.mode as Interview['mode'], location: values.location.trim() || null,
+      scheduled_at: `${values.scheduled_date}T${values.scheduled_time}`, ends_at: `${values.scheduled_date}T${values.ends_time}`, mode: values.mode as Interview['mode'], location: values.location.trim() || null,
       panelist_ids: values.panelist_ids.map(Number),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
@@ -73,11 +90,12 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
           ? <FormField name="candidate" type="text" label="Candidate" value={fixedCandidate.name} disabled className="sm:col-span-2" />
           : <ControlledField control={control} name="candidate_id" type="select" label="Candidate" required options={candidateOptions} placeholder={candidates.isPending ? 'Loading candidates…' : 'Select candidate'} className="sm:col-span-2" />}
         <ControlledField control={control} name="scheduled_date" type="date" label="Date" required />
-        <ControlledField control={control} name="scheduled_time" type="time" label="Time" required />
+        <ControlledField control={control} name="scheduled_time" type="time" label="Start Time" required fallbackError={candidateMessage} />
+        <ControlledField control={control} name="ends_time" type="time" label="End Time" required />
         <ControlledField control={control} name="mode" type="select" label="Mode" required options={INTERVIEW_MODE_OPTIONS} placeholder="Select mode" />
         <ControlledField control={control} name="location" type="text" label="Venue / Meeting Link" maxLength={255} placeholder="Office / video call link" />
         <Controller control={control} name="panelist_ids" render={({ field, fieldState }) => (
-          <EmployeesField id="interview-panel" label="Interview Panel" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
+          <EmployeesField id="interview-panel" label="Interview Panel" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message ?? busyMessage} onChange={field.onChange}
             helperText="They take this interview and later give their rating and feedback." />
         )} />
         {editing && (

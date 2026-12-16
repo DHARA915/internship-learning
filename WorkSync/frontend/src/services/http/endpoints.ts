@@ -147,6 +147,7 @@ export const endpoints = {
     candidateSkillZones: (id: number) => `/recruitment/candidates/${id}/skill-zones`,
     candidateSkillZone: (entryId: number) => `/recruitment/candidates/skill-zones/${entryId}`,
     interviews: '/recruitment/interviews',
+    interviewAvailability: '/recruitment/interviews/availability',
     interview: (id: number) => `/recruitment/interviews/${id}`,
     interviewFeedback: (id: number) => `/recruitment/interviews/${id}/feedback`,
     pipelineRecruitments: '/recruitment/pipeline',
