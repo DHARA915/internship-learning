@@ -4,8 +4,9 @@ import { escapeLike } from '../../utils/sqlText.js';
 import type { PublicOpening } from '../../types/recruitment/recruitment.types.js';
 import type { PublicOpeningQuery } from '../../validators/recruitment/recruitment.public.validator.js';
 
+/** `description` is the job's own (rich-text) description, falling back to the recruitment's plain one when the job has none. */
 const COLUMNS = [
-  'r.id', 'r.title', 'r.description', 'r.created_at', 'j.title as open_job_title', 'j.department_id', 'd.name as department_name',
+  'r.id', 'r.title', db.raw("coalesce(nullif(trim(j.description), ''), r.description) as description"), 'r.created_at', 'j.title as open_job_title', 'j.department_id', 'd.name as department_name',
   'j.job_position_id', 'p.name as job_position_name', 'j.vacancies', 'j.employment_type', 'j.location',
   'j.experience_min', 'j.experience_max', 'j.salary_min', 'j.salary_max', 'j.requirements', 'j.closing_date',
 ];

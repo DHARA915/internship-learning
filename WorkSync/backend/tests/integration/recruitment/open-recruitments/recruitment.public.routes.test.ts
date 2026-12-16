@@ -53,6 +53,18 @@ describe('GET /api/public/recruitment/openings', () => {
     expect(res).toEqual({ status: 200, type: 'text/event-stream' });
   });
 
+  it('never sends a script or an event handler in a description to the public page', async () => {
+    const dirty = { ...OPENING, description: '<p>Hello</p><script>alert(1)</script><img src=x onerror=alert(1)>' };
+    openings.list.mockResolvedValue({ rows: [dirty], total: 1 });
+    openings.findById.mockResolvedValue(dirty);
+    const list = await request(createApp()).get('/api/public/recruitment/openings');
+    const one = await request(createApp()).get('/api/public/recruitment/openings/9');
+    for (const description of [list.body.data[0].description, one.body.description]) {
+      expect(description).toContain('<p>Hello</p>');
+      expect(description).not.toMatch(/script|onerror|<img/);
+    }
+  });
+
   it('lists open, published recruitments with no login', async () => {
     openings.list.mockResolvedValue({ rows: [OPENING], total: 1 });
     const res = await request(app).get('/api/public/recruitment/openings');

@@ -1,10 +1,16 @@
 import { z } from 'zod';
 import { EMPLOYMENT_TYPES, OPEN_JOB_STATUSES } from '../../types/recruitment/recruitment.types.js';
+import { richTextToPlain, sanitizeRichText } from '../../utils/sanitizeHtml.js';
 
 const id = z.coerce.number().int().positive();
 const optionalId = id.optional().catch(undefined);
 const optionalIdField = z.number().int().positive().nullish().transform((value) => value ?? null);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
+/** The job description is written in the rich-text editor: the HTML is cleaned here (scripts, handlers and bad links removed) and an empty editor ("<p></p>") is stored as nothing. */
+const optionalRichText = (max: number) => z.string().max(max, `Use at most ${max} characters`).nullish().transform((html) => {
+  const clean = html ? sanitizeRichText(html) : '';
+  return richTextToPlain(clean) ? clean : null;
+});
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 const requiredIsoDate = z.string({ error: 'Enter the application closing date' }).regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 
@@ -48,7 +54,7 @@ export const openJobSchema = z.object({
   experience_max: z.number().int().min(0).max(60).nullish().transform((value) => value ?? null),
   salary_min: optionalAmount,
   salary_max: optionalAmount,
-  description: optionalText(5000),
+  description: optionalRichText(20000),
   requirements: optionalText(5000),
   closing_date: requiredIsoDate,
 }).superRefine(experienceRange).superRefine(salaryRange);

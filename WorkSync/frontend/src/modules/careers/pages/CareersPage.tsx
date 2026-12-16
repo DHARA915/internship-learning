@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
+import { richTextExcerpt, toRichHtml } from '@/components/common/rich-text';
 import { AppliedFilters, FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { APP_NAME } from '@/constants/app';
@@ -106,7 +107,7 @@ export default function CareersPage() {
                         {experienceLabel(opening) && <Badge tone="neutral">{experienceLabel(opening)}</Badge>}
                         <Badge tone="neutral"><Users className="size-3" /> {opening.vacancies} {opening.vacancies === 1 ? 'opening' : 'openings'}</Badge>
                       </div>
-                      {opening.description && <p className="line-clamp-3 text-sm text-text-body">{opening.description}</p>}
+                      {opening.description && <p className="line-clamp-3 text-sm text-text-body">{richTextExcerpt(toRichHtml(opening.description), 240)}</p>}
                       <div className="mt-auto flex gap-3 pt-2">
                         <Button variant="outline" onClick={() => setViewing(opening)}>View Details</Button>
                         <Button onClick={() => setApplying(opening)}>Apply Now</Button>

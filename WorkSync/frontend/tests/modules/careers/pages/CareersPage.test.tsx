@@ -64,4 +64,11 @@ describe('CareersPage', () => {
     rerender(<CareersPage />);
     expect(screen.queryByRole('button', { name: /^Apply/ })).not.toBeInTheDocument();
   });
+
+  it('shows a plain-text preview of a formatted description on the card, never its tags', () => {
+    state.openings = [{ ...OPENING, description: '<p>Build the <strong>API</strong>.</p><ul><li>Ship</li></ul>' }];
+    render(<CareersPage />);
+    expect(screen.getByText('Build the API. Ship')).toBeInTheDocument();
+    expect(screen.queryByText(/<p>/)).not.toBeInTheDocument();
+  });
 });

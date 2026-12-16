@@ -20,7 +20,7 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
   experience_max: z.string(),
   salary_min: z.string(),
   salary_max: z.string(),
-  description: z.string().max(5000, 'Use at most 5000 characters'),
+  description: z.string().max(20000, 'Use at most 20000 characters'),
   requirements: z.string().max(5000, 'Use at most 5000 characters'),
   closing_date: z.string(),
   /** Create only, local to the form: opens the job and publishes it to the careers page right after saving, instead of whatever Status says. */

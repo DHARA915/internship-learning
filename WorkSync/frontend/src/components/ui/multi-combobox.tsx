@@ -21,6 +21,8 @@ interface MultiComboboxProps extends VariantProps<typeof boxVariants> {
   emptyText?: string;
   onCreate?: (query: string) => void;
   createLabel?: string;
+  /** Nothing can be typed, added or removed; the box shows the not-allowed cursor like every other disabled field. */
+  disabled?: boolean;
   'aria-label'?: string;
 }
 
@@ -28,7 +30,7 @@ interface MultiComboboxProps extends VariantProps<typeof boxVariants> {
  * Searchable multi select (select2 "tags" style): chosen values are chips with ✕, the search box sits after them,
  * the list shows only what is not chosen yet. Keyboard: ↑ ↓ Enter Esc; Backspace on empty removes the last chip.
  */
-export function MultiCombobox({ id, value, onChange, onBlur, options, placeholder = 'Select…', emptyText = 'No results found', onCreate, createLabel = 'Create New', state, ...aria }: MultiComboboxProps) {
+export function MultiCombobox({ id, value, onChange, onBlur, options, placeholder = 'Select…', emptyText = 'No results found', onCreate, createLabel = 'Create New', state, disabled, ...aria }: MultiComboboxProps) {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -62,11 +64,11 @@ export function MultiCombobox({ id, value, onChange, onBlur, options, placeholde
   return (
     <Popover.Root open={open} onOpenChange={(currentOpen) => { setOpen(currentOpen); if (!currentOpen) setQuery(''); }}>
       <Popover.Anchor asChild>
-        <div className={boxVariants({ state })} onMouseDown={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); input.current?.focus(); setOpen(true); } }}>
+        <div className={cn(boxVariants({ state }), disabled && 'cursor-not-allowed opacity-60')} aria-disabled={disabled || undefined} onMouseDown={(event) => { if (!disabled && event.target === event.currentTarget) { event.preventDefault(); input.current?.focus(); setOpen(true); } }}>
           {chosen.map((comboboxOption) => (
             <span key={comboboxOption.value} className="inline-flex items-center gap-1 rounded border border-primary-line bg-accent py-0.5 pr-1 pl-2 text-xs text-primary">
               {comboboxOption.label}
-              <Button variant="bare" type="button" aria-label={`Remove ${comboboxOption.label}`} tabIndex={-1} onClick={() => remove(comboboxOption.value)} className="grid place-items-center hover:text-primary-hover">
+              <Button variant="bare" type="button" aria-label={`Remove ${comboboxOption.label}`} tabIndex={-1} disabled={disabled} onClick={() => remove(comboboxOption.value)} className="grid place-items-center hover:text-primary-hover disabled:cursor-not-allowed">
                 <X className="size-3" />
               </Button>
             </span>
@@ -74,6 +76,7 @@ export function MultiCombobox({ id, value, onChange, onBlur, options, placeholde
           <input
             ref={input}
             id={id}
+            disabled={disabled}
             role="combobox"
             aria-expanded={open}
             aria-controls={listId}
@@ -81,7 +84,7 @@ export function MultiCombobox({ id, value, onChange, onBlur, options, placeholde
             aria-activedescendant={open && active < count ? `${listId}-${active}` : undefined}
             aria-label={aria['aria-label']}
             autoComplete="off"
-            className="h-6 min-w-[80px] flex-1 bg-transparent px-1 text-xs text-foreground outline-none placeholder:text-muted-foreground"
+            className="h-6 min-w-[80px] flex-1 bg-transparent px-1 text-xs text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
             placeholder={chosen.length ? '' : placeholder}
             value={query}
             onChange={(event) => { setQuery(event.target.value); setActive(0); if (!open) setOpen(true); }}

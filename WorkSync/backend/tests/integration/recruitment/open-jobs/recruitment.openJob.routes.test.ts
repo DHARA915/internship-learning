@@ -109,6 +109,16 @@ describe('Open Jobs: rules', () => {
     expect(publish).toHaveBeenCalledWith('recruitment');
   });
 
+  it('cleans the rich-text description before saving it, and stores an empty editor as nothing', async () => {
+    const dirty = '<p>Build the <strong>API</strong></p><script>alert(1)</script><a href="javascript:alert(1)">x</a>';
+    await (await signedIn()).post('/api/recruitment/open-jobs').send({ ...FORM, description: dirty });
+    const saved = jobs.create.mock.calls[0]![0].description as string;
+    expect(saved).toContain('<strong>API</strong>');
+    expect(saved).not.toMatch(/script|javascript:/);
+    await (await signedIn()).post('/api/recruitment/open-jobs').send({ ...FORM, description: '<p></p>' });
+    expect(jobs.create.mock.calls[1]![0].description).toBeNull();
+  });
+
   it('refuses a department or job position that no longer exists', async () => {
     jobs.departmentExists.mockResolvedValue(false);
     const res = await (await signedIn()).post('/api/recruitment/open-jobs').send(FORM);

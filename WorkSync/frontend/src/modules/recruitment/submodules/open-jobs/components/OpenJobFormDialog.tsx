@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ControlledDigitsField, ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ControlledDigitsField, ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
+import { isRichTextEmpty, RichTextEditor, toRichHtml } from '@/components/common/rich-text';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useOpenJobMutations } from '@/hooks/queries/recruitment/useOpenJobs';
 import { CreateLookupDialog, type LookupTarget } from '@/modules/employee';
@@ -24,7 +25,7 @@ const valuesOf = (job: OpenJob): OpenJobValues => ({
   vacancies: String(job.vacancies), employment_type: job.employment_type, status: job.status, location: job.location ?? '',
   experience_min: job.experience_min !== null ? String(job.experience_min) : '', experience_max: job.experience_max !== null ? String(job.experience_max) : '',
   salary_min: job.salary_min !== null ? String(job.salary_min) : '', salary_max: job.salary_max !== null ? String(job.salary_max) : '',
-  description: job.description ?? '', requirements: job.requirements ?? '', closing_date: job.closing_date ?? '', open_now: false,
+  description: toRichHtml(job.description), requirements: job.requirements ?? '', closing_date: job.closing_date ?? '', open_now: false,
 });
 
 /** Create and edit an open job (a vacancy). Department and Job Position come from the employee lookups and offer "Create new" inline, like the Employee form. */
@@ -60,7 +61,7 @@ function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobForm
       vacancies: Number(values.vacancies), employment_type: values.employment_type as OpenJob['employment_type'], status: (values.open_now ? 'open' : values.status) as OpenJob['status'],
       location: values.location.trim() || null, experience_min: values.experience_min ? Number(values.experience_min) : null, experience_max: values.experience_max ? Number(values.experience_max) : null,
       salary_min: values.salary_min ? Number(values.salary_min) : null, salary_max: values.salary_max ? Number(values.salary_max) : null,
-      description: values.description.trim() || null, requirements: values.requirements.trim() || null, closing_date: values.closing_date || null,
+      description: isRichTextEmpty(values.description) ? null : values.description, requirements: values.requirements.trim() || null, closing_date: values.closing_date || null,
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) {
@@ -99,7 +100,11 @@ function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobForm
         <ControlledDigitsField control={control} name="salary_min" label="Salary (min)" maxLength={9} placeholder="e.g. 600000" />
         <ControlledDigitsField control={control} name="salary_max" label="Salary (max)" maxLength={9} placeholder="e.g. 1200000" />
         <ControlledField control={control} name="closing_date" type="date" label="Closing Date" required min={today()} />
-        <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
+        <Controller control={control} name="description" render={({ field, fieldState }) => (
+          <FieldWrapper id="open-job-description" label="Description" className="sm:col-span-2" error={fieldState.error?.message} helperText="Shown to applicants on the careers page.">
+            <RichTextEditor id="open-job-description" aria-label="Description" value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={!!fieldState.error} minHeight={160} />
+          </FieldWrapper>
+        )} />
         <ControlledField control={control} name="requirements" type="textarea" label="Requirements" rows={3} maxLength={5000} placeholder="Skills and qualifications" className="sm:col-span-2" />
         {!editing && canPublish && (
           <ControlledField control={control} name="open_now" type="switch" label="Open & Publish Now" className="sm:col-span-2"

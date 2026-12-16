@@ -2,6 +2,7 @@ import path from 'node:path';
 import { AppError } from '../../utils/AppError.js';
 import { discardUpload } from '../../utils/removeUpload.js';
 import { formatDay, today } from '../../utils/date.js';
+import { sanitizeRichText } from '../../utils/sanitizeHtml.js';
 import { publicOpeningRepository as repo } from '../../repositories/recruitment/recruitment.public.repository.js';
 import { candidateRepository } from '../../repositories/recruitment/recruitment.candidate.repository.js';
 import { publicApplySchema, type PublicOpeningQuery } from '../../validators/recruitment/recruitment.public.validator.js';
@@ -41,16 +42,22 @@ function checkWindow(recruitment: { start_date: string | null; open_job_closing_
  * Page", `created_by` null) managed from there on through the existing Candidates page and Pipeline board; there is
  * no separate review queue or authenticated screen for it.
  */
+/**
+ * The description reaches the page as HTML. New ones were cleaned when saved, but older ones were typed as plain text (and the recruitment's own description
+ * still is), so every opening is cleaned again on the way out: the public page never receives a script or an event handler.
+ */
+const cleaned = <T extends { description: string | null }>(opening: T): T => ({ ...opening, description: opening.description ? sanitizeRichText(opening.description) : null });
+
 export const publicOpeningService = {
   async list(query: PublicOpeningQuery) {
     const { rows, total } = await repo.list(query);
-    return { data: rows, total, page: query.page, per_page: query.per_page };
+    return { data: rows.map(cleaned), total, page: query.page, per_page: query.per_page };
   },
 
   async get(id: number) {
     const opening = await repo.findById(id);
     if (!opening) throw AppError.notFound(OPENING_NOT_FOUND);
-    return opening;
+    return cleaned(opening);
   },
 
   /** Submits an application for one opening, straight into `candidates` at its initial stage. */

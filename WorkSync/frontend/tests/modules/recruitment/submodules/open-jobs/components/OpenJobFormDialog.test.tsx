@@ -119,6 +119,14 @@ describe('Create open job: open & publish now', () => {
   });
 });
 
+describe('Description editor', () => {
+  it('is the common rich-text editor with its formatting toolbar, filled in from the job', () => {
+    render(<OpenJobFormDialog target={{ mode: 'edit', job: JOB }} onClose={onClose} />);
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveTextContent('Build the API');
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
+  });
+});
+
 describe('Edit open job', () => {
   it('opens filled in and sends the full payload', async () => {
     render(<OpenJobFormDialog target={{ mode: 'edit', job: JOB }} onClose={onClose} />);
@@ -129,7 +137,7 @@ describe('Edit open job', () => {
       id: 5,
       body: {
         title: 'Backend Engineer II', department_id: 1, job_position_id: 2, vacancies: 2, employment_type: 'full_time', status: 'draft',
-        location: 'Remote', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000, description: 'Build the API', requirements: 'Node, SQL', closing_date: '2027-03-01',
+        location: 'Remote', experience_min: 1, experience_max: 4, salary_min: 800000, salary_max: 1400000, description: '<p>Build the API</p>', requirements: 'Node, SQL', closing_date: '2027-03-01',
       },
     }, expect.anything());
   });
