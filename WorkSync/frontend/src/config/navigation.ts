@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText, Briefcase,
+  LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText,
 } from 'lucide-react';
 import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
 import { POLICIES_DISCIPLINE_PERMISSION, REQUESTS_PERMISSION, WORK_SCHEDULES_PERMISSION } from '@/modules/employee';
@@ -93,11 +93,12 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Interviews', to: '/recruitment/interviews', permission: P.interview.view },
       { label: 'Open Jobs', to: '/recruitment/open-jobs', permission: P.openJob.view },
       { label: 'Recruitments', to: '/recruitment/recruitments', permission: P.recruitment.view },
+      // The public careers page: it opens outside the app shell (no login needed), so this is a link out, not a page of this module.
+      { label: 'Career', to: '/careers', permission: P.openRecruitment.view },
       { label: 'Skill Zone', to: '/recruitment/skill-zone', permission: P.skillZone.view },
       { label: 'Configuration', to: '/recruitment/configuration', permission: P.recruitmentConfig.view },
     ],
   },
-  { label: 'Career', icon: Briefcase, to: '/careers' },
   { label: 'Onboarding', icon: Rocket },
   { label: 'Offboarding', icon: LogOut },
   { label: 'Surveys', icon: ClipboardList },
