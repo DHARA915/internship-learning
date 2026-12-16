@@ -1,4 +1,5 @@
 import { db } from '../../config/database.js';
+import { today } from '../../utils/date.js';
 import { escapeLike } from '../../utils/sqlText.js';
 import type { PublicOpening } from '../../types/recruitment/recruitment.types.js';
 import type { PublicOpeningQuery } from '../../validators/recruitment/recruitment.public.validator.js';
@@ -9,7 +10,7 @@ const COLUMNS = [
   'j.experience_min', 'j.experience_max', 'j.salary_min', 'j.salary_max', 'j.requirements', 'j.closing_date',
 ];
 
-/** Only recruitments whose job is open and published, and whose recruitment itself is open: the openings a visitor may apply to. */
+/** Only recruitments whose job is open, published and not past its closing date (checked here too, so a job vanishes the day after its deadline without waiting for the hourly auto-close), and whose recruitment itself is open: the openings a visitor may apply to. */
 function base() {
   return db('recruitments as r')
     .join('open_jobs as j', 'j.id', 'r.open_job_id')
@@ -18,6 +19,7 @@ function base() {
     .where('r.status', 'open')
     .andWhere('j.status', 'open')
     .andWhere('j.is_published', true)
+    .andWhere('j.closing_date', '>=', today())
     .select(...COLUMNS);
 }
 
