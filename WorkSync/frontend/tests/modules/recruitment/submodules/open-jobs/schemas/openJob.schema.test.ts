@@ -10,6 +10,15 @@ const problems = (patch: Partial<OpenJobValues>, originalClosingDate: string | n
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [String(issue.path[0]), issue.message]));
 };
 
+describe('open job number limits', () => {
+  it('keeps experience within 60 years and salary within 100,000,000, as the server does', () => {
+    expect(problems({ experience_min: '61' }).experience_min).toBe('Use at most 60 years');
+    expect(problems({ experience_max: '61' }).experience_max).toBe('Use at most 60 years');
+    expect(problems({ salary_min: '100000001' }).salary_min).toBe('Use at most 100,000,000');
+    expect(problems({ salary_max: '100000000' })).toEqual({});
+  });
+});
+
 describe('open job form rules', () => {
   it('accepts a complete job, with department, job position, location and max experience optional', () => {
     expect(problems({})).toEqual({});

@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ControlledDigitsField, ControlledField, setServerErrors } from '@/components/common/form-field';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useOpenJobMutations } from '@/hooks/queries/recruitment/useOpenJobs';
 import { CreateLookupDialog, type LookupTarget } from '@/modules/employee';
@@ -89,15 +89,15 @@ function Body({ target, canPublish, onClose }: { target: NonNullable<OpenJobForm
         <ControlledField control={control} name="job_position_id" type="select" label="Job Position" options={jobPositions} placeholder="Select job position"
           createLabel="Create job position" onCreate={(text) => setCreating({ target: { type: 'job-positions', label: 'Job Position', parent: { label: 'Department', options: departments, value: departmentId } }, text })} />
         <ControlledField control={control} name="employment_type" type="select" label="Employment Type" required options={EMPLOYMENT_TYPE_OPTIONS} placeholder="Select type" />
-        <ControlledField control={control} name="vacancies" type="number" label="Vacancies" required placeholder="2" />
+        <ControlledDigitsField control={control} name="vacancies" label="Vacancies" required maxLength={3} placeholder="2" />
         <ControlledField control={control} name="location" type="text" label="Location" maxLength={150} placeholder="Remote, Bengaluru ..." />
         {!editing && openNow
           ? <p className="self-end text-xs text-muted-foreground">Status: will open immediately.</p>
           : <ControlledField control={control} name="status" type="select" label="Status" required options={OPEN_JOB_STATUS_OPTIONS} />}
-        <ControlledField control={control} name="experience_min" type="number" label="Experience (min, years)" required placeholder="0" />
-        <ControlledField control={control} name="experience_max" type="number" label="Experience (max, years)" placeholder="5" />
-        <ControlledField control={control} name="salary_min" type="number" label="Salary (min)" placeholder="e.g. 600000" />
-        <ControlledField control={control} name="salary_max" type="number" label="Salary (max)" placeholder="e.g. 1200000" />
+        <ControlledDigitsField control={control} name="experience_min" label="Experience (min, years)" required maxLength={2} placeholder="0" />
+        <ControlledDigitsField control={control} name="experience_max" label="Experience (max, years)" maxLength={2} placeholder="5" />
+        <ControlledDigitsField control={control} name="salary_min" label="Salary (min)" maxLength={9} placeholder="e.g. 600000" />
+        <ControlledDigitsField control={control} name="salary_max" label="Salary (max)" maxLength={9} placeholder="e.g. 1200000" />
         <ControlledField control={control} name="closing_date" type="date" label="Closing Date" required min={today()} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <ControlledField control={control} name="requirements" type="textarea" label="Requirements" rows={3} maxLength={5000} placeholder="Skills and qualifications" className="sm:col-span-2" />

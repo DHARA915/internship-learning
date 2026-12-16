@@ -35,12 +35,16 @@ export const openJobSchema = (originalClosingDate: string | null = null) => z.ob
   const max = value.experience_max ? Number(value.experience_max) : null;
   if (isBlank(value.experience_min)) problem('experience_min', 'Enter the minimum years of experience (0 if none)');
   else if (!Number.isInteger(min) || min! < 0) problem('experience_min', 'Enter a whole number of years');
+  if (min !== null && min > 60) problem('experience_min', 'Use at most 60 years');
   if (value.experience_max && (!Number.isInteger(max) || max! < 0)) problem('experience_max', 'Enter a whole number of years');
+  else if (max !== null && max > 60) problem('experience_max', 'Use at most 60 years');
   if (min !== null && max !== null && max < min) problem('experience_max', 'The maximum cannot be below the minimum');
   const salaryMin = value.salary_min ? Number(value.salary_min) : null;
   const salaryMax = value.salary_max ? Number(value.salary_max) : null;
   if (value.salary_min && (!Number.isInteger(salaryMin) || salaryMin! < 0)) problem('salary_min', 'Enter a whole number');
   if (value.salary_max && (!Number.isInteger(salaryMax) || salaryMax! < 0)) problem('salary_max', 'Enter a whole number');
+  if (salaryMin !== null && salaryMin > 100_000_000) problem('salary_min', 'Use at most 100,000,000');
+  if (salaryMax !== null && salaryMax > 100_000_000) problem('salary_max', 'Use at most 100,000,000');
   if (salaryMin !== null && salaryMax !== null && salaryMax < salaryMin) problem('salary_max', 'The maximum cannot be below the minimum');
   if (isBlank(value.closing_date)) problem('closing_date', 'Enter the application closing date');
   else if (value.closing_date !== originalClosingDate && value.closing_date < today()) {

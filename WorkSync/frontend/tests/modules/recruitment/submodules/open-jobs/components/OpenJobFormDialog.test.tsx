@@ -53,6 +53,14 @@ describe('Create open job', () => {
     }, expect.anything());
   });
 
+  it('lets only digits into vacancies, experience and salary, so "+", "-", "e" and "." never get saved as blank', async () => {
+    render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/Salary \(min\)/), '+1-2e3.5');
+    expect(screen.getByLabelText(/Salary \(min\)/)).toHaveValue('1235');
+    await userEvent.type(screen.getByLabelText(/Experience \(max, years\)/), '-5');
+    expect(screen.getByLabelText(/Experience \(max, years\)/)).toHaveValue('5');
+  });
+
   it('choosing a department narrows the job positions to it, and clears a position from another department', async () => {
     render(<OpenJobFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await pick(/Job Position/, 'Office Manager');
