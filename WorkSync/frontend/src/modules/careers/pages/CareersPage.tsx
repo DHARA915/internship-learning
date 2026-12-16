@@ -49,20 +49,23 @@ export default function CareersPage() {
   return (
     <main className="min-h-dvh bg-background">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-2 py-4">
             <BrandLogo size="sm" />
             <span className="text-lg font-bold text-foreground">{APP_NAME}</span>
           </div>
-          <span className="text-sm text-text-soft">Careers</span>
+          <div>
+            <span aria-current="page" className="inline-block border-b-2 border-primary py-5 text-sm font-semibold tracking-wide text-primary">Careers</span>
+          </div>
         </div>
       </header>
 
-      <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <h1 className="text-[28px] leading-9 font-bold text-foreground">Join our team</h1>
-        <p className="mt-2 max-w-2xl text-sm text-text-soft">Browse our open roles below and apply directly — no account needed.</p>
+      <section className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+        <p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">Careers</p>
+        <h1 className="mt-2 text-[32px] leading-10 font-bold text-foreground">Join our team</h1>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-text-soft">Browse our open roles below and apply directly — no account needed.</p>
 
-        <div className="mt-6 max-w-xl">
+        <div className="mt-8 max-w-xl">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative max-w-md flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-soft" />
@@ -79,16 +82,16 @@ export default function CareersPage() {
           )}
         </div>
 
-        <div className="mt-8">
+        <div className="mt-10">
           {openings.isLoading
             ? <PageLoader inline />
             : (openings.data?.data.length ?? 0) === 0
               ? <EmptyState title="No open roles right now" icon={Briefcase}><p className="text-sm text-text-soft">Please check back later.</p></EmptyState>
               : (
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-6 sm:grid-cols-2">
                   {openings.data!.data.map((opening) => (
-                    <article key={opening.id} className="flex flex-col gap-3 rounded-lg border border-border bg-card p-5">
-                      <div>
+                    <article key={opening.id} className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-card transition-shadow hover:shadow-md">
+                      <div className="space-y-1">
                         <h2 className="text-base font-bold text-foreground">{opening.title}</h2>
                         <p className="text-sm text-text-soft">{opening.open_job_title}{opening.department_name ? ` · ${opening.department_name}` : ''}</p>
                         <p className="mt-1 flex items-center gap-1 text-xs text-text-soft"><Clock className="size-3" /> Posted {formatTimeAgo(opening.created_at)}</p>
@@ -100,7 +103,7 @@ export default function CareersPage() {
                         <Badge tone="neutral"><Users className="size-3" /> {opening.vacancies} {opening.vacancies === 1 ? 'opening' : 'openings'}</Badge>
                       </div>
                       {opening.description && <p className="line-clamp-3 text-sm text-text-body">{opening.description}</p>}
-                      <div className="mt-auto flex gap-2">
+                      <div className="mt-auto flex gap-3 pt-2">
                         <Button variant="outline" onClick={() => setViewing(opening)}>View Details</Button>
                         <Button onClick={() => setApplying(opening)}>Apply Now</Button>
                       </div>

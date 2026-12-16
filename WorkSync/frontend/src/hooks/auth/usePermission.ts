@@ -113,7 +113,7 @@ export const PERMISSIONS = {
   interview: { view: 'recruitment.interview.view', create: 'recruitment.interview.create', edit: 'recruitment.interview.edit', delete: 'recruitment.interview.delete' },
   openRecruitment: { view: 'recruitment.open_recruitment.view', edit: 'recruitment.open_recruitment.edit', delete: 'recruitment.open_recruitment.delete' },
   openJob: { view: 'recruitment.open_job.view', create: 'recruitment.open_job.create', edit: 'recruitment.open_job.edit', delete: 'recruitment.open_job.delete', publish: 'recruitment.open_job.publish' },
-  recruitment: { view: 'recruitment.recruitment.view', create: 'recruitment.recruitment.create', edit: 'recruitment.recruitment.edit', delete: 'recruitment.recruitment.delete' },
+  recruitment: { view: 'recruitment.recruitment.view', create: 'recruitment.recruitment.create', edit: 'recruitment.recruitment.edit', delete: 'recruitment.recruitment.delete', manage: 'recruitment.recruitment.manage' },
   skillZone: { view: 'recruitment.skill_zone.view', create: 'recruitment.skill_zone.create', edit: 'recruitment.skill_zone.edit', delete: 'recruitment.skill_zone.delete' },
   recruitmentConfig: { view: 'recruitment.recruitment_config.view', create: 'recruitment.recruitment_config.create', edit: 'recruitment.recruitment_config.edit', delete: 'recruitment.recruitment_config.delete' },
   /** Per page, e.g. PERMISSIONS.orgPage.departments.view */

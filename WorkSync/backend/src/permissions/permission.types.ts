@@ -37,6 +37,7 @@ export const ACTIONS = [
   { key: 'upload', label: 'Upload' },
   { key: 'login_block', label: 'Block login' },
   { key: 'use', label: 'Use' },
+  { key: 'manage', label: 'Manage' },
 ] as const;
 export type Action = (typeof ACTIONS)[number]['key'];
 

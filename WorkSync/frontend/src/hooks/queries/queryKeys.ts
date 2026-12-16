@@ -111,6 +111,7 @@ export const queryKeys = {
     interviews: (params: object) => [...queryKeys.recruitment.all, 'interviews', params] as const,
     interview: (id: number) => [...queryKeys.recruitment.all, 'interview', id] as const,
     pipelineRecruitments: () => [...queryKeys.recruitment.all, 'pipeline-recruitments'] as const,
+    pipelineRejectionReasons: () => [...queryKeys.recruitment.all, 'pipeline-rejection-reasons'] as const,
     pipelineBoard: (recruitmentId: number) => [...queryKeys.recruitment.all, 'pipeline-board', recruitmentId] as const,
   },
   assets: {

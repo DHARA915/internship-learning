@@ -35,7 +35,8 @@ const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider cl
 const candidate = (patch: object = {}) => ({
   id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', stage_id: 2, stage_name: 'Screening',
   name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn', resume_url: '/uploads/candidate-resumes/abc.pdf',
-  cover_note: null, status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z', ...patch,
+  cover_note: null, status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z',
+  applied_via: 'manual', referral_name: null, created_by: 5, can: { edit: true }, ...patch,
 });
 const MANAGER = { 'recruitment.candidate.view': 'all', 'recruitment.candidate.create': 'all', 'recruitment.candidate.edit': 'all', 'recruitment.candidate.delete': 'all' };
 
@@ -117,3 +118,42 @@ describe('Candidates list', () => {
     expect(screen.getByRole('button', { name: 'Schedule Interview' })).toBeInTheDocument();
   });
 });
+
+describe('Candidates from the careers page', () => {
+  const CAREERS = { id: 5, name: 'Priya Rao', email: 'priya@example.com', applied_via: 'public', created_by: null, source_name: 'Company Careers Page', can: { edit: false } };
+
+  it('lists them next to the ones HR added, with how each applied', () => {
+    state.rows = [candidate(), candidate(CAREERS)];
+    render(<CandidatesPage />);
+    expect(screen.getByText('Priya Rao').closest('tr')!).toHaveTextContent('Career Site');
+    expect(screen.getByText('Nina Patel').closest('tr')!).toHaveTextContent('Manual');
+  });
+
+  it('has Career Site and Manual chips that ask the server', async () => {
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Career Site/ }));
+    await vi.waitFor(() => expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ applied_via: 'public' })));
+    await userEvent.click(screen.getByRole('button', { name: /Career Site/ }));
+    await vi.waitFor(() => expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ applied_via: undefined })));
+  });
+
+  it('offers Edit only on a candidate the viewer may edit (the server\'s can.edit), keeping the icons aligned', () => {
+    state.rows = [candidate(), candidate(CAREERS)];
+    render(<CandidatesPage />);
+    expect(screen.getByRole('button', { name: 'Edit Nina Patel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Priya Rao' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Priya Rao' })).toBeInTheDocument();
+  });
+
+  it('the details window of a careers application is read-only: no Edit, a note says why, notes and skill zone stay open', async () => {
+    state.rows = [candidate(CAREERS)];
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Priya Rao'));
+    const details = screen.getByRole('dialog', { name: /Priya Rao/ });
+    expect(within(details).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(within(details).getByText(/Applied through the careers page: these details are the applicant's own/)).toBeInTheDocument();
+    expect(within(details).getByRole('tab', { name: 'Notes' })).toBeInTheDocument();
+    expect(within(details).getByRole('tab', { name: 'Skill Zone' })).toBeInTheDocument();
+  });
+});
+

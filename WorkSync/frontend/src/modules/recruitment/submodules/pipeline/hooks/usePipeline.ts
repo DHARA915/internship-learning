@@ -7,6 +7,10 @@ import type { MoveCandidateBody } from '../types/pipeline.types';
 export const usePipelineRecruitments = () =>
   useQuery({ queryKey: queryKeys.recruitment.pipelineRecruitments(), queryFn: () => pipelineService.recruitments() });
 
+/** The active rejection reasons for the reject window: read through the pipeline, since a stage manager has no Configuration access. */
+export const usePipelineRejectionReasons = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.recruitment.pipelineRejectionReasons(), queryFn: () => pipelineService.rejectionReasons(), enabled });
+
 /** The board (stages and candidates) for one recruitment. */
 export const usePipelineBoard = (recruitmentId: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.pipelineBoard(recruitmentId ?? 0), queryFn: () => pipelineService.board(recruitmentId!), enabled: recruitmentId !== null });

@@ -55,6 +55,7 @@ const CANDIDATE = {
   gender: 'Female' as const, dob: '1995-05-20', portfolio_url: 'https://portfolio.example.com/nina', address: '12 Baker Street',
   city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001', referred_by: null, referred_by_name: null,
   status: 'applied' as const, rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z',
+  applied_via: 'manual' as const, referral_name: null, created_by: 5,
 };
 const pdf = Buffer.from('%PDF-1.4\n%test\n');
 const create = (agent: ReturnType<typeof request.agent>, data: Record<string, unknown>, withFile = true) => {
@@ -268,6 +269,61 @@ describe('Candidates: create', () => {
     const res = await create(await allScope(), CREATE_FORM);
     expect(res.status).toBe(422);
     expect(res.body.errors.recruitment_id).toMatch(/no longer exists/);
+  });
+});
+
+describe('Candidates: whose details may be edited', () => {
+  const PUBLIC = { ...CANDIDATE, applied_via: 'public' as const, created_by: null, source_name: 'Company Careers Page' };
+
+  it('the list says per row whether the viewer may edit it: only a candidate they added by hand', async () => {
+    candidates.list.mockResolvedValue({ rows: [CANDIDATE, PUBLIC, { ...CANDIDATE, id: 3, created_by: 99 }], total: 3 });
+    const res = await (await allScope(VIEW, EDIT)).get('/api/recruitment/candidates');
+    expect(res.body.data.map((row: { can: { edit: boolean } }) => row.can.edit)).toEqual([true, false, false]);
+    const viewOnly = await (await allScope(VIEW)).get('/api/recruitment/candidates');
+    expect(viewOnly.body.data.every((row: { can: { edit: boolean } }) => row.can.edit === false)).toBe(true);
+  });
+
+  it('refuses to edit a careers-page application, saying the details are the applicant\'s own', async () => {
+    candidates.findById.mockResolvedValue(PUBLIC);
+    const res = await update(await allScope(EDIT), 1, EDIT_FORM);
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/applied through the careers page, so their details are their own/);
+    expect(candidates.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to edit a candidate another HR account added, but the Super Admin may', async () => {
+    candidates.findById.mockResolvedValue({ ...CANDIDATE, created_by: 99 });
+    const refused = await update(await allScope(EDIT), 1, EDIT_FORM);
+    expect(refused.status).toBe(403);
+    expect(refused.body.message).toMatch(/added by another HR account/);
+    expect((await update(await allScope(), 1, EDIT_FORM)).status).toBe(200);
+  });
+
+  it('a careers-page candidate can still get notes and skill-zone entries from HR', async () => {
+    candidates.findById.mockResolvedValue(PUBLIC);
+    candidates.addNote.mockResolvedValue(1);
+    candidates.listNotes.mockResolvedValue([]);
+    const res = await (await allScope(EDIT)).post('/api/recruitment/candidates/1/notes').send({ description: 'Strong CV' });
+    expect(res.status).toBe(201);
+  });
+
+  it('lists candidates by how they applied', async () => {
+    await (await allScope(VIEW)).get('/api/recruitment/candidates?applied_via=public');
+    expect(candidates.list).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ applied_via: 'public' }));
+  });
+
+  it('a manual candidate is filed as "manual" by whoever added them', async () => {
+    await create(await allScope(CREATE), CREATE_FORM);
+    expect(candidates.create).toHaveBeenCalledWith(expect.objectContaining({ applied_via: 'manual', referral_name: null }), 5);
+  });
+
+  it('refuses a zip code with letters or symbols, and one that is too short or long', async () => {
+    for (const zip of ['56A001', '560 001', '12', '12345678901']) {
+      const res = await create(await allScope(CREATE), { ...CREATE_FORM, zip });
+      expect(res.status).toBe(422);
+      expect(res.body.errors.zip).toBe('Enter the zip code using digits only (4 to 10 digits)');
+    }
+    expect(candidates.create).not.toHaveBeenCalled();
   });
 });
 

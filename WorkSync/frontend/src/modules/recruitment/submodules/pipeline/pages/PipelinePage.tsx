@@ -11,14 +11,14 @@ import { PipelineBoard } from '../components/PipelineBoard';
 import { usePipelineRecruitments } from '../hooks/usePipeline';
 
 /**
- * /recruitment/pipeline: drag a candidate between a recruitment's stages. "own" (a stage manager) sees and moves candidates only within the
- * stages they manage, and only the recruitments that have one; moving a candidate into "Hired" or "Cancelled" is a hiring decision, gated by
- * the separate `approve` permission.
+ * /recruitment/pipeline: drag a candidate between a recruitment's stages. "own" is a stage manager (works only the stages they manage) or a recruitment
+ * manager (works every stage of that recruitment): they hand candidates on and reject them. With "all" scope (HR), moving a candidate into "Hired" or
+ * "Cancelled" is a hiring decision, gated by the separate `approve` permission.
  */
 export default function PipelinePage() {
   useDocumentTitle('Recruitment Pipeline');
   useLiveRefresh(LIVE_TOPICS.recruitment, queryKeys.recruitment.all);
-  const { can } = usePermission();
+  const { can, scopeOf } = usePermission();
   const [recruitmentId, setRecruitmentId] = useState<number | null>(null);
   const recruitments = usePipelineRecruitments();
   const rows = useMemo(() => recruitments.data ?? [], [recruitments.data]);
@@ -40,7 +40,7 @@ export default function PipelinePage() {
               options={options} clearable={false} onChange={(value) => setRecruitmentId(value ? Number(value) : null)} />
           </div>
           {recruitmentId !== null && (
-            <PipelineBoard recruitmentId={recruitmentId} canEdit={can(P.recruitmentPipeline.edit)} canApprove={can(P.recruitmentPipeline.approve)}
+            <PipelineBoard recruitmentId={recruitmentId} canEdit={can(P.recruitmentPipeline.edit)} canApprove={can(P.recruitmentPipeline.approve) || scopeOf(P.recruitmentPipeline.edit) === 'own'}
               canManageStages={can(P.recruitment.edit)} />
           )}
         </>

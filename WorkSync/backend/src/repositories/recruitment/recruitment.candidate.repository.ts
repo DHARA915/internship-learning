@@ -11,6 +11,7 @@ const COLUMNS = [
   'c.gender', 'c.dob', 'c.portfolio_url', 'c.address', 'c.city', 'c.state', 'c.country', 'c.zip',
   'c.referred_by', db.raw("coalesce(ref.first_name || ' ' || ref.last_name, null) as referred_by_name"),
   'c.status', 'c.rejection_reason_id', 'rr.name as rejection_reason_name', 'c.hired_at', 'c.created_at',
+  'c.applied_via', 'c.referral_name', 'c.created_by',
 ];
 
 function base() {
@@ -24,12 +25,13 @@ function base() {
     .select(...COLUMNS);
 }
 
-/** "own" scope: only candidates currently in a stage the viewer manages. */
+/** "own" scope: candidates currently in a stage the viewer manages, or anywhere in a recruitment the viewer manages (a recruitment manager works every stage of it). */
 function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
   if (ctx.scope !== 'own') return query;
-  return query.whereExists(
-    db('stage_managers as sm').whereRaw('sm.stage_id = c.stage_id').andWhere('sm.employee_id', ctx.employeeId ?? -1),
-  );
+  const employeeId = ctx.employeeId ?? -1;
+  return query.where((builder) => builder
+    .whereExists(db('stage_managers as sm').whereRaw('sm.stage_id = c.stage_id').andWhere('sm.employee_id', employeeId))
+    .orWhereExists(db('recruitment_managers as rm').whereRaw('rm.recruitment_id = c.recruitment_id').andWhere('rm.employee_id', employeeId)));
 }
 
 export const candidateRepository = {
@@ -42,6 +44,7 @@ export const candidateRepository = {
     if (filters.recruitment_id) query.where('c.recruitment_id', filters.recruitment_id);
     if (filters.status) query.where('c.status', filters.status);
     if (filters.source_id) query.where('c.source_id', filters.source_id);
+    if (filters.applied_via) query.where('c.applied_via', filters.applied_via);
     const [counted, rows] = await Promise.all([
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('c.id').as('found')),
       query.clone().orderBy('c.created_at', 'desc').orderBy('c.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
@@ -86,6 +89,7 @@ export const candidateRepository = {
   async create(input: {
     recruitment_id: number; stage_id: number; name: string; email: string; phone: string; source_id: number | null; resume_url: string; cover_note: string | null;
     gender: string; dob: string; portfolio_url: string | null; address: string; city: string; state: string; country: string; zip: string; referred_by: number | null;
+    applied_via: 'public' | 'manual'; referral_name: string | null;
   }, userId: number | null): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('candidates').insert({ ...input, created_by: userId }).returning('id');

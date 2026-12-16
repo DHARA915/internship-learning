@@ -115,7 +115,15 @@ export interface Candidate {
   rejection_reason_name: string | null;
   hired_at: string | null;
   created_at: string;
+  /** `public` = applied on the careers page (the applicant's own data, read-only for HR); `manual` = added by HR, editable only by who added it. */
+  applied_via: 'public' | 'manual';
+  /** The referral a careers applicant typed (HR picks an employee in `referred_by` instead). */
+  referral_name: string | null;
+  created_by: number | null;
 }
+
+/** A candidate as the API returns it: `can.edit` says whether the signed-in person may change the details (not the stage, notes or skill zones). */
+export type CandidateView = Candidate & { can: { edit: boolean } };
 
 /** Recruitment → Candidates: a note HR kept on a candidate. */
 export interface CandidateNote {

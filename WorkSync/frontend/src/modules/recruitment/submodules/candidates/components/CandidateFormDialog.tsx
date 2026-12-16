@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
+import { CandidateDetailsFields } from '@/components/common/candidate-details';
 import { FileDrop } from '@/components/common/FileDrop';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
@@ -16,9 +17,7 @@ import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { NameFormDialog, rejectionReasonList, sourceList, type NameRow } from '@/modules/recruitment';
 import { CANDIDATE_STATUS_OPTIONS } from '../constants/candidate.status';
 import { candidateSchema, type CandidateValues } from '../schemas/candidate.schema';
-import { CANDIDATE_GENDERS, type Candidate, type CandidateInput } from '../types/candidate.types';
-
-const GENDER_OPTIONS = CANDIDATE_GENDERS.map((gender) => ({ value: gender, label: gender }));
+import type { Candidate, CandidateInput } from '../types/candidate.types';
 
 /** What the form is doing: Add Candidate or Edit Candidate (the recruitment is fixed at create and never changed afterwards). */
 export type CandidateFormTarget = { mode: 'create' } | { mode: 'edit'; row: Candidate } | null;
@@ -31,7 +30,7 @@ const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 
 const EMPTY: CandidateValues = {
   recruitment_id: '', name: '', email: '', phone: '', source_id: '', cover_note: '', resume: null, status: 'applied', rejection_reason_id: '',
-  gender: '', dob: '', portfolio_url: '', address: '', city: '', state: '', country: '', zip: '', referred_by: '',
+  gender: '', dob: '', portfolio_url: '', address: '', city: '', state: '', country: '', zip: '', referred_by: '', referral_name: '',
 };
 const valuesOf = (candidate: Candidate): CandidateValues => ({
   recruitment_id: String(candidate.recruitment_id), name: candidate.name, email: candidate.email, phone: candidate.phone,
@@ -39,7 +38,7 @@ const valuesOf = (candidate: Candidate): CandidateValues => ({
   status: candidate.status, rejection_reason_id: candidate.rejection_reason_id ? String(candidate.rejection_reason_id) : '',
   gender: candidate.gender ?? '', dob: candidate.dob ?? '', portfolio_url: candidate.portfolio_url ?? '',
   address: candidate.address ?? '', city: candidate.city ?? '', state: candidate.state ?? '', country: candidate.country ?? '', zip: candidate.zip ?? '',
-  referred_by: candidate.referred_by ? String(candidate.referred_by) : '',
+  referred_by: candidate.referred_by ? String(candidate.referred_by) : '', referral_name: candidate.referral_name ?? '',
 });
 
 interface Props { target: CandidateFormTarget; onClose: () => void }
@@ -130,20 +129,7 @@ export function CandidateFormDialog({ target, onClose }: Props) {
                 ? <ControlledField control={control} name="recruitment_id" type="select" label="Recruitment" required options={recruitmentOptions} placeholder="Select recruitment" className="sm:col-span-2" />
                 : <FieldWrapper id="candidate-recruitment" label="Recruitment"><p className="text-sm text-text-body">{editing!.recruitment_title} — {editing!.stage_name}</p></FieldWrapper>}
 
-              <ControlledField control={control} name="name" type="text" label="Name" required maxLength={150} placeholder="Full name" />
-              <ControlledField control={control} name="email" type="email" label="Email" required maxLength={150} placeholder="name@example.com" />
-              <ControlledField control={control} name="phone" type="tel" inputMode="numeric" label="Phone" required maxLength={10} placeholder="9876543210" />
-              <ControlledField control={control} name="source_id" type="select" label="Source" required options={sourceOptions} placeholder="Select source"
-                createLabel="Create source" onCreate={() => setCreating('source')} />
-              <ControlledField control={control} name="gender" type="select" label="Gender" required options={GENDER_OPTIONS} placeholder="Select gender" />
-              <ControlledField control={control} name="dob" type="date" label="Date of Birth" required max={new Date().toISOString().slice(0, 10)} />
-              <ControlledField control={control} name="portfolio_url" type="url" label="Portfolio / LinkedIn" maxLength={200} placeholder="https://…" />
-              <ControlledField control={control} name="referred_by" type="select" label="Referred By" options={employeeOptions} placeholder="Select employee" />
-              <ControlledField control={control} name="address" type="text" label="Address" required maxLength={255} placeholder="Street address" className="sm:col-span-2" />
-              <ControlledField control={control} name="city" type="text" label="City" required maxLength={30} />
-              <ControlledField control={control} name="state" type="text" label="State" required maxLength={30} />
-              <ControlledField control={control} name="country" type="text" label="Country" required maxLength={30} />
-              <ControlledField control={control} name="zip" type="text" label="Zip Code" required maxLength={30} />
+              <CandidateDetailsFields control={control} variant="manual" sourceOptions={sourceOptions} onCreateSource={() => setCreating('source')} employeeOptions={employeeOptions} />
 
               {mode === 'edit' && (
                 <>

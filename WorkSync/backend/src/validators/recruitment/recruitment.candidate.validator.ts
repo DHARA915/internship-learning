@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { today } from '../../utils/date.js';
+import { ZIP_MESSAGE, ZIP_PATTERN } from '../../utils/zipCode.js';
 import { CANDIDATE_GENDERS, CANDIDATE_STATUSES } from '../../types/recruitment/recruitment.types.js';
 
 const id = z.coerce.number().int().positive();
@@ -34,6 +35,7 @@ export const candidateQuerySchema = z.object({
   recruitment_id: optionalId,
   status: z.enum(CANDIDATE_STATUSES).optional().catch(undefined),
   source_id: optionalId,
+  applied_via: z.enum(['public', 'manual']).optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });
@@ -54,7 +56,7 @@ export const candidateCreateSchema = z.object({
   city: requiredText(30, "Enter the candidate's city"),
   state: requiredText(30, "Enter the candidate's state"),
   country: requiredText(30, "Enter the candidate's country"),
-  zip: requiredText(30, "Enter the candidate's zip code"),
+  zip: z.string({ error: "Enter the candidate's zip code" }).trim().min(1, "Enter the candidate's zip code").regex(ZIP_PATTERN, ZIP_MESSAGE),
   referred_by: candidateReferredBy,
 });
 export type CandidateCreateInput = z.infer<typeof candidateCreateSchema>;

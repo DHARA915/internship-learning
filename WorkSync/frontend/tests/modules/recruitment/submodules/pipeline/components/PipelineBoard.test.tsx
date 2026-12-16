@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
   usePipelineBoard: () => ({ data: state.board, isPending: state.isPending, isError: state.isError, error: new Error('Could not load the board.'), refetch: state.refetch }),
   usePipelineMutations: () => ({ moveCandidate: state.moveCandidate }),
+  usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitmentMutations: () => ({
@@ -30,6 +31,8 @@ const candidate = (patch: object = {}) => ({
   cover_note: 'Excited about this role.', status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z', ...patch,
 });
 
+const ALL_STAGES = [stage(), stage({ id: 2, name: 'Screening', stage_type: 'test', sequence: 2 }), stage({ id: 3, name: 'Hired', stage_type: 'hired', sequence: 3 })];
+
 beforeEach(() => {
   vi.clearAllMocks();
   state.isPending = false;
@@ -37,7 +40,8 @@ beforeEach(() => {
   state.stageUsage = { record_label: 'Applied (Backend Engineer)', blocked: [{ key: 'candidates', label: 'Candidates', count: 0, items: [] }], related: [{ key: 'managers', label: 'Stage Managers', count: 0, items: [] }], blocked_hint: 'Move these candidates to another stage before deleting it.' };
   state.board = {
     recruitment: { id: 9, title: 'Backend Engineer' },
-    stages: [stage(), stage({ id: 2, name: 'Screening', stage_type: 'test', sequence: 2 }), stage({ id: 3, name: 'Hired', stage_type: 'hired', sequence: 3 })],
+    stages: ALL_STAGES,
+    all_stages: ALL_STAGES,
     candidates: [candidate(), candidate({ id: 2, name: 'Raj Shah', stage_id: 2, stage_name: 'Screening', status: 'in_progress' })],
   };
 });
@@ -68,7 +72,7 @@ describe('PipelineBoard', () => {
   });
 
   it('an empty recruitment with no stages shows an empty state', () => {
-    state.board = { recruitment: { id: 9, title: 'Backend Engineer' }, stages: [], candidates: [] };
+    state.board = { recruitment: { id: 9, title: 'Backend Engineer' }, stages: [], all_stages: [], candidates: [] };
     render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     expect(screen.getByText('No stages to show. Add stages to this recruitment first.')).toBeInTheDocument();
   });
@@ -158,3 +162,30 @@ describe('PipelineBoard: managing a stage from its column menu', () => {
     expect(state.removeStage).not.toHaveBeenCalled();
   });
 });
+
+describe('PipelineBoard: a stage manager (own scope) hands candidates on and rejects', () => {
+  const WITH_CANCELLED = [...ALL_STAGES, stage({ id: 4, name: 'Rejected', stage_type: 'cancelled', sequence: 4 })];
+
+  it('the details window offers Move to the next stage even when someone else manages it, taken from the whole pipeline', async () => {
+    state.board = { ...(state.board as object), stages: [ALL_STAGES[0]], all_stages: ALL_STAGES, candidates: [candidate()] };
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    expect(screen.queryByText('Screening')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText('Nina Patel'));
+    expect(await screen.findByRole('button', { name: 'Move to Screening' })).toBeEnabled();
+  });
+
+  it('offers Reject when the pipeline has a Cancelled stage, which asks for a reason', async () => {
+    state.board = { ...(state.board as object), stages: [ALL_STAGES[0]], all_stages: WITH_CANCELLED, candidates: [candidate()] };
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    expect(await screen.findByRole('dialog', { name: 'Reject Nina Patel?' })).toBeInTheDocument();
+  });
+
+  it('has no Reject when the pipeline has no Cancelled stage, or the viewer may not decide', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+  });
+});
+

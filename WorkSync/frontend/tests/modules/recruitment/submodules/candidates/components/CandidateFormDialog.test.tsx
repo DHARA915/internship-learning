@@ -33,6 +33,7 @@ const CANDIDATE: Candidate = {
   name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn',
   resume_url: '/uploads/candidate-resumes/abc.pdf', cover_note: 'Keen to join', status: 'applied', rejection_reason_id: null, rejection_reason_name: null,
   hired_at: null, created_at: '2027-01-16T09:00:00Z', referred_by_name: null, ...NEW_FIELDS,
+  applied_via: 'manual', referral_name: null, created_by: 5, can: { edit: true },
 };
 const fillRequiredDetails = async () => {
   await pick(/Gender/, 'Female');

@@ -135,7 +135,9 @@ export async function seed(knex: Knex): Promise<void> {
         address: candidate.address ?? 'Not provided', city: candidate.city ?? 'Not provided', state: candidate.state ?? 'Not provided',
         country: candidate.country ?? 'Not provided', zip: candidate.zip ?? '000000',
         referred_by: candidate.referredBy ?? null,
-        created_by: createdBy,
+        // A careers-page application has no HR author and cannot be edited by HR; every other demo candidate was added by hand by the admin.
+        applied_via: candidate.source === 'Company Careers Page' ? 'public' : 'manual',
+        created_by: candidate.source === 'Company Careers Page' ? null : createdBy,
       }).returning('id');
       await knex('candidate_stage_history').insert({ candidate_id: row.id, stage_id: stageId, moved_by: createdBy });
     }

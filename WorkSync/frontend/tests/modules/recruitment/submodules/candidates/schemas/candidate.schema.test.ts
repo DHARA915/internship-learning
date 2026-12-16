@@ -3,7 +3,7 @@ import { candidateSchema, type CandidateValues } from '@/modules/recruitment/sub
 
 const VALID: CandidateValues = {
   recruitment_id: '9', name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: '1', cover_note: 'Keen to join',
-  gender: 'Female', dob: '1995-05-20', portfolio_url: '', address: '12 Baker Street', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001', referred_by: '',
+  gender: 'Female', dob: '1995-05-20', portfolio_url: '', address: '12 Baker Street', city: 'Bengaluru', state: 'Karnataka', country: 'India', zip: '560001', referred_by: '', referral_name: '',
   resume: new File(['%PDF'], 'resume.pdf', { type: 'application/pdf' }), status: 'applied', rejection_reason_id: '',
 };
 const problems = (mode: 'create' | 'edit', hasSavedResume: boolean, patch: Partial<CandidateValues>) => {

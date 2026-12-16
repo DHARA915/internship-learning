@@ -53,7 +53,7 @@ async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
 const allScope = (...keys: string[]) => signedIn('all', ...keys);
 const ownScope = (...keys: string[]) => signedIn('own', ...keys);
 
-const RECRUITMENT = { id: 9, open_job_id: 1, open_job_title: 'Backend Engineer', title: 'Backend Engineer', status: 'open' };
+const RECRUITMENT = { id: 9, open_job_id: 1, open_job_title: 'Backend Engineer', title: 'Backend Engineer', status: 'open', manager_ids: [] as number[] };
 const STAGE_APPLIED = { id: 1, recruitment_id: 9, name: 'Applied', stage_type: 'initial' as const, sequence: 1, manager_ids: [7], created_at: '' };
 const STAGE_SCREEN = { id: 2, recruitment_id: 9, name: 'Screening', stage_type: 'test' as const, sequence: 2, manager_ids: [7], created_at: '' };
 const STAGE_HIRED = { id: 3, recruitment_id: 9, name: 'Hired', stage_type: 'hired' as const, sequence: 3, manager_ids: [], created_at: '' };
@@ -93,7 +93,29 @@ describe('Pipeline: who may do what', () => {
     const res = await (await ownScope(VIEW)).get('/api/recruitment/pipeline/9');
     expect(res.status).toBe(200);
     expect(res.body.stages.map((stage: { id: number }) => stage.id)).toEqual([1, 2]);
+    expect(res.body.all_stages.map((stage: { id: number }) => stage.id)).toEqual([1, 2, 3, 4]);
     expect(candidates.forBoard).toHaveBeenCalledWith({ scope: 'own', employeeId: 7 }, 9);
+  });
+
+  it('a recruitment manager works every stage of their recruitment, not only the ones they manage', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, manager_ids: [7] } as never);
+    recruitments.listStages.mockResolvedValue([{ ...STAGE_APPLIED, manager_ids: [] }, { ...STAGE_SCREEN, manager_ids: [] }, STAGE_HIRED, STAGE_CANCELLED] as never);
+    const res = await (await ownScope(VIEW)).get('/api/recruitment/pipeline/9');
+    expect(res.body.stages).toHaveLength(4);
+  });
+});
+
+describe('Pipeline: rejection reasons for the reject window', () => {
+  it('anyone who may move candidates reads the active reasons, with no Configuration access (a stage manager)', async () => {
+    rejectionReasons.list.mockResolvedValue([{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] as never);
+    const res = await (await ownScope(EDIT)).get('/api/recruitment/pipeline/rejection-reasons');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }]);
+    expect(rejectionReasons.list).toHaveBeenCalledWith({ active: 'true', order: 'asc' });
+  });
+
+  it('is refused without the pipeline edit key (a viewer cannot reject)', async () => {
+    expect((await (await allScope(VIEW)).get('/api/recruitment/pipeline/rejection-reasons')).status).toBe(403);
   });
 });
 
@@ -187,6 +209,31 @@ describe('Pipeline: moving a candidate', () => {
     pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 1 } as never);
     const inside = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
     expect(inside.status).toBe(200);
+  });
+
+  it('an "own" stage manager hands a candidate on to a stage someone else manages, and may reject without the approve key', async () => {
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 1 } as never);
+    recruitments.findStageById.mockImplementation((id: number) => Promise.resolve((id === 2 ? { ...STAGE_SCREEN, manager_ids: [] } : stageById(id)) as never));
+    const forward = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
+    expect(forward.status).toBe(200);
+    const reject = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 });
+    expect(reject.status).toBe(200);
+    expect(pipeline.moveCandidate).toHaveBeenLastCalledWith(1, 4, 5, { status: 'rejected', rejection_reason_id: 1 });
+  });
+
+  it('an "own" person who does not manage the candidate\'s current stage cannot move or reject them', async () => {
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 3 } as never);
+    recruitments.findStageById.mockImplementation((id: number) => Promise.resolve((id === 3 ? { ...STAGE_HIRED, stage_type: 'test', manager_ids: [99] } : stageById(id)) as never));
+    const res = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/don't manage this candidate's stage/);
+  });
+
+  it('a recruitment manager moves a candidate anywhere in their recruitment, hiring included', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, manager_ids: [7] } as never);
+    recruitments.findStageById.mockImplementation((id: number) => Promise.resolve({ ...stageById(id), manager_ids: [] } as never));
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 2 } as never);
+    expect((await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 })).status).toBe(200);
   });
 
   it('a candidate that no longer exists answers 404', async () => {

@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
     list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasOpenRecruitment: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(),
-    employeesBasicInfo: vi.fn(),
+    employeesBasicInfo: vi.fn(), activeEmployeesBasicInfo: vi.fn(),
     listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(), reorderStages: vi.fn(),
     stageUsage: vi.fn(),
   },
@@ -28,6 +28,7 @@ const VIEW = 'recruitment.recruitment.view';
 const CREATE = 'recruitment.recruitment.create';
 const EDIT = 'recruitment.recruitment.edit';
 const DELETE = 'recruitment.recruitment.delete';
+const MANAGE = 'recruitment.recruitment.manage';
 
 async function signedIn(...keys: string[]) {
   const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
@@ -62,6 +63,7 @@ beforeEach(() => {
   recruitments.usage.mockResolvedValue({ candidateCount: 0, candidates: [], managerCount: 1, stageCount: 2 });
   recruitments.employeesExist.mockResolvedValue(new Set([3]));
   recruitments.employeesBasicInfo.mockResolvedValue([]);
+  recruitments.activeEmployeesBasicInfo.mockResolvedValue([]);
   access.employeesWithPermission.mockResolvedValue({ has: () => true } as unknown as Set<number>);
   recruitments.listStages.mockResolvedValue([STAGE]);
   recruitments.findStageById.mockResolvedValue(STAGE);
@@ -91,9 +93,24 @@ describe('Recruitments: who may do what', () => {
   });
 
   it('each action has its own key', async () => {
-    expect((await (await signedIn(CREATE)).post('/api/recruitment/recruitments').send(FORM)).status).toBe(201);
+    expect((await (await signedIn(CREATE)).post('/api/recruitment/recruitments').send({ ...FORM, manager_ids: [] })).status).toBe(201);
     expect((await (await signedIn(EDIT)).put('/api/recruitment/recruitments/1').send(EDIT_FORM)).status).toBe(200);
     expect((await (await signedIn(DELETE)).delete('/api/recruitment/recruitments/1')).status).toBe(200);
+  });
+
+  it('only someone with the manage key chooses recruitment managers: others may open or edit as long as the managers stay the same', async () => {
+    const withManagers = await (await signedIn(CREATE)).post('/api/recruitment/recruitments').send(FORM);
+    expect(withManagers.status).toBe(403);
+    expect(withManagers.body.message).toMatch(/Only an HR Manager or Admin can choose recruitment managers/);
+    expect(recruitments.create).not.toHaveBeenCalled();
+    expect((await (await signedIn(CREATE, MANAGE)).post('/api/recruitment/recruitments').send(FORM)).status).toBe(201);
+
+    const changed = await (await signedIn(EDIT)).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, manager_ids: [3, 4] });
+    expect(changed.status).toBe(403);
+    expect(recruitments.update).not.toHaveBeenCalled();
+    expect((await (await signedIn(EDIT)).put('/api/recruitment/recruitments/1').send(EDIT_FORM)).status).toBe(200);
+    recruitments.employeesExist.mockResolvedValue(new Set([3, 4]));
+    expect((await (await signedIn(EDIT, MANAGE)).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, manager_ids: [3, 4] })).status).toBe(200);
   });
 
   it('reports what deleting a recruitment would affect, for the delete-confirmation dialog', async () => {
@@ -206,13 +223,11 @@ describe('Recruitments: rules', () => {
 });
 
 describe('Recruitments: who the Stage Managers field may offer', () => {
-  it('lists only the active employees who hold Recruitment Pipeline access', async () => {
-    access.employeesWithPermission.mockResolvedValue(new Set([3, 8]));
-    recruitments.employeesBasicInfo.mockResolvedValue([{ id: 3, name: 'Priya Rao' }, { id: 8, name: 'Liam Carter' }]);
+  it('lists every active employee, whatever their role: being a stage manager is what gives them the stage', async () => {
+    recruitments.activeEmployeesBasicInfo.mockResolvedValue([{ id: 3, name: 'Priya Rao' }, { id: 8, name: 'Liam Carter' }]);
     const res = await (await signedIn(EDIT)).get('/api/recruitment/recruitments/stage-manager-candidates');
     expect(res.status).toBe(200);
     expect(res.body).toEqual([{ id: 3, name: 'Priya Rao' }, { id: 8, name: 'Liam Carter' }]);
-    expect(recruitments.employeesBasicInfo).toHaveBeenCalledWith(expect.arrayContaining([3, 8]));
   });
 
   it('refuses without the edit key', async () => {
@@ -246,19 +261,21 @@ describe('Recruitments: stages', () => {
     expect(recruitments.createStage).not.toHaveBeenCalled();
   });
 
-  it('refuses a first stage that is not "initial" once there is more than one stage', async () => {
-    recruitments.listStages.mockResolvedValue([{ ...STAGE, sequence: 1 }]);
-    const res = await (await signedIn()).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, name: 'Offer', stage_type: 'offer', sequence: 2 });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/last stage must be a "Hired"/);
+  it('has no fixed order: a stage may come first, last or after "Hired", and the pipeline may have no Initial or Hired stage', async () => {
+    recruitments.listStages.mockResolvedValue([{ ...STAGE, sequence: 1, stage_type: 'hired' }]);
+    const afterHired = await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, name: 'Offer', stage_type: 'offer', sequence: 2 });
+    expect(afterHired.status).toBe(201);
+    recruitments.findStageById.mockResolvedValue({ ...STAGE, id: 2, sequence: 2, stage_type: 'hired' });
+    const edited = await (await signedIn(EDIT)).put('/api/recruitment/recruitments/stages/2').send({ ...STAGE_FORM, name: 'Interview', stage_type: 'interview', sequence: 2 });
+    expect(edited.status).toBe(200);
   });
 
-  it('refuses removing the only "hired" stage, leaving the pipeline without one', async () => {
-    recruitments.listStages.mockResolvedValue([{ ...STAGE, sequence: 1, stage_type: 'initial' }, { ...STAGE, id: 2, sequence: 2, stage_type: 'hired' }]);
+  it('removes the "Hired" stage, or the last one left, when nobody is in it', async () => {
+    recruitments.listStages.mockResolvedValue([{ ...STAGE, id: 2, sequence: 2, stage_type: 'hired' }]);
     recruitments.findStageById.mockResolvedValue({ ...STAGE, id: 2, sequence: 2, stage_type: 'hired' });
-    const res = await (await signedIn()).delete('/api/recruitment/recruitments/stages/2');
-    expect(res.status).toBe(409);
-    expect(recruitments.removeStage).not.toHaveBeenCalled();
+    recruitments.stageUsage.mockResolvedValue({ candidateCount: 0, candidates: [], managers: [] });
+    expect((await (await signedIn(EDIT)).delete('/api/recruitment/recruitments/stages/2')).status).toBe(200);
+    expect(recruitments.removeStage).toHaveBeenCalledWith(2);
   });
 
   it('a stage that no longer exists answers 404', async () => {
@@ -280,22 +297,19 @@ describe('Recruitments: stages', () => {
     });
   });
 
-  it('refuses a stage manager who does not hold Recruitment Pipeline access — being listed would do nothing for them', async () => {
+  it('accepts any active employee as a stage manager, with or without Recruitment Pipeline access', async () => {
     access.employeesWithPermission.mockResolvedValue(new Set());
-    recruitments.employeesBasicInfo.mockResolvedValue([{ id: 3, name: 'Ivy Reed' }]);
-    const res = await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, manager_ids: [3] });
-    expect(res.status).toBe(422);
-    expect(res.body.errors.manager_ids).toMatch(/Ivy Reed does not have Recruitment Pipeline access yet/);
-    expect(recruitments.createStage).not.toHaveBeenCalled();
-  });
-
-  it('accepts a stage manager who holds Recruitment Pipeline access', async () => {
-    access.employeesWithPermission.mockResolvedValue(new Set([3]));
-    recruitments.listStages.mockResolvedValue([STAGE, { ...STAGE, id: 2, sequence: 3, stage_type: 'hired' }]);
-    recruitments.nextStageSequence.mockResolvedValue(2);
+    recruitments.employeesExist.mockResolvedValue(new Set([3]));
     const res = await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, name: 'Screening', stage_type: 'test', manager_ids: [3] });
     expect(res.status).toBe(201);
-    expect(recruitments.createStage).toHaveBeenCalled();
+    expect(recruitments.createStage).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Screening' }), [3]);
+  });
+
+  it('refuses a stage manager who is no longer an active employee', async () => {
+    recruitments.employeesExist.mockResolvedValue(new Set());
+    const res = await (await signedIn(EDIT)).post('/api/recruitment/recruitments/1/stages').send({ ...STAGE_FORM, manager_ids: [3] });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.manager_ids).toMatch(/no longer exists or is inactive/);
   });
 
   it('refuses the usage check without the edit key, and 404s for a stage that no longer exists', async () => {
@@ -344,12 +358,11 @@ describe('Recruitments: dragging stages into a new order', () => {
     expect(recruitments.reorderStages).not.toHaveBeenCalled();
   });
 
-  it('refuses a drag that would no longer start "initial" or end "hired"', async () => {
+  it('accepts any dragged order, "Hired" first included', async () => {
     recruitments.listStages.mockResolvedValue([STAGE, INTERVIEW, HIRED]);
     const res = await (await signedIn()).put('/api/recruitment/recruitments/1/stages/reorder').send({ stage_ids: [2, 3, 1] });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/first stage must be an "Initial"/);
-    expect(recruitments.reorderStages).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(recruitments.reorderStages).toHaveBeenCalledWith(1, [2, 3, 1]);
   });
 
   it('a recruitment that no longer exists answers 404', async () => {

@@ -5,7 +5,11 @@ import { ApiError } from '@/services/http/apiError';
 import { RecruitmentFormDialog } from '@/modules/recruitment/submodules/recruitments/components/RecruitmentFormDialog';
 import type { Recruitment } from '@/modules/recruitment';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), manage: true }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  usePermission: () => ({ can: (key: string) => state.manage || key !== 'recruitment.recruitment.manage' }),
+}));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitmentMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
 }));
@@ -22,7 +26,7 @@ const RECRUITMENT: Recruitment = {
 };
 const CREATE_TARGET = { mode: 'create' as const, openJobId: 9, jobTitle: 'Backend Engineer', jobVacancies: 2, jobClosingDate: '2027-03-01' };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); state.manage = true; });
 
 describe('Open recruitment', () => {
   it('shows what is missing under each field and sends nothing', async () => {
@@ -53,6 +57,23 @@ describe('Open recruitment', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/already has an open recruitment/)).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Recruitment managers', () => {
+  it('an HR Manager (manage permission) chooses the recruitment managers', () => {
+    render(<RecruitmentFormDialog target={CREATE_TARGET} onClose={onClose} />);
+    expect(screen.getByText('Recruitment Managers')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Filter/ })).toBeInTheDocument();
+  });
+
+  it('anyone else sees them read-only, with why, and the managers are sent unchanged', async () => {
+    state.manage = false;
+    render(<RecruitmentFormDialog target={{ mode: 'edit', recruitment: { ...RECRUITMENT, manager_ids: [3, 4] } }} onClose={onClose} />);
+    expect(screen.getByLabelText(/Recruitment Managers/)).toBeDisabled();
+    expect(screen.getByText('Only an HR Manager or Admin can choose recruitment managers.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).toHaveBeenCalledWith(expect.objectContaining({ body: expect.objectContaining({ manager_ids: [3, 4] }) }), expect.anything());
   });
 });
 

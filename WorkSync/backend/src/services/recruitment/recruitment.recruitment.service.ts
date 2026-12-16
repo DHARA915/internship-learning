@@ -6,7 +6,6 @@ import {
   recruitmentCreateSchema, recruitmentStageReorderSchema, recruitmentStageSchema, recruitmentUpdateSchema,
   type RecruitmentQuery,
 } from '../../validators/recruitment/recruitment.recruitment.validator.js';
-import type { RecruitmentStage } from '../../types/recruitment/recruitment.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
@@ -43,26 +42,13 @@ async function checkManagers(managerIds: number[]) {
 }
 
 /**
- * A stage manager must also hold Recruitment Pipeline access (the "own" scope a reporting manager is granted, or HR's company-wide one) — otherwise being
- * listed here does nothing: the person still can't open the Pipeline board or move a candidate, since the server re-checks that permission on every request.
+ * Choosing who runs a recruitment is the HR manager's (and Admin's) decision: it takes `recruitment.recruitment.manage`. Anyone else with edit access may
+ * open or edit the recruitment as long as the managers stay exactly as they are.
  */
-async function checkStageManagers(managerIds: number[]) {
-  if (!managerIds.length) return;
-  await checkManagers(managerIds);
-  const holders = await accessService.employeesHolding(PERMISSION_KEYS.recruitmentPipeline.edit);
-  const unqualified = managerIds.filter((managerId) => !holders.has(managerId));
-  if (unqualified.length) {
-    const names = (await repo.employeesBasicInfo(unqualified)).map((employee) => employee.name);
-    throw invalid({ manager_ids: `${names.join(', ')} ${names.length === 1 ? 'does' : 'do'} not have Recruitment Pipeline access yet, so they could not see or work this stage. Grant them the Reporting Manager role (or an HR role) first.` });
-  }
-}
-
-/** First stage must be where candidates start, last must be where they are hired — checked whenever the stage list changes. */
-function assertStageOrder(stages: { stage_type: string }[]) {
-  if (stages.length === 0) return;
-  if (stages.length === 1) throw AppError.conflict('A pipeline needs at least an "Initial" stage and a "Hired" stage.');
-  if (stages.at(0)!.stage_type !== 'initial') throw AppError.conflict('The first stage must be an "Initial" stage.');
-  if (stages.at(-1)!.stage_type !== 'hired') throw AppError.conflict('The last stage must be a "Hired" stage.');
+function checkManagersChange(access: ResolvedAccess, chosen: number[], current: number[] = []) {
+  if (accessService.can(access, keys.manage)) return;
+  const same = chosen.length === current.length && chosen.every((managerId) => current.includes(managerId));
+  if (!same) throw AppError.forbidden('Only an HR Manager or Admin can choose recruitment managers. Leave the managers as they are; they can change them.');
 }
 
 /** Recruitment → Recruitments: a hiring drive opened for one Open Job, its stages and managers. HR executive creates and edits; HR manager and Admin also delete. */
@@ -89,6 +75,7 @@ export const recruitmentService = {
     if (job.status !== 'open') throw AppError.conflict('A recruitment can only be opened for a job that is Open.');
     if (await repo.hasRecruitment(input.open_job_id)) throw AppError.conflict('This job already has a recruitment. Edit it instead of opening a new one.');
     checkStartDate(input.start_date);
+    checkManagersChange(actor.access, input.manager_ids);
     await checkManagers(input.manager_ids);
     const { open_job_id, title, description, start_date, manager_ids } = input;
     const id = await repo.create({ open_job_id, title, description, start_date }, manager_ids, actor.userId);
@@ -103,6 +90,7 @@ export const recruitmentService = {
     const current = await findOr404(id);
     const input = recruitmentUpdateSchema.parse(body);
     checkStartDate(input.start_date, current.start_date);
+    checkManagersChange(actor.access, input.manager_ids, current.manager_ids);
     await checkManagers(input.manager_ids);
     const closing = current.status === 'open' && input.status === 'closed';
     if (input.status === 'open' && current.open_job_status !== 'open') {
@@ -150,11 +138,10 @@ export const recruitmentService = {
 
   // --- Stages (part of editing a recruitment) ---
 
-  /** Who the Stage Managers field may offer: active employees who actually hold Recruitment Pipeline access (a reporting manager, or HR) — anyone else would be listed for nothing. */
+  /** Who the Stage Managers field offers: every active employee. Being a stage manager is what lets them see and move that stage's candidates, whatever their role. */
   async stageManagerCandidates(access: ResolvedAccess) {
     accessService.require(access, keys.edit);
-    const holders = await accessService.employeesHolding(PERMISSION_KEYS.recruitmentPipeline.edit);
-    return repo.employeesBasicInfo([...holders]);
+    return repo.activeEmployeesBasicInfo();
   },
 
   /** Lists a recruitment's pipeline stages. */
@@ -164,32 +151,28 @@ export const recruitmentService = {
     return repo.listStages(recruitmentId);
   },
 
-  /** Adds a stage, inserted at the given (or next) order; the whole pipeline must still start "initial" and end "hired". */
+  /** Adds a stage, at the given (or next) order. Stages can be in any order and of any type. */
   async createStage(actor: Actor, recruitmentId: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(recruitmentId);
     const input = recruitmentStageSchema.parse(body);
-    await checkStageManagers(input.manager_ids);
+    await checkManagers(input.manager_ids);
     const sequence = input.sequence ?? await repo.nextStageSequence(recruitmentId);
     await assertSequenceFree(recruitmentId, sequence);
-    const existing = await repo.listStages(recruitmentId);
-    assertStageOrder(insertAt(existing, sequence, { stage_type: input.stage_type }));
     const id = await repo.createStage(recruitmentId, { name: input.name, stage_type: input.stage_type, sequence }, input.manager_ids);
     await audit(actor, 'recruitment_stage', 'create', id, { name: input.name, recruitment_id: recruitmentId });
     recruitmentChanged();
     return findStageOr404(id);
   },
 
-  /** Edits a stage's name, type, order or managers; re-checks the pipeline still starts "initial" and ends "hired". */
+  /** Edits a stage's name, type, order or managers. */
   async updateStage(actor: Actor, id: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     const current = await findStageOr404(id);
     const input = recruitmentStageSchema.parse(body);
-    await checkStageManagers(input.manager_ids);
+    await checkManagers(input.manager_ids);
     const sequence = input.sequence ?? current.sequence;
     await assertSequenceFree(current.recruitment_id, sequence, id);
-    const existing = await repo.listStages(current.recruitment_id);
-    assertStageOrder(replaceAt(existing, id, sequence, { stage_type: input.stage_type }));
     await repo.updateStage(id, { name: input.name, stage_type: input.stage_type, sequence }, input.manager_ids);
     await audit(actor, 'recruitment_stage', 'update', id, { name: input.name });
     recruitmentChanged();
@@ -210,12 +193,10 @@ export const recruitmentService = {
     };
   },
 
-  /** Removes a stage; refused if the remaining stages would no longer start "initial" and end "hired", or candidates are still in it. */
+  /** Removes a stage; refused while candidates are still in it. */
   async removeStage(actor: Actor, id: number) {
     accessService.require(actor.access, keys.edit);
     const stage = await findStageOr404(id);
-    const existing = await repo.listStages(stage.recruitment_id);
-    assertStageOrder(existing.filter((row) => row.id !== id));
     const { candidateCount } = await repo.stageUsage(id);
     if (candidateCount > 0) {
       throw AppError.conflict(`"${stage.name}" still has ${candidateCount} candidate${candidateCount === 1 ? '' : 's'} in it. Move them to another stage first.`);
@@ -226,7 +207,7 @@ export const recruitmentService = {
     return { id };
   },
 
-  /** Drags the pipeline stages into a new order; the set of ids must be exactly the recruitment's current stages, still starting "initial" and ending "hired". */
+  /** Drags the pipeline stages into a new order; the set of ids must be exactly the recruitment's current stages. */
   async reorderStages(actor: Actor, recruitmentId: number, body: unknown) {
     accessService.require(actor.access, keys.edit);
     await findOr404(recruitmentId);
@@ -236,7 +217,6 @@ export const recruitmentService = {
     if (stage_ids.length !== existing.length || stage_ids.some((id) => !byId.has(id))) {
       throw AppError.conflict('The stage list has changed. Reload and try again.');
     }
-    assertStageOrder(stage_ids.map((id) => ({ stage_type: byId.get(id)!.stage_type })));
     await repo.reorderStages(recruitmentId, stage_ids);
     await audit(actor, 'recruitment_stage', 'reorder', recruitmentId, {});
     recruitmentChanged();
@@ -247,16 +227,4 @@ export const recruitmentService = {
 async function assertSequenceFree(recruitmentId: number, sequence: number, exceptId?: number) {
   const holder = await repo.findStageBySequence(recruitmentId, sequence, exceptId);
   if (holder) throw invalid({ sequence: `Order ${sequence} is already used by "${holder.name}". Choose another order, or leave it empty to add the stage last.` });
-}
-
-/** The stage list as it would be after inserting a new stage at `sequence`, ordered, for the invariant check. */
-function insertAt(stages: RecruitmentStage[], sequence: number, added: { stage_type: string }) {
-  const ordered: { sequence: number; stage_type: string }[] = [...stages.map((stage) => ({ sequence: stage.sequence, stage_type: stage.stage_type })), { sequence, stage_type: added.stage_type }];
-  return ordered.sort((a, b) => a.sequence - b.sequence);
-}
-
-/** The stage list as it would be after editing one stage, ordered, for the invariant check. */
-function replaceAt(stages: RecruitmentStage[], id: number, sequence: number, edited: { stage_type: string }) {
-  const ordered: { sequence: number; stage_type: string }[] = stages.map((stage) => (stage.id === id ? { sequence, stage_type: edited.stage_type } : { sequence: stage.sequence, stage_type: stage.stage_type }));
-  return ordered.sort((a, b) => a.sequence - b.sequence);
 }

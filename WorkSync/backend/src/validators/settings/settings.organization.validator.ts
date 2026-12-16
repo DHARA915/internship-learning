@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ZIP_MESSAGE, ZIP_PATTERN } from '../../utils/zipCode.js';
 
 /** Settings → Organization lists, as used in URLs (/api/organization/:type). */
 export const ORG_TYPES = ['companies', 'departments', 'job-positions', 'job-roles'] as const;
@@ -17,7 +18,7 @@ export const ORG_SCHEMAS = {
     name: name('Company'),
     is_hq: z.boolean().default(false),
     address: text(255), country: text(100), state: text(100), city: text(100),
-    zip: text(20).refine((value) => value === null || /^[A-Za-z0-9 -]+$/.test(value), 'Use letters, digits, spaces or dashes'),
+    zip: text(20).refine((value) => value === null || ZIP_PATTERN.test(value), ZIP_MESSAGE),
   }),
   departments: z.object({ name: name('Department'), manager_id: optionalId }),
   'job-positions': z.object({ name: name('Job position'), department_id: requiredId('Department') }),

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CareersPage from '@/modules/careers/pages/CareersPage';
@@ -43,5 +43,15 @@ describe('CareersPage', () => {
     render(<CareersPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Apply Now' }));
     expect(screen.getByRole('heading', { name: /Apply — Backend Engineer - Round 1/ })).toBeInTheDocument();
+  });
+
+  it('View Details opens the opening in a drawer that slides in from the right, and Apply Now there opens the form', async () => {
+    render(<CareersPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'View Details' }));
+    const drawer = screen.getByRole('dialog', { name: 'Backend Engineer - Round 1' });
+    expect(drawer).toHaveClass('right-0');
+    expect(drawer).not.toHaveClass('left-0');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Apply Now' }));
+    expect(await screen.findByRole('heading', { name: /Apply — Backend Engineer - Round 1/ })).toBeInTheDocument();
   });
 });

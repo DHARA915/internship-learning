@@ -13,6 +13,7 @@ import { ActionDialog } from '@/components/common/ActionDialog';
 import { FormField, type InputType } from '@/components/common/form-field';
 import { employeeFormSchema, STEP_FIELDS, type EmployeeFormValues } from '../schemas/employee.schema';
 import type { EmployeeLookups, LookupType, PhotoChange } from '../types/employee.types';
+import { digitsOnly, ZIP_MAX_LENGTH } from '@/utils/zipCode';
 import { PhotoPicker } from './PhotoPicker';
 import { CreateLookupDialog, type LookupTarget } from './CreateLookupDialog';
 import { SalaryFromContract } from './SalaryFromContract';
@@ -21,6 +22,8 @@ type Path = FieldPath<EmployeeFormValues>;
 interface Field {
   name: Path; label: string; type?: 'text' | 'email' | 'date' | 'number' | 'textarea' | 'select' | 'multiselect'; required?: boolean;
   options?: { value: string; label: string }[]; wide?: boolean; placeholder?: string;
+  /** Digits only (a zip code): letters never get into the box and pasted text is cleaned. */
+  digits?: boolean; maxLength?: number;
   /** Field to clear when this one changes (Country → State). */
   clears?: Path;
   disabled?: boolean;
@@ -127,7 +130,7 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
           { name: 'personal.country', label: 'Country', type: 'select', options: countries, clears: 'personal.state', required: true },
           stateField('personal.state', personalCountry, personalStates.data, personalStates.isFetching, true),
           { name: 'personal.city', label: 'City', required: true },
-          { name: 'personal.zip', label: 'Zip', required: true },
+          { name: 'personal.zip', label: 'Zip', required: true, digits: true, maxLength: ZIP_MAX_LENGTH },
         ] },
         { title: 'Personal Details', fields: [
           { name: 'personal.dob', label: 'Date of Birth', type: 'date', required: true },
@@ -257,7 +260,8 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
         default:
           return (
             <FormField {...common} type={(currentField.type ?? 'text') as InputType} min={currentField.type === 'number' ? 0 : undefined} placeholder={currentField.placeholder ?? currentField.label}
-              value={(field.value as string) ?? ''} onChange={(value: string) => field.onChange(value)} />
+              inputMode={currentField.digits ? 'numeric' : undefined} maxLength={currentField.maxLength}
+              value={(field.value as string) ?? ''} onChange={(value: string) => field.onChange(currentField.digits ? digitsOnly(value).slice(0, currentField.maxLength) : value)} />
           );
       }
     }} />

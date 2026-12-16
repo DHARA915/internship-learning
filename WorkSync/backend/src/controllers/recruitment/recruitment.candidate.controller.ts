@@ -10,9 +10,9 @@ const form = (req: Request) => ({ data: (req.body as { data?: unknown } | undefi
 /** HTTP layer for Recruitment → Candidates. */
 export const candidateController = {
   /** Lists candidates. */
-  async list(req: Request, res: Response) { res.json(await candidateService.list(await loadAccess(req), res.locals.query as CandidateQuery)); },
+  async list(req: Request, res: Response) { res.json(await candidateService.list(await loadAccess(req), res.locals.query as CandidateQuery, req.user!.id)); },
   /** One candidate by id. */
-  async get(req: Request, res: Response) { res.json(await candidateService.get(await loadAccess(req), idParam(req, 'Candidate'))); },
+  async get(req: Request, res: Response) { res.json(await candidateService.get(await loadAccess(req), idParam(req, 'Candidate'), req.user!.id)); },
   /** Creates a candidate (multipart: JSON `data` plus the resume file). */
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await candidateService.create(await actor(req), form(req))); },
   /** Updates a candidate's details and status. */

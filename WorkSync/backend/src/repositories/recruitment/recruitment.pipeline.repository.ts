@@ -6,14 +6,14 @@ export interface PipelineRecruitment { id: number; title: string; open_job_title
 
 /** Recruitment → Pipeline board: moving a candidate between stages (reads stages and candidates through the Recruitments and Candidates repositories, which already own that scoping). */
 export const pipelineRepository = {
-  /** Open recruitments the viewer has a board for: every one with "all" scope, only those with a stage they manage with "own". */
+  /** Open recruitments the viewer has a board for: every one with "all" scope; with "own" only those they manage or that have a stage they manage. */
   async recruitmentsForViewer(ctx: ScopeCtx): Promise<PipelineRecruitment[]> {
     const query = db('recruitments as r').join('open_jobs as j', 'j.id', 'r.open_job_id').where('r.status', 'open').select('r.id', 'r.title', 'j.title as open_job_title');
     if (ctx.scope === 'own') {
-      query.whereExists(
-        db('recruitment_stages as rs').join('stage_managers as sm', 'sm.stage_id', 'rs.id')
-          .whereRaw('rs.recruitment_id = r.id').andWhere('sm.employee_id', ctx.employeeId ?? -1),
-      );
+      const employeeId = ctx.employeeId ?? -1;
+      query.where((builder) => builder
+        .whereExists(db('recruitment_stages as rs').join('stage_managers as sm', 'sm.stage_id', 'rs.id').whereRaw('rs.recruitment_id = r.id').andWhere('sm.employee_id', employeeId))
+        .orWhereExists(db('recruitment_managers as rm').whereRaw('rm.recruitment_id = r.id').andWhere('rm.employee_id', employeeId)));
     }
     return query.orderBy('r.created_at', 'desc');
   },

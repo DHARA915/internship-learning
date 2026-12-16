@@ -6,5 +6,7 @@ import { pipelineController } from '../../controllers/recruitment/recruitment.pi
 /** /api/recruitment/pipeline: the service checks the same keys again and applies the "own" scope (the stages a reporting manager manages). */
 export const pipelineRouter = Router();
 pipelineRouter.get('/', authorize(keys.recruitmentPipeline.view), pipelineController.recruitments);
+// Before '/:recruitmentId' so it is not read as an id.
+pipelineRouter.get('/rejection-reasons', authorize(keys.recruitmentPipeline.edit), pipelineController.rejectionReasons);
 pipelineRouter.get('/:recruitmentId', authorize(keys.recruitmentPipeline.view), pipelineController.board);
 pipelineRouter.put('/candidates/:id/stage', authorize(keys.recruitmentPipeline.edit), pipelineController.moveCandidate);

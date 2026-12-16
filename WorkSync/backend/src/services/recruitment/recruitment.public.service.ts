@@ -68,10 +68,10 @@ export const publicOpeningService = {
       if (!file) throw AppError.unprocessable('Attach the resume', { resume: 'Attach the resume' });
       const sourceId = await repo.careersSourceId();
       if (!sourceId) throw AppError.conflict('Applications are temporarily unavailable. Please try again later or contact HR directly.');
-      const { name, email, phone, cover_note, gender, dob, portfolio_url, address, city, state, country, zip } = input;
+      const { name, email, phone, cover_note, gender, dob, portfolio_url, address, city, state, country, zip, referral_name } = input;
       const id = await candidateRepository.create({
         recruitment_id: recruitmentId, stage_id: stage.id, name, email, phone, source_id: sourceId, resume_url: fileUrl(file), cover_note,
-        gender, dob, portfolio_url, address, city, state, country, zip, referred_by: null,
+        gender, dob, portfolio_url, address, city, state, country, zip, referred_by: null, applied_via: 'public', referral_name,
       }, null);
       await auditSystem('candidate', 'apply', id, { name, recruitment_id: recruitmentId });
       recruitmentChanged();

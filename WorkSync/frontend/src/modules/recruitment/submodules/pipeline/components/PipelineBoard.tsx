@@ -34,9 +34,11 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
 
   if (board.isError) return <EmptyState title={(board.error as Error).message}><Button variant="link" onClick={() => void board.refetch()}>Retry</Button></EmptyState>;
   if (board.isPending || !board.data) return <PageLoader inline />;
-  const { stages, candidates } = board.data;
-  const orderedStages = [...stages].sort((a, b) => a.sequence - b.sequence);
-  const stageOf = (id: number) => stages.find((stage) => stage.id === id);
+  const { stages, candidates, all_stages: allStages } = board.data;
+  // Next stage and Reject look at the whole pipeline: a stage manager may hand a candidate on to a stage someone else manages.
+  const orderedStages = [...allStages].sort((a, b) => a.sequence - b.sequence);
+  const stageOf = (id: number) => allStages.find((stage) => stage.id === id);
+  const cancelledStage = orderedStages.find((stage) => stage.stage_type === 'cancelled');
   // The same rule drag-and-drop uses for whether a stage may be dropped into: "own" (a stage manager) may only move candidates into a stage they manage, out of hiring/rejecting which need the approve key.
   const droppableStage = (stage: RecruitmentStage) => (stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit);
   const rows = candidates;
@@ -99,10 +101,15 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
       {viewed && (() => {
         const next = nextStageFor(viewed);
         const canMoveNext = canEdit && !!next && droppableStage(next);
+        const finished = allStages.find((stage) => stage.id === viewed.stage_id)?.stage_type;
+        const canReject = canEdit && canApprove && !!cancelledStage && finished !== 'cancelled' && finished !== 'hired';
         return (
           <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
             facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}
-            actions={[next && { label: `Move to ${next.name}`, disabled: !canMoveNext || moveCandidate.isPending, onClick: () => moveTo(viewed, next) }]}>
+            actions={[
+              next && { label: `Move to ${next.name}`, disabled: !canMoveNext || moveCandidate.isPending, onClick: () => moveTo(viewed, next) },
+              canReject && { label: 'Reject', variant: 'destructive' as const, onClick: () => { setViewing(null); setRejecting({ candidate: viewed, stageId: cancelledStage.id }); } },
+            ]}>
             <p className="text-sm">
               <a href={viewed.resume_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">View resume</a>
               {viewed.cover_note && <span className="mt-1 block text-text-soft">{viewed.cover_note}</span>}

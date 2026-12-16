@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ZIP_MESSAGE, ZIP_PATTERN } from '@/utils/zipCode';
 
 const text = (max: number, msg = 'Too long') => z.string().trim().max(max, msg);
 /** A valid email's shape, checked with zod's own email validator (never a hand-rolled regex). */
@@ -34,7 +35,7 @@ export const personalSchema = z.object({
   country: req(100),
   state: text(100),
   city: req(100),
-  zip: req(20),
+  zip: z.string().trim().min(1, REQUIRED).regex(ZIP_PATTERN, ZIP_MESSAGE),
   dob: z.string().min(1, REQUIRED).refine((value) => value <= new Date().toISOString().slice(0, 10), 'Date of birth cannot be in the future'),
   qualification: req(150),
   experience: reqCount,

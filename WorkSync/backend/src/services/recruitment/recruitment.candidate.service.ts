@@ -14,6 +14,7 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
+import { mayEditCandidate, readOnlyReason, withCan } from './recruitment.candidate.rules.js';
 
 const keys = PERMISSION_KEYS.candidate;
 
@@ -51,17 +52,17 @@ async function findOr404(ctx: Parameters<typeof repo.findById>[1], id: number) {
 
 /** Recruitment → Candidates: a person who applied for one recruitment. "own" (reporting manager) sees only candidates in the stages they manage; create/edit/delete are HR only. */
 export const candidateService = {
-  /** Lists candidates, scoped to the stages the viewer manages when their view scope is "own". */
-  async list(access: ResolvedAccess, query: CandidateQuery) {
+  /** Lists every candidate (HR: the careers page's and the manual ones), scoped to the stages and recruitments the viewer manages when their view scope is "own". */
+  async list(access: ResolvedAccess, query: CandidateQuery, userId: number | null = null) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
-    return { data: rows, total, page: query.page, per_page: query.per_page };
+    return { data: rows.map(withCan(access, userId)), total, page: query.page, per_page: query.per_page };
   },
 
   /** One candidate by id, within the viewer's scope. */
-  async get(access: ResolvedAccess, id: number) {
+  async get(access: ResolvedAccess, id: number, userId: number | null = null) {
     const ctx = accessService.require(access, keys.view);
-    return findOr404(ctx, id);
+    return withCan(access, userId)(await findOr404(ctx, id));
   },
 
   /** Adds a candidate to an open recruitment's initial stage; requires a resume and a unique email per recruitment. */
@@ -89,11 +90,11 @@ export const candidateService = {
       const { recruitment_id, name, email, phone, source_id, cover_note, gender, dob, portfolio_url, address, city, state, country, zip, referred_by } = input;
       const id = await repo.create({
         recruitment_id, stage_id: stage.id, name, email, phone, source_id, resume_url: fileUrl(file), cover_note,
-        gender, dob, portfolio_url, address, city, state, country, zip, referred_by,
+        gender, dob, portfolio_url, address, city, state, country, zip, referred_by, applied_via: 'manual', referral_name: null,
       }, actor.userId);
       await audit(actor, 'candidate', 'create', id, { name, recruitment_id });
       recruitmentChanged();
-      return findOr404(undefined, id);
+      return withCan(actor.access, actor.userId)(await findOr404(undefined, id));
     } catch (err) {
       dropFile(file);
       throw err;
@@ -105,6 +106,7 @@ export const candidateService = {
     try {
       const ctx = accessService.require(actor.access, keys.edit);
       const before = await findOr404(ctx, id);
+      if (!mayEditCandidate(actor.access, before, actor.userId)) throw AppError.forbidden(readOnlyReason(before));
       const input = candidateUpdateSchema.parse(parse(data));
       if (await repo.emailTaken(before.recruitment_id, input.email, id)) {
         throw invalid({ email: 'A candidate with this email has already applied for this recruitment.' });
@@ -125,7 +127,7 @@ export const candidateService = {
       if (file) removeUpload(before.resume_url);
       await audit(actor, 'candidate', 'update', id, { name: input.name, status: input.status });
       recruitmentChanged();
-      return findOr404(ctx, id);
+      return withCan(actor.access, actor.userId)(await findOr404(ctx, id));
     } catch (err) {
       dropFile(file);
       throw err;
@@ -162,7 +164,7 @@ export const candidateService = {
   async requireFileAccess(access: ResolvedAccess, url: string) {
     const id = await repo.resumeOwner(url);
     if (id === undefined) throw AppError.notFound();
-    await this.get(access, id);
+    await findOr404(accessService.require(access, keys.view), id);
   },
 
   // --- Notes ---

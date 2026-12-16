@@ -6,7 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
-import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { formatDate } from '@/utils/date';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useRecruitmentMutations } from '@/hooks/queries/recruitment/useRecruitments';
@@ -28,7 +28,10 @@ const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
   start_date: recruitment.start_date ?? '', status: recruitment.status, manager_ids: recruitment.manager_ids.map(String),
 });
 
-/** Opens or edits a recruitment (a hiring drive) for one Open Job. Closing is done through `status`, like Open Jobs. */
+/**
+ * Opens or edits a recruitment (a hiring drive) for one Open Job. Closing is done through `status`, like Open Jobs. Choosing the Recruitment Managers (who run the
+ * whole recruitment and may move its candidates through every stage) takes `recruitment.recruitment.manage` (HR Manager and Admin); everyone else sees them read-only.
+ */
 export function RecruitmentFormDialog({ target, onClose }: { target: RecruitmentFormTarget; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
@@ -50,11 +53,15 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const mutations = useRecruitmentMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.recruitment.edit);
+  const { can } = usePermission();
+  const mayChooseManagers = can(PERMISSIONS.recruitment.manage);
+  const currentManagerIds = editing ? editing.manager_ids : [];
+  const managerNames = employees.filter((employee) => currentManagerIds.includes(employee.id)).map((employee) => employee.name).join(', ');
 
   const submit = handleSubmit((values) => {
     const base = {
       title: values.title.trim(), description: values.description.trim() || null,
-      start_date: values.start_date || null, manager_ids: values.manager_ids.map(Number),
+      start_date: values.start_date || null, manager_ids: mayChooseManagers ? values.manager_ids.map(Number) : currentManagerIds,
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body: { ...base, status: values.status as Recruitment['status'] } },
@@ -74,10 +81,15 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
         <FormField name="closing_date" type="text" label="Application Deadline" value={closingDate ? formatDate(closingDate) : '—'} disabled
           helperText="Set on the job; edit the job to change it." />
-        <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
-          <EmployeesField id="recruitment-managers" label="Recruitment Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
-            helperText="They can view and edit this recruitment as a whole." />
-        )} />
+        {mayChooseManagers ? (
+          <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
+            <EmployeesField id="recruitment-managers" label="Recruitment Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
+              helperText="They see every stage of this recruitment and can move its candidates on or reject them." />
+          )} />
+        ) : (
+          <FormField name="manager_ids_readonly" type="text" label="Recruitment Managers" className="sm:col-span-2" value={managerNames || (currentManagerIds.length ? `${currentManagerIds.length} chosen` : 'None chosen')} disabled
+            helperText="Only an HR Manager or Admin can choose recruitment managers." />
+        )}
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />
       </form>

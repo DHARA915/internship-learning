@@ -16,7 +16,7 @@ export type StageFormTarget = { mode: 'create'; recruitmentId: number } | { mode
 const EMPTY: RecruitmentStageValues = { name: '', stage_type: '', manager_ids: [] };
 const valuesOf = (stage: RecruitmentStage): RecruitmentStageValues => ({ name: stage.name, stage_type: stage.stage_type, manager_ids: stage.manager_ids.map(String) });
 
-/** Add or edit one pipeline stage of a recruitment. The first stage must be "Initial" and the last "Hired" — the server checks this and explains if it would break. */
+/** Add or edit one pipeline stage of a recruitment. A pipeline can be in any order and any mix of stage types. Any employee can be a stage manager. */
 export function StageFormDialog({ target, onClose }: { target: StageFormTarget; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
@@ -51,7 +51,7 @@ function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClo
         <ControlledField control={control} name="stage_type" type="select" label="Stage Type" required options={STAGE_TYPE_OPTIONS} placeholder="Select type" />
         <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
           <EmployeesField id="stage-managers" label="Stage Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
-            helperText="They see and work the candidates in this stage. Only employees who already have Recruitment Pipeline access (Reporting Manager role, or HR) are offered." />
+            helperText="Any employee can be chosen. They see this stage on the Pipeline board and can move its candidates on or reject them." />
         )} />
         <Button variant="bare" type="submit" className="hidden" />
       </form>

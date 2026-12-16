@@ -90,10 +90,29 @@ describe('POST /api/public/recruitment/openings/:id/apply', () => {
 
     expect(res.status).toBe(201);
     expect(candidates.create).toHaveBeenCalledWith(
-      expect.objectContaining({ recruitment_id: 9, stage_id: 3, source_id: 6, name: 'Nina Patel', referred_by: null }),
+      expect.objectContaining({ recruitment_id: 9, stage_id: 3, source_id: 6, name: 'Nina Patel', referred_by: null, applied_via: 'public', referral_name: null }),
       null,
     );
     expect(liveEvents.publish).toHaveBeenCalled();
+  });
+
+  it('keeps the optional referral name the applicant typed, trimmed', async () => {
+    candidates.recruitment.mockResolvedValue({ id: 9, status: 'open', open_job_is_published: true, start_date: null, open_job_closing_date: null });
+    candidates.initialStage.mockResolvedValue({ id: 3 });
+    candidates.emailTaken.mockResolvedValue(false);
+    openings.careersSourceId.mockResolvedValue(6);
+    candidates.create.mockResolvedValue(42);
+    expect((await apply({ ...applicant, referral_name: '  Priya Rao  ' })).status).toBe(201);
+    expect(candidates.create).toHaveBeenLastCalledWith(expect.objectContaining({ referral_name: 'Priya Rao' }), null);
+  });
+
+  it('refuses a zip code with letters or symbols, under the zip field, and saves nothing', async () => {
+    for (const zip of ['56A001', '123']) {
+      const res = await apply({ ...applicant, zip });
+      expect(res.status).toBe(422);
+      expect(res.body.errors.zip).toBe('Enter the zip code using digits only (4 to 10 digits)');
+    }
+    expect(candidates.create).not.toHaveBeenCalled();
   });
 
   it('refuses an application once the recruitment is closed', async () => {

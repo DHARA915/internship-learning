@@ -4,7 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ControlledDigitsField, ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ZIP_MAX_LENGTH } from '@/utils/zipCode';
 import { useOrganizationMutations } from '@/hooks/queries/settings/useOrganization';
 import { companySchema, type CompanyValues } from '../schemas/company.schema';
 import type { Company } from '../types/organization.types';
@@ -55,7 +56,7 @@ export function CompanyFormDialog({ target, onClose }: { target: 'new' | Company
             <ControlledField control={control} name="country" type="text" label="Country" maxLength={100} />
             <ControlledField control={control} name="state" type="text" label="State" maxLength={100} />
             <ControlledField control={control} name="city" type="text" label="City" maxLength={100} />
-            <ControlledField control={control} name="zip" type="text" label="Zip" maxLength={20} />
+            <ControlledDigitsField control={control} name="zip" label="Zip" maxLength={ZIP_MAX_LENGTH} autoComplete="postal-code" />
             <ControlledField control={control} name="is_hq" type="checkbox" label="Headquarters"
               helperText="Only one company can be the headquarters; choosing this one moves it here." className="sm:col-span-2" />
             <Button variant="bare" type="submit" className="hidden" />

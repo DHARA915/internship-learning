@@ -12,8 +12,16 @@ describe('recruitment permissions', () => {
     expect(features).toEqual(['dashboard', 'pipeline', 'candidate', 'interview', 'open_recruitment', 'open_job', 'recruitment', 'skill_zone', 'recruitment_config']);
   });
 
-  it('an employee only sees the interviews they are asked to take, and may give feedback on them', () => {
-    expect(Object.fromEntries(recruitmentGrants('employee'))).toEqual({ 'recruitment.interview.view': 'own', 'recruitment.interview.edit': 'own' });
+  it('an employee sees only the interviews they are asked to take (and gives feedback), and only the stages they are made a manager of', () => {
+    expect(Object.fromEntries(recruitmentGrants('employee'))).toEqual({
+      'recruitment.interview.view': 'own', 'recruitment.interview.edit': 'own',
+      'recruitment.pipeline.view': 'own', 'recruitment.pipeline.edit': 'own', 'recruitment.candidate.view': 'own',
+    });
+  });
+
+  it('only the HR manager (and Admin) may choose a recruitment\'s managers', () => {
+    expect(grantsOf('hr_manager')['recruitment.recruitment.manage']).toBe('all');
+    for (const role of ['employee', 'reporting_manager', 'hr_executive']) expect(grantsOf(role)['recruitment.recruitment.manage']).toBeUndefined();
   });
 
   it('a reporting manager works the candidates of their own stages, and cannot hire, reject or delete', () => {

@@ -10,10 +10,13 @@ import type { RecruitmentStage } from '../../types/recruitment/recruitment.types
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
+import { withCan } from './recruitment.candidate.rules.js';
 
 const keys = PERMISSION_KEYS.recruitmentPipeline;
 
 const managed = (stage: { manager_ids: number[] }, employeeId: number | null) => employeeId !== null && stage.manager_ids.includes(employeeId);
+/** A recruitment manager works every stage of their recruitment; a stage manager works only the stage they manage. */
+const works = (stage: { manager_ids: number[] }, recruitment: { manager_ids: number[] }, employeeId: number | null) => managed(stage, employeeId) || managed(recruitment, employeeId);
 
 async function findOr404(id: number) {
   const recruitment = await recruitmentRepository.findById(id);
@@ -35,19 +38,32 @@ export const pipelineService = {
     return repo.recruitmentsForViewer(ctx);
   },
 
-  /** The board for one recruitment. */
-  async board(access: ResolvedAccess, recruitmentId: number) {
-    const ctx = accessService.require(access, keys.view);
-    const recruitment = await findOr404(recruitmentId);
-    const allStages = await recruitmentRepository.listStages(recruitmentId);
-    const stages = ctx.scope === 'own' ? allStages.filter((stage) => managed(stage, ctx.employeeId)) : allStages;
-    const candidates = await candidateRepository.forBoard(ctx, recruitmentId);
-    return { recruitment, stages, candidates };
+  /**
+   * The active rejection reasons for the reject window. A stage manager rejects candidates but holds no Configuration access, so the list comes from the pipeline
+   * (it needs the pipeline edit key) rather than from the Configuration screens.
+   */
+  async rejectionReasons(access: ResolvedAccess) {
+    accessService.require(access, keys.edit);
+    return rejectionReasonRepository.list({ active: 'true', order: 'asc' });
   },
 
   /**
-   * Moves a candidate to another stage. Moving into "Hired" or "Cancelled" is a hiring decision, not a plain move, so it needs the separate
-   * `approve` permission; "Cancelled" also needs a rejection reason (the same check the database itself enforces on `candidates`).
+   * The board for one recruitment: `stages` are the columns the viewer works (all of them for HR or a recruitment manager, only their own stages for a stage
+   * manager), `all_stages` every stage of the pipeline (where a candidate can be handed on to), `candidates` the ones the viewer may see.
+   */
+  async board(access: ResolvedAccess, recruitmentId: number, userId: number | null = null) {
+    const ctx = accessService.require(access, keys.view);
+    const recruitment = await findOr404(recruitmentId);
+    const allStages = await recruitmentRepository.listStages(recruitmentId);
+    const stages = ctx.scope === 'own' ? allStages.filter((stage) => works(stage, recruitment, ctx.employeeId)) : allStages;
+    const candidates = await candidateRepository.forBoard(ctx, recruitmentId);
+    return { recruitment, stages, all_stages: allStages, candidates: candidates.map(withCan(access, userId)) };
+  },
+
+  /**
+   * Moves a candidate to another stage. With "all" scope (HR) moving into "Hired" or "Cancelled" is a hiring decision that needs the separate `approve` permission.
+   * With "own" scope the person must work the candidate's current stage (stage manager) or its recruitment (recruitment manager): they may then hand the candidate
+   * on to any stage, reject them (into "Cancelled"), and hire only into a stage they work. "Cancelled" always needs a rejection reason (the database enforces it too).
    * A candidate already in a Hired or Cancelled stage is done: nobody drags them out again (edit their status instead).
    */
   async moveCandidate(actor: Actor, candidateId: number, body: unknown) {
@@ -55,17 +71,18 @@ export const pipelineService = {
     const input = moveCandidateSchema.parse(body);
     const candidate = await repo.candidateForMove(candidateId);
     if (!candidate) throw AppError.notFound('This candidate no longer exists. Reload the board to see the current ones.');
-    const [currentStage, nextStage] = await Promise.all([stageOr404(candidate.stage_id), stageOr404(input.stage_id)]);
+    const [currentStage, nextStage, recruitment] = await Promise.all([stageOr404(candidate.stage_id), stageOr404(input.stage_id), findOr404(candidate.recruitment_id)]);
     if (nextStage.recruitment_id !== candidate.recruitment_id) throw invalid({ stage_id: "Choose a stage in this candidate's own recruitment." });
     if (nextStage.id === candidate.stage_id) throw AppError.conflict('This candidate is already in that stage.');
     if (currentStage.stage_type === 'hired' || currentStage.stage_type === 'cancelled') {
       throw AppError.conflict('This candidate\'s hiring process is already finished. Edit their status instead of moving them.');
     }
-    if (ctx.scope === 'own' && (!managed(currentStage, ctx.employeeId) || !managed(nextStage, ctx.employeeId))) {
-      throw AppError.forbidden("You don't manage one of these stages.");
+    if (ctx.scope === 'own') {
+      if (!works(currentStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage this candidate's stage, so you can't move them.");
+      if (nextStage.stage_type === 'hired' && !works(nextStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage the Hired stage, so you can't hire this candidate. Ask the recruitment's manager or HR.");
     }
     const terminal = nextStage.stage_type === 'hired' || nextStage.stage_type === 'cancelled';
-    if (terminal) accessService.require(actor.access, keys.approve);
+    if (terminal && ctx.scope !== 'own') accessService.require(actor.access, keys.approve);
     if (nextStage.stage_type === 'cancelled') {
       if (!input.rejection_reason_id) throw invalid({ rejection_reason_id: 'Choose why this candidate is being rejected.' });
       if (!(await rejectionReasonRepository.findById(input.rejection_reason_id))) {
@@ -79,6 +96,7 @@ export const pipelineService = {
     });
     await audit(actor, 'candidate', 'move_stage', candidateId, { stage_id: nextStage.id, stage_name: nextStage.name });
     recruitmentChanged();
-    return candidateRepository.findById(candidateId);
+    const moved = await candidateRepository.findById(candidateId);
+    return moved && withCan(actor.access, actor.userId)(moved);
   },
 };

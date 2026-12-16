@@ -2,6 +2,7 @@ export const CANDIDATE_STATUSES = ['applied', 'in_progress', 'hired', 'rejected'
 export type CandidateStatus = (typeof CANDIDATE_STATUSES)[number];
 export const CANDIDATE_GENDERS = ['Male', 'Female', 'Other'] as const;
 export type CandidateGender = (typeof CANDIDATE_GENDERS)[number];
+export type CandidateAppliedVia = 'public' | 'manual';
 
 /** Recruitment → Candidates: a person who applied for one recruitment. The stage is set automatically (the recruitment's initial stage); it moves only on the Pipeline board (Step 6). */
 export interface Candidate {
@@ -33,12 +34,19 @@ export interface Candidate {
   rejection_reason_name: string | null;
   hired_at: string | null;
   created_at: string;
+  /** `public` = applied on the careers page (the applicant's own data, read-only for HR); `manual` = added by HR. */
+  applied_via: CandidateAppliedVia;
+  /** The referral a careers applicant typed (HR picks an employee in `referred_by` instead). */
+  referral_name: string | null;
+  created_by: number | null;
+  /** Whether the signed-in person may change the details (the server decides: only a candidate they added by hand). The stage, notes and skill zones are not covered. */
+  can: { edit: boolean };
 }
 
 export interface CandidatePage { data: Candidate[]; total: number; page: number; per_page: number }
 
 export interface CandidateParams {
-  search?: string; recruitment_id?: string; status?: CandidateStatus; source_id?: string; page: number; per_page: number;
+  search?: string; recruitment_id?: string; status?: CandidateStatus; source_id?: string; applied_via?: CandidateAppliedVia; page: number; per_page: number;
 }
 
 export interface CandidateInput {

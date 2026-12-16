@@ -4,9 +4,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
-import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
-import { rejectionReasonList } from '@/modules/recruitment';
-import { usePipelineMutations } from '../hooks/usePipeline';
+import { usePipelineMutations, usePipelineRejectionReasons } from '../hooks/usePipeline';
 import { rejectCandidateSchema, type RejectCandidateValues } from '../schemas/pipeline.schema';
 import type { Candidate } from '../../candidates/types/candidate.types';
 
@@ -14,7 +12,7 @@ export interface RejectTarget { candidate: Candidate; stageId: number }
 
 /** Moving a candidate into a "Cancelled" stage is a rejection: it needs a reason, like rejecting a candidate anywhere else. */
 export function RejectCandidateDialog({ target, onClose }: { target: RejectTarget | null; onClose: () => void }) {
-  const reasons = useRecruitmentList(rejectionReasonList, { active: 'true' }, !!target);
+  const reasons = usePipelineRejectionReasons(!!target);
   const { moveCandidate } = usePipelineMutations();
   const { control, handleSubmit, setError, reset } = useForm<RejectCandidateValues>({ resolver: zodResolver(rejectCandidateSchema), defaultValues: { rejection_reason_id: '' } });
   const options = (reasons.data ?? []).map((reason) => ({ value: String(reason.id), label: reason.name }));

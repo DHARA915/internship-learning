@@ -69,4 +69,18 @@ describe('Company form', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({ id: 7, body: { name: 'Acme', address: '1 Main St', country: 'US', state: 'CA', city: 'SF', zip: '94000', is_hq: true } });
   });
+
+  it('the zip code takes digits only: letters are dropped as they are typed, and a too short one is refused under the field', async () => {
+    render(<CompanyFormDialog target="new" onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/^Company/), 'Acme Corp');
+    const zip = screen.getByLabelText('Zip');
+    await userEvent.type(zip, '7x3-0 0y1');
+    expect(zip).toHaveValue('73001');
+    await userEvent.clear(zip);
+    await userEvent.type(zip, '12');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter the zip code using digits only (4 to 10 digits)')).toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
+  });
 });
+

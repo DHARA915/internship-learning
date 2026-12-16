@@ -12,7 +12,7 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
-import { RowActionButton } from '@/components/common/DataTable';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
 import { Pagination } from '@/components/common/Pagination';
@@ -27,15 +27,22 @@ import { CandidateFormDialog, type CandidateFormTarget } from '../components/Can
 import { CandidateNotesPanel } from '../components/CandidateNotesPanel';
 import { CandidateSkillZonePanel } from '../components/CandidateSkillZonePanel';
 import { CANDIDATE_COLUMNS, CANDIDATE_PRIMARY_COLUMN, candidateFilterSections } from '../constants/candidate.columns';
-import { CANDIDATE_QUICK_FILTERS, CANDIDATE_STATUS } from '../constants/candidate.status';
-import type { Candidate, CandidateStatus } from '../types/candidate.types';
+import { APPLIED_VIA_QUICK_FILTERS, CANDIDATE_QUICK_FILTERS, CANDIDATE_STATUS } from '../constants/candidate.status';
+import type { Candidate, CandidateAppliedVia, CandidateStatus } from '../types/candidate.types';
 
-const SUMMARY_KEYS = ['recruitment', 'stage', 'source', 'applied_on'];
+const SUMMARY_KEYS = ['recruitment', 'stage', 'source', 'applied_via', 'applied_on'];
 const PERSONAL_KEYS = ['email', 'phone', 'gender', 'dob', 'portfolio', 'address', 'referred_by'];
 const byKeys = (keys: string[]) => CANDIDATE_COLUMNS.filter((column) => keys.includes(column.key));
 
 const CANDIDATES_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 const HIDDEN_COLUMNS = ['gender', 'dob', 'portfolio', 'address', 'referred_by'];
+
+/** Why a candidate's details cannot be edited (shown above them), or nothing when they can or the viewer could never edit. */
+function readOnlyNote(candidate: Candidate, mayEditAny: boolean): string | null {
+  if (candidate.can.edit) return null;
+  if (candidate.applied_via === 'public') return "Applied through the careers page: these details are the applicant's own and can't be edited. You can still move them through the pipeline, add notes and keep them in a skill zone.";
+  return mayEditAny ? 'Added by another HR account: only they can edit these details. You can still move this candidate, add notes and keep them in a skill zone.' : null;
+}
 
 /**
  * Recruitment → Candidates: people who applied for a recruitment. "own" (a reporting manager) sees only candidates in the stages they manage; create, edit and
@@ -56,7 +63,7 @@ export default function CandidatesPage() {
 
   const candidates = useCandidates({
     search: search || undefined, recruitment_id: filters.recruitment_id || undefined, status: (filters.status as CandidateStatus) || undefined,
-    source_id: filters.source_id || undefined, page: list.page, per_page: list.perPage,
+    source_id: filters.source_id || undefined, applied_via: (filters.applied_via as CandidateAppliedVia) || undefined, page: list.page, per_page: list.perPage,
   }, can(P.candidate.view));
   const recruitments = useRecruitments({ page: 1, per_page: 100 }, can(P.recruitment.view));
   const sources = useRecruitmentList(sourceList, {}, can(P.recruitmentConfig.view));
@@ -85,11 +92,18 @@ export default function CandidatesPage() {
       rows={rows} loading={candidates.isPending} error={candidates.isError ? (candidates.error as Error) : null} onRetry={() => void candidates.refetch()}
       primaryColumn={CANDIDATE_PRIMARY_COLUMN} columns={CANDIDATE_COLUMNS} rowAccent={(candidate) => STATE_LOOK[CANDIDATE_STATUS[candidate.status].state].edge}
       emptyTitle="No candidates found" onRowClick={(candidate) => setViewing(candidate.id)}
-      quickFilters={<QuickFilters label="Status" items={CANDIDATE_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
+      quickFilters={(
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <QuickFilters label="Status" items={CANDIDATE_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />
+          <QuickFilters label="Applied Via" items={APPLIED_VIA_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />
+        </div>
+      )}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (candidate) => (
         <>
-          {allowed.edit && <RowActionButton label={`Edit ${candidate.name}`} onClick={() => setForm({ mode: 'edit', row: candidate })}><SquarePen /></RowActionButton>}
+          {allowed.edit && (candidate.can.edit
+            ? <RowActionButton label={`Edit ${candidate.name}`} onClick={() => setForm({ mode: 'edit', row: candidate })}><SquarePen /></RowActionButton>
+            : <RowActionSpacer />)}
           {allowed.delete && <RowActionButton tone="danger" label={`Delete ${candidate.name}`} onClick={() => setDeleting(candidate)}><Trash2 /></RowActionButton>}
         </>
       ) : undefined}
@@ -101,7 +115,7 @@ export default function CandidatesPage() {
           heading={{ title: viewed.name, subtitle: `${viewed.recruitment_title} — ${viewed.stage_name}`, badge: <Badge tone={STATE_TONE[CANDIDATE_STATUS[viewed.status].state]}>{CANDIDATE_STATUS[viewed.status].label}</Badge>, look: 'person' }}
           facts={factsFromColumns(byKeys(SUMMARY_KEYS), viewed)} layout="compact"
           actions={[
-            allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
+            allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
             allowed.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
           ]}>
           <Tabs key={viewed.id} defaultValue="personal" className="mt-4">
@@ -113,6 +127,7 @@ export default function CandidatesPage() {
               {can(P.interview.view) && <TabsTrigger look="sub" value="interviews">Interviews</TabsTrigger>}
             </TabsList>
             <TabsContent value="personal" className="mt-4">
+              {readOnlyNote(viewed, allowed.edit) && <p className="mb-3 rounded-md bg-muted px-3 py-2 text-xs text-text-soft">{readOnlyNote(viewed, allowed.edit)}</p>}
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
                 {factsFromColumns(byKeys(PERSONAL_KEYS), viewed).map((fact) => (
                   <div key={fact.label} className="min-w-0"><dt className="text-xs text-text-soft">{fact.label}</dt><dd className="mt-0.5 text-sm font-medium break-words">{fact.value ?? '-'}</dd></div>

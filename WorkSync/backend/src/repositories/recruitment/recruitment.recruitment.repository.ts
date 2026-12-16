@@ -102,6 +102,13 @@ export const recruitmentRepository = {
       .orderBy('e.first_name').orderBy('e.id');
   },
 
+  /** Every active employee (basic picker info): any employee can be made a stage manager. */
+  async activeEmployeesBasicInfo() {
+    return db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true)
+      .select('e.id', 'e.badge_id', 'e.photo_url', 'w.department_id', db.raw("trim(e.first_name || ' ' || coalesce(e.last_name, '')) as name"))
+      .orderBy('e.first_name').orderBy('e.id');
+  },
+
   // --- Stages ---
 
   async listStages(recruitmentId: number): Promise<RecruitmentStage[]> {

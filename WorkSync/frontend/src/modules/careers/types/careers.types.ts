@@ -33,5 +33,5 @@ export interface CareerOpeningParams {
 /** The public application form: the candidate's own details, minus anything only HR chooses (source, referred by, the recruitment itself). */
 export interface CareerApplicationInput {
   name: string; email: string; phone: string; cover_note: string | null; gender: string; dob: string;
-  portfolio_url: string | null; address: string; city: string; state: string; country: string; zip: string;
+  portfolio_url: string | null; address: string; city: string; state: string; country: string; zip: string; referral_name: string | null;
 }

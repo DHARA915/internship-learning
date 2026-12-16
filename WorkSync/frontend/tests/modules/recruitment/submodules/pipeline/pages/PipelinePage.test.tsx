@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PipelinePage from '@/modules/recruitment/submodules/pipeline/pages/PipelinePage';
 
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, recruitments: [] as unknown[], boardRecruitmentId: null as number | null, live: vi.fn() }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null }) }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
   usePipelineRecruitments: () => ({ data: state.recruitments, isPending: false }),
