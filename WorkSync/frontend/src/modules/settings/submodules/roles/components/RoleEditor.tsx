@@ -15,10 +15,10 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
 import {
-  FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, SCOPE_LABEL, SCOPE_ORDER, SCOPE_SHORT, scopeRank,
+  FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, NO_PERMISSION_FILTER, SCOPE_LABEL, SCOPE_ORDER, SCOPE_SHORT, scopeRank,
 } from '../constants/role.labels';
 import { roleEditorSchema, type RoleEditorValues } from '../schemas/role.schema';
-import type { FeatureDef, Role, RoleCatalog } from '../types/role.types';
+import type { FeatureDef, PermissionFilter, Role, RoleCatalog } from '../types/role.types';
 
 const valuesOf = (role: Role): RoleEditorValues => ({ name: role.name, description: role.description ?? '', grants: role.grants, fields: role.fields });
 
@@ -38,10 +38,11 @@ function inheritedOf(role: Role, roles: Role[]): Inherited {
   return out;
 }
 
-interface Props { role: Role; roles: Role[]; catalog: RoleCatalog; onDeleted: () => void }
+interface Props { role: Role; roles: Role[]; catalog: RoleCatalog; initialFilter?: PermissionFilter; onFilterChange?: (filter: PermissionFilter) => void; onDeleted: () => void }
 
 /** Permission grid (feature × action → scope) and field access for one role. Read-only when `edit_block` is set. */
-export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
+export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION_FILTER, onFilterChange, onDeleted }: Props) {
+  const [filter, setFilter] = useState<PermissionFilter>(initialFilter);
   const { scopeOf, isSuperAdmin, fields: myFields } = usePermission();
   const { update, remove } = useRoleMutations();
   const { control, handleSubmit, reset, setError, setValue, formState: { isDirty: dirty } } = useForm<RoleEditorValues>({ resolver: zodResolver(roleEditorSchema), defaultValues: valuesOf(role) });
@@ -76,7 +77,11 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
 
   // Modules / submodules expanded in the grid (modules start open, submodules closed).
   const allGroups = useMemo(() => modules.flatMap((module) => [module.module, ...module.subs.map((sub) => `${module.module}/${sub.name}`)]), [modules]);
-  const [open, setOpen] = useState<Set<string>>(() => new Set(modules.map((module) => module.module)));
+  const [open, setOpen] = useState<Set<string>>(() => {
+    if (filter.query.trim() || filter.grantedOnly) return new Set(allGroups);
+    if (filter.module !== 'all') return new Set(allGroups.filter((group) => group === filter.module || group.startsWith(`${filter.module}/`)));
+    return new Set(modules.map((module) => module.module));
+  });
   const toggle = (id: string) => setOpen((previousOpen) => { const updated = new Set(previousOpen); if (updated.has(id)) updated.delete(id); else updated.add(id); return updated; });
   /** Actions granted (here or inherited) out of all actions of these features. */
   const countOf = (features: FeatureDef[]) => {
@@ -86,9 +91,7 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
 
   // Finding a permission: a search box (module, submodule or feature name), one chip per module, and "granted only" to see what this role can do.
   // Filtering only hides rows: every value stays in the form, so nothing is lost or changed by searching.
-  const [query, setQuery] = useState('');
-  const [moduleFilter, setModuleFilter] = useState('all');
-  const [grantedOnly, setGrantedOnly] = useState(false);
+  const { query, module: moduleFilter, grantedOnly } = filter;
   const needle = query.trim().toLowerCase();
   const defaultOpen = () => new Set(modules.map((module) => module.module));
   const isGranted = (feature: FeatureDef) => feature.actions.some((action) => { const key = `${feature.module}.${feature.feature}.${action}`; return grants[key] || inherited.grants[key]; });
@@ -112,7 +115,8 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   }).filter((module) => module.subs.length > 0);
   // While searching or narrowing, everything that matches is shown open; clearing goes back to the usual view.
   const narrow = (nextQuery: string, nextGrantedOnly: boolean, nextModule: string) => {
-    setQuery(nextQuery); setGrantedOnly(nextGrantedOnly); setModuleFilter(nextModule);
+    const nextFilter = { query: nextQuery, grantedOnly: nextGrantedOnly, module: nextModule };
+    setFilter(nextFilter); onFilterChange?.(nextFilter);
     if (nextQuery.trim() || nextGrantedOnly) setOpen(new Set(allGroups));
     else if (nextModule !== 'all') setOpen(new Set(allGroups.filter((group) => group === nextModule || group.startsWith(`${nextModule}/`))));
     else setOpen(defaultOpen());

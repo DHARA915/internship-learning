@@ -82,9 +82,9 @@ describe('Recruitments list', () => {
     expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).not.toBeInTheDocument();
   });
 
-  it('asks only for recruitments whose job is published (an unpublished job\'s recruitment is hidden)', () => {
+  it('lists recruitments whatever their job\'s publish state, so one just opened for an unpublished job stays visible', () => {
     render(<RecruitmentsPage />);
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ published: 'yes' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ published: 'yes' }));
   });
 
   it('the status quick filters ask the server, and a second click clears them', async () => {

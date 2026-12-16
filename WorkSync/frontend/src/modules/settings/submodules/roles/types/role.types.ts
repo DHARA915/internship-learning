@@ -39,3 +39,6 @@ export interface UpdateRoleInput {
   grants: { key: string; scope: Scope }[];
   fields: Record<FieldGroup, FieldAccess>;
 }
+
+/** What the permission grid is narrowed to; the page keeps it so choosing another role does not clear the search. */
+export interface PermissionFilter { query: string; module: string; grantedOnly: boolean }

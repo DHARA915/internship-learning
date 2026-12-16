@@ -138,7 +138,7 @@ describe('Edit recruitment', () => {
 });
 
 describe('Open recruitment from the Recruitments tab (no job fixed)', () => {
-  it('asks which job, offering only the published open jobs that have no recruitment yet (the server decides which; the form lists what it is given)', async () => {
+  it('asks which job, offering the open jobs (published or not) that have no recruitment yet (the server decides which; the form lists what it is given)', async () => {
     render(<RecruitmentFormDialog target={FROM_TAB} onClose={onClose} />);
     await userEvent.click(screen.getByRole('combobox', { name: /Open Job/ }));
     expect(await screen.findByRole('option', { name: 'Backend Engineer' })).toBeInTheDocument();

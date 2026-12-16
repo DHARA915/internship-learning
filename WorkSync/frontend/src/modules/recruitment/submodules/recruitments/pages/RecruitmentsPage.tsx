@@ -44,7 +44,7 @@ export default function RecruitmentsPage() {
   const usage = useRecruitmentUsage(deleting?.id ?? null);
 
   const recruitments = useRecruitments({
-    search: search || undefined, status: (filters.status as RecruitmentStatus) || undefined, open_job_id: filters.open_job_id || undefined, published: 'yes',
+    search: search || undefined, status: (filters.status as RecruitmentStatus) || undefined, open_job_id: filters.open_job_id || undefined,
     page: list.page, per_page: list.perPage,
   }, can(P.recruitment.view));
   const jobs = useOpenJobs({ page: 1, per_page: 100 }, can(P.openJob.view));

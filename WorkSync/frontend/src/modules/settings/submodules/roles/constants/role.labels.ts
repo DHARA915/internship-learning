@@ -1,4 +1,5 @@
 import type { FieldAccess, FieldGroup, Scope } from '@/modules/auth';
+import type { PermissionFilter } from '../types/role.types';
 
 export const SCOPE_LABEL: Record<Scope, string> = {
   own: 'Own',
@@ -24,3 +25,5 @@ export const FIELD_GROUP_LABEL: Record<FieldGroup, { label: string; help: string
 export const FIELD_ACCESS_ORDER: FieldAccess[] = ['hidden', 'view', 'edit'];
 export const FIELD_ACCESS_LABEL: Record<FieldAccess, string> = { hidden: 'Hidden', view: 'View', edit: 'Edit' };
 
+
+export const NO_PERMISSION_FILTER: PermissionFilter = { query: '', module: 'all', grantedOnly: false };

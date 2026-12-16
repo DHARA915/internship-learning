@@ -8,6 +8,8 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
 import { RoleEditor } from '../components/RoleEditor';
+import { NO_PERMISSION_FILTER } from '../constants/role.labels';
+import type { PermissionFilter } from '../types/role.types';
 import { CreateRoleDialog } from '../components/CreateRoleDialog';
 
 /** Settings → Roles & permissions: what each role may do, and how far it reaches. */
@@ -16,6 +18,8 @@ export default function RolesPage() {
   const { can } = usePermission();
   const { data, isPending, isError, error, refetch } = useRoles();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Kept here so the search and filters stay when another role is chosen.
+  const [permissionFilter, setPermissionFilter] = useState<PermissionFilter>(NO_PERMISSION_FILTER);
   const [creating, setCreating] = useState(false);
 
   const roles = data?.data ?? [];
@@ -45,7 +49,7 @@ export default function RolesPage() {
               </p>
             )}
           </div>
-          {selected && data && <RoleEditor key={`${selected.id}-${JSON.stringify(selected.grants)}`} role={selected} roles={roles} catalog={data.catalog}
+          {selected && data && <RoleEditor key={`${selected.id}-${JSON.stringify(selected.grants)}`} role={selected} roles={roles} catalog={data.catalog} initialFilter={permissionFilter} onFilterChange={setPermissionFilter}
             onDeleted={() => setSelectedId(null)} />}
         </div>
       )}

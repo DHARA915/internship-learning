@@ -43,4 +43,14 @@ describe('Roles & permissions page', () => {
     const header = screen.getAllByRole('columnheader', { name: 'View' })[0]!.closest('thead')!;
     expect(header).toHaveClass('sticky', 'top-[75px]');
   });
+
+  it('keeps the permission search when another role is chosen', async () => {
+    state.roles = [role({ id: 1, name: 'HR Manager' }), role({ id: 2, key: 'b', name: 'Employee' })];
+    render(<RolesPage />);
+    await userEvent.type(screen.getByPlaceholderText(/Search module, submodule or permission/), 'holi');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Role' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Employee' }));
+    expect(screen.getByLabelText(/Role name/)).toHaveValue('Employee');
+    expect(screen.getByPlaceholderText(/Search module, submodule or permission/)).toHaveValue('holi');
+  });
 });

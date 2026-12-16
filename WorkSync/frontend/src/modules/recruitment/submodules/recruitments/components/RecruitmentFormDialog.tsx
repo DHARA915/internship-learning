@@ -77,7 +77,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
       setStagesReady(true);
     }
   }, [stagesReady, editing, savedStages.data, options.data, setValue, getValues, rebase]);
-  // A job chosen in a draft may have been given a recruitment (or unpublished) since: it is no longer offered, so the choice is cleared.
+  // A job chosen in a draft may have been given a recruitment since: it is no longer offered, so the choice is cleared.
   useEffect(() => {
     if (!editing && !fixedJob && options.data && chosenJobId && !options.data.jobs.some((job) => String(job.id) === chosenJobId)) setValue('open_job_id', '');
   }, [editing, fixedJob, options.data, chosenJobId, setValue]);
@@ -111,8 +111,8 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         {!editing && !fixedJob && (
           <ControlledField control={control} name="open_job_id" type="select" label="Open Job" required options={jobOptions} className="sm:col-span-2"
-            placeholder={options.isPending ? 'Loading open jobs…' : jobOptions.length ? 'Select the open job' : 'No published open job without a recruitment'}
-            helperText="Only published open jobs that have no recruitment yet (a job has one, ever). Publish a job in Open Jobs to see it here."
+            placeholder={options.isPending ? 'Loading open jobs…' : jobOptions.length ? 'Select the open job' : 'No open job without a recruitment'}
+            helperText="Open jobs that have no recruitment yet (a job has one, ever)."
             onValueChange={(value) => {
               const job = options.data?.jobs.find((candidate) => String(candidate.id) === value);
               const previous = options.data?.jobs.find((candidate) => String(candidate.id) === chosenJobId);
