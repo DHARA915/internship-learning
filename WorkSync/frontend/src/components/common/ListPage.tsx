@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
 import { ListFilter, SquarePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
+import { DataTable, rowActionsEmpty, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { FormField } from '@/components/common/form-field';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
@@ -98,7 +98,13 @@ function Grid<T extends { id: number }>({ columnsKey, hiddenColumns, ...table }:
 
 function ChoosableGrid<T extends { id: number }>({ columnsKey, hiddenColumns, ...table }: GridProps<T> & { columnsKey: string }) {
   const layout = useColumnLayout(table.columns, columnsKey, hiddenColumns);
-  return <DataTable<T> {...table} columns={layout.columns} actionsHeader={table.primaryColumn ? <ColumnChooser {...layout.chooser} locked={table.primaryColumn} /> : undefined} />;
+  // The Actions column is hidden on its own while no row has an action; the chooser lists it, so the person can show or hide it themselves.
+  const actionsShown = layout.actionsShown ?? !rowActionsEmpty(table.rows, table.rowActions);
+  const chooser = table.primaryColumn && (
+    <ColumnChooser {...layout.chooser} locked={table.primaryColumn} actions={table.rowActions ? { shown: actionsShown, onChange: layout.setActionsShown } : undefined} />
+  );
+  // A list with no row actions at all (a view-only person) still gets its column chooser, in the narrow strip the hidden Actions column leaves.
+  return <DataTable<T> {...table} columns={layout.columns} rowActions={table.rowActions ?? (chooser ? () => null : undefined)} actionsShown={table.rowActions ? actionsShown : undefined} actionsHeader={chooser || undefined} />;
 }
 
 /**

@@ -36,3 +36,22 @@ describe('ColumnChooser', () => {
     expect(orderColumns(columns, [])).toBe(columns);
   });
 });
+
+describe('ColumnChooser: the Actions column', () => {
+  it('lists Actions last, counts it, and shows or hides it like a column', async () => {
+    const onActions = vi.fn();
+    render(<ColumnChooser columns={columns} visible={['email']} locked={{ key: 'employee', header: 'Employee' }} onChange={vi.fn()} actions={{ shown: false, onChange: onActions }} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show or hide columns' }));
+    expect(screen.getByText('2/5')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Columns list' });
+    expect(within(list).getByRole('checkbox', { name: 'Show Actions' })).not.toBeChecked();
+    await userEvent.click(within(list).getByRole('checkbox', { name: 'Show Actions' }));
+    expect(onActions).toHaveBeenCalledWith(true);
+  });
+
+  it('has no Actions row when the table has no actions to choose', async () => {
+    render(<ColumnChooser columns={columns} visible={['email']} onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show or hide columns' }));
+    expect(screen.queryByRole('checkbox', { name: 'Show Actions' })).not.toBeInTheDocument();
+  });
+});

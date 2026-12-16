@@ -4,7 +4,7 @@ import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
-import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
+import { DataTable, RowActionButton, rowActionsEmpty, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
 import { FormField } from '@/components/common/form-field';
 import { GroupedList, type ListGroup } from '@/components/common/GroupedList';
 import { PageLoader } from '@/components/common/PageLoader';
@@ -115,7 +115,6 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
 
   const layout = useColumnLayout(settingsListPanelProps.columns ?? [], settingsListPanelProps.columnsKey);
   const columns = settingsListPanelProps.columnsKey ? layout.columns : (settingsListPanelProps.columns ?? []);
-  const chooser = settingsListPanelProps.columnsKey && <ColumnChooser {...layout.chooser} locked={settingsListPanelProps.primaryColumn} />;
 
 
   const runDelete = () => confirm && settingsListPanelProps.onDelete(confirm.ids).then(() => {
@@ -148,6 +147,11 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
       {settingsListPanelProps.can.delete && <RowActionButton tone="danger" label={`Delete ${row.name}`} onClick={() => askDelete(row)}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
+  // The Actions column hides itself while no row has an action; the chooser lists it (when the list has edit / delete) so the person can show or hide it.
+  const actionsShown = layout.actionsShown ?? !rowActionsEmpty(visibleRows, actions);
+  const chooser = settingsListPanelProps.columnsKey && (
+    <ColumnChooser {...layout.chooser} locked={settingsListPanelProps.primaryColumn} actions={actions ? { shown: actionsShown, onChange: layout.setActionsShown } : undefined} />
+  );
   const empty = <EmptyState title={settingsListPanelProps.search ? `No ${plural} match "${settingsListPanelProps.search}"` : 'No records available at the moment'} />;
 
   const table = settingsListPanelProps.groupBy && settingsListPanelProps.groupStyle === 'list' ? (
@@ -166,6 +170,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
       onSort={settingsListPanelProps.onToggleOrder}
       selection={selectable ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (row) => row.name } : undefined}
       rowActions={actions ?? (chooser ? () => null : undefined)}
+      actionsShown={actions ? actionsShown : undefined}
       actionsWidth={actions ? 36 * ((settingsListPanelProps.can.edit ? 1 : 0) + (settingsListPanelProps.can.delete ? 1 : 0)) + (chooser ? 80 : 40) : chooser ? 120 : undefined}
       groupBy={settingsListPanelProps.groupBy}
       expandAll={!!settingsListPanelProps.search}

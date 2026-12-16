@@ -20,6 +20,8 @@ interface Props {
   onReorder?: (order: string[]) => void;
   /** Always-shown first column (e.g. Employee): listed with a lock, cannot be hidden or moved. */
   locked?: ColumnRef;
+  /** The Actions column of the table: shown or hidden like a column (it is always last, so it is not dragged). Left out, the table has none to choose. */
+  actions?: { shown: boolean; onChange: (shown: boolean) => void };
   onReset?: () => void;
   /** Trigger icon + accessible name (default: sliders, "Show or hide columns"). */
   triggerIcon?: ReactNode;
@@ -53,7 +55,7 @@ export function orderColumns<T extends { key: string }>(columns: T[], order: str
  * Used for table columns and for the employee profile tabs (`noun="tabs"`, ⋮ trigger).
  */
 export function ColumnChooser({
-  columns, visible, onChange, onReorder, locked, onReset,
+  columns, visible, onChange, onReorder, locked, actions, onReset,
   triggerIcon = <SlidersHorizontal className="size-3.5" />, triggerLabel = 'Show or hide columns', triggerClassName = TRIGGER, noun = 'columns',
 }: Props) {
   const [query, setQuery] = useState('');
@@ -70,8 +72,8 @@ export function ColumnChooser({
   }, [columns, query]);
   const lockedShown = locked && (!query.trim() || locked.header.toLowerCase().includes(query.trim().toLowerCase()));
 
-  const total = columns.length + (locked ? 1 : 0);
-  const count = keys.filter((currentKeys) => visible.includes(currentKeys)).length + (locked ? 1 : 0);
+  const total = columns.length + (locked ? 1 : 0) + (actions ? 1 : 0);
+  const count = keys.filter((currentKeys) => visible.includes(currentKeys)).length + (locked ? 1 : 0) + (actions?.shown ? 1 : 0);
   const allChecked = shown.length > 0 && shown.every((columnRef) => visible.includes(columnRef.key));
   const someChecked = shown.some((columnRef) => visible.includes(columnRef.key));
 
@@ -153,7 +155,14 @@ export function ColumnChooser({
                 ))}
               </SortableContext>
             </DndContext>
-            {!shown.length && !lockedShown && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No {noun} found</li>}
+            {actions && (!query.trim() || 'actions'.includes(query.trim().toLowerCase())) && (
+              <li className={ROW} title="The last column of the table, with the row buttons">
+                <Equal aria-hidden className={cn(ICON, 'opacity-30')} />
+                <span className="min-w-0 flex-1 truncate">Actions</span>
+                <input type="checkbox" aria-label="Show Actions" className="shrink-0 cursor-pointer" checked={actions.shown} onChange={() => actions.onChange(!actions.shown)} />
+              </li>
+            )}
+            {!shown.length && !lockedShown && !actions && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No {noun} found</li>}
           </ul>
 
           <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-muted/40 px-4 py-2.5">

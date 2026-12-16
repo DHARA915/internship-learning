@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTable } from '@/components/common/DataTable/DataTable';
 import { swapIds } from '@/components/common/DataTable/swapIds';
+import { isEmptyActions, rowActionsEmpty } from '@/components/common/DataTable/rowActionsEmpty';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable/RowActionButton';
 
 type Row = { id: number; name: string; city: string | null };
 const rows: Row[] = [{ id: 1, name: 'Ada', city: 'London' }, { id: 2, name: 'Linus', city: null }];
@@ -88,5 +90,54 @@ describe('swapIds (dropping a dragged row on another)', () => {
     const ids = [1, 2, 3];
     swapIds(ids, 0, 2);
     expect(ids).toEqual([1, 2, 3]);
+  });
+});
+
+describe('rowActionsEmpty', () => {
+  it('counts nothing, unmet conditions and alignment spacers as empty, anything else as an action', () => {
+    expect(isEmptyActions(null)).toBe(true);
+    expect(isEmptyActions(false)).toBe(true);
+    expect(isEmptyActions(<>{false}{null}<RowActionSpacer /></>)).toBe(true);
+    expect(isEmptyActions(<><RowActionSpacer /><RowActionButton label="Edit" /></>)).toBe(false);
+    expect(isEmptyActions(<span>x</span>)).toBe(false);
+  });
+
+  it('is empty only when the list has rows and none of them has an action', () => {
+    expect(rowActionsEmpty(rows, () => <>{false}</>)).toBe(true);
+    expect(rowActionsEmpty(rows, (row) => (row.id === 2 ? <RowActionButton label="Edit" /> : null))).toBe(false);
+    expect(rowActionsEmpty([], () => null)).toBe(false);
+    expect(rowActionsEmpty(rows, undefined)).toBe(true);
+  });
+});
+
+describe('DataTable: the Actions column', () => {
+  const columns = [{ key: 'name', header: 'Name' }];
+
+  it('is shown while some row has an action', () => {
+    render(<DataTable<Row> rows={rows} columns={columns} rowActions={(row) => (row.id === 1 ? <RowActionButton label="Edit Ada" /> : <RowActionSpacer />)} />);
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit Ada' })).toBeInTheDocument();
+  });
+
+  it('is left out on its own when no row has an action, and comes back when one does', () => {
+    const { rerender } = render(<DataTable<Row> rows={rows} columns={columns} rowActions={() => <>{false}<RowActionSpacer /></>} />);
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+    rerender(<DataTable<Row> rows={rows} columns={columns} rowActions={() => <RowActionButton label="Edit" />} />);
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+  });
+
+  it('follows the person\'s own choice when there is one, keeping the column chooser reachable in a narrow strip while it is hidden', () => {
+    const chooser = <button type="button">Choose columns</button>;
+    const { rerender } = render(<DataTable<Row> rows={rows} columns={columns} actionsShown={false} actionsHeader={chooser} rowActions={() => <RowActionButton label="Edit" />} />);
+    expect(screen.queryByRole('columnheader', { name: /^Actions/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose columns' })).toBeInTheDocument();
+    rerender(<DataTable<Row> rows={rows} columns={columns} actionsShown actionsHeader={chooser} rowActions={() => null} />);
+    expect(screen.getByRole('columnheader', { name: /^Actions/ })).toBeInTheDocument();
+  });
+
+  it('keeps a table with no rowActions exactly as it was', () => {
+    render(<DataTable<Row> rows={rows} columns={columns} />);
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
   });
 });

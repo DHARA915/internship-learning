@@ -2,7 +2,9 @@ import { render as rtlRender, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { ListPage } from '@/components/common/ListPage';
+import { RowActionButton } from '@/components/common/DataTable';
 
 const state = vi.hoisted(() => ({ live: vi.fn() }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
@@ -49,5 +51,17 @@ describe('ListPage', () => {
     expect(screen.getByRole('button', { name: 'Show or hide columns' })).toBeInTheDocument();
     expect(screen.getByText('Pune')).toBeInTheDocument();
     expect(screen.queryByText('A1')).not.toBeInTheDocument();
+  });
+
+  it('hides the Actions column while no row has an action, and the chooser can show it', async () => {
+    render(<ListPage<Row> {...props} columnsKey="test.people" rowActions={() => <>{false}</>} />);
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show or hide columns' }));
+    expect(screen.getByRole('checkbox', { name: 'Show Actions' })).not.toBeChecked();
+  });
+
+  it('shows the Actions column when a row has an action', () => {
+    render(<ListPage<Row> {...props} columnsKey="test.people" rowActions={() => <RowActionButton label="Edit Ann" />} />);
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
   });
 });

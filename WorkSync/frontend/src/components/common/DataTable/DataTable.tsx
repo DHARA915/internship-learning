@@ -7,6 +7,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { cn } from '@/lib/cn';
 import type { DataTableColumn, SortOrder } from './types';
 import { swapIds } from './swapIds';
+import { rowActionsEmpty } from './rowActionsEmpty';
 import { Button } from '@/components/ui/button';
 
 const headerCellClasses = 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line-cell bg-surface-cell px-1.5 text-left text-base font-medium whitespace-nowrap text-foreground';
@@ -27,6 +28,11 @@ interface DataTableProps<T extends { id: number | string }> {
   /** Buttons for the pinned-right Actions column. */
   rowActions?: (row: T) => ReactNode;
   actionsWidth?: number;
+  /**
+   * Whether the Actions column is shown. Left out, it is shown when some row has an action and hidden when none does (an empty strip says nothing). A list with a column
+   * chooser passes the person's own choice, so they can show or hide it from the chooser.
+   */
+  actionsShown?: boolean;
   /** Extra content in the Actions header (e.g. <ColumnChooser/>). */
   actionsHeader?: ReactNode;
   loading?: boolean;
@@ -66,6 +72,9 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
   const someOnPage = !!sel && !allOnPage && dataTableProps.rows.some((row) => sel.selected.has(row.id));
   const primaryLeft = sel ? 'left-9' : 'left-0';
   const actionsWidth = dataTableProps.actionsWidth ?? 120;
+  const showActions = !!dataTableProps.rowActions && (dataTableProps.actionsShown ?? !rowActionsEmpty(dataTableProps.rows, dataTableProps.rowActions));
+  // Hidden, the column leaves only a narrow strip holding the column chooser, so the person can bring it back.
+  const actionsGutter = !!dataTableProps.rowActions && !showActions && !!dataTableProps.actionsHeader;
 
   const header = (dataTableColumn: DataTableColumn<T>, extra = '') => {
     const state = dataTableColumn.sortKey && dataTableProps.sort?.key === dataTableColumn.sortKey ? dataTableProps.sort.order : null;
@@ -97,11 +106,12 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
       )}
       {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', reordering && !sel ? 'left-9' : primaryLeft, !sel && edgeOf(row)))}
       {dataTableProps.columns.map((column, index) => cell(column, row, !sel && !dataTableProps.primaryColumn && index === 0 ? edgeOf(row) : ''))}
-      {dataTableProps.rowActions && (
+      {showActions && dataTableProps.rowActions && (
         <td className={cn(cellClasses, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center justify-start gap-1">{dataTableProps.rowActions(row)}</div>
         </td>
       )}
+      {actionsGutter && <td aria-hidden className={cn(cellClasses, 'sticky right-0 z-[1] w-10 min-w-10 max-w-none')} />}
     </>
   );
   const renderRow = (row: T) => (
@@ -129,7 +139,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
     return accumulator;
   }, new Map<string, { label: string; actions?: ReactNode; rows: T[] }>())] : [];
   const open = openGroups ?? (groups[0] ? { [groups[0][0]]: true } : {});
-  const colCount = (sel ? 1 : 0) + (dataTableProps.primaryColumn ? 1 : 0) + dataTableProps.columns.length + (dataTableProps.rowActions ? 1 : 0);
+  const colCount = (sel ? 1 : 0) + (dataTableProps.primaryColumn ? 1 : 0) + dataTableProps.columns.length + (showActions || actionsGutter ? 1 : 0);
 
   return (
     <div className="min-h-[200px] overflow-auto" style={{ maxHeight: dataTableProps.maxHeight ?? 'calc(100dvh - 300px)' }}>
@@ -145,11 +155,12 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
             )}
             {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(reordering && !sel ? 'left-9' : primaryLeft, 'z-[3]'))}
             {dataTableProps.columns.map((column) => header(column))}
-            {dataTableProps.rowActions && (
+            {showActions && (
               <th className={cn(headerCellClasses, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
                 <div className="flex items-center justify-between"><span className="flex-1 text-left">Actions</span>{dataTableProps.actionsHeader}</div>
               </th>
             )}
+            {actionsGutter && <th aria-label="Columns" className={cn(headerCellClasses, 'right-0 z-[3] w-10 min-w-10 px-1')}><div className="flex justify-center">{dataTableProps.actionsHeader}</div></th>}
           </tr>
         </thead>
         <tbody>
