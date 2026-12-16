@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Search } from 'lucide-react';
-import { cn } from '@/lib/cn';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '../PasswordInput';
+import { SearchInput } from '../SearchInput';
 import { FieldWrapper } from '../FieldWrapper';
 import type { InputFieldProps } from './Types';
 
@@ -74,13 +73,14 @@ export function InputField(props: InputFieldProps) {
 
   let input;
   if (type === 'password') input = <PasswordInput {...control} toggle={passwordToggle} className={inputClassName} />;
+  // `props.id`, not the defaulted `id`: a page with several search boxes (one per column) must not repeat one id.
   else if (type === 'search') input = (
-    <div className="relative">
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-      <Input {...control} type="search" className={cn('pl-8', inputClassName)} />
-    </div>
+    <SearchInput id={props.id} name={name} value={String(value)} disabled={disabled} autoFocus={autoFocus} inputRef={inputRef} placeholder={placeholder}
+      aria-label={props['aria-label']} onChange={(text) => onChange?.(text, name)} onBlur={onBlur} className={inputClassName} />
   );
   else input = <Input {...control} type={type} className={inputClassName} />;
 
-  return <FieldWrapper {...{ id, label, required, error, helperText, help, look, className, showError }}>{input}</FieldWrapper>;
+  // A toolbar search box is full width on a phone and as wide as it is on a larger screen (its own `inputClassName` can change that).
+  const wrapperClassName = type === 'search' ? `w-full sm:w-auto ${className ?? ''}`.trim() : className;
+  return <FieldWrapper {...{ id, label, required, error, helperText, help, look, showError }} className={wrapperClassName}>{input}</FieldWrapper>;
 }

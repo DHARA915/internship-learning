@@ -4,7 +4,7 @@ import { useOrgChart } from '@/hooks/queries/employee/useOrgChart';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { Combobox } from '@/components/ui/combobox';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { buildOrgTree, findOrgPath } from '../services/orgChart.service';
@@ -52,7 +52,7 @@ export default function OrgChartPage() {
               value={managerId} onChange={(value) => { setPicked(value); setSearchText(''); }} options={options} placeholder="Select manager..." />
           </div>
         </div>
-        <SearchInput value={searchText} onChange={setSearchText} placeholder="Search" />
+        <FormField type="search" name="search" value={searchText} onChange={setSearchText} placeholder="Search" />
       </div>
       {body}
     </div>

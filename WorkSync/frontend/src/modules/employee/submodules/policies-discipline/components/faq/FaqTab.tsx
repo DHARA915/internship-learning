@@ -7,7 +7,7 @@ import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmation
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqCategories, useFaqCategoryUsage, useFaqMutations, useFaqs } from '@/hooks/queries/employee/useFaq';
@@ -76,7 +76,7 @@ function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: num
 
   return (
     <TabPanel title={tab.title} actions={<>
-      <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder="Search in FAQs..." />
+      <FormField type="search" name="search" inputClassName={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder="Search in FAQs..." />
       {can(faqPermissions.create) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" size="toolbar" className="px-5"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>

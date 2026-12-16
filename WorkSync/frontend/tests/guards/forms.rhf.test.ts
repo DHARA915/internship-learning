@@ -11,7 +11,7 @@ const SINGLE_CONTROLS = new Set([
   'components/common/Pagination.tsx', 'components/common/calendar/MonthPicker.tsx', 'components/common/dashboard/CustomizeDashboard.tsx',
   'modules/attendance/submodules/calendar/pages/AttendanceCalendarPage.tsx', 'modules/leave/submodules/calendar/pages/LeaveCalendarPage.tsx',
   'modules/recruitment/submodules/pipeline/pages/PipelinePage.tsx',
-  'modules/assets/submodules/assets/components/AssetItemsPanel.tsx', 'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
+  'modules/assets/submodules/assets/components/AssetItemsPanel.tsx',
   'modules/employee/submodules/policies-discipline/components/faq/FaqTagFilter.tsx', 'modules/payroll/submodules/contracts/constants/columns.tsx',
   'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
   // The field components themselves.
@@ -22,6 +22,8 @@ const SOURCES = import.meta.glob<string>('../../src/**/*.tsx', { query: '?raw', 
 const relative = (file: string) => file.replace('../../src/', '');
 const sourceFiles = () => Object.keys(SOURCES).filter((file) => !/\.test\.tsx$/.test(file) && !relative(file).startsWith('components/ui/') && !relative(file).includes('/form-field/'));
 const codeOf = (file: string) => SOURCES[file] ?? '';
+// A search box (`<FormField type="search" ...>`) filters a list, it does not enter data to save, so it is not a form.
+const enteringData = (code: string) => /<FormField\b(?! type="search")/.test(code);
 const usesRhf = (code: string) => /\buseForm\b|\bControlledField\b|\buseFormContext\b|\bController\b|\bUseFormReturn\b/.test(code);
 
 describe('forms use react-hook-form', () => {
@@ -35,7 +37,7 @@ describe('forms use react-hook-form', () => {
   it('every component that edits values with FormField uses useForm (or is a listed filter / picker control)', () => {
     const offenders = files.filter((file) => {
       const code = codeOf(file);
-      return /<FormField\b/.test(code) && !usesRhf(code) && !SINGLE_CONTROLS.has(relative(file));
+      return enteringData(code) && !usesRhf(code) && !SINGLE_CONTROLS.has(relative(file));
     }).map(relative);
     expect(offenders).toEqual([]);
   });

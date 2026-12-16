@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronsLeft } from 'lucide-react';
 import { useDroppable } from '@dnd-kit/core';
 import { ActionsMenu, type MenuAction } from '@/components/common/ActionsMenu';
-import { SearchInput } from '@/components/common/form-field/SearchInput';
+import { FormField } from '@/components/common/form-field';
 import { Badge } from '@/components/ui/badge';
 import type { Candidate } from '../../candidates/types/candidate.types';
 import type { RecruitmentStage } from '../../recruitments/types/recruitment.types';
@@ -30,7 +30,7 @@ export function PipelineColumn({ stage, candidates, droppable, draggable, onCard
         <ActionsMenu label={`Actions for ${stage.name} stage`} actions={actions} />
       </div>
       <div className="border-b border-border px-2 py-1.5">
-        <SearchInput value={search} onChange={setSearch} placeholder={`Search ${stage.name}…`} className="h-7 w-full sm:w-full" />
+        <FormField type="search" name="search" value={search} onChange={setSearch} placeholder={`Search ${stage.name}…`} inputClassName="h-7 w-full sm:w-full" />
       </div>
       <div ref={setNodeRef} className={`flex min-h-[120px] flex-1 flex-col gap-2 overflow-y-auto p-2 transition-colors ${isOver && droppable ? 'bg-primary/5' : ''}`}>
         {shown.map((candidate) => <PipelineCard key={candidate.id} candidate={candidate} draggable={draggable} onClick={() => onCardClick(candidate)} />)}

@@ -4,7 +4,7 @@ import { ListFilter, SquarePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
 import { cn } from '@/lib/cn';
 import { PageTitle } from '@/components/common/PageTitle';
@@ -115,7 +115,7 @@ export function ListPage<T extends { id: number }>({
       <div className={cn('flex flex-wrap items-center gap-3', embedded ? 'mb-3 justify-end' : 'mb-6 justify-between')}>
         {!embedded && <h1 className="text-lg font-semibold">{title}</h1>}
         <div className="flex flex-wrap items-center gap-2">
-          {onSearch && <SearchInput value={searchText ?? ''} onChange={onSearch} placeholder={searchPlaceholder} />}
+          {onSearch && <FormField type="search" name="search" value={searchText ?? ''} onChange={onSearch} placeholder={searchPlaceholder} />}
           {toolbarStart}
           {onOpenFilter && (
             <Button variant="outline" onClick={onOpenFilter}>

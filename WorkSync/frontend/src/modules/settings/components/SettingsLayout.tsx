@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { usePermission } from '@/hooks/auth/usePermission';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { NoAccess } from '@/components/common/can';
 import { visibleSettings } from '../constants/settings.nav';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ export default function SettingsLayout() {
     <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside aria-label="Settings menu" className="rounded-xl bg-card p-4 shadow-card lg:sticky lg:top-4">
         <h1 className="mb-3 text-lg font-semibold">Settings</h1>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search settings..." className="mb-3 w-full sm:w-full" />
+        <FormField type="search" name="search" value={search} onChange={setSearch} placeholder="Search settings..." inputClassName="mb-3 w-full sm:w-full" />
         <nav className="space-y-1">
           {shown.map((currentShown) => {
             const open = !!queryBuilder || !closed[currentShown.label];

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { usePolicies, usePolicyMutations, usePolicyUsage } from '@/hooks/queries/employee/usePolicies';
@@ -55,7 +55,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
 
   return (
     <TabPanel title={tab.title} actions={<>
-      <SearchInput className={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} />
+      <FormField type="search" name="search" inputClassName={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} />
       {allowed.create && <Button size="toolbar" onClick={() => setForm('new')}><SquarePlus className="size-4" /> Create</Button>}
     </>}>
         {isLoading ? <PageLoader inline /> : error ? (

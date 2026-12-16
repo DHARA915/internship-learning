@@ -5,7 +5,7 @@ import { SquarePen, SquarePlus, Trash2 } from 'lucide-react';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { DataTable, RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { GroupedList, type ListGroup } from '@/components/common/GroupedList';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -166,7 +166,7 @@ export function SettingsListPanel<T extends SettingsRow>(settingsListPanelProps:
       <div className={cn('flex flex-wrap items-center justify-between gap-3', look.head)}>
         <h2 className={cn('font-semibold', look.title)}>{settingsListPanelProps.title}</h2>
         <div className="flex flex-wrap items-center gap-2">
-          <SearchInput value={settingsListPanelProps.search} onChange={settingsListPanelProps.onSearch} />
+          <FormField type="search" name="search" value={settingsListPanelProps.search} onChange={settingsListPanelProps.onSearch} />
           {settingsListPanelProps.can.create && <Button onClick={settingsListPanelProps.onCreate}><SquarePlus className="size-4" /> Create</Button>}
         </div>
       </div>

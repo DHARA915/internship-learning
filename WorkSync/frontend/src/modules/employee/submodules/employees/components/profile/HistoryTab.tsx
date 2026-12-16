@@ -5,7 +5,7 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { useEmployeeHistory } from '@/hooks/queries/employee/useEmployeeProfile';
 import { Select } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { SearchInput } from '@/components/common/form-field';
+import { FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import type { HistoryEntry, HistoryParams, HistorySort } from '../../types/profile.types';
@@ -77,7 +77,7 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
           <h2 className="text-[15px] font-semibold">Activity history</h2>
           <p className="text-[11px] text-muted-foreground">All changes made to this record</p>
         </div>
-        <SearchInput value={searchText} onChange={setSearchText} placeholder="Search by field or value..." className="sm:w-64" />
+        <FormField type="search" name="search" value={searchText} onChange={setSearchText} placeholder="Search by field or value..." inputClassName="sm:w-64" />
       </div>
 
       {isPending ? <PageLoader inline /> : isError ? <p className="py-6 text-center text-sm text-destructive">{(error as Error).message}</p> : !days.length ? (
