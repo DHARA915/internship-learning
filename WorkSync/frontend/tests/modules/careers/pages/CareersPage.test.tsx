@@ -13,7 +13,8 @@ const OPENING: CareerOpening = {
 
 const state = vi.hoisted(() => ({ openings: [] as CareerOpening[], params: undefined as CareerOpeningParams | undefined }));
 vi.mock('@/modules/careers/hooks/useCareerOpenings', () => ({
-  useCareerOpenings: (params: CareerOpeningParams) => { state.params = params; return { data: { data: state.openings, total: state.openings.length, page: 1, per_page: 50 }, isLoading: false }; },
+  useCareerOpenings: (params: CareerOpeningParams) => { state.params = params; return { data: { data: state.openings, total: state.openings.length, page: 1, per_page: 50 }, isLoading: false, isPending: false }; },
+  useCareersLive: () => undefined,
   useApplyMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
@@ -53,5 +54,14 @@ describe('CareersPage', () => {
     expect(drawer).not.toHaveClass('left-0');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Apply Now' }));
     expect(await screen.findByRole('heading', { name: /Apply — Backend Engineer - Round 1/ })).toBeInTheDocument();
+  });
+
+  it('closes the opening a visitor is reading when it is taken down meanwhile', async () => {
+    const { rerender } = render(<CareersPage />);
+    await userEvent.click(screen.getByText('Backend Engineer - Round 1'));
+    expect(screen.getByRole('button', { name: /Apply/ })).toBeInTheDocument();
+    state.openings = [];
+    rerender(<CareersPage />);
+    expect(screen.queryByRole('button', { name: /^Apply/ })).not.toBeInTheDocument();
   });
 });

@@ -98,7 +98,7 @@ export default function OpenJobsPage() {
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Open Jobs" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
       {viewed && (
-        <RecordDetailDialog title={viewed.title} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+        <RecordDetailDialog title={viewed.title} size="xl" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([OPEN_JOB_PRIMARY_COLUMN, ...OPEN_JOB_COLUMNS], viewed)}
           actions={[
             allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', job: viewed }); } },

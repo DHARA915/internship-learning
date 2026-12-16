@@ -8,7 +8,7 @@ export const Dialog = DialogPrimitive.Root;
 
 const dialogVariants = cva(
   'fixed top-1/2 left-1/2 z-[70] flex max-h-[calc(100vh-32px)] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg bg-card text-foreground shadow-pop data-[state=open]:animate-in data-[state=open]:zoom-in-95',
-  { variants: { size: { sm: 'w-[440px]', md: 'w-[500px]', lg: 'w-[640px]' } }, defaultVariants: { size: 'md' } },
+  { variants: { size: { sm: 'w-[440px]', md: 'w-[500px]', lg: 'w-[640px]', xl: 'w-[1040px]' } }, defaultVariants: { size: 'md' } },
 );
 
 /** Centered modal: title bar, then the content and footer inside a grey-bordered box (Horilla form style). */

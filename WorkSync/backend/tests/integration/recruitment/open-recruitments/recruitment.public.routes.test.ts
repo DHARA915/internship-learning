@@ -40,6 +40,19 @@ beforeEach(() => {
 });
 
 describe('GET /api/public/recruitment/openings', () => {
+  it('streams live "something changed" pings to the careers page with no login', async () => {
+    const res = await new Promise<{ status: number; type: string }>((resolve) => {
+      const server = createApp().listen(0, () => {
+        const { port } = server.address() as { port: number };
+        import('node:http').then(({ get }) => get({ port, path: '/api/public/recruitment/live' }, (response) => {
+          resolve({ status: response.statusCode ?? 0, type: String(response.headers['content-type']) });
+          response.destroy(); server.close();
+        }));
+      });
+    });
+    expect(res).toEqual({ status: 200, type: 'text/event-stream' });
+  });
+
   it('lists open, published recruitments with no login', async () => {
     openings.list.mockResolvedValue({ rows: [OPENING], total: 1 });
     const res = await request(app).get('/api/public/recruitment/openings');

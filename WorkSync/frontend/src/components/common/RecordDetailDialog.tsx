@@ -53,8 +53,8 @@ const isEmpty = (value: ReactNode) => value === null || value === undefined || v
 
 export interface RecordDetailDialogProps {
   title: string;
-  /** `md` (default) or `lg`. */
-  size?: 'sm' | 'md' | 'lg';
+  /** `md` (default), `lg`, or `xl` for a window that holds a whole list (a job's recruitments, a recruitment's stages) without side scrolling. */
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   onClose: () => void;
   /** The rows of the list behind the window, for ‹ ›. */
   nav?: { ids: number[]; current: number; onNavigate: (id: number) => void };

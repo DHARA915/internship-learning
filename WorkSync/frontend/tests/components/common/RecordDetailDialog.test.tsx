@@ -15,6 +15,11 @@ describe('RecordDetailDialog', () => {
     expect(screen.getByText('Decided By').nextSibling).toHaveTextContent('-');
   });
 
+  it('size xl is wide enough to hold a whole list (a job\'s recruitments) without side scrolling', () => {
+    render(<RecordDetailDialog title="Backend Engineer" size="xl" onClose={vi.fn()} />);
+    expect(screen.getByRole('dialog', { name: 'Backend Engineer' })).toHaveClass('w-[1040px]');
+  });
+
   it('each layout keeps its own wording for an empty value', () => {
     const facts = [{ label: 'Note', value: '' }];
     const { rerender } = render(<RecordDetailDialog title="Details" layout="inline" onClose={vi.fn()} facts={facts} />);

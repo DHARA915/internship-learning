@@ -13,7 +13,7 @@ import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { formatTimeAgo } from '@/utils/date';
 import { EMPLOYMENT_TYPE_LABEL } from '../constants/careers.options';
 import { CAREER_FILTER_SECTIONS } from '../constants/careers.filters';
-import { useCareerOpenings } from '../hooks/useCareerOpenings';
+import { useCareerOpenings, useCareersLive } from '../hooks/useCareerOpenings';
 import type { CareerOpening, EmploymentType } from '../types/careers.types';
 import { CareerApplyDialog } from '../components/CareerApplyDialog';
 import { CareerDetailDrawer } from '../components/CareerDetailDrawer';
@@ -44,6 +44,10 @@ export default function CareersPage() {
     employment_type: (filters.employment_type as EmploymentType) || undefined,
     location: filters.location || undefined, experience: filters.experience || undefined, min_salary: filters.min_salary || undefined,
   });
+  useCareersLive();
+  // An opening that is taken down while someone is reading or applying to it is closed with it, instead of staying on screen.
+  const listedIds = new Set((openings.data?.data ?? []).map((opening) => opening.id));
+  const stillListed = (opening: CareerOpening | null) => (opening && (openings.isPending || listedIds.has(opening.id)) ? opening : null);
   const chips = describeFilters(CAREER_FILTER_SECTIONS, filters);
 
   return (
@@ -116,8 +120,8 @@ export default function CareersPage() {
 
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Openings" sections={CAREER_FILTER_SECTIONS} values={filters}
         onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
-      <CareerDetailDrawer opening={viewing} onClose={() => setViewing(null)} onApply={() => { setApplying(viewing); setViewing(null); }} />
-      <CareerApplyDialog opening={applying} onClose={() => setApplying(null)} onApplied={() => setApplying(null)} />
+      <CareerDetailDrawer opening={stillListed(viewing)} onClose={() => setViewing(null)} onApply={() => { setApplying(viewing); setViewing(null); }} />
+      <CareerApplyDialog opening={stillListed(applying)} onClose={() => setApplying(null)} onApplied={() => setApplying(null)} />
     </main>
   );
 }

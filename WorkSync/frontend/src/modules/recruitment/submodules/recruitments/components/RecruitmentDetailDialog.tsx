@@ -18,7 +18,7 @@ interface Props {
 export function RecruitmentDetailDialog({ recruitment, can, onEdit, onDelete, onClose }: Props) {
   const status = RECRUITMENT_STATUS[recruitment.status];
   return (
-    <RecordDetailDialog title={recruitment.title} size="lg" onClose={onClose}
+    <RecordDetailDialog title={recruitment.title} size="xl" onClose={onClose}
       heading={{ look: 'record', title: recruitment.title, subtitle: recruitment.open_job_title, badge: <Badge tone={STATE_TONE[status.state]}>{status.label}</Badge> }}
       layout="stacked"
       facts={[
