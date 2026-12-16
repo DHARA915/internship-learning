@@ -15,6 +15,7 @@ vi.mock('@/hooks/queries/recruitment/useInterviews', () => ({
     giveFeedback: { mutate: state.giveFeedback, isPending: false },
   }),
 }));
+vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({ useCandidates: () => ({ data: { data: [{ id: 1, name: 'Nina Patel', recruitment_title: 'Backend Engineer' }] }, isPending: false }) }));
 vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 7, name: 'Daniel Nguyen' }] }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({
   useEmployeeLookups: () => ({ data: { departments: [], jobPositions: [], jobRoles: [], shifts: [], employeeTypes: [], workTypes: [], companies: [] } }),
@@ -26,7 +27,7 @@ const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider cl
 const interview = (patch: object = {}): Interview => ({
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
   scheduled_at: '2027-03-01T10:00', mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null,
-  panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '', ...patch,
+  panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '', can: { edit: true, feedback: false, delete: true }, ...patch,
 });
 const HR = { 'recruitment.interview.view': 'all', 'recruitment.interview.create': 'all', 'recruitment.interview.edit': 'all', 'recruitment.interview.delete': 'all' };
 const PANELIST = { 'recruitment.interview.view': 'own', 'recruitment.interview.edit': 'own' };
@@ -46,6 +47,12 @@ describe('Interviews: HR', () => {
     expect(screen.queryByRole('button', { name: /Give feedback/ })).not.toBeInTheDocument();
   });
 
+  it('schedules an interview for any candidate from the page', async () => {
+    render(<InterviewsPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Schedule Interview/ }));
+    expect(await screen.findByRole('combobox', { name: /Candidate/ })).toBeInTheDocument();
+  });
+
   it('deletes an interview after confirming', async () => {
     render(<InterviewsPage />);
     await userEvent.click(screen.getByRole('button', { name: /Delete interview for Nina Patel/ }));
@@ -58,6 +65,7 @@ describe('Interviews: a panelist', () => {
   beforeEach(() => { state.grants = { ...PANELIST }; });
 
   it('offers Give Feedback instead of Reschedule or Delete', () => {
+    state.rows = [interview({ can: { edit: false, feedback: true, delete: false } })];
     render(<InterviewsPage />);
     expect(screen.getByRole('button', { name: /Give feedback for Nina Patel/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reschedule/ })).not.toBeInTheDocument();
@@ -65,8 +73,22 @@ describe('Interviews: a panelist', () => {
   });
 
   it('cannot give feedback on a cancelled interview', () => {
-    state.rows = [interview({ status: 'cancelled' })];
+    state.rows = [interview({ status: 'cancelled', can: { edit: false, feedback: false, delete: false } })];
     render(<InterviewsPage />);
     expect(screen.queryByRole('button', { name: /Give feedback/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Interviews: HR executive who is not on the panel', () => {
+  it('can read the feedback but is never offered Give Feedback', () => {
+    state.rows = [interview({ can: { edit: true, feedback: false, delete: false } })];
+    render(<InterviewsPage />);
+    expect(screen.queryByRole('button', { name: /Give feedback/ })).not.toBeInTheDocument();
+  });
+
+  it('is not offered Schedule Interview without the create permission', () => {
+    state.grants = { 'recruitment.interview.view': 'all' };
+    render(<InterviewsPage />);
+    expect(screen.queryByRole('button', { name: /Schedule Interview/ })).not.toBeInTheDocument();
   });
 });

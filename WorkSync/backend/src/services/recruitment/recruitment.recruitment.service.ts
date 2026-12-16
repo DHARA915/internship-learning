@@ -15,10 +15,14 @@ const keys = PERMISSION_KEYS.recruitment;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** A newly chosen start date can never be in the past; a start date already on the recruitment is left as it is until someone picks a different one. */
-function checkStartDate(startDate: string | null, previousStartDate?: string | null) {
+/**
+ * A newly chosen start date can never be in the past, and can never come after the job's closing date (the application deadline: applications would
+ * close before they open). A start date already on the recruitment is left as it is until someone picks a different one.
+ */
+function checkStartDate(startDate: string | null, closingDate: string | null, previousStartDate?: string | null) {
   if (!startDate || startDate === previousStartDate) return;
   if (startDate < today()) throw invalid({ start_date: `Choose a start date that is today or later; ${startDate} has already passed.` });
+  if (closingDate && startDate > closingDate) throw invalid({ start_date: `The start date is after the job's closing date (${closingDate}). Choose a date on or before it, or move the job's closing date first.` });
 }
 
 async function findOr404(id: number) {
@@ -74,7 +78,7 @@ export const recruitmentService = {
     if (!job) throw invalid({ open_job_id: 'This job no longer exists. Choose another one.' });
     if (job.status !== 'open') throw AppError.conflict('A recruitment can only be opened for a job that is Open.');
     if (await repo.hasRecruitment(input.open_job_id)) throw AppError.conflict('This job already has a recruitment. Edit it instead of opening a new one.');
-    checkStartDate(input.start_date);
+    checkStartDate(input.start_date, job.closing_date);
     checkManagersChange(actor.access, input.manager_ids);
     await checkManagers(input.manager_ids);
     const { open_job_id, title, description, start_date, manager_ids } = input;
@@ -89,7 +93,7 @@ export const recruitmentService = {
     accessService.require(actor.access, keys.edit);
     const current = await findOr404(id);
     const input = recruitmentUpdateSchema.parse(body);
-    checkStartDate(input.start_date, current.start_date);
+    checkStartDate(input.start_date, current.open_job_closing_date, current.start_date);
     checkManagersChange(actor.access, input.manager_ids, current.manager_ids);
     await checkManagers(input.manager_ids);
     const closing = current.status === 'open' && input.status === 'closed';

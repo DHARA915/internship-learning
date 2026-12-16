@@ -29,17 +29,16 @@ export const interviewCreateSchema = z.object({
 });
 export type InterviewCreateInput = z.infer<typeof interviewCreateSchema>;
 
-/** HR rescheduling an interview: the same scheduling fields, plus its outcome if it has already happened. */
+/**
+ * HR rescheduling an interview: the schedule, the panel and whether it is still on or cancelled. The rating, the feedback and "completed" belong to the
+ * interviewers (`interviewFeedbackSchema`): HR only reads them.
+ */
 export const interviewUpdateSchema = z.object({
   scheduled_at: scheduledAt,
   mode: interviewMode,
   location: optionalText(255),
   panelist_ids: panelistIds,
   status: z.enum(INTERVIEW_STATUSES, { error: 'Choose a status' }),
-  rating: z.coerce.number().int('Choose a rating').min(1, 'Choose a rating').max(5, 'Choose a rating').nullish().transform((value) => value ?? null),
-  feedback: optionalText(2000),
-}).superRefine((value, context) => {
-  if (value.status === 'completed' && !value.rating) context.addIssue({ code: 'custom', path: ['rating'], message: 'Rate the interview before marking it completed' });
 });
 export type InterviewUpdateInput = z.infer<typeof interviewUpdateSchema>;
 

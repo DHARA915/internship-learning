@@ -25,8 +25,8 @@ import type { Interview, InterviewStatus } from '../types/interview.types';
 const INTERVIEWS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 
 /**
- * Recruitment → Interviews: HR schedules interviews and sees every one; a panelist (any employee asked to take an interview) sees only
- * their own ("own" scope) and may only record its outcome, never reschedule or change the panel.
+ * Recruitment → Interviews: HR schedules (candidate chosen from a dropdown) and sees every one; a panelist sees only their own ("own" scope)
+ * and alone gives its feedback. HR can read the feedback but never writes it.
  */
 export default function InterviewsPage() {
   useDocumentTitle('Interviews');
@@ -63,14 +63,15 @@ export default function InterviewsPage() {
       primaryColumn={INTERVIEW_PRIMARY_COLUMN} columns={INTERVIEW_COLUMNS} rowAccent={(interview) => STATE_LOOK[INTERVIEW_STATUS[interview.status].state].edge}
       emptyTitle="No interviews found" onRowClick={(interview) => setViewing(interview.id)}
       quickFilters={<QuickFilters label="Status" items={INTERVIEW_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
-      actionsWidth={20 + (Number(canSchedule) + Number(canDelete) + Number(!canSchedule)) * 32}
+      createLabel="Schedule Interview" onCreate={canSchedule ? () => setForm({ mode: 'create' }) : undefined}
+      actionsWidth={20 + (Number(canSchedule) + Number(canDelete) + 1) * 32}
       rowActions={(interview) => (
         <>
-          {canSchedule && <RowActionButton label={`Reschedule interview for ${interview.candidate_name}`} onClick={() => setForm({ mode: 'edit', interview })}><SquarePen /></RowActionButton>}
-          {!canSchedule && interview.status !== 'cancelled' && (
+          {interview.can.edit && <RowActionButton label={`Reschedule interview for ${interview.candidate_name}`} onClick={() => setForm({ mode: 'edit', interview })}><SquarePen /></RowActionButton>}
+          {interview.can.feedback && (
             <RowActionButton label={`Give feedback for ${interview.candidate_name}`} onClick={() => setFeedback(interview)}><MessageSquareText /></RowActionButton>
           )}
-          {canDelete && <RowActionButton tone="danger" label={`Delete interview for ${interview.candidate_name}`} onClick={() => setDeleting(interview)}><Trash2 /></RowActionButton>}
+          {interview.can.delete && <RowActionButton tone="danger" label={`Delete interview for ${interview.candidate_name}`} onClick={() => setDeleting(interview)}><Trash2 /></RowActionButton>}
         </>
       )}
       pagination={(interviews.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={interviews.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
@@ -80,9 +81,9 @@ export default function InterviewsPage() {
         <RecordDetailDialog title={viewed.candidate_name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={factsFromColumns([INTERVIEW_PRIMARY_COLUMN, ...INTERVIEW_COLUMNS], viewed)}
           actions={[
-            canSchedule && { label: 'Reschedule', onClick: () => { setViewing(null); setForm({ mode: 'edit', interview: viewed }); } },
-            !canSchedule && viewed.status !== 'cancelled' && { label: 'Give Feedback', onClick: () => { setViewing(null); setFeedback(viewed); } },
-            canDelete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
+            viewed.can.edit && { label: 'Reschedule', onClick: () => { setViewing(null); setForm({ mode: 'edit', interview: viewed }); } },
+            viewed.can.feedback && { label: 'Give Feedback', onClick: () => { setViewing(null); setFeedback(viewed); } },
+            viewed.can.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
           ]}
         />
       )}

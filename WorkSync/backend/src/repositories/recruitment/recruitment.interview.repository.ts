@@ -1,6 +1,6 @@
 import { db } from '../../config/database.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
-import type { Interview } from '../../types/recruitment/recruitment.types.js';
+import type { InterviewRow } from '../../types/recruitment/recruitment.types.js';
 import type { InterviewQuery } from '../../validators/recruitment/recruitment.interview.validator.js';
 
 const COLUMNS = [
@@ -24,7 +24,7 @@ function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
 }
 
 export const interviewRepository = {
-  async list(ctx: ScopeCtx, filters: InterviewQuery): Promise<{ rows: Interview[]; total: number }> {
+  async list(ctx: ScopeCtx, filters: InterviewQuery): Promise<{ rows: InterviewRow[]; total: number }> {
     const query = applyScope(base(), ctx);
     if (filters.candidate_id) query.where('i.candidate_id', filters.candidate_id);
     if (filters.status) query.where('i.status', filters.status);
@@ -32,12 +32,12 @@ export const interviewRepository = {
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('i.id').as('found')),
       query.clone().orderBy('i.scheduled_at', 'desc').orderBy('i.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),
     ]);
-    return { rows: rows as unknown as Interview[], total: Number(counted[0]?.count ?? 0) };
+    return { rows: rows as unknown as InterviewRow[], total: Number(counted[0]?.count ?? 0) };
   },
 
-  async findById(id: number, ctx?: ScopeCtx): Promise<Interview | undefined> {
+  async findById(id: number, ctx?: ScopeCtx): Promise<InterviewRow | undefined> {
     const query = base().where('i.id', id);
-    return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Interview | undefined>;
+    return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<InterviewRow | undefined>;
   },
 
   /** The candidate's current recruitment/status, to refuse scheduling once the candidate is done. */
@@ -56,20 +56,23 @@ export const interviewRepository = {
     });
   },
 
-  /** Full reschedule (HR): schedule fields, panel and outcome together. */
-  async update(id: number, input: {
-    scheduled_at: Date; mode: string; location: string | null; status: string; rating: number | null; feedback: string | null; panelist_ids: number[];
-  }): Promise<void> {
+  /** HR's reschedule: the schedule, the panel and the status. The rating and feedback are the interviewers' and stay as they are. */
+  async update(id: number, input: { scheduled_at: Date; mode: string; location: string | null; status: string; panelist_ids: number[] }): Promise<void> {
     await db.transaction(async (trx) => {
       await trx('interviews').where({ id }).update({
-        scheduled_at: input.scheduled_at, mode: input.mode, location: input.location, status: input.status, rating: input.rating, feedback: input.feedback, updated_at: db.fn.now(),
+        scheduled_at: input.scheduled_at, mode: input.mode, location: input.location, status: input.status, updated_at: db.fn.now(),
       });
       await trx('interview_panelists').where({ interview_id: id }).delete();
       if (input.panelist_ids.length) await trx('interview_panelists').insert(input.panelist_ids.map((employee_id) => ({ interview_id: id, employee_id })));
     });
   },
 
-  /** A panelist's own feedback: outcome only, nothing about the schedule or panel. */
+  /** Whether this employee is on the interview's panel (the only people who give feedback). */
+  async isPanelist(interviewId: number, employeeId: number): Promise<boolean> {
+    return !!(await db('interview_panelists').where({ interview_id: interviewId, employee_id: employeeId }).first('interview_id'));
+  },
+
+  /** A panelist's feedback: outcome only, nothing about the schedule or panel. */
   async updateFeedback(id: number, input: { status: string; rating: number | null; feedback: string | null }): Promise<void> {
     await db('interviews').where({ id }).update({ status: input.status, rating: input.rating, feedback: input.feedback, updated_at: db.fn.now() });
   },

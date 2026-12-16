@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { SquarePen, Trash2 } from 'lucide-react';
+import { CircleArrowRight, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -11,6 +11,7 @@ import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLi
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -22,6 +23,7 @@ import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { sourceList } from '@/modules/recruitment';
+import { usePipelineMutations } from '@/modules/recruitment/submodules/pipeline/hooks/usePipeline';
 import { InterviewsPanel } from '@/modules/recruitment/submodules/interviews/components/InterviewsPanel';
 import { CandidateFormDialog, type CandidateFormTarget } from '../components/CandidateFormDialog';
 import { CandidateNotesPanel } from '../components/CandidateNotesPanel';
@@ -58,6 +60,8 @@ export default function CandidatesPage() {
   const [form, setForm] = useState<CandidateFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Candidate | null>(null);
+  const [advancing, setAdvancing] = useState<Candidate | null>(null);
+  const { moveCandidate } = usePipelineMutations();
   const mutations = useCandidateMutations();
   const usage = useCandidateUsage(deleting?.id ?? null);
 
@@ -73,13 +77,23 @@ export default function CandidatesPage() {
   ), [recruitments.data, sources.data]);
   const chips = describeFilters(sections, filters);
   const rows = candidates.data?.data ?? [];
-  const allowed = { create: can(P.candidate.create), edit: can(P.candidate.edit), delete: can(P.candidate.delete) };
+  const allowed = { create: can(P.candidate.create), edit: can(P.candidate.edit), delete: can(P.candidate.delete), move: can(P.recruitmentPipeline.edit) };
 
   const remove = () => {
     if (!deleting) return;
     mutations.remove.mutate(deleting.id, {
       onSuccess: () => { toast.success(`"${deleting.name}" deleted.`); setDeleting(null); setViewing(null); },
       onError: (error) => { toast.error(error.message); setDeleting(null); },
+    });
+  };
+
+  /** Moves the candidate to their next stage through the pipeline's own move (the same locking and rules as the board); the server's 409 says if someone moved them first. */
+  const advance = () => {
+    if (!advancing?.next_stage) return;
+    const { next_stage: next, name } = advancing;
+    moveCandidate.mutate({ candidateId: advancing.id, body: { stage_id: next.id, from_stage_id: advancing.stage_id } }, {
+      onSuccess: () => { toast.success(next.stage_type === 'hired' ? `"${name}" hired.` : `"${name}" moved to ${next.name}.`); setAdvancing(null); },
+      onError: (error) => { toast.error(error.message); setAdvancing(null); },
     });
   };
 
@@ -98,9 +112,12 @@ export default function CandidatesPage() {
           <QuickFilters label="Applied Via" items={APPLIED_VIA_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />
         </div>
       )}
-      actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
-      rowActions={allowed.edit || allowed.delete ? (candidate) => (
+      actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete) + Number(allowed.move)) * 32}
+      rowActions={allowed.edit || allowed.delete || allowed.move ? (candidate) => (
         <>
+          {allowed.move && (candidate.can.move_next && candidate.next_stage
+            ? <RowActionButton label={`Move ${candidate.name} to ${candidate.next_stage.name}`} onClick={() => setAdvancing(candidate)}><CircleArrowRight /></RowActionButton>
+            : <RowActionSpacer />)}
           {allowed.edit && (candidate.can.edit
             ? <RowActionButton label={`Edit ${candidate.name}`} onClick={() => setForm({ mode: 'edit', row: candidate })}><SquarePen /></RowActionButton>
             : <RowActionSpacer />)}
@@ -115,6 +132,7 @@ export default function CandidatesPage() {
           heading={{ title: viewed.name, subtitle: `${viewed.recruitment_title} — ${viewed.stage_name}`, badge: <Badge tone={STATE_TONE[CANDIDATE_STATUS[viewed.status].state]}>{CANDIDATE_STATUS[viewed.status].label}</Badge>, look: 'person' }}
           facts={factsFromColumns(byKeys(SUMMARY_KEYS), viewed)} layout="compact"
           actions={[
+            viewed.can.move_next && viewed.next_stage && { label: `Move to ${viewed.next_stage.name}`, onClick: () => { setViewing(null); setAdvancing(viewed); } },
             allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
             allowed.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
           ]}>
@@ -156,6 +174,9 @@ export default function CandidatesPage() {
         </RecordDetailDialog>
       )}
       <CandidateFormDialog target={form} onClose={() => setForm(null)} />
+      <ActionDialog open={!!advancing} confirmLabel={advancing?.next_stage?.stage_type === 'hired' ? 'Hire' : 'Move'} busy={moveCandidate.isPending} onConfirm={advance}
+        onOpenChange={(open) => !open && setAdvancing(null)}
+        message={advancing?.next_stage ? (advancing.next_stage.stage_type === 'hired' ? `Are you sure you want to hire "${advancing.name}"?` : `Move "${advancing.name}" from ${advancing.stage_name} to ${advancing.next_stage.name}?`) : ''} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
         loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
         blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

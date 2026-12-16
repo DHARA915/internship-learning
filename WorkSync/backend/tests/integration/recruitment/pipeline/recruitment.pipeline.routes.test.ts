@@ -72,7 +72,7 @@ beforeEach(() => {
   candidates.findById.mockResolvedValue(FULL_CANDIDATE as never);
   pipeline.recruitmentsForViewer.mockResolvedValue([{ id: 9, title: 'Backend Engineer', open_job_title: 'Backend Engineer' }] as never);
   pipeline.candidateForMove.mockResolvedValue(CANDIDATE as never);
-  pipeline.moveCandidate.mockResolvedValue(undefined);
+  pipeline.moveCandidate.mockResolvedValue({ moved: true });
   rejectionReasons.findById.mockResolvedValue({ id: 1, name: 'Not a fit' } as never);
 });
 
@@ -143,12 +143,33 @@ describe('Pipeline: board', () => {
   });
 });
 
+describe('Pipeline: two people moving the same candidate', () => {
+  it('refuses a move made from a stale board (the candidate is no longer in the stage the person saw)', async () => {
+    const res = await (await allScope(VIEW, EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2, from_stage_id: 3 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already moved to "Applied" by someone else/);
+    expect(pipeline.moveCandidate).not.toHaveBeenCalled();
+  });
+
+  it('refuses when another person wins the race after validation (the locked row no longer matches)', async () => {
+    pipeline.moveCandidate.mockResolvedValue({ moved: false, stage_id: 2 });
+    const res = await (await allScope(VIEW, EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2, from_stage_id: 1 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already moved to "Screening"/);
+  });
+
+  it('hands the stage and status it validated against to the locked update', async () => {
+    await (await allScope(VIEW, EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2, from_stage_id: 1 });
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 2, expect.any(Number), { stage_id: 1, status: 'applied' }, expect.objectContaining({ status: 'in_progress' }));
+  });
+});
+
 describe('Pipeline: moving a candidate', () => {
   it('moves a candidate to an ordinary stage and tells open screens to reload', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
     const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
     expect(res.status).toBe(200);
-    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 2, 5, { status: 'in_progress' });
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 2, 5, { stage_id: 1, status: 'applied' }, { status: 'in_progress' });
     expect(publish).toHaveBeenCalledWith('recruitment');
   });
 
@@ -180,7 +201,7 @@ describe('Pipeline: moving a candidate', () => {
   it('moving into "Hired" with approve sets the candidate hired', async () => {
     const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 });
     expect(res.status).toBe(200);
-    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 3, 5, expect.objectContaining({ status: 'hired', hired_at: expect.any(Date) }));
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 3, 5, { stage_id: 1, status: 'applied' }, expect.objectContaining({ status: 'hired', hired_at: expect.any(Date) }));
   });
 
   it('moving into "Cancelled" needs a rejection reason', async () => {
@@ -192,7 +213,7 @@ describe('Pipeline: moving a candidate', () => {
   it('moving into "Cancelled" with a reason rejects the candidate', async () => {
     const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 });
     expect(res.status).toBe(200);
-    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 4, 5, { status: 'rejected', rejection_reason_id: 1 });
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 4, 5, { stage_id: 1, status: 'applied' }, { status: 'rejected', rejection_reason_id: 1 });
   });
 
   it('refuses a rejection reason that no longer exists', async () => {
@@ -218,7 +239,7 @@ describe('Pipeline: moving a candidate', () => {
     expect(forward.status).toBe(200);
     const reject = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 });
     expect(reject.status).toBe(200);
-    expect(pipeline.moveCandidate).toHaveBeenLastCalledWith(1, 4, 5, { status: 'rejected', rejection_reason_id: 1 });
+    expect(pipeline.moveCandidate).toHaveBeenLastCalledWith(1, 4, 5, { stage_id: 1, status: 'applied' }, { status: 'rejected', rejection_reason_id: 1 });
   });
 
   it('an "own" person who does not manage the candidate\'s current stage cannot move or reject them', async () => {

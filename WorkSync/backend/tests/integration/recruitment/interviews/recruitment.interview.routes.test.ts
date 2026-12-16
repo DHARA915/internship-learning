@@ -14,7 +14,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.reposi
   recruitmentRepository: { employeesExist: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.interview.repository.js', () => ({
-  interviewRepository: { list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), updateFeedback: vi.fn(), remove: vi.fn() },
+  interviewRepository: { list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), updateFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -55,6 +55,7 @@ beforeEach(() => {
   interviews.create.mockResolvedValue(1);
   interviews.update.mockResolvedValue(undefined);
   interviews.updateFeedback.mockResolvedValue(undefined);
+  interviews.isPanelist.mockResolvedValue(true);
   interviews.remove.mockResolvedValue(undefined);
 });
 
@@ -115,18 +116,31 @@ describe('Interviews: scheduling', () => {
 });
 
 describe('Interviews: HR reschedules', () => {
-  const BODY = { scheduled_at: FUTURE, mode: 'in_person', location: 'Office', panelist_ids: [7], status: 'scheduled', rating: null, feedback: null };
+  const BODY = { scheduled_at: FUTURE, mode: 'in_person', location: 'Office', panelist_ids: [7], status: 'scheduled' };
 
-  it('reschedules, changes the panel, or records the outcome', async () => {
+  it('reschedules or changes the panel, and the row says what the viewer may do', async () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
     expect(res.status).toBe(200);
     expect(interviews.update).toHaveBeenCalled();
+    expect(res.body.can).toEqual({ edit: true, feedback: true, delete: false });
   });
 
-  it('requires a rating before marking it completed', async () => {
+  it('never writes a rating or feedback: HR only reads them', async () => {
+    await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send({ ...BODY, rating: 5, feedback: 'sneaky' });
+    expect(interviews.update.mock.calls[0]![1]).not.toHaveProperty('rating');
+    expect(interviews.update.mock.calls[0]![1]).not.toHaveProperty('feedback');
+  });
+
+  it('HR cannot mark an interview completed (that happens when a panelist gives feedback)', async () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send({ ...BODY, status: 'completed' });
     expect(res.status).toBe(422);
-    expect(res.body.errors.rating).toMatch(/Rate the interview/);
+    expect(interviews.update).not.toHaveBeenCalled();
+  });
+
+  it('a panelist with "own" scope cannot reschedule', async () => {
+    const res = await (await ownScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
+    expect(res.status).toBe(403);
+    expect(interviews.update).not.toHaveBeenCalled();
   });
 
   it('refuses rescheduling an interview that was already cancelled', async () => {
@@ -135,26 +149,50 @@ describe('Interviews: HR reschedules', () => {
     expect(res.status).toBe(409);
   });
 
+  it('refuses rescheduling an interview that already took place', async () => {
+    interviews.findById.mockResolvedValue({ ...INTERVIEW, status: 'completed' } as never);
+    const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/already taken place/);
+  });
+
   it('an interview that no longer exists answers 404', async () => {
     interviews.findById.mockResolvedValue(undefined);
     expect((await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY)).status).toBe(404);
   });
 });
 
-describe('Interviews: a panelist gives feedback on their own interview', () => {
-  it('"own" scope is routed to feedback-only, ignoring any schedule/panel fields sent', async () => {
-    const res = await (await ownScope(EDIT)).put('/api/recruitment/interviews/1').send({
-      status: 'completed', rating: 4, feedback: 'Strong on fundamentals.', scheduled_at: '2099-01-01T09:00', panelist_ids: [99],
-    });
+describe('Interviews: only an interviewer gives feedback', () => {
+  const FEEDBACK = { status: 'completed', rating: 4, feedback: 'Strong on fundamentals.' };
+  const url = '/api/recruitment/interviews/1/feedback';
+
+  it('a member of the panel saves their rating and feedback', async () => {
+    const res = await (await ownScope(EDIT)).put(url).send(FEEDBACK);
     expect(res.status).toBe(200);
-    expect(interviews.updateFeedback).toHaveBeenCalledWith(1, { status: 'completed', rating: 4, feedback: 'Strong on fundamentals.' });
-    expect(interviews.update).not.toHaveBeenCalled();
+    expect(interviews.isPanelist).toHaveBeenCalledWith(1, 7);
+    expect(interviews.updateFeedback).toHaveBeenCalledWith(1, FEEDBACK);
+  });
+
+  it('someone not on the panel is refused, even HR with "all" scope', async () => {
+    interviews.isPanelist.mockResolvedValue(false);
+    const res = await (await allScope(EDIT)).put(url).send(FEEDBACK);
+    expect(res.status).toBe(403);
+    expect(interviews.updateFeedback).not.toHaveBeenCalled();
+  });
+
+  it('requires a rating before marking it completed', async () => {
+    const res = await (await ownScope(EDIT)).put(url).send({ ...FEEDBACK, rating: null });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.rating).toMatch(/Rate the interview/);
   });
 
   it('refuses giving feedback on an interview that was cancelled', async () => {
     interviews.findById.mockResolvedValue({ ...INTERVIEW, status: 'cancelled' } as never);
-    const res = await (await ownScope(EDIT)).put('/api/recruitment/interviews/1').send({ status: 'completed', rating: 4, feedback: 'ok' });
-    expect(res.status).toBe(409);
+    expect((await (await ownScope(EDIT)).put(url).send(FEEDBACK)).status).toBe(409);
+  });
+
+  it('a viewer without the edit key cannot give feedback', async () => {
+    expect((await (await ownScope(VIEW)).put(url).send(FEEDBACK)).status).toBe(403);
   });
 });
 

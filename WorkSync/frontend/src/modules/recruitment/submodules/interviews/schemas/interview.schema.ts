@@ -18,8 +18,6 @@ export const interviewSchema = (originalScheduledAt: string | null = null) => z.
   location: z.string().trim().max(255, 'Use at most 255 characters'),
   panelist_ids: z.array(z.string()).min(1, 'Choose at least one panel member'),
   status: z.enum(INTERVIEW_STATUSES),
-  rating: z.string(),
-  feedback: z.string().trim().max(2000, 'Use at most 2000 characters'),
 }).superRefine((value, context) => {
   if (value.scheduled_date && value.scheduled_time) {
     const chosen = `${value.scheduled_date}T${value.scheduled_time}`;
@@ -27,7 +25,6 @@ export const interviewSchema = (originalScheduledAt: string | null = null) => z.
       context.addIssue({ code: 'custom', path: ['scheduled_time'], message: 'Choose a date and time that has not already passed.' });
     }
   }
-  if (value.status === 'completed' && !value.rating) context.addIssue({ code: 'custom', path: ['rating'], message: 'Rate the interview before marking it completed' });
 });
 export type InterviewValues = z.infer<ReturnType<typeof interviewSchema>>;
 

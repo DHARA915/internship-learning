@@ -46,7 +46,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const vacancies = target.mode === 'edit' ? target.recruitment.open_job_vacancies : target.jobVacancies;
   const closingDate = target.mode === 'edit' ? target.recruitment.open_job_closing_date : target.jobClosingDate;
   const jobOpen = target.mode === 'edit' ? target.recruitment.open_job_status === 'open' : true;
-  const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null)), [editing]);
+  const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null, closingDate)), [editing, closingDate]);
   const { control, handleSubmit, setError } = useForm<RecruitmentValues>({
     resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : ''),
   });
@@ -78,7 +78,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
         <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
         {editing && <ControlledField control={control} name="status" type="select" label="Status" required options={RECRUITMENT_STATUS_OPTIONS} disabled={!jobOpen}
           helperText={jobOpen ? undefined : `"${editing.open_job_title}" is ${editing.open_job_status === 'draft' ? 'still a draft' : 'closed'}, so this recruitment can't be opened. Open the job first.`} />}
-        <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
+        <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} max={closingDate ?? undefined} />
         <FormField name="closing_date" type="text" label="Application Deadline" value={closingDate ? formatDate(closingDate) : '—'} disabled
           helperText="Set on the job; edit the job to change it." />
         {mayChooseManagers ? (

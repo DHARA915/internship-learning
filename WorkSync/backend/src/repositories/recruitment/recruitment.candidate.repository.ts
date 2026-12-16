@@ -45,6 +45,7 @@ export const candidateRepository = {
     if (filters.status) query.where('c.status', filters.status);
     if (filters.source_id) query.where('c.source_id', filters.source_id);
     if (filters.applied_via) query.where('c.applied_via', filters.applied_via);
+    if (filters.active) query.whereIn('c.status', ['applied', 'in_progress']);
     const [counted, rows] = await Promise.all([
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('c.id').as('found')),
       query.clone().orderBy('c.created_at', 'desc').orderBy('c.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),

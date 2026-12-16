@@ -30,6 +30,12 @@ async function stageOr404(id: number): Promise<RecruitmentStage> {
   return stage;
 }
 
+/** Someone else moved (or finished) this candidate first: say where they are now so the person can reload and decide again. */
+async function throwAlreadyMoved(currentStageId: number): Promise<never> {
+  const stage = await recruitmentRepository.findStageById(currentStageId);
+  throw AppError.conflict(`This candidate was already moved to "${stage?.name ?? 'another stage'}" by someone else. Reload to see where they are now.`);
+}
+
 /** Recruitment → Pipeline board: a recruitment's stages as columns and its candidates as cards, moved by dragging between them. "own" (a stage manager) sees and moves only within the stages they manage. */
 export const pipelineService = {
   /** Open recruitments the viewer has a board for (picker above the board). */
@@ -71,6 +77,7 @@ export const pipelineService = {
     const input = moveCandidateSchema.parse(body);
     const candidate = await repo.candidateForMove(candidateId);
     if (!candidate) throw AppError.notFound('This candidate no longer exists. Reload the board to see the current ones.');
+    if (input.from_stage_id && input.from_stage_id !== candidate.stage_id) await throwAlreadyMoved(candidate.stage_id);
     const [currentStage, nextStage, recruitment] = await Promise.all([stageOr404(candidate.stage_id), stageOr404(input.stage_id), findOr404(candidate.recruitment_id)]);
     if (nextStage.recruitment_id !== candidate.recruitment_id) throw invalid({ stage_id: "Choose a stage in this candidate's own recruitment." });
     if (nextStage.id === candidate.stage_id) throw AppError.conflict('This candidate is already in that stage.');
@@ -89,11 +96,12 @@ export const pipelineService = {
         throw invalid({ rejection_reason_id: 'This rejection reason no longer exists. Choose another one.' });
       }
     }
-    await repo.moveCandidate(candidateId, nextStage.id, actor.userId, {
+    const result = await repo.moveCandidate(candidateId, nextStage.id, actor.userId, { stage_id: candidate.stage_id, status: candidate.status }, {
       ...(nextStage.stage_type === 'hired' ? { status: 'hired', hired_at: new Date() } : {}),
       ...(nextStage.stage_type === 'cancelled' ? { status: 'rejected', rejection_reason_id: input.rejection_reason_id! } : {}),
       ...(!terminal && candidate.status === 'applied' ? { status: 'in_progress' } : {}),
     });
+    if (!result.moved) await throwAlreadyMoved(result.stage_id);
     await audit(actor, 'candidate', 'move_stage', candidateId, { stage_id: nextStage.id, stage_name: nextStage.name });
     recruitmentChanged();
     const moved = await candidateRepository.findById(candidateId);

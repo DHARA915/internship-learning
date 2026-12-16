@@ -40,13 +40,15 @@ export interface Candidate {
   referral_name: string | null;
   created_by: number | null;
   /** Whether the signed-in person may change the details (the server decides: only a candidate they added by hand). The stage, notes and skill zones are not covered. */
-  can: { edit: boolean };
+  /** The stage "Move to next step" sends them to (the next one by order, never Cancelled); null when finished or on the last stage. */
+  next_stage: { id: number; name: string; stage_type: string } | null;
+  can: { edit: boolean; move_next: boolean };
 }
 
 export interface CandidatePage { data: Candidate[]; total: number; page: number; per_page: number }
 
 export interface CandidateParams {
-  search?: string; recruitment_id?: string; status?: CandidateStatus; source_id?: string; applied_via?: CandidateAppliedVia; page: number; per_page: number;
+  search?: string; recruitment_id?: string; status?: CandidateStatus; source_id?: string; applied_via?: CandidateAppliedVia; active?: 'true'; page: number; per_page: number;
 }
 
 export interface CandidateInput {

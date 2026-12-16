@@ -5,8 +5,8 @@ export const INTERVIEW_STATUSES = ['scheduled', 'completed', 'cancelled'] as con
 export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
 
 /**
- * Recruitment → Interviews: a scheduled interview for a candidate, with its panel. "own" (any employee on the panel) sees and can only add
- * their rating/feedback and mark it done; scheduling, rescheduling, the panel and deleting are HR only.
+ * Recruitment → Interviews: a scheduled interview for a candidate, with its panel. HR schedules, reschedules and deletes; only a member of the
+ * panel gives rating/feedback (HR just reads it). The server says what the viewer may do on each row in `can`.
  */
 export interface Interview {
   id: number;
@@ -23,6 +23,7 @@ export interface Interview {
   panelist_ids: number[];
   panelist_names: string | null;
   created_at: string;
+  can: { edit: boolean; feedback: boolean; delete: boolean };
 }
 
 export interface InterviewPage { data: Interview[]; total: number; page: number; per_page: number }
@@ -31,6 +32,6 @@ export interface InterviewParams { candidate_id?: number; status?: InterviewStat
 
 export interface InterviewCreateInput { candidate_id: number; scheduled_at: string; mode: InterviewMode; location: string | null; panelist_ids: number[] }
 
-export interface InterviewUpdateInput extends Omit<InterviewCreateInput, 'candidate_id'> { status: InterviewStatus; rating: number | null; feedback: string | null }
+export interface InterviewUpdateInput extends Omit<InterviewCreateInput, 'candidate_id'> { status: 'scheduled' | 'cancelled' | 'completed' }
 
 export interface InterviewFeedbackInput { status: 'scheduled' | 'completed'; rating: number | null; feedback: string | null }

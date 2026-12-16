@@ -15,6 +15,7 @@ import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 import { mayEditCandidate, readOnlyReason, withCan } from './recruitment.candidate.rules.js';
+import { withNextSteps } from './recruitment.candidate.steps.js';
 
 const keys = PERMISSION_KEYS.candidate;
 
@@ -56,13 +57,14 @@ export const candidateService = {
   async list(access: ResolvedAccess, query: CandidateQuery, userId: number | null = null) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
-    return { data: rows.map(withCan(access, userId)), total, page: query.page, per_page: query.per_page };
+    return { data: await withNextSteps(access, ctx.employeeId, rows.map(withCan(access, userId))), total, page: query.page, per_page: query.per_page };
   },
 
   /** One candidate by id, within the viewer's scope. */
   async get(access: ResolvedAccess, id: number, userId: number | null = null) {
     const ctx = accessService.require(access, keys.view);
-    return withCan(access, userId)(await findOr404(ctx, id));
+    const [candidate] = await withNextSteps(access, ctx.employeeId, [withCan(access, userId)(await findOr404(ctx, id))]);
+    return candidate!;
   },
 
   /** Adds a candidate to an open recruitment's initial stage; requires a resume and a unique email per recruitment. */

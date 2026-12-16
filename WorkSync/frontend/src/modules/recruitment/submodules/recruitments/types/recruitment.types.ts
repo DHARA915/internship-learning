@@ -24,7 +24,7 @@ export interface Recruitment {
 export interface RecruitmentPage { data: Recruitment[]; total: number; page: number; per_page: number }
 
 export interface RecruitmentParams {
-  search?: string; status?: RecruitmentStatus; open_job_id?: string; page: number; per_page: number;
+  search?: string; status?: RecruitmentStatus; open_job_id?: string; /** `yes`: only recruitments whose job is published (the Recruitments tab). */ published?: 'yes'; page: number; per_page: number;
 }
 
 export interface RecruitmentCreateBody {

@@ -45,14 +45,15 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
   const viewed = rows.find((row) => row.id === viewing);
   const nextStageFor = (candidate: Candidate) => {
     const index = orderedStages.findIndex((stage) => stage.id === candidate.stage_id);
-    return index >= 0 ? orderedStages[index + 1] : undefined;
+    // "Cancelled" is a rejection with its own action, never "the next step".
+    return index >= 0 ? orderedStages.slice(index + 1).find((stage) => stage.stage_type !== 'cancelled') : undefined;
   };
 
   const moveTo = (candidate: Candidate, destination: RecruitmentStage) => {
     if (destination.id === candidate.stage_id) return;
     if (destination.stage_type === 'hired') { setHiring({ candidate, stageId: destination.id }); return; }
     if (destination.stage_type === 'cancelled') { setRejecting({ candidate, stageId: destination.id }); return; }
-    moveCandidate.mutate({ candidateId: candidate.id, body: { stage_id: destination.id } }, {
+    moveCandidate.mutate({ candidateId: candidate.id, body: { stage_id: destination.id, from_stage_id: candidate.stage_id } }, {
       onSuccess: () => toast.success(`"${candidate.name}" moved to ${destination.name}.`),
       onError: (error) => toast.error(error.message),
     });
@@ -68,7 +69,7 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
 
   const confirmHire = () => {
     if (!hiring) return;
-    moveCandidate.mutate({ candidateId: hiring.candidate.id, body: { stage_id: hiring.stageId } }, {
+    moveCandidate.mutate({ candidateId: hiring.candidate.id, body: { stage_id: hiring.stageId, from_stage_id: hiring.candidate.stage_id } }, {
       onSuccess: () => { toast.success(`"${hiring.candidate.name}" hired.`); setHiring(null); },
       onError: (error) => { toast.error(error.message); setHiring(null); },
     });

@@ -175,7 +175,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
           }) : reordering ? (
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onRowDragEnd}>
               <SortableContext items={dataTableProps.rows.map((row) => row.id)} strategy={verticalListSortingStrategy}>
-                {dataTableProps.rows.map((row) => <DraggableRow key={row.id} id={row.id} content={(attributes, listeners) => rowCells(row, dragHandle(attributes, listeners))} />)}
+                {dataTableProps.rows.map((row) => <DraggableRow key={row.id} id={row.id} onClick={dataTableProps.onRowClick && (() => dataTableProps.onRowClick?.(row))} content={(attributes, listeners) => rowCells(row, dragHandle(attributes, listeners))} />)}
               </SortableContext>
             </DndContext>
           ) : dataTableProps.rows.map(renderRow)}
@@ -186,10 +186,10 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
 }
 
 /** One row of a reordering table: its own `useSortable` so it can carry the drag transform while the others stay put. */
-function DraggableRow<Id extends number | string>({ id, content }: { id: Id; content: (attributes: ReturnType<typeof useSortable>['attributes'], listeners: ReturnType<typeof useSortable>['listeners']) => ReactNode }) {
+function DraggableRow<Id extends number | string>({ id, onClick, content }: { id: Id; onClick?: () => void; content: (attributes: ReturnType<typeof useSortable>['attributes'], listeners: ReturnType<typeof useSortable>['listeners']) => ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
-    <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('group', isDragging && 'relative z-10 bg-accent')}>
+    <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('group', onClick && 'cursor-pointer', isDragging && 'relative z-10 bg-accent')} onClick={onClick}>
       {content(attributes, listeners)}
     </tr>
   );

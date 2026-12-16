@@ -19,7 +19,7 @@ export function RejectCandidateDialog({ target, onClose }: { target: RejectTarge
 
   const submit = handleSubmit((values) => {
     if (!target) return;
-    moveCandidate.mutate({ candidateId: target.candidate.id, body: { stage_id: target.stageId, rejection_reason_id: Number(values.rejection_reason_id) } }, {
+    moveCandidate.mutate({ candidateId: target.candidate.id, body: { stage_id: target.stageId, from_stage_id: target.candidate.stage_id, rejection_reason_id: Number(values.rejection_reason_id) } }, {
       onSuccess: () => { toast.success(`"${target.candidate.name}" rejected.`); close(); },
       onError: (error) => { setServerErrors(error, setError); toast.error(error.message); },
     });

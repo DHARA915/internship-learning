@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, SquarePen, Trash2 } from 'lucide-react';
+import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
@@ -56,16 +56,15 @@ export function RecruitmentStagesPanel({ recruitmentId, can }: Props) {
       summary={<h3 className="mb-2 text-sm font-semibold">Pipeline Stages ({rows.length})</h3>}
       createLabel="Add Stage" onCreate={can.edit ? () => setForm({ mode: 'create', recruitmentId }) : undefined}
       rows={rows} loading={stages.isPending} error={stages.isError ? (stages.error as Error) : null} onRetry={() => void stages.refetch()}
-      primaryColumn={SEQUENCE_COLUMN} columns={[NAME_COLUMN, TYPE_COLUMN]}
+      primaryColumn={SEQUENCE_COLUMN} columns={[NAME_COLUMN, TYPE_COLUMN]} onRowClick={(stage) => setViewing(stage.id)}
       onReorderRows={can.edit ? reorder : undefined}
       emptyTitle="This recruitment has no stages yet."
-      rowActions={(stage) => (
+      rowActions={can.edit ? (stage) => (
         <>
-          <RowActionButton label={`View ${stage.name}`} onClick={() => setViewing(stage.id)}><Eye /></RowActionButton>
-          {can.edit && <RowActionButton label={`Edit ${stage.name}`} onClick={() => setForm({ mode: 'edit', stage })}><SquarePen /></RowActionButton>}
-          {can.edit && <RowActionButton tone="danger" label={`Delete ${stage.name}`} onClick={() => setDeleting(stage)}><Trash2 /></RowActionButton>}
+          <RowActionButton label={`Edit ${stage.name}`} onClick={() => setForm({ mode: 'edit', stage })}><SquarePen /></RowActionButton>
+          <RowActionButton tone="danger" label={`Delete ${stage.name}`} onClick={() => setDeleting(stage)}><Trash2 /></RowActionButton>
         </>
-      )}
+      ) : undefined}
     >
       {viewed && (
         <RecordDetailDialog title={viewed.name} onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)} layout="inline"

@@ -36,6 +36,8 @@ export const candidateQuerySchema = z.object({
   status: z.enum(CANDIDATE_STATUSES).optional().catch(undefined),
   source_id: optionalId,
   applied_via: z.enum(['public', 'manual']).optional().catch(undefined),
+  // `true` = only candidates still in the process (applied or in progress): who an interview can still be scheduled for.
+  active: z.enum(['true']).optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/http/apiError';
@@ -48,6 +48,16 @@ describe('Open recruitment', () => {
     expect(state.create).toHaveBeenCalledWith({
       title: 'Backend Engineer', description: null, start_date: expect.any(String), manager_ids: [], open_job_id: 9,
     }, expect.anything());
+  });
+
+  it('refuses a start date after the job\'s closing date and sends nothing', async () => {
+    render(<RecruitmentFormDialog target={CREATE_TARGET} onClose={onClose} />);
+    const start = screen.getByLabelText(/Start Date/);
+    expect(start).toHaveAttribute('max', '2027-03-01');
+    fireEvent.change(start, { target: { value: '2027-04-01' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/closing date/)).toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
   });
 
   it('shows the server\'s message under its field and stays open', async () => {

@@ -24,6 +24,7 @@ export const recruitmentRepository = {
     }
     if (filters.status) query.where('r.status', filters.status);
     if (filters.open_job_id) query.where('r.open_job_id', filters.open_job_id);
+    if (filters.published) query.where('j.is_published', true);
     const [counted, rows] = await Promise.all([
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('r.id').as('found')),
       query.clone().orderBy('r.created_at', 'desc').orderBy('r.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),

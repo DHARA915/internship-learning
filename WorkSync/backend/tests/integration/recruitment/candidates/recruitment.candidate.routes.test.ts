@@ -90,6 +90,13 @@ beforeEach(() => {
   candidates.findSkillZoneEntry.mockResolvedValue({ id: 1, candidate_id: 1 });
 });
 
+describe('Candidates: the dropdown of active candidates (Schedule Interview)', () => {
+  it('passes active=true on to the list so finished candidates are left out', async () => {
+    await (await allScope(VIEW)).get('/api/recruitment/candidates?active=true');
+    expect(candidates.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ active: 'true' }));
+  });
+});
+
 describe('Candidates: who may do what', () => {
   it('a viewer reads the list and the details; without the key the answer is 403', async () => {
     const list = await (await allScope(VIEW)).get('/api/recruitment/candidates');

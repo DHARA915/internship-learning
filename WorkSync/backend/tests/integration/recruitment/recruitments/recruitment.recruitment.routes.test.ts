@@ -185,6 +185,28 @@ describe('Recruitments: rules', () => {
     expect(unchanged.status).toBe(200);
   });
 
+  it('refuses a start date after the job\'s closing date, on create and on edit', async () => {
+    recruitments.openJob.mockResolvedValue({ id: 9, status: 'open', closing_date: '2027-03-01' });
+    const created = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, start_date: '2027-04-01' });
+    expect(created.status).toBe(422);
+    expect(created.body.errors.start_date).toMatch(/closing date/);
+
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, open_job_closing_date: '2027-03-01' });
+    const edited = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, start_date: '2027-04-01' });
+    expect(edited.status).toBe(422);
+    expect(edited.body.errors.start_date).toMatch(/closing date/);
+
+    const onTheDay = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, start_date: '2027-03-01' });
+    expect(onTheDay.status).toBe(200);
+  });
+
+  it('the Recruitments tab can ask for published jobs only (an unpublished job\'s recruitment is hidden there)', async () => {
+    await (await signedIn(VIEW)).get('/api/recruitment/recruitments?published=yes');
+    expect(recruitments.list).toHaveBeenLastCalledWith(expect.objectContaining({ published: 'yes' }));
+    await (await signedIn(VIEW)).get('/api/recruitment/recruitments');
+    expect(recruitments.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ published: 'yes' }));
+  });
+
   it('closing a recruitment records when', async () => {
     const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'closed' });
     expect(res.status).toBe(200);

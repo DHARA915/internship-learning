@@ -7,6 +7,7 @@ import {
   interviewCreateSchema, interviewFeedbackSchema, interviewUpdateSchema, type InterviewQuery,
 } from '../../validators/recruitment/recruitment.interview.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { Interview, InterviewRow } from '../../types/recruitment/recruitment.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 
@@ -19,6 +20,19 @@ async function findOr404(ctx: Parameters<typeof repo.findById>[1], id: number) {
   if (!interview) throw AppError.notFound(NOT_FOUND);
   return interview;
 }
+
+/**
+ * What the viewer may do with a row. Reschedule and cancel: HR with company-wide edit. Feedback: only someone on the interview's panel (an HR executive who is
+ * not on it only reads the feedback). Delete: the delete key.
+ */
+const withCan = (access: ResolvedAccess) => (interview: InterviewRow): Interview => ({
+  ...interview,
+  can: {
+    edit: accessService.scopeOf(access, keys.edit) === 'all' && interview.status === 'scheduled',
+    feedback: accessService.can(access, keys.edit) && interview.status !== 'cancelled' && access.employeeId !== null && interview.panelist_ids.includes(access.employeeId),
+    delete: accessService.can(access, keys.delete),
+  },
+});
 
 /** The chosen panel must all be active employees; anyone can be asked to interview a candidate, so no extra permission is needed. */
 async function checkPanelists(panelistIds: number[]) {
@@ -36,20 +50,21 @@ function checkScheduledAt(scheduledAt: string, previous?: string) {
 
 /**
  * Recruitment → Interviews: a scheduled interview for a candidate, with a panel of employees who take it. "own" (any employee on the panel) sees only
- * their own interviews and may only record the outcome (status, rating, feedback); scheduling, the panel and deleting are HR only (`keys.create/edit/delete`, scope "all").
+ * their own interviews. Scheduling, rescheduling, the panel and deleting are HR's (`keys.create/edit/delete`, scope "all"); the rating, the feedback and marking
+ * it completed are the panel's alone (`giveFeedback`): HR reads them and cannot write them, an interview's outcome being the interviewer's own word.
  */
 export const interviewService = {
   /** Lists interviews, scoped to the panel the viewer is on when their view scope is "own". */
   async list(access: ResolvedAccess, query: InterviewQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
-    return { data: rows, total, page: query.page, per_page: query.per_page };
+    return { data: rows.map(withCan(access)), total, page: query.page, per_page: query.per_page };
   },
 
   /** One interview, within the viewer's scope. */
   async get(access: ResolvedAccess, id: number) {
     const ctx = accessService.require(access, keys.view);
-    return findOr404(ctx, id);
+    return withCan(access)(await findOr404(ctx, id));
   },
 
   /** Schedules an interview for a candidate who has not already finished the hiring process. */
@@ -64,34 +79,41 @@ export const interviewService = {
     const id = await repo.create({ ...input, scheduled_at: new Date(input.scheduled_at) }, actor.userId);
     await audit(actor, 'interview', 'create', id, { candidate_id: input.candidate_id, scheduled_at: input.scheduled_at });
     recruitmentChanged();
-    return findOr404(undefined, id);
+    return withCan(actor.access)(await findOr404(undefined, id));
   },
 
-  /** HR reschedules, changes the panel, or records the outcome, of an interview that has not already been cancelled. */
+  /** HR reschedules an interview, changes its panel, or cancels it. Not the outcome: that is the panel's (`giveFeedback`). */
   async update(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
-    if (ctx.scope === 'own') return this.giveFeedback(actor, id, body);
+    if (ctx.scope !== 'all') throw AppError.forbidden("Only HR reschedules an interview. As a panel member you can give your feedback instead.");
     const before = await findOr404(ctx, id);
     if (before.status === 'cancelled') throw AppError.conflict('This interview was already cancelled. Schedule a new one instead.');
+    if (before.status === 'completed') throw AppError.conflict('This interview has already taken place, so it can\'t be rescheduled. Schedule a new one instead.');
     const input = interviewUpdateSchema.parse(body);
+    if (input.status === 'completed') {
+      throw invalid({ status: 'Only an interviewer marks an interview completed, by giving their feedback.' });
+    }
     checkScheduledAt(input.scheduled_at, before.scheduled_at);
     await checkPanelists(input.panelist_ids);
     await repo.update(id, { ...input, scheduled_at: new Date(input.scheduled_at) });
     await audit(actor, 'interview', 'update', id, { candidate_id: before.candidate_id, status: input.status });
     recruitmentChanged();
-    return findOr404(ctx, id);
+    return withCan(actor.access)(await findOr404(ctx, id));
   },
 
-  /** A panelist records the outcome of their own interview: status, rating and feedback only, nothing about the schedule or panel. */
+  /** A panel member records the outcome of the interview they take: status, rating and feedback only, nothing about the schedule or panel. Nobody else can. */
   async giveFeedback(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     const before = await findOr404(ctx, id);
+    if (actor.access.employeeId === null || !(await repo.isPanelist(id, actor.access.employeeId))) {
+      throw AppError.forbidden('Only the interviewers on this interview can give feedback. You can read the feedback they leave.');
+    }
     if (before.status === 'cancelled') throw AppError.conflict('This interview was cancelled, so there is nothing to give feedback on.');
     const input = interviewFeedbackSchema.parse(body);
     await repo.updateFeedback(id, input);
     await audit(actor, 'interview', 'feedback', id, { candidate_id: before.candidate_id, status: input.status });
     recruitmentChanged();
-    return findOr404(ctx, id);
+    return withCan(actor.access)(await findOr404(ctx, id));
   },
 
   /** Deletes an interview. */

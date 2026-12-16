@@ -123,7 +123,9 @@ export interface Candidate {
 }
 
 /** A candidate as the API returns it: `can.edit` says whether the signed-in person may change the details (not the stage, notes or skill zones). */
-export type CandidateView = Candidate & { can: { edit: boolean } };
+/** The stage a candidate would go to with "Move to next step" (null when there is none, or the candidate's process is finished). */
+export interface NextStage { id: number; name: string; stage_type: string }
+export type CandidateView = Candidate & { can: { edit: boolean; move_next: boolean }; next_stage: NextStage | null };
 
 /** Recruitment → Candidates: a note HR kept on a candidate. */
 export interface CandidateNote {
@@ -180,7 +182,7 @@ export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
  * Recruitment → Interviews: a scheduled interview for a candidate, with its panel. "own" (any employee asked to take it) sees and can only add
  * their rating/feedback and mark it done; scheduling, rescheduling, the panel and deleting are HR only.
  */
-export interface Interview {
+export interface InterviewRow {
   id: number;
   candidate_id: number;
   candidate_name: string;
@@ -196,6 +198,9 @@ export interface Interview {
   panelist_names: string | null;
   created_at: string;
 }
+
+/** An interview as the API returns it: `can` is what the signed-in person may do with this row (the server decides). */
+export type Interview = InterviewRow & { can: { edit: boolean; feedback: boolean; delete: boolean } };
 
 /** Recruitment → Dashboard: open jobs, applications, hires, the funnel (candidates by current stage type) and interviews. Company-wide (HR only). */
 export interface RecruitmentDashboard {

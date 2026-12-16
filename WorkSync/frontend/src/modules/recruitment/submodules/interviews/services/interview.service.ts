@@ -13,6 +13,6 @@ export const interviewService = {
   async get(id: number): Promise<Interview> { return (await httpClient.get<Interview>(api.interview(id))).data; },
   async create(input: InterviewCreateInput): Promise<Interview> { return (await httpClient.post<Interview>(api.interviews, input)).data; },
   async update(id: number, input: InterviewUpdateInput): Promise<Interview> { return (await httpClient.put<Interview>(api.interview(id), input)).data; },
-  async giveFeedback(id: number, input: InterviewFeedbackInput): Promise<Interview> { return (await httpClient.put<Interview>(api.interview(id), input)).data; },
+  async giveFeedback(id: number, input: InterviewFeedbackInput): Promise<Interview> { return (await httpClient.put<Interview>(api.interviewFeedback(id), input)).data; },
   async remove(id: number): Promise<void> { await httpClient.delete(api.interview(id)); },
 };

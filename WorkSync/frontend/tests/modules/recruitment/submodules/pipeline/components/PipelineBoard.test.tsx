@@ -99,7 +99,7 @@ describe('PipelineBoard', () => {
     render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     await userEvent.click(screen.getByText('Nina Patel'));
     await userEvent.click(await screen.findByRole('button', { name: 'Move to Screening' }));
-    expect(state.moveCandidate.mutate).toHaveBeenCalledWith({ candidateId: 1, body: { stage_id: 2 } }, expect.anything());
+    expect(state.moveCandidate.mutate).toHaveBeenCalledWith({ candidateId: 1, body: { stage_id: 2, from_stage_id: 1 } }, expect.anything());
   });
 
   it('the last stage\'s candidates have no "move to next stage" action', async () => {
@@ -187,5 +187,13 @@ describe('PipelineBoard: a stage manager (own scope) hands candidates on and rej
     await userEvent.click(screen.getByText('Nina Patel'));
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
   });
-});
 
+  it('"Move to" skips a Cancelled stage that sits right after the current one', async () => {
+    const CANCELLED_FIRST = [stage(), stage({ id: 4, name: 'Rejected', stage_type: 'cancelled', sequence: 2 }), stage({ id: 2, name: 'Screening', stage_type: 'test', sequence: 3 })];
+    state.board = { ...(state.board as object), stages: [CANCELLED_FIRST[0]], all_stages: CANCELLED_FIRST, candidates: [candidate()] };
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    expect(screen.getByRole('button', { name: 'Move to Screening' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move to Rejected' })).not.toBeInTheDocument();
+  });
+});

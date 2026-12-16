@@ -6,7 +6,7 @@ const { features, feature, keysOf } = moduleHelpers('recruitment');
 feature('Dashboard', 'dashboard', 'Recruitment Dashboard (open jobs, applications, hires, funnel, interviews)', ['view']);
 feature('Recruitment Pipeline', 'pipeline', 'Recruitment Pipeline (own = stages you manage; edit moves a candidate, approve hires or rejects)', ['view', 'edit', 'approve']);
 feature('Candidates', 'candidate', 'Candidates (own = candidates in the stages you manage)', ['view', 'create', 'edit', 'delete', 'export']);
-feature('Interviews', 'interview', 'Interviews (own = interviews you are asked to take; edit then only gives feedback)', ['view', 'create', 'edit', 'delete']);
+feature('Interviews', 'interview', 'Interviews (own = ones you take; edit = HR reschedules, a panel member gives feedback)', ['view', 'create', 'edit', 'delete']);
 feature('Open Recruitments', 'open_recruitment', 'Open Recruitments (applications from the public careers page)', ['view', 'edit', 'delete']);
 feature('Open Jobs', 'open_job', 'Open Jobs (the vacancies; publish puts one on the careers page)', ['view', 'create', 'edit', 'delete', 'publish']);
 feature('Recruitment', 'recruitment', 'Recruitments (a job, its stages and stage managers; manage = choose who runs it)', ['view', 'create', 'edit', 'delete', 'manage']);

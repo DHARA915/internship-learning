@@ -15,7 +15,7 @@ const onClose = vi.fn();
 const INTERVIEW: Interview = {
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
   scheduled_at: '2027-03-01T10:00', mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null,
-  panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '',
+  panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '', can: { edit: false, feedback: true, delete: false },
 };
 
 beforeEach(() => vi.clearAllMocks());

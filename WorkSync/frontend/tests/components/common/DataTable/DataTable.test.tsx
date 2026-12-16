@@ -49,6 +49,18 @@ describe('DataTable reordering', () => {
     expect(screen.getAllByLabelText('Drag to reorder')).toHaveLength(2);
     rerender(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} />);
     expect(screen.queryByLabelText('Drag to reorder')).not.toBeInTheDocument();
+  });
+
+  it('still calls onRowClick when a row is clicked while reordering is on', async () => {
+    const onRowClick = vi.fn();
+    render(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} onReorderRows={vi.fn()} onRowClick={onRowClick} />);
+    await userEvent.click(screen.getByText('Linus'));
+    expect(onRowClick).toHaveBeenCalledWith(rows[1]);
+  });
+
+  it('reordering rows are plain when no onRowClick is given', () => {
+    render(<DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} onReorderRows={vi.fn()} />);
+    expect(screen.getByText('Ada').closest('tr')).not.toHaveClass('cursor-pointer');
     // Dropping a row onto another (dnd-kit) needs real layout: covered by the browser e2e.
   });
 });

@@ -13,8 +13,10 @@ export const interviewController = {
   async get(req: Request, res: Response) { res.json(await interviewService.get(await loadAccess(req), idParam(req, 'Interview'))); },
   /** Schedules an interview for a candidate. */
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await interviewService.create(await actor(req), req.body)); },
-  /** HR reschedules, changes the panel, or records the outcome; a panelist may only record the outcome of their own interview. */
+  /** HR reschedules, changes the panel, or cancels. */
   async update(req: Request, res: Response) { res.json(await interviewService.update(await actor(req), idParam(req, 'Interview'), req.body)); },
+  /** A panel member's rating and feedback on their own interview. */
+  async giveFeedback(req: Request, res: Response) { res.json(await interviewService.giveFeedback(await actor(req), idParam(req, 'Interview'), req.body)); },
   /** Deletes an interview. */
   async remove(req: Request, res: Response) { res.json(await interviewService.remove(await actor(req), idParam(req, 'Interview'))); },
 };

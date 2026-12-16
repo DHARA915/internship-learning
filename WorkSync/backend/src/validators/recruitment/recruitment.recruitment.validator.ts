@@ -12,6 +12,8 @@ export const recruitmentQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(RECRUITMENT_STATUSES).optional().catch(undefined),
   open_job_id: optionalId,
+  // `yes` = only recruitments whose job is published (the Recruitments tab; an unpublished job's recruitment is not listed there).
+  published: z.enum(['yes']).optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });

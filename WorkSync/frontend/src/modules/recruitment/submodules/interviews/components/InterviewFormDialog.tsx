@@ -8,39 +8,42 @@ import { ControlledField, FormField, setServerErrors } from '@/components/common
 import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
+import { useCandidates } from '@/hooks/queries/recruitment/useCandidates';
 import { useInterviewMutations } from '@/hooks/queries/recruitment/useInterviews';
-import { INTERVIEW_MODE_OPTIONS, INTERVIEW_RATING_OPTIONS } from '../constants/interview.status';
+import { INTERVIEW_MODE_OPTIONS, INTERVIEW_STATUS_OPTIONS } from '../constants/interview.status';
 import { interviewSchema, type InterviewValues } from '../schemas/interview.schema';
 import type { Interview } from '../types/interview.types';
 
-export type InterviewFormTarget = { mode: 'create'; candidateId: number; candidateName: string } | { mode: 'edit'; interview: Interview } | null;
+/** `create` with a candidate: the candidate is fixed (opened from their details). `create` without one: pick any active candidate in the dropdown. */
+export type InterviewFormTarget = { mode: 'create'; candidate?: { id: number; name: string } } | { mode: 'edit'; interview: Interview } | null;
 
-const empty = (candidateId: number): InterviewValues => ({
-  candidate_id: String(candidateId), scheduled_date: '', scheduled_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled', rating: '', feedback: '',
+const empty = (candidateId: number | undefined): InterviewValues => ({
+  candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled',
 });
 const valuesOf = (interview: Interview): InterviewValues => {
   const [date = '', time = ''] = interview.scheduled_at.slice(0, 16).split('T');
   return {
     candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, mode: interview.mode, location: interview.location ?? '',
-    panelist_ids: interview.panelist_ids.map(String), status: interview.status, rating: interview.rating ? String(interview.rating) : '', feedback: interview.feedback ?? '',
+    panelist_ids: interview.panelist_ids.map(String), status: interview.status,
   };
 };
 
-/** HR schedules or reschedules an interview for a candidate, with its panel; can also record the outcome here. The candidate is fixed and never changes. */
+/** HR schedules or reschedules an interview with its panel (the same dialog from the Interviews page and a candidate's details). The outcome is never entered here: only a panelist gives feedback. */
 export function InterviewFormDialog({ target, onClose }: { target: InterviewFormTarget; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      {target && <Body key={target.mode === 'edit' ? target.interview.id : `create-${target.candidateId}`} target={target} onClose={onClose} />}
+      {target && <Body key={target.mode === 'edit' ? target.interview.id : `create-${target.candidate?.id ?? 'any'}`} target={target} onClose={onClose} />}
     </Dialog>
   );
 }
 
 function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.interview : null;
-  const candidateName = target.mode === 'edit' ? target.interview.candidate_name : target.candidateName;
-  const candidateId = target.mode === 'edit' ? target.interview.candidate_id : target.candidateId;
+  const fixedCandidate = target.mode === 'edit' ? { id: target.interview.candidate_id, name: target.interview.candidate_name } : target.candidate;
+  const candidates = useCandidates({ active: 'true', page: 1, per_page: 100 }, !fixedCandidate);
+  const candidateOptions = (candidates.data?.data ?? []).map((candidate) => ({ value: String(candidate.id), label: `${candidate.name} — ${candidate.recruitment_title}` }));
   const resolver = useMemo(() => zodResolver(interviewSchema(editing ? editing.scheduled_at.slice(0, 16) : null)), [editing]);
-  const { control, handleSubmit, setError } = useForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(candidateId) });
+  const { control, handleSubmit, setError } = useForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(fixedCandidate?.id) });
   const mutations = useInterviewMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.interview.create);
@@ -52,11 +55,11 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) {
-      mutations.update.mutate({ id: editing.id, body: { ...body, status: values.status, rating: values.rating ? Number(values.rating) : null, feedback: values.feedback.trim() || null } }, {
+      mutations.update.mutate({ id: editing.id, body: { ...body, status: values.status } }, {
         onSuccess: () => { toast.success('Interview updated.'); onClose(); }, onError: fail,
       });
     } else {
-      mutations.create.mutate({ candidate_id: candidateId, ...body }, { onSuccess: () => { toast.success('Interview scheduled.'); onClose(); }, onError: fail });
+      mutations.create.mutate({ candidate_id: Number(values.candidate_id), ...body }, { onSuccess: () => { toast.success('Interview scheduled.'); onClose(); }, onError: fail });
     }
   });
 
@@ -64,7 +67,9 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
     <DialogContent size="md" title={editing ? 'Reschedule Interview' : 'Schedule Interview'}
       footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
-        <FormField name="candidate" type="text" label="Candidate" value={candidateName} disabled className="sm:col-span-2" />
+        {fixedCandidate
+          ? <FormField name="candidate" type="text" label="Candidate" value={fixedCandidate.name} disabled className="sm:col-span-2" />
+          : <ControlledField control={control} name="candidate_id" type="select" label="Candidate" required options={candidateOptions} placeholder={candidates.isPending ? 'Loading candidates…' : 'Select candidate'} className="sm:col-span-2" />}
         <ControlledField control={control} name="scheduled_date" type="date" label="Date" required />
         <ControlledField control={control} name="scheduled_time" type="time" label="Time" required />
         <ControlledField control={control} name="mode" type="select" label="Mode" required options={INTERVIEW_MODE_OPTIONS} placeholder="Select mode" />
@@ -74,12 +79,8 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
             helperText="They take this interview and later give their rating and feedback." />
         )} />
         {editing && (
-          <>
-            <ControlledField control={control} name="status" type="select" label="Status" required
-              options={[{ value: 'scheduled', label: 'Scheduled' }, { value: 'completed', label: 'Completed' }, { value: 'cancelled', label: 'Cancelled' }]} />
-            <ControlledField control={control} name="rating" type="select" label="Rating" options={INTERVIEW_RATING_OPTIONS} placeholder="Not rated yet" />
-            <ControlledField control={control} name="feedback" type="textarea" label="Feedback" rows={3} maxLength={2000} className="sm:col-span-2" />
-          </>
+          <ControlledField control={control} name="status" type="select" label="Status" required className="sm:col-span-2"
+            options={INTERVIEW_STATUS_OPTIONS.filter((option) => option.value !== 'completed')} />
         )}
         <Button variant="bare" type="submit" className="hidden" />
       </form>
