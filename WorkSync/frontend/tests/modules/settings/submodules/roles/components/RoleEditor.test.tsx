@@ -76,3 +76,79 @@ describe('Role editor', () => {
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Role editor: finding a permission', () => {
+  const bigCatalog: RoleCatalog = {
+    modules: [{ key: 'leave', label: 'Leave' }, { key: 'recruitment', label: 'Recruitment' }],
+    actions: [{ key: 'view', label: 'View' }, { key: 'create', label: 'Create' }],
+    features: [
+      { module: 'leave', submodule: 'Holidays', feature: 'holiday', label: 'Holidays', actions: ['view', 'create'] },
+      { module: 'leave', submodule: 'Leave Types', feature: 'leave_type', label: 'Leave Types', actions: ['view', 'create'] },
+      { module: 'recruitment', submodule: 'Candidates', feature: 'candidate', label: 'Candidates', actions: ['view', 'create'] },
+      { module: 'recruitment', submodule: 'Skill Zone', feature: 'skill_zone', label: 'Skill Zone', actions: ['view'] },
+    ],
+    scopes: ['own', 'all'], field_groups: ['personal', 'sensitive'],
+  };
+  const showBig = () => render(<RoleEditor role={role} roles={[role]} catalog={bigCatalog} onDeleted={vi.fn()} />);
+  // Modules start open and submodules closed: open them all so the rows can be looked for.
+  const expandAll = () => userEvent.click(screen.getByRole('button', { name: /Expand all/ }));
+
+  it('has a chip per module with how many of its permissions are granted, and "All modules"', () => {
+    showBig();
+    expect(screen.getByRole('tab', { name: 'All modules' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /^Leave\s*1\/4$/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Recruitment\s*0\/3$/ })).toBeInTheDocument();
+  });
+
+  it('a module chip shows only that module, opened, and All modules brings everything back', async () => {
+    showBig();
+    await userEvent.click(screen.getByRole('tab', { name: /^Recruitment/ }));
+    expect(screen.getByLabelText('Candidates: View')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Holidays: View')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'All modules' }));
+    await expandAll();
+    expect(screen.getByLabelText('Holidays: View')).toBeInTheDocument();
+  });
+
+  it('searching by a module, submodule or feature name keeps only what matches', async () => {
+    showBig();
+    await userEvent.type(screen.getByRole('searchbox'), 'skill');
+    expect(screen.getByLabelText('Skill Zone: View')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Candidates: View')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Holidays: View')).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.type(screen.getByRole('searchbox'), 'leave');
+    expect(screen.getByLabelText('Holidays: View')).toBeInTheDocument();
+    expect(screen.getByLabelText('Leave Types: View')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Candidates: View')).not.toBeInTheDocument();
+  });
+
+  it('"Granted only" lists just the features this role has something in', async () => {
+    showBig();
+    await userEvent.click(screen.getByRole('switch', { name: 'Granted only' }));
+    expect(screen.getByLabelText('Holidays: View')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Leave Types: View')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Candidates: View')).not.toBeInTheDocument();
+  });
+
+  it('says so when nothing matches, and Clear brings the list back', async () => {
+    showBig();
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+    expect(screen.getByText('No permission matches "zzz"')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+    expect(screen.getByRole('tab', { name: 'All modules' })).toHaveAttribute('aria-selected', 'true');
+    await expandAll();
+    expect(screen.getByLabelText('Holidays: View')).toBeInTheDocument();
+  });
+
+  it('searching never changes the role: a grant made, then hidden by a search, is still saved', async () => {
+    showBig();
+    await expandAll();
+    await userEvent.selectOptions(screen.getByLabelText('Candidates: Create'), 'own');
+    await userEvent.type(screen.getByRole('searchbox'), 'holiday');
+    expect(screen.queryByLabelText('Candidates: Create')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    expect(state.update.mock.calls[0]?.[0].input.grants).toEqual([{ key: 'leave.holiday.view', scope: 'all' }, { key: 'recruitment.candidate.create', scope: 'own' }]);
+  });
+});
+

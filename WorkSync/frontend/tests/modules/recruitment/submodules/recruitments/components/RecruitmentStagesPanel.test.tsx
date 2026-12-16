@@ -16,8 +16,9 @@ vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
     createStage: { mutate: state.createStage, isPending: false }, updateStage: { mutate: state.updateStage, isPending: false },
   }),
   useStageUsage: () => ({ data: state.stageUsage, isPending: false }),
+  useStageManagerCandidates: () => ({ data: [] }),
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
+vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 3, name: 'Daniel Nguyen' }, { id: 4, name: 'Priya Rao' }] }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
@@ -63,3 +64,42 @@ describe('RecruitmentStagesPanel: deleting a stage', () => {
     expect(screen.queryByRole('button', { name: 'Delete Applied' })).not.toBeInTheDocument();
   });
 });
+
+describe('RecruitmentStagesPanel: the list and viewing a stage', () => {
+  it('shows Order, Stage Name and Type (no Managers column), the name before the type', () => {
+    state.stages = [{ ...STAGE, manager_ids: [3] }];
+    render(<RecruitmentStagesPanel recruitmentId={9} can={CAN} />);
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
+    expect(headers).toEqual(expect.arrayContaining(['Order', 'Stage Name', 'Type']));
+    expect(headers).not.toContain('Managers');
+    expect(headers.indexOf('Stage Name')).toBeLessThan(headers.indexOf('Type'));
+  });
+
+  it('the eye icon (before Edit) opens the stage in view mode, with its managers by name', async () => {
+    state.stages = [{ ...STAGE, manager_ids: [3, 4] }];
+    render(<RecruitmentStagesPanel recruitmentId={9} can={CAN} />);
+    const labels = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')).filter((label) => /Applied/.test(label ?? ''));
+    expect(labels).toEqual(['View Applied', 'Edit Applied', 'Delete Applied']);
+    await userEvent.click(screen.getByRole('button', { name: 'View Applied' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Applied' });
+    expect(dialog).toHaveTextContent('Stage Name :Applied');
+    expect(dialog).toHaveTextContent('Stage Managers :Daniel Nguyen, Priya Rao');
+  });
+
+  it('Edit inside the view opens the form', async () => {
+    render(<RecruitmentStagesPanel recruitmentId={9} can={CAN} />);
+    await userEvent.click(screen.getByRole('button', { name: 'View Applied' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('dialog', { name: 'Update Stage' })).toBeInTheDocument();
+  });
+
+  it('a viewer without edit still gets the eye, and no Edit or Delete', async () => {
+    render(<RecruitmentStagesPanel recruitmentId={9} can={{ create: false, edit: false, delete: false }} />);
+    expect(screen.queryByRole('button', { name: 'Edit Applied' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'View Applied' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Applied' });
+    expect(dialog).toHaveTextContent('Stage Managers :None');
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+});
+

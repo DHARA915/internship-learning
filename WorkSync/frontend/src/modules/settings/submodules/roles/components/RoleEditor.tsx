@@ -2,14 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, LoaderCircle, Lock, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, LoaderCircle, Lock, SearchX, Trash2 } from 'lucide-react';
 import type { FieldAccess, FieldGroup, Scope } from '@/modules/auth';
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useRoleMutations } from '@/hooks/queries/settings/useRoles';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/select';
-import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
+import { EmptyState } from '@/components/common/EmptyState';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
 import {
@@ -82,6 +84,38 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
     return { granted: keys.filter((currentKeys) => grants[currentKeys] || inherited.grants[currentKeys]).length, total: keys.length };
   };
 
+  // Finding a permission: a search box (module, submodule or feature name), one chip per module, and "granted only" to see what this role can do.
+  // Filtering only hides rows: every value stays in the form, so nothing is lost or changed by searching.
+  const [query, setQuery] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('all');
+  const [grantedOnly, setGrantedOnly] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const defaultOpen = () => new Set(modules.map((module) => module.module));
+  const isGranted = (feature: FeatureDef) => feature.actions.some((action) => { const key = `${feature.module}.${feature.feature}.${action}`; return grants[key] || inherited.grants[key]; });
+  const visible = modules.filter((module) => moduleFilter === 'all' || module.module === moduleFilter).map(({ module: mod, subs }) => {
+    const moduleMatches = !!needle && (moduleLabel[mod] ?? mod).toLowerCase().includes(needle);
+    return {
+      module: mod,
+      // The counts beside a heading are always out of the whole module / submodule, not just what the search leaves showing.
+      allFeatures: subs.flatMap((sub) => sub.features),
+      subs: subs.map(({ name, features }) => {
+        const subMatches = !!needle && name.toLowerCase().includes(needle);
+        return {
+          name,
+          allFeatures: features,
+          features: features.filter((feature) => (!needle || moduleMatches || subMatches || feature.label.toLowerCase().includes(needle)) && (!grantedOnly || isGranted(feature))),
+        };
+      }).filter((sub) => sub.features.length > 0),
+    };
+  }).filter((module) => module.subs.length > 0);
+  // While searching or narrowing, everything that matches is shown open; clearing goes back to the usual view.
+  const narrow = (nextQuery: string, nextGrantedOnly: boolean, nextModule: string) => {
+    setQuery(nextQuery); setGrantedOnly(nextGrantedOnly); setModuleFilter(nextModule);
+    if (nextQuery.trim() || nextGrantedOnly) setOpen(new Set(allGroups));
+    else if (nextModule !== 'all') setOpen(new Set(allGroups.filter((group) => group === nextModule || group.startsWith(`${nextModule}/`))));
+    else setOpen(defaultOpen());
+  };
+
   const featureRow = (featureDef: FeatureDef, indent: boolean) => (
     <tr key={featureDef.feature} className="border-t border-border">
       <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', indent ? 'pl-10' : 'pl-7')}>{featureDef.label}</th>
@@ -142,6 +176,25 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
             <Button size="sm" variant="ghost" onClick={() => setOpen(new Set())}><ChevronsDownUp className="size-3.5" /> Collapse all</Button>
           </div>
         </div>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+          <FormField type="search" name="permission-search" value={query} placeholder="Search module, submodule or permission…" inputClassName="sm:w-80"
+            onChange={(text) => narrow(text, grantedOnly, moduleFilter)} />
+          <FormField type="switch" name="granted-only" label="Granted only" value={grantedOnly} onChange={(checked) => narrow(query, checked, moduleFilter)} />
+        </div>
+        <Tabs value={moduleFilter} onValueChange={(value) => narrow(query, grantedOnly, value)}>
+          <TabsList look="sub" aria-label="Show the permissions of one module">
+            <TabsTrigger look="sub" value="all">All modules</TabsTrigger>
+            {modules.map(({ module: mod, subs }) => {
+              const count = countOf(subs.flatMap((sub) => sub.features));
+              return (
+                <TabsTrigger key={mod} look="sub" value={mod}>
+                  {moduleLabel[mod] ?? mod}
+                  <Badge tone={count.granted ? 'accent' : 'neutral'} size="xs">{count.granted}/{count.total}</Badge>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
         <p className="text-xs text-muted-foreground">
           Pick how far each action reaches. <b>Own</b> = their own record · <b>Direct reports</b> / <b>All reports</b> = their team · <b>Everyone</b> = all employees.
           {parent && <> Greyed values come from <b>{parent.name}</b>.</>} Click a module or submodule to expand or collapse it.
@@ -154,19 +207,19 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
                 {actions.map((action) => <th key={action} scope="col" className="px-2 py-2 font-semibold">{actionLabel[action] ?? action}</th>)}
               </tr>
             </thead>
-            {modules.map(({ module: mod, subs }) => {
+            {visible.map(({ module: mod, allFeatures, subs }) => {
               const modOpen = open.has(mod);
               return (
                 <tbody key={mod}>
                   <GroupRow level="module" label={moduleLabel[mod] ?? mod} open={modOpen} onToggle={() => toggle(mod)} span={actions.length + 1}
-                    count={countOf(subs.flatMap((sub) => sub.features))} />
-                  {modOpen && subs.flatMap(({ name, features }) => {
+                    count={countOf(allFeatures)} />
+                  {modOpen && subs.flatMap(({ name, features, allFeatures: subFeatures }) => {
                     // A submodule that is a single page (Organization Chart) is one row, without its own heading.
                     if (features.length === 1 && features[0]!.label === name) return [featureRow(features[0]!, false)];
                     const id = `${mod}/${name}`;
                     return [
                       <GroupRow key={`sub-${id}`} level="submodule" label={name} open={open.has(id)} onToggle={() => toggle(id)} span={actions.length + 1}
-                        count={countOf(features)} />,
+                        count={countOf(subFeatures)} />,
                       ...(open.has(id) ? features.map((feature) => featureRow(feature, true)) : []),
                     ];
                   })}
@@ -175,6 +228,11 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
             })}
           </table>
         </div>
+        {visible.length === 0 && (
+          <EmptyState icon={SearchX} title={needle ? `No permission matches "${query.trim()}"` : 'This role has no permissions granted yet'}>
+            {(needle || grantedOnly) && <Button variant="link" onClick={() => narrow('', false, 'all')}>Clear search and filters</Button>}
+          </EmptyState>
+        )}
       </section>
 
       <section aria-labelledby="fields-heading" className="space-y-2">
