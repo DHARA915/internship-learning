@@ -10,7 +10,7 @@ import type { Recruitment } from '@/modules/recruitment';
 const state = vi.hoisted(() => ({
   create: vi.fn(), update: vi.fn(), manage: true, savedStages: [] as unknown[],
   options: {
-    jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01', is_published: true }, { id: 12, title: 'QA Engineer', vacancies: 3, closing_date: '2027-06-30', is_published: false }],
+    jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01' }, { id: 12, title: 'QA Engineer', vacancies: 3, closing_date: '2027-06-30' }],
     stage_templates: [{ name: 'Applied', stage_type: 'initial' }, { name: 'Interview', stage_type: 'interview' }, { name: 'Hired', stage_type: 'hired' }],
   },
 }));
@@ -138,11 +138,11 @@ describe('Edit recruitment', () => {
 });
 
 describe('Open recruitment from the Recruitments tab (no job fixed)', () => {
-  it('asks which job, offering only the open jobs that have no recruitment yet', async () => {
+  it('asks which job, offering only the published open jobs that have no recruitment yet (the server decides which; the form lists what it is given)', async () => {
     render(<RecruitmentFormDialog target={FROM_TAB} onClose={onClose} />);
     await userEvent.click(screen.getByRole('combobox', { name: /Open Job/ }));
     expect(await screen.findByRole('option', { name: 'Backend Engineer' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'QA Engineer (not published)' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'QA Engineer' })).toBeInTheDocument();
     expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 
@@ -156,7 +156,7 @@ describe('Open recruitment from the Recruitments tab (no job fixed)', () => {
   it('choosing a job fills the title, vacancies and the job\'s closing date, and sends that job', async () => {
     render(<RecruitmentFormDialog target={FROM_TAB} onClose={onClose} />);
     await userEvent.click(screen.getByRole('combobox', { name: /Open Job/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'QA Engineer (not published)' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'QA Engineer' }));
     expect(screen.getByLabelText(/Title/)).toHaveValue('QA Engineer');
     expect(screen.getByLabelText(/Vacancies/)).toHaveValue('3');
     expect(screen.getByLabelText(/Application Deadline/)).toHaveValue('Jun. 30, 2027');
@@ -168,7 +168,7 @@ describe('Open recruitment from the Recruitments tab (no job fixed)', () => {
     render(<RecruitmentFormDialog target={FROM_TAB} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText(/Title/), 'Campus Hiring 2027');
     await userEvent.click(screen.getByRole('combobox', { name: /Open Job/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'QA Engineer (not published)' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'QA Engineer' }));
     expect(screen.getByLabelText(/Title/)).toHaveValue('Campus Hiring 2027');
   });
 

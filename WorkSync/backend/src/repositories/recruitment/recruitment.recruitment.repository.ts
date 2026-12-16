@@ -79,10 +79,10 @@ export const recruitmentRepository = {
     });
   },
 
-  /** Open jobs a recruitment can still be opened for: Open, and with no recruitment yet (a job has only one, ever). */
-  async openableJobs(): Promise<{ id: number; title: string; vacancies: number; closing_date: string | null; is_published: boolean }[]> {
-    return db('open_jobs as j').where('j.status', 'open').whereNotExists(db('recruitments as r').whereRaw('r.open_job_id = j.id'))
-      .orderBy('j.title').select('j.id', 'j.title', 'j.vacancies', 'j.closing_date', 'j.is_published');
+  /** Open jobs a recruitment can still be opened for from the Recruitments tab: Open, published, and with no recruitment yet (a job has only one, ever). */
+  async openableJobs(): Promise<{ id: number; title: string; vacancies: number; closing_date: string | null }[]> {
+    return db('open_jobs as j').where('j.status', 'open').where('j.is_published', true).whereNotExists(db('recruitments as r').whereRaw('r.open_job_id = j.id'))
+      .orderBy('j.title').select('j.id', 'j.title', 'j.vacancies', 'j.closing_date');
   },
 
   /** The standard stages a new recruitment's pipeline starts from, in order. */

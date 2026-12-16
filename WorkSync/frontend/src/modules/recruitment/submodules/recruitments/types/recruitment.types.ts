@@ -40,7 +40,7 @@ export interface RecruitmentUpdateBody {
 
 /** What the Open Recruitment form offers: the open jobs still without a recruitment, and the Stage Templates its pipeline starts from. */
 export interface RecruitmentFormOptions {
-  jobs: { id: number; title: string; vacancies: number; closing_date: string | null; is_published: boolean }[];
+  jobs: { id: number; title: string; vacancies: number; closing_date: string | null }[];
   stage_templates: { name: string; stage_type: StageType }[];
 }
 

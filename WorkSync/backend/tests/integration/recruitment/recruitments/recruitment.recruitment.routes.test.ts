@@ -428,11 +428,11 @@ describe('Recruitments: the pipeline written in the form', () => {
 
 describe('Recruitments: form options for Open Recruitment', () => {
   it('lists the open jobs without a recruitment and the stage templates, for whoever may open one', async () => {
-    recruitments.openableJobs.mockResolvedValue([{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01', is_published: true }]);
+    recruitments.openableJobs.mockResolvedValue([{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01' }]);
     recruitments.stageTemplates.mockResolvedValue([{ name: 'Applied', stage_type: 'initial' }]);
     const res = await (await signedIn(CREATE)).get('/api/recruitment/recruitments/form-options');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01', is_published: true }], stage_templates: [{ name: 'Applied', stage_type: 'initial' }] });
+    expect(res.body).toEqual({ jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01' }], stage_templates: [{ name: 'Applied', stage_type: 'initial' }] });
   });
 
   it('is refused without the create key', async () => {

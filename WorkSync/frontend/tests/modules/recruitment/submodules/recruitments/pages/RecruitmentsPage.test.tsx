@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitments: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
-  useRecruitmentFormOptions: () => ({ data: { jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: null, is_published: true }], stage_templates: [{ name: 'Applied', stage_type: 'initial' }] }, isPending: false }),
+  useRecruitmentFormOptions: () => ({ data: { jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: null }], stage_templates: [{ name: 'Applied', stage_type: 'initial' }] }, isPending: false }),
   useStageManagerCandidates: () => ({ data: [] }),
   useRecruitmentStages: () => ({ data: state.stages, isPending: false, isError: false, refetch: vi.fn() }),
   useRecruitmentMutations: () => ({

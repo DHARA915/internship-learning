@@ -81,7 +81,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const mayChooseManagers = can(PERMISSIONS.recruitment.manage);
   const currentManagerIds = editing ? editing.manager_ids : [];
   const managerNames = employees.filter((employee) => currentManagerIds.includes(employee.id)).map((employee) => employee.name).join(', ');
-  const jobOptions = (options.data?.jobs ?? []).map((job) => ({ value: String(job.id), label: job.is_published ? job.title : `${job.title} (not published)` }));
+  const jobOptions = (options.data?.jobs ?? []).map((job) => ({ value: String(job.id), label: job.title }));
 
   const submit = handleSubmit((values) => {
     const base = {
@@ -93,13 +93,7 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
     if (editing) mutations.update.mutate({ id: editing.id, body: base },
       { onSuccess: () => { toast.success(`"${base.title}" updated.`); onClose(); }, onError: fail });
     else mutations.create.mutate({ ...base, open_job_id: Number(values.open_job_id) },
-      {
-        onSuccess: () => {
-          toast.success(`"${base.title}" opened.${chosenJob && !chosenJob.is_published ? ' Its job is not published yet, so it stays out of this list (and the careers page) until you publish the job.' : ''}`);
-          onClose();
-        },
-        onError: fail,
-      });
+      { onSuccess: () => { toast.success(`"${base.title}" opened.`); onClose(); }, onError: fail });
   });
 
   return (
@@ -108,8 +102,8 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         {!editing && !fixedJob && (
           <ControlledField control={control} name="open_job_id" type="select" label="Open Job" required options={jobOptions} className="sm:col-span-2"
-            placeholder={options.isPending ? 'Loading open jobs…' : jobOptions.length ? 'Select the open job' : 'No open job without a recruitment'}
-            helperText="Only open jobs that have no recruitment yet (a job has one, ever). A job that is not published stays out of the Recruitments list until it is."
+            placeholder={options.isPending ? 'Loading open jobs…' : jobOptions.length ? 'Select the open job' : 'No published open job without a recruitment'}
+            helperText="Only published open jobs that have no recruitment yet (a job has one, ever). Publish a job in Open Jobs to see it here."
             onValueChange={(value) => {
               const job = options.data?.jobs.find((candidate) => String(candidate.id) === value);
               const previous = options.data?.jobs.find((candidate) => String(candidate.id) === chosenJobId);
