@@ -9,6 +9,11 @@ export const SCOPE_LABEL: Record<Scope, string> = {
   all: 'Everyone',
 };
 
+/** What a permission cell shows, short enough for a narrow column (the full name is in the menu and the tooltip). */
+export const SCOPE_SHORT: Record<Scope, string> = {
+  own: 'Own', direct_reports: 'Direct', all_reports: 'Team', department: 'Dept', company: 'Company', all: 'All',
+};
+
 export const SCOPE_ORDER: Scope[] = ['own', 'direct_reports', 'all_reports', 'department', 'company', 'all'];
 export const scopeRank = (scope: Scope | null | undefined) => (scope ? SCOPE_ORDER.indexOf(scope) : -1);
 

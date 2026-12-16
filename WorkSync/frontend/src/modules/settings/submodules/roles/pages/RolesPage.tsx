@@ -6,7 +6,7 @@ import { useRoles } from '@/hooks/queries/settings/useRoles';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { FormField } from '@/components/common/form-field';
 import { RoleEditor } from '../components/RoleEditor';
 import { CreateRoleDialog } from '../components/CreateRoleDialog';
 
@@ -34,27 +34,19 @@ export default function RolesPage() {
       {isPending ? <PageLoader inline /> : isError ? (
         <EmptyState title={(error as Error).message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <nav aria-label="Roles" className="rounded-xl bg-card p-2 shadow-card">
-            <ul className="space-y-1">
-              {roles.map((role) => (
-                <li key={role.id}>
-                  <Button variant="bare" type="button" onClick={() => setSelectedId(role.id)} aria-current={selected?.id === role.id ? 'true' : undefined}
-                    className={cn('flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors',
-                      selected?.id === role.id ? 'bg-accent font-semibold text-primary' : 'hover:bg-muted')}>
-                    <span className="min-w-0 truncate">{role.name}</span>
-                    <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground" title={role.auto_rule ? 'Given automatically' : `${role.user_count} active logins`}>
-                      {role.auto_rule ? 'Auto' : <><Users className="size-3" />{role.user_count}</>}
-                    </span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="rounded-xl bg-card p-5 shadow-card">
-            {selected && data && <RoleEditor key={`${selected.id}-${JSON.stringify(selected.grants)}`} role={selected} roles={roles} catalog={data.catalog}
-              onDeleted={() => setSelectedId(null)} />}
+        <div className="rounded-xl bg-card p-5 shadow-card">
+          {/* Roles are picked here, so the permissions below have the whole width of the page. */}
+          <div className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-border pb-5">
+            <FormField type="select" name="role" label="Role" className="w-full sm:w-72" clearable={false} value={selected ? String(selected.id) : ''}
+              options={roles.map((role) => ({ value: String(role.id), label: role.name }))} onChange={(value) => value && setSelectedId(Number(value))} />
+            {selected && (
+              <p className="flex items-center gap-1 pb-2 text-xs text-muted-foreground">
+                {selected.auto_rule ? 'Given automatically' : <><Users className="size-3" /> {selected.user_count} active {selected.user_count === 1 ? 'login' : 'logins'}</>}
+              </p>
+            )}
           </div>
+          {selected && data && <RoleEditor key={`${selected.id}-${JSON.stringify(selected.grants)}`} role={selected} roles={roles} catalog={data.catalog}
+            onDeleted={() => setSelectedId(null)} />}
         </div>
       )}
 

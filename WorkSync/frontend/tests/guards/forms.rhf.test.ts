@@ -13,7 +13,7 @@ const SINGLE_CONTROLS = new Set([
   'modules/recruitment/submodules/pipeline/pages/PipelinePage.tsx',
   'modules/assets/submodules/assets/components/AssetItemsPanel.tsx',
   'modules/employee/submodules/policies-discipline/components/faq/FaqTagFilter.tsx', 'modules/payroll/submodules/contracts/constants/columns.tsx',
-  'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
+  'modules/settings/submodules/roles/pages/RolesPage.tsx', 'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
   // The field components themselves.
   'components/common/form-field/FormField.tsx', 'components/common/form-field/FieldWrapper.tsx',
 ]);

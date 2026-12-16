@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { Check, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, LoaderCircle, Lock, SearchX, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, LoaderCircle, Lock, SearchX, Trash2 } from 'lucide-react';
 import type { FieldAccess, FieldGroup, Scope } from '@/modules/auth';
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useRoleMutations } from '@/hooks/queries/settings/useRoles';
@@ -15,7 +15,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { cn } from '@/lib/cn';
 import {
-  FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, SCOPE_LABEL, SCOPE_ORDER, scopeRank,
+  FIELD_ACCESS_LABEL, FIELD_ACCESS_ORDER, FIELD_GROUP_LABEL, SCOPE_LABEL, SCOPE_ORDER, SCOPE_SHORT, scopeRank,
 } from '../constants/role.labels';
 import { roleEditorSchema, type RoleEditorValues } from '../schemas/role.schema';
 import type { FeatureDef, Role, RoleCatalog } from '../types/role.types';
@@ -98,6 +98,8 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
       module: mod,
       // The counts beside a heading are always out of the whole module / submodule, not just what the search leaves showing.
       allFeatures: subs.flatMap((sub) => sub.features),
+      // Each module's table has only the columns its own features use (Settings: View, Create, Edit, Delete), so it fits the page without scrolling sideways.
+      columns: actions.filter((action) => subs.some((sub) => sub.features.some((feature) => feature.actions.includes(action)))),
       subs: subs.map(({ name, features }) => {
         const subMatches = !!needle && name.toLowerCase().includes(needle);
         return {
@@ -116,24 +118,33 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
     else setOpen(defaultOpen());
   };
 
-  const featureRow = (featureDef: FeatureDef, indent: boolean) => (
+  const featureRow = (featureDef: FeatureDef, indent: boolean, columns: string[]) => (
     <tr key={featureDef.feature} className="border-t border-border">
-      <th scope="row" className={cn('sticky left-0 z-[1] bg-card py-1.5 pr-3 text-left font-medium whitespace-nowrap', indent ? 'pl-10' : 'pl-7')}>{featureDef.label}</th>
-      {actions.map((action) => {
+      <th scope="row" className={cn('bg-card py-1.5 pr-3 text-left font-medium break-words max-lg:sticky max-lg:left-0 max-lg:z-[1]', indent ? 'pl-10' : 'pl-7')}>{featureDef.label}</th>
+      {columns.map((action) => {
         if (!featureDef.actions.includes(action)) return <td key={action} className="px-2 py-1.5" />;
         const key = `${featureDef.module}.${featureDef.feature}.${action}`;
         const from = inherited.grants[key];
         const mine = maxScope(key);
         return (
-          <td key={action} className="px-2 py-1.5">
-            <Select size="sm" aria-label={`${featureDef.label}: ${actionLabel[action] ?? action}`} value={grants[key] ?? ''} disabled={readOnly}
-              onChange={(event) => setGrant(key, event.target.value)}
-              className={cn('min-w-[118px]', !grants[key] && 'text-muted-foreground', grants[key] && 'border-primary-line text-primary')}>
-              <option value="">{from ? `${SCOPE_LABEL[from]} (inherited)` : '—'}</option>
-              {SCOPE_ORDER.map((scope) => (
-                <option key={scope} value={scope} disabled={scopeRank(scope) > scopeRank(mine) || scopeRank(scope) <= scopeRank(from)}>{SCOPE_LABEL[scope]}</option>
-              ))}
-            </Select>
+          <td key={action} className="px-1 py-1.5">
+            {/* The real <select> sits invisibly over a short label, so the cell fits a narrow column and still opens the full list of scopes. */}
+            <span className="relative block">
+              <Select size="sm" aria-label={`${featureDef.label}: ${actionLabel[action] ?? action}`} value={grants[key] ?? ''} disabled={readOnly}
+                title={grants[key] ? SCOPE_LABEL[grants[key]] : from ? `${SCOPE_LABEL[from]}, from ${parent?.name ?? 'the parent role'}` : 'Not granted'}
+                onChange={(event) => setGrant(key, event.target.value)}
+                className="peer absolute inset-0 z-[1] h-full cursor-pointer border-0 p-0 opacity-0 disabled:cursor-default disabled:opacity-0">
+                <option value="">{from ? `↑ ${SCOPE_LABEL[from]}` : '—'}</option>
+                {SCOPE_ORDER.map((scope) => (
+                  <option key={scope} value={scope} disabled={scopeRank(scope) > scopeRank(mine) || scopeRank(scope) <= scopeRank(from)}>{SCOPE_LABEL[scope]}</option>
+                ))}
+              </Select>
+              <Badge aria-hidden tone={grants[key] ? 'accent' : 'neutral'} outlined={!grants[key]} size="xs"
+                className={cn('flex h-7 w-full justify-between gap-0.5 rounded-md px-1 peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40', readOnly && 'opacity-60')}>
+                <span className="truncate">{grants[key] ? SCOPE_SHORT[grants[key]] : from ? `↑ ${SCOPE_SHORT[from]}` : '—'}</span>
+                {!readOnly && <ChevronDown className="size-3 shrink-0 opacity-60" />}
+              </Badge>
+            </span>
           </td>
         );
       })}
@@ -196,37 +207,54 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
           </TabsList>
         </Tabs>
         <p className="text-xs text-muted-foreground">
-          Pick how far each action reaches. <b>Own</b> = their own record · <b>Direct reports</b> / <b>All reports</b> = their team · <b>Everyone</b> = all employees.
-          {parent && <> Greyed values come from <b>{parent.name}</b>.</>} Click a module or submodule to expand or collapse it.
+          Pick how far each action reaches. <b>Own</b> = their own record · <b>Direct</b> = direct reports · <b>Team</b> = all reports · <b>Dept</b> = their department · <b>Company</b> · <b>All</b> = everyone.
+          {parent && <> A value marked ↑ comes from <b>{parent.name}</b>.</>} Click a module or submodule name to expand or collapse it.
         </p>
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full min-w-[900px] border-collapse text-xs">
-            <thead className="bg-muted text-left">
-              <tr>
-                <th scope="col" className="sticky left-0 z-[1] bg-muted px-3 py-2 font-semibold">Feature</th>
-                {actions.map((action) => <th key={action} scope="col" className="px-2 py-2 font-semibold">{actionLabel[action] ?? action}</th>)}
-              </tr>
-            </thead>
-            {visible.map(({ module: mod, allFeatures, subs }) => {
-              const modOpen = open.has(mod);
-              return (
-                <tbody key={mod}>
-                  <GroupRow level="module" label={moduleLabel[mod] ?? mod} open={modOpen} onToggle={() => toggle(mod)} span={actions.length + 1}
-                    count={countOf(allFeatures)} />
-                  {modOpen && subs.flatMap(({ name, features, allFeatures: subFeatures }) => {
-                    // A submodule that is a single page (Organization Chart) is one row, without its own heading.
-                    if (features.length === 1 && features[0]!.label === name) return [featureRow(features[0]!, false)];
-                    const id = `${mod}/${name}`;
-                    return [
-                      <GroupRow key={`sub-${id}`} level="submodule" label={name} open={open.has(id)} onToggle={() => toggle(id)} span={actions.length + 1}
-                        count={countOf(subFeatures)} />,
-                      ...(open.has(id) ? features.map((feature) => featureRow(feature, true)) : []),
-                    ];
-                  })}
-                </tbody>
-              );
-            })}
-          </table>
+        {/* One table per module, with the columns that module uses and a header that stays in view while its rows scroll. Only a narrow screen scrolls sideways. */}
+        <div className="space-y-4">
+          {visible.map(({ module: mod, allFeatures, columns, subs }) => {
+            const modOpen = open.has(mod);
+            return (
+              <div key={mod} className="rounded-lg border border-border max-lg:overflow-x-auto">
+                <table className="w-full table-fixed border-collapse text-xs max-lg:min-w-[760px]">
+                  <colgroup>
+                    <col className="w-[24%]" />
+                    {columns.map((action) => <col key={action} />)}
+                  </colgroup>
+                  <thead className="sticky top-[75px] z-[5] bg-muted text-left shadow-[0_1px_0_0_var(--color-border)]">
+                    <tr>
+                      <th scope="col" className="rounded-tl-lg px-3 py-2 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-lg:bg-muted">
+                        <Button variant="bare" type="button" onClick={() => toggle(mod)} aria-expanded={modOpen}
+                          className="flex items-center gap-2 text-[12.5px] font-semibold tracking-wide uppercase hover:text-primary">
+                          <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', modOpen && 'rotate-90')} />
+                          {moduleLabel[mod] ?? mod}
+                          <Badge tone={countOf(allFeatures).granted ? 'accent' : 'neutral'} size="xs" className="normal-case tracking-normal">
+                            {countOf(allFeatures).granted}/{countOf(allFeatures).total}
+                          </Badge>
+                        </Button>
+                      </th>
+                      {modOpen
+                        ? columns.map((action) => <th key={action} scope="col" className="px-1.5 py-2 text-[11px] leading-tight font-semibold">{actionLabel[action] ?? action}</th>)
+                        : <th scope="col" colSpan={columns.length} />}
+                    </tr>
+                  </thead>
+                  {modOpen && (
+                    <tbody>
+                      {subs.flatMap(({ name, features, allFeatures: subFeatures }) => {
+                        // A submodule that is a single page (Organization Chart) is one row, without its own heading.
+                        if (features.length === 1 && features[0]!.label === name) return [featureRow(features[0]!, false, columns)];
+                        const id = `${mod}/${name}`;
+                        return [
+                          <GroupRow key={`sub-${id}`} label={name} open={open.has(id)} onToggle={() => toggle(id)} span={columns.length + 1} count={countOf(subFeatures)} />,
+                          ...(open.has(id) ? features.map((feature) => featureRow(feature, true, columns)) : []),
+                        ];
+                      })}
+                    </tbody>
+                  )}
+                </table>
+              </div>
+            );
+          })}
         </div>
         {visible.length === 0 && (
           <EmptyState icon={SearchX} title={needle ? `No permission matches "${query.trim()}"` : 'This role has no permissions granted yet'}>
@@ -281,19 +309,18 @@ export function RoleEditor({ role, roles, catalog, onDeleted }: Props) {
   );
 }
 
-interface GroupRowProps { level: 'module' | 'submodule'; label: string; open: boolean; onToggle: () => void; span: number; count: { granted: number; total: number } }
+interface GroupRowProps { label: string; open: boolean; onToggle: () => void; span: number; count: { granted: number; total: number } }
 
-/** Clickable module / submodule heading of the permission grid, with how many of its actions are granted. */
-function GroupRow({ level, label, open, onToggle, span, count }: GroupRowProps) {
-  const module = level === 'module';
+/** Clickable submodule heading inside a module's table, with how many of its actions are granted. */
+function GroupRow({ label, open, onToggle, span, count }: GroupRowProps) {
   return (
-    <tr className={cn('border-t border-border', module ? 'bg-muted' : 'bg-muted/40')}>
+    <tr className="border-t border-border bg-muted/40">
       <th colSpan={span} scope="colgroup" className="p-0 text-left">
         <Button variant="bare" type="button" onClick={onToggle} aria-expanded={open}
-          className={cn('sticky left-0 flex items-center gap-2 py-2 pr-3 hover:text-primary', module ? 'pl-3 text-[12.5px] font-semibold tracking-wide uppercase' : 'pl-6 text-[12px] font-semibold')}>
+          className="flex items-center gap-2 py-2 pr-3 pl-6 text-[12px] font-semibold hover:text-primary max-lg:sticky max-lg:left-0">
           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
           {label}
-          <Badge tone={count.granted ? 'accent' : 'neutral'} size="xs" className="normal-case tracking-normal">
+          <Badge tone={count.granted ? 'accent' : 'neutral'} size="xs">
             {count.granted}/{count.total}
           </Badge>
         </Button>
