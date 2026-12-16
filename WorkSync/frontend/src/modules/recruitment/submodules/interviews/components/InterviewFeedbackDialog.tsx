@@ -11,10 +11,13 @@ import { interviewFeedbackSchema, type InterviewFeedbackValues } from '../schema
 import type { Interview } from '../types/interview.types';
 
 const valuesOf = (interview: Interview): InterviewFeedbackValues => ({
-  status: interview.status === 'completed' ? 'completed' : 'scheduled', rating: interview.rating ? String(interview.rating) : '', feedback: interview.feedback ?? '',
+  rating: interview.my_feedback?.rating ? String(interview.my_feedback.rating) : '', feedback: interview.my_feedback?.feedback ?? '',
 });
 
-/** A panelist records the outcome of their own interview: rating and feedback, and marks it done. Nothing about the schedule or panel can be changed here. */
+/**
+ * A panel member's own rating and feedback on the interview they take. Every member writes theirs separately (and only sees their own); the interview is
+ * Completed once the whole panel has rated it, and HR reads each member's. Nothing about the schedule or panel can be changed here.
+ */
 export function InterviewFeedbackDialog({ interview, onClose }: { interview: Interview | null; onClose: () => void }) {
   return (
     <Dialog open={!!interview} onOpenChange={(open) => !open && onClose()}>
@@ -28,21 +31,22 @@ function Body({ interview, onClose }: { interview: Interview; onClose: () => voi
   const { giveFeedback } = useInterviewMutations();
 
   const submit = handleSubmit((values) => {
-    giveFeedback.mutate({ id: interview.id, body: { status: values.status, rating: values.rating ? Number(values.rating) : null, feedback: values.feedback.trim() || null } }, {
-      onSuccess: () => { toast.success('Feedback saved.'); onClose(); },
+    giveFeedback.mutate({ id: interview.id, body: { rating: Number(values.rating), feedback: values.feedback.trim() || null } }, {
+      onSuccess: () => { toast.success('Your feedback is saved.'); onClose(); },
       onError: (error) => { setServerErrors(error, setError); toast.error(error.message); },
     });
   });
 
   return (
-    <DialogContent title="Give Feedback" footer={<Button disabled={giveFeedback.isPending} onClick={() => void submit()}>{giveFeedback.isPending ? 'Saving…' : 'Save'}</Button>}>
+    <DialogContent title={interview.my_feedback ? 'Update Your Feedback' : 'Give Your Feedback'}
+      footer={<Button disabled={giveFeedback.isPending} onClick={() => void submit()}>{giveFeedback.isPending ? 'Saving…' : 'Save'}</Button>}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4">
         <FormField name="candidate" type="text" label="Candidate" value={interview.candidate_name} disabled />
         <FormField name="scheduled_at" type="text" label="Scheduled At" value={formatDateTime(interview.scheduled_at)} disabled />
         <FormField name="ends_at" type="text" label="Ends At" value={formatDateTime(interview.ends_at)} disabled />
-        <ControlledField control={control} name="rating" type="select" label="Rating" options={INTERVIEW_RATING_OPTIONS} placeholder="Select rating" />
-        <ControlledField control={control} name="feedback" type="textarea" label="Feedback" rows={4} maxLength={2000} />
-        <ControlledField control={control} name="status" type="select" label="Status" required options={[{ value: 'scheduled', label: 'Still Scheduled' }, { value: 'completed', label: 'Completed' }]} />
+        <ControlledField control={control} name="rating" type="select" label="Rating" required options={INTERVIEW_RATING_OPTIONS} placeholder="Select rating" />
+        <ControlledField control={control} name="feedback" type="textarea" label="Feedback" rows={4} maxLength={2000}
+          helperText="Only you and HR can read this; the other panel members write their own." />
         <Button variant="bare" type="submit" className="hidden" />
       </form>
     </DialogContent>

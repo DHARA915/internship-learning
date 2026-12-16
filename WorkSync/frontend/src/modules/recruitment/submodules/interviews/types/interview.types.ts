@@ -19,13 +19,23 @@ export interface Interview {
   mode: InterviewMode;
   location: string | null;
   status: InterviewStatus;
-  rating: number | null;
-  feedback: string | null;
   panelist_ids: number[];
   panelist_names: string | null;
+  panelists: InterviewPanelist[];
+  /** What each panel member wrote: HR sees everyone's, a panel member only their own. */
+  feedbacks: InterviewFeedback[];
+  /** How many panel members have given feedback (the count is shown to everyone, the words only as `feedbacks` allows). */
+  feedback_count: number;
+  /** The signed-in panel member's own feedback, to edit it. */
+  my_feedback: { rating: number | null; feedback: string | null } | null;
   created_at: string;
-  can: { edit: boolean; feedback: boolean; delete: boolean };
+  can: { edit: boolean; feedback: boolean; delete: boolean; see_all_feedback: boolean };
 }
+
+export interface InterviewPanelist { employee_id: number; employee_name: string }
+
+/** One panel member's own rating and feedback on an interview. */
+export interface InterviewFeedback { employee_id: number; employee_name: string; rating: number | null; feedback: string | null; updated_at: string }
 
 export interface InterviewPage { data: Interview[]; total: number; page: number; per_page: number }
 
@@ -40,4 +50,4 @@ export interface InterviewBusy { kind: 'panelist' | 'candidate'; employee_id: nu
 
 export interface InterviewAvailabilityParams { scheduled_at: string; ends_at: string; panelist_ids: string; candidate_id?: number; exclude_id?: number }
 
-export interface InterviewFeedbackInput { status: 'scheduled' | 'completed'; rating: number | null; feedback: string | null }
+export interface InterviewFeedbackInput { rating: number; feedback: string | null }

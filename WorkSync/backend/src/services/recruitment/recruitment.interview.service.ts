@@ -25,14 +25,23 @@ async function findOr404(ctx: Parameters<typeof repo.findById>[1], id: number) {
  * What the viewer may do with a row. Reschedule and cancel: HR with company-wide edit. Feedback: only someone on the interview's panel (an HR executive who is
  * not on it only reads the feedback). Delete: the delete key.
  */
-const withCan = (access: ResolvedAccess) => (interview: InterviewRow): Interview => ({
-  ...interview,
-  can: {
-    edit: accessService.scopeOf(access, keys.edit) === 'all' && interview.status === 'scheduled',
-    feedback: accessService.can(access, keys.edit) && interview.status !== 'cancelled' && access.employeeId !== null && interview.panelist_ids.includes(access.employeeId),
-    delete: accessService.can(access, keys.delete),
-  },
-});
+const withCan = (access: ResolvedAccess) => (interview: InterviewRow): Interview => {
+  const seeAll = accessService.scopeOf(access, keys.view) === 'all';
+  const mine = interview.feedbacks.find((entry) => entry.employee_id === access.employeeId);
+  return {
+    ...interview,
+    // Each panel member writes on their own: a member sees only their own feedback, HR (company-wide) sees everyone's.
+    feedbacks: seeAll ? interview.feedbacks : interview.feedbacks.filter((entry) => entry.employee_id === access.employeeId),
+    feedback_count: interview.feedbacks.length,
+    my_feedback: mine ? { rating: mine.rating, feedback: mine.feedback } : null,
+    can: {
+      edit: accessService.scopeOf(access, keys.edit) === 'all' && interview.status === 'scheduled',
+      feedback: accessService.can(access, keys.edit) && interview.status !== 'cancelled' && access.employeeId !== null && interview.panelist_ids.includes(access.employeeId),
+      delete: accessService.can(access, keys.delete),
+      see_all_feedback: seeAll,
+    },
+  };
+};
 
 /** The chosen panel must all be active employees; anyone can be asked to interview a candidate, so no extra permission is needed. */
 async function checkPanelists(panelistIds: number[]) {
@@ -115,6 +124,10 @@ export const interviewService = {
     }
     checkScheduledAt(input.scheduled_at, before.scheduled_at);
     await checkPanelists(input.panelist_ids);
+    const removedWhoRated = before.feedbacks.filter((entry) => !input.panelist_ids.includes(entry.employee_id));
+    if (removedWhoRated.length) {
+      throw invalid({ panelist_ids: `${removedWhoRated.map((entry) => entry.employee_name).join(', ')} already gave feedback on this interview, so can't be taken off the panel.` });
+    }
     const clash = await repo.update(id, before.candidate_id, { ...input, scheduled_at: new Date(input.scheduled_at), ends_at: new Date(input.ends_at) });
     if (clash) throw invalid(clashErrors(clash.clashes));
     await audit(actor, 'interview', 'update', id, { candidate_id: before.candidate_id, status: input.status });
@@ -131,8 +144,8 @@ export const interviewService = {
     }
     if (before.status === 'cancelled') throw AppError.conflict('This interview was cancelled, so there is nothing to give feedback on.');
     const input = interviewFeedbackSchema.parse(body);
-    await repo.updateFeedback(id, input);
-    await audit(actor, 'interview', 'feedback', id, { candidate_id: before.candidate_id, status: input.status });
+    await repo.saveFeedback(id, actor.access.employeeId, input);
+    await audit(actor, 'interview', 'feedback', id, { candidate_id: before.candidate_id, rating: input.rating });
     recruitmentChanged();
     return withCan(actor.access)(await findOr404(ctx, id));
   },

@@ -6,9 +6,13 @@ import type { InterviewQuery } from '../../validators/recruitment/recruitment.in
 
 const COLUMNS = [
   'i.id', 'i.candidate_id', 'c.name as candidate_name', 'c.email as candidate_email', 'rec.title as recruitment_title',
-  'i.scheduled_at', 'i.ends_at', 'i.mode', 'i.location', 'i.status', 'i.rating', 'i.feedback', 'i.created_at',
+  'i.scheduled_at', 'i.ends_at', 'i.mode', 'i.location', 'i.status', 'i.created_at',
   db.raw("coalesce((select array_agg(ip.employee_id order by ip.employee_id) from interview_panelists ip where ip.interview_id = i.id), '{}') as panelist_ids"),
   db.raw("(select string_agg(trim(e.first_name || ' ' || coalesce(e.last_name, '')), ', ' order by e.first_name) from interview_panelists ip join employees e on e.id = ip.employee_id where ip.interview_id = i.id) as panelist_names"),
+  db.raw(`coalesce((select json_agg(json_build_object('employee_id', ip.employee_id, 'employee_name', trim(e.first_name || ' ' || coalesce(e.last_name, ''))) order by e.first_name, ip.employee_id)
+    from interview_panelists ip join employees e on e.id = ip.employee_id where ip.interview_id = i.id), '[]'::json) as panelists`),
+  db.raw(`coalesce((select json_agg(json_build_object('employee_id', f.employee_id, 'employee_name', trim(e.first_name || ' ' || coalesce(e.last_name, '')), 'rating', f.rating, 'feedback', f.feedback, 'updated_at', f.updated_at) order by e.first_name, f.employee_id)
+    from interview_feedbacks f join employees e on e.id = f.employee_id where f.interview_id = i.id), '[]'::json) as feedbacks`),
 ];
 
 function base() {
@@ -56,6 +60,14 @@ async function findClashes(conn: Knex | Knex.Transaction, input: { candidateId: 
 async function lockPeople(trx: Knex.Transaction, candidateId: number, panelistIds: number[]) {
   await trx('candidates').where({ id: candidateId }).forUpdate().select('id');
   await trx('employees').whereIn('id', [...panelistIds].sort((first, second) => first - second)).orderBy('id').forUpdate().select('id');
+}
+
+/** An interview becomes Completed once every member of its panel has rated it; until then it stays Scheduled. */
+async function completeIfEveryoneGave(trx: Knex.Transaction, interviewId: number) {
+  const [pending] = await trx('interview_panelists as ip').where('ip.interview_id', interviewId)
+    .whereNotExists(trx('interview_feedbacks as f').whereRaw('f.interview_id = ip.interview_id and f.employee_id = ip.employee_id').whereNotNull('f.rating'))
+    .count<{ count: string }[]>('ip.id as count');
+  if (Number(pending?.count ?? 0) === 0) await trx('interviews').where({ id: interviewId, status: 'scheduled' }).update({ status: 'completed', updated_at: db.fn.now() });
 }
 
 export const interviewRepository = {
@@ -111,6 +123,8 @@ export const interviewRepository = {
       });
       await trx('interview_panelists').where({ interview_id: id }).delete();
       if (input.panelist_ids.length) await trx('interview_panelists').insert(input.panelist_ids.map((employee_id) => ({ interview_id: id, employee_id })));
+      // A panel member leaving who was the only one still to rate can leave the rest all done.
+      if (input.status === 'scheduled' && (await trx('interview_feedbacks').where({ interview_id: id }).first('id'))) await completeIfEveryoneGave(trx, id);
       return null;
     });
   },
@@ -120,9 +134,14 @@ export const interviewRepository = {
     return !!(await db('interview_panelists').where({ interview_id: interviewId, employee_id: employeeId }).first('interview_id'));
   },
 
-  /** A panelist's feedback: outcome only, nothing about the schedule or panel. */
-  async updateFeedback(id: number, input: { status: string; rating: number | null; feedback: string | null }): Promise<void> {
-    await db('interviews').where({ id }).update({ status: input.status, rating: input.rating, feedback: input.feedback, updated_at: db.fn.now() });
+  /** One panel member's own rating and feedback (a second save replaces their first). The last member to rate completes the interview. */
+  async saveFeedback(id: number, employeeId: number, input: { rating: number; feedback: string | null }): Promise<void> {
+    await db.transaction(async (trx) => {
+      await trx('interviews').where({ id }).forUpdate().first('id');
+      await trx('interview_feedbacks').insert({ interview_id: id, employee_id: employeeId, rating: input.rating, feedback: input.feedback })
+        .onConflict(['interview_id', 'employee_id']).merge({ rating: input.rating, feedback: input.feedback, updated_at: db.fn.now() });
+      await completeIfEveryoneGave(trx, id);
+    });
   },
 
   async remove(id: number): Promise<void> {

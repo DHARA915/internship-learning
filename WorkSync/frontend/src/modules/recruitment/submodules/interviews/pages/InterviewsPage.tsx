@@ -12,12 +12,11 @@ import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer'
 import { ListPage } from '@/components/common/ListPage';
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
-import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
-import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { INTERVIEW_COLUMNS, INTERVIEW_PRIMARY_COLUMN, interviewFilterSections } from '../constants/interview.columns';
 import { INTERVIEW_QUICK_FILTERS, INTERVIEW_STATUS } from '../constants/interview.status';
+import { InterviewDetailDialog } from '../components/InterviewDetailDialog';
 import { InterviewFeedbackDialog } from '../components/InterviewFeedbackDialog';
 import { InterviewFormDialog, type InterviewFormTarget } from '../components/InterviewFormDialog';
 import type { Interview, InterviewStatus } from '../types/interview.types';
@@ -78,14 +77,8 @@ export default function InterviewsPage() {
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Interviews" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
       {viewed && (
-        <RecordDetailDialog title={viewed.candidate_name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
-          facts={factsFromColumns([INTERVIEW_PRIMARY_COLUMN, ...INTERVIEW_COLUMNS], viewed)}
-          actions={[
-            viewed.can.edit && { label: 'Reschedule', onClick: () => { setViewing(null); setForm({ mode: 'edit', interview: viewed }); } },
-            viewed.can.feedback && { label: 'Give Feedback', onClick: () => { setViewing(null); setFeedback(viewed); } },
-            viewed.can.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
-          ]}
-        />
+        <InterviewDetailDialog rows={rows} viewed={viewed} onView={setViewing} onClose={() => setViewing(null)}
+          onReschedule={(interview) => setForm({ mode: 'edit', interview })} onFeedback={setFeedback} onDelete={setDeleting} />
       )}
       <InterviewFormDialog target={form} onClose={() => setForm(null)} />
       <InterviewFeedbackDialog interview={feedback} onClose={() => setFeedback(null)} />

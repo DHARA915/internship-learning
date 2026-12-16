@@ -11,6 +11,7 @@ const nowLocal = () => {
  * submit. A newly chosen time can never be in the past; a time already on the interview (`originalScheduledAt`) is left alone until someone picks a different one.
  */
 export const interviewSchema = (originalScheduledAt: string | null = null) => z.object({
+  recruitment_id: z.string(),
   candidate_id: z.string().min(1, 'Choose a candidate'),
   scheduled_date: z.string().min(1, 'Choose a date'),
   scheduled_time: z.string().min(1, 'Choose a start time'),
@@ -32,12 +33,9 @@ export const interviewSchema = (originalScheduledAt: string | null = null) => z.
 });
 export type InterviewValues = z.infer<ReturnType<typeof interviewSchema>>;
 
-/** A panelist's own feedback: outcome only. */
+/** One panel member's own feedback: a rating and optional words. */
 export const interviewFeedbackSchema = z.object({
-  status: z.enum(['scheduled', 'completed']),
-  rating: z.string(),
+  rating: z.string().min(1, 'Choose a rating'),
   feedback: z.string().trim().max(2000, 'Use at most 2000 characters'),
-}).superRefine((value, context) => {
-  if (value.status === 'completed' && !value.rating) context.addIssue({ code: 'custom', path: ['rating'], message: 'Rate the interview before marking it completed' });
 });
 export type InterviewFeedbackValues = z.infer<typeof interviewFeedbackSchema>;

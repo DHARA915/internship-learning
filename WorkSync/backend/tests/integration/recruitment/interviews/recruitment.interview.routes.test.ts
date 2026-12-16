@@ -14,7 +14,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.reposi
   recruitmentRepository: { employeesExist: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.interview.repository.js', () => ({
-  interviewRepository: { findClashes: vi.fn(), list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), updateFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
+  interviewRepository: { findClashes: vi.fn(), list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), saveFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -44,19 +44,24 @@ const FUTURE = new Date(Date.now() + 86_400_000).toISOString().slice(0, 16);
 const FUTURE_END = new Date(Date.now() + 86_400_000 + 3_600_000).toISOString().slice(0, 16);
 const INTERVIEW = {
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
-  scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null, panelist_ids: [7], panelist_names: 'Olivia Admin', created_at: '',
+  scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'video', location: 'https://meet', status: 'scheduled', panelist_ids: [7, 8], panelist_names: 'Olivia Admin, Sam Lee', created_at: '',
+  panelists: [{ employee_id: 7, employee_name: 'Olivia Admin' }, { employee_id: 8, employee_name: 'Sam Lee' }],
+  feedbacks: [
+    { employee_id: 7, employee_name: 'Olivia Admin', rating: 4, feedback: 'Strong on fundamentals.', updated_at: '' },
+    { employee_id: 8, employee_name: 'Sam Lee', rating: 2, feedback: 'Weak on testing.', updated_at: '' },
+  ],
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  recruitments.employeesExist.mockResolvedValue(new Set([7]));
+  recruitments.employeesExist.mockResolvedValue(new Set([7, 8]));
   interviews.list.mockResolvedValue({ rows: [INTERVIEW] as never, total: 1 });
   interviews.findById.mockResolvedValue(INTERVIEW as never);
   interviews.candidate.mockResolvedValue({ id: 1, status: 'in_progress' });
   interviews.create.mockResolvedValue({ id: 1 });
   interviews.update.mockResolvedValue(null);
   interviews.findClashes.mockResolvedValue([]);
-  interviews.updateFeedback.mockResolvedValue(undefined);
+  interviews.saveFeedback.mockResolvedValue(undefined);
   interviews.isPanelist.mockResolvedValue(true);
   interviews.remove.mockResolvedValue(undefined);
 });
@@ -171,13 +176,13 @@ describe('Interviews: availability of the panel', () => {
 });
 
 describe('Interviews: HR reschedules', () => {
-  const BODY = { scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'in_person', location: 'Office', panelist_ids: [7], status: 'scheduled' };
+  const BODY = { scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'in_person', location: 'Office', panelist_ids: [7, 8], status: 'scheduled' };
 
   it('reschedules or changes the panel, and the row says what the viewer may do', async () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
     expect(res.status).toBe(200);
     expect(interviews.update).toHaveBeenCalled();
-    expect(res.body.can).toEqual({ edit: true, feedback: true, delete: false });
+    expect(res.body.can).toEqual({ edit: true, feedback: true, delete: false, see_all_feedback: false });
   });
 
   it('never writes a rating or feedback: HR only reads them', async () => {
@@ -192,6 +197,13 @@ describe('Interviews: HR reschedules', () => {
     expect(res.status).toBe(422);
     expect(res.body.errors.panelist_ids).toMatch(/Olivia Admin already has an interview/);
     expect(interviews.update.mock.calls[0]![1]).toBe(1);
+  });
+
+  it('will not take a panel member off who has already given feedback', async () => {
+    const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send({ ...BODY, panelist_ids: [7] });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.panelist_ids).toMatch(/Sam Lee already gave feedback on this interview, so can't be taken off the panel/);
+    expect(interviews.update).not.toHaveBeenCalled();
   });
 
   it('HR cannot mark an interview completed (that happens when a panelist gives feedback)', async () => {
@@ -226,27 +238,33 @@ describe('Interviews: HR reschedules', () => {
 });
 
 describe('Interviews: only an interviewer gives feedback', () => {
-  const FEEDBACK = { status: 'completed', rating: 4, feedback: 'Strong on fundamentals.' };
+  const FEEDBACK = { rating: 4, feedback: 'Strong on fundamentals.' };
   const url = '/api/recruitment/interviews/1/feedback';
 
   it('a member of the panel saves their rating and feedback', async () => {
     const res = await (await ownScope(EDIT)).put(url).send(FEEDBACK);
     expect(res.status).toBe(200);
     expect(interviews.isPanelist).toHaveBeenCalledWith(1, 7);
-    expect(interviews.updateFeedback).toHaveBeenCalledWith(1, FEEDBACK);
+    expect(interviews.saveFeedback).toHaveBeenCalledWith(1, 7, FEEDBACK);
   });
 
   it('someone not on the panel is refused, even HR with "all" scope', async () => {
     interviews.isPanelist.mockResolvedValue(false);
     const res = await (await allScope(EDIT)).put(url).send(FEEDBACK);
     expect(res.status).toBe(403);
-    expect(interviews.updateFeedback).not.toHaveBeenCalled();
+    expect(interviews.saveFeedback).not.toHaveBeenCalled();
   });
 
-  it('requires a rating before marking it completed', async () => {
+  it('requires a rating', async () => {
     const res = await (await ownScope(EDIT)).put(url).send({ ...FEEDBACK, rating: null });
     expect(res.status).toBe(422);
-    expect(res.body.errors.rating).toMatch(/Rate the interview/);
+    expect(res.body.errors.rating).toMatch(/Choose a rating/);
+    expect(interviews.saveFeedback).not.toHaveBeenCalled();
+  });
+
+  it('cannot set the status or write for another member: the feedback is saved for the signed-in member only', async () => {
+    await (await ownScope(EDIT)).put(url).send({ ...FEEDBACK, status: 'completed', employee_id: 8 });
+    expect(interviews.saveFeedback).toHaveBeenCalledWith(1, 7, FEEDBACK);
   });
 
   it('refuses giving feedback on an interview that was cancelled', async () => {
@@ -256,6 +274,23 @@ describe('Interviews: only an interviewer gives feedback', () => {
 
   it('a viewer without the edit key cannot give feedback', async () => {
     expect((await (await ownScope(VIEW)).put(url).send(FEEDBACK)).status).toBe(403);
+  });
+});
+
+describe('Interviews: who reads the feedback', () => {
+  it('HR with company-wide view reads every panel member\'s feedback', async () => {
+    const res = await (await allScope(VIEW)).get('/api/recruitment/interviews/1');
+    expect(res.body.feedbacks.map((entry: { employee_name: string }) => entry.employee_name)).toEqual(['Olivia Admin', 'Sam Lee']);
+    expect(res.body.can.see_all_feedback).toBe(true);
+    expect(res.body.feedback_count).toBe(2);
+  });
+
+  it('a panel member reads only their own, and sees how many gave feedback but not the others\' words', async () => {
+    const res = await (await ownScope(VIEW)).get('/api/recruitment/interviews/1');
+    expect(res.body.feedbacks).toEqual([expect.objectContaining({ employee_id: 7, rating: 4 })]);
+    expect(res.body.my_feedback).toEqual({ rating: 4, feedback: 'Strong on fundamentals.' });
+    expect(res.body.feedback_count).toBe(2);
+    expect(res.body.can.see_all_feedback).toBe(false);
   });
 });
 

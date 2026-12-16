@@ -193,12 +193,19 @@ export interface InterviewRow {
   mode: InterviewMode;
   location: string | null;
   status: InterviewStatus;
-  rating: number | null;
-  feedback: string | null;
   panelist_ids: number[];
   panelist_names: string | null;
+  /** Each panel member by name, so the feedback can say who has given theirs. */
+  panelists: InterviewPanelist[];
+  /** What each panel member wrote; a panel member is only sent their own (`withCan`), HR with company-wide scope all of them. */
+  feedbacks: InterviewFeedback[];
   created_at: string;
 }
+
+export interface InterviewPanelist { employee_id: number; employee_name: string }
+
+/** One panel member's own rating and feedback on an interview. */
+export interface InterviewFeedback { employee_id: number; employee_name: string; rating: number | null; feedback: string | null; updated_at: string }
 
 /** Someone (a panel member, or the candidate) who already has a scheduled interview overlapping the time being chosen. */
 export interface InterviewClash {
@@ -212,7 +219,13 @@ export interface InterviewClash {
 }
 
 /** An interview as the API returns it: `can` is what the signed-in person may do with this row (the server decides). */
-export type Interview = InterviewRow & { can: { edit: boolean; feedback: boolean; delete: boolean } };
+export type Interview = InterviewRow & {
+  /** How many panel members have given feedback (everyone sees the count, only HR the words). */
+  feedback_count: number;
+  /** The signed-in panel member's own feedback, to edit it. */
+  my_feedback: { rating: number | null; feedback: string | null } | null;
+  can: { edit: boolean; feedback: boolean; delete: boolean; see_all_feedback: boolean };
+};
 
 /** Recruitment → Dashboard: open jobs, applications, hires, the funnel (candidates by current stage type) and interviews. Company-wide (HR only). */
 export interface RecruitmentDashboard {

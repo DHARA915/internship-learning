@@ -9,7 +9,7 @@ import { ControlledField, FormField, setServerErrors } from '@/components/common
 import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useCandidates } from '@/hooks/queries/recruitment/useCandidates';
+import { useCandidateFilterOptions, useCandidates } from '@/hooks/queries/recruitment/useCandidates';
 import { useInterviewAvailability, useInterviewMutations } from '@/hooks/queries/recruitment/useInterviews';
 import { INTERVIEW_MODE_OPTIONS, INTERVIEW_STATUS_OPTIONS } from '../constants/interview.status';
 import { interviewSchema, type InterviewValues } from '../schemas/interview.schema';
@@ -20,13 +20,13 @@ import type { Interview, InterviewBusy } from '../types/interview.types';
 export type InterviewFormTarget = { mode: 'create'; candidate?: { id: number; name: string } } | { mode: 'edit'; interview: Interview } | null;
 
 const empty = (candidateId: number | undefined): InterviewValues => ({
-  candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', ends_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled',
+  recruitment_id: '', candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', ends_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled',
 });
 const valuesOf = (interview: Interview): InterviewValues => {
   const [date = '', time = ''] = interview.scheduled_at.slice(0, 16).split('T');
   const endTime = interview.ends_at.slice(11, 16);
   return {
-    candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, ends_time: endTime, mode: interview.mode, location: interview.location ?? '',
+    recruitment_id: '', candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, ends_time: endTime, mode: interview.mode, location: interview.location ?? '',
     panelist_ids: interview.panelist_ids.map(String), status: interview.status,
   };
 };
@@ -43,11 +43,15 @@ export function InterviewFormDialog({ target, onClose }: { target: InterviewForm
 function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.interview : null;
   const fixedCandidate = target.mode === 'edit' ? { id: target.interview.candidate_id, name: target.interview.candidate_name } : target.candidate;
-  const candidates = useCandidates({ active: 'true', page: 1, per_page: 100 }, !fixedCandidate);
-  const candidateOptions = (candidates.data?.data ?? []).map((candidate) => ({ value: String(candidate.id), label: `${candidate.name} — ${candidate.recruitment_title}` }));
   const resolver = useMemo(() => zodResolver(interviewSchema(editing ? editing.scheduled_at.slice(0, 16) : null)), [editing]);
-  const { control, handleSubmit, setError, clearDraft } = useDraftForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(fixedCandidate?.id) },
+  const { control, handleSubmit, setError, setValue, clearDraft } = useDraftForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(fixedCandidate?.id) },
     { key: editing ? null : `interview:${fixedCandidate?.id ?? 'any'}` });
+  // Scheduling from the Interviews page: pick the recruitment first and the candidate list narrows to its candidates (the candidate can still be picked without it).
+  const recruitmentChoices = useCandidateFilterOptions(!fixedCandidate);
+  const recruitmentOptions = (recruitmentChoices.data?.recruitments ?? []).map((recruitment) => ({ value: String(recruitment.id), label: recruitment.title }));
+  const chosenRecruitment = useWatch({ control, name: 'recruitment_id' });
+  const candidates = useCandidates({ active: 'true', recruitment_id: chosenRecruitment || undefined, page: 1, per_page: 100 }, !fixedCandidate);
+  const candidateOptions = (candidates.data?.data ?? []).map((candidate) => ({ value: String(candidate.id), label: chosenRecruitment ? candidate.name : `${candidate.name} — ${candidate.recruitment_title}` }));
   const mutations = useInterviewMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.interview.create);
@@ -88,7 +92,15 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         {fixedCandidate
           ? <FormField name="candidate" type="text" label="Candidate" value={fixedCandidate.name} disabled className="sm:col-span-2" />
-          : <ControlledField control={control} name="candidate_id" type="select" label="Candidate" required options={candidateOptions} placeholder={candidates.isPending ? 'Loading candidates…' : 'Select candidate'} className="sm:col-span-2" />}
+          : (
+            <>
+              <ControlledField control={control} name="recruitment_id" type="select" label="Recruitment" options={recruitmentOptions} clearable className="sm:col-span-2"
+                placeholder={recruitmentChoices.isPending ? 'Loading recruitments…' : 'All recruitments'} onValueChange={() => setValue('candidate_id', '')}
+                helperText="Choose a recruitment to list only its candidates." />
+              <ControlledField control={control} name="candidate_id" type="select" label="Candidate" required options={candidateOptions} className="sm:col-span-2"
+                placeholder={candidates.isPending ? 'Loading candidates…' : chosenRecruitment && candidateOptions.length === 0 ? 'No active candidate in this recruitment' : 'Select candidate'} />
+            </>
+          )}
         <ControlledField control={control} name="scheduled_date" type="date" label="Date" required />
         <ControlledField control={control} name="scheduled_time" type="time" label="Start Time" required fallbackError={candidateMessage} />
         <ControlledField control={control} name="ends_time" type="time" label="End Time" required />

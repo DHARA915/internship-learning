@@ -54,13 +54,10 @@ export const interviewUpdateSchema = z.object({
 }).superRefine(checkLength);
 export type InterviewUpdateInput = z.infer<typeof interviewUpdateSchema>;
 
-/** A panelist giving feedback on their own interview: nothing about the schedule or the panel can be changed this way. */
+/** A panel member's own feedback: a rating and optional words. Nothing about the schedule or the panel can be changed this way, and nobody writes another member's. */
 export const interviewFeedbackSchema = z.object({
-  status: z.enum(['scheduled', 'completed'], { error: 'Choose a status' }),
-  rating: z.coerce.number().int('Choose a rating').min(1, 'Choose a rating').max(5, 'Choose a rating').nullish().transform((value) => value ?? null),
+  rating: z.coerce.number({ error: 'Choose a rating' }).int('Choose a rating').min(1, 'Choose a rating').max(5, 'Choose a rating'),
   feedback: optionalText(2000),
-}).superRefine((value, context) => {
-  if (value.status === 'completed' && !value.rating) context.addIssue({ code: 'custom', path: ['rating'], message: 'Rate the interview before marking it completed' });
 });
 export type InterviewFeedbackInput = z.infer<typeof interviewFeedbackSchema>;
 

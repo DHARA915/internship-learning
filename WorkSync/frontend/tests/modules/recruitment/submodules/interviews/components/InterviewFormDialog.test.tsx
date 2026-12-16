@@ -7,6 +7,7 @@ import type { Interview } from '@/modules/recruitment';
 
 const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), candidates: vi.fn(), busy: [] as unknown[], availability: vi.fn() }));
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
+  useCandidateFilterOptions: () => ({ data: { recruitments: [{ id: 5, title: 'Backend Engineer' }, { id: 6, title: 'Designer' }], sources: [] }, isPending: false }),
   useCandidates: (params: unknown, enabled?: boolean) => { state.candidates(params, enabled); return { data: { data: [{ id: 1, name: 'Nina Patel', recruitment_title: 'Backend Engineer' }, { id: 2, name: 'Omar Khan', recruitment_title: 'Designer' }] }, isPending: false }; },
 }));
 vi.mock('@/hooks/queries/recruitment/useInterviews', () => ({
@@ -26,8 +27,8 @@ const onClose = vi.fn();
 const FUTURE_DATE = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 const INTERVIEW: Interview = {
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
-  scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null,
-  panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '', can: { edit: true, feedback: false, delete: true },
+  scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', status: 'scheduled',
+  panelist_ids: [7, 8], panelist_names: 'Daniel Nguyen, Sam Lee', panelists: [{ employee_id: 7, employee_name: 'Daniel Nguyen' }, { employee_id: 8, employee_name: 'Sam Lee' }], feedbacks: [], feedback_count: 0, my_feedback: null, created_at: '', can: { edit: true, feedback: false, delete: true, see_all_feedback: true },
 };
 const CREATE_TARGET = { mode: 'create' as const, candidate: { id: 1, name: 'Nina Patel' } };
 const CREATE_ANY = { mode: 'create' as const };
@@ -135,6 +136,20 @@ describe('Schedule Interview', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('from the Interviews page a Recruitment can be chosen first, and the candidates are asked for that recruitment only', async () => {
+    render(<InterviewFormDialog target={CREATE_ANY} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Recruitment/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Designer' }));
+    expect(state.candidates).toHaveBeenLastCalledWith({ active: 'true', recruitment_id: '6', page: 1, per_page: 100 }, true);
+    await userEvent.click(screen.getByRole('combobox', { name: /Candidate/ }));
+    expect(await screen.findByRole('option', { name: 'Omar Khan' })).toBeInTheDocument();
+  });
+
+  it('has no Recruitment field when the candidate is already fixed', () => {
+    render(<InterviewFormDialog target={CREATE_TARGET} onClose={onClose} />);
+    expect(screen.queryByRole('combobox', { name: /Recruitment/ })).not.toBeInTheDocument();
+  });
+
   it('does not load the candidate list when the candidate is already fixed', () => {
     render(<InterviewFormDialog target={CREATE_TARGET} onClose={onClose} />);
     expect(state.candidates).toHaveBeenCalledWith(expect.anything(), false);
@@ -164,7 +179,7 @@ describe('Reschedule Interview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', panelist_ids: [7], status: 'cancelled' },
+      body: { scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', panelist_ids: [7, 8], status: 'cancelled' },
     }, expect.anything());
   });
 });

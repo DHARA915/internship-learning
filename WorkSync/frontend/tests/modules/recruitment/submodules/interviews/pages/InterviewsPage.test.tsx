@@ -16,7 +16,7 @@ vi.mock('@/hooks/queries/recruitment/useInterviews', () => ({
     giveFeedback: { mutate: state.giveFeedback, isPending: false },
   }),
 }));
-vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({ useCandidates: () => ({ data: { data: [{ id: 1, name: 'Nina Patel', recruitment_title: 'Backend Engineer' }] }, isPending: false }) }));
+vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({ useCandidateFilterOptions: () => ({ data: { recruitments: [], sources: [] }, isPending: false }), useCandidates: () => ({ data: { data: [{ id: 1, name: 'Nina Patel', recruitment_title: 'Backend Engineer' }] }, isPending: false }) }));
 vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 7, name: 'Daniel Nguyen' }] }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({
   useEmployeeLookups: () => ({ data: { departments: [], jobPositions: [], jobRoles: [], shifts: [], employeeTypes: [], workTypes: [], companies: [] } }),
@@ -27,8 +27,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const interview = (patch: object = {}): Interview => ({
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
-  scheduled_at: '2027-03-01T10:00', ends_at: '2027-03-01T11:00', mode: 'video', location: 'https://meet', status: 'scheduled', rating: null, feedback: null,
-  panelist_ids: [7], panelist_names: 'Daniel Nguyen', created_at: '', can: { edit: true, feedback: false, delete: true }, ...patch,
+  scheduled_at: '2027-03-01T10:00', ends_at: '2027-03-01T11:00', mode: 'video', location: 'https://meet', status: 'scheduled',
+  panelist_ids: [7, 8], panelist_names: 'Daniel Nguyen, Sam Lee', panelists: [{ employee_id: 7, employee_name: 'Daniel Nguyen' }, { employee_id: 8, employee_name: 'Sam Lee' }], feedbacks: [], feedback_count: 0, my_feedback: null, created_at: '', can: { edit: true, feedback: false, delete: true, see_all_feedback: true }, ...patch,
 });
 const HR = { 'recruitment.interview.view': 'all', 'recruitment.interview.create': 'all', 'recruitment.interview.edit': 'all', 'recruitment.interview.delete': 'all' };
 const PANELIST = { 'recruitment.interview.view': 'own', 'recruitment.interview.edit': 'own' };

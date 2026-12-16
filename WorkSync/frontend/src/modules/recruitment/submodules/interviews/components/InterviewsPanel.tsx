@@ -6,6 +6,7 @@ import { RowActionButton } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { useInterviewMutations, useInterviews } from '@/hooks/queries/recruitment/useInterviews';
 import { INTERVIEW_COLUMNS, INTERVIEW_PRIMARY_COLUMN } from '../constants/interview.columns';
+import { InterviewDetailDialog } from './InterviewDetailDialog';
 import { InterviewFeedbackDialog } from './InterviewFeedbackDialog';
 import { InterviewFormDialog, type InterviewFormTarget } from './InterviewFormDialog';
 import type { Interview } from '../types/interview.types';
@@ -19,7 +20,9 @@ export function InterviewsPanel({ candidateId, candidateName, canSchedule }: Pro
   const [form, setForm] = useState<InterviewFormTarget>(null);
   const [feedback, setFeedback] = useState<Interview | null>(null);
   const [deleting, setDeleting] = useState<Interview | null>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
   const rows = interviews.data?.data ?? [];
+  const viewed = rows.find((row) => row.id === viewing);
 
   const removeInterview = () => {
     if (!deleting) return;
@@ -35,7 +38,7 @@ export function InterviewsPanel({ candidateId, candidateName, canSchedule }: Pro
       createLabel="Schedule Interview" onCreate={canSchedule ? () => setForm({ mode: 'create', candidate: { id: candidateId, name: candidateName } }) : undefined}
       rows={rows} loading={interviews.isPending} error={interviews.isError ? (interviews.error as Error) : null} onRetry={() => void interviews.refetch()}
       primaryColumn={INTERVIEW_PRIMARY_COLUMN} columns={INTERVIEW_COLUMNS.filter((column) => column.key !== 'recruitment')}
-      emptyTitle="No interviews scheduled yet."
+      emptyTitle="No interviews scheduled yet." onRowClick={(interview) => setViewing(interview.id)}
       rowActions={(interview) => (
         <>
           {interview.can.edit && <RowActionButton label="Reschedule interview" onClick={() => setForm({ mode: 'edit', interview })}><SquarePen /></RowActionButton>}
@@ -44,6 +47,10 @@ export function InterviewsPanel({ candidateId, candidateName, canSchedule }: Pro
         </>
       )}
     >
+      {viewed && (
+        <InterviewDetailDialog rows={rows} viewed={viewed} onView={setViewing} onClose={() => setViewing(null)} hideColumns={['recruitment']}
+          onReschedule={(interview) => setForm({ mode: 'edit', interview })} onFeedback={setFeedback} onDelete={setDeleting} />
+      )}
       <InterviewFormDialog target={form} onClose={() => setForm(null)} />
       <InterviewFeedbackDialog interview={feedback} onClose={() => setFeedback(null)} />
       <ActionDialog open={!!deleting} confirmLabel="Delete" busy={remove.isPending} onConfirm={removeInterview} onOpenChange={(open) => !open && setDeleting(null)}
