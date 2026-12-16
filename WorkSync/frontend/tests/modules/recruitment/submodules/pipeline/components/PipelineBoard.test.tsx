@@ -120,6 +120,22 @@ describe('PipelineBoard', () => {
   });
 });
 
+describe('PipelineBoard: dragging', () => {
+  const dragHandles = () => document.querySelectorAll('[aria-roledescription="draggable"]').length;
+
+  it('cards can be dragged by default (HR)', () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    expect(dragHandles()).toBeGreaterThan(0);
+  });
+
+  it('a reporting / stage manager cannot drag at all: they use "Move to ..." one stage at a time', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} canDrag={false} />);
+    expect(dragHandles()).toBe(0);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    expect(await screen.findByRole('button', { name: 'Move to Screening' })).toBeEnabled();
+  });
+});
+
 describe('PipelineBoard: managing a stage from its column menu', () => {
   it('shows no stage actions menu without canManageStages', () => {
     render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);

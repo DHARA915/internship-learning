@@ -17,10 +17,11 @@ import { usePipelineBoard, usePipelineMutations } from '../hooks/usePipeline';
 import { PipelineColumn } from './PipelineColumn';
 import { RejectCandidateDialog, type RejectTarget } from './RejectCandidateDialog';
 
-interface Props { recruitmentId: number; canEdit: boolean; canApprove: boolean; canManageStages: boolean }
+/** `canDrag` is false for a reporting / stage manager ("own" scope): they move a candidate one stage at a time with "Move to ..." (never by dragging past stages) and reject from the details window. */
+interface Props { recruitmentId: number; canEdit: boolean; canApprove: boolean; canManageStages: boolean; canDrag?: boolean }
 
 /** The Kanban board: a recruitment's stages as columns, its candidates as draggable cards. "own" (a stage manager) only sees and can only drag within the stages they manage. */
-export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageStages }: Props) {
+export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageStages, canDrag = true }: Props) {
   const board = usePipelineBoard(recruitmentId);
   const { moveCandidate } = usePipelineMutations();
   const { removeStage } = useRecruitmentMutations();
@@ -60,7 +61,7 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over) return;
+    if (!over || !canDrag) return;
     const candidate = candidates.find((row) => String(row.id) === String(active.id));
     const destination = stageOf(Number(over.id));
     if (!candidate || !destination) return;
@@ -87,8 +88,8 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="flex h-[calc(100vh-260px)] gap-3 overflow-x-auto pb-2">
           {stages.map((stage) => {
-            const draggableHere = canEdit && stage.stage_type !== 'hired' && stage.stage_type !== 'cancelled';
-            const droppableHere = stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit;
+            const draggableHere = canDrag && canEdit && stage.stage_type !== 'hired' && stage.stage_type !== 'cancelled';
+            const droppableHere = canDrag && (stage.stage_type === 'hired' || stage.stage_type === 'cancelled' ? canApprove : canEdit);
             return (
               <PipelineColumn key={stage.id} stage={stage} candidates={candidates.filter((candidate) => candidate.stage_id === stage.id)}
                 draggable={draggableHere} droppable={droppableHere} onCardClick={(candidate) => setViewing(candidate.id)}

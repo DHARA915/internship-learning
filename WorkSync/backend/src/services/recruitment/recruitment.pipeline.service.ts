@@ -11,6 +11,7 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 import { withCan } from './recruitment.candidate.rules.js';
+import { nextStageOf } from './recruitment.candidate.steps.js';
 
 const keys = PERMISSION_KEYS.recruitmentPipeline;
 
@@ -69,8 +70,8 @@ export const pipelineService = {
   /**
    * Moves a candidate to another stage. With "all" scope (HR) moving into "Hired" or "Cancelled" is a hiring decision that needs the separate `approve` permission.
    * With "own" scope the person must work the candidate's current stage (stage manager) or its recruitment (recruitment manager): they may then hand the candidate
-   * on to any stage, reject them (into "Cancelled"), and hire only into a stage they work. "Cancelled" always needs a rejection reason (the database enforces it too).
-   * A candidate already in a Hired or Cancelled stage is done: nobody drags them out again (edit their status instead).
+   * on to the NEXT stage only (one stage at a time, never skipping), reject them (into "Cancelled"), and hire only into a stage they work. "Cancelled" always needs a rejection reason (the database enforces it too).
+   * A candidate already in a Hired or Cancelled stage is done: nobody moves them out again (edit their status instead).
    */
   async moveCandidate(actor: Actor, candidateId: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
@@ -86,6 +87,13 @@ export const pipelineService = {
     }
     if (ctx.scope === 'own') {
       if (!works(currentStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage this candidate's stage, so you can't move them.");
+      // A stage manager hands a candidate on one stage at a time (the next one, never skipping) or rejects them; moving anywhere else is HR's.
+      if (nextStage.stage_type !== 'cancelled') {
+        const following = nextStageOf(await recruitmentRepository.listStages(candidate.recruitment_id), candidate);
+        if (following?.id !== nextStage.id) {
+          throw AppError.forbidden(`You can move a candidate only one stage at a time${following ? `, to "${following.name}"` : ''}. Ask HR to move them further.`);
+        }
+      }
       if (nextStage.stage_type === 'hired' && !works(nextStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage the Hired stage, so you can't hire this candidate. Ask the recruitment's manager or HR.");
     }
     const terminal = nextStage.stage_type === 'hired' || nextStage.stage_type === 'cancelled';

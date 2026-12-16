@@ -232,7 +232,7 @@ describe('Pipeline: moving a candidate', () => {
     expect(inside.status).toBe(200);
   });
 
-  it('an "own" stage manager hands a candidate on to a stage someone else manages, and may reject without the approve key', async () => {
+  it('an "own" stage manager hands a candidate on to the next stage even when someone else manages it, and may reject without the approve key', async () => {
     pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 1 } as never);
     recruitments.findStageById.mockImplementation((id: number) => Promise.resolve((id === 2 ? { ...STAGE_SCREEN, manager_ids: [] } : stageById(id)) as never));
     const forward = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
@@ -250,11 +250,29 @@ describe('Pipeline: moving a candidate', () => {
     expect(res.body.message).toMatch(/don't manage this candidate's stage/);
   });
 
-  it('a recruitment manager moves a candidate anywhere in their recruitment, hiring included', async () => {
+  it('an "own" person moves a candidate one stage at a time: skipping a stage is refused, going back is refused, HR (all scope) may do either', async () => {
+    recruitments.findById.mockResolvedValue({ ...RECRUITMENT, manager_ids: [7] } as never);
+    recruitments.findStageById.mockImplementation((id: number) => Promise.resolve({ ...stageById(id), manager_ids: [] } as never));
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 1 } as never);
+    const skip = await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 });
+    expect(skip.status).toBe(403);
+    expect(skip.body.message).toMatch(/only one stage at a time, to "Screening"/);
+    expect(pipeline.moveCandidate).not.toHaveBeenCalled();
+
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 2 } as never);
+    expect((await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 1 })).status).toBe(403);
+
+    const hr = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 });
+    expect(hr.status).toBe(200);
+  });
+
+  it('a recruitment manager moves a candidate to the next stage, hiring included, and rejects from anywhere', async () => {
     recruitments.findById.mockResolvedValue({ ...RECRUITMENT, manager_ids: [7] } as never);
     recruitments.findStageById.mockImplementation((id: number) => Promise.resolve({ ...stageById(id), manager_ids: [] } as never));
     pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 2 } as never);
     expect((await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 3 })).status).toBe(200);
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: 1 } as never);
+    expect((await (await ownScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 4, rejection_reason_id: 1 })).status).toBe(200);
   });
 
   it('a candidate that no longer exists answers 404', async () => {

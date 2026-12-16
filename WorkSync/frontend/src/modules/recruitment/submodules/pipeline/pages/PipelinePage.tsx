@@ -41,7 +41,7 @@ export default function PipelinePage() {
           </div>
           {recruitmentId !== null && (
             <PipelineBoard recruitmentId={recruitmentId} canEdit={can(P.recruitmentPipeline.edit)} canApprove={can(P.recruitmentPipeline.approve) || scopeOf(P.recruitmentPipeline.edit) === 'own'}
-              canManageStages={can(P.recruitment.edit)} />
+              canManageStages={can(P.recruitment.edit)} canDrag={scopeOf(P.recruitmentPipeline.edit) !== 'own'} />
           )}
         </>
       )}
