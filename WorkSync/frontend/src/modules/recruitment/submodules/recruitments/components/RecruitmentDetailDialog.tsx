@@ -14,7 +14,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** A recruitment's facts, and its pipeline stages below. */
+/** A recruitment's facts, and its pipeline stages below (read-only: stages are managed in Edit). */
 export function RecruitmentDetailDialog({ recruitment, can, onEdit, onDelete, onClose }: Props) {
   const status = RECRUITMENT_STATUS[recruitment.status];
   return (
@@ -30,7 +30,7 @@ export function RecruitmentDetailDialog({ recruitment, can, onEdit, onDelete, on
         { label: 'Description', value: recruitment.description, wide: true },
       ]}
       actions={[can.edit && { label: 'Edit', variant: 'outline', onClick: onEdit }, can.delete && { label: 'Delete', variant: 'destructive', onClick: onDelete }]}>
-      <RecruitmentStagesPanel recruitmentId={recruitment.id} can={can} />
+      <RecruitmentStagesPanel recruitmentId={recruitment.id} />
     </RecordDetailDialog>
   );
 }

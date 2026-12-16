@@ -5,10 +5,9 @@ import { useRecruitmentMutations, useRecruitments } from '@/hooks/queries/recrui
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
-import { QuickFilters } from '@/components/common/QuickFilters';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { RECRUITMENT_COLUMNS, RECRUITMENT_PRIMARY_COLUMN } from '../constants/recruitment.columns';
-import { RECRUITMENT_QUICK_FILTERS, RECRUITMENT_STATUS } from '../constants/recruitment.status';
+import { RECRUITMENT_STATUS } from '../constants/recruitment.status';
 import type { Recruitment } from '../types/recruitment.types';
 import { RecruitmentFormDialog, type RecruitmentFormTarget } from './RecruitmentFormDialog';
 import { RecruitmentDetailDialog } from './RecruitmentDetailDialog';
@@ -20,18 +19,15 @@ interface Props {
 
 /** The hiring drives (recruitments) opened for one job. A new one can only be opened while the job itself is Open. */
 export function RecruitmentsPanel({ openJobId, jobOpen, jobTitle, jobVacancies, jobClosingDate, can }: Props) {
-  const [status, setStatus] = useState('');
-  const params = useMemo(() => ({ open_job_id: String(openJobId), status: (status || undefined) as Recruitment['status'] | undefined, page: 1, per_page: 50 }), [openJobId, status]);
+  // A job has one recruitment, ever (open or closed), so this is at most one row: no status filter, and any row blocks opening another.
+  const params = useMemo(() => ({ open_job_id: String(openJobId), page: 1, per_page: 1 }), [openJobId]);
   const recruitments = useRecruitments(params);
-  // Independent of the status chip above: a job may have only one recruitment, ever, so any existing one (open or closed) blocks opening another.
-  const anyParams = useMemo(() => ({ open_job_id: String(openJobId), page: 1, per_page: 1 }), [openJobId]);
-  const anyRecruitment = useRecruitments(anyParams);
-  const hasRecruitment = (anyRecruitment.data?.data.length ?? 0) > 0;
   const { remove } = useRecruitmentMutations();
   const [form, setForm] = useState<RecruitmentFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Recruitment | null>(null);
   const rows = recruitments.data?.data ?? [];
+  const hasRecruitment = rows.length > 0;
   const viewed = rows.find((row) => row.id === viewing);
 
   const removeConfirmed = () => {
@@ -52,8 +48,7 @@ export function RecruitmentsPanel({ openJobId, jobOpen, jobTitle, jobVacancies, 
           {jobOpen && hasRecruitment && <p className="text-xs text-text-soft">This job already has a recruitment. Edit it instead of opening a new one.</p>}
         </div>
       )}
-      createLabel="Open Recruitment" onCreate={can.create && jobOpen && !hasRecruitment ? () => setForm({ mode: 'create', openJobId, jobTitle, jobVacancies, jobClosingDate }) : undefined}
-      quickFilters={<QuickFilters label="Status" items={RECRUITMENT_QUICK_FILTERS} values={{ status }} onToggle={(_key, value) => setStatus(status === value ? '' : value)} />}
+      createLabel="Open Recruitment" onCreate={can.create && jobOpen && !hasRecruitment ? () => setForm({ mode: 'create', job: { id: openJobId, title: jobTitle, vacancies: jobVacancies, closingDate: jobClosingDate } }) : undefined}
       rows={rows} loading={recruitments.isPending} error={recruitments.isError ? (recruitments.error as Error) : null} onRetry={() => void recruitments.refetch()}
       primaryColumn={RECRUITMENT_PRIMARY_COLUMN} columns={RECRUITMENT_COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}
       emptyTitle={jobOpen ? 'No recruitments opened yet.' : 'No recruitments were opened for this job.'} onRowClick={(recruitment) => setViewing(recruitment.id)}

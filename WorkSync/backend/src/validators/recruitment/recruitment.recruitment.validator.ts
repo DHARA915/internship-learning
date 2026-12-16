@@ -19,6 +19,19 @@ export const recruitmentQuerySchema = z.object({
 });
 export type RecruitmentQuery = z.infer<typeof recruitmentQuerySchema>;
 
+/**
+ * A pipeline stage written inside the recruitment form. Its order is its place in the list. `id` is set for a stage the recruitment already has (kept, renamed or
+ * re-ordered); a stage without one is new, and a saved stage missing from the list is removed (refused while candidates are in it).
+ */
+export const recruitmentStageDraftSchema = z.object({
+  id: id.optional(),
+  name: z.string({ error: 'Enter the stage name' }).trim().min(1, 'Enter the stage name').max(100, 'Use at most 100 characters'),
+  stage_type: z.enum(STAGE_TYPES, { error: 'Choose a stage type' }),
+  manager_ids: employeeIds,
+});
+const stageDrafts = z.array(recruitmentStageDraftSchema).min(1, 'Add at least one stage').max(30, 'Use at most 30 stages').optional();
+export type RecruitmentStageDraft = z.infer<typeof recruitmentStageDraftSchema>;
+
 /** Opens a recruitment for an Open Job. The job cannot be changed afterwards; its closing date is the recruitment's own application deadline. */
 export const recruitmentCreateSchema = z.object({
   open_job_id: id,
@@ -26,6 +39,8 @@ export const recruitmentCreateSchema = z.object({
   description: optionalText(5000),
   start_date: isoDate.nullish().transform((value) => value || null),
   manager_ids: employeeIds,
+  /** The pipeline written in the form. Left out, the recruitment starts from the Stage Templates. */
+  stages: stageDrafts,
 });
 export type RecruitmentCreateInput = z.infer<typeof recruitmentCreateSchema>;
 
@@ -35,6 +50,8 @@ export const recruitmentUpdateSchema = z.object({
   description: optionalText(5000),
   start_date: isoDate.nullish().transform((value) => value || null),
   manager_ids: employeeIds,
+  /** The whole pipeline in its new order. Left out, the stages stay as they are. */
+  stages: stageDrafts,
 });
 export type RecruitmentUpdateInput = z.infer<typeof recruitmentUpdateSchema>;
 

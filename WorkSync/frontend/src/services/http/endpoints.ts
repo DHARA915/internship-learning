@@ -130,6 +130,7 @@ export const endpoints = {
     openJob: (id: number) => `/recruitment/open-jobs/${id}`,
     openJobPublish: (id: number) => `/recruitment/open-jobs/${id}/publish`,
     recruitments: '/recruitment/recruitments',
+    recruitmentFormOptions: '/recruitment/recruitments/form-options',
     stageManagerCandidates: '/recruitment/recruitments/stage-manager-candidates',
     recruitment: (id: number) => `/recruitment/recruitments/${id}`,
     recruitmentUsage: (id: number) => `/recruitment/recruitments/${id}/usage`,

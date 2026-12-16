@@ -26,9 +26,9 @@ const RECRUITMENTS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.
 const COLUMNS = [RECRUITMENT_JOB_COLUMN, ...RECRUITMENT_COLUMNS];
 
 /**
- * Recruitment → Recruitments: every hiring drive across every Open Job, in one place. Opening a brand-new recruitment still starts
- * from its Open Job (the job is fixed at create and chosen there); this tab is for finding, viewing, editing and closing the ones
- * that already exist, wherever their job is. Its detail window embeds the same stages panel as the one nested inside Open Jobs.
+ * Recruitment → Recruitments: every hiring drive across every Open Job, in one place. "Open Recruitment" here is the same form as in a job's own panel, with a
+ * dropdown of the open jobs that have no recruitment yet; its pipeline stages are written in that form. The detail window shows the same stages panel as the
+ * one nested inside Open Jobs.
  */
 export default function RecruitmentsPage() {
   useDocumentTitle('Recruitments');
@@ -51,7 +51,7 @@ export default function RecruitmentsPage() {
   const sections = useMemo(() => recruitmentFilterSections((jobs.data?.data ?? []).map((job) => ({ value: String(job.id), label: job.title }))), [jobs.data]);
   const chips = describeFilters(sections, filters);
   const rows = recruitments.data?.data ?? [];
-  const allowed = { edit: can(P.recruitment.edit), delete: can(P.recruitment.delete) };
+  const allowed = { create: can(P.recruitment.create), edit: can(P.recruitment.edit), delete: can(P.recruitment.delete) };
 
   const remove = () => {
     if (!deleting) return;
@@ -66,6 +66,7 @@ export default function RecruitmentsPage() {
     <ListPage<Recruitment>
       live={RECRUITMENTS_LIVE} columnsKey="recruitment.recruitments" title="Recruitments" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
+      createLabel="Open Recruitment" onCreate={allowed.create ? () => setForm({ mode: 'create', job: null }) : undefined}
       rows={rows} loading={recruitments.isPending} error={recruitments.isError ? (recruitments.error as Error) : null} onRetry={() => void recruitments.refetch()}
       primaryColumn={RECRUITMENT_PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(recruitment) => STATE_LOOK[RECRUITMENT_STATUS[recruitment.status].state].edge}
       emptyTitle="No recruitments found" onRowClick={(recruitment) => setViewing(recruitment.id)}

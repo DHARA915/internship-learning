@@ -3,7 +3,7 @@ import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 import type {
-  Recruitment, RecruitmentCreateBody, RecruitmentPage, RecruitmentParams, RecruitmentStage, RecruitmentStageBody, RecruitmentUpdateBody, StageManagerCandidate,
+  Recruitment, RecruitmentCreateBody, RecruitmentFormOptions, RecruitmentPage, RecruitmentParams, RecruitmentStage, RecruitmentStageBody, RecruitmentUpdateBody, StageManagerCandidate,
 } from '../types/recruitment.types';
 
 const api = endpoints.recruitment;
@@ -11,6 +11,7 @@ const api = endpoints.recruitment;
 /** Recruitment → Recruitments: a hiring drive opened for one Open Job, and its pipeline stages. */
 export const recruitmentService = {
   async list(params: RecruitmentParams): Promise<RecruitmentPage> { return (await httpClient.get<RecruitmentPage>(api.recruitments + toQueryString({ ...params }))).data; },
+  async formOptions(): Promise<RecruitmentFormOptions> { return (await httpClient.get<RecruitmentFormOptions>(api.recruitmentFormOptions)).data; },
   async get(id: number): Promise<Recruitment> { return (await httpClient.get<Recruitment>(api.recruitment(id))).data; },
   async create(body: RecruitmentCreateBody): Promise<Recruitment> { return (await httpClient.post<Recruitment>(api.recruitments, body)).data; },
   async update(id: number, body: RecruitmentUpdateBody): Promise<Recruitment> { return (await httpClient.put<Recruitment>(api.recruitment(id), body)).data; },

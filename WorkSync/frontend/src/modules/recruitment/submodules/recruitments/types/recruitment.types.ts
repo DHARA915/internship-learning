@@ -27,12 +27,21 @@ export interface RecruitmentParams {
   search?: string; status?: RecruitmentStatus; open_job_id?: string; /** `yes`: only recruitments whose job is published (the Recruitments tab). */ published?: 'yes'; page: number; per_page: number;
 }
 
+/** A stage as the Open / Update Recruitment form sends it: its place in the list is its order; `id` is set for a stage the recruitment already has. */
+export interface RecruitmentStageDraftBody { id?: number; name: string; stage_type: StageType; manager_ids: number[] }
+
 export interface RecruitmentCreateBody {
-  open_job_id: number; title: string; description: string | null; start_date: string | null; manager_ids: number[];
+  open_job_id: number; title: string; description: string | null; start_date: string | null; manager_ids: number[]; stages?: RecruitmentStageDraftBody[];
 }
 
 export interface RecruitmentUpdateBody {
-  title: string; description: string | null; start_date: string | null; manager_ids: number[];
+  title: string; description: string | null; start_date: string | null; manager_ids: number[]; stages?: RecruitmentStageDraftBody[];
+}
+
+/** What the Open Recruitment form offers: the open jobs still without a recruitment, and the Stage Templates its pipeline starts from. */
+export interface RecruitmentFormOptions {
+  jobs: { id: number; title: string; vacancies: number; closing_date: string | null; is_published: boolean }[];
+  stage_templates: { name: string; stage_type: StageType }[];
 }
 
 /** Recruitment → Recruitments: one pipeline stage, with the employees who manage it. */

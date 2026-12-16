@@ -13,6 +13,10 @@ export const useRecruitment = (id: number | null) =>
 export const useRecruitmentStages = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.recruitmentStages(id ?? 0), queryFn: () => recruitmentService.listStages(id!), enabled: id !== null });
 
+/** The open jobs a recruitment can still be opened for, and the Stage Templates, for the Open Recruitment form. */
+export const useRecruitmentFormOptions = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.recruitment.recruitmentFormOptions(), queryFn: () => recruitmentService.formOptions(), enabled });
+
 /** Who the Stage Managers field may offer: employees who actually hold Recruitment Pipeline access, so assigning them is never a no-op. */
 export const useStageManagerCandidates = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.recruitment.stageManagerCandidates(), queryFn: () => recruitmentService.stageManagerCandidates(), enabled });

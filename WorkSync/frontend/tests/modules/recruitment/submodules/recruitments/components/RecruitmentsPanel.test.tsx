@@ -31,7 +31,7 @@ describe('RecruitmentsPanel', () => {
     expect(screen.getByRole('button', { name: /Open Recruitment/ })).toBeInTheDocument();
   });
 
-  it('hides Open Recruitment once the job has a recruitment, even a closed one and even if the status chip hides that row', () => {
+  it('hides Open Recruitment once the job has a recruitment, even a closed one', () => {
     state.rows = [CLOSED];
     render(<RecruitmentsPanel openJobId={9} jobOpen jobTitle="Backend Engineer" jobVacancies={2} jobClosingDate={null} can={CAN} />);
     expect(screen.queryByRole('button', { name: /Open Recruitment/ })).not.toBeInTheDocument();
@@ -48,5 +48,13 @@ describe('RecruitmentsPanel', () => {
     state.rows = [];
     render(<RecruitmentsPanel openJobId={9} jobOpen={false} jobTitle="Backend Engineer" jobVacancies={2} jobClosingDate={null} can={CAN} />);
     expect(screen.queryByRole('button', { name: /Open Recruitment/ })).not.toBeInTheDocument();
+  });
+
+  it('has no Open / Closed filter: a job has only one recruitment, so there is nothing to filter', () => {
+    state.rows = [OPEN];
+    render(<RecruitmentsPanel openJobId={9} jobOpen jobTitle="Backend Engineer" jobVacancies={2} jobClosingDate={null} can={CAN} />);
+    expect(screen.getByText('Round 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Closed' })).not.toBeInTheDocument();
   });
 });

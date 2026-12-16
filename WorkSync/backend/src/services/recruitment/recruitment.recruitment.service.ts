@@ -4,10 +4,11 @@ import { accessService } from '../access/access.service.js';
 import { recruitmentRepository as repo } from '../../repositories/recruitment/recruitment.recruitment.repository.js';
 import {
   recruitmentCreateSchema, recruitmentStageReorderSchema, recruitmentStageSchema, recruitmentUpdateSchema,
-  type RecruitmentQuery,
+  type RecruitmentQuery, type RecruitmentStageDraft,
 } from '../../validators/recruitment/recruitment.recruitment.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
+import type { RecruitmentStage } from '../../types/recruitment/recruitment.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 
@@ -46,6 +47,26 @@ async function checkManagers(managerIds: number[]) {
 }
 
 /**
+ * The pipeline written in the form: every stage manager must still be an active employee, there must be an Initial stage (every new candidate starts in one), and a
+ * saved stage can only be dropped when no candidate is in it. Stage ids must belong to this recruitment (`currentStages`; empty when opening a new one).
+ */
+async function checkStageDrafts(drafts: RecruitmentStageDraft[], currentStages: RecruitmentStage[] = []) {
+  if (!drafts.some((draft) => draft.stage_type === 'initial')) throw invalid({ stages: 'Add an Initial stage: every new candidate starts in it.' });
+  const managerIds = [...new Set(drafts.flatMap((draft) => draft.manager_ids))];
+  if (managerIds.length) {
+    const found = await repo.employeesExist(managerIds);
+    if (managerIds.some((managerId) => !found.has(managerId))) throw invalid({ stages: 'One of the chosen stage managers no longer exists or is inactive. Reload and choose again.' });
+  }
+  const own = new Map(currentStages.map((stage) => [stage.id, stage]));
+  if (drafts.some((draft) => draft.id && !own.has(draft.id))) throw AppError.conflict('The stage list has changed. Reload and try again.');
+  const kept = new Set(drafts.flatMap((draft) => (draft.id ? [draft.id] : [])));
+  for (const stage of currentStages.filter((currentStage) => !kept.has(currentStage.id))) {
+    const { candidateCount } = await repo.stageUsage(stage.id);
+    if (candidateCount > 0) throw AppError.conflict(`"${stage.name}" still has ${candidateCount} candidate${candidateCount === 1 ? '' : 's'} in it, so it can't be removed. Move them to another stage first.`);
+  }
+}
+
+/**
  * Choosing who runs a recruitment is the HR manager's (and Admin's) decision: it takes `recruitment.recruitment.manage`. Anyone else with edit access may
  * open or edit the recruitment as long as the managers stay exactly as they are.
  */
@@ -62,6 +83,13 @@ export const recruitmentService = {
     accessService.require(access, keys.view);
     const { rows, total } = await repo.list(query);
     return { data: rows, total, page: query.page, per_page: query.per_page };
+  },
+
+  /** What the Open Recruitment form offers: the open jobs still without a recruitment, and the Stage Templates its pipeline starts from. */
+  async formOptions(access: ResolvedAccess) {
+    accessService.require(access, keys.create);
+    const [jobs, stageTemplates] = await Promise.all([repo.openableJobs(), repo.stageTemplates()]);
+    return { jobs, stage_templates: stageTemplates };
   },
 
   /** One recruitment by id. */
@@ -81,8 +109,9 @@ export const recruitmentService = {
     checkStartDate(input.start_date, job.closing_date);
     checkManagersChange(actor.access, input.manager_ids);
     await checkManagers(input.manager_ids);
+    if (input.stages) await checkStageDrafts(input.stages);
     const { open_job_id, title, description, start_date, manager_ids } = input;
-    const id = await repo.create({ open_job_id, title, description, start_date }, manager_ids, actor.userId);
+    const id = await repo.create({ open_job_id, title, description, start_date }, manager_ids, actor.userId, input.stages);
     await audit(actor, 'recruitment', 'create', id, { title: input.title });
     recruitmentChanged();
     return findOr404(id);
@@ -96,9 +125,10 @@ export const recruitmentService = {
     checkStartDate(input.start_date, current.open_job_closing_date, current.start_date);
     checkManagersChange(actor.access, input.manager_ids, current.manager_ids);
     await checkManagers(input.manager_ids);
+    if (input.stages) await checkStageDrafts(input.stages, await repo.listStages(id));
     const { title, description, start_date, manager_ids } = input;
-    await repo.update(id, { title, description, start_date }, manager_ids);
-    await audit(actor, 'recruitment', 'update', id, { title: input.title });
+    await repo.update(id, { title, description, start_date }, manager_ids, input.stages);
+    await audit(actor, 'recruitment', 'update', id, { title: input.title, ...(input.stages ? { stages: input.stages.length } : {}) });
     recruitmentChanged();
     return findOr404(id);
   },

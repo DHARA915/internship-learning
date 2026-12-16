@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.repository.js', () => ({
   recruitmentRepository: {
     list: vi.fn(), findById: vi.fn(), openJob: vi.fn(), hasRecruitment: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(),
-    employeesBasicInfo: vi.fn(), activeEmployeesBasicInfo: vi.fn(),
+    employeesBasicInfo: vi.fn(), activeEmployeesBasicInfo: vi.fn(), openableJobs: vi.fn(), stageTemplates: vi.fn(),
     listStages: vi.fn(), findStageById: vi.fn(), findStageBySequence: vi.fn(), nextStageSequence: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), removeStage: vi.fn(), reorderStages: vi.fn(),
     stageUsage: vi.fn(),
   },
@@ -143,7 +143,7 @@ describe('Recruitments: rules', () => {
     const publish = vi.spyOn(liveEvents, 'publish');
     const res = await (await signedIn()).post('/api/recruitment/recruitments').send(FORM);
     expect(res.status).toBe(201);
-    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ open_job_id: 9, title: FORM.title }), [3], 5);
+    expect(recruitments.create).toHaveBeenCalledWith(expect.objectContaining({ open_job_id: 9, title: FORM.title }), [3], 5, undefined);
     expect(publish).toHaveBeenCalledWith('recruitment');
   });
 
@@ -209,7 +209,7 @@ describe('Recruitments: rules', () => {
   it('has no status of its own to edit: whatever status is sent is ignored, the job decides', async () => {
     const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, status: 'closed' });
     expect(res.status).toBe(200);
-    expect(recruitments.update).toHaveBeenCalledWith(1, { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01' }, [3]);
+    expect(recruitments.update).toHaveBeenCalledWith(1, { title: 'Backend Engineer', description: 'Hiring drive', start_date: '2027-02-01' }, [3], undefined);
   });
 
   it('a recruitment that no longer exists answers 404', async () => {
@@ -369,3 +369,74 @@ describe('Recruitments: dragging stages into a new order', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('Recruitments: the pipeline written in the form', () => {
+  const PIPELINE = [
+    { name: 'Applied', stage_type: 'initial', manager_ids: [] },
+    { name: 'Interview', stage_type: 'interview', manager_ids: [3] },
+    { name: 'Hired', stage_type: 'hired', manager_ids: [] },
+  ];
+
+  it('opens a recruitment with the stages written in the form instead of the templates', async () => {
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, stages: PIPELINE });
+    expect(res.status).toBe(201);
+    expect(recruitments.create).toHaveBeenCalledWith(expect.anything(), [3], 5, PIPELINE);
+  });
+
+  it('refuses a pipeline with no Initial stage, on create and on edit: new candidates would have nowhere to start', async () => {
+    const withoutInitial = PIPELINE.slice(1);
+    const created = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, stages: withoutInitial });
+    expect(created.status).toBe(422);
+    expect(created.body.errors.stages).toMatch(/Initial stage/);
+    const edited = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, stages: withoutInitial });
+    expect(edited.status).toBe(422);
+    expect(recruitments.create).not.toHaveBeenCalled();
+    expect(recruitments.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an empty pipeline and a stage manager who is no longer an active employee', async () => {
+    expect((await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, stages: [] })).status).toBe(422);
+    recruitments.employeesExist.mockResolvedValue(new Set());
+    const res = await (await signedIn()).post('/api/recruitment/recruitments').send({ ...FORM, manager_ids: [], stages: PIPELINE });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.stages).toMatch(/stage managers/);
+  });
+
+  it('saves the whole pipeline on edit: kept stages by id, new ones without, in the order sent', async () => {
+    recruitments.listStages.mockResolvedValue([STAGE, { ...STAGE, id: 2, name: 'Old', stage_type: 'test' as const, sequence: 2 }]);
+    const stages = [{ id: 1, name: 'Applied', stage_type: 'initial', manager_ids: [] }, { name: 'Screening', stage_type: 'test', manager_ids: [] }];
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, stages });
+    expect(res.status).toBe(200);
+    expect(recruitments.update).toHaveBeenCalledWith(1, expect.anything(), [3], stages);
+  });
+
+  it('refuses a stage id that belongs to another recruitment', async () => {
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, stages: [{ id: 77, name: 'Applied', stage_type: 'initial', manager_ids: [] }] });
+    expect(res.status).toBe(409);
+    expect(recruitments.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to remove a stage that still has candidates, naming it', async () => {
+    recruitments.listStages.mockResolvedValue([STAGE, { ...STAGE, id: 2, name: 'Interview', stage_type: 'interview' as const, sequence: 2 }]);
+    recruitments.stageUsage.mockImplementation((stageId: number) => Promise.resolve({ candidateCount: stageId === 2 ? 3 : 0, candidates: [], managers: [] }));
+    const res = await (await signedIn()).put('/api/recruitment/recruitments/1').send({ ...EDIT_FORM, stages: [{ id: 1, name: 'Applied', stage_type: 'initial', manager_ids: [] }] });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/"Interview" still has 3 candidates in it, so it can't be removed/);
+    expect(recruitments.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('Recruitments: form options for Open Recruitment', () => {
+  it('lists the open jobs without a recruitment and the stage templates, for whoever may open one', async () => {
+    recruitments.openableJobs.mockResolvedValue([{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01', is_published: true }]);
+    recruitments.stageTemplates.mockResolvedValue([{ name: 'Applied', stage_type: 'initial' }]);
+    const res = await (await signedIn(CREATE)).get('/api/recruitment/recruitments/form-options');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ jobs: [{ id: 9, title: 'Backend Engineer', vacancies: 2, closing_date: '2027-03-01', is_published: true }], stage_templates: [{ name: 'Applied', stage_type: 'initial' }] });
+  });
+
+  it('is refused without the create key', async () => {
+    expect((await (await signedIn(VIEW)).get('/api/recruitment/recruitments/form-options')).status).toBe(403);
+  });
+});
+

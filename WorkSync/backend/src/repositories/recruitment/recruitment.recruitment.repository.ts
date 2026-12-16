@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
 import { escapeLike } from '../../utils/sqlText.js';
 import type { Recruitment, RecruitmentStage } from '../../types/recruitment/recruitment.types.js';
-import type { RecruitmentQuery } from '../../validators/recruitment/recruitment.recruitment.validator.js';
+import type { RecruitmentQuery, RecruitmentStageDraft } from '../../validators/recruitment/recruitment.recruitment.validator.js';
 
 const COLUMNS = [
   'r.id', 'r.open_job_id', 'j.title as open_job_title', 'j.is_published as open_job_is_published', 'j.vacancies as open_job_vacancies', 'j.closing_date as open_job_closing_date',
@@ -58,21 +58,36 @@ export const recruitmentRepository = {
     return ids.map((row: { id: number }) => row.id);
   },
 
-  async create(input: { open_job_id: number; title: string; description: string | null; start_date: string | null }, managerIds: number[], userId: number): Promise<number> {
+  /** Opens the recruitment with the stages written in the form, or the Stage Templates when none were sent. */
+  async create(input: { open_job_id: number; title: string; description: string | null; start_date: string | null }, managerIds: number[], userId: number, stages?: RecruitmentStageDraft[]): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('recruitments').insert({ ...input, created_by: userId }).returning('id');
       const id = created.id as number;
       await setManagers(trx, id, managerIds);
-      await copyStageTemplates(trx, id);
+      if (stages) await syncStages(trx, id, stages);
+      else await copyStageTemplates(trx, id);
       return id;
     });
   },
 
-  async update(id: number, input: { title: string; description: string | null; start_date: string | null }, managerIds: number[]): Promise<void> {
+  /** Saves the details and managers, and (when sent) the whole pipeline: stages added, renamed, re-ordered or removed, all in one transaction. */
+  async update(id: number, input: { title: string; description: string | null; start_date: string | null }, managerIds: number[], stages?: RecruitmentStageDraft[]): Promise<void> {
     await db.transaction(async (trx) => {
       await trx('recruitments').where({ id }).update({ ...input, updated_at: trx.fn.now() });
       await setManagers(trx, id, managerIds);
+      if (stages) await syncStages(trx, id, stages);
     });
+  },
+
+  /** Open jobs a recruitment can still be opened for: Open, and with no recruitment yet (a job has only one, ever). */
+  async openableJobs(): Promise<{ id: number; title: string; vacancies: number; closing_date: string | null; is_published: boolean }[]> {
+    return db('open_jobs as j').where('j.status', 'open').whereNotExists(db('recruitments as r').whereRaw('r.open_job_id = j.id'))
+      .orderBy('j.title').select('j.id', 'j.title', 'j.vacancies', 'j.closing_date', 'j.is_published');
+  },
+
+  /** The standard stages a new recruitment's pipeline starts from, in order. */
+  async stageTemplates(): Promise<{ name: string; stage_type: string }[]> {
+    return db('stage_templates').orderBy('sequence').select('name', 'stage_type');
   },
 
   async remove(id: number): Promise<void> {
@@ -193,6 +208,25 @@ async function setManagers(trx: Knex.Transaction, recruitmentId: number, manager
 async function setStageManagers(trx: Knex.Transaction, stageId: number, managerIds: number[]): Promise<void> {
   await trx('stage_managers').where({ stage_id: stageId }).delete();
   if (managerIds.length) await trx('stage_managers').insert(managerIds.map((employee_id) => ({ stage_id: stageId, employee_id })));
+}
+
+/**
+ * Makes the recruitment's stages exactly `drafts`, in that order: saved stages kept (matched by id) and renamed / retyped, new ones added, the rest removed. Every
+ * stage goes to a temporary negative order first so the `(recruitment_id, sequence)` unique constraint never collides on the way.
+ */
+async function syncStages(trx: Knex.Transaction, recruitmentId: number, drafts: RecruitmentStageDraft[]): Promise<void> {
+  const keptIds = drafts.flatMap((draft) => (draft.id ? [draft.id] : []));
+  const remove = trx('recruitment_stages').where({ recruitment_id: recruitmentId });
+  if (keptIds.length) remove.whereNotIn('id', keptIds);
+  await remove.delete();
+  for (const [index, keptId] of keptIds.entries()) await trx('recruitment_stages').where({ id: keptId, recruitment_id: recruitmentId }).update({ sequence: -(index + 1) });
+  for (const [index, draft] of drafts.entries()) {
+    const fields = { name: draft.name, stage_type: draft.stage_type, sequence: index + 1 };
+    let stageId = draft.id;
+    if (stageId) await trx('recruitment_stages').where({ id: stageId, recruitment_id: recruitmentId }).update({ ...fields, updated_at: trx.fn.now() });
+    else stageId = (await trx('recruitment_stages').insert({ recruitment_id: recruitmentId, ...fields }).returning('id'))[0].id as number;
+    await setStageManagers(trx, stageId, draft.manager_ids);
+  }
 }
 
 /** New recruitments start from the standard stage templates (HR can add, edit or remove stages afterwards). */

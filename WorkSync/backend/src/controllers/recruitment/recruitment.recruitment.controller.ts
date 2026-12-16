@@ -9,6 +9,8 @@ import { actor, idParam } from '../shared/request.helpers.js';
 export const recruitmentController = {
   /** Lists recruitments. */
   async list(req: Request, res: Response) { res.json(await recruitmentService.list(await loadAccess(req), res.locals.query as RecruitmentQuery)); },
+  /** The open jobs a recruitment can be opened for, and the Stage Templates, for the Open Recruitment form. */
+  async formOptions(req: Request, res: Response) { res.json(await recruitmentService.formOptions(await loadAccess(req))); },
   /** One recruitment by id. */
   async get(req: Request, res: Response) { res.json(await recruitmentService.get(await loadAccess(req), idParam(req, 'Recruitment'))); },
   /** Opens a recruitment for an open job. */

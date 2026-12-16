@@ -16,28 +16,33 @@ export type StageFormTarget = { mode: 'create'; recruitmentId: number } | { mode
 const EMPTY: RecruitmentStageValues = { name: '', stage_type: '', manager_ids: [] };
 const valuesOf = (stage: RecruitmentStage): RecruitmentStageValues => ({ name: stage.name, stage_type: stage.stage_type, manager_ids: stage.manager_ids.map(String) });
 
-/** Add or edit one pipeline stage of a recruitment. A pipeline can be in any order and any mix of stage types. Any employee can be a stage manager. */
-export function StageFormDialog({ target, onClose }: { target: StageFormTarget; onClose: () => void }) {
+/**
+ * Add or edit one pipeline stage of a recruitment. A pipeline can be in any order and any mix of stage types. Any employee can be a stage manager. With `onSave` the
+ * stage is handed back instead of saved (the recruitment form keeps its stages until the recruitment itself is saved).
+ */
+export function StageFormDialog({ target, onClose, onSave }: { target: StageFormTarget; onClose: () => void; onSave?: (body: RecruitmentStageBody) => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      {target && <Body key={target.mode === 'edit' ? target.stage.id : `create-${target.recruitmentId}`} target={target} onClose={onClose} />}
+      {target && <Body key={target.mode === 'edit' ? target.stage.id : `create-${target.recruitmentId}`} target={target} onClose={onClose} onSave={onSave} />}
     </Dialog>
   );
 }
 
-function Body({ target, onClose }: { target: NonNullable<StageFormTarget>; onClose: () => void }) {
+function Body({ target, onClose, onSave }: { target: NonNullable<StageFormTarget>; onClose: () => void; onSave?: (body: RecruitmentStageBody) => void }) {
   const editing = target.mode === 'edit' ? target.stage : null;
   const recruitmentId = target.mode === 'edit' ? target.stage.recruitment_id : target.recruitmentId;
   const resolver = useMemo(() => zodResolver(recruitmentStageSchema), []);
   const { control, handleSubmit, setError } = useForm<RecruitmentStageValues>({ resolver, defaultValues: editing ? valuesOf(editing) : EMPTY });
   const mutations = useRecruitmentMutations();
-  const busy = mutations.createStage.isPending || mutations.updateStage.isPending;
+  const busy = !onSave && (mutations.createStage.isPending || mutations.updateStage.isPending);
   const employees = useStageManagerCandidates(true).data ?? [];
 
   const submit = handleSubmit((values) => {
     const body: RecruitmentStageBody = {
       name: values.name.trim(), stage_type: values.stage_type as RecruitmentStage['stage_type'], manager_ids: values.manager_ids.map(Number),
     };
+    // Inside the Open / Update Recruitment form the stage is only kept in the form; it is saved with the recruitment.
+    if (onSave) { onSave(body); onClose(); return; }
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.updateStage.mutate({ stageId: editing.id, body }, { onSuccess: () => { toast.success(`Stage "${body.name}" updated.`); onClose(); }, onError: fail });
     else mutations.createStage.mutate({ id: recruitmentId, body }, { onSuccess: () => { toast.success(`Stage "${body.name}" added.`); onClose(); }, onError: fail });

@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { useEffect, useRef, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -9,46 +9,71 @@ import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { formatDate } from '@/utils/date';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useRecruitmentMutations } from '@/hooks/queries/recruitment/useRecruitments';
+import { useRecruitmentFormOptions, useRecruitmentMutations, useRecruitmentStages } from '@/hooks/queries/recruitment/useRecruitments';
 import { RECRUITMENT_STATUS } from '../constants/recruitment.status';
+import { draftFromStage, draftFromTemplate, stageBodiesOf } from '../constants/recruitment.stageDrafts';
 import { recruitmentSchema, type RecruitmentValues } from '../schemas/recruitment.schema';
 import type { Recruitment } from '../types/recruitment.types';
+import { RecruitmentStagesEditor } from './RecruitmentStagesEditor';
+
+/** The job a recruitment is opened for when the form is opened from that job (its Recruitments panel); without it the form asks which open job. */
+export interface FixedJob { id: number; title: string; vacancies: number; closingDate: string | null }
 
 export type RecruitmentFormTarget =
-  | { mode: 'create'; openJobId: number; jobTitle: string; jobVacancies: number; jobClosingDate: string | null }
+  | { mode: 'create'; job: FixedJob | null }
   | { mode: 'edit'; recruitment: Recruitment }
   | null;
 
 const today = () => new Date().toISOString().slice(0, 10);
-const empty = (jobTitle: string): RecruitmentValues => ({
-  title: jobTitle, description: '', start_date: today(), manager_ids: [],
+const empty = (job: FixedJob | null): RecruitmentValues => ({
+  open_job_id: job ? String(job.id) : '', title: job?.title ?? '', description: '', start_date: today(), manager_ids: [], stages: [],
 });
 const valuesOf = (recruitment: Recruitment): RecruitmentValues => ({
-  title: recruitment.title, description: recruitment.description ?? '',
-  start_date: recruitment.start_date ?? '', manager_ids: recruitment.manager_ids.map(String),
+  open_job_id: String(recruitment.open_job_id), title: recruitment.title, description: recruitment.description ?? '',
+  start_date: recruitment.start_date ?? '', manager_ids: recruitment.manager_ids.map(String), stages: [],
 });
 
 /**
- * Opens or edits a recruitment (a hiring drive) for one Open Job. Its status is not edited here: it follows its job (open job = open recruitment), so it is shown read-only. Choosing the Recruitment Managers (who run the
- * whole recruitment and may move its candidates through every stage) takes `recruitment.recruitment.manage` (HR Manager and Admin); everyone else sees them read-only.
+ * Opens or edits a recruitment (a hiring drive) for one Open Job, pipeline included: the stages are written here (starting from the Stage Templates) and saved together
+ * with the recruitment. From the Recruitments tab the job is chosen from the open jobs that have no recruitment yet; from a job's own panel it is fixed. Its status is
+ * not edited here: it follows its job (open job = open recruitment), so it is shown read-only. Choosing the Recruitment Managers takes `recruitment.recruitment.manage`
+ * (HR Manager and Admin); everyone else sees them read-only.
  */
 export function RecruitmentFormDialog({ target, onClose }: { target: RecruitmentFormTarget; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
-      {target && <Body key={target.mode === 'edit' ? target.recruitment.id : `create-${target.openJobId}`} target={target} onClose={onClose} />}
+      {target && <Body key={target.mode === 'edit' ? target.recruitment.id : `create-${target.job?.id ?? 'any'}`} target={target} onClose={onClose} />}
     </Dialog>
   );
 }
 
 function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.recruitment : null;
-  const openJobId = target.mode === 'edit' ? target.recruitment.open_job_id : target.openJobId;
-  const vacancies = target.mode === 'edit' ? target.recruitment.open_job_vacancies : target.jobVacancies;
-  const closingDate = target.mode === 'edit' ? target.recruitment.open_job_closing_date : target.jobClosingDate;
-  const resolver = useMemo(() => zodResolver(recruitmentSchema(editing?.start_date ?? null, closingDate)), [editing, closingDate]);
-  const { control, handleSubmit, setError } = useForm<RecruitmentValues>({
-    resolver, defaultValues: editing ? valuesOf(editing) : empty(target.mode === 'create' ? target.jobTitle : ''),
+  const fixedJob = target.mode === 'create' ? target.job : null;
+  const options = useRecruitmentFormOptions(!editing);
+  const savedStages = useRecruitmentStages(editing?.id ?? null);
+
+  // The schema reads the closing date of whichever job is chosen at the moment of saving.
+  const closingRef = useRef<string | null>(editing ? editing.open_job_closing_date : (fixedJob?.closingDate ?? null));
+  const { control, handleSubmit, setError, setValue, getValues } = useForm<RecruitmentValues>({
+    defaultValues: editing ? valuesOf(editing) : empty(fixedJob),
+    resolver: (values, context, resolverOptions) => zodResolver(recruitmentSchema(editing?.start_date ?? null, closingRef.current, !editing && !fixedJob))(values, context, resolverOptions),
   });
+  const chosenJobId = useWatch({ control, name: 'open_job_id' });
+  const chosenJob = options.data?.jobs.find((job) => String(job.id) === chosenJobId);
+  const vacancies = editing ? editing.open_job_vacancies : fixedJob ? fixedJob.vacancies : chosenJob?.vacancies;
+  const closingDate = editing ? editing.open_job_closing_date : fixedJob ? fixedJob.closingDate : (chosenJob?.closing_date ?? null);
+  useEffect(() => { closingRef.current = closingDate; }, [closingDate]);
+
+  // The pipeline starts from the Stage Templates (new) or the recruitment's saved stages (edit); filled once, when they arrive.
+  const [stagesReady, setStagesReady] = useState(false);
+  useEffect(() => {
+    if (stagesReady) return;
+    if (editing && savedStages.data) { setValue('stages', savedStages.data.map(draftFromStage)); setStagesReady(true); }
+    if (!editing && options.data) { setValue('stages', options.data.stage_templates.map(draftFromTemplate)); setStagesReady(true); }
+  }, [stagesReady, editing, savedStages.data, options.data, setValue]);
+  const stagesLoading = !stagesReady;
+
   const mutations = useRecruitmentMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(PERMISSIONS.recruitment.edit);
@@ -56,25 +81,43 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
   const mayChooseManagers = can(PERMISSIONS.recruitment.manage);
   const currentManagerIds = editing ? editing.manager_ids : [];
   const managerNames = employees.filter((employee) => currentManagerIds.includes(employee.id)).map((employee) => employee.name).join(', ');
+  const jobOptions = (options.data?.jobs ?? []).map((job) => ({ value: String(job.id), label: job.is_published ? job.title : `${job.title} (not published)` }));
 
   const submit = handleSubmit((values) => {
     const base = {
       title: values.title.trim(), description: values.description.trim() || null,
       start_date: values.start_date || null, manager_ids: mayChooseManagers ? values.manager_ids.map(Number) : currentManagerIds,
+      stages: stageBodiesOf(values.stages),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body: base },
       { onSuccess: () => { toast.success(`"${base.title}" updated.`); onClose(); }, onError: fail });
-    else mutations.create.mutate({ ...base, open_job_id: openJobId },
-      { onSuccess: () => { toast.success(`"${base.title}" opened.`); onClose(); }, onError: fail });
+    else mutations.create.mutate({ ...base, open_job_id: Number(values.open_job_id) },
+      {
+        onSuccess: () => {
+          toast.success(`"${base.title}" opened.${chosenJob && !chosenJob.is_published ? ' Its job is not published yet, so it stays out of this list (and the careers page) until you publish the job.' : ''}`);
+          onClose();
+        },
+        onError: fail,
+      });
   });
 
   return (
-    <DialogContent size="lg" title={editing ? 'Update Recruitment' : 'Open Recruitment'}
-      footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
+    <DialogContent size="xl" title={editing ? 'Update Recruitment' : 'Open Recruitment'}
+      footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy || stagesLoading}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
+        {!editing && !fixedJob && (
+          <ControlledField control={control} name="open_job_id" type="select" label="Open Job" required options={jobOptions} className="sm:col-span-2"
+            placeholder={options.isPending ? 'Loading open jobs…' : jobOptions.length ? 'Select the open job' : 'No open job without a recruitment'}
+            helperText="Only open jobs that have no recruitment yet (a job has one, ever). A job that is not published stays out of the Recruitments list until it is."
+            onValueChange={(value) => {
+              const job = options.data?.jobs.find((candidate) => String(candidate.id) === value);
+              const previous = options.data?.jobs.find((candidate) => String(candidate.id) === chosenJobId);
+              if (job && (!getValues('title') || getValues('title') === previous?.title)) setValue('title', job.title);
+            }} />
+        )}
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Backend Engineer" className="sm:col-span-2" />
-        <FormField name="vacancies" type="number" label="Vacancies" value={vacancies} disabled helperText="Set on the job; edit the job to change it." />
+        <FormField name="vacancies" type="text" label="Vacancies" value={vacancies !== undefined ? String(vacancies) : '—'} disabled helperText="Set on the job; edit the job to change it." />
         {editing && <FormField name="status" type="text" label="Status" value={RECRUITMENT_STATUS[editing.status].label} disabled
           helperText={`Follows the job "${editing.open_job_title}": open while the job is Open, closed otherwise. Open or close the job to change it.`} />}
         <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} max={closingDate ?? undefined} />
@@ -92,6 +135,12 @@ function Body({ target, onClose }: { target: NonNullable<RecruitmentFormTarget>;
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />
       </form>
+      {/* Outside the <form>: the stage list has its own buttons, which must not submit the recruitment. */}
+      <div className="mt-4">
+        <Controller control={control} name="stages" render={({ field, fieldState }) => (
+          <RecruitmentStagesEditor value={field.value} onChange={field.onChange} loading={stagesLoading} error={fieldState.error?.message ?? (fieldState.error as { root?: { message?: string } } | undefined)?.root?.message} />
+        )} />
+      </div>
     </DialogContent>
   );
 }
