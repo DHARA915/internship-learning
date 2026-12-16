@@ -19,7 +19,7 @@ vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
     state.boardRecruitmentId = recruitmentId;
     return state.showCards ? { data: BOARD, isPending: false, isError: false } : { data: undefined, isPending: true, isError: false };
   },
-  usePipelineMutations: () => ({ moveCandidate: { mutate: vi.fn(), isPending: false } }),
+  usePipelineMutations: () => ({ moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false } }),
   usePipelineRejectionReasons: () => ({ data: [], isPending: false }),
 }));
 

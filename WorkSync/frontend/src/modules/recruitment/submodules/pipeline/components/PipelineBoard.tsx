@@ -23,7 +23,8 @@ interface Props { recruitmentId: number; canEdit: boolean; canApprove: boolean; 
 /** The Kanban board: a recruitment's stages as columns, its candidates as draggable cards. "own" (a stage manager) only sees and can only drag within the stages they manage. */
 export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageStages, canDrag = true }: Props) {
   const board = usePipelineBoard(recruitmentId);
-  const { moveCandidate } = usePipelineMutations();
+  const { moveCandidate, withdrawCandidate } = usePipelineMutations();
+  const [withdrawing, setWithdrawing] = useState<Candidate | null>(null);
   const { removeStage } = useRecruitmentMutations();
   const [viewing, setViewing] = useState<number | null>(null);
   const [hiring, setHiring] = useState<{ candidate: Candidate; stageId: number } | null>(null);
@@ -110,6 +111,7 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
             facts={factsFromColumns([CANDIDATE_PRIMARY_COLUMN, ...CANDIDATE_COLUMNS], viewed)}
             actions={[
               next && { label: `Move to ${next.name}`, disabled: !canMoveNext || moveCandidate.isPending, onClick: () => moveTo(viewed, next) },
+              viewed.can.withdraw && { label: 'Withdraw', onClick: () => { setViewing(null); setWithdrawing(viewed); } },
               canReject && { label: 'Reject', variant: 'destructive' as const, onClick: () => { setViewing(null); setRejecting({ candidate: viewed, stageId: cancelledStage.id }); } },
             ]}>
             <p className="text-sm">
@@ -123,6 +125,13 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
       <ActionDialog open={!!hiring} confirmLabel="Hire" busy={moveCandidate.isPending} onConfirm={confirmHire} onOpenChange={(open) => !open && setHiring(null)}
         message={hiring ? `Are you sure you want to hire "${hiring.candidate.name}"?` : ''} />
       <RejectCandidateDialog target={rejecting} onClose={() => setRejecting(null)} />
+      <ActionDialog open={!!withdrawing} confirmLabel="Withdraw" busy={withdrawCandidate.isPending} onOpenChange={(open) => !open && setWithdrawing(null)}
+        message={withdrawing ? `Mark "${withdrawing.name}" as withdrawn? They leave the board and any interview still scheduled for them is cancelled.` : ''}
+        onConfirm={() => {
+          if (!withdrawing) return;
+          const { name } = withdrawing;
+          withdrawCandidate.mutate(withdrawing.id, { onSuccess: () => { toast.success(`"${name}" marked as withdrawn.`); setWithdrawing(null); }, onError: (error) => { toast.error(error.message); setWithdrawing(null); } });
+        }} />
 
       <StageFormDialog target={stageForm} onClose={() => setStageForm(null)} />
       <DeleteConfirmationDialog open={!!deletingStage} recordLabel={stageUsage.data?.record_label ?? deletingStage?.name ?? ''}

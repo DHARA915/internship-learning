@@ -20,6 +20,7 @@ export function usePipelineMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.recruitment.all });
   return {
+    withdrawCandidate: useMutation({ mutationFn: (candidateId: number) => pipelineService.withdrawCandidate(candidateId), onSuccess: refresh }),
     moveCandidate: useMutation({ mutationFn: (input: { candidateId: number; body: MoveCandidateBody }) => pipelineService.moveCandidate(input.candidateId, input.body), onSuccess: refresh }),
   };
 }

@@ -11,6 +11,8 @@ export const pipelineController = {
   async rejectionReasons(req: Request, res: Response) { res.json(await pipelineService.rejectionReasons(await loadAccess(req))); },
   /** The board (stages and candidates) for one recruitment. */
   async board(req: Request, res: Response) { res.json(await pipelineService.board(await loadAccess(req), idParam(req, 'Recruitment', 'recruitmentId'), req.user!.id)); },
+  /** Marks a candidate's application as withdrawn. */
+  async withdrawCandidate(req: Request, res: Response) { res.json(await pipelineService.withdrawCandidate(await actor(req), idParam(req, 'Candidate'))); },
   /** Moves a candidate to another stage. */
   async moveCandidate(req: Request, res: Response) { res.json(await pipelineService.moveCandidate(await actor(req), idParam(req, 'Candidate'), req.body)); },
 };

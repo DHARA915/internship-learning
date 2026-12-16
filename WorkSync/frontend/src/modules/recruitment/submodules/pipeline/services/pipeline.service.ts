@@ -11,5 +11,6 @@ export const pipelineService = {
   async recruitments(): Promise<PipelineRecruitment[]> { return (await httpClient.get<PipelineRecruitment[]>(api.pipelineRecruitments)).data; },
   async rejectionReasons(): Promise<NameRow[]> { return (await httpClient.get<NameRow[]>(api.pipelineRejectionReasons)).data; },
   async board(recruitmentId: number): Promise<PipelineBoard> { return (await httpClient.get<PipelineBoard>(api.pipelineBoard(recruitmentId))).data; },
+  async withdrawCandidate(candidateId: number): Promise<Candidate> { return (await httpClient.put<Candidate>(api.pipelineWithdraw(candidateId), {})).data; },
   async moveCandidate(candidateId: number, body: MoveCandidateBody): Promise<Candidate> { return (await httpClient.put<Candidate>(api.pipelineMove(candidateId), body)).data; },
 };

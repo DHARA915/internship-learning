@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PipelineBoard } from '@/modules/recruitment/submodules/pipeline/components/PipelineBoard';
 
 const state = vi.hoisted(() => ({
-  board: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), moveCandidate: { mutate: vi.fn(), isPending: false },
+  board: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false },
   removeStage: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), stageUsage: undefined as unknown,
 }));
 vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
   usePipelineBoard: () => ({ data: state.board, isPending: state.isPending, isError: state.isError, error: new Error('Could not load the board.'), refetch: state.refetch }),
-  usePipelineMutations: () => ({ moveCandidate: state.moveCandidate }),
+  usePipelineMutations: () => ({ moveCandidate: state.moveCandidate, withdrawCandidate: state.withdrawCandidate }),
   usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
@@ -28,7 +28,8 @@ const stage = (patch: object = {}) => ({ id: 1, recruitment_id: 9, name: 'Applie
 const candidate = (patch: object = {}) => ({
   id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer', open_job_title: 'Backend Engineer', stage_id: 1, stage_name: 'Applied',
   name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn', resume_url: '/uploads/candidate-resumes/abc.pdf',
-  cover_note: 'Excited about this role.', status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z', ...patch,
+  cover_note: 'Excited about this role.', status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z',
+  can: { edit: false, move_next: false, reject: false, withdraw: false }, next_stage: null, reject_stage_id: null, ...patch,
 });
 
 const ALL_STAGES = [stage(), stage({ id: 2, name: 'Screening', stage_type: 'test', sequence: 2 }), stage({ id: 3, name: 'Hired', stage_type: 'hired', sequence: 3 })];
@@ -211,5 +212,23 @@ describe('PipelineBoard: a stage manager (own scope) hands candidates on and rej
     await userEvent.click(screen.getByText('Nina Patel'));
     expect(screen.getByRole('button', { name: 'Move to Screening' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move to Rejected' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PipelineBoard: withdraw', () => {
+  const STAGES = [stage(), stage({ id: 2, name: 'Screening', stage_type: 'test', sequence: 2 })];
+
+  it('offers Withdraw only on a candidate the server says the viewer may close, and asks before marking them withdrawn', async () => {
+    state.board = { recruitment: { id: 9, title: 'Backend Engineer' }, stages: STAGES, all_stages: STAGES, candidates: [candidate({ can: { edit: false, move_next: false, reject: false, withdraw: true } }), candidate({ id: 2, name: 'Raj Shah' })] };
+    state.withdrawCandidate.mutate.mockImplementation((_id: number, handlers: { onSuccess: () => void }) => handlers.onSuccess());
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByText('Raj Shah'));
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw' }));
+    expect(state.withdrawCandidate.mutate).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw' }));
+    expect(state.withdrawCandidate.mutate).toHaveBeenCalledWith(1, expect.anything());
   });
 });

@@ -10,6 +10,7 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ActionDialog } from '@/components/common/ActionDialog';
+import { RejectCandidateDialog, type RejectTarget } from '../../pipeline/components/RejectCandidateDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -58,7 +59,9 @@ export default function CandidatesPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Candidate | null>(null);
   const [advancing, setAdvancing] = useState<Candidate | null>(null);
-  const { moveCandidate } = usePipelineMutations();
+  const [rejecting, setRejecting] = useState<RejectTarget | null>(null);
+  const [withdrawing, setWithdrawing] = useState<Candidate | null>(null);
+  const { moveCandidate, withdrawCandidate } = usePipelineMutations();
   const mutations = useCandidateMutations();
   const usage = useCandidateUsage(deleting?.id ?? null);
 
@@ -90,6 +93,16 @@ export default function CandidatesPage() {
     moveCandidate.mutate({ candidateId: advancing.id, body: { stage_id: next.id, from_stage_id: advancing.stage_id } }, {
       onSuccess: () => { toast.success(next.stage_type === 'hired' ? `"${name}" hired.` : `"${name}" moved to ${next.name}.`); setAdvancing(null); },
       onError: (error) => { toast.error(error.message); setAdvancing(null); },
+    });
+  };
+
+  /** The applicant withdrew: the candidacy is closed as Withdrawn (the stage's manager, a recruitment manager or HR may mark it; the server checks the same rule). */
+  const withdraw = () => {
+    if (!withdrawing) return;
+    const { name } = withdrawing;
+    withdrawCandidate.mutate(withdrawing.id, {
+      onSuccess: () => { toast.success(`"${name}" marked as withdrawn.`); setWithdrawing(null); },
+      onError: (error) => { toast.error(error.message); setWithdrawing(null); },
     });
   };
 
@@ -129,6 +142,8 @@ export default function CandidatesPage() {
           facts={factsFromColumns(byKeys(SUMMARY_KEYS), viewed)} layout="compact"
           actions={[
             viewed.can.move_next && viewed.next_stage && { label: `Move to ${viewed.next_stage.name}`, onClick: () => { setViewing(null); setAdvancing(viewed); } },
+            viewed.can.reject && viewed.reject_stage_id !== null && { label: 'Reject', variant: 'destructive' as const, onClick: () => { setViewing(null); setRejecting({ candidate: viewed, stageId: viewed.reject_stage_id! }); } },
+            viewed.can.withdraw && { label: 'Withdraw', onClick: () => { setViewing(null); setWithdrawing(viewed); } },
             allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
             allowed.delete && { label: 'Delete', variant: 'destructive' as const, onClick: () => setDeleting(viewed) },
           ]}>
@@ -170,6 +185,9 @@ export default function CandidatesPage() {
         </RecordDetailDialog>
       )}
       <CandidateFormDialog target={form} onClose={() => setForm(null)} />
+      <RejectCandidateDialog target={rejecting} onClose={() => setRejecting(null)} />
+      <ActionDialog open={!!withdrawing} confirmLabel="Withdraw" busy={withdrawCandidate.isPending} onConfirm={withdraw} onOpenChange={(open) => !open && setWithdrawing(null)}
+        message={withdrawing ? `Mark "${withdrawing.name}" as withdrawn? They leave the pipeline and any interview still scheduled for them is cancelled.` : ''} />
       <ActionDialog open={!!advancing} confirmLabel={advancing?.next_stage?.stage_type === 'hired' ? 'Hire' : 'Move'} busy={moveCandidate.isPending} onConfirm={advance}
         onOpenChange={(open) => !open && setAdvancing(null)}
         message={advancing?.next_stage ? (advancing.next_stage.stage_type === 'hired' ? `Are you sure you want to hire "${advancing.name}"?` : `Move "${advancing.name}" from ${advancing.stage_name} to ${advancing.next_stage.name}?`) : ''} />

@@ -138,7 +138,8 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
                 title={grants[key] ? SCOPE_LABEL[grants[key]] : from ? `${SCOPE_LABEL[from]}, from ${parent?.name ?? 'the parent role'}` : 'Not granted'}
                 onChange={(event) => setGrant(key, event.target.value)}
                 className="peer absolute inset-0 z-[1] h-full cursor-pointer border-0 p-0 opacity-0 disabled:cursor-default disabled:opacity-0">
-                <option value="">{from ? `↑ ${SCOPE_LABEL[from]}` : '—'}</option>
+                {/* "No access" is the way back from any grant. When a parent role already gives this permission it still applies here, so the empty choice says it is inherited. */}
+                <option value="">{from ? `↑ ${SCOPE_LABEL[from]} (inherited)` : '— No access'}</option>
                 {SCOPE_ORDER.map((scope) => (
                   <option key={scope} value={scope} disabled={scopeRank(scope) > scopeRank(mine) || scopeRank(scope) <= scopeRank(from)}>{SCOPE_LABEL[scope]}</option>
                 ))}

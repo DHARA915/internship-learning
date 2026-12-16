@@ -11,7 +11,7 @@ import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, recruitmentChanged } from './recruitment.shared.js';
 import { withCan } from './recruitment.candidate.rules.js';
-import { nextStageOf } from './recruitment.candidate.steps.js';
+import { closeActions, mayClose, nextStageOf } from './recruitment.candidate.steps.js';
 
 const keys = PERMISSION_KEYS.recruitmentPipeline;
 
@@ -64,7 +64,35 @@ export const pipelineService = {
     const allStages = await recruitmentRepository.listStages(recruitmentId);
     const stages = ctx.scope === 'own' ? allStages.filter((stage) => works(stage, recruitment, ctx.employeeId)) : allStages;
     const candidates = await candidateRepository.forBoard(ctx, recruitmentId);
-    return { recruitment, stages, all_stages: allStages, candidates: candidates.map(withCan(access, userId)) };
+    const views = candidates.map(withCan(access, userId)).map((candidate) => {
+      const close = closeActions(access, ctx.employeeId, recruitment, allStages, candidate);
+      return { ...candidate, can: { ...candidate.can, reject: close.reject, withdraw: close.withdraw }, reject_stage_id: close.reject_stage_id };
+    });
+    return { recruitment, stages, all_stages: allStages, candidates: views };
+  },
+
+  /**
+   * The applicant withdrew: marks the candidacy Withdrawn. Who may is the pipeline's own scope rule, the same as for rejecting: with "own" scope the stage's manager
+   * or a recruitment manager of the candidate's recruitment, with company-wide scope HR holding the `approve` key. Only an active candidate (Applied / In Progress);
+   * their scheduled interviews are cancelled. They leave the board and stay in the Candidates list under Withdrawn.
+   */
+  async withdrawCandidate(actor: Actor, candidateId: number) {
+    const ctx = accessService.require(actor.access, keys.edit);
+    const candidate = await repo.candidateForMove(candidateId);
+    if (!candidate) throw AppError.notFound('This candidate no longer exists. Reload to see the current ones.');
+    if (candidate.status !== 'applied' && candidate.status !== 'in_progress') {
+      throw AppError.conflict(`This candidacy is already ${candidate.status === 'withdrawn' ? 'withdrawn' : candidate.status}, so it can't be withdrawn.`);
+    }
+    const [currentStage, recruitment] = await Promise.all([stageOr404(candidate.stage_id), findOr404(candidate.recruitment_id)]);
+    if (ctx.scope === 'own' && !works(currentStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage this candidate's stage, so you can't withdraw them.");
+    if (ctx.scope !== 'own') accessService.require(actor.access, keys.approve);
+    if (!mayClose(actor.access, ctx.employeeId, recruitment, currentStage)) throw AppError.forbidden("You can't withdraw this candidate.");
+    const result = await repo.withdrawCandidate(candidateId, { stage_id: candidate.stage_id, status: candidate.status });
+    if (!result.withdrawn) throw AppError.conflict(`This candidate was already ${result.status === 'withdrawn' ? 'withdrawn' : result.status === 'rejected' ? 'rejected' : 'moved'} by someone else. Reload to see where they are now.`);
+    await audit(actor, 'candidate', 'withdraw', candidateId, { stage_id: candidate.stage_id });
+    recruitmentChanged();
+    const done = await candidateRepository.findById(candidateId);
+    return done && withCan(actor.access, actor.userId)(done);
   },
 
   /**

@@ -18,6 +18,21 @@ export const pipelineRepository = {
     return query.orderBy('r.created_at', 'desc');
   },
 
+  /**
+   * Marks a candidate's application withdrawn (the stage stays where it was) and cancels the interviews still scheduled for them, so the panel's time is free again.
+   * The row is locked first and compared with what the caller validated against: if someone moved or closed the candidate in between, nothing changes.
+   */
+  async withdrawCandidate(candidateId: number, expected: { stage_id: number; status: string }): Promise<{ withdrawn: true } | { withdrawn: false; status: string; stage_id: number }> {
+    return db.transaction(async (trx) => {
+      const locked = await trx('candidates').where({ id: candidateId }).forUpdate().first('stage_id', 'status');
+      if (!locked) return { withdrawn: false as const, status: 'withdrawn', stage_id: expected.stage_id };
+      if (locked.stage_id !== expected.stage_id || locked.status !== expected.status) return { withdrawn: false as const, status: locked.status as string, stage_id: locked.stage_id as number };
+      await trx('candidates').where({ id: candidateId }).update({ status: 'withdrawn', updated_at: trx.fn.now() });
+      await trx('interviews').where({ candidate_id: candidateId, status: 'scheduled' }).update({ status: 'cancelled', updated_at: trx.fn.now() });
+      return { withdrawn: true as const };
+    });
+  },
+
   async candidateForMove(id: number): Promise<MoveableCandidate | undefined> {
     return db('candidates').where({ id }).first('id', 'recruitment_id', 'stage_id', 'status');
   },

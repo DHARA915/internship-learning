@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/http/apiError';
@@ -149,6 +149,15 @@ describe('Role editor: finding a permission', () => {
     expect(screen.queryByLabelText('Candidates: Create')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Save/ }));
     expect(state.update.mock.calls[0]?.[0].input.grants).toEqual([{ key: 'leave.holiday.view', scope: 'all' }, { key: 'recruitment.candidate.create', scope: 'own' }]);
+  });
+
+  it('every permission dropdown ends in "No access" (the way back from a grant), and choosing it removes the grant', async () => {
+    show();
+    const select = screen.getByRole('combobox', { name: 'Holidays: View' });
+    expect(within(select).getByRole('option', { name: '— No access' })).toBeInTheDocument();
+    await userEvent.selectOptions(select, '');
+    expect(select).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Save/ })).toBeEnabled();
   });
 });
 

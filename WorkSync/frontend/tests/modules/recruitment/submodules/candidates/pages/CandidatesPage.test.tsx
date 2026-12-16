@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidatesPage from '@/modules/recruitment/submodules/candidates/pages/CandidatesPage';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), move: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), move: vi.fn(), withdraw: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidates: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -18,7 +18,9 @@ vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidateNoteMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
   useCandidateSkillZoneMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
 }));
-vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({ usePipelineMutations: () => ({ moveCandidate: { mutate: state.move, isPending: false } }) }));
+vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({ usePipelineMutations: () => ({ moveCandidate: { mutate: state.move, isPending: false }, withdrawCandidate: { mutate: state.withdraw, isPending: false } }),
+  usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),
+}));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
   useRecruitments: () => ({ data: { data: [{ id: 9, title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer' }], total: 1, page: 1, per_page: 100 } }),
 }));
@@ -38,7 +40,7 @@ const candidate = (patch: object = {}) => ({
   id: 1, recruitment_id: 9, recruitment_title: 'Backend Engineer - Round 1', open_job_title: 'Backend Engineer', stage_id: 2, stage_name: 'Screening',
   name: 'Nina Patel', email: 'nina@example.com', phone: '9876543210', source_id: 1, source_name: 'LinkedIn', resume_url: '/uploads/candidate-resumes/abc.pdf',
   cover_note: null, status: 'applied', rejection_reason_id: null, rejection_reason_name: null, hired_at: null, created_at: '2027-01-16T09:00:00Z',
-  applied_via: 'manual', referral_name: null, created_by: 5, can: { edit: true, move_next: false }, next_stage: null, ...patch,
+  applied_via: 'manual', referral_name: null, created_by: 5, can: { edit: true, move_next: false, reject: false, withdraw: false }, next_stage: null, reject_stage_id: null, ...patch,
 });
 const MANAGER = { 'recruitment.candidate.view': 'all', 'recruitment.candidate.create': 'all', 'recruitment.candidate.edit': 'all', 'recruitment.candidate.delete': 'all' };
 
@@ -122,7 +124,7 @@ describe('Candidates list', () => {
 });
 
 describe('Candidates from the careers page', () => {
-  const CAREERS = { id: 5, name: 'Priya Rao', email: 'priya@example.com', applied_via: 'public', created_by: null, source_name: 'Company Careers Page', can: { edit: false, move_next: false } };
+  const CAREERS = { id: 5, name: 'Priya Rao', email: 'priya@example.com', applied_via: 'public', created_by: null, source_name: 'Company Careers Page', can: { edit: false, move_next: false, reject: false, withdraw: false }, reject_stage_id: null };
 
   it('lists them next to the ones HR added, with how each applied', () => {
     state.rows = [candidate(), candidate(CAREERS)];
@@ -165,7 +167,7 @@ describe('Candidates: move to next step', () => {
   beforeEach(() => { state.grants = { ...MOVER }; });
 
   it('offers the icon only where the server says the candidate can move on', () => {
-    state.rows = [candidate({ can: { edit: true, move_next: true }, next_stage: NEXT }), candidate({ id: 2, name: 'Raj Shah', status: 'hired' })];
+    state.rows = [candidate({ can: { edit: true, move_next: true, reject: false, withdraw: false }, next_stage: NEXT }), candidate({ id: 2, name: 'Raj Shah', status: 'hired' })];
     render(<CandidatesPage />);
     expect(screen.getByRole('button', { name: 'Move Nina Patel to Interview' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Move Raj Shah/ })).not.toBeInTheDocument();
@@ -173,13 +175,13 @@ describe('Candidates: move to next step', () => {
 
   it('is not offered without the pipeline edit permission', () => {
     state.grants = { ...MANAGER };
-    state.rows = [candidate({ can: { edit: true, move_next: true }, next_stage: NEXT })];
+    state.rows = [candidate({ can: { edit: true, move_next: true, reject: false, withdraw: false }, next_stage: NEXT })];
     render(<CandidatesPage />);
     expect(screen.queryByRole('button', { name: /Move Nina Patel/ })).not.toBeInTheDocument();
   });
 
   it('asks first, then moves from the stage it saw (so a stale list is refused by the server)', async () => {
-    state.rows = [candidate({ can: { edit: true, move_next: true }, next_stage: NEXT })];
+    state.rows = [candidate({ can: { edit: true, move_next: true, reject: false, withdraw: false }, next_stage: NEXT })];
     render(<CandidatesPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Move Nina Patel to Interview' }));
     expect(state.move).not.toHaveBeenCalled();
@@ -189,7 +191,7 @@ describe('Candidates: move to next step', () => {
   });
 
   it('says Hire when the next step is the Hired stage', async () => {
-    state.rows = [candidate({ can: { edit: true, move_next: true }, next_stage: { id: 4, name: 'Hired', stage_type: 'hired' } })];
+    state.rows = [candidate({ can: { edit: true, move_next: true, reject: false, withdraw: false }, next_stage: { id: 4, name: 'Hired', stage_type: 'hired' } })];
     render(<CandidatesPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Move Nina Patel to Hired' }));
     expect(screen.getByText('Are you sure you want to hire "Nina Patel"?')).toBeInTheDocument();
@@ -206,5 +208,41 @@ describe('Candidates: filter drawer for a reporting manager', () => {
     // One choice each, so the drawer shows them as fixed text (the "single option" rule) instead of an empty dropdown.
     expect(within(drawer).getByText('Backend Engineer - Round 1')).toBeInTheDocument();
     expect(within(drawer).getByText('LinkedIn')).toBeInTheDocument();
+  });
+});
+
+describe('Candidates: close a candidacy (reject or withdraw)', () => {
+  const OPEN = { 'recruitment.candidate.view': 'own', 'recruitment.pipeline.edit': 'own' };
+  beforeEach(() => { state.grants = { ...OPEN }; });
+
+  it('offers Reject and Withdraw in the details window only where the server says the viewer works this candidate', async () => {
+    state.rows = [candidate({ can: { edit: false, move_next: false, reject: true, withdraw: true }, reject_stage_id: 5 }), candidate({ id: 2, name: 'Raj Shah', can: { edit: false, move_next: false, reject: false, withdraw: false } })];
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByText('Raj Shah'));
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
+  });
+
+  it('Withdraw asks first, then marks the candidate withdrawn', async () => {
+    state.rows = [candidate({ can: { edit: false, move_next: false, reject: true, withdraw: true }, reject_stage_id: 5 })];
+    state.withdraw.mockImplementation((_id: number, handlers: { onSuccess: () => void }) => handlers.onSuccess());
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    expect(state.withdraw).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw' }));
+    expect(state.withdraw).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('Reject opens the reject window with the reasons (the same one as the pipeline board)', async () => {
+    state.rows = [candidate({ can: { edit: false, move_next: false, reject: true, withdraw: true }, reject_stage_id: 5 })];
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(await screen.findByText('Reject Nina Patel?')).toBeInTheDocument();
   });
 });

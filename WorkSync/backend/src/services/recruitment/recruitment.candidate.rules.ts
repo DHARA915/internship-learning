@@ -18,4 +18,4 @@ export const readOnlyReason = (candidate: Pick<Candidate, 'applied_via' | 'name'
   ? `${candidate.name} applied through the careers page, so their details are their own and can't be edited. You can still move them through the pipeline, add notes and keep them in a skill zone.`
   : `${candidate.name} was added by another HR account, so only that account can edit their details. You can still move them through the pipeline, add notes and keep them in a skill zone.`);
 
-export const withCan = (access: ResolvedAccess, userId: number | null) => (candidate: Candidate): CandidateView => ({ ...candidate, can: { edit: mayEditCandidate(access, candidate, userId), move_next: false }, next_stage: null });
+export const withCan = (access: ResolvedAccess, userId: number | null) => (candidate: Candidate): CandidateView => ({ ...candidate, can: { edit: mayEditCandidate(access, candidate, userId), move_next: false, reject: false, withdraw: false }, next_stage: null, reject_stage_id: null });
