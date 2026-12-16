@@ -10,6 +10,7 @@ vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await imp
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidates: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
   useCandidate: () => ({ data: undefined }),
+  useCandidateFilterOptions: () => ({ data: { recruitments: [{ id: 9, title: 'Backend Engineer - Round 1' }], sources: [{ id: 1, name: 'LinkedIn' }] } }),
   useCandidateMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
   useCandidateUsage: () => ({ data: state.usage, isPending: false }),
   useCandidateNotes: () => ({ data: [], isPending: false, isError: false, refetch: vi.fn() }),
@@ -193,5 +194,17 @@ describe('Candidates: move to next step', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move Nina Patel to Hired' }));
     expect(screen.getByText('Are you sure you want to hire "Nina Patel"?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hire' })).toBeInTheDocument();
+  });
+});
+
+describe('Candidates: filter drawer for a reporting manager', () => {
+  it('offers Recruitment and Source from the candidate\'s own choices, without Recruitments or Configuration access', async () => {
+    state.grants = { 'recruitment.candidate.view': 'own' };
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    const drawer = await screen.findByRole('dialog', { name: /Filter Candidates/ });
+    // One choice each, so the drawer shows them as fixed text (the "single option" rule) instead of an empty dropdown.
+    expect(within(drawer).getByText('Backend Engineer - Round 1')).toBeInTheDocument();
+    expect(within(drawer).getByText('LinkedIn')).toBeInTheDocument();
   });
 });

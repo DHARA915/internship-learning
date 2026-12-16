@@ -9,6 +9,7 @@ import { candidateQuerySchema } from '../../validators/recruitment/recruitment.c
 /** /api/recruitment/candidates: the service checks the same keys again, applies the "own" scope and validates the body. */
 export const candidateRouter = Router();
 candidateRouter.get('/', authorize(keys.candidate.view), validateQuery(candidateQuerySchema), candidateController.list);
+candidateRouter.get('/filter-options', authorize(keys.candidate.view), candidateController.filterOptions);
 candidateRouter.post('/', authorize(keys.candidate.create), uploadCandidateForm, candidateController.create);
 candidateRouter.get('/:id', authorize(keys.candidate.view), candidateController.get);
 candidateRouter.put('/:id', authorize(keys.candidate.edit), uploadCandidateForm, candidateController.update);

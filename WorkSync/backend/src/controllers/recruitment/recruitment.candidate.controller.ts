@@ -11,6 +11,8 @@ const form = (req: Request) => ({ data: (req.body as { data?: unknown } | undefi
 export const candidateController = {
   /** Lists candidates. */
   async list(req: Request, res: Response) { res.json(await candidateService.list(await loadAccess(req), res.locals.query as CandidateQuery, req.user!.id)); },
+  /** The Recruitment and Source choices for the Candidates filter. */
+  async filterOptions(req: Request, res: Response) { res.json(await candidateService.filterOptions(await loadAccess(req))); },
   /** One candidate by id. */
   async get(req: Request, res: Response) { res.json(await candidateService.get(await loadAccess(req), idParam(req, 'Candidate'), req.user!.id)); },
   /** Creates a candidate (multipart: JSON `data` plus the resume file). */

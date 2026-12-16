@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/recruitment/recruitment.candidate.repository.js', () => ({
   candidateRepository: {
-    list: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), resumeOwner: vi.fn(), activeEmployeeExists: vi.fn(),
+    list: vi.fn(), filterOptions: vi.fn(), findById: vi.fn(), recruitment: vi.fn(), initialStage: vi.fn(), emailTaken: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), resumeOwner: vi.fn(), activeEmployeeExists: vi.fn(),
     listNotes: vi.fn(), addNote: vi.fn(), findNote: vi.fn(), removeNote: vi.fn(),
     listSkillZones: vi.fn(), skillZoneExists: vi.fn(), addSkillZone: vi.fn(), findSkillZoneEntry: vi.fn(), removeSkillZone: vi.fn(),
   },
@@ -88,6 +88,22 @@ beforeEach(() => {
   candidates.skillZoneExists.mockResolvedValue(true);
   candidates.addSkillZone.mockResolvedValue(1);
   candidates.findSkillZoneEntry.mockResolvedValue({ id: 1, candidate_id: 1 });
+});
+
+describe('Candidates: filter choices', () => {
+  const OPTIONS = { recruitments: [{ id: 9, title: 'Backend Engineer - Round 1' }], sources: [{ id: 1, name: 'LinkedIn' }] };
+
+  it('a reporting manager with "own" scope gets the recruitments and sources of their own candidates, with no Configuration or Recruitments access', async () => {
+    candidates.filterOptions.mockResolvedValue(OPTIONS);
+    const res = await (await ownScope(VIEW)).get('/api/recruitment/candidates/filter-options');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(OPTIONS);
+    expect(candidates.filterOptions).toHaveBeenCalledWith({ scope: 'own', employeeId: 7 });
+  });
+
+  it('needs the candidate view key', async () => {
+    expect((await (await allScope('recruitment.pipeline.view')).get('/api/recruitment/candidates/filter-options')).status).toBe(403);
+  });
 });
 
 describe('Candidates: the dropdown of active candidates (Schedule Interview)', () => {

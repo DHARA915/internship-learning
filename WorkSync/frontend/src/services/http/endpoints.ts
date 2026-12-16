@@ -138,6 +138,7 @@ export const endpoints = {
     recruitmentStage: (stageId: number) => `/recruitment/recruitments/stages/${stageId}`,
     recruitmentStageUsage: (stageId: number) => `/recruitment/recruitments/stages/${stageId}/usage`,
     candidates: '/recruitment/candidates',
+    candidateFilterOptions: '/recruitment/candidates/filter-options',
     candidate: (id: number) => `/recruitment/candidates/${id}`,
     candidateUsage: (id: number) => `/recruitment/candidates/${id}/usage`,
     candidateNotes: (id: number) => `/recruitment/candidates/${id}/notes`,

@@ -2,7 +2,7 @@ import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
-import type { Candidate, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone } from '../types/candidate.types';
+import type { Candidate, CandidateFilterOptions, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone } from '../types/candidate.types';
 
 const api = endpoints.recruitment;
 const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
@@ -18,6 +18,7 @@ const form = (input: CandidateInput, file?: File | null) => {
 /** Recruitment → Candidates: a person who applied for one recruitment. */
 export const candidateService = {
   async list(params: CandidateParams): Promise<CandidatePage> { return (await httpClient.get<CandidatePage>(api.candidates + toQueryString({ ...params }))).data; },
+  async filterOptions(): Promise<CandidateFilterOptions> { return (await httpClient.get<CandidateFilterOptions>(api.candidateFilterOptions)).data; },
   async get(id: number): Promise<Candidate> { return (await httpClient.get<Candidate>(api.candidate(id))).data; },
   async create(input: CandidateInput, file: File): Promise<Candidate> { return (await httpClient.post<Candidate>(api.candidates, form(input, file), multipart)).data; },
   async update(id: number, input: CandidateInput, file?: File | null): Promise<Candidate> { return (await httpClient.put<Candidate>(api.candidate(id), form(input, file), multipart)).data; },

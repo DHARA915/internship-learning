@@ -9,7 +9,7 @@ export type {
 } from './submodules/recruitments/types/recruitment.types';
 export { candidateService } from './submodules/candidates/services/candidate.service';
 export type {
-  Candidate, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone, CandidateStatus,
+  Candidate, CandidateFilterOptions, CandidateInput, CandidateNote, CandidatePage, CandidateParams, CandidateSkillZone, CandidateStatus,
 } from './submodules/candidates/types/candidate.types';
 export { sourceList, rejectionReasonList, stageTemplateList } from './submodules/configuration/constants/configLists';
 export type { StageTemplate } from './submodules/configuration/types/recruitmentConfig.types';

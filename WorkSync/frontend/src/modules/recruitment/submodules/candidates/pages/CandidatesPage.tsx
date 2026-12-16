@@ -5,9 +5,7 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { useCandidateMutations, useCandidates, useCandidateUsage } from '@/hooks/queries/recruitment/useCandidates';
-import { useRecruitments } from '@/hooks/queries/recruitment/useRecruitments';
-import { useRecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
+import { useCandidateFilterOptions, useCandidateMutations, useCandidates, useCandidateUsage } from '@/hooks/queries/recruitment/useCandidates';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -22,7 +20,6 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { sourceList } from '@/modules/recruitment';
 import { usePipelineMutations } from '@/modules/recruitment/submodules/pipeline/hooks/usePipeline';
 import { InterviewsPanel } from '@/modules/recruitment/submodules/interviews/components/InterviewsPanel';
 import { CandidateFormDialog, type CandidateFormTarget } from '../components/CandidateFormDialog';
@@ -69,12 +66,11 @@ export default function CandidatesPage() {
     search: search || undefined, recruitment_id: filters.recruitment_id || undefined, status: (filters.status as CandidateStatus) || undefined,
     source_id: filters.source_id || undefined, applied_via: (filters.applied_via as CandidateAppliedVia) || undefined, page: list.page, per_page: list.perPage,
   }, can(P.candidate.view));
-  const recruitments = useRecruitments({ page: 1, per_page: 100 }, can(P.recruitment.view));
-  const sources = useRecruitmentList(sourceList, {}, can(P.recruitmentConfig.view));
+  const filterOptions = useCandidateFilterOptions(can(P.candidate.view));
   const sections = useMemo(() => candidateFilterSections(
-    (recruitments.data?.data ?? []).map((recruitment) => ({ value: String(recruitment.id), label: recruitment.title })),
-    (sources.data ?? []).map((source) => ({ value: String(source.id), label: source.name })),
-  ), [recruitments.data, sources.data]);
+    (filterOptions.data?.recruitments ?? []).map((recruitment) => ({ value: String(recruitment.id), label: recruitment.title })),
+    (filterOptions.data?.sources ?? []).map((source) => ({ value: String(source.id), label: source.name })),
+  ), [filterOptions.data]);
   const chips = describeFilters(sections, filters);
   const rows = candidates.data?.data ?? [];
   const allowed = { create: can(P.candidate.create), edit: can(P.candidate.edit), delete: can(P.candidate.delete), move: can(P.recruitmentPipeline.edit) };

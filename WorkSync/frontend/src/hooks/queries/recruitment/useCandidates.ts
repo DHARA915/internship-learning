@@ -7,6 +7,10 @@ import { queryKeys } from '../queryKeys';
 export const useCandidates = (params: CandidateParams, enabled = true) =>
   useQuery({ queryKey: queryKeys.recruitment.candidates(params), queryFn: () => candidateService.list(params), placeholderData: keepPreviousData, enabled });
 
+/** The Recruitment and Source choices of the Candidates filter, limited to the viewer's own candidates (readable by a reporting manager, who has no Configuration access). */
+export const useCandidateFilterOptions = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.recruitment.candidateFilterOptions(), queryFn: () => candidateService.filterOptions(), enabled });
+
 export const useCandidate = (id: number | null) =>
   useQuery({ queryKey: queryKeys.recruitment.candidate(id ?? 0), queryFn: () => candidateService.get(id!), enabled: id !== null });
 

@@ -53,6 +53,15 @@ export const candidateRepository = {
     return { rows: rows as unknown as Candidate[], total: Number(counted[0]?.count ?? 0) };
   },
 
+  /** The recruitments and sources the viewer's own candidates belong to: what the Candidates filter offers (a reporting manager has no Configuration or Recruitments access to read them from). */
+  async filterOptions(ctx: ScopeCtx): Promise<{ recruitments: { id: number; title: string }[]; sources: { id: number; name: string }[] }> {
+    const [recruitments, sources] = await Promise.all([
+      applyScope(base(), ctx).clearSelect().distinct('c.recruitment_id as id', 'rec.title as title').orderBy('title'),
+      applyScope(base(), ctx).clearSelect().whereNotNull('c.source_id').distinct('c.source_id as id', 'src.name as name').orderBy('name'),
+    ]);
+    return { recruitments: recruitments as { id: number; title: string }[], sources: sources as { id: number; name: string }[] };
+  },
+
   async findById(id: number, ctx?: ScopeCtx): Promise<Candidate | undefined> {
     const query = base().where('c.id', id);
     return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Candidate | undefined>;

@@ -60,6 +60,11 @@ export const candidateService = {
     return { data: await withNextSteps(access, ctx.employeeId, rows.map(withCan(access, userId))), total, page: query.page, per_page: query.per_page };
   },
 
+  /** The Recruitment and Source choices for the Candidates filter, limited to the viewer's own candidates. */
+  async filterOptions(access: ResolvedAccess) {
+    return repo.filterOptions(accessService.require(access, keys.view));
+  },
+
   /** One candidate by id, within the viewer's scope. */
   async get(access: ResolvedAccess, id: number, userId: number | null = null) {
     const ctx = accessService.require(access, keys.view);

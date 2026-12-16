@@ -105,6 +105,7 @@ export const queryKeys = {
     stageUsage: (stageId: number) => [...queryKeys.recruitment.all, 'stage-usage', stageId] as const,
     candidates: (params: object) => [...queryKeys.recruitment.all, 'candidates', params] as const,
     candidate: (id: number) => [...queryKeys.recruitment.all, 'candidate', id] as const,
+    candidateFilterOptions: () => [...queryKeys.recruitment.all, 'candidate-filter-options'] as const,
     candidateUsage: (id: number) => [...queryKeys.recruitment.all, 'candidate-usage', id] as const,
     candidateNotes: (id: number) => [...queryKeys.recruitment.all, 'candidate-notes', id] as const,
     candidateSkillZones: (id: number) => [...queryKeys.recruitment.all, 'candidate-skill-zones', id] as const,

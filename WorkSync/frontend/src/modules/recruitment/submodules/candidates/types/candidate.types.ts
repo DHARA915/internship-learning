@@ -51,6 +51,9 @@ export interface CandidateParams {
   search?: string; recruitment_id?: string; status?: CandidateStatus; source_id?: string; applied_via?: CandidateAppliedVia; active?: 'true'; page: number; per_page: number;
 }
 
+/** What the Candidates filter offers: the recruitments and sources of the viewer's own candidates. */
+export interface CandidateFilterOptions { recruitments: { id: number; title: string }[]; sources: { id: number; name: string }[] }
+
 export interface CandidateInput {
   recruitment_id?: number; name: string; email: string; phone: string; source_id: number; cover_note: string | null;
   gender: CandidateGender; dob: string; portfolio_url: string | null;
