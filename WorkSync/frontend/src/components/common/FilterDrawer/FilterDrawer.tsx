@@ -4,9 +4,6 @@ import { cn } from '@/lib/cn';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
-import { Input } from '@/components/ui/input';
-import { Combobox } from '@/components/ui/combobox';
-import { MultiCombobox } from '@/components/ui/multi-combobox';
 import type { FilterField, FilterSection, FilterValues } from './types';
 
 const labelCls = 'mb-1.5 block text-[10.5px] font-bold tracking-wide text-text-label uppercase';
@@ -48,34 +45,28 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
     const wrap = (node: ReactNode) => <div key={filterField.key} className={filterField.half ? 'col-span-1 min-w-0' : 'col-span-2 min-w-0'}>{node}</div>;
     switch (filterField.type) {
       case 'number':
-        return wrap(<>
-          <label htmlFor={id} className={labelCls}>{filterField.label}</label>
-          <Input id={id} type="number" min={0} inputMode="decimal" className={inputCls} placeholder={filterField.placeholder ?? filterField.label} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
-        </>);
+        return wrap(
+          <FormField type="number" name={id} look="filter" label={filterField.label} min={0} inputMode="decimal" inputClassName={inputCls} placeholder={filterField.placeholder ?? filterField.label}
+            value={draft[filterField.key] ?? ''} onChange={(value) => set(filterField.key, value)} />,
+        );
       case 'multiselect':
         if (filterField.options.length === 1) return wrap(<Fixed label={filterField.label} text={filterField.options[0]!.label} />);
-        return wrap(<>
-          <label htmlFor={id} className={labelCls}>{filterField.label}</label>
-          <MultiCombobox id={id} aria-label={filterField.label} value={(draft[filterField.key] ?? '').split(',').filter(Boolean)} onChange={(currentValues) => set(filterField.key, currentValues.join(','))}
-            options={filterField.options.map((option) => ({ value: String(option.value), label: option.label }))} placeholder={filterField.placeholder ?? `Select ${filterField.label.toLowerCase()}...`} />
-        </>);
+        return wrap(
+          <FormField type="multiselect" name={id} look="filter" label={filterField.label} value={(draft[filterField.key] ?? '').split(',').filter(Boolean)} onChange={(currentValues) => set(filterField.key, currentValues.join(','))}
+            options={filterField.options.map((option) => ({ value: String(option.value), label: option.label }))} placeholder={filterField.placeholder ?? `Select ${filterField.label.toLowerCase()}...`} />,
+        );
       case 'text':
         return wrap(
-          <div>
-            <label htmlFor={id} className={labelCls}>{filterField.label}</label>
-            <Input id={id} className={inputCls} placeholder={filterField.placeholder ?? filterField.label} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
-          </div>
+          <FormField type="text" name={id} look="filter" label={filterField.label} inputClassName={inputCls} placeholder={filterField.placeholder ?? filterField.label}
+            value={draft[filterField.key] ?? ''} onChange={(value) => set(filterField.key, value)} />,
         );
       case 'select': {
         const options = typeof filterField.options === 'function' ? filterField.options(draft) : filterField.options;
         // Only one value fits (one employee in scope, one shift ...): there is nothing to choose, so it is shown as the selected value, not as a dropdown.
         if (options.length === 1) return wrap(<Fixed label={filterField.label} text={options[0]!.label} />);
         return wrap(
-          <div>
-            <label htmlFor={id} className={labelCls}>{filterField.label}</label>
-            <Combobox id={id} value={draft[filterField.key] ?? ''} onChange={(value) => set(filterField.key, value)} options={options.map((option) => ({ value: String(option.value), label: option.label }))}
-              placeholder={filterField.placeholder ?? `Select ${filterField.label.toLowerCase()}...`} />
-          </div>
+          <FormField type="select" name={id} look="filter" label={filterField.label} value={draft[filterField.key] ?? ''} onChange={(value) => set(filterField.key, value)}
+            options={options.map((option) => ({ value: String(option.value), label: option.label }))} placeholder={filterField.placeholder ?? `Select ${filterField.label.toLowerCase()}...`} />,
         );
       }
       case 'segmented':
@@ -99,8 +90,8 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
           <div>
             <span className={labelCls}>{filterField.label}</span>
             <div className="grid grid-cols-2 gap-3">
-              <Input type="date" aria-label={`${filterField.label} from`} className={inputCls} value={draft[filterField.key] ?? ''} onChange={(event) => set(filterField.key, event.target.value)} />
-              <Input type="date" aria-label={`${filterField.label} to`} className={inputCls} value={draft[filterField.toKey] ?? ''} onChange={(event) => set(filterField.toKey, event.target.value)} />
+              <FormField type="date" name={`${id}-from`} aria-label={`${filterField.label} from`} inputClassName={inputCls} value={draft[filterField.key] ?? ''} onChange={(value) => set(filterField.key, value)} />
+              <FormField type="date" name={`${id}-to`} aria-label={`${filterField.label} to`} inputClassName={inputCls} value={draft[filterField.toKey] ?? ''} onChange={(value) => set(filterField.toKey, value)} />
             </div>
           </div>
         );

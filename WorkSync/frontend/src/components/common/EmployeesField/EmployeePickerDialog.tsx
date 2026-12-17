@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { ChevronDown, Search, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
-import { Input } from '@/components/ui/input';
-import { Combobox } from '@/components/ui/combobox';
 import { Avatar } from '@/components/ui/avatar';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { employeeLabel } from './employeeLabel';
@@ -106,25 +104,16 @@ export function EmployeePickerDialog({ open, onOpenChange, employees, value, onA
               <h3 className="text-sm font-semibold">Filters</h3>
               <Button variant="link" onClick={() => { setSearch(''); setFilters({}); }} className="text-[13px]">Reset filters</Button>
             </div>
-            <div className="relative mb-2">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input aria-label="Name or Badge ID" placeholder="Name or Badge ID" value={search} onChange={(event) => setSearch(event.target.value)} className="h-[38px] pl-9" />
-            </div>
+            <FormField type="search" name="picker-search" className="mb-2" aria-label="Name or Badge ID" placeholder="Name or Badge ID" value={search} onChange={setSearch} inputClassName="h-[38px] sm:w-full" />
             <div className="min-h-0 flex-1 overflow-y-auto pr-1">
               <Section title="Work info" defaultOpen>
                 {workFields.map(([key, label, list]) => (
-                  <div key={key}>
-                    <label htmlFor={`picker-${key}`} className="mb-1 block text-xs font-medium text-text-soft">{label}</label>
-                    <Combobox id={`picker-${key}`} look="form" aria-label={label} value={filters[key] ?? ''} onChange={(currentValue) => set(key, currentValue)} options={options(list)} placeholder="" />
-                  </div>
+                  <FormField key={key} type="select" name={`picker-${key}`} label={label} placeholder="" value={filters[key] ?? ''} onChange={(currentValue) => set(key, currentValue)} options={options(list)} />
                 ))}
               </Section>
               <Section title="Joining date">
                 {(['joined_from', 'joined_to'] as const).map((key) => (
-                  <div key={key}>
-                    <label htmlFor={`picker-${key}`} className="mb-1 block text-xs font-medium text-text-soft">{key === 'joined_from' ? 'From' : 'To'}</label>
-                    <Input id={`picker-${key}`} type="date" value={filters[key] ?? ''} onChange={(event) => set(key, event.target.value)} className="h-[38px]" />
-                  </div>
+                  <FormField key={key} type="date" name={`picker-${key}`} label={key === 'joined_from' ? 'From' : 'To'} inputClassName="h-[38px]" value={filters[key] ?? ''} onChange={(value) => set(key, value)} />
                 ))}
               </Section>
             </div>

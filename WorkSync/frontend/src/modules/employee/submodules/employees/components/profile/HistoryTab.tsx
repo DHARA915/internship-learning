@@ -3,8 +3,6 @@ import { ArrowRight, History } from 'lucide-react';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useEmployeeHistory } from '@/hooks/queries/employee/useEmployeeProfile';
-import { Select } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
@@ -13,6 +11,8 @@ import { initials } from '@/utils/avatar';
 import { Badge } from '@/components/ui/badge';
 
 const MODELS = ['Personal Information', 'Work Information', 'Bank Information'];
+const MODEL_OPTIONS = MODELS.map((currentModel) => ({ value: currentModel, label: currentModel }));
+const SORT_OPTIONS = [{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }];
 
 const dayKey = (iso: string) => new Date(iso).toDateString();
 function dayLabel(iso: string) {
@@ -54,22 +54,13 @@ export function HistoryTab({ employeeId, name }: { employeeId: number; name: str
     return groups;
   }, [data]);
 
-  const label = 'mb-1 block text-[11px] font-medium text-muted-foreground';
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="w-48"><span className={label}>Model</span>
-          <Select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value)}>
-            <option value="">All</option>{MODELS.map((currentModel) => <option key={currentModel} value={currentModel}>{currentModel}</option>)}
-          </Select>
-        </label>
-        <label className="w-40"><span className={label}>From</span><Input type="date" aria-label="From" value={from} max={until || undefined} onChange={(event) => setFrom(event.target.value)} /></label>
-        <label className="w-40"><span className={label}>To</span><Input type="date" aria-label="To" value={until} min={from || undefined} onChange={(event) => setTo(event.target.value)} /></label>
-        <label className="w-40"><span className={label}>Sort</span>
-          <Select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value as HistorySort)}>
-            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
-          </Select>
-        </label>
+        <FormField type="select" name="history-model" label="Model" placeholder="All" className="w-48" options={MODEL_OPTIONS} value={model} onChange={setModel} />
+        <FormField type="date" name="history-from" label="From" className="w-40" max={until || undefined} value={from} onChange={setFrom} />
+        <FormField type="date" name="history-to" label="To" className="w-40" min={from || undefined} value={until} onChange={setTo} />
+        <FormField type="select" name="history-sort" label="Sort" className="w-40" clearable={false} options={SORT_OPTIONS} value={sort} onChange={(value) => setSort(value as HistorySort)} />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

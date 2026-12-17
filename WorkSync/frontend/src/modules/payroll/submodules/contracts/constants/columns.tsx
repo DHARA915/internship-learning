@@ -1,6 +1,6 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ComboboxOption } from '@/components/ui/combobox';
-import { Combobox } from '@/components/ui/combobox';
+import { FormField } from '@/components/common/form-field';
 import type { ContractListItem, ContractStatus } from '../types/contract.types';
 import { CONTRACT_STATUS_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
 import { formatWage } from './contract.status';
@@ -27,7 +27,7 @@ export function contractColumns(onStatus?: (row: ContractListItem, status: Contr
       key: 'contract_status', header: 'Status', sortKey: 'contract_status', width: 120, text: (contractListItem) => label(CONTRACT_STATUS_OPTIONS, contractListItem.contract_status),
       cell: onStatus && ((contractListItem) => (
         <span className="block" onClick={(event) => event.stopPropagation()}>
-          <Combobox look="compact" clearable={false} aria-label={`Status of ${contractListItem.contract_name}`} value={contractListItem.contract_status}
+          <FormField type="select" compact name="contract-status" aria-label={`Status of ${contractListItem.contract_name}`} value={contractListItem.contract_status}
             options={[...CONTRACT_STATUS_OPTIONS]} onChange={(value) => value && value !== contractListItem.contract_status && onStatus(contractListItem, value as ContractStatus)} />
         </span>
       )),

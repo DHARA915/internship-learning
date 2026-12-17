@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { PAGE_SIZES } from '@/constants/app';
-import { Combobox } from '@/components/ui/combobox';
+import { FormField } from '@/components/common/form-field';
 import { Button } from '@/components/ui/button';
 
 interface PaginationProps { page: number; perPage: number; total: number; onPage: (page: number) => void; onPerPage: (count: number) => void }
@@ -19,7 +19,7 @@ export function Pagination({ page, perPage, total, onPage, onPerPage }: Paginati
     <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-3 pb-1 text-xs text-text-soft">
       <label className="flex items-center gap-2">
         Show
-        <Combobox look="compact" className="w-20" clearable={false} aria-label="Rows per page" value={String(perPage)}
+        <FormField type="select" compact name="rows-per-page" className="w-20" aria-label="Rows per page" value={String(perPage)}
           onChange={(value) => value && onPerPage(Number(value))} options={PAGE_SIZES.map((siz) => ({ value: String(siz), label: String(siz) }))} />
         entries
       </label>

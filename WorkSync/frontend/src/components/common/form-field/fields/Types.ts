@@ -74,6 +74,8 @@ export interface SelectFieldProps extends BaseFieldProps<string> {
   emptyText?: string;
   /** Show the ✕ clear button (default true). */
   clearable?: boolean;
+  /** The small select that sits inside a table cell or a toolbar (no label above it, no clear button). */
+  compact?: boolean;
   /** Adds a last "Create New …" option; receives the typed search text. */
   onCreate?: (query: string) => void;
   createLabel?: string;

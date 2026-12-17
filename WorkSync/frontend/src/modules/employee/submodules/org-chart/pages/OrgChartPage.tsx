@@ -3,7 +3,6 @@ import { Network } from 'lucide-react';
 import { useOrgChart } from '@/hooks/queries/employee/useOrgChart';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { Combobox } from '@/components/ui/combobox';
 import { FormField } from '@/components/common/form-field';
 import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -48,7 +47,7 @@ export default function OrgChartPage() {
           <h1 className="text-lg font-semibold">Organization Chart</h1>
           <div className="mt-3 flex items-center gap-2">
             <span className="text-sm font-semibold whitespace-nowrap">Reporting Managers :</span>
-            <Combobox id="org-manager" look="compact" aria-label="Reporting manager" clearable={false} className="w-[160px]"
+            <FormField type="select" compact name="org-manager" aria-label="Reporting manager" className="w-[160px]"
               value={managerId} onChange={(value) => { setPicked(value); setSearchText(''); }} options={options} placeholder="Select manager..." />
           </div>
         </div>

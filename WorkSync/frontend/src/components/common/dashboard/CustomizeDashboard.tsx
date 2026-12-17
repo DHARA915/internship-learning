@@ -6,7 +6,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Equal, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
+import { FormField } from '@/components/common/form-field';
 
 import { applyLayout, type DashboardLayout, type DashboardWidget } from './dashboardLayout';
 
@@ -17,7 +17,7 @@ function Row({ widget, shown, onToggle }: { widget: DashboardWidget; shown: bool
       className={`flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-3 text-sm ${isDragging ? 'z-10 shadow-md' : ''}`}>
       <Button variant="bare" type="button" aria-label={`Move ${widget.label}`} className="cursor-grab text-text-soft touch-none" {...attributes} {...listeners}><Equal className="size-4" /></Button>
       <span className="flex-1">{widget.label}</span>
-      <Switch checked={shown} onCheckedChange={onToggle} aria-label={`Show ${widget.label}`} />
+      <FormField type="switch" name="show-widget" aria-label={`Show ${widget.label}`} value={shown} onChange={onToggle} />
     </li>
   );
 }

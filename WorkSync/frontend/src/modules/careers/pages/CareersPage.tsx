@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Briefcase, Clock, Filter as FilterIcon, MapPin, Search, Users } from 'lucide-react';
+import { Briefcase, Clock, Filter as FilterIcon, MapPin, Users } from 'lucide-react';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { FormField } from '@/components/common/form-field';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
@@ -72,10 +72,7 @@ export default function CareersPage() {
 
         <div className="mt-8 max-w-xl">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="relative max-w-md flex-1">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-soft" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by role or department" className="pl-9" />
-            </div>
+            <FormField type="search" name="careers-search" className="max-w-md flex-1" aria-label="Search by role or department" placeholder="Search by role or department" value={search} onChange={setSearch} inputClassName="sm:w-full" />
             <Button variant="outline" onClick={() => list.setFilterOpen(true)} className="gap-1.5">
               <FilterIcon className="size-4" /> Filter
             </Button>
