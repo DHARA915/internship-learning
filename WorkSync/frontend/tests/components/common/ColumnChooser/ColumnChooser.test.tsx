@@ -15,12 +15,12 @@ describe('ColumnChooser', () => {
     const list = screen.getByRole('list', { name: 'Columns list' });
     expect(within(list).getByRole('checkbox', { name: 'Employee (always shown)' })).toBeDisabled();
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Search columns' }), 'ph');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search columns' }), 'ph');
     expect(within(list).queryByText('Email')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select All' }));
     expect(onChange).toHaveBeenLastCalledWith(['email', 'phone']);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Clear column search' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     // Clicking the name does nothing; only the checkbox shows / hides.
     const calls = onChange.mock.calls.length;
     await userEvent.click(within(list).getByText('Shift'));

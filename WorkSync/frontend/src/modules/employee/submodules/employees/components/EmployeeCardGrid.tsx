@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { EllipsisVertical } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
+import { FormField } from '@/components/common/form-field';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { EmployeeListItem, EmployeeRowHandlers } from '../types/employee.types';
 
@@ -18,8 +19,12 @@ export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected,
           <div key={row.id} role="link" tabIndex={0} onClick={() => rest.onOpen(row)} onKeyDown={(event) => event.key === 'Enter' && rest.onOpen(row)}
             className={cn('group relative flex cursor-pointer items-center gap-3 rounded-md border bg-card px-3.5 py-2 transition-colors',
               isSel ? 'border-primary bg-accent' : 'border-border hover:border-primary-line')}>
-            {onToggle && <input type="checkbox" aria-label={`Select ${row.full_name}`} checked={isSel} onChange={() => onToggle(row.id)} onClick={(event) => event.stopPropagation()}
-              className={cn('absolute top-1.5 left-1.5', isSel ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100')} />}
+            {onToggle && (
+              <span className="absolute top-1.5 left-1.5" onClick={(event) => event.stopPropagation()}>
+                <FormField type="checkbox" name="select-employee" aria-label={`Select ${row.full_name}`} value={isSel} onChange={() => onToggle(row.id)}
+                  inputClassName={isSel ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'} />
+              </span>
+            )}
             <Avatar size="md" src={row.photo_url} status={row.is_active ? 'online' : 'offline'} alt={row.full_name} />
             <div className="min-w-0 flex-1 py-2">
               <h5 className="mb-1 truncate text-base font-medium text-foreground">{row.full_name}{row.badge_id ? ` (${row.badge_id})` : ''}</h5>

@@ -3,6 +3,7 @@ import { CheckCheck, CircleX, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/common/form-field';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader } from '@/components/common/PageLoader';
 import { ColorTagList } from '@/components/common/ColorTagList';
@@ -83,9 +84,8 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
                         {ids.length ? (
                           <label className="mb-2 flex cursor-pointer items-center justify-end gap-2 text-xs text-text-soft">
                             Select all in {category}
-                            <input type="checkbox" className="size-4 accent-primary" checked={picked === ids.length}
-                              ref={(input) => { if (input) input.indeterminate = picked > 0 && picked < ids.length; }}
-                              onChange={(event) => setMany(ids, event.target.checked)} />
+                            <FormField type="checkbox" name="select-category" inputClassName="size-4 accent-primary" value={picked === ids.length}
+                              indeterminate={picked > 0 && picked < ids.length} onChange={(checked) => setMany(ids, checked)} />
                           </label>
                         ) : <p className="mb-2 text-right text-xs text-text-soft">All FAQs of {category} are added</p>}
                         <div className="grid max-h-[340px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -96,8 +96,8 @@ export function LoadFaqsDialog({ open, onClose }: { open: boolean; onClose: () =
                               <span className="flex items-start gap-2">
                                 <span className="flex-1 font-medium text-foreground">{faqTemplate.question}</span>
                                 {faqTemplate.loaded ? <Badge tone="neutral">Added</Badge> : (
-                                  <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" aria-label={faqTemplate.question}
-                                    checked={selected.has(faqTemplate.id)} onChange={(event) => setMany([faqTemplate.id], event.target.checked)} />
+                                  <FormField type="checkbox" name="select-faq" className="mt-0.5" inputClassName="size-4 shrink-0 accent-primary" aria-label={faqTemplate.question}
+                                    value={selected.has(faqTemplate.id)} onChange={(checked) => setMany([faqTemplate.id], checked)} />
                                 )}
                               </span>
                               <span className="line-clamp-3 text-xs text-text-soft">{faqTemplate.answer}</span>

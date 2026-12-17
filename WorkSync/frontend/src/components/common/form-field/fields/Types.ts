@@ -94,7 +94,13 @@ export interface RadioFieldProps extends BaseFieldProps<string> {
   orientation?: 'horizontal' | 'vertical';
 }
 
-export interface CheckboxFieldProps extends BaseFieldProps<boolean> { type: 'checkbox' }
+export interface CheckboxFieldProps extends BaseFieldProps<boolean> {
+  type: 'checkbox';
+  /** Classes of the box itself (the wrapper takes `className`). */
+  inputClassName?: string;
+  /** The dash of a "some selected" Select All box. */
+  indeterminate?: boolean;
+}
 export interface SwitchFieldProps extends BaseFieldProps<boolean> { type: 'switch' }
 
 export type FormFieldProps =

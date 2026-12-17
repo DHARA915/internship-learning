@@ -3,6 +3,7 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/common/form-field';
 import { Input } from '@/components/ui/input';
 import { Combobox } from '@/components/ui/combobox';
 import { MultiCombobox } from '@/components/ui/multi-combobox';
@@ -119,8 +120,8 @@ export function FilterDrawer({ open, onOpenChange, title, sections, values, onAp
         </>
       )}>
         <div className="border-b border-border px-5 pb-4">
-          <input placeholder="Find a filter" aria-label="Find a filter" value={find} onChange={(event) => setFind(event.target.value)}
-            className="h-9 w-full rounded-lg border border-line-filter bg-surface-find px-3 text-[12.5px] outline-none focus:border-primary" />
+          <FormField type="search" name="find-filter" placeholder="Find a filter" aria-label="Find a filter" value={find} onChange={setFind}
+            inputClassName="h-9 rounded-lg border-line-filter bg-surface-find px-3 text-[12.5px] sm:w-full" />
         </div>
         <div className="space-y-4 px-5 py-4">
           {sections.map((section, index) => (section.title

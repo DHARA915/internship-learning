@@ -5,9 +5,10 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, rectSwappingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { restrictToParentElement, restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
-import { Equal, Lock, Move, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Equal, Lock, Move, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/components/ui/badge';
+import { FormField } from '@/components/common/form-field';
 
 interface ColumnRef { key: string; header: string }
 
@@ -120,23 +121,15 @@ export function ColumnChooser({
           </div>
 
           <div className="shrink-0 px-3 pt-3 pb-2">
-            <div className="flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 focus-within:border-primary-hover">
-              <Search className="size-3.5 shrink-0 text-muted-foreground" />
-              <input aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={(event) => setQuery(event.target.value)}
-                className="h-full min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground" />
-              {query && (
-                <Button variant="ghost" size="iconSm" aria-label="Clear column search" onClick={() => setQuery('')} className="size-auto text-muted-foreground hover:bg-transparent hover:text-primary">
-                  <X className="size-3.5" />
-                </Button>
-              )}
-            </div>
+            <FormField type="search" name="column-search" aria-label={`Search ${noun}`} placeholder={`Search ${noun}...`} value={query} onChange={setQuery}
+              inputClassName="h-8 rounded-full px-3 text-[12px] sm:w-full" />
           </div>
 
           <div className={cn(GUTTER, 'shrink-0 overflow-hidden pb-1')}>
             <div className={cn(ROW, 'bg-muted py-2.5 font-semibold')}>
               <span className="flex-1">Select All</span>
-              <input type="checkbox" aria-label="Select All" className="shrink-0 cursor-pointer" checked={allChecked} disabled={!shown.length} onChange={toggleAll}
-                ref={(input) => { if (input) input.indeterminate = someChecked && !allChecked; }} />
+              <FormField type="checkbox" name="select-all-columns" aria-label="Select All" inputClassName="shrink-0 cursor-pointer" value={allChecked} disabled={!shown.length}
+                indeterminate={someChecked && !allChecked} onChange={toggleAll} />
             </div>
           </div>
 
@@ -145,7 +138,7 @@ export function ColumnChooser({
               <li className={ROW} title="Always shown">
                 <Lock aria-hidden className={ICON} />
                 <span className="flex-1 truncate">{locked.header}</span>
-                <input type="checkbox" className="shrink-0 cursor-default opacity-50" checked disabled aria-label={`${locked.header} (always shown)`} />
+                <FormField type="checkbox" name="locked-column" inputClassName="shrink-0 cursor-default opacity-50" value disabled aria-label={`${locked.header} (always shown)`} />
               </li>
             )}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={onDragEnd}>
@@ -159,7 +152,7 @@ export function ColumnChooser({
               <li className={ROW} title="The last column of the table, with the row buttons">
                 <Equal aria-hidden className={cn(ICON, 'opacity-30')} />
                 <span className="min-w-0 flex-1 truncate">Actions</span>
-                <input type="checkbox" aria-label="Show Actions" className="shrink-0 cursor-pointer" checked={actions.shown} onChange={() => actions.onChange(!actions.shown)} />
+                <FormField type="checkbox" name="show-actions" aria-label="Show Actions" inputClassName="shrink-0 cursor-pointer" value={actions.shown} onChange={() => actions.onChange(!actions.shown)} />
               </li>
             )}
             {!shown.length && !lockedShown && !actions && <li className="px-3 py-4 text-center text-[12px] text-muted-foreground">No {noun} found</li>}
@@ -189,8 +182,9 @@ function SortableRow({ column, sortable, checked, onToggle }: RowProps) {
       <Equal aria-hidden className={cn(ICON, !sortable && 'opacity-30')} />
       {/* Only the checkbox shows / hides; the rest of the row is the drag handle. */}
       <span className="min-w-0 flex-1 truncate">{column.header}</span>
-      <input type="checkbox" aria-label={`Show ${column.header}`} className="shrink-0 cursor-pointer" checked={checked} onChange={onToggle}
-        onKeyDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} />
+      <span onKeyDown={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()}>
+        <FormField type="checkbox" name="show-column" aria-label={`Show ${column.header}`} inputClassName="shrink-0 cursor-pointer" value={checked} onChange={onToggle} />
+      </span>
     </li>
   );
 }

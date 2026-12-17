@@ -9,6 +9,7 @@ import type { DataTableColumn, SortOrder } from './types';
 import { swapIds } from './swapIds';
 import { rowActionsEmpty } from './rowActionsEmpty';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/common/form-field';
 
 const headerCellClasses = 'sticky top-0 z-[2] h-[42px] rounded-sm border border-line-cell bg-surface-cell px-1.5 text-left text-base font-medium whitespace-nowrap text-foreground';
 const cellClasses = 'h-10 max-w-[260px] truncate rounded-sm border border-line-cell bg-surface-cell px-1.5 text-base text-text-soft group-hover:border-primary-line';
@@ -101,7 +102,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
       {handle}
       {sel && (
         <td className={cn(cellClasses, 'sticky z-[1] w-8 min-w-8 px-0 text-center', reordering ? 'left-9' : 'left-0', edgeOf(row))} onClick={(event) => event.stopPropagation()}>
-          <input type="checkbox" aria-label={`Select ${sel.label?.(row) ?? row.id}`} checked={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
+          <FormField type="checkbox" name="select-row" aria-label={`Select ${sel.label?.(row) ?? row.id}`} value={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
         </td>
       )}
       {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', reordering && !sel ? 'left-9' : primaryLeft, !sel && edgeOf(row)))}
@@ -149,8 +150,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
             {reordering && <th aria-label="Reorder" className={cn(headerCellClasses, 'left-0 z-[3] w-8 min-w-8 px-0')} />}
             {sel && (
               <th className={cn(headerCellClasses, 'z-[3] w-8 min-w-8 px-0 text-center', reordering ? 'left-9' : 'left-0')}>
-                <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={sel.onTogglePage}
-                  ref={(input) => { if (input) input.indeterminate = someOnPage; }} />
+                <FormField type="checkbox" name="select-page" aria-label="Select all on this page" value={allOnPage} indeterminate={someOnPage} onChange={sel.onTogglePage} />
               </th>
             )}
             {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(reordering && !sel ? 'left-9' : primaryLeft, 'z-[3]'))}

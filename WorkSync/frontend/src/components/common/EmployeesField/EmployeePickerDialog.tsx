@@ -3,6 +3,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ChevronDown, Search, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/common/form-field';
 import { Input } from '@/components/ui/input';
 import { Combobox } from '@/components/ui/combobox';
 import { Avatar } from '@/components/ui/avatar';
@@ -143,14 +144,14 @@ export function EmployeePickerDialog({ open, onOpenChange, employees, value, onA
               <table className="w-full text-[13px]">
                 <thead className="sticky top-0 z-[1] bg-muted">
                   <tr>
-                    <th className="w-11 px-3 py-2.5"><input type="checkbox" aria-label="Select all shown" className={check} checked={allShown} onChange={toggleShown} /></th>
+                    <th className="w-11 px-3 py-2.5"><FormField type="checkbox" name="select-all-shown" aria-label="Select all shown" inputClassName={check} value={allShown} onChange={toggleShown} /></th>
                     <th className="py-2.5 text-left text-[11px] font-semibold tracking-wide text-text-soft uppercase">Employee</th>
                   </tr>
                 </thead>
                 <tbody>
                   {shown.map((pickerEmployee) => (
                     <tr key={pickerEmployee.id} onClick={() => toggle(pickerEmployee.id)} className={cn('cursor-pointer border-t border-border hover:bg-muted/60', picked.has(pickerEmployee.id) && 'bg-primary/5')}>
-                      <td className="px-3 py-2"><input type="checkbox" aria-label={`Select ${pickerEmployee.name}`} className={check} checked={picked.has(pickerEmployee.id)} onChange={() => toggle(pickerEmployee.id)} onClick={(event) => event.stopPropagation()} /></td>
+                      <td className="px-3 py-2" onClick={(event) => event.stopPropagation()}><FormField type="checkbox" name="select-employee" aria-label={`Select ${pickerEmployee.name}`} inputClassName={check} value={picked.has(pickerEmployee.id)} onChange={() => toggle(pickerEmployee.id)} /></td>
                       <td className="py-2"><span className="flex items-center gap-2.5"><Avatar size="xs" src={pickerEmployee.photo_url} alt="" />{employeeLabel(pickerEmployee)}</span></td>
                     </tr>
                   ))}
