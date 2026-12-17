@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
-import type { SettingsDetails } from '@/components/common/settings-list';
+import type { RecordDetails } from '@/components/common/record-list';
 import type { Option } from '@/components/common/form-field/fields/Types';
 import type {
   AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, Rotation, Shift, ShiftSchedule,
@@ -33,7 +33,7 @@ export interface TabConfig {
   /** Show the "Columns" chooser in the Actions header (Horilla Shift Schedule / rotations). */
   chooseColumns?: boolean;
   /** Clicking a row opens Horilla's "Details" view. */
-  details?: SettingsDetails<AnyConfigRow>;
+  details?: RecordDetails<AnyConfigRow>;
 }
 
 export const WEEK_DAYS: Option[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']

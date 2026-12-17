@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useAssetBatches, useAssetBatchMutations } from '@/hooks/queries/assets/useAssetBatches';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { SettingsListPanel } from '@/components/common/settings-list';
+import { ListPage } from '@/components/common/ListPage';
+import { useRecordList } from '@/components/common/record-list';
 import { formatDate } from '@/utils/date';
 import { AssetBatchFormDialog } from '../components/AssetBatchFormDialog';
 import type { AssetBatch } from '../types/assetBatch.types';
@@ -27,8 +26,6 @@ const COLUMNS: DataTableColumn<BatchRow>[] = [
  * The same form is offered inside the Create Asset dialog as its last option.
  */
 export default function AssetBatchesPage() {
-  useDocumentTitle('Asset Batches');
-  useLiveRefresh(LIVE_TOPICS.assets, queryKeys.assets.all);
   const { can } = usePermission();
   const allowed = { create: can(P.assetBatch.create), edit: can(P.assetBatch.edit), delete: can(P.assetBatch.delete) };
 
@@ -50,16 +47,23 @@ export default function AssetBatchesPage() {
     }
   };
 
+  const records = useRecordList<BatchRow>({
+    rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: 'batch', plural: 'batches',
+    description: 'Purchase lots that assets are grouped under. Choose a batch when you create an asset.',
+    can: allowed, onEdit: (row) => setTarget(row), onDelete, deleting: remove.isPending, chooseColumns: true,
+    details: { title: (batch) => batch.batch_number, fields: (batch) => [['Description', batch.description ?? '-'], ['Assets', String(batch.asset_count)], ['Items', String(batch.item_count)], ['Created', formatDate(batch.created_at)]] },
+  });
+
   return (
-    <SettingsListPanel<BatchRow>
-      look="card" title="Asset Batches" noun="batch" plural="batches" description="Purchase lots that assets are grouped under. Choose a batch when you create an asset."
-      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
+    <ListPage<BatchRow>
+      title="Asset Batches" live={{ topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all }} {...records.listProps}
+      searchText={searchText} onSearch={setSearchText} createLabel="Create" onCreate={allowed.create ? () => setTarget('new') : undefined}
+      loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={NUMBER_COLUMN} columns={COLUMNS} columnsKey="assets.asset-batches"
-      details={{ title: (batch) => batch.batch_number, fields: (batch) => [['Description', batch.description ?? '-'], ['Assets', String(batch.asset_count)], ['Items', String(batch.item_count)], ['Created', formatDate(batch.created_at)]] }}
-      can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
+      sort={{ key: 'name', order }} onSort={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
     >
+      {records.dialogs}
       <AssetBatchFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />
-    </SettingsListPanel>
+    </ListPage>
   );
 }

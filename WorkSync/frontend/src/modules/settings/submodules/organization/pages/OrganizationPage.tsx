@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast } from 'sonner';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useOrganizationList, useOrganizationMutations } from '@/hooks/queries/settings/useOrganization';
 import { organizationService } from '../services/organization.service';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { SettingsListPanel } from '@/components/common/settings-list';
+import { EmptyState } from '@/components/common/EmptyState';
+import { GroupedList } from '@/components/common/GroupedList';
+import { ListPage } from '@/components/common/ListPage';
+import { PageLoader } from '@/components/common/PageLoader';
+import { useRecordList } from '@/components/common/record-list';
 import { ORG_CONFIG } from '../constants/organization.config';
 import { CompanyFormDialog } from '../components/CompanyFormDialog';
 import { DepartmentFormDialog } from '../components/DepartmentFormDialog';
@@ -28,7 +31,6 @@ export default function OrganizationPage() {
 
 function OrgList({ type }: { type: OrgType }) {
   const cfg = ORG_CONFIG[type];
-  useDocumentTitle(cfg.title);
   const { can } = usePermission();
   const keys = P.orgPage[type];
   const allowed = { create: can(keys.create), edit: can(keys.edit), delete: can(keys.delete) };
@@ -57,21 +59,34 @@ function OrgList({ type }: { type: OrgType }) {
     (err: Error) => toast.error(err.message, { duration: 8000 }),
   );
 
+  const records = useRecordList<OrgRow>({
+    rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: cfg.noun, plural, description: cfg.description,
+    can: allowed, onEdit: setTarget, onDelete, deleting: remove.isPending, grouped: !!cfg.groupBy,
+    deleteUsage: (type === 'departments' || type === 'job-positions') ? (ids) => organizationService.usage(type, ids) : undefined,
+  });
+
   const nameColumn: DataTableColumn<OrgRow> = { key: 'name', header: cfg.noun, sortKey: 'name', width: 220, text: (orgRow) => orgRow.name };
 
+  // Job positions and job roles show as a one-column list grouped under their parent; companies and departments are tables.
+  const groupedView = cfg.groupBy ? (
+    list.isPending ? <PageLoader inline /> : rows.length
+      ? <GroupedList items={rows} groupBy={cfg.groupBy} itemLabel={(orgRow) => orgRow.name} header={cfg.noun} actions={records.listProps.rowActions} expandAll={!!search} />
+      : <EmptyState title={records.listProps.emptyTitle} />
+  ) : undefined;
+
   return (
-    <SettingsListPanel<OrgRow>
-      look="card" title={cfg.title} noun={cfg.noun} plural={plural} description={cfg.description}
-      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
-      primaryColumn={nameColumn} columns={cfg.columns} groupBy={cfg.groupBy} groupStyle="list"
-      can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
-      deleteUsage={(type === 'departments' || type === 'job-positions') ? (ids) => organizationService.usage(type, ids) : undefined}
+    <ListPage<OrgRow>
+      title={cfg.title} {...records.listProps}
+      searchText={searchText} onSearch={setSearchText} createLabel="Create" onCreate={allowed.create ? () => setTarget('new') : undefined}
+      loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={nameColumn} columns={cfg.columns ?? []} cards={groupedView}
+      sort={{ key: 'name', order }} onSort={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
     >
+      {records.dialogs}
       {type === 'companies' && <CompanyFormDialog target={target as 'new' | Company | null} onClose={() => setTarget(null)} />}
       {type === 'departments' && <DepartmentFormDialog target={target as 'new' | Department | null} onClose={() => setTarget(null)} managers={managers} />}
       {type === 'job-positions' && <JobPositionFormDialog target={target as 'new' | JobPosition | null} onClose={() => setTarget(null)} departments={departments} />}
       {type === 'job-roles' && <JobRoleFormDialog target={target as 'new' | JobRole | null} onClose={() => setTarget(null)} jobPositions={jobPositions} />}
-    </SettingsListPanel>
+    </ListPage>
   );
 }

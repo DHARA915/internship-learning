@@ -1,14 +1,13 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useAssetCategories, useAssetCategoryMutations } from '@/hooks/queries/assets/useAssetCategories';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { SettingsListPanel } from '@/components/common/settings-list';
+import { ListPage } from '@/components/common/ListPage';
+import { useRecordList } from '@/components/common/record-list';
 import { formatDate } from '@/utils/date';
 import { AssetCategoryFormDialog, type AssetCategory } from '@/modules/assets';
 
@@ -24,8 +23,6 @@ const COLUMNS: DataTableColumn<AssetCategory>[] = [
  * The same form is offered inside the Create Asset dialog as its last option.
  */
 export default function AssetCategoriesPage() {
-  useDocumentTitle('Asset Categories');
-  useLiveRefresh(LIVE_TOPICS.assets, queryKeys.assets.all);
   const { can } = usePermission();
   const allowed = { create: can(P.assetCategory.create), edit: can(P.assetCategory.edit), delete: can(P.assetCategory.delete) };
 
@@ -46,16 +43,23 @@ export default function AssetCategoriesPage() {
     }
   };
 
+  const records = useRecordList<AssetCategory>({
+    rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: 'category', plural: 'categories',
+    description: 'The kinds of asset (Laptop, Mobile Phone, Furniture...). Choose one when you create an asset.',
+    can: allowed, onEdit: setTarget, onDelete, deleting: remove.isPending, chooseColumns: true,
+    details: { title: (category) => category.name, fields: (category) => [['Description', category.description ?? '-'], ['Assets', String(category.asset_count)], ['Created', formatDate(category.created_at)]] },
+  });
+
   return (
-    <SettingsListPanel<AssetCategory>
-      look="card" title="Asset Categories" noun="category" plural="categories" description="The kinds of asset (Laptop, Mobile Phone, Furniture...). Choose one when you create an asset."
-      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
+    <ListPage<AssetCategory>
+      title="Asset Categories" live={{ topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all }} {...records.listProps}
+      searchText={searchText} onSearch={setSearchText} createLabel="Create" onCreate={allowed.create ? () => setTarget('new') : undefined}
+      loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={NAME_COLUMN} columns={COLUMNS} columnsKey="settings.asset-categories"
-      details={{ title: (category) => category.name, fields: (category) => [['Description', category.description ?? '-'], ['Assets', String(category.asset_count)], ['Created', formatDate(category.created_at)]] }}
-      can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
+      sort={{ key: 'name', order }} onSort={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
     >
+      {records.dialogs}
       <AssetCategoryFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />
-    </SettingsListPanel>
+    </ListPage>
   );
 }

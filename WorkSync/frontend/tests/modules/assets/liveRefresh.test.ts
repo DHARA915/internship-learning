@@ -6,8 +6,8 @@ const sourceOf = (suffix: string) => Object.entries(SOURCES).find(([path]) => pa
 describe('every Assets screen reloads when assets change (create, edit, delete, allocate, return)', () => {
   it.each([
     ['Assets', 'assets/pages/AssetsPage.tsx', 'live={ASSETS_LIVE}'],
-    ['Asset Batches', 'asset-batches/pages/AssetBatchesPage.tsx', 'useLiveRefresh(LIVE_TOPICS.assets, queryKeys.assets.all)'],
-    ['Asset Categories (Settings)', 'asset-categories/pages/AssetCategoriesPage.tsx', 'useLiveRefresh(LIVE_TOPICS.assets, queryKeys.assets.all)'],
+    ['Asset Batches', 'asset-batches/pages/AssetBatchesPage.tsx', 'live={{ topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all }}'],
+    ['Asset Categories (Settings)', 'asset-categories/pages/AssetCategoriesPage.tsx', 'live={{ topic: LIVE_TOPICS.assets, queryKey: queryKeys.assets.all }}'],
   ])('%s follows the assets live topic', (_name, file, expected) => {
     expect(sourceOf(file)).toContain(expected);
   });

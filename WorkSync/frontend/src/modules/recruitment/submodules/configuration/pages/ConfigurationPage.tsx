@@ -28,11 +28,11 @@ export default function ConfigurationPage() {
         </TabsList>
       </Tabs>
       {tab === 'sources' && (
-        <NameListPanel list={sourceList} can={allowed} title="Sources" noun="source" plural="sources" columnsKey="recruitment.sources"
+        <NameListPanel embedded list={sourceList} can={allowed} title="Sources" noun="source" plural="sources" columnsKey="recruitment.sources"
           description="Where candidates come from (LinkedIn, referral, careers page). Choose one when you add a candidate." />
       )}
       {tab === 'reasons' && (
-        <NameListPanel list={rejectionReasonList} can={allowed} title="Rejection Reasons" noun="rejection reason" plural="rejection reasons" columnsKey="recruitment.rejection-reasons"
+        <NameListPanel embedded list={rejectionReasonList} can={allowed} title="Rejection Reasons" noun="rejection reason" plural="rejection reasons" columnsKey="recruitment.rejection-reasons"
           description="The reasons offered when a candidate is rejected." />
       )}
       {tab === 'stages' && <StageTemplatesPanel can={allowed} />}

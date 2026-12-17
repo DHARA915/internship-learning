@@ -44,7 +44,7 @@ describe('Recruitment → Configuration', () => {
     expect(screen.getByText('LinkedIn')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('Inactive')).toBeInTheDocument();
-    expect(state.live).toHaveBeenCalledWith('recruitment', ['recruitment']);
+    expect(state.live).toHaveBeenCalledWith('recruitment', ['recruitment'], true);
   });
 
   it('has one tab per list', async () => {

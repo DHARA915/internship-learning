@@ -35,7 +35,7 @@ describe('Settings → Asset Categories', () => {
 
   it('follows the assets live topic, so a change made by someone else shows up at once', () => {
     render(<AssetCategoriesPage />);
-    expect(state.live).toHaveBeenCalledWith('assets', ['assets']);
+    expect(state.live).toHaveBeenCalledWith('assets', ['assets'], true);
   });
 
   it('a viewer (HR executive) reads the list but has no Create, Edit, Delete or Select', () => {

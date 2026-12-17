@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useDebounce } from '@/hooks/common/useDebounce';
-import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useRecruitmentList, useRecruitmentListMutations, type RecruitmentList } from '@/hooks/queries/recruitment/useRecruitmentLists';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { SettingsListPanel } from '@/components/common/settings-list';
+import { ListPage } from '@/components/common/ListPage';
+import { useRecordList } from '@/components/common/record-list';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
 import { NameFormDialog } from './NameFormDialog';
@@ -24,6 +24,8 @@ interface NameListPanelProps {
   withDescription?: boolean;
   /** Saved column layout key and the prefix of the form's input ids. */
   columnsKey: string;
+  /** Inside a tab of another page (Configuration): no page title of its own, the title shows above the description. */
+  embedded?: boolean;
 }
 
 const statusLabel = (row: NameRow) => (row.is_active ? 'Active' : 'Inactive');
@@ -32,8 +34,7 @@ const statusLabel = (row: NameRow) => (row.is_active ? 'Active' : 'Inactive');
  * One recruitment list of unique names (Configuration → Sources / Rejection Reasons, Skill Zone): search, Create, the table with
  * details, edit and delete, and the form (name, optional description, Active switch). The server's message shows when a delete is refused.
  */
-export function NameListPanel({ list, can, title, noun, plural, description, withDescription, columnsKey }: NameListPanelProps) {
-  useLiveRefresh(LIVE_TOPICS.recruitment, queryKeys.recruitment.all);
+export function NameListPanel({ list, can, title, noun, plural, description, withDescription, columnsKey, embedded }: NameListPanelProps) {
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim());
   const [order, setOrder] = useState<'asc' | 'desc'>('asc');
@@ -57,16 +58,22 @@ export function NameListPanel({ list, can, title, noun, plural, description, wit
     }
   };
 
+  const records = useRecordList<NameRow>({
+    rows: rows.data ?? [], loading: rows.isPending, error: rows.isError ? (rows.error as Error) : null, search, order, noun, plural, description, heading: embedded ? title : undefined,
+    can, onEdit: setTarget, onDelete, deleting: remove.isPending, chooseColumns: true,
+    details: { title: (row) => row.name, fields: (row) => [...(withDescription ? [['Description', row.description ?? '-'] as [string, string]] : []), ['Status', statusLabel(row)], ['Created', formatDate(row.created_at)]] },
+  });
+
   return (
-    <SettingsListPanel<NameRow>
-      look="card" title={title} noun={noun} plural={plural} description={description}
-      rows={rows.data ?? []} loading={rows.isPending} error={rows.isError ? (rows.error as Error) : null} onRetry={() => void rows.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
+    <ListPage<NameRow>
+      title={title} embedded={embedded} live={{ topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all }} {...records.listProps}
+      searchText={searchText} onSearch={setSearchText} createLabel="Create" onCreate={can.create ? () => setTarget('new') : undefined}
+      loading={rows.isPending} error={rows.isError ? (rows.error as Error) : null} onRetry={() => void rows.refetch()}
       primaryColumn={{ key: 'name', header: 'Name', sortKey: 'name', width: 220, text: (row) => row.name }} columns={columns} columnsKey={columnsKey}
-      details={{ title: (row) => row.name, fields: (row) => [...(withDescription ? [['Description', row.description ?? '-'] as [string, string]] : []), ['Status', statusLabel(row)], ['Created', formatDate(row.created_at)]] }}
-      can={can} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
+      sort={{ key: 'name', order }} onSort={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
     >
+      {records.dialogs}
       <NameFormDialog list={list} target={target} onClose={() => setTarget(null)} nounTitle={nounTitle} plural={plural} withDescription={withDescription} />
-    </SettingsListPanel>
+    </ListPage>
   );
 }

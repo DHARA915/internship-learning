@@ -6,7 +6,8 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useConfigurationList, useConfigurationMutations } from '@/hooks/queries/employee/useConfiguration';
-import { SettingsListPanel } from '@/components/common/settings-list';
+import { ListPage } from '@/components/common/ListPage';
+import { useRecordList } from '@/components/common/record-list';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { TabbedCard } from '@/components/common/TabbedCard';
 import { CONFIG, CONFIG_TABS } from '../constants/configuration.config';
@@ -56,6 +57,11 @@ function ConfigTab({ type }: { type: ConfigType }) {
     (err: Error) => toast.error(err.message, { duration: 8000 }),
   );
 
+  const records = useRecordList<AnyConfigRow>({
+    rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: cfg.noun, heading: cfg.title, description: cfg.description,
+    can: allowed, onEdit: setTarget, onDelete, deleting: remove.isPending, details: cfg.details, grouped: !!cfg.groupBy, chooseColumns: !!cfg.chooseColumns,
+  });
+
   const primaryColumn: DataTableColumn<AnyConfigRow> = {
     key: 'name', header: cfg.primaryHeader, sortKey: cfg.unsorted ? undefined : 'name', width: 200,
     text: (row) => (cfg.primaryText ? cfg.primaryText(row) : row.name), cell: cfg.primaryCell,
@@ -85,15 +91,16 @@ function ConfigTab({ type }: { type: ConfigType }) {
   };
 
   return (
-    <SettingsListPanel<AnyConfigRow>
-      title={cfg.title} noun={cfg.noun} description={cfg.description}
-      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
-      primaryColumn={primaryColumn} columns={cfg.columns} groupBy={cfg.groupBy} details={cfg.details}
+    <ListPage<AnyConfigRow>
+      embedded title={cfg.title} {...records.listProps}
+      searchText={searchText} onSearch={setSearchText} createLabel="Create" onCreate={allowed.create ? () => setTarget('new') : undefined}
+      loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={primaryColumn} columns={cfg.columns ?? []} groupBy={cfg.groupBy} maxHeight="calc(100dvh - 330px)"
       columnsKey={cfg.chooseColumns ? `${PREFERENCE_KEYS.configurationColumns}.${type}` : undefined}
-      can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={remove.isPending}
+      sort={{ key: primaryColumn.sortKey ?? 'name', order }} onSort={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
     >
+      {records.dialogs}
       {dialog()}
-    </SettingsListPanel>
+    </ListPage>
   );
 }

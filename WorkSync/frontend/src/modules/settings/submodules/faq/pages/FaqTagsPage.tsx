@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useFaqMutations, useFaqTagList } from '@/hooks/queries/employee/useFaq';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { SettingsListPanel } from '@/components/common/settings-list';
+import { ListPage } from '@/components/common/ListPage';
+import { useRecordList } from '@/components/common/record-list';
 import { FaqTagFormDialog, faqService, type FaqTag } from '@/modules/employee';
 
 const TITLE_COLUMN: DataTableColumn<FaqTag> = { key: 'name', header: 'Title', sortKey: 'name', width: 260, text: (faqTag) => faqTag.name };
@@ -20,7 +20,6 @@ const COLUMNS: DataTableColumn<FaqTag>[] = [{
  * which FAQs that is first.
  */
 export default function FaqTagsPage() {
-  useDocumentTitle('FAQ Tags');
   const { can } = usePermission();
   const allowed = { create: can(P.faq.create), edit: can(P.faq.edit), delete: can(P.faq.delete) };
 
@@ -41,16 +40,21 @@ export default function FaqTagsPage() {
     }
   };
 
+  const records = useRecordList<FaqTag>({
+    rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: 'Tag', plural: 'tags', description: 'Create tags for classifying FAQs.',
+    can: allowed, onEdit: setTarget, onDelete, deleting: removeTag.isPending, bulkSelect: false, deleteUsage: ([id]) => faqService.tagUsage(id!),
+  });
+
   return (
-    <SettingsListPanel<FaqTag>
-      title="FAQ Tags" noun="Tag" plural="tags" description="Create tags for classifying FAQs."
-      rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      search={searchText} onSearch={setSearchText} order={order} onToggleOrder={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
-      primaryColumn={TITLE_COLUMN} columns={COLUMNS} bulkSelect={false}
-      can={allowed} onCreate={() => setTarget('new')} onEdit={setTarget} onDelete={onDelete} deleting={removeTag.isPending}
-      deleteUsage={([id]) => faqService.tagUsage(id!)}
+    <ListPage<FaqTag>
+      title="FAQ Tags" {...records.listProps}
+      searchText={searchText} onSearch={setSearchText} createLabel="Create" onCreate={allowed.create ? () => setTarget('new') : undefined}
+      loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
+      primaryColumn={TITLE_COLUMN} columns={COLUMNS}
+      sort={{ key: 'name', order }} onSort={() => setOrder((previousOrder) => (previousOrder === 'asc' ? 'desc' : 'asc'))}
     >
+      {records.dialogs}
       <FaqTagFormDialog target={target} onClose={() => setTarget(null)} allowAddAnother />
-    </SettingsListPanel>
+    </ListPage>
   );
 }

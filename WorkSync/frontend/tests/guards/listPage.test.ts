@@ -21,6 +21,11 @@ describe('lists use ListPage and QuickFilters', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('there is one list shell: nothing uses the removed SettingsListPanel / settings-list folder', () => {
+    const users = Object.keys(SOURCES).filter((file) => /SettingsListPanel|components\/common\/settings-list/.test(codeOf(file))).map(relative);
+    expect(users).toEqual([]);
+  });
+
   it('raw <table> appears only in the listed grids that are not record lists', () => {
     const offenders = pageFiles().filter((file) => /<table[\s>]/.test(codeOf(file)) && !RAW_TABLES.has(relative(file))).map(relative);
     expect(offenders).toEqual([]);
