@@ -24,6 +24,12 @@ describe('Create / update an allowance or deduction', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
+  it('the type is set by the tab you add from and cannot be changed', () => {
+    render(<SalaryComponentFormDialog target={{ mode: 'create', kind: 'deduction' }} onClose={state.onClose} />);
+    expect(screen.getByRole('combobox', { name: /^Type/ })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: /^Type/ })).toHaveAttribute('placeholder', 'Deduction');
+  });
+
   it('sends the exact payload for a fixed amount', async () => {
     render(<SalaryComponentFormDialog target={{ mode: 'create', kind: 'deduction' }} onClose={state.onClose} />);
     await userEvent.type(screen.getByLabelText(/^Name/), '  Payroll Tax ');

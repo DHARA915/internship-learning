@@ -63,8 +63,8 @@ export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryC
       )}>
         <form className="grid gap-x-6 gap-y-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
           <ControlledField control={control} name="name" type="text" id="sc-name" label="Name" required maxLength={100} placeholder="House Rent Allowance" />
-          <ControlledField control={control} name="kind" type="select" id="sc-kind" label="Type" required clearable={false} disabled={!!editing} options={KIND_OPTIONS}
-            helperText={editing ? "The type can't change after it is created." : undefined} />
+          <ControlledField control={control} name="kind" type="select" id="sc-kind" label="Type" required clearable={false} disabled options={KIND_OPTIONS}
+            helperText={editing ? "The type can't change after it is created." : 'Set by the tab you added from.'} />
           <ControlledField control={control} name="calc_type" type="select" id="sc-calc" label="Calculation" required clearable={false} options={CALC_OPTIONS} />
           <ControlledField control={control} name="value" type="number" id="sc-value" label={calcType === 'percent_of_basic' ? 'Percent of Basic Pay' : 'Amount'} required
             min={0} max={calcType === 'percent_of_basic' ? 100 : undefined} step={0.01} helperText={example(calcType, value)} />
