@@ -15,7 +15,7 @@ import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
 import { SALARY_STRUCTURE_COLUMNS, SALARY_STRUCTURE_PRIMARY_COLUMN } from '../constants/salaryStructure.columns';
 import { SalaryStructureFormDialog, type SalaryStructureFormTarget } from './SalaryStructureFormDialog';
-import { StructurePreview } from './StructurePreview';
+import { StructureComponentsList } from './StructureComponentsList';
 import type { SalaryStructure } from '../types/salaryStructure.types';
 
 const STATUS_CHIPS: QuickFilter[] = [
@@ -23,16 +23,15 @@ const STATUS_CHIPS: QuickFilter[] = [
   { key: 'active', value: 'false', label: 'Archived', dot: 'bg-text-soft' },
 ];
 
-/** The details window's body: every component of the structure, worked out on the sample basic pay (loaded when the window opens). */
+/** The details window's body: the structure's components with their rules (loaded when the window opens). */
 function StructureDetails({ id }: { id: number }) {
   const detail = useSalaryStructure(id);
   if (!detail.data) return <p className="text-sm text-text-soft">Loading the components…</p>;
-  const { lines, totals, basic, used_in: usedIn } = detail.data;
+  const { lines, used_in: usedIn } = detail.data;
   return (
     <div className="grid gap-3">
       {usedIn.length > 0 && <p className="text-sm text-text-soft">Used in {usedIn.map((use) => `${use.count} ${use.label}`).join(' and ')}.</p>}
-      <StructurePreview basic={basic} totals={totals}
-        lines={lines.map((line) => ({ key: line.component_id, name: line.name, kind: line.kind, calcType: line.calc_type, value: line.effective_value, amount: line.amount, archived: !line.component_active }))} />
+      <StructureComponentsList lines={lines} />
     </div>
   );
 }

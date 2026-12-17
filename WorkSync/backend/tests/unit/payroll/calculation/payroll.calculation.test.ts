@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_BASIC, computeComponentAmount, roundMoney, summarizeLines } from '../../../../src/services/payroll/payroll.calculation.js';
+import { computeComponentAmount, roundMoney } from '../../../../src/services/payroll/payroll.calculation.js';
 
 describe('computeComponentAmount', () => {
   it('a fixed component is its value, whatever the basic', () => {
@@ -23,27 +23,5 @@ describe('computeComponentAmount', () => {
     const gross = basic + computeComponentAmount(basic, 'percent_of_basic', 40) + computeComponentAmount(basic, 'fixed', 300);
     const deductions = computeComponentAmount(basic, 'percent_of_basic', 12) + computeComponentAmount(basic, 'fixed', 120);
     expect([gross, deductions]).toEqual([9400, 900]);
-  });
-});
-
-describe('summarizeLines', () => {
-  const standard = [
-    { kind: 'allowance' as const, amount: computeComponentAmount(SAMPLE_BASIC, 'percent_of_basic', 40) },
-    { kind: 'allowance' as const, amount: computeComponentAmount(SAMPLE_BASIC, 'fixed', 300) },
-    { kind: 'deduction' as const, amount: computeComponentAmount(SAMPLE_BASIC, 'percent_of_basic', 12) },
-    { kind: 'deduction' as const, amount: computeComponentAmount(SAMPLE_BASIC, 'fixed', 120) },
-  ];
-
-  it('the Standard Employee structure on the sample basic: gross 9,400, deductions 900, net 8,500', () => {
-    expect(summarizeLines(SAMPLE_BASIC, standard)).toEqual({ allowances: 2900, gross: 9400, deductions: 900, net: 8500 });
-  });
-
-  it('an empty structure is basic pay only', () => {
-    expect(summarizeLines(SAMPLE_BASIC, [])).toEqual({ allowances: 0, gross: 6500, deductions: 0, net: 6500 });
-  });
-
-  it('an override changes only that line (House Rent at 50% gives gross 10,050)', () => {
-    const overridden = [{ kind: 'allowance' as const, amount: computeComponentAmount(SAMPLE_BASIC, 'percent_of_basic', 50) }, ...standard.slice(1)];
-    expect(summarizeLines(SAMPLE_BASIC, overridden).gross).toBe(10050);
   });
 });

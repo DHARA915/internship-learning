@@ -1,39 +1,30 @@
 import type { SalaryComponentCalcType, SalaryComponentKind } from './salaryComponent.types';
 
-/** A structure as listed: how many components it has and what they come to on the sample basic pay. */
+/** A structure as listed: how many allowances and deductions it has. */
 export interface SalaryStructure {
   id: number;
   name: string;
   description: string | null;
   is_active: boolean;
   component_count: number;
-  allowances_total: number;
-  deductions_total: number;
+  allowance_count: number;
+  deduction_count: number;
   created_at: string;
   updated_at: string;
 }
 
-/** One component of a structure, worked out on the sample basic. */
+/** One component of a structure with its own rule (the payslip applies it to the contract wage). */
 export interface SalaryStructureLine {
   component_id: number;
   name: string;
   kind: SalaryComponentKind;
   calc_type: SalaryComponentCalcType;
-  /** The component's own value. */
   value: number;
-  value_override: number | null;
-  /** The value that counts: the override, else the component's own. */
-  effective_value: number;
-  amount: number;
   component_active: boolean;
 }
 
-export interface SalaryStructureTotals { allowances: number; gross: number; deductions: number; net: number }
-
-export interface SalaryStructureDetail extends Omit<SalaryStructure, 'component_count' | 'allowances_total' | 'deductions_total'> {
-  basic: number;
+export interface SalaryStructureDetail extends Omit<SalaryStructure, 'component_count' | 'allowance_count' | 'deduction_count'> {
   lines: SalaryStructureLine[];
-  totals: SalaryStructureTotals;
   used_in: { count: number; label: string }[];
 }
 
@@ -42,5 +33,5 @@ export interface SalaryStructureParams { search?: string; active?: 'true' | 'fal
 export interface SalaryStructureBody {
   name: string;
   description: string | null;
-  components: { component_id: number; value_override: number | null }[];
+  component_ids: number[];
 }

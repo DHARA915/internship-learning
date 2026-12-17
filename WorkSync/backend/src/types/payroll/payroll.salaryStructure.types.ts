@@ -1,6 +1,6 @@
 import type { SalaryComponentCalcType, SalaryComponentKind } from './payroll.salaryComponent.types.js';
 
-/** One structure as listed: the row, how many components it has and what they come to on the sample basic. */
+/** One structure as stored. */
 export interface SalaryStructure {
   id: number;
   name: string;
@@ -10,41 +10,25 @@ export interface SalaryStructure {
   updated_at: string;
 }
 
-/** A component inside a structure: its own definition, the override and the value that counts. */
-export interface SalaryStructureLineRow {
+/** A component of a structure with its own definition (the rule the payslip applies to the contract wage). */
+export interface SalaryStructureLine {
   structure_id: number;
   component_id: number;
   name: string;
   kind: SalaryComponentKind;
   calc_type: SalaryComponentCalcType;
-  /** The component's own value. */
   value: number;
-  /** What this structure uses instead, or null. */
-  value_override: number | null;
   component_active: boolean;
 }
 
-export interface SalaryStructureLine extends SalaryStructureLineRow {
-  /** `value_override ?? value`. */
-  effective_value: number;
-  /** The amount on the sample basic pay. */
-  amount: number;
-}
-
-export interface SalaryStructureTotals { gross: number; deductions: number; net: number; allowances: number }
-
+/** A structure as listed: how many allowances and deductions it has. */
 export interface SalaryStructureListItem extends SalaryStructure {
   component_count: number;
-  allowances_total: number;
-  deductions_total: number;
+  allowance_count: number;
+  deduction_count: number;
 }
 
 export interface SalaryStructureDetail extends SalaryStructure {
-  basic: number;
   lines: SalaryStructureLine[];
-  totals: SalaryStructureTotals;
   used_in: { count: number; label: string }[];
 }
-
-/** What a structure's component rows are saved as. */
-export interface SalaryStructureLineInput { component_id: number; value_override: number | null }

@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
 import { escapeLike } from '../../utils/sqlText.js';
 import type { SalaryComponentKind, SalaryComponentCalcType } from '../../types/payroll/payroll.salaryComponent.types.js';
-import type { SalaryStructure, SalaryStructureLineInput, SalaryStructureLineRow } from '../../types/payroll/payroll.salaryStructure.types.js';
+import type { SalaryStructure, SalaryStructureLine } from '../../types/payroll/payroll.salaryStructure.types.js';
 import type { SalaryStructureInput, SalaryStructureQuery } from '../../validators/payroll/payroll.salaryStructure.validator.js';
 
 const COLUMNS = ['id', 'name', 'description', 'is_active', 'created_at', 'updated_at'];
@@ -22,14 +22,14 @@ export const salaryStructureRepository = {
   },
 
   /** The component rows of these structures with each component's own definition (allowances first, then by name). */
-  async lines(structureIds: number[]): Promise<SalaryStructureLineRow[]> {
+  async lines(structureIds: number[]): Promise<SalaryStructureLine[]> {
     if (!structureIds.length) return [];
     const rows = await db('salary_structure_components as link')
       .join('salary_components as component', 'component.id', 'link.component_id')
       .whereIn('link.structure_id', structureIds)
-      .select('link.structure_id', 'link.component_id', 'component.name', 'component.kind', 'component.calc_type', 'component.value', 'link.value_override', 'component.is_active as component_active')
+      .select('link.structure_id', 'link.component_id', 'component.name', 'component.kind', 'component.calc_type', 'component.value', 'component.is_active as component_active')
       .orderByRaw("component.kind asc, lower(component.name) asc");
-    return rows.map((row) => ({ ...row, value: Number(row.value), value_override: row.value_override === null ? null : Number(row.value_override) }));
+    return rows.map((row) => ({ ...row, value: Number(row.value) }));
   },
 
   /** The components with these ids, to check they exist and are still offered. */
@@ -49,21 +49,21 @@ export const salaryStructureRepository = {
     return !!(await query.first('id'));
   },
 
-  /** The structure and its component rows, saved together. */
+  /** The structure and its components, saved together. */
   async create(input: SalaryStructureInput, userId: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('salary_structures').insert({ name: input.name, description: input.description, created_by: userId }).returning('id');
-      await insertLines(trx, created.id as number, input.components);
+      await insertLinks(trx, created.id as number, input.component_ids);
       return created.id as number;
     });
   },
 
-  /** Details, and the component rows replaced as a whole, in one transaction. */
+  /** Details, and the components replaced as a whole, in one transaction. */
   async update(id: number, input: SalaryStructureInput): Promise<void> {
     await db.transaction(async (trx) => {
       await trx('salary_structures').where({ id }).update({ name: input.name, description: input.description, updated_at: db.fn.now() });
       await trx('salary_structure_components').where({ structure_id: id }).delete();
-      await insertLines(trx, id, input.components);
+      await insertLinks(trx, id, input.component_ids);
     });
   },
 
@@ -81,7 +81,7 @@ export const salaryStructureRepository = {
   },
 };
 
-async function insertLines(trx: Knex.Transaction, structureId: number, lines: SalaryStructureLineInput[]) {
-  if (!lines.length) return;
-  await trx('salary_structure_components').insert(lines.map((line) => ({ structure_id: structureId, component_id: line.component_id, value_override: line.value_override })));
+async function insertLinks(trx: Knex.Transaction, structureId: number, componentIds: number[]) {
+  if (!componentIds.length) return;
+  await trx('salary_structure_components').insert(componentIds.map((componentId) => ({ structure_id: structureId, component_id: componentId })));
 }

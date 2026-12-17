@@ -6,7 +6,7 @@ export type {
 } from './submodules/configuration/types/salaryComponent.types';
 export { salaryStructureService } from './submodules/configuration/services/salaryStructure.service';
 export type {
-  SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureParams, SalaryStructureTotals,
+  SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureParams,
 } from './submodules/configuration/types/salaryStructure.types';
 export { contractService } from './submodules/contracts/services/contract.service';
 export type {

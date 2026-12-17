@@ -39,16 +39,14 @@ async function signedIn(...keys: string[]) {
 
 const STRUCTURE = { id: 1, name: 'Standard Employee', description: null, is_active: true, created_at: '2027-02-02T09:00:00Z', updated_at: '2027-02-02T09:00:00Z' };
 const LINE = { structure_id: 1, component_active: true };
-const HOUSE_RENT = { ...LINE, component_id: 1, name: 'House Rent Allowance', kind: 'allowance' as const, calc_type: 'percent_of_basic' as const, value: 40, value_override: null };
 const LINES = [
-  HOUSE_RENT,
-  { ...LINE, component_id: 2, name: 'Special Allowance', kind: 'allowance' as const, calc_type: 'fixed' as const, value: 300, value_override: null },
-  { ...LINE, component_id: 3, name: 'Pension Contribution', kind: 'deduction' as const, calc_type: 'percent_of_basic' as const, value: 12, value_override: null },
-  { ...LINE, component_id: 4, name: 'Payroll Tax', kind: 'deduction' as const, calc_type: 'fixed' as const, value: 120, value_override: null },
+  { ...LINE, component_id: 1, name: 'House Rent Allowance', kind: 'allowance' as const, calc_type: 'percent_of_basic' as const, value: 40 },
+  { ...LINE, component_id: 2, name: 'Special Allowance', kind: 'allowance' as const, calc_type: 'fixed' as const, value: 300 },
+  { ...LINE, component_id: 3, name: 'Pension Contribution', kind: 'deduction' as const, calc_type: 'percent_of_basic' as const, value: 12 },
+  { ...LINE, component_id: 4, name: 'Payroll Tax', kind: 'deduction' as const, calc_type: 'fixed' as const, value: 120 },
 ];
-const CHOICE_OF_HOUSE_RENT = { id: 1, name: 'House Rent Allowance', kind: 'allowance' as const, calc_type: 'percent_of_basic' as const, is_active: true };
 const CHOICES = LINES.map((line) => ({ id: line.component_id, name: line.name, kind: line.kind, calc_type: line.calc_type, is_active: true }));
-const BODY = { name: 'Standard Employee', components: [{ component_id: 1, value_override: null }, { component_id: 3, value_override: null }] };
+const BODY = { name: 'Standard Employee', component_ids: [1, 3] };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -88,17 +86,17 @@ describe('Payroll salary structures: who may do what', () => {
 });
 
 describe('Payroll salary structures: what is shown', () => {
-  it('the list counts the components and totals the allowances and deductions on the sample basic of 6,500', async () => {
+  it('the list counts the components, the allowances and the deductions (no sample amounts)', async () => {
     const res = await (await signedIn()).get(URL);
-    expect(res.body.data[0]).toMatchObject({ name: 'Standard Employee', component_count: 4, allowances_total: 2900, deductions_total: 900 });
+    expect(res.body.data[0]).toEqual({ ...STRUCTURE, component_count: 4, allowance_count: 2, deduction_count: 2 });
   });
 
-  it('the details work out every line, with an override replacing the component\'s own value', async () => {
-    repo.lines.mockResolvedValue([{ ...HOUSE_RENT, value_override: 50 }, ...LINES.slice(1)]);
+  it('the details give each component with its rule, and what uses the structure', async () => {
+    repo.usage.mockResolvedValue([{ count: 2, label: 'contracts' }, { count: 0, label: 'payslips' }]);
     const res = await (await signedIn()).get(`${URL}/1`);
-    expect(res.body.basic).toBe(6500);
-    expect(res.body.lines[0]).toMatchObject({ name: 'House Rent Allowance', value: 40, value_override: 50, effective_value: 50, amount: 3250 });
-    expect(res.body.totals).toEqual({ allowances: 3550, gross: 10050, deductions: 900, net: 9150 });
+    expect(res.body.lines[0]).toMatchObject({ name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40 });
+    expect(res.body.used_in).toEqual([{ count: 2, label: 'contracts' }]);
+    expect(res.body).not.toHaveProperty('totals');
   });
 
   it('answers 404 for a structure that is gone', async () => {
@@ -112,23 +110,21 @@ describe('Payroll salary structures: what is shown', () => {
 });
 
 describe('Payroll salary structures: rules', () => {
-  it('creates with a trimmed name and its components, and tells open screens to reload', async () => {
+  it('creates with a trimmed name and its components (each once), and tells open screens to reload', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
-    const res = await (await signedIn()).post(URL).send({ ...BODY, name: '  Standard Employee  ', description: '  Everyone  ', components: [{ component_id: '1', value_override: '' }, { component_id: 3, value_override: '15' }] });
+    const res = await (await signedIn()).post(URL).send({ name: '  Standard Employee  ', description: '  Everyone  ', component_ids: ['1', 3, 1] });
     expect(res.status).toBe(201);
-    expect(repo.create).toHaveBeenCalledWith({
-      name: 'Standard Employee', description: 'Everyone', components: [{ component_id: 1, value_override: null }, { component_id: 3, value_override: 15 }],
-    }, 5);
+    expect(repo.create).toHaveBeenCalledWith({ name: 'Standard Employee', description: 'Everyone', component_ids: [1, 3] }, 5);
     expect(publish).toHaveBeenCalledWith('payroll');
   });
 
   it('a structure with no components is allowed (basic pay only)', async () => {
     expect((await (await signedIn()).post(URL).send({ name: 'Basic only' })).status).toBe(201);
-    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ components: [] }), 5);
+    expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ component_ids: [] }), 5);
   });
 
   it('asks for the name, under the name field', async () => {
-    const res = await (await signedIn()).post(URL).send({ name: '  ', components: [] });
+    const res = await (await signedIn()).post(URL).send({ name: '  ', component_ids: [] });
     expect(res.status).toBe(422);
     expect(res.body.errors.name).toBe('Enter the name');
     expect(repo.create).not.toHaveBeenCalled();
@@ -144,36 +140,21 @@ describe('Payroll salary structures: rules', () => {
   it('editing checks the name against the other structures only', async () => {
     await (await signedIn()).put(`${URL}/1`).send(BODY);
     expect(repo.nameTaken).toHaveBeenCalledWith('Standard Employee', 1);
-    expect(repo.update).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Standard Employee' }));
-  });
-
-  it('refuses the same component twice, under that row', async () => {
-    const res = await (await signedIn()).post(URL).send({ ...BODY, components: [{ component_id: 1 }, { component_id: 1 }] });
-    expect(res.status).toBe(422);
-    expect(res.body.errors['components.1.component_id']).toBe('This component is already in the structure.');
-  });
-
-  it('refuses a percent override of 0 or above 100, and a negative one, under that row', async () => {
-    const agent = await signedIn();
-    expect((await agent.post(URL).send({ ...BODY, components: [{ component_id: 1, value_override: 0 }] })).body.errors['components.0.value_override']).toBe('A percent must be above 0 and at most 100');
-    expect((await agent.post(URL).send({ ...BODY, components: [{ component_id: 1, value_override: 101 }] })).body.errors['components.0.value_override']).toBe('A percent must be above 0 and at most 100');
-    expect((await agent.post(URL).send({ ...BODY, components: [{ component_id: 2, value_override: -1 }] })).body.errors['components.0.value_override']).toBe('The value cannot be negative');
-    expect((await agent.post(URL).send({ ...BODY, components: [{ component_id: 2, value_override: 0 }] })).status).toBe(201);
+    expect(repo.update).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'Standard Employee', component_ids: [1, 3] }));
   });
 
   it('refuses a component that is gone, or archived and not already in the structure', async () => {
-    repo.componentsByIds.mockResolvedValue([{ ...CHOICE_OF_HOUSE_RENT, is_active: false }]);
     const agent = await signedIn();
-    const archived = await agent.post(URL).send({ ...BODY, components: [{ component_id: 1 }] });
-    expect(archived.body.errors['components.0.component_id']).toBe('"House Rent Allowance" is archived. Choose an active one.');
-    const missing = await agent.post(URL).send({ ...BODY, components: [{ component_id: 77 }] });
-    expect(missing.body.errors['components.0.component_id']).toMatch(/no longer exists/);
+    repo.componentsByIds.mockResolvedValue([]);
+    expect((await agent.post(URL).send({ ...BODY, component_ids: [77] })).body.errors.component_ids).toMatch(/no longer exists/);
+    repo.componentsByIds.mockResolvedValue([{ ...CHOICES[0]!, is_active: false }]);
+    expect((await agent.post(URL).send({ ...BODY, component_ids: [1] })).body.errors.component_ids).toBe('"House Rent Allowance" is archived. Choose active ones.');
   });
 
   it('an archived component already in the structure stays allowed when editing', async () => {
-    repo.componentsByIds.mockResolvedValue([{ ...CHOICE_OF_HOUSE_RENT, is_active: false }]);
+    repo.componentsByIds.mockResolvedValue([{ ...CHOICES[0]!, is_active: false }]);
     repo.componentIdsOf.mockResolvedValue([1]);
-    expect((await (await signedIn()).put(`${URL}/1`).send({ ...BODY, components: [{ component_id: 1 }] })).status).toBe(200);
+    expect((await (await signedIn()).put(`${URL}/1`).send({ ...BODY, component_ids: [1] })).status).toBe(200);
   });
 
   it('archives and restores, and does nothing when it is already in that state', async () => {

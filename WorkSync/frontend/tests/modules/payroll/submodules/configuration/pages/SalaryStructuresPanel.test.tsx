@@ -17,9 +17,8 @@ vi.mock('@/hooks/queries/payroll/useSalaryComponents', () => ({
 vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
   useSalaryStructures: (params: unknown) => { state.params(params); return { data: state.rows, isPending: false, isError: false, error: null, refetch: vi.fn() }; },
   useSalaryStructure: () => ({ data: {
-    id: 1, name: 'Standard Employee', description: null, is_active: true, basic: 6500, created_at: '', updated_at: '', used_in: [{ count: 2, label: 'contracts' }],
-    totals: { allowances: 2900, gross: 9400, deductions: 900, net: 8500 },
-    lines: [{ component_id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, value_override: null, effective_value: 40, amount: 2600, component_active: true }],
+    id: 1, name: 'Standard Employee', description: null, is_active: true, created_at: '', updated_at: '', used_in: [{ count: 2, label: 'contracts' }],
+    lines: [{ component_id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, component_active: true }],
   } }),
   useSalaryStructureMutations: () => ({
     create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false },
@@ -29,7 +28,7 @@ vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{reactElement}</MemoryRouter></QueryClientProvider>);
-const STRUCTURE = { id: 1, name: 'Standard Employee', description: null, is_active: true, component_count: 4, allowances_total: 2900, deductions_total: 900, created_at: '2027-02-02T09:00:00Z', updated_at: '2027-02-02T09:00:00Z' };
+const STRUCTURE = { id: 1, name: 'Standard Employee', description: null, is_active: true, component_count: 4, allowance_count: 2, deduction_count: 2, created_at: '2027-02-02T09:00:00Z', updated_at: '2027-02-02T09:00:00Z' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,22 +40,23 @@ beforeEach(() => {
 const openStructures = () => userEvent.click(screen.getByRole('tab', { name: 'Salary Structures' }));
 
 describe('Payroll Configuration: Salary Structures', () => {
-  it('the Salary Structures tab lists each structure with its component count and totals', async () => {
+  it('the Salary Structures tab lists each structure with how many components, allowances and deductions it has', async () => {
     render(<ConfigurationPage />);
     await openStructures();
-    expect(screen.getByText('Standard Employee')).toBeInTheDocument();
-    expect(screen.getByText('2,900.00')).toBeInTheDocument();
-    expect(screen.getByText('900.00')).toBeInTheDocument();
+    const row = screen.getByText('Standard Employee').closest('tr') as HTMLElement;
+    expect(within(row).getByText('4')).toBeInTheDocument();
+    expect(within(row).getAllByText('2')).toHaveLength(2);
   });
 
-  it('the details window works the structure out and says what uses it', async () => {
+  it('the details window lists the components with their rules (no amounts) and says what uses the structure', async () => {
     render(<ConfigurationPage />);
     await openStructures();
     await userEvent.click(screen.getByText('Standard Employee'));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Used in 2 contracts');
-    expect(within(dialog).getByRole('region', { name: 'Preview' })).toHaveTextContent('Net before loss of pay');
+    expect(within(dialog).getByRole('region', { name: 'Components' })).toHaveTextContent('House Rent Allowance');
     expect(dialog).toHaveTextContent('40% of basic');
+    expect(dialog).not.toHaveTextContent('Net before loss of pay');
   });
 
   it('archives straight from the row, and deletes only after confirming', async () => {

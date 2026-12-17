@@ -10,6 +10,7 @@ const COMPONENTS = [
   { id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, is_active: true },
   { id: 2, name: 'Special Allowance', kind: 'allowance', calc_type: 'fixed', value: 300, is_active: true },
   { id: 3, name: 'Pension Contribution', kind: 'deduction', calc_type: 'percent_of_basic', value: 12, is_active: true },
+  { id: 4, name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120, is_active: true },
 ];
 vi.mock('@/hooks/queries/payroll/useSalaryComponents', () => ({ useSalaryComponents: () => ({ data: COMPONENTS }) }));
 vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
@@ -19,12 +20,8 @@ vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
-
-/** Chooses an option of the select with this label. */
-async function choose(name: RegExp, option: string) {
-  await userEvent.click(screen.getByRole('combobox', { name }));
-  await userEvent.click(await screen.findByRole('option', { name: new RegExp(option) }));
-}
+const tick = (name: string) => userEvent.click(screen.getByRole('checkbox', { name: `Use ${name}` }));
+const listed = () => screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'));
 
 beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); state.detail = undefined; });
 
@@ -36,54 +33,65 @@ describe('Create / update a salary structure', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('a structure with no components is allowed and says pay will be basic only', async () => {
+  it('shows each component with its type and rule, and puts the description last', () => {
     render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
-    expect(screen.getByText(/pay will be basic pay only/)).toBeInTheDocument();
+    const list = screen.getByRole('region', { name: 'Components' });
+    expect(within(list).getByText('House Rent Allowance')).toBeInTheDocument();
+    expect(within(list).getByText('40% of basic')).toBeInTheDocument();
+    expect(within(list).getAllByText('Allowance')).toHaveLength(2);
+    expect(within(list).getAllByText('Deduction')).toHaveLength(2);
+    const form = screen.getByRole('dialog');
+    expect(screen.getByLabelText('Description').compareDocumentPosition(within(form).getByRole('region', { name: 'Components' })) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.queryByText(/Preview on a basic pay/)).not.toBeInTheDocument();
+  });
+
+  it('searches the components by name', async () => {
+    render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
+    await userEvent.type(screen.getByPlaceholderText('Search components'), 'tax');
+    expect(listed()).toEqual(['Use Payroll Tax']);
+    await userEvent.clear(screen.getByPlaceholderText('Search components'));
+    await userEvent.type(screen.getByPlaceholderText('Search components'), 'nothing like this');
+    expect(screen.getByText('No components match your search.')).toBeInTheDocument();
+  });
+
+  it('filters by type, ticks all shown, and clears', async () => {
+    render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Deduction' }));
+    expect(listed()).toEqual(['Use Payroll Tax', 'Use Pension Contribution']);
+    await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByText('0 selected')).toBeInTheDocument();
+  });
+
+  it('a structure with no components is allowed', async () => {
+    render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
     await userEvent.type(screen.getByLabelText(/^Name/), 'Basic only');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(state.create).toHaveBeenCalledWith({ name: 'Basic only', description: null, components: [] }, expect.anything());
+    expect(state.create).toHaveBeenCalledWith({ name: 'Basic only', description: null, component_ids: [] }, expect.anything());
   });
 
-  it('adds components, works the preview out live, and sends the exact payload (with an override)', async () => {
+  it('sends the exact payload for the ticked components', async () => {
     render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
-    await userEvent.type(screen.getByLabelText(/^Name/), 'Standard Employee');
-    await userEvent.click(screen.getByRole('button', { name: /Add component/ }));
-    await choose(/^Component/, 'House Rent Allowance');
-    await userEvent.click(screen.getByRole('button', { name: /Add component/ }));
-    await userEvent.click(screen.getAllByRole('combobox', { name: /^Component/ })[1] as HTMLElement);
-    expect(screen.queryByRole('option', { name: /House Rent Allowance/ })).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('option', { name: /Pension Contribution/ }));
-
-    const preview = screen.getByRole('region', { name: 'Preview' });
-    expect(within(preview).getByText('Gross pay').parentElement).toHaveTextContent('9,100.00');
-    expect(within(preview).getByText('Total deductions').parentElement).toHaveTextContent('780.00');
-
-    await userEvent.type(screen.getAllByLabelText(/^Override percent/)[0] as HTMLElement, '50');
-    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText('Gross pay').parentElement).toHaveTextContent('9,750.00');
-
+    await userEvent.type(screen.getByLabelText(/^Name/), '  Standard Employee ');
+    await tick('House Rent Allowance');
+    await tick('Pension Contribution');
+    await userEvent.type(screen.getByLabelText('Description'), 'Everyone');
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(state.create).toHaveBeenCalledWith({
-      name: 'Standard Employee', description: null, components: [{ component_id: 1, value_override: 50 }, { component_id: 3, value_override: null }],
-    }, expect.anything());
-  });
-
-  it('a row can be removed', async () => {
-    render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
-    await userEvent.click(screen.getByRole('button', { name: /Add component/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Remove component 1' }));
-    expect(screen.queryByRole('combobox', { name: /^Component/ })).not.toBeInTheDocument();
+    expect(state.create).toHaveBeenCalledWith({ name: 'Standard Employee', description: 'Everyone', component_ids: [1, 3] }, expect.anything());
   });
 
   it('edit opens filled in from the structure, keeping an archived component it already has', () => {
     state.detail = {
-      id: 5, name: 'Standard Employee', description: 'Everyone', is_active: true, basic: 6500, created_at: '', updated_at: '', used_in: [],
-      totals: { allowances: 2600, gross: 9100, deductions: 0, net: 9100 },
-      lines: [{ component_id: 9, name: 'Old Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, value_override: 250, effective_value: 250, amount: 250, component_active: false }],
+      id: 5, name: 'Standard Employee', description: 'Everyone', is_active: true, created_at: '', updated_at: '', used_in: [],
+      lines: [{ component_id: 9, name: 'Old Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, component_active: false }],
     };
-    render(<SalaryStructureFormDialog target={{ mode: 'edit', row: { id: 5, name: 'Standard Employee', description: null, is_active: true, component_count: 1, allowances_total: 250, deductions_total: 0, created_at: '', updated_at: '' } }} onClose={state.onClose} />);
+    render(<SalaryStructureFormDialog target={{ mode: 'edit', row: { id: 5, name: 'Standard Employee', description: null, is_active: true, component_count: 1, allowance_count: 1, deduction_count: 0, created_at: '', updated_at: '' } }} onClose={state.onClose} />);
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Standard Employee');
-    expect(screen.getByLabelText(/^Override amount/)).toHaveValue(250);
-    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText(/Old Bonus/)).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Preview' })).getByText('Archived')).toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveValue('Everyone');
+    expect(screen.getByRole('checkbox', { name: 'Use Old Bonus' })).toBeChecked();
+    expect(within(screen.getByRole('region', { name: 'Components' })).getByText('Archived')).toBeInTheDocument();
   });
 });
