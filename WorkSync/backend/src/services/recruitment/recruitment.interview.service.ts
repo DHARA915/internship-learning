@@ -36,6 +36,7 @@ const withCan = (access: ResolvedAccess) => (interview: InterviewRow): Interview
     my_feedback: mine ? { rating: mine.rating, feedback: mine.feedback } : null,
     can: {
       edit: accessService.scopeOf(access, keys.edit) === 'all' && interview.status === 'scheduled',
+      cancel: accessService.scopeOf(access, keys.edit) === 'all' && interview.status === 'scheduled',
       feedback: accessService.can(access, keys.edit) && interview.status !== 'cancelled' && access.employeeId !== null && interview.panelist_ids.includes(access.employeeId),
       delete: accessService.can(access, keys.delete),
       see_all_feedback: seeAll,
@@ -111,7 +112,7 @@ export const interviewService = {
     return withCan(actor.access)(await findOr404(undefined, id));
   },
 
-  /** HR reschedules an interview, changes its panel, or cancels it. Not the outcome: that is the panel's (`giveFeedback`). */
+  /** HR reschedules an interview or changes its panel. Not its status: it completes itself when the whole panel has given feedback (`giveFeedback`), and is cancelled by `cancel`. */
   async update(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     if (ctx.scope !== 'all') throw AppError.forbidden("Only HR reschedules an interview. As a panel member you can give your feedback instead.");
@@ -119,9 +120,6 @@ export const interviewService = {
     if (before.status === 'cancelled') throw AppError.conflict('This interview was already cancelled. Schedule a new one instead.');
     if (before.status === 'completed') throw AppError.conflict('This interview has already taken place, so it can\'t be rescheduled. Schedule a new one instead.');
     const input = interviewUpdateSchema.parse(body);
-    if (input.status === 'completed') {
-      throw invalid({ status: 'Only an interviewer marks an interview completed, by giving their feedback.' });
-    }
     checkScheduledAt(input.scheduled_at, before.scheduled_at);
     await checkPanelists(input.panelist_ids);
     const removedWhoRated = before.feedbacks.filter((entry) => !input.panelist_ids.includes(entry.employee_id));
@@ -130,7 +128,20 @@ export const interviewService = {
     }
     const clash = await repo.update(id, before.candidate_id, { ...input, scheduled_at: new Date(input.scheduled_at), ends_at: new Date(input.ends_at) });
     if (clash) throw invalid(clashErrors(clash.clashes));
-    await audit(actor, 'interview', 'update', id, { candidate_id: before.candidate_id, status: input.status });
+    await audit(actor, 'interview', 'update', id, { candidate_id: before.candidate_id, scheduled_at: input.scheduled_at, ends_at: input.ends_at });
+    recruitmentChanged();
+    return withCan(actor.access)(await findOr404(ctx, id));
+  },
+
+  /** HR cancels a Scheduled interview. One already completed or cancelled is refused with what to do instead. */
+  async cancel(actor: Actor, id: number) {
+    const ctx = accessService.require(actor.access, keys.edit);
+    if (ctx.scope !== 'all') throw AppError.forbidden('Only HR cancels an interview. As a panel member you can give your feedback instead.');
+    const before = await findOr404(ctx, id);
+    if (before.status === 'cancelled') throw AppError.conflict('This interview was already cancelled. Schedule a new one instead.');
+    if (before.status === 'completed') throw AppError.conflict("This interview has already taken place (every interviewer gave feedback), so it can't be cancelled.");
+    if (!(await repo.cancel(id))) throw AppError.conflict('This interview just changed (it was completed or cancelled by someone else). Reload and check it.');
+    await audit(actor, 'interview', 'cancel', id, { candidate_id: before.candidate_id });
     recruitmentChanged();
     return withCan(actor.access)(await findOr404(ctx, id));
   },

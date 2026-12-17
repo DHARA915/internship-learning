@@ -225,7 +225,7 @@ export type Interview = InterviewRow & {
   feedback_count: number;
   /** The signed-in panel member's own feedback, to edit it. */
   my_feedback: { rating: number | null; feedback: string | null } | null;
-  can: { edit: boolean; feedback: boolean; delete: boolean; see_all_feedback: boolean };
+  can: { edit: boolean; cancel: boolean; feedback: boolean; delete: boolean; see_all_feedback: boolean };
 };
 
 /** Recruitment → Dashboard: open jobs, applications, hires, the funnel (candidates by current stage type) and interviews. Company-wide (HR only). */

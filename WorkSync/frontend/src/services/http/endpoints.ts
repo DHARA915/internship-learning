@@ -150,6 +150,7 @@ export const endpoints = {
     interviewAvailability: '/recruitment/interviews/availability',
     interview: (id: number) => `/recruitment/interviews/${id}`,
     interviewFeedback: (id: number) => `/recruitment/interviews/${id}/feedback`,
+    interviewCancel: (id: number) => `/recruitment/interviews/${id}/cancel`,
     pipelineRecruitments: '/recruitment/pipeline',
     pipelineRejectionReasons: '/recruitment/pipeline/rejection-reasons',
     pipelineBoard: (recruitmentId: number) => `/recruitment/pipeline/${recruitmentId}`,

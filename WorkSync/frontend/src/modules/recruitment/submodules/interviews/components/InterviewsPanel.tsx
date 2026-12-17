@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { MessageSquareText, SquarePen, Trash2 } from 'lucide-react';
+import { CircleX, MessageSquareText, SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { useInterviewMutations, useInterviews } from '@/hooks/queries/recruitment/useInterviews';
 import { INTERVIEW_COLUMNS, INTERVIEW_PRIMARY_COLUMN } from '../constants/interview.columns';
+import { CancelInterviewDialog } from './CancelInterviewDialog';
 import { InterviewDetailDialog } from './InterviewDetailDialog';
 import { InterviewFeedbackDialog } from './InterviewFeedbackDialog';
 import { InterviewFormDialog, type InterviewFormTarget } from './InterviewFormDialog';
@@ -13,13 +14,14 @@ import type { Interview } from '../types/interview.types';
 
 interface Props { candidateId: number; candidateName: string; canSchedule: boolean }
 
-/** A candidate's interviews: HR schedules, reschedules and deletes; a panel member gives feedback (the server's `can` flags decide which icons show). */
+/** A candidate's interviews: HR schedules, reschedules, cancels and deletes; a panel member gives feedback (the server's `can` flags decide which icons show). */
 export function InterviewsPanel({ candidateId, candidateName, canSchedule }: Props) {
   const interviews = useInterviews({ candidate_id: candidateId, page: 1, per_page: 50 });
   const { remove } = useInterviewMutations();
   const [form, setForm] = useState<InterviewFormTarget>(null);
   const [feedback, setFeedback] = useState<Interview | null>(null);
   const [deleting, setDeleting] = useState<Interview | null>(null);
+  const [cancelling, setCancelling] = useState<Interview | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const rows = interviews.data?.data ?? [];
   const viewed = rows.find((row) => row.id === viewing);
@@ -43,16 +45,18 @@ export function InterviewsPanel({ candidateId, candidateName, canSchedule }: Pro
         <>
           {interview.can.edit && <RowActionButton label="Reschedule interview" onClick={() => setForm({ mode: 'edit', interview })}><SquarePen /></RowActionButton>}
           {interview.can.feedback && <RowActionButton label="Give feedback" onClick={() => setFeedback(interview)}><MessageSquareText /></RowActionButton>}
+          {interview.can.cancel && <RowActionButton tone="danger" label="Cancel interview" onClick={() => setCancelling(interview)}><CircleX /></RowActionButton>}
           {interview.can.delete && <RowActionButton tone="danger" label="Delete interview" onClick={() => setDeleting(interview)}><Trash2 /></RowActionButton>}
         </>
       )}
     >
       {viewed && (
         <InterviewDetailDialog rows={rows} viewed={viewed} onView={setViewing} onClose={() => setViewing(null)} hideColumns={['recruitment']}
-          onReschedule={(interview) => setForm({ mode: 'edit', interview })} onFeedback={setFeedback} onDelete={setDeleting} />
+          onReschedule={(interview) => setForm({ mode: 'edit', interview })} onFeedback={setFeedback} onCancel={setCancelling} onDelete={setDeleting} />
       )}
       <InterviewFormDialog target={form} onClose={() => setForm(null)} />
       <InterviewFeedbackDialog interview={feedback} onClose={() => setFeedback(null)} />
+      <CancelInterviewDialog interview={cancelling} onClose={() => setCancelling(null)} />
       <ActionDialog open={!!deleting} confirmLabel="Delete" busy={remove.isPending} onConfirm={removeInterview} onOpenChange={(open) => !open && setDeleting(null)}
         message="Are you sure you want to delete this interview? This cannot be undone." />
     </ListPage>

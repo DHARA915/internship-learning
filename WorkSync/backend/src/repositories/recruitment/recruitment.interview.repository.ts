@@ -109,22 +109,19 @@ export const interviewRepository = {
     });
   },
 
-  /** HR's reschedule: the schedule, the panel and the status. The rating and feedback are the interviewers' and stay as they are. */
-  async update(id: number, candidateId: number, input: { scheduled_at: Date; ends_at: Date; mode: string; location: string | null; status: string; panelist_ids: number[] }): Promise<{ clashes: InterviewClash[] } | null> {
+  /** HR's reschedule: the schedule and the panel (the interview stays Scheduled). The rating and feedback are the interviewers' and stay as they are. */
+  async update(id: number, candidateId: number, input: { scheduled_at: Date; ends_at: Date; mode: string; location: string | null; panelist_ids: number[] }): Promise<{ clashes: InterviewClash[] } | null> {
     return db.transaction(async (trx) => {
       await lockPeople(trx, candidateId, input.panelist_ids);
-      // A cancelled interview holds nobody's time, so only one that stays scheduled is checked.
-      if (input.status === 'scheduled') {
-        const clashes = await findClashes(trx, { candidateId, panelistIds: input.panelist_ids, start: input.scheduled_at, end: input.ends_at, excludeId: id });
-        if (clashes.length) return { clashes };
-      }
+      const clashes = await findClashes(trx, { candidateId, panelistIds: input.panelist_ids, start: input.scheduled_at, end: input.ends_at, excludeId: id });
+      if (clashes.length) return { clashes };
       await trx('interviews').where({ id }).update({
-        scheduled_at: input.scheduled_at, ends_at: input.ends_at, mode: input.mode, location: input.location, status: input.status, updated_at: db.fn.now(),
+        scheduled_at: input.scheduled_at, ends_at: input.ends_at, mode: input.mode, location: input.location, updated_at: db.fn.now(),
       });
       await trx('interview_panelists').where({ interview_id: id }).delete();
       if (input.panelist_ids.length) await trx('interview_panelists').insert(input.panelist_ids.map((employee_id) => ({ interview_id: id, employee_id })));
       // A panel member leaving who was the only one still to rate can leave the rest all done.
-      if (input.status === 'scheduled' && (await trx('interview_feedbacks').where({ interview_id: id }).first('id'))) await completeIfEveryoneGave(trx, id);
+      if (await trx('interview_feedbacks').where({ interview_id: id }).first('id')) await completeIfEveryoneGave(trx, id);
       return null;
     });
   },
@@ -142,6 +139,11 @@ export const interviewRepository = {
         .onConflict(['interview_id', 'employee_id']).merge({ rating: input.rating, feedback: input.feedback, updated_at: db.fn.now() });
       await completeIfEveryoneGave(trx, id);
     });
+  },
+
+  /** Cancels a Scheduled interview (it then holds nobody's time). Returns false when it was no longer Scheduled, so two people cancelling or a late feedback cannot clash. */
+  async cancel(id: number): Promise<boolean> {
+    return (await db('interviews').where({ id, status: 'scheduled' }).update({ status: 'cancelled', updated_at: db.fn.now() })) > 0;
   },
 
   async remove(id: number): Promise<void> {

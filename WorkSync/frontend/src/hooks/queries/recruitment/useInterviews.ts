@@ -21,6 +21,7 @@ export function useInterviewMutations() {
   return {
     create: useMutation({ mutationFn: (input: InterviewCreateInput) => interviewService.create(input), onSuccess: refresh }),
     update: useMutation({ mutationFn: (input: { id: number; body: InterviewUpdateInput }) => interviewService.update(input.id, input.body), onSuccess: refresh }),
+    cancel: useMutation({ mutationFn: (id: number) => interviewService.cancel(id), onSuccess: refresh }),
     giveFeedback: useMutation({ mutationFn: (input: { id: number; body: InterviewFeedbackInput }) => interviewService.giveFeedback(input.id, input.body), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (id: number) => interviewService.remove(id), onSuccess: refresh }),
   };

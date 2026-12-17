@@ -41,8 +41,8 @@ export const interviewCreateSchema = z.object({
 export type InterviewCreateInput = z.infer<typeof interviewCreateSchema>;
 
 /**
- * HR rescheduling an interview: the schedule, the panel and whether it is still on or cancelled. The rating, the feedback and "completed" belong to the
- * interviewers (`interviewFeedbackSchema`): HR only reads them.
+ * HR rescheduling an interview: the schedule and the panel only. The status is never sent: a new interview is Scheduled, it becomes Completed when every
+ * panel member has given feedback (`interviewFeedbackSchema`), and it is Cancelled through its own action (`cancel`).
  */
 export const interviewUpdateSchema = z.object({
   scheduled_at: scheduledAt,
@@ -50,7 +50,6 @@ export const interviewUpdateSchema = z.object({
   mode: interviewMode,
   location: optionalText(255),
   panelist_ids: panelistIds,
-  status: z.enum(INTERVIEW_STATUSES, { error: 'Choose a status' }),
 }).superRefine(checkLength);
 export type InterviewUpdateInput = z.infer<typeof interviewUpdateSchema>;
 

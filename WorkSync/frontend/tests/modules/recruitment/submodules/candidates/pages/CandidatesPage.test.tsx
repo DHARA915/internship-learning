@@ -30,7 +30,7 @@ vi.mock('@/hooks/queries/recruitment/useRecruitmentLists', () => ({
 }));
 vi.mock('@/hooks/queries/recruitment/useInterviews', () => ({
   useInterviews: () => ({ data: { data: [], total: 0, page: 1, per_page: 50 }, isPending: false, isError: false, refetch: vi.fn() }),
-  useInterviewMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+  useInterviewMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false }, cancel: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

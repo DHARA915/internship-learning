@@ -18,6 +18,7 @@ export const interviewController = {
   /** HR reschedules, changes the panel, or cancels. */
   async update(req: Request, res: Response) { res.json(await interviewService.update(await actor(req), idParam(req, 'Interview'), req.body)); },
   /** A panel member's rating and feedback on their own interview. */
+  async cancel(req: Request, res: Response) { res.json(await interviewService.cancel(await actor(req), idParam(req, 'Interview'))); },
   async giveFeedback(req: Request, res: Response) { res.json(await interviewService.giveFeedback(await actor(req), idParam(req, 'Interview'), req.body)); },
   /** Deletes an interview. */
   async remove(req: Request, res: Response) { res.json(await interviewService.remove(await actor(req), idParam(req, 'Interview'))); },

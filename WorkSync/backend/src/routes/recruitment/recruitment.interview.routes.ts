@@ -12,5 +12,6 @@ interviewRouter.post('/', authorize(keys.interview.create), interviewController.
 interviewRouter.get('/availability', authorize(keys.interview.create), interviewController.availability);
 interviewRouter.get('/:id', authorize(keys.interview.view), interviewController.get);
 interviewRouter.put('/:id', authorize(keys.interview.edit), interviewController.update);
+interviewRouter.post('/:id/cancel', authorize(keys.interview.edit), interviewController.cancel);
 interviewRouter.put('/:id/feedback', authorize(keys.interview.edit), interviewController.giveFeedback);
 interviewRouter.delete('/:id', authorize(keys.interview.delete), interviewController.remove);

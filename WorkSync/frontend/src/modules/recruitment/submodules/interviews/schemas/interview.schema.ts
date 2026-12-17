@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { INTERVIEW_STATUSES } from '../types/interview.types';
 
 const nowLocal = () => {
   const now = new Date();
@@ -19,7 +18,6 @@ export const interviewSchema = (originalScheduledAt: string | null = null) => z.
   mode: z.string().min(1, 'Choose how the interview will be held'),
   location: z.string().trim().max(255, 'Use at most 255 characters'),
   panelist_ids: z.array(z.string()).min(1, 'Choose at least one panel member'),
-  status: z.enum(INTERVIEW_STATUSES),
 }).superRefine((value, context) => {
   if (value.scheduled_time && value.ends_time && value.ends_time <= value.scheduled_time) {
     context.addIssue({ code: 'custom', path: ['ends_time'], message: 'The interview must end after it starts.' });

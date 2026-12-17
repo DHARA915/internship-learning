@@ -15,7 +15,7 @@ const onClose = vi.fn();
 const INTERVIEW: Interview = {
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
   scheduled_at: '2027-03-01T10:00', ends_at: '2027-03-01T11:00', mode: 'video', location: 'https://meet', status: 'scheduled',
-  panelist_ids: [7, 8], panelist_names: 'Daniel Nguyen, Sam Lee', panelists: [{ employee_id: 7, employee_name: 'Daniel Nguyen' }, { employee_id: 8, employee_name: 'Sam Lee' }], feedbacks: [], feedback_count: 0, my_feedback: null, created_at: '', can: { edit: false, feedback: true, delete: false, see_all_feedback: false },
+  panelist_ids: [7, 8], panelist_names: 'Daniel Nguyen, Sam Lee', panelists: [{ employee_id: 7, employee_name: 'Daniel Nguyen' }, { employee_id: 8, employee_name: 'Sam Lee' }], feedbacks: [], feedback_count: 0, my_feedback: null, created_at: '', can: { edit: false, cancel: false, feedback: true, delete: false, see_all_feedback: false },
 };
 
 beforeEach(() => vi.clearAllMocks());

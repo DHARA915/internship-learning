@@ -28,7 +28,7 @@ const FUTURE_DATE = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
 const INTERVIEW: Interview = {
   id: 1, candidate_id: 1, candidate_name: 'Nina Patel', candidate_email: 'nina@example.com', recruitment_title: 'Backend Engineer',
   scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', status: 'scheduled',
-  panelist_ids: [7, 8], panelist_names: 'Daniel Nguyen, Sam Lee', panelists: [{ employee_id: 7, employee_name: 'Daniel Nguyen' }, { employee_id: 8, employee_name: 'Sam Lee' }], feedbacks: [], feedback_count: 0, my_feedback: null, created_at: '', can: { edit: true, feedback: false, delete: true, see_all_feedback: true },
+  panelist_ids: [7, 8], panelist_names: 'Daniel Nguyen, Sam Lee', panelists: [{ employee_id: 7, employee_name: 'Daniel Nguyen' }, { employee_id: 8, employee_name: 'Sam Lee' }], feedbacks: [], feedback_count: 0, my_feedback: null, created_at: '', can: { edit: true, cancel: true, feedback: false, delete: true, see_all_feedback: true },
 };
 const CREATE_TARGET = { mode: 'create' as const, candidate: { id: 1, name: 'Nina Patel' } };
 const CREATE_ANY = { mode: 'create' as const };
@@ -171,15 +171,13 @@ describe('Reschedule Interview', () => {
     expect(screen.queryByLabelText(/Feedback/)).not.toBeInTheDocument();
   });
 
-  it('sends the schedule and status only', async () => {
+  it('has no status field: a rescheduled interview stays Scheduled, and only the schedule and panel are sent', async () => {
     render(<InterviewFormDialog target={{ mode: 'edit', interview: INTERVIEW }} onClose={onClose} />);
-    await userEvent.click(screen.getByRole('combobox', { name: /^Status/ }));
-    expect(screen.queryByRole('option', { name: 'Completed' })).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('option', { name: 'Cancelled' }));
+    expect(screen.queryByRole('combobox', { name: /^Status/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', panelist_ids: [7, 8], status: 'cancelled' },
+      body: { scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', panelist_ids: [7, 8] },
     }, expect.anything());
   });
 });

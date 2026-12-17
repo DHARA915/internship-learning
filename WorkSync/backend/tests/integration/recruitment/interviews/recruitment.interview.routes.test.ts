@@ -14,7 +14,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.recruitment.reposi
   recruitmentRepository: { employeesExist: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.interview.repository.js', () => ({
-  interviewRepository: { findClashes: vi.fn(), list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), saveFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
+  interviewRepository: { findClashes: vi.fn(), list: vi.fn(), findById: vi.fn(), candidate: vi.fn(), create: vi.fn(), update: vi.fn(), cancel: vi.fn(), saveFeedback: vi.fn(), isPanelist: vi.fn(), remove: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -176,13 +176,13 @@ describe('Interviews: availability of the panel', () => {
 });
 
 describe('Interviews: HR reschedules', () => {
-  const BODY = { scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'in_person', location: 'Office', panelist_ids: [7, 8], status: 'scheduled' };
+  const BODY = { scheduled_at: FUTURE, ends_at: FUTURE_END, mode: 'in_person', location: 'Office', panelist_ids: [7, 8] };
 
   it('reschedules or changes the panel, and the row says what the viewer may do', async () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send(BODY);
     expect(res.status).toBe(200);
     expect(interviews.update).toHaveBeenCalled();
-    expect(res.body.can).toEqual({ edit: true, feedback: true, delete: false, see_all_feedback: false });
+    expect(res.body.can).toEqual({ edit: true, cancel: true, feedback: true, delete: false, see_all_feedback: false });
   });
 
   it('never writes a rating or feedback: HR only reads them', async () => {
@@ -206,10 +206,10 @@ describe('Interviews: HR reschedules', () => {
     expect(interviews.update).not.toHaveBeenCalled();
   });
 
-  it('HR cannot mark an interview completed (that happens when a panelist gives feedback)', async () => {
+  it('a status sent with a reschedule is ignored: it stays Scheduled until the panel has given feedback, or HR cancels it', async () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/interviews/1').send({ ...BODY, status: 'completed' });
-    expect(res.status).toBe(422);
-    expect(interviews.update).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(interviews.update.mock.calls[0]![2]).not.toHaveProperty('status');
   });
 
   it('a panelist with "own" scope cannot reschedule', async () => {
@@ -291,6 +291,40 @@ describe('Interviews: who reads the feedback', () => {
     expect(res.body.my_feedback).toEqual({ rating: 4, feedback: 'Strong on fundamentals.' });
     expect(res.body.feedback_count).toBe(2);
     expect(res.body.can.see_all_feedback).toBe(false);
+  });
+});
+
+describe('Interviews: HR cancels', () => {
+  const CANCEL = '/api/recruitment/interviews/1/cancel';
+
+  it('cancels a scheduled interview', async () => {
+    interviews.cancel.mockResolvedValue(true);
+    const res = await (await allScope(EDIT)).post(CANCEL);
+    expect(res.status).toBe(200);
+    expect(interviews.cancel).toHaveBeenCalledWith(1);
+  });
+
+  it('refuses one that is already cancelled or already completed, and says what to do', async () => {
+    interviews.findById.mockResolvedValue({ ...INTERVIEW, status: 'cancelled' } as never);
+    const cancelled = await (await allScope(EDIT)).post(CANCEL);
+    expect(cancelled.status).toBe(409);
+    expect(cancelled.body.message).toMatch(/already cancelled/);
+    interviews.findById.mockResolvedValue({ ...INTERVIEW, status: 'completed' } as never);
+    const completed = await (await allScope(EDIT)).post(CANCEL);
+    expect(completed.status).toBe(409);
+    expect(completed.body.message).toMatch(/already taken place/);
+    expect(interviews.cancel).not.toHaveBeenCalled();
+  });
+
+  it('refuses when someone else changed it first (it is no longer scheduled)', async () => {
+    interviews.cancel.mockResolvedValue(false);
+    expect((await (await allScope(EDIT)).post(CANCEL)).status).toBe(409);
+  });
+
+  it('a panelist with "own" scope cannot cancel, and a viewer without edit cannot either', async () => {
+    expect((await (await ownScope(EDIT)).post(CANCEL)).status).toBe(403);
+    expect((await (await allScope(VIEW)).post(CANCEL)).status).toBe(403);
+    expect(interviews.cancel).not.toHaveBeenCalled();
   });
 });
 

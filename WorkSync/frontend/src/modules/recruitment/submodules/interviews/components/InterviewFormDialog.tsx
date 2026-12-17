@@ -11,7 +11,7 @@ import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useCandidateFilterOptions, useCandidates } from '@/hooks/queries/recruitment/useCandidates';
 import { useInterviewAvailability, useInterviewMutations } from '@/hooks/queries/recruitment/useInterviews';
-import { INTERVIEW_MODE_OPTIONS, INTERVIEW_STATUS_OPTIONS } from '../constants/interview.status';
+import { INTERVIEW_MODE_OPTIONS } from '../constants/interview.status';
 import { interviewSchema, type InterviewValues } from '../schemas/interview.schema';
 import { formatDateTime } from '@/utils/date';
 import type { Interview, InterviewBusy } from '../types/interview.types';
@@ -20,14 +20,14 @@ import type { Interview, InterviewBusy } from '../types/interview.types';
 export type InterviewFormTarget = { mode: 'create'; candidate?: { id: number; name: string } } | { mode: 'edit'; interview: Interview } | null;
 
 const empty = (candidateId: number | undefined): InterviewValues => ({
-  recruitment_id: '', candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', ends_time: '', mode: '', location: '', panelist_ids: [], status: 'scheduled',
+  recruitment_id: '', candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', ends_time: '', mode: '', location: '', panelist_ids: [],
 });
 const valuesOf = (interview: Interview): InterviewValues => {
   const [date = '', time = ''] = interview.scheduled_at.slice(0, 16).split('T');
   const endTime = interview.ends_at.slice(11, 16);
   return {
     recruitment_id: '', candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, ends_time: endTime, mode: interview.mode, location: interview.location ?? '',
-    panelist_ids: interview.panelist_ids.map(String), status: interview.status,
+    panelist_ids: interview.panelist_ids.map(String),
   };
 };
 
@@ -57,13 +57,13 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
   const employees = usePickerEmployees(PERMISSIONS.interview.create);
 
   // While the time and panel are filled in, ask who is already busy then, so the clash shows before Save (the server checks again on save).
-  const [chosenDate, startTime, endTime, chosenPanel, chosenCandidate, chosenStatus] = useWatch({ control, name: ['scheduled_date', 'scheduled_time', 'ends_time', 'panelist_ids', 'candidate_id', 'status'] });
+  const [chosenDate, startTime, endTime, chosenPanel, chosenCandidate] = useWatch({ control, name: ['scheduled_date', 'scheduled_time', 'ends_time', 'panelist_ids', 'candidate_id'] });
   const timeChosen = !!chosenDate && !!startTime && !!endTime && endTime > startTime;
   const availability = useInterviewAvailability({
     scheduled_at: `${chosenDate}T${startTime}`, ends_at: `${chosenDate}T${endTime}`, panelist_ids: chosenPanel.join(','),
     candidate_id: chosenCandidate ? Number(chosenCandidate) : undefined, exclude_id: editing?.id,
-  }, timeChosen && chosenStatus === 'scheduled' && (chosenPanel.length > 0 || !!chosenCandidate));
-  const busyNow: InterviewBusy[] = timeChosen && chosenStatus === 'scheduled' ? availability.data?.busy ?? [] : [];
+  }, timeChosen && (chosenPanel.length > 0 || !!chosenCandidate));
+  const busyNow: InterviewBusy[] = timeChosen ? availability.data?.busy ?? [] : [];
   const panelBusy = busyNow.filter((entry) => entry.kind === 'panelist' && entry.employee_id !== null && chosenPanel.includes(String(entry.employee_id)));
   const busyMessage = panelBusy.length
     ? `${panelBusy.map((entry) => `${entry.employee_name} already has an interview with ${entry.candidate_name} from ${formatDateTime(entry.scheduled_at)} to ${formatDateTime(entry.ends_at)}.`).join(' ')} Choose another time or another panel member.`
@@ -78,7 +78,7 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) {
-      mutations.update.mutate({ id: editing.id, body: { ...body, status: values.status } }, {
+      mutations.update.mutate({ id: editing.id, body }, {
         onSuccess: () => { toast.success('Interview updated.'); onClose(); }, onError: fail,
       });
     } else {
@@ -110,10 +110,6 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
           <EmployeesField id="interview-panel" label="Interview Panel" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message ?? busyMessage} onChange={field.onChange}
             helperText="They take this interview and later give their rating and feedback." />
         )} />
-        {editing && (
-          <ControlledField control={control} name="status" type="select" label="Status" required className="sm:col-span-2"
-            options={INTERVIEW_STATUS_OPTIONS.filter((option) => option.value !== 'completed')} />
-        )}
         <Button variant="bare" type="submit" className="hidden" />
       </form>
     </DialogContent>

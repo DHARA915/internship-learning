@@ -29,7 +29,7 @@ export interface Interview {
   /** The signed-in panel member's own feedback, to edit it. */
   my_feedback: { rating: number | null; feedback: string | null } | null;
   created_at: string;
-  can: { edit: boolean; feedback: boolean; delete: boolean; see_all_feedback: boolean };
+  can: { edit: boolean; cancel: boolean; feedback: boolean; delete: boolean; see_all_feedback: boolean };
 }
 
 export interface InterviewPanelist { employee_id: number; employee_name: string }
@@ -43,7 +43,8 @@ export interface InterviewParams { candidate_id?: number; status?: InterviewStat
 
 export interface InterviewCreateInput { candidate_id: number; scheduled_at: string; ends_at: string; mode: InterviewMode; location: string | null; panelist_ids: number[] }
 
-export interface InterviewUpdateInput extends Omit<InterviewCreateInput, 'candidate_id'> { status: 'scheduled' | 'cancelled' | 'completed' }
+/** A reschedule changes the time and panel only: the status is never sent (it follows the feedback, or the Cancel action). */
+export type InterviewUpdateInput = Omit<InterviewCreateInput, 'candidate_id'>;
 
 /** Who already has a scheduled interview overlapping a chosen time: a panel member, or the candidate. */
 export interface InterviewBusy { kind: 'panelist' | 'candidate'; employee_id: number | null; employee_name: string | null; candidate_name: string; scheduled_at: string; ends_at: string }

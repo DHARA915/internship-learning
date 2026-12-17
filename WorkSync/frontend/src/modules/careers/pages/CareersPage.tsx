@@ -81,7 +81,7 @@ export default function CareersPage() {
             </Button>
           </div>
           {chips.length > 0 && (
-            <div className="mt-3 flex justify-start">
+            <div className="mt-3 [&>div]:justify-start">
               <AppliedFilters items={chips} onRemove={list.removeFilter} onClearAll={() => list.setFilters({})} />
             </div>
           )}
