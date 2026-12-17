@@ -119,6 +119,11 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
+  payroll: {
+    salaryComponents: '/payroll/salary-components',
+    salaryComponent: (id: number) => `/payroll/salary-components/${id}`,
+    salaryComponentAction: (id: number, action: 'archive' | 'restore') => `/payroll/salary-components/${id}/${action}`,
+  },
   recruitment: {
     dashboard: '/recruitment/dashboard',
     sources: '/recruitment/sources',

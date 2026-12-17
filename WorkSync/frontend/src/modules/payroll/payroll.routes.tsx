@@ -15,12 +15,8 @@ export const payrollRoutes: RouteObject = {
     { path: 'view-contract', lazy: async () => ({ Component: (await import('./submodules/contracts/pages/ContractListPage')).default }), handle: { crumb: 'Contracts', to: '/payroll/view-contract', permission: P.contract.view } },
     { path: 'create-contract', lazy: async () => ({ Component: (await import('./submodules/contracts/pages/ContractFormPage')).default }), handle: { crumb: 'Create Contract', permission: P.contract.create } },
     { path: 'update-contract/:id', lazy: async () => ({ Component: (await import('./submodules/contracts/pages/ContractFormPage')).default }), handle: { crumb: 'Update Contract', permission: P.contract.edit } },
-    comingSoon('dashboard', 'Dashboard'),
     comingSoon('view-payslip', 'Payslips'),
-    comingSoon('view-loan', 'Loans & Salary Advances'),
-    comingSoon('view-reimbursement', 'Encashments & Reimbursements'),
-    comingSoon('filing-status-view', 'Income Tax'),
-    comingSoon('component-report', 'Component Report'),
-    comingSoon('payroll-settings-view', 'Configuration'),
+    // Configuration submodule: /payroll/payroll-settings-view (Allowances and Deductions tabs)
+    { path: 'payroll-settings-view', lazy: async () => ({ Component: (await import('./submodules/configuration/pages/ConfigurationPage')).default }), handle: { crumb: 'Configuration', to: '/payroll/payroll-settings-view', permission: P.salaryComponent.view } },
   ],
 };

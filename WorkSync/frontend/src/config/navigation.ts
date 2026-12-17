@@ -73,14 +73,9 @@ export const NAVIGATION: NavItem[] = [
     label: 'Payroll',
     icon: Wallet,
     children: [
-      { label: 'Dashboard', to: '/payroll/dashboard' },
       { label: 'Payslips', to: '/payroll/view-payslip' },
-      { label: 'Loans & Salary Advances', to: '/payroll/view-loan' },
-      { label: 'Encashments & Reimbursements', to: '/payroll/view-reimbursement' },
       { label: 'Contracts', to: '/payroll/view-contract', match: ['/payroll/create-contract', '/payroll/update-contract'], permission: P.contract.view },
-      { label: 'Income Tax', to: '/payroll/filing-status-view' },
-      { label: 'Component Report', to: '/payroll/component-report' },
-      { label: 'Configuration', to: '/payroll/payroll-settings-view' },
+      { label: 'Configuration', to: '/payroll/payroll-settings-view', permission: P.salaryComponent.view },
     ],
   },
   {

@@ -91,6 +91,11 @@ export const queryKeys = {
     tagList: (params: object) => [...queryKeys.faq.all, 'tags', params] as const,
     templates: () => [...queryKeys.faq.all, 'templates'] as const,
   },
+  payroll: {
+    all: ['payroll'] as const,
+    salaryComponents: (params: object) => [...queryKeys.payroll.all, 'salary-components', params] as const,
+    salaryComponent: (id: number) => [...queryKeys.payroll.all, 'salary-component', id] as const,
+  },
   recruitment: {
     all: ['recruitment'] as const,
     dashboard: () => [...queryKeys.recruitment.all, 'dashboard'] as const,

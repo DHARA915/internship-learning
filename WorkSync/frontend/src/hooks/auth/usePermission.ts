@@ -106,6 +106,7 @@ export const PERMISSIONS = {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',
   },
+  salaryComponent: { view: 'payroll.salary_component.view', create: 'payroll.salary_component.create', edit: 'payroll.salary_component.edit', delete: 'payroll.salary_component.delete' },
   /** Recruitment (mirrors the backend registry; a backend test checks every key exists). */
   recruitmentDashboard: { view: 'recruitment.dashboard.view' },
   recruitmentPipeline: { view: 'recruitment.pipeline.view', edit: 'recruitment.pipeline.edit', approve: 'recruitment.pipeline.approve' },

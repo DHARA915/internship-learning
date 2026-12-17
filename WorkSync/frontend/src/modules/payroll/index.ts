@@ -1,5 +1,9 @@
 // Public API of the payroll module — import from '@/modules/payroll' only.
 export { payrollRoutes } from './payroll.routes';
+export { salaryComponentService } from './submodules/configuration/services/salaryComponent.service';
+export type {
+  SalaryComponent, SalaryComponentBody, SalaryComponentDetail, SalaryComponentKind, SalaryComponentParams,
+} from './submodules/configuration/types/salaryComponent.types';
 export { contractService } from './submodules/contracts/services/contract.service';
 export type {
   Contract, ContractDetail, ContractFilters, ContractListItem, ContractListParams, ContractSortKey, ContractStatus, ContractSummary, DocumentChange,

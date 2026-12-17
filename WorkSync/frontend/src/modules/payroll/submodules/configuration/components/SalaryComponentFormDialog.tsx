@@ -1,0 +1,77 @@
+import { useEffect } from 'react';
+import { useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
+import { useDraftForm } from '@/hooks/common/useDraftForm';
+import { useSalaryComponentMutations } from '@/hooks/queries/payroll/useSalaryComponents';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { componentAmount, formatMoney } from '../../../shared/payroll.format';
+import { CALC_OPTIONS, KIND_OPTIONS, SAMPLE_BASIC } from '../constants/salaryComponent.options';
+import { salaryComponentSchema, type SalaryComponentValues } from '../schemas/salaryComponent.schema';
+import type { SalaryComponent, SalaryComponentBody, SalaryComponentKind } from '../types/salaryComponent.types';
+
+export type SalaryComponentFormTarget = { mode: 'create'; kind: SalaryComponentKind } | { mode: 'edit'; row: SalaryComponent } | null;
+
+const emptyValues = (kind: SalaryComponentKind): SalaryComponentValues => ({ name: '', kind, calc_type: 'fixed', value: '', description: '' });
+
+/** What the typed value comes to on the sample basic ("40% of basic = 2,600.00 on a basic of 6,500.00"), once it is a valid number. */
+function example(calcType: SalaryComponentValues['calc_type'], value: string) {
+  const amount = Number(value);
+  if (!value.trim() || Number.isNaN(amount) || amount < 0 || (calcType === 'percent_of_basic' && amount > 100)) return undefined;
+  return calcType === 'percent_of_basic'
+    ? `${amount}% of basic = ${formatMoney(componentAmount(SAMPLE_BASIC, calcType, amount))} on a basic of ${formatMoney(SAMPLE_BASIC)}`
+    : `${formatMoney(amount)} every month`;
+}
+
+/** Create and edit an allowance or deduction. The type is chosen from the tab you add from and can't change afterwards. */
+export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryComponentFormTarget; onClose: () => void }) {
+  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<SalaryComponentValues>(
+    { resolver: zodResolver(salaryComponentSchema), defaultValues: emptyValues('allowance') }, { key: target?.mode === 'create' ? `salary-component-${target.kind}` : null },
+  );
+  const [calcType, value] = useWatch({ control, name: ['calc_type', 'value'] });
+  const mutations = useSalaryComponentMutations();
+  const busy = mutations.create.isPending || mutations.update.isPending;
+  const editing = target?.mode === 'edit' ? target.row : null;
+
+  useEffect(() => {
+    if (target?.mode === 'create') reset(applyDraft(emptyValues(target.kind)));
+    if (target?.mode === 'edit') {
+      const { row } = target;
+      reset({ name: row.name, kind: row.kind, calc_type: row.calc_type, value: String(row.value), description: row.description ?? '' });
+    }
+  }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!target) return null;
+
+  const submit = handleSubmit((values) => {
+    const body: SalaryComponentBody = { name: values.name.trim(), kind: values.kind, calc_type: values.calc_type, value: Number(values.value), description: values.description.trim() || null };
+    const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
+    const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
+    if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Saved.'), onError: fail });
+    else mutations.create.mutate(body, { onSuccess: done(`${values.kind === 'allowance' ? 'Allowance' : 'Deduction'} created.`), onError: fail });
+  });
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent size="md" title={editing ? 'Update Allowance or Deduction' : 'Create Allowance or Deduction'} footer={(
+        <>
+          <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : 'Save'}</Button>
+        </>
+      )}>
+        <form className="grid gap-x-6 gap-y-4 sm:grid-cols-2" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+          <ControlledField control={control} name="name" type="text" id="sc-name" label="Name" required maxLength={100} placeholder="House Rent Allowance" />
+          <ControlledField control={control} name="kind" type="select" id="sc-kind" label="Type" required clearable={false} disabled={!!editing} options={KIND_OPTIONS}
+            helperText={editing ? "The type can't change after it is created." : undefined} />
+          <ControlledField control={control} name="calc_type" type="select" id="sc-calc" label="Calculation" required clearable={false} options={CALC_OPTIONS} />
+          <ControlledField control={control} name="value" type="number" id="sc-value" label={calcType === 'percent_of_basic' ? 'Percent of Basic Pay' : 'Amount'} required
+            min={0} max={calcType === 'percent_of_basic' ? 100 : undefined} step={0.01} helperText={example(calcType, value)} />
+          <ControlledField control={control} name="description" type="textarea" id="sc-description" label="Description" rows={3} maxLength={255} className="sm:col-span-2" />
+          <Button variant="bare" type="submit" className="hidden" />
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
