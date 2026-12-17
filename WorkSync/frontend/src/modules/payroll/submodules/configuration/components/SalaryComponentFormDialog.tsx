@@ -7,8 +7,9 @@ import { useSalaryComponentMutations } from '@/hooks/queries/payroll/useSalaryCo
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
-import { componentAmount, formatMoney } from '../../../shared/payroll.format';
-import { CALC_OPTIONS, KIND_OPTIONS, SAMPLE_BASIC } from '../constants/salaryComponent.options';
+import { SAMPLE_BASIC, componentAmount } from '../../../shared/payroll.calculation';
+import { formatMoney } from '../../../shared/payroll.format';
+import { CALC_OPTIONS, KIND_OPTIONS } from '../constants/salaryComponent.options';
 import { salaryComponentSchema, type SalaryComponentValues } from '../schemas/salaryComponent.schema';
 import type { SalaryComponent, SalaryComponentBody, SalaryComponentKind } from '../types/salaryComponent.types';
 

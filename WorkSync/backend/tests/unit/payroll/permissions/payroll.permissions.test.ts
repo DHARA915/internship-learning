@@ -5,9 +5,9 @@ const grantsOf = (roleKey: string) => SYSTEM_ROLES.find((role) => role.key === r
 const componentGrants = (roleKey: string) => Object.entries(grantsOf(roleKey)).filter(([key]) => key.startsWith('payroll.salary_component.'));
 
 describe('payroll configuration permissions', () => {
-  it('has one role-editor row for allowances and deductions, after Contracts', () => {
+  it('has a role-editor row for salary structures and one for allowances and deductions, after Contracts', () => {
     const features = FEATURES.filter((featureDef) => featureDef.module === 'payroll').map((featureDef) => featureDef.feature);
-    expect(features).toEqual(['contract', 'salary_component']);
+    expect(features).toEqual(['contract', 'salary_structure', 'salary_component']);
   });
 
   it('the HR manager manages them, the HR executive only views, nobody else sees them', () => {
@@ -18,5 +18,18 @@ describe('payroll configuration permissions', () => {
     expect(Object.fromEntries(componentGrants('hr_executive'))).toEqual({ 'payroll.salary_component.view': 'all' });
     expect(componentGrants('employee')).toEqual([]);
     expect(componentGrants('reporting_manager')).toEqual([]);
+  });
+});
+
+describe('salary structure permissions', () => {
+  it('the HR manager manages them, the HR executive only views, nobody else sees them', () => {
+    const structureGrants = (roleKey: string) => Object.entries(grantsOf(roleKey)).filter(([key]) => key.startsWith('payroll.salary_structure.'));
+    expect(Object.fromEntries(structureGrants('hr_manager'))).toEqual({
+      'payroll.salary_structure.view': 'all', 'payroll.salary_structure.create': 'all',
+      'payroll.salary_structure.edit': 'all', 'payroll.salary_structure.delete': 'all',
+    });
+    expect(Object.fromEntries(structureGrants('hr_executive'))).toEqual({ 'payroll.salary_structure.view': 'all' });
+    expect(structureGrants('employee')).toEqual([]);
+    expect(structureGrants('reporting_manager')).toEqual([]);
   });
 });

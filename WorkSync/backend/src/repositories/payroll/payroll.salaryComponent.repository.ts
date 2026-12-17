@@ -45,9 +45,11 @@ export const salaryComponentRepository = {
     await db('salary_components').where({ id }).update({ is_active: isActive, updated_at: db.fn.now() });
   },
 
-  /** What still refers to this component. Salary structures add themselves here when they are built. */
-  async usage(_id: number): Promise<SalaryComponentUsage[]> {
-    return [];
+  /** What still refers to this component: the salary structures that have it. */
+  async usage(id: number): Promise<SalaryComponentUsage[]> {
+    const row = await db('salary_structure_components').where({ component_id: id }).count<{ count: string }>('id as count').first();
+    const count = Number(row?.count ?? 0);
+    return count ? [{ count, label: count === 1 ? 'salary structure' : 'salary structures' }] : [];
   },
 
   async remove(id: number): Promise<void> {

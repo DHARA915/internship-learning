@@ -4,6 +4,10 @@ export { salaryComponentService } from './submodules/configuration/services/sala
 export type {
   SalaryComponent, SalaryComponentBody, SalaryComponentDetail, SalaryComponentKind, SalaryComponentParams,
 } from './submodules/configuration/types/salaryComponent.types';
+export { salaryStructureService } from './submodules/configuration/services/salaryStructure.service';
+export type {
+  SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureParams, SalaryStructureTotals,
+} from './submodules/configuration/types/salaryStructure.types';
 export { contractService } from './submodules/contracts/services/contract.service';
 export type {
   Contract, ContractDetail, ContractFilters, ContractListItem, ContractListParams, ContractSortKey, ContractStatus, ContractSummary, DocumentChange,

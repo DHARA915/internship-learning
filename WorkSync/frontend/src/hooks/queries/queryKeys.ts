@@ -94,6 +94,8 @@ export const queryKeys = {
   payroll: {
     all: ['payroll'] as const,
     salaryComponents: (params: object) => [...queryKeys.payroll.all, 'salary-components', params] as const,
+    salaryStructures: (params: object) => [...queryKeys.payroll.all, 'salary-structures', params] as const,
+    salaryStructure: (id: number) => [...queryKeys.payroll.all, 'salary-structure', id] as const,
     salaryComponent: (id: number) => [...queryKeys.payroll.all, 'salary-component', id] as const,
   },
   recruitment: {

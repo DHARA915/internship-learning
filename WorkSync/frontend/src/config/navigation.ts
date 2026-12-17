@@ -75,7 +75,7 @@ export const NAVIGATION: NavItem[] = [
     children: [
       { label: 'Payslips', to: '/payroll/view-payslip' },
       { label: 'Contracts', to: '/payroll/view-contract', match: ['/payroll/create-contract', '/payroll/update-contract'], permission: P.contract.view },
-      { label: 'Configuration', to: '/payroll/payroll-settings-view', permission: P.salaryComponent.view },
+      { label: 'Configuration', to: '/payroll/payroll-settings-view', permission: [P.salaryComponent.view, P.salaryStructure.view] },
     ],
   },
   {
