@@ -71,9 +71,16 @@ export const salaryStructureRepository = {
     await db('salary_structures').where({ id }).update({ is_active: isActive, updated_at: db.fn.now() });
   },
 
-  /** What still refers to this structure. Contracts join in step 2, when they point at a structure. */
-  async usage(_id: number): Promise<{ count: number; label: string }[]> {
-    return [];
+  /** What still refers to this structure: the contracts that point at it. */
+  async usage(id: number): Promise<{ count: number; label: string }[]> {
+    const row = await db('employee_contracts').where({ salary_structure_id: id }).count<{ count: string }>('id as count').first();
+    const count = Number(row?.count ?? 0);
+    return count ? [{ count, label: count === 1 ? 'contract' : 'contracts' }] : [];
+  },
+
+  /** The structures a contract can pick: id, name and whether it is still offered. */
+  async options(): Promise<{ id: number; name: string; is_active: boolean }[]> {
+    return db('salary_structures').select('id', 'name', 'is_active').orderByRaw('is_active desc, lower(name) asc');
   },
 
   async remove(id: number): Promise<void> {

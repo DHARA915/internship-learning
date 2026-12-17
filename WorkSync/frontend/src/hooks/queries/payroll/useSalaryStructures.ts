@@ -6,6 +6,10 @@ import { queryKeys } from '../queryKeys';
 export const useSalaryStructures = (params: SalaryStructureParams = {}, enabled = true) =>
   useQuery({ queryKey: queryKeys.payroll.salaryStructures(params), queryFn: () => salaryStructureService.list(params), enabled });
 
+/** The structures a contract can choose from (for the contract form's select). */
+export const useSalaryStructureOptions = () =>
+  useQuery({ queryKey: queryKeys.payroll.salaryStructureOptions(), queryFn: () => salaryStructureService.options() });
+
 /** One structure with its lines (to edit it, or to show its details). */
 export const useSalaryStructure = (id: number | null) =>
   useQuery({ queryKey: queryKeys.payroll.salaryStructure(id ?? 0), queryFn: () => salaryStructureService.get(id!), enabled: id !== null });

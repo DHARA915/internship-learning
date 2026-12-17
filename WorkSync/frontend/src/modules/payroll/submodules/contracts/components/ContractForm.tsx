@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { ApiError } from '@/services/http/apiError';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useContractMutations } from '@/hooks/queries/payroll/useContracts';
+import { useSalaryStructureOptions } from '@/hooks/queries/payroll/useSalaryStructures';
 import { Button } from '@/components/ui/button';
 import { type ComboboxOption } from '@/components/ui/combobox';
 import { FieldWrapper, FormField } from '@/components/common/form-field';
@@ -14,7 +15,7 @@ import { contractFormSchema, emptyContractForm, type ContractFormValues } from '
 import { toContractFormValues } from '../services/contract.service';
 import {
   CONTRACT_STATUS_OPTIONS, FILING_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS,
-  SALARY_STRUCTURE_OPTIONS, WAGE_TYPE_OPTIONS, WAGE_UNIT,
+  WAGE_TYPE_OPTIONS, WAGE_UNIT,
 } from '../constants/contract.options';
 import type { Contract, ContractDetail, DocumentChange } from '../types/contract.types';
 import { DocumentDrop } from './DocumentDrop';
@@ -26,7 +27,8 @@ const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
   wage: 'Basic pay. Allowances are added on top of it to reach gross.',
   hourly: 'Pay for one hour. Used when Wage Type is Hourly, multiplied by the hours actually worked. Leave empty to use Basic Salary as the hourly rate instead.',
-  ctc: 'The total monthly cost to company. Only used by a CTC Down salary structure, which divides it into components. Leave empty to divide up the wage above instead.',
+  ctc: 'The total monthly cost to company. Used when loss of pay is worked out from Monthly CTC.',
+  structure: 'The allowances and deductions applied to this wage on the payslip. Leave empty for basic pay only.',
   lop: 'Deduct loss-of-pay (unpaid leave) from the basic pay.',
   daily: 'Work out the amount for one leave day from the pay below. Turn off to use a fixed amount instead.',
   pretax: 'Deduct loss of pay before tax is calculated.',
@@ -50,6 +52,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const contractId = detail?.id;
   const { data: lookups } = useEmployeeLookups();
   const { create, update, document } = useContractMutations();
+  const structureChoices = useSalaryStructureOptions();
   const [doc, setDoc] = useState<DocumentChange>(null);
   const [formError, setFormError] = useState('');
 
@@ -72,7 +75,12 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     roles: named((lookups?.jobRoles ?? []).filter((row) => !pos || String(row.job_position_id) === pos)),
     shifts: named(lookups?.shifts),
     workTypes: named(lookups?.workTypes),
-  }), [lookups, dept, pos]);
+    // Active structures; the one this contract already has stays offered even if it was archived since.
+    structures: [
+      ...(structureChoices.data ?? []).filter((structure) => structure.is_active || structure.id === detail?.salary_structure_id)
+        .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (archived)` })),
+    ],
+  }), [lookups, dept, pos, structureChoices.data, detail?.salary_structure_id]);
 
   const saving = create.isPending || update.isPending || document.isPending;
   const onSubmit = handleSubmit(async (values) => {
@@ -168,7 +176,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {text('hourly_wage', 'Hourly Wage (per hour)', { help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })}
           {text('monthly_ctc', 'Monthly Ctc (per month)', { help: HELP.ctc, type: 'number', placeholder: 'Monthly Ctc' })}
           {select('filing_status', 'Filing Status', FILING_STATUS_OPTIONS)}
-          {select('salary_structure', 'Salary Structure', SALARY_STRUCTURE_OPTIONS)}
+          {select('salary_structure_id', 'Salary Structure', options.structures, { help: HELP.structure })}
           {select('department_id', 'Department', options.departments, { clears: ['job_position_id', 'job_role_id'] })}
           {select('job_position_id', 'Job Position', options.positions, { clears: ['job_role_id'] })}
           {select('job_role_id', 'Job Role', options.roles)}

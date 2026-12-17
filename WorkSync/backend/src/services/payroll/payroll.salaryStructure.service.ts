@@ -53,6 +53,13 @@ export const salaryStructureService = {
     });
   },
 
+  /** The choices for a contract's Salary Structure select. Anyone who may view structures or create / edit contracts can read them, so a contract editor needs no Configuration access. */
+  async options(access: ResolvedAccess) {
+    const allowed = [keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit].some((key) => accessService.can(access, key));
+    if (!allowed) throw AppError.forbidden();
+    return repo.options();
+  },
+
   /** One structure with its components and what uses it. */
   async get(access: ResolvedAccess, id: number): Promise<SalaryStructureDetail> {
     accessService.require(access, keys.view);

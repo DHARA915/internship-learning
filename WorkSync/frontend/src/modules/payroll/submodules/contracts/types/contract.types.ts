@@ -16,6 +16,8 @@ export interface Contract {
   hourly_wage: number | null;
   monthly_ctc: number | null;
   filing_status: string | null;
+  salary_structure_id: number | null;
+  /** The chosen structure's name. */
   salary_structure: string | null;
   department_id: number | null;
   job_position_id: number | null;
@@ -55,6 +57,8 @@ export interface ContractListItem {
   pay_frequency: string;
   wage: number;
   filing_status: string | null;
+  salary_structure_id: number | null;
+  /** The chosen structure's name. */
   salary_structure: string | null;
   employee_id: number;
   employee_name: string;

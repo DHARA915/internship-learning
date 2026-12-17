@@ -22,7 +22,6 @@ export async function seed(knex: Knex): Promise<void> {
       monthly_ctc: index % 3 === 0 ? Math.round(wage * 1.3) : null,
       hourly_wage: index % 4 === 0 ? Math.round(wage / 160) : null,
       filing_status: 'India — New Regime (FY 2025-26)',
-      salary_structure: 'Standard',
       department_id: employee.department_id, job_position_id: employee.job_position_id, job_role_id: employee.job_role_id,
       shift_id: employee.shift_id, work_type_id: employee.work_type_id,
     };

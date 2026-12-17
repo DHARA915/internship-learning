@@ -3,6 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { contractRepository } from '../../repositories/payroll/payroll.contract.repository.js';
 import { employeeRepository } from '../../repositories/employee/employee.employees.repository.js';
+import { salaryStructureRepository } from '../../repositories/payroll/payroll.salaryStructure.repository.js';
 import { toCsv } from '../../utils/csv.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem } from '../../types/payroll/payroll.contract.types.js';
@@ -88,6 +89,7 @@ export const contractService = {
   /** Creates a contract for an employee; refuses to let someone create their own. */
   async create(access: ResolvedAccess, input: ContractInput) {
     await this.checkEmployee(input.employee_id);
+    await this.checkStructure(input.salary_structure_id, null);
     await guard(access, PERMISSION_KEYS.contract.create, [input.employee_id], true);
     return this.load(await contractRepository.create(input));
   },
@@ -95,6 +97,7 @@ export const contractService = {
   /** Updates a contract, checking both its current and (if reassigned) its new employee; refuses to let someone change their own. */
   async update(access: ResolvedAccess, id: number, input: ContractInput) {
     await this.checkEmployee(input.employee_id);
+    await this.checkStructure(input.salary_structure_id, (await this.load(id)).salary_structure_id ?? null);
     await guard(access, PERMISSION_KEYS.contract.edit, [...await employeesOf([id]), input.employee_id], true);
     if (!(await contractRepository.update(id, input))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
@@ -141,5 +144,15 @@ export const contractService = {
   /** Confirms the employee a contract names still exists before writing. */
   async checkEmployee(id: number) {
     if (!(await employeeRepository.exists(id))) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'Employee not found' });
+  },
+
+  /** The structure a contract names must exist and still be offered (a contract that already has an archived one may keep it). */
+  async checkStructure(structureId: number | null | undefined, currentId: number | null) {
+    if (!structureId) return;
+    const structure = await salaryStructureRepository.findById(structureId);
+    if (!structure) throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: 'This salary structure no longer exists. Reload the list and choose again.' });
+    if (!structure.is_active && structureId !== currentId) {
+      throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: `"${structure.name}" is archived. Choose an active structure.` });
+    }
   },
 };

@@ -10,6 +10,7 @@ const keys = PERMISSION_KEYS.salaryStructure;
 /** /api/payroll/salary-structures (Payroll → Configuration → Salary Structures); the service checks the same keys again and validates the body. */
 export const salaryStructureRouter = Router();
 salaryStructureRouter.get('/', authorize(keys.view), validateQuery(salaryStructureQuerySchema), controller.list);
+salaryStructureRouter.get('/options', authorize(keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit), controller.options);
 salaryStructureRouter.post('/', authorize(keys.create), controller.create);
 salaryStructureRouter.get('/:id', authorize(keys.view), controller.get);
 salaryStructureRouter.put('/:id', authorize(keys.edit), controller.update);

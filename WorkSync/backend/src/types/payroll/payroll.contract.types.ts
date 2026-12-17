@@ -13,6 +13,8 @@ export type ContractRow = ContractInput & {
   job_role: string | null;
   shift: string | null;
   work_type: string | null;
+  /** The chosen structure's name (the id is `salary_structure_id`). */
+  salary_structure: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -28,6 +30,8 @@ export interface ContractListItem {
   pay_frequency: string;
   wage: number;
   filing_status: string | null;
+  salary_structure_id: number | null;
+  /** The structure's name. */
   salary_structure: string | null;
   employee_id: number;
   employee_name: string;

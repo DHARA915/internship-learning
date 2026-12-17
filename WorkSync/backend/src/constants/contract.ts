@@ -4,7 +4,6 @@ export const WAGE_TYPES = ['daily', 'monthly', 'hourly'] as const;
 export const PAY_FREQUENCIES = ['weekly', 'monthly', 'semi_monthly'] as const;
 export const LEAVE_AMOUNT_BASES = ['basic_pay', 'monthly_ctc', 'gross_pay'] as const;
 export const LEAVE_AMOUNT_DIVISORS = ['working_days', 'calendar_days'] as const;
-export const SALARY_STRUCTURES = ['Standard', 'CTC Down'] as const;
 export const FILING_STATUSES = [
   'Flat 10%',
   'UK PAYE — England & NI (2025-26)',

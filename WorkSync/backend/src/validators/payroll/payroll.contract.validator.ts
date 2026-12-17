@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  CONTRACT_STATUSES, FILING_STATUSES, LEAVE_AMOUNT_BASES, LEAVE_AMOUNT_DIVISORS, PAY_FREQUENCIES, SALARY_STRUCTURES, WAGE_TYPES,
+  CONTRACT_STATUSES, FILING_STATUSES, LEAVE_AMOUNT_BASES, LEAVE_AMOUNT_DIVISORS, PAY_FREQUENCIES, WAGE_TYPES,
 } from '../../constants/contract.js';
 
 const REQUIRED = 'This field is required';
@@ -25,7 +25,7 @@ export const contractSchema = z.object({
   hourly_wage: optMoney,
   monthly_ctc: optMoney,
   filing_status: optEnum(FILING_STATUSES),
-  salary_structure: optEnum(SALARY_STRUCTURES),
+  salary_structure_id: optId,
   department_id: optId,
   job_position_id: optId,
   job_role_id: optId,

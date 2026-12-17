@@ -20,12 +20,13 @@ const SORT: Record<ContractListQuery['sort'], string> = {
 };
 const LIST_COLUMNS = [
   'c.id', 'c.contract_name', 'c.contract_status', 'c.contract_start_date', 'c.contract_end_date', 'c.wage_type', 'c.pay_frequency',
-  'c.wage', 'c.filing_status', 'c.salary_structure', 'c.employee_id',
+  'c.wage', 'c.filing_status', 'c.salary_structure_id', 'ss.name as salary_structure', 'c.employee_id',
   db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
 ];
 
 function baseQuery() {
-  return db('employee_contracts as c').join('employees as e', 'e.id', 'c.employee_id').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id');
+  return db('employee_contracts as c').join('employees as e', 'e.id', 'c.employee_id').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id')
+    .leftJoin('salary_structures as ss', 'ss.id', 'c.salary_structure_id');
 }
 
 /** Access scope, search + filters; every value is a bound parameter. */
@@ -82,7 +83,8 @@ export const contractRepository = {
       .leftJoin('job_roles as jr', 'jr.id', 'c.job_role_id')
       .leftJoin('shifts as s', 's.id', 'c.shift_id')
       .leftJoin('work_types as wt', 'wt.id', 'c.work_type_id')
-      .select('c.*', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
+      .leftJoin('salary_structures as ss', 'ss.id', 'c.salary_structure_id')
+      .select('c.*', 'ss.name as salary_structure', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
         'ejp.name as employee_job_position', 'ed.name as employee_department',
         'd.name as department', 'jp.name as job_position', 'jr.name as job_role', 's.name as shift', 'wt.name as work_type')
       .where('c.id', id).first();

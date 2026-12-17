@@ -16,7 +16,7 @@ export const contractFormSchema = z.object({
   hourly_wage: amount,
   monthly_ctc: amount,
   filing_status: z.string(),
-  salary_structure: z.string(),
+  salary_structure_id: z.string(),
   department_id: z.string(),
   job_position_id: z.string(),
   job_role_id: z.string(),
@@ -36,7 +36,7 @@ export type ContractFormValues = z.infer<typeof contractFormSchema>;
 
 export const emptyContractForm = (): ContractFormValues => ({
   contract_name: '', employee_id: '', contract_status: 'draft', contract_start_date: new Date().toISOString().slice(0, 10), contract_end_date: '',
-  wage_type: 'monthly', pay_frequency: 'monthly', wage: '', hourly_wage: '', monthly_ctc: '', filing_status: '', salary_structure: '',
+  wage_type: 'monthly', pay_frequency: 'monthly', wage: '', hourly_wage: '', monthly_ctc: '', filing_status: '', salary_structure_id: '',
   department_id: '', job_position_id: '', job_role_id: '', shift_id: '', work_type_id: '',
   deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: '0',
   daily_leave_amount_base: 'basic_pay', loss_of_pay_is_pretax: true, daily_leave_amount_divisor: 'working_days', note: '',

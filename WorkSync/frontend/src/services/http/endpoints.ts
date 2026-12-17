@@ -123,6 +123,7 @@ export const endpoints = {
     salaryComponents: '/payroll/salary-components',
     salaryComponent: (id: number) => `/payroll/salary-components/${id}`,
     salaryStructures: '/payroll/salary-structures',
+    salaryStructureOptions: '/payroll/salary-structures/options',
     salaryStructure: (id: number) => `/payroll/salary-structures/${id}`,
     salaryStructureAction: (id: number, action: 'archive' | 'restore') => `/payroll/salary-structures/${id}/${action}`,
     salaryComponentAction: (id: number, action: 'archive' | 'restore') => `/payroll/salary-components/${id}/${action}`,

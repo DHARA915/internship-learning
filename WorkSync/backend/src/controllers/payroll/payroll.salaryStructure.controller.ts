@@ -11,6 +11,8 @@ const WHAT = 'Salary structure';
 export const salaryStructureController = {
   /** Lists the structures with their component counts and totals. */
   async list(req: Request, res: Response) { res.json({ data: await salaryStructureService.list(await loadAccess(req), res.locals.query as SalaryStructureQuery) }); },
+  /** The structures a contract can choose from. */
+  async options(req: Request, res: Response) { res.json({ data: await salaryStructureService.options(await loadAccess(req)) }); },
   /** One structure with its lines. */
   async get(req: Request, res: Response) { res.json(await salaryStructureService.get(await loadAccess(req), idParam(req, WHAT))); },
   /** Adds a structure with its components. */

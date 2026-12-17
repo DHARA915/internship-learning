@@ -28,6 +28,9 @@ export interface SalaryStructureDetail extends Omit<SalaryStructure, 'component_
   used_in: { count: number; label: string }[];
 }
 
+/** A structure a contract can choose. */
+export interface SalaryStructureOption { id: number; name: string; is_active: boolean }
+
 export interface SalaryStructureParams { search?: string; active?: 'true' | 'false' }
 
 export interface SalaryStructureBody {
