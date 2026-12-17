@@ -27,20 +27,20 @@ beforeEach(() => {
 });
 
 describe('Contract form: Salary Structure', () => {
-  it('offers the active structures by name, and not the archived ones, on a new contract', async () => {
+  it('offers the active structures by name, and not the inactive ones, on a new contract', async () => {
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
     await openStructures();
     expect(await screen.findByRole('option', { name: 'Standard Employee' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Old Structure/ })).not.toBeInTheDocument();
   });
 
-  it('a contract that already has an archived structure still shows it, marked archived', async () => {
+  it('a contract that already has an inactive structure still shows it, marked archived', async () => {
     const detail = { id: 9, employee_id: 3, salary_structure_id: 3, salary_structure: 'Old Structure', contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', wage_type: 'monthly', pay_frequency: 'monthly', wage: 6500,
       daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', employee_name: 'Daniel Nguyen' } as unknown as ContractDetail;
     render(<ContractForm variant="dialog" detail={detail} onSaved={vi.fn()} />);
-    expect(screen.getByRole('combobox', { name: /^Salary Structure/ })).toHaveAttribute('placeholder', 'Old Structure (archived)');
+    expect(screen.getByRole('combobox', { name: /^Salary Structure/ })).toHaveAttribute('placeholder', 'Old Structure (inactive)');
     await openStructures();
-    expect(await screen.findByRole('option', { name: 'Old Structure (archived)' })).toBeInTheDocument();
+    expect(await screen.findByRole('option', { name: 'Old Structure (inactive)' })).toBeInTheDocument();
   });
 
   it('is optional: the field has no required mark', () => {

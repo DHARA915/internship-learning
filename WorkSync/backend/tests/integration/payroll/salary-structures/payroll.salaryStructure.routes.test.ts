@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
   salaryStructureRepository: {
-    list: vi.fn(), findById: vi.fn(), lines: vi.fn(), componentsByIds: vi.fn(), componentIdsOf: vi.fn(), nameTaken: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), lines: vi.fn(), contractCounts: vi.fn(), componentsByIds: vi.fn(), componentIdsOf: vi.fn(), nameTaken: vi.fn(),
     create: vi.fn(), update: vi.fn(), setActive: vi.fn(), usage: vi.fn(), remove: vi.fn(),
   },
 }));
@@ -53,6 +53,7 @@ beforeEach(() => {
   repo.list.mockResolvedValue([STRUCTURE]);
   repo.findById.mockResolvedValue(STRUCTURE);
   repo.lines.mockResolvedValue(LINES);
+  repo.contractCounts.mockResolvedValue(new Map([[1, 31]]));
   repo.componentsByIds.mockResolvedValue(CHOICES);
   repo.componentIdsOf.mockResolvedValue([]);
   repo.nameTaken.mockResolvedValue(false);
@@ -86,9 +87,9 @@ describe('Payroll salary structures: who may do what', () => {
 });
 
 describe('Payroll salary structures: what is shown', () => {
-  it('the list counts the components, the allowances and the deductions (no sample amounts)', async () => {
+  it('the list counts the components, the allowances, the deductions and the contracts that use it (no sample amounts)', async () => {
     const res = await (await signedIn()).get(URL);
-    expect(res.body.data[0]).toEqual({ ...STRUCTURE, component_count: 4, allowance_count: 2, deduction_count: 2 });
+    expect(res.body.data[0]).toEqual({ ...STRUCTURE, contract_count: 31, component_count: 4, allowance_count: 2, deduction_count: 2 });
   });
 
   it('the details give each component with its rule, and what uses the structure', async () => {
@@ -114,8 +115,17 @@ describe('Payroll salary structures: rules', () => {
     const publish = vi.spyOn(liveEvents, 'publish');
     const res = await (await signedIn()).post(URL).send({ name: '  Standard Employee  ', description: '  Everyone  ', component_ids: ['1', 3, 1] });
     expect(res.status).toBe(201);
-    expect(repo.create).toHaveBeenCalledWith({ name: 'Standard Employee', description: 'Everyone', component_ids: [1, 3] }, 5);
+    expect(repo.create).toHaveBeenCalledWith({ name: 'Standard Employee', description: 'Everyone', is_active: true, component_ids: [1, 3] }, 5);
     expect(publish).toHaveBeenCalledWith('payroll');
+  });
+
+  it('saves the Active switch: a structure can be made inactive in the form, and is active when it is not sent', async () => {
+    const agent = await signedIn();
+    await agent.put(`${URL}/1`).send({ ...BODY, is_active: false });
+    expect(repo.update).toHaveBeenCalledWith(1, expect.objectContaining({ is_active: false }));
+    await agent.post(URL).send({ ...BODY, is_active: false });
+    expect(repo.create).toHaveBeenLastCalledWith(expect.objectContaining({ is_active: false }), 5);
+    expect((await agent.post(URL).send({ ...BODY, is_active: 'maybe' })).body.errors.is_active).toBe('Choose Active or Inactive');
   });
 
   it('a structure with no components is allowed (basic pay only)', async () => {
@@ -172,6 +182,7 @@ describe('Payroll salary structures: rules', () => {
     const refused = await agent.delete(`${URL}/1`);
     expect(refused.status).toBe(409);
     expect(refused.body.message).toContain('is already in use (2 contracts)');
+    expect(refused.body.message).toContain('Make it inactive instead');
     expect(repo.remove).not.toHaveBeenCalled();
     repo.usage.mockResolvedValue([]);
     expect((await agent.delete(`${URL}/1`)).status).toBe(200);

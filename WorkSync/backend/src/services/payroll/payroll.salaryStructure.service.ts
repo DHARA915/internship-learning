@@ -44,10 +44,11 @@ export const salaryStructureService = {
     accessService.require(access, keys.view);
     const structures = await repo.list(query);
     const lines = await repo.lines(structures.map((structure) => structure.id));
+    const contractCounts = await repo.contractCounts(structures.map((structure) => structure.id));
     return structures.map((structure) => {
       const own = lines.filter((line) => line.structure_id === structure.id);
       return {
-        ...structure, component_count: own.length,
+        ...structure, contract_count: contractCounts.get(structure.id) ?? 0, component_count: own.length,
         allowance_count: own.filter((line) => line.kind === 'allowance').length, deduction_count: own.filter((line) => line.kind === 'deduction').length,
       };
     });
@@ -79,15 +80,16 @@ export const salaryStructureService = {
   /** Edits the details and replaces the component set. Payslips made afterwards use the new set; confirmed ones never change. */
   async update(actor: Actor, id: number, body: unknown): Promise<SalaryStructureDetail> {
     accessService.require(actor.access, keys.edit);
-    await findOr404(id);
+    const current = await findOr404(id);
     const input = await parse(body, id);
     await repo.update(id, input);
     await audit(actor, 'salary_structure', 'update', id, { name: input.name, components: input.component_ids.length });
+    if (current.is_active !== input.is_active) await audit(actor, 'salary_structure', input.is_active ? 'restore' : 'archive', id, { name: input.name });
     payrollChanged();
     return detailOf(id);
   },
 
-  /** Archives or restores: an archived structure can't be picked on new contracts, existing contracts keep working. */
+  /** Makes a structure inactive or active again: an inactive one can't be chosen for new contracts, existing contracts keep it and their payslips keep using it. */
   async setActive(actor: Actor, id: number, isActive: boolean): Promise<SalaryStructureDetail> {
     accessService.require(actor.access, keys.edit);
     const row = await findOr404(id);
@@ -106,7 +108,7 @@ export const salaryStructureService = {
     const usage = (await repo.usage(id)).filter((use) => use.count > 0);
     if (usage.length) {
       const used = usage.map((use) => `${use.count} ${use.label}`).join(' and ');
-      throw AppError.conflict(`"${row.name}" is already in use (${used}), so it can't be deleted. Archive it instead: it stays on those contracts, but can't be picked for new ones.`);
+      throw AppError.conflict(`"${row.name}" is already in use (${used}), so it can't be deleted. Make it inactive instead: it stays on those contracts but can't be chosen for new ones.`);
     }
     await repo.remove(id);
     await audit(actor, 'salary_structure', 'delete', id, { name: row.name });

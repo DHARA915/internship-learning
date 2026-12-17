@@ -146,13 +146,13 @@ export const contractService = {
     if (!(await employeeRepository.exists(id))) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'Employee not found' });
   },
 
-  /** The structure a contract names must exist and still be offered (a contract that already has an archived one may keep it). */
+  /** The structure a contract names must exist and still be offered (a contract that already has an inactive one may keep it). */
   async checkStructure(structureId: number | null | undefined, currentId: number | null) {
     if (!structureId) return;
     const structure = await salaryStructureRepository.findById(structureId);
     if (!structure) throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: 'This salary structure no longer exists. Reload the list and choose again.' });
     if (!structure.is_active && structureId !== currentId) {
-      throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: `"${structure.name}" is archived. Choose an active structure.` });
+      throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: `"${structure.name}" is inactive. Choose an active structure.` });
     }
   },
 };

@@ -21,8 +21,9 @@ export interface SalaryStructureLine {
   component_active: boolean;
 }
 
-/** A structure as listed: how many allowances and deductions it has. */
+/** A structure as listed: how many allowances and deductions it has, and how many contracts use it. */
 export interface SalaryStructureListItem extends SalaryStructure {
+  contract_count: number;
   component_count: number;
   allowance_count: number;
   deduction_count: number;

@@ -78,7 +78,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     // Active structures; the one this contract already has stays offered even if it was archived since.
     structures: [
       ...(structureChoices.data ?? []).filter((structure) => structure.is_active || structure.id === detail?.salary_structure_id)
-        .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (archived)` })),
+        .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (inactive)` })),
     ],
   }), [lookups, dept, pos, structureChoices.data, detail?.salary_structure_id]);
 

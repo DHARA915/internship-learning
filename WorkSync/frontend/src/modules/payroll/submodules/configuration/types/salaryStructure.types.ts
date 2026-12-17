@@ -6,6 +6,8 @@ export interface SalaryStructure {
   name: string;
   description: string | null;
   is_active: boolean;
+  /** How many contracts use it. */
+  contract_count: number;
   component_count: number;
   allowance_count: number;
   deduction_count: number;
@@ -23,7 +25,7 @@ export interface SalaryStructureLine {
   component_active: boolean;
 }
 
-export interface SalaryStructureDetail extends Omit<SalaryStructure, 'component_count' | 'allowance_count' | 'deduction_count'> {
+export interface SalaryStructureDetail extends Omit<SalaryStructure, 'contract_count' | 'component_count' | 'allowance_count' | 'deduction_count'> {
   lines: SalaryStructureLine[];
   used_in: { count: number; label: string }[];
 }
@@ -36,5 +38,6 @@ export interface SalaryStructureParams { search?: string; active?: 'true' | 'fal
 export interface SalaryStructureBody {
   name: string;
   description: string | null;
+  is_active: boolean;
   component_ids: number[];
 }

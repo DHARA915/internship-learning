@@ -75,14 +75,14 @@ describe('A contract and its salary structure', () => {
     expect(contracts.create).not.toHaveBeenCalled();
   });
 
-  it('refuses an archived structure for a new contract', async () => {
+  it('refuses an inactive structure for a new contract', async () => {
     structures.findById.mockResolvedValue({ ...ACTIVE, is_active: false });
     const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
     expect(res.status).toBe(422);
-    expect(res.body.errors.salary_structure_id).toBe('"Standard Employee" is archived. Choose an active structure.');
+    expect(res.body.errors.salary_structure_id).toBe('"Standard Employee" is inactive. Choose an active structure.');
   });
 
-  it('a contract that already has an archived structure may keep it, but cannot switch to another archived one', async () => {
+  it('a contract that already has an inactive structure may keep it, but cannot switch to another inactive one', async () => {
     structures.findById.mockResolvedValue({ ...ACTIVE, is_active: false });
     contracts.findById.mockResolvedValue({ id: 5, salary_structure_id: 2 } as never);
     const agent = await signedIn();

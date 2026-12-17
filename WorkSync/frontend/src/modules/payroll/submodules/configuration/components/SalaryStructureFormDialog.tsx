@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { Controller } from 'react-hook-form';
+import { Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { useDraftForm } from '@/hooks/common/useDraftForm';
@@ -14,7 +14,12 @@ import type { SalaryStructure, SalaryStructureBody } from '../types/salaryStruct
 
 export type SalaryStructureFormTarget = { mode: 'create' } | { mode: 'edit'; row: SalaryStructure } | null;
 
-const EMPTY: SalaryStructureValues = { name: '', component_ids: [], description: '' };
+const EMPTY: SalaryStructureValues = { name: '', component_ids: [], is_active: true, description: '' };
+
+/** What turning Active off means for this structure: contracts that use it keep it, new ones can't choose it. */
+const inactiveNote = (contracts: number) => (contracts > 0
+  ? `Used by ${contracts} ${contracts === 1 ? 'contract' : 'contracts'}. They keep this structure and their payslips still use it. It just can't be chosen for new contracts.`
+  : "Not used by any contract yet. It won't be offered when you choose a structure for a contract.");
 
 /** Create and edit a salary structure: its name, the allowances and deductions it uses (ticked from a searchable list) and a description. */
 export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryStructureFormTarget; onClose: () => void }) {
@@ -26,6 +31,9 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
   const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<SalaryStructureValues>(
     { resolver: zodResolver(salaryStructureSchema), defaultValues: EMPTY }, { key: target?.mode === 'create' ? 'salary-structure' : null },
   );
+
+  const isActive = useWatch({ control, name: 'is_active' });
+  const usedByContracts = (detail.data?.used_in ?? []).reduce((total, use) => total + use.count, 0);
 
   /** What the list offers: the active components, plus archived ones this structure already has (they stay while editing). */
   const choices = useMemo(() => {
@@ -41,14 +49,14 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
   useEffect(() => {
     const structure = detail.data;
     if (!editing || !structure || structure.id !== editing.id) return;
-    reset({ name: structure.name, component_ids: structure.lines.map((line) => String(line.component_id)), description: structure.description ?? '' });
+    reset({ name: structure.name, component_ids: structure.lines.map((line) => String(line.component_id)), is_active: structure.is_active, description: structure.description ?? '' });
   }, [editing, detail.data, reset]);
 
   if (!target) return null;
   const loading = !!editing && detail.data?.id !== editing.id;
 
   const submit = handleSubmit((values) => {
-    const body: SalaryStructureBody = { name: values.name.trim(), description: values.description.trim() || null, component_ids: values.component_ids.map(Number) };
+    const body: SalaryStructureBody = { name: values.name.trim(), description: values.description.trim() || null, is_active: values.is_active, component_ids: values.component_ids.map(Number) };
     const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Salary structure updated.'), onError: fail });
@@ -70,6 +78,10 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
             <Controller control={control} name="component_ids" render={({ field, fieldState }) => (
               <SalaryComponentPicker components={choices} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
             )} />
+          </div>
+          <div className="grid gap-1.5">
+            <ControlledField control={control} name="is_active" type="switch" id="ss-active" label="Active" />
+            {!isActive && <p role="status" className="text-xs text-warning">{inactiveNote(usedByContracts)}</p>}
           </div>
           <ControlledField control={control} name="description" type="textarea" id="ss-description" label="Description" rows={3} maxLength={255} />
           <Button variant="bare" type="submit" className="hidden" />

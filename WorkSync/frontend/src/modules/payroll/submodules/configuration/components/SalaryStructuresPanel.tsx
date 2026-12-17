@@ -20,7 +20,7 @@ import type { SalaryStructure } from '../types/salaryStructure.types';
 
 const STATUS_CHIPS: QuickFilter[] = [
   { key: 'active', value: 'true', label: 'Active', dot: 'bg-success' },
-  { key: 'active', value: 'false', label: 'Archived', dot: 'bg-text-soft' },
+  { key: 'active', value: 'false', label: 'Inactive', dot: 'bg-text-soft' },
 ];
 
 /** The details window's body: the structure's components with their rules (loaded when the window opens). */
@@ -48,6 +48,7 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
   const [form, setForm] = useState<SalaryStructureFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<SalaryStructure | null>(null);
+  const [deactivating, setDeactivating] = useState<SalaryStructure | null>(null);
   const mutations = useSalaryStructureMutations();
 
   const params = useMemo(() => ({ search: search || undefined, active: active as 'true' | 'false' | undefined }), [search, active]);
@@ -57,8 +58,10 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
   const mayDelete = can(P.salaryStructure.delete);
 
   const fail = (error: Error) => toast.error(error.message);
-  const toggleActive = (row: SalaryStructure) => mutations.setActive.mutate({ id: row.id, isActive: !row.is_active },
-    { onSuccess: () => toast.success(row.is_active ? 'Archived.' : 'Restored.'), onError: fail });
+  const changeActive = (row: SalaryStructure, isActive: boolean) => mutations.setActive.mutate({ id: row.id, isActive },
+    { onSuccess: () => { toast.success(isActive ? 'Made active.' : 'Made inactive.'); setDeactivating(null); }, onError: (error) => { fail(error); setDeactivating(null); } });
+  /** Making a structure that contracts use inactive asks first; one nobody uses, or making one active again, goes straight through. */
+  const toggleActive = (row: SalaryStructure) => (row.is_active && row.contract_count > 0 ? setDeactivating(row) : changeActive(row, !row.is_active));
   const remove = () => {
     if (!deleting) return;
     mutations.remove.mutate(deleting.id, { onSuccess: () => { toast.success('Deleted.'); setDeleting(null); }, onError: (error) => { fail(error); setDeleting(null); } });
@@ -75,13 +78,13 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
       quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ active }} onToggle={(_key, value) => setActive((previous) => (previous === value ? undefined : value))} />}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={SALARY_STRUCTURE_PRIMARY_COLUMN} columns={SALARY_STRUCTURE_COLUMNS} rowAccent={(row) => STATE_LOOK[row.is_active ? 'confirmed' : 'none'].edge}
-      emptyTitle={active === 'false' ? 'No archived salary structures.' : `No salary structures found. ${can(P.salaryStructure.create) ? 'Create one to use on contracts.' : ''}`.trim()}
+      emptyTitle={active === 'false' ? 'No inactive salary structures.' : `No salary structures found. ${can(P.salaryStructure.create) ? 'Create one to use on contracts.' : ''}`.trim()}
       actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(mayEdit || mayDelete) ? (row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
           {mayEdit && (
-            <RowActionButton label={`${row.is_active ? 'Archive' : 'Restore'} ${row.name}`} disabled={mutations.setActive.isPending} onClick={() => toggleActive(row)}>
+            <RowActionButton label={`${row.is_active ? 'Make inactive' : 'Make active'} ${row.name}`} disabled={mutations.setActive.isPending} onClick={() => toggleActive(row)}>
               {row.is_active ? <Archive /> : <ArchiveRestore />}
             </RowActionButton>
           )}
@@ -100,8 +103,11 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
         </RecordDetailDialog>
       )}
       <SalaryStructureFormDialog target={form} onClose={() => setForm(null)} />
+      <ActionDialog open={!!deactivating} confirmLabel="Yes, make inactive" busy={mutations.setActive.isPending}
+        message={`"${deactivating?.name ?? ''}" is used by ${deactivating?.contract_count ?? 0} ${deactivating?.contract_count === 1 ? 'contract' : 'contracts'}. They keep using it, but it can't be chosen for new contracts. Make it inactive?`}
+        onConfirm={() => deactivating && changeActive(deactivating, false)} onOpenChange={(open) => !open && setDeactivating(null)} />
       <ActionDialog open={!!deleting} tone="danger" confirmLabel="Delete" busy={mutations.remove.isPending}
-        message={`Are you sure you want to delete ${deleting?.name ?? 'this'}? This cannot be undone. If a contract uses it, archive it instead.`}
+        message={`Are you sure you want to delete ${deleting?.name ?? 'this'}? This cannot be undone. If a contract uses it, make it inactive instead.`}
         onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
     </ListPage>
   );

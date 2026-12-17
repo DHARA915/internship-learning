@@ -52,7 +52,7 @@ export const salaryStructureRepository = {
   /** The structure and its components, saved together. */
   async create(input: SalaryStructureInput, userId: number): Promise<number> {
     return db.transaction(async (trx) => {
-      const [created] = await trx('salary_structures').insert({ name: input.name, description: input.description, created_by: userId }).returning('id');
+      const [created] = await trx('salary_structures').insert({ name: input.name, description: input.description, is_active: input.is_active, created_by: userId }).returning('id');
       await insertLinks(trx, created.id as number, input.component_ids);
       return created.id as number;
     });
@@ -61,7 +61,7 @@ export const salaryStructureRepository = {
   /** Details, and the components replaced as a whole, in one transaction. */
   async update(id: number, input: SalaryStructureInput): Promise<void> {
     await db.transaction(async (trx) => {
-      await trx('salary_structures').where({ id }).update({ name: input.name, description: input.description, updated_at: db.fn.now() });
+      await trx('salary_structures').where({ id }).update({ name: input.name, description: input.description, is_active: input.is_active, updated_at: db.fn.now() });
       await trx('salary_structure_components').where({ structure_id: id }).delete();
       await insertLinks(trx, id, input.component_ids);
     });
@@ -76,6 +76,14 @@ export const salaryStructureRepository = {
     const row = await db('employee_contracts').where({ salary_structure_id: id }).count<{ count: string }>('id as count').first();
     const count = Number(row?.count ?? 0);
     return count ? [{ count, label: count === 1 ? 'contract' : 'contracts' }] : [];
+  },
+
+  /** How many contracts use each of these structures (structures nobody uses are absent). */
+  async contractCounts(structureIds: number[]): Promise<Map<number, number>> {
+    if (!structureIds.length) return new Map();
+    const rows = await db('employee_contracts').whereIn('salary_structure_id', structureIds).groupBy('salary_structure_id')
+      .select('salary_structure_id').count<{ salary_structure_id: number; count: string }[]>('id as count');
+    return new Map(rows.map((row) => [row.salary_structure_id, Number(row.count)]));
   },
 
   /** The structures a contract can pick: id, name and whether it is still offered. */

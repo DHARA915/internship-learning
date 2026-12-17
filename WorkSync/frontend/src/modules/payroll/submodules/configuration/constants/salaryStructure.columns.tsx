@@ -9,10 +9,11 @@ export const SALARY_STRUCTURE_COLUMNS: DataTableColumn<SalaryStructure>[] = [
   { key: 'component_count', header: 'Components', width: 130, text: (row) => String(row.component_count) },
   { key: 'allowance_count', header: 'Allowances', width: 120, text: (row) => String(row.allowance_count) },
   { key: 'deduction_count', header: 'Deductions', width: 120, text: (row) => String(row.deduction_count) },
+  { key: 'contract_count', header: 'Contracts', width: 110, text: (row) => String(row.contract_count) },
   { key: 'description', header: 'Description', width: 300, text: (row) => row.description ?? '-' },
   {
-    key: 'is_active', header: 'Status', width: 110, text: (row) => (row.is_active ? 'Active' : 'Archived'),
-    cell: (row) => <Badge tone={row.is_active ? 'success' : 'neutral'}>{row.is_active ? 'Active' : 'Archived'}</Badge>,
+    key: 'is_active', header: 'Status', width: 110, text: (row) => (row.is_active ? 'Active' : 'Inactive'),
+    cell: (row) => <Badge tone={row.is_active ? 'success' : 'neutral'}>{row.is_active ? 'Active' : 'Inactive'}</Badge>,
   },
   { key: 'created_at', header: 'Created', width: 130, text: (row) => formatDate(row.created_at) },
 ];
