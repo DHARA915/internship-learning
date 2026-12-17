@@ -141,7 +141,7 @@ export default function CandidatesPage() {
           heading={{ title: viewed.name, subtitle: `${viewed.recruitment_title} — ${viewed.stage_name}`, badge: <Badge tone={STATE_TONE[CANDIDATE_STATUS[viewed.status].state]}>{CANDIDATE_STATUS[viewed.status].label}</Badge>, look: 'person' }}
           facts={factsFromColumns(byKeys(SUMMARY_KEYS), viewed)} layout="compact"
           actions={[
-            viewed.can.move_next && viewed.next_stage && { label: `Move to ${viewed.next_stage.name}`, onClick: () => { setViewing(null); setAdvancing(viewed); } },
+            viewed.can.move_next && viewed.next_stage && { label: `Move to ${viewed.next_stage.name}`, side: 'start' as const, onClick: () => { setViewing(null); setAdvancing(viewed); } },
             viewed.can.reject && viewed.reject_stage_id !== null && { label: 'Reject', variant: 'destructive' as const, onClick: () => { setViewing(null); setRejecting({ candidate: viewed, stageId: viewed.reject_stage_id! }); } },
             viewed.can.withdraw && { label: 'Withdraw', onClick: () => { setViewing(null); setWithdrawing(viewed); } },
             allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },

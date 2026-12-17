@@ -65,6 +65,12 @@ describe('RecordDetailDialog', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toHaveClass('bg-success');
   });
 
+  it('an action with side "start" sits at the left of the footer; the others stay at the right', () => {
+    render(<RecordDetailDialog title="Details" onClose={vi.fn()} actions={[{ label: 'Move to Interview', side: 'start', onClick: vi.fn() }, { label: 'Edit', onClick: vi.fn() }]} />);
+    expect(screen.getByRole('button', { name: 'Move to Interview' })).toHaveClass('mr-auto');
+    expect(screen.getByRole('button', { name: 'Edit' })).not.toHaveClass('mr-auto');
+  });
+
   it('has no footer without actions, and keeps an empty footer when an empty list is given', () => {
     const { rerender } = render(<RecordDetailDialog title="Details" onClose={vi.fn()} />);
     const dialog = screen.getByRole('dialog');

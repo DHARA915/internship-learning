@@ -36,7 +36,8 @@ export interface DetailHeading {
 }
 
 /** A footer button. `tone: 'success'` is the green Approve. */
-export interface DetailAction { label: ReactNode; onClick: () => void; icon?: ReactNode; variant?: ButtonProps['variant']; tone?: 'success'; disabled?: boolean }
+/** `side: 'start'` puts the button at the left of the footer (the forward step, e.g. "Move to Interview"), apart from the buttons at the right. Only used by the `footer` layout. */
+export interface DetailAction { label: ReactNode; onClick: () => void; icon?: ReactNode; variant?: ButtonProps['variant']; tone?: 'success'; disabled?: boolean; side?: 'start' }
 
 /** `footer`: the buttons sit in the window's footer as they are; `grid`: a full-width row that is two columns on a phone; `row`: a full-width row; `rowAuto`: a full-width row of buttons that keep their own width. */
 export type ActionsLayout = 'footer' | 'grid' | 'row' | 'rowAuto';
@@ -89,7 +90,7 @@ export function RecordDetailDialog({ title, size, onClose, nav, heading, intro, 
 
   const buttons = shown.map((action, index) => (
     <Button key={index} variant={action.variant} disabled={action.disabled} onClick={action.onClick}
-      className={cn(fill && 'flex-1', action.tone === 'success' && 'bg-success hover:bg-success/90')}>{action.icon}{action.icon ? ' ' : null}{action.label}</Button>
+      className={cn(fill && 'flex-1', action.side === 'start' && actionsLayout === 'footer' && 'mr-auto', action.tone === 'success' && 'bg-success hover:bg-success/90')}>{action.icon}{action.icon ? ' ' : null}{action.label}</Button>
   ));
 
   const content = (
