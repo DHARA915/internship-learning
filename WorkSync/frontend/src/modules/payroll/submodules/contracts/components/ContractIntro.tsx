@@ -9,7 +9,7 @@ import type { ContractDetail } from '../types/contract.types';
 export type ContractTab = 'terms' | 'components';
 
 /** Under the heading of a contract's details window: status, pay and structure at a glance, then the Terms / Components tabs. */
-export function ContractIntro({ data, tab, onTab }: { data: ContractDetail; tab: ContractTab; onTab: (tab: ContractTab) => void }) {
+export function ContractIntro({ data, tab, onTab, componentCount }: { data: ContractDetail; tab: ContractTab; onTab: (tab: ContractTab) => void; componentCount: number | null }) {
   return (
     <>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
@@ -21,7 +21,7 @@ export function ContractIntro({ data, tab, onTab }: { data: ContractDetail; tab:
         {(['terms', 'components'] as const).map((value) => (
           <Button variant="bare" key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => onTab(value)}
             className={cn('-mb-px border-b-2 px-1 pb-2 font-medium', tab === value ? 'border-primary text-primary' : 'border-transparent text-text-soft hover:text-foreground')}>
-            {value === 'terms' ? 'Terms' : <>Components <Badge size="dot" className="ml-1">0</Badge></>}
+            {value === 'terms' ? 'Terms' : <>Components {componentCount !== null && <Badge size="dot" className="ml-1">{componentCount}</Badge>}</>}
           </Button>
         ))}
       </div>

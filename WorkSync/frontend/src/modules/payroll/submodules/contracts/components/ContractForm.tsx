@@ -95,6 +95,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     } catch (error) { toast.error((error as Error).message); }
   };
   const wageType = watch('wage_type');
+  const payFrequency = watch('pay_frequency');
   const statusValue = watch('contract_status');
   const baseKind = watch('daily_leave_amount_base');
   const options = useMemo(() => ({
@@ -204,6 +205,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
           {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true })}
           {select('pay_frequency', 'Pay Frequency', PAY_FREQUENCY_OPTIONS, { required: true })}
+          {(wageType !== 'monthly' || payFrequency !== 'monthly') && (
+            <p role="note" className="text-xs text-warning sm:col-span-2">Payslips are made only for contracts with a Monthly wage type and a Monthly pay frequency for now. This contract can be saved, but it will be skipped when payslips are generated.</p>
+          )}
           {text('wage', `Basic Salary (${WAGE_UNIT[wageType] ?? 'per month'})`, { required: true, help: HELP.wage, type: 'number', placeholder: 'Basic Salary' })}
           {wageType === 'hourly' && text('hourly_wage', 'Hourly Wage (per hour)', { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })}
           {text('monthly_ctc', 'Monthly CTC (per month)', { required: deductLop && calcDaily && baseKind === 'monthly_ctc', help: HELP.ctc, type: 'number', placeholder: 'Monthly CTC' })}

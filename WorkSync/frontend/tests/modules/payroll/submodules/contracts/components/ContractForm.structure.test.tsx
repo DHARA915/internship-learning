@@ -49,3 +49,13 @@ describe('Contract form: Salary Structure', () => {
     expect(screen.getByRole('combobox', { name: /^Salary Structure/ })).not.toBeRequired();
   });
 });
+
+describe('Contract form: what payslips cover', () => {
+  it('warns when the wage type or pay frequency is not Monthly, and not for a monthly contract', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: /^Pay Frequency/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Weekly' }));
+    expect(screen.getByRole('note')).toHaveTextContent(/only for contracts with a Monthly wage type and a Monthly pay frequency/);
+  });
+});

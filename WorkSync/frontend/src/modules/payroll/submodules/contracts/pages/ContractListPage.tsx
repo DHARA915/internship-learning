@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, Settings, SquarePen, Trash2 } from 'lucide-react';
 import { PageLoader } from '@/components/common/PageLoader';
+import { useSalaryStructure } from '@/hooks/queries/payroll/useSalaryStructures';
+import { StructureComponentsList } from '../../configuration/components/StructureComponentsList';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -66,6 +68,8 @@ export default function ContractListPage() {
   const [viewTab, setViewTab] = useState<ContractTab>('terms');
   const viewed = useContract(viewId ?? undefined);
   const viewedData = viewed.data;
+  // The Components tab shows what the contract's salary structure adds to and takes from its wage on every payslip.
+  const structure = useSalaryStructure(viewedData?.salary_structure_id ?? null);
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -171,14 +175,22 @@ export default function ContractListPage() {
         <RecordDetailDialog title={viewedData?.contract_name ?? 'Contract'} size="lg" layout="table" actionsLayout="rowAuto" onClose={() => setViewId(null)}
           nav={{ ids: rows.map((row) => row.id), current: viewId, onNavigate: setViewId }}
           heading={viewedData && contractHeading(viewedData)}
-          intro={viewedData && <ContractIntro data={viewedData} tab={viewTab} onTab={setViewTab} />}
+          intro={viewedData && <ContractIntro data={viewedData} tab={viewTab} onTab={setViewTab} componentCount={viewedData.salary_structure_id ? (structure.data?.lines.length ?? null) : 0} />}
           facts={viewedData && viewTab === 'terms' ? contractFacts(viewedData) : undefined}
           actions={viewedData && [
             canEdit && canChange(P.contract.edit, viewedData) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
             canDelete && canChange(P.contract.delete, viewedData) && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [viewedData.id], name: viewedData.contract_name }) },
           ]}>
           {viewed.isPending ? <PageLoader inline /> : viewed.isError ? <p className="p-6 text-center text-destructive">{(viewed.error as Error).message}</p>
-            : viewedData && viewTab === 'components' && <p className="py-10 text-center text-xs text-muted-foreground">No allowances or deductions are linked to this contract yet.</p>}
+            : viewedData && viewTab === 'components' && (!viewedData.salary_structure_id
+              ? <p className="py-10 text-center text-xs text-muted-foreground">This contract has no salary structure, so its payslips are the contract wage only. Choose one when editing the contract.</p>
+              : structure.isPending ? <PageLoader inline />
+                : structure.data && (
+                  <div className="grid gap-3 py-4">
+                    <p className="text-xs text-text-soft">From the structure “{structure.data.name}”. Each amount is worked out on the contract wage when a payslip is made.</p>
+                    <StructureComponentsList lines={structure.data.lines} />
+                  </div>
+                ))}
         </RecordDetailDialog>
       )}
       <ActionDialog open={!!confirm} busy={mutations.remove.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"

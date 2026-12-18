@@ -33,11 +33,18 @@ describe('contract details window parts', () => {
 
   it('shows status, pay and structure, and switches tabs', async () => {
     const onTab = vi.fn();
-    render(<ContractIntro data={CONTRACT} tab="terms" onTab={onTab} />);
+    render(<ContractIntro data={CONTRACT} tab="terms" onTab={onTab} componentCount={4} />);
     expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('Standard Employee')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Terms' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('tab', { name: /Components/ }));
     expect(onTab).toHaveBeenCalledWith('components');
+  });
+
+  it('counts the structure\'s components on the tab, and shows no count while they load', () => {
+    const { rerender } = render(<ContractIntro data={CONTRACT} tab="terms" onTab={vi.fn()} componentCount={4} />);
+    expect(screen.getByRole('tab', { name: /Components/ })).toHaveTextContent('4');
+    rerender(<ContractIntro data={CONTRACT} tab="terms" onTab={vi.fn()} componentCount={null} />);
+    expect(screen.getByRole('tab', { name: /Components/ })).not.toHaveTextContent(/\d/);
   });
 });
