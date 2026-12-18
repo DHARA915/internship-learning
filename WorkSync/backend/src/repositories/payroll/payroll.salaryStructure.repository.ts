@@ -5,20 +5,22 @@ import type { SalaryComponentKind, SalaryComponentCalcType } from '../../types/p
 import type { SalaryStructure, SalaryStructureLine } from '../../types/payroll/payroll.salaryStructure.types.js';
 import type { SalaryStructureInput, SalaryStructureQuery } from '../../validators/payroll/payroll.salaryStructure.validator.js';
 
-const COLUMNS = ['id', 'name', 'description', 'is_active', 'created_at', 'updated_at'];
+const COLUMNS = ['id', 'name', 'description', 'pay_type', 'basic_percent', 'is_active', 'created_at', 'updated_at'];
 
-export interface ComponentChoice { id: number; name: string; kind: SalaryComponentKind; calc_type: SalaryComponentCalcType; is_active: boolean }
+export interface ComponentChoice { id: number; name: string; kind: SalaryComponentKind; calc_type: SalaryComponentCalcType; value: number; is_active: boolean }
 
 export const salaryStructureRepository = {
   async list(filters: SalaryStructureQuery): Promise<SalaryStructure[]> {
     const query = db('salary_structures').select(...COLUMNS);
     if (filters.search) query.where((inner) => inner.whereILike('name', escapeLike(filters.search!)).orWhereILike('description', escapeLike(filters.search!)));
     if (filters.active) query.where({ is_active: filters.active === 'true' });
-    return query.orderByRaw(`lower(name) ${filters.order === 'desc' ? 'desc' : 'asc'}`);
+    const rows = await query.orderByRaw(`lower(name) ${filters.order === 'desc' ? 'desc' : 'asc'}`);
+    return rows.map((row) => ({ ...row, basic_percent: row.basic_percent === null ? null : Number(row.basic_percent) }));
   },
 
   async findById(id: number): Promise<SalaryStructure | undefined> {
-    return db('salary_structures').select(...COLUMNS).where({ id }).first();
+    const row = await db('salary_structures').select(...COLUMNS).where({ id }).first();
+    return row && { ...row, basic_percent: row.basic_percent === null ? null : Number(row.basic_percent) };
   },
 
   /** The component rows of these structures with each component's own definition (allowances first, then by name). */
@@ -35,7 +37,8 @@ export const salaryStructureRepository = {
   /** The components with these ids, to check they exist and are still offered. */
   async componentsByIds(ids: number[]): Promise<ComponentChoice[]> {
     if (!ids.length) return [];
-    return db('salary_components').whereIn('id', ids).select('id', 'name', 'kind', 'calc_type', 'is_active');
+    const rows = await db('salary_components').whereIn('id', ids).select('id', 'name', 'kind', 'calc_type', 'value', 'is_active');
+    return rows.map((row) => ({ ...row, value: Number(row.value) }));
   },
 
   /** The components already in this structure (an archived one stays allowed there). */
@@ -52,7 +55,7 @@ export const salaryStructureRepository = {
   /** The structure and its components, saved together. */
   async create(input: SalaryStructureInput, userId: number): Promise<number> {
     return db.transaction(async (trx) => {
-      const [created] = await trx('salary_structures').insert({ name: input.name, description: input.description, is_active: input.is_active, created_by: userId }).returning('id');
+      const [created] = await trx('salary_structures').insert({ name: input.name, description: input.description, pay_type: input.pay_type, basic_percent: input.basic_percent, is_active: input.is_active, created_by: userId }).returning('id');
       await insertLinks(trx, created.id as number, input.component_ids);
       return created.id as number;
     });
@@ -61,7 +64,7 @@ export const salaryStructureRepository = {
   /** Details, and the components replaced as a whole, in one transaction. */
   async update(id: number, input: SalaryStructureInput): Promise<void> {
     await db.transaction(async (trx) => {
-      await trx('salary_structures').where({ id }).update({ name: input.name, description: input.description, is_active: input.is_active, updated_at: db.fn.now() });
+      await trx('salary_structures').where({ id }).update({ name: input.name, description: input.description, pay_type: input.pay_type, basic_percent: input.basic_percent, is_active: input.is_active, updated_at: db.fn.now() });
       await trx('salary_structure_components').where({ structure_id: id }).delete();
       await insertLinks(trx, id, input.component_ids);
     });
@@ -87,8 +90,14 @@ export const salaryStructureRepository = {
   },
 
   /** The structures a contract can pick: id, name and whether it is still offered. */
-  async options(): Promise<{ id: number; name: string; is_active: boolean }[]> {
-    return db('salary_structures').select('id', 'name', 'is_active').orderByRaw('is_active desc, lower(name) asc');
+  async options(): Promise<{ id: number; name: string; is_active: boolean; pay_type: 'monthly' | 'hourly' }[]> {
+    return db('salary_structures').select('id', 'name', 'is_active', 'pay_type').orderByRaw('is_active desc, lower(name) asc');
+  },
+
+  /** How many contracts of the other wage type use this structure (a structure's pay type can't change under them). */
+  async contractsOfType(id: number, wageType: 'monthly' | 'hourly'): Promise<number> {
+    const row = await db('employee_contracts').where({ salary_structure_id: id, wage_type: wageType }).count<{ count: string }>('id as count').first();
+    return Number(row?.count ?? 0);
   },
 
   async remove(id: number): Promise<void> {

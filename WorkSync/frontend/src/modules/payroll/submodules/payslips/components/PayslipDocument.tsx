@@ -22,8 +22,8 @@ const Tile = ({ label, value, note }: { label: string; value: ReactNode; note?: 
   </div>
 );
 
-/** One side of the statement (Earnings or Deductions): each line with the rule behind its amount, and the total. */
-function LineList({ title, lines, total, tone }: { title: string; lines: PayslipLine[]; total: number; tone: 'success' | 'danger' }) {
+/** One part of the statement (Earnings, Deductions or Employer Contributions): each line with the rule behind its amount, and the total. */
+function LineList({ title, lines, total, tone, footnote }: { title: string; lines: PayslipLine[]; total: number; tone: 'success' | 'danger' | 'info'; footnote?: string }) {
   return (
     <section aria-label={title} className="rounded-xl border border-border">
       <h3 className="flex items-center justify-between border-b border-border px-4 py-3 text-sm font-semibold text-text-strong">
@@ -41,6 +41,7 @@ function LineList({ title, lines, total, tone }: { title: string; lines: Payslip
       <p className="flex items-center justify-between border-t border-border bg-muted/50 px-4 py-3 text-sm font-semibold text-text-strong">
         <span>Total {title.toLowerCase()}</span><span className="tabular-nums">{formatMoney(total)}</span>
       </p>
+      {footnote && <p className="border-t border-border px-4 py-2 text-xs text-text-soft">{footnote}</p>}
     </section>
   );
 }
@@ -49,6 +50,8 @@ function LineList({ title, lines, total, tone }: { title: string; lines: Payslip
 export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
   const earnings = payslip.lines.filter((line) => line.kind === 'earning');
   const deductions = payslip.lines.filter((line) => line.kind === 'deduction');
+  const employer = payslip.lines.filter((line) => line.kind === 'employer');
+  const fixedPay = Math.round((payslip.gross - payslip.overtime_amount) * 100) / 100;
   const status = PAYSLIP_STATUS[payslip.status];
   const hourly = payslip.wage_type === 'hourly';
   const lost = [
@@ -81,6 +84,7 @@ export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="Contract">{payslip.contract_name}</Fact>
         <Fact label="Salary structure">{payslip.structure_name}</Fact>
+        {payslip.monthly_ctc !== null && <Fact label="Monthly CTC">{formatMoney(payslip.monthly_ctc)}</Fact>}
         <Fact label="Paid on">{payslip.paid_on ? formatDate(payslip.paid_on) : null}</Fact>
         <Fact label="Overtime approved">{payslip.overtime_minutes > 0 ? hoursLabel(payslip.overtime_minutes) : null}</Fact>
       </dl>
@@ -105,6 +109,11 @@ export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
         <LineList title="Earnings" lines={earnings} total={payslip.gross} tone="success" />
         <LineList title="Deductions" lines={deductions} total={payslip.deductions + payslip.loss_of_pay_amount} tone="danger" />
       </div>
+
+      {employer.length > 0 && payslip.monthly_ctc !== null && (
+        <LineList title="Employer contributions" lines={employer} total={payslip.employer_contributions} tone="info"
+          footnote={`Paid by the company inside the CTC, not part of the net pay. Fixed pay ${formatMoney(fixedPay)} + employer contributions ${formatMoney(payslip.employer_contributions)} = monthly CTC ${formatMoney(payslip.monthly_ctc)}.`} />
+      )}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-primary/10 px-5 py-4">
         <div>

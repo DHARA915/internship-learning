@@ -165,4 +165,18 @@ describe('Payroll allowances and deductions: rules', () => {
     const res = await (await signedIn()).get(`${URL}/1`);
     expect(res.body.used_in).toEqual([{ count: 1, label: 'salary structure' }]);
   });
+
+  it('accepts an employer contribution and a "% of CTC" rule, and keeps the percent between 0 and 100', async () => {
+    const agent = await signedIn();
+    expect((await agent.post(URL).send({ name: 'Employer PF', kind: 'employer_contribution', calc_type: 'percent_of_basic', value: 12 })).status).toBe(201);
+    expect((await agent.post(URL).send({ name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_ctc', value: 5 })).status).toBe(201);
+    expect((await agent.post(URL).send({ name: 'Too much', kind: 'allowance', calc_type: 'percent_of_ctc', value: 150 })).body.errors.value).toMatch(/at most 100/);
+  });
+
+  it('keeps "Special Allowance" for the balancing line of every payslip', async () => {
+    const res = await (await signedIn()).post(URL).send({ name: 'special allowance', kind: 'allowance', calc_type: 'fixed', value: 300 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.name).toMatch(/balancing line/);
+    expect(repo.create).not.toHaveBeenCalled();
+  });
 });

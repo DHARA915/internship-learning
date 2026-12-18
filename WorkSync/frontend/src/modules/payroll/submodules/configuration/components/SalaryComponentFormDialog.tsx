@@ -7,9 +7,9 @@ import { useSalaryComponentMutations } from '@/hooks/queries/payroll/useSalaryCo
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
-import { SAMPLE_BASIC, componentAmount } from '../../../shared/payroll.calculation';
+import { SAMPLE_BASIC, SAMPLE_MONTHLY_CTC, componentAmount } from '../../../shared/payroll.calculation';
 import { formatMoney } from '../../../shared/payroll.format';
-import { CALC_OPTIONS, KIND_OPTIONS } from '../constants/salaryComponent.options';
+import { CALC_OPTIONS, KIND_LABEL, KIND_OPTIONS } from '../constants/salaryComponent.options';
 import { salaryComponentSchema, type SalaryComponentValues } from '../schemas/salaryComponent.schema';
 import type { SalaryComponent, SalaryComponentBody, SalaryComponentKind } from '../types/salaryComponent.types';
 
@@ -17,16 +17,16 @@ export type SalaryComponentFormTarget = { mode: 'create'; kind: SalaryComponentK
 
 const emptyValues = (kind: SalaryComponentKind): SalaryComponentValues => ({ name: '', kind, calc_type: 'fixed', value: '', description: '' });
 
-/** What the typed value comes to on the sample basic ("40% of basic = 2,600.00 on a basic of 6,500.00"), once it is a valid number. */
+/** What the typed value comes to on a sample basic and monthly CTC ("40% of basic = 2,600.00 on a basic of 6,500.00"), once it is a valid number. */
 function example(calcType: SalaryComponentValues['calc_type'], value: string) {
   const amount = Number(value);
-  if (!value.trim() || Number.isNaN(amount) || amount < 0 || (calcType === 'percent_of_basic' && amount > 100)) return undefined;
-  return calcType === 'percent_of_basic'
-    ? `${amount}% of basic = ${formatMoney(componentAmount(SAMPLE_BASIC, calcType, amount))} on a basic of ${formatMoney(SAMPLE_BASIC)}`
-    : `${formatMoney(amount)} every month`;
+  if (!value.trim() || Number.isNaN(amount) || amount < 0 || (calcType !== 'fixed' && amount > 100)) return undefined;
+  if (calcType === 'percent_of_basic') return `${amount}% of basic = ${formatMoney(componentAmount(SAMPLE_BASIC, calcType, amount))} on a basic of ${formatMoney(SAMPLE_BASIC)}`;
+  if (calcType === 'percent_of_ctc') return `${amount}% of CTC = ${formatMoney(componentAmount(SAMPLE_BASIC, calcType, amount, SAMPLE_MONTHLY_CTC))} on a monthly CTC of ${formatMoney(SAMPLE_MONTHLY_CTC)}`;
+  return `${formatMoney(amount)} every month`;
 }
 
-/** Create and edit an allowance or deduction. The type is chosen from the tab you add from and can't change afterwards. */
+/** Create and edit an allowance, deduction or employer contribution. The type is chosen from the tab you add from and can't change afterwards. */
 export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryComponentFormTarget; onClose: () => void }) {
   const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<SalaryComponentValues>(
     { resolver: zodResolver(salaryComponentSchema), defaultValues: emptyValues('allowance') }, { key: target?.mode === 'create' ? `salary-component-${target.kind}` : null },
@@ -51,12 +51,12 @@ export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryC
     const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Saved.'), onError: fail });
-    else mutations.create.mutate(body, { onSuccess: done(`${values.kind === 'allowance' ? 'Allowance' : 'Deduction'} created.`), onError: fail });
+    else mutations.create.mutate(body, { onSuccess: done(`${KIND_LABEL[values.kind]} created.`), onError: fail });
   });
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent size="md" title={editing ? 'Update Allowance or Deduction' : 'Create Allowance or Deduction'} footer={(
+      <DialogContent size="md" title={target.mode === 'edit' ? `Update ${KIND_LABEL[target.row.kind]}` : `Create ${KIND_LABEL[target.kind]}`} footer={(
         <>
           <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button disabled={busy} onClick={() => void submit()}>{busy ? 'Saving…' : 'Save'}</Button>
@@ -67,8 +67,8 @@ export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryC
           <ControlledField control={control} name="kind" type="select" id="sc-kind" label="Type" required clearable={false} disabled options={KIND_OPTIONS}
             helperText={editing ? "The type can't change after it is created." : 'Set by the tab you added from.'} />
           <ControlledField control={control} name="calc_type" type="select" id="sc-calc" label="Calculation" required clearable={false} options={CALC_OPTIONS} />
-          <ControlledField control={control} name="value" type="number" id="sc-value" label={calcType === 'percent_of_basic' ? 'Percent of Basic Pay' : 'Amount'} required
-            min={0} max={calcType === 'percent_of_basic' ? 100 : undefined} step={0.01} helperText={example(calcType, value)} />
+          <ControlledField control={control} name="value" type="number" id="sc-value" label={calcType === 'percent_of_basic' ? 'Percent of Basic Pay' : calcType === 'percent_of_ctc' ? 'Percent of Monthly CTC' : 'Amount'} required
+            min={0} max={calcType === 'fixed' ? undefined : 100} step={0.01} helperText={example(calcType, value)} />
           <ControlledField control={control} name="description" type="textarea" id="sc-description" label="Description" rows={3} maxLength={255} className="sm:col-span-2" />
           <Button variant="bare" type="submit" className="hidden" />
         </form>

@@ -7,10 +7,11 @@ import { toast } from 'sonner';
 import { ApiError } from '@/services/http/apiError';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { fetchContractDefaults, useContractMutations } from '@/hooks/queries/payroll/useContracts';
-import { useSalaryStructureOptions } from '@/hooks/queries/payroll/useSalaryStructures';
+import { useCtcPreview, useSalaryStructureOptions } from '@/hooks/queries/payroll/useSalaryStructures';
 import { Button } from '@/components/ui/button';
 import { type ComboboxOption } from '@/components/ui/combobox';
 import { FieldWrapper, FormField } from '@/components/common/form-field';
+import { BreakupPanel } from '../../../shared/BreakupPanel';
 import { contractFormSchema, emptyContractForm, firstOfMonth, type ContractFormValues } from '../schemas/contract.schema';
 import { toContractFormValues } from '../services/contract.service';
 import {
@@ -26,15 +27,14 @@ const named = (list?: { id: number; name: string }[]) => (list ?? []).map((optio
 
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
-  wage: 'Basic pay for the period, more than 0. Payslips start from it: allowances are added to reach gross pay, deductions are taken off.',
+  annual: 'The yearly cost to company. The salary structure splits it: monthly CTC = annual ÷ 12, basic is its share, allowances and employer contributions follow their rules and the Special Allowance is what is left.',
   employee: 'Choosing an employee fills department, job position, role, shift, work type and start date from their work information. You can change them: the contract is what payroll uses.',
   shift: 'Working hours per day come from this shift. They set the hourly rate used to pay overtime on the payslip.',
   workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
   start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
   end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
-  ctc: 'Total monthly cost to company (information only, not less than the basic salary). Required when loss of pay is worked out from it.',
-  structure: 'The allowances and deductions applied to this wage on the payslip. Leave empty for basic pay only.',
+  structure: 'Splits the CTC into basic, allowances, employer contributions and deductions. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
   lop: 'Take unpaid leave and absent days off the pay on the payslip.',
   daily: 'Work out the amount for one leave day from the pay below. Turn off to use a fixed amount instead.',
   base: 'The pay the daily leave amount is calculated from.',
@@ -69,6 +69,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const { control, handleSubmit, setError, setValue, watch, reset, applyDraft, clearDraft, formState: { errors } } = form;
   useEffect(() => { reset(detail ? defaults : applyDraft(defaults)); }, [defaults, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const wageType = watch('wage_type');
   const dept = watch('department_id');
   const pos = watch('job_position_id');
   const calcDaily = watch('calculate_daily_leave_amount');
@@ -95,12 +96,14 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       if (!form.getValues('contract_name')) set('contract_name', `${label} — ${(info.date_joining ?? form.getValues('contract_start_date')).slice(0, 4)}`);
     } catch (error) { toast.error((error as Error).message); }
   };
-  const wageType = watch('wage_type');
   const hourly = wageType === 'hourly';
   const statusValue = watch('contract_status');
   const startDate = watch('contract_start_date');
   const endDate = watch('contract_end_date');
-  const baseKind = watch('daily_leave_amount_base');
+  const annualCtc = watch('annual_ctc');
+  const structureId = watch('salary_structure_id');
+  const previewBody = useMemo(() => (!hourly && Number(annualCtc) > 0 && structureId ? { annual_ctc: Number(annualCtc), structure_id: Number(structureId) } : null), [hourly, annualCtc, structureId]);
+  const preview = useCtcPreview(previewBody);
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
     departments: named(lookups?.departments),
@@ -110,10 +113,10 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     workTypes: named(lookups?.workTypes),
     // Active structures; the one this contract already has stays offered even if it was archived since.
     structures: [
-      ...(structureChoices.data ?? []).filter((structure) => structure.is_active || structure.id === detail?.salary_structure_id)
+      ...(structureChoices.data ?? []).filter((structure) => structure.pay_type === wageType && (structure.is_active || structure.id === detail?.salary_structure_id))
         .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (inactive)` })),
     ],
-  }), [lookups, dept, pos, structureChoices.data, detail?.salary_structure_id]);
+  }), [lookups, dept, pos, structureChoices.data, detail?.salary_structure_id, wageType]);
 
   const differs = (chosen: string, own: number | null | undefined) => !!workInfo && !!chosen && own !== null && own !== undefined && Number(chosen) !== own;
   const mismatch = differs(shiftId, workInfo?.shift_id) || differs(workTypeId, workInfo?.work_type_id)
@@ -207,12 +210,12 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {text('contract_start_date', 'Contract start date', { required: true, type: 'date', help: HELP.start })}
           {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
           {coverageNote(startDate, endDate) && <p role="note" className="text-xs text-text-soft sm:col-span-2">{coverageNote(startDate, endDate)}</p>}
-          {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true })}
+          {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true, clears: ['salary_structure_id'] })}
           {hourly
             ? text('hourly_wage', `Hourly Wage (${WAGE_UNIT.hourly})`, { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })
-            : text('wage', `Basic Salary (${WAGE_UNIT.monthly})`, { required: true, help: HELP.wage, type: 'number', placeholder: 'Basic Salary' })}
-          {!hourly && text('monthly_ctc', 'Monthly CTC (per month)', { required: deductLop && calcDaily && baseKind === 'monthly_ctc', help: HELP.ctc, type: 'number', placeholder: 'Monthly CTC' })}
-          {select('salary_structure_id', 'Salary Structure', options.structures, { help: HELP.structure })}
+            : text('annual_ctc', `Annual CTC (${WAGE_UNIT.monthly})`, { required: true, help: HELP.annual, type: 'number', placeholder: 'Annual CTC' })}
+          {select('salary_structure_id', 'Salary Structure', options.structures, { required: !hourly, help: HELP.structure })}
+          {!hourly && <BreakupPanel className="sm:col-span-2" breakup={previewBody ? preview.data : undefined} loading={preview.isFetching} />}
           {select('department_id', 'Department', options.departments, { required: true, clears: ['job_position_id', 'job_role_id'] })}
           {select('job_position_id', 'Job Position', options.positions, { required: true, clears: ['job_role_id'] })}
           {select('job_role_id', 'Job Role', options.roles)}

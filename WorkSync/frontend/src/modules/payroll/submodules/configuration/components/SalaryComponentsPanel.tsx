@@ -17,13 +17,15 @@ import { SALARY_COMPONENT_COLUMNS, SALARY_COMPONENT_PRIMARY_COLUMN } from '../co
 import { SalaryComponentFormDialog, type SalaryComponentFormTarget } from './SalaryComponentFormDialog';
 import type { SalaryComponent, SalaryComponentKind } from '../types/salaryComponent.types';
 
+const PLURAL: Record<SalaryComponentKind, string> = { allowance: 'allowances', deduction: 'deductions', employer_contribution: 'employer contributions' };
+
 const STATUS_CHIPS: QuickFilter[] = [
   { key: 'active', value: 'true', label: 'Active', dot: 'bg-success' },
   { key: 'active', value: 'false', label: 'Archived', dot: 'bg-text-soft' },
 ];
 
 /**
- * Payroll → Configuration → Allowances and Deductions tabs: the allowances (added to pay) and deductions (taken from pay) a salary structure is made of, one tab each.
+ * Payroll → Configuration → Allowances, Deductions and Employer Contributions tabs: what a salary structure is made of (allowances are added to pay, deductions are taken from it, employer contributions are paid by the company inside the CTC), one tab each.
  * HR executive reads; HR manager and Admin create, edit, archive and delete. An archived one can't be added to new structures; one a structure uses can't be deleted.
  */
 export function SalaryComponentsPanel({ kind, tabs }: { kind: SalaryComponentKind; tabs: ReactNode }) {
@@ -39,7 +41,7 @@ export function SalaryComponentsPanel({ kind, tabs }: { kind: SalaryComponentKin
   const params = useMemo(() => ({ kind, search: search || undefined, active: active as 'true' | 'false' | undefined }), [kind, search, active]);
   const list = useSalaryComponents(params, can(P.salaryComponent.view));
   const rows = list.data ?? [];
-  const plural = kind === 'allowance' ? 'allowances' : 'deductions';
+  const plural = PLURAL[kind];
   const mayEdit = can(P.salaryComponent.edit);
   const mayDelete = can(P.salaryComponent.delete);
 

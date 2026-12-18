@@ -5,6 +5,10 @@ export interface SalaryStructure {
   id: number;
   name: string;
   description: string | null;
+  /** Monthly structures split a monthly CTC; Hourly ones only add to the hours' pay. */
+  pay_type: 'monthly' | 'hourly';
+  /** The basic's share of the monthly CTC (monthly structures only). */
+  basic_percent: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -27,6 +31,7 @@ export interface SalaryStructureListItem extends SalaryStructure {
   component_count: number;
   allowance_count: number;
   deduction_count: number;
+  employer_count: number;
 }
 
 export interface SalaryStructureDetail extends SalaryStructure {

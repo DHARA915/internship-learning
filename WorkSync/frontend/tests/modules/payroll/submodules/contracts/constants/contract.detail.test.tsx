@@ -8,7 +8,7 @@ import type { ContractDetail } from '@/modules/payroll';
 
 const CONTRACT = {
   id: 5, contract_name: 'Mia Chen — Standard', contract_status: 'active', contract_start_date: '2024-01-01', contract_end_date: null, wage_type: 'monthly', pay_frequency: 'monthly',
-  wage: 6500, hourly_wage: null, monthly_ctc: null, salary_structure: 'Standard Employee', department: 'Sales', job_position: 'Rep', job_role: null, shift: 'Regular', work_type: 'Office',
+  wage: 6500, hourly_wage: null, annual_ctc: 78000, salary_structure: 'Standard Employee', department: 'Sales', job_position: 'Rep', job_role: null, shift: 'Regular', work_type: 'Office',
   deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', deduction_for_one_leave_amount: 0,
   contract_document: null, note: null, employee_id: 3, employee_name: 'Mia Chen', employee_photo_url: null, employee_job_position: 'Rep', employee_department: 'Sales',
 } as unknown as ContractDetail;

@@ -7,5 +7,5 @@ export const WAGE_TYPE_OPTIONS = [{ value: 'monthly', label: 'Monthly' }, { valu
 export const LEAVE_BASE_OPTIONS = [{ value: 'basic_pay', label: 'Basic pay' }, { value: 'monthly_ctc', label: 'Monthly CTC' }, { value: 'gross_pay', label: 'Gross pay' }] as const;
 export const LEAVE_DIVISOR_OPTIONS = [{ value: 'working_days', label: 'Working days in the month' }, { value: 'calendar_days', label: 'Calendar days in the month' }] as const;
 
-/** "Basic Salary (per month)" — the unit follows the wage type. */
-export const WAGE_UNIT: Record<string, string> = { monthly: 'per month', hourly: 'per hour' };
+/** "Annual CTC (per year)" / "Hourly Wage (per hour)": the unit follows the wage type. */
+export const WAGE_UNIT: Record<string, string> = { monthly: 'per year', hourly: 'per hour' };

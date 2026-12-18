@@ -131,6 +131,7 @@ export const endpoints = {
     payslipAction: (action: 'preview' | 'generate' | 'confirm' | 'make-draft' | 'mark-paid' | 'bulk-delete') => `/payroll/payslips/${action}`,
     salaryStructures: '/payroll/salary-structures',
     salaryStructureOptions: '/payroll/salary-structures/options',
+    salaryStructurePreview: '/payroll/salary-structures/preview',
     salaryStructure: (id: number) => `/payroll/salary-structures/${id}`,
     salaryStructureAction: (id: number, action: 'archive' | 'restore') => `/payroll/salary-structures/${id}/${action}`,
     salaryComponentAction: (id: number, action: 'archive' | 'restore') => `/payroll/salary-components/${id}/${action}`,

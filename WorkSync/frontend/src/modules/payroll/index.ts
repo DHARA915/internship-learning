@@ -10,7 +10,7 @@ export { payslipService } from './submodules/payslips/services/payslip.service';
 export type { BulkResult, GeneratePreviewRow, GenerateResult, Payslip, PayslipDetail, PayslipParams } from './submodules/payslips/types/payslip.types';
 export { salaryStructureService } from './submodules/configuration/services/salaryStructure.service';
 export type {
-  SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureOption, SalaryStructureParams,
+  CtcBreakup, CtcBreakupLine, CtcPreviewBody, PayType, SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureOption, SalaryStructureParams,
 } from './submodules/configuration/types/salaryStructure.types';
 export { ContractFormDialog } from './submodules/contracts/components/ContractFormDialog';
 export { contractService } from './submodules/contracts/services/contract.service';
@@ -18,3 +18,4 @@ export type {
   Contract, ContractDetail, ContractFilters, ContractListItem, ContractListParams, ContractSortKey, ContractStatus, ContractSummary, DocumentChange,
 } from './submodules/contracts/types/contract.types';
 export type { ContractFormValues } from './submodules/contracts/schemas/contract.schema';
+export { BreakupPanel } from './shared/BreakupPanel';

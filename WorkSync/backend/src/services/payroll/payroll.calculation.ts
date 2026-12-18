@@ -4,8 +4,10 @@ import type { SalaryComponentCalcType } from '../../types/payroll/payroll.salary
 export const roundMoney = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
 
 /**
- * The amount of one allowance or deduction: a fixed one is its value, a percent is that share of the month's basic pay.
+ * The amount of one component: a fixed one is its value, a percent is that share of the month's basic pay or of the monthly CTC.
  * The one function the preview and the payslip both use, so they can never disagree.
  */
-export const computeComponentAmount = (basic: number, calcType: SalaryComponentCalcType, value: number) =>
-  roundMoney(calcType === 'fixed' ? value : (basic * value) / 100);
+export const computeComponentAmount = (basic: number, calcType: SalaryComponentCalcType, value: number, monthlyCtc = 0) => {
+  if (calcType === 'fixed') return roundMoney(value);
+  return roundMoney(((calcType === 'percent_of_ctc' ? monthlyCtc : basic) * value) / 100);
+};

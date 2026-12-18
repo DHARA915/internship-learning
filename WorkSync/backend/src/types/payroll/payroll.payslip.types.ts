@@ -14,13 +14,15 @@ export interface PayslipListItem {
 }
 export interface PayslipListRow extends PayslipListItem { can: PayslipCan }
 
-export interface PayslipLineRow { id: number; sort_order: number; kind: 'earning' | 'deduction'; source: 'basic' | 'component' | 'overtime' | 'loss_of_pay'; name: string; rule_text: string; amount: number }
+export interface PayslipLineRow { id: number; sort_order: number; kind: 'earning' | 'deduction' | 'employer'; source: 'basic' | 'component' | 'balancing' | 'overtime' | 'loss_of_pay'; name: string; rule_text: string; amount: number }
 
 export interface PayslipDetail extends PayslipListRow {
   contract_id: number | null; contract_name: string; structure_name: string | null;
   calendar_days: number; working_days: number; not_employed_days: number; unpaid_leave_days: number; absent_days: number; paid_days: number;
   /** Hourly payslips: hours behind the pay (all 0 for monthly). */
   worked_minutes: number; paid_leave_minutes: number; expected_minutes: number; short_minutes: number;
+  /** Monthly payslips: the monthly CTC the pay was split from, and what the employer paid inside it (null / 0 for hourly). */
+  monthly_ctc: number | null; employer_contributions: number;
   overtime_minutes: number; allowances: number; overtime_amount: number; generated_at: string; confirmed_at: string | null;
   lines: PayslipLineRow[];
 }

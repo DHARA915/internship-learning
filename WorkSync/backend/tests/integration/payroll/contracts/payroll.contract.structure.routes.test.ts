@@ -16,7 +16,7 @@ vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', (
 }));
 vi.mock('../../../../src/repositories/employee/employee.employees.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
 vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
-  salaryStructureRepository: { findById: vi.fn(), options: vi.fn() },
+  salaryStructureRepository: { findById: vi.fn(), options: vi.fn(), lines: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -40,10 +40,10 @@ async function signedIn(...keys: string[]) {
 
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
-  wage_type: 'monthly', pay_frequency: 'monthly', wage: 6500, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
+  wage_type: 'monthly', pay_frequency: 'monthly', annual_ctc: 156000, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
   department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
 };
-const ACTIVE = { id: 2, name: 'Standard Employee', description: null, is_active: true, created_at: '', updated_at: '' };
+const ACTIVE = { id: 2, name: 'Standard Employee', description: null, pay_type: 'monthly' as const, basic_percent: 50, is_active: true, created_at: '', updated_at: '' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,7 +52,8 @@ beforeEach(() => {
   contracts.update.mockResolvedValue(true);
   contracts.findById.mockResolvedValue({ id: 5, salary_structure_id: null } as never);
   structures.findById.mockResolvedValue(ACTIVE);
-  structures.options.mockResolvedValue([{ id: 2, name: 'Standard Employee', is_active: true }]);
+  structures.lines.mockResolvedValue([]);
+  structures.options.mockResolvedValue([{ id: 2, name: 'Standard Employee', is_active: true, pay_type: 'monthly' }]);
 });
 
 describe('A contract and its salary structure', () => {
@@ -62,10 +63,29 @@ describe('A contract and its salary structure', () => {
     expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: 2 }));
   });
 
-  it('a contract without a structure is allowed (basic pay only)', async () => {
-    expect((await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: '' })).status).toBe(201);
-    expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: null }));
-    expect(structures.findById).not.toHaveBeenCalled();
+  it('a Monthly contract needs a structure: it splits the CTC', async () => {
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: '' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.salary_structure_id).toMatch(/Choose the salary structure/);
+    expect(contracts.create).not.toHaveBeenCalled();
+  });
+
+  it('an Hourly contract may have no structure', async () => {
+    expect((await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', hourly_wage: 25, annual_ctc: null, salary_structure_id: '' })).status).toBe(201);
+    expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: null, annual_ctc: null }));
+  });
+
+  it('refuses a structure of the other pay type, under the field', async () => {
+    structures.findById.mockResolvedValue({ ...ACTIVE, pay_type: 'hourly', basic_percent: null });
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
+    expect(res.body.errors.salary_structure_id).toBe('"Standard Employee" is a hourly structure. Choose a monthly one.');
+  });
+
+  it('refuses a CTC the structure takes more than, under the annual CTC', async () => {
+    structures.lines.mockResolvedValue([{ structure_id: 2, component_id: 1, name: 'Big', kind: 'allowance', calc_type: 'fixed', value: 20000, component_active: true }]);
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.annual_ctc).toMatch(/more than the monthly CTC/);
   });
 
   it('refuses a structure that is gone, under the field', async () => {
@@ -94,7 +114,7 @@ describe('A contract and its salary structure', () => {
 
 describe('/api/payroll/salary-structures/options', () => {
   it('is readable by someone who may create or edit contracts, or view structures, and by nobody else', async () => {
-    expect((await (await signedIn('payroll.contract.edit')).get('/api/payroll/salary-structures/options')).body.data).toEqual([{ id: 2, name: 'Standard Employee', is_active: true }]);
+    expect((await (await signedIn('payroll.contract.edit')).get('/api/payroll/salary-structures/options')).body.data).toEqual([{ id: 2, name: 'Standard Employee', is_active: true, pay_type: 'monthly' }]);
     expect((await (await signedIn('payroll.contract.create')).get('/api/payroll/salary-structures/options')).status).toBe(200);
     expect((await (await signedIn('payroll.salary_structure.view')).get('/api/payroll/salary-structures/options')).status).toBe(200);
     expect((await (await signedIn('payroll.contract.view')).get('/api/payroll/salary-structures/options')).status).toBe(403);

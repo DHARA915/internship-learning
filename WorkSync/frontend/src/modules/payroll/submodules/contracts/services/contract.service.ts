@@ -6,7 +6,7 @@ import { emptyContractForm } from '../schemas/contract.schema';
 import type { Contract, ContractDetail, ContractListParams, ContractPage, ContractStatus, ContractSummary, EmployeeContractDefaults } from '../types/contract.types';
 
 const ID_FIELDS = ['employee_id', 'salary_structure_id', 'department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id'] as const;
-const MONEY_FIELDS = ['wage', 'hourly_wage', 'monthly_ctc', 'deduction_for_one_leave_amount'] as const;
+const MONEY_FIELDS = ['annual_ctc', 'hourly_wage', 'deduction_for_one_leave_amount'] as const;
 
 /** Form → API payload ('' → null, ids and amounts → numbers). */
 export function toContractPayload(value: ContractFormValues) {

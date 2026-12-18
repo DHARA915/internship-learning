@@ -9,7 +9,7 @@ import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, payrollChanged } from './payroll.shared.js';
 
 const keys = PERMISSION_KEYS.salaryComponent;
-const KIND_LABEL = { allowance: 'allowance', deduction: 'deduction' } as const;
+const KIND_LABEL = { allowance: 'allowance', deduction: 'deduction', employer_contribution: 'employer contribution' } as const;
 
 async function findOr404(id: number) {
   const row = await repo.findById(id);
@@ -21,7 +21,7 @@ async function findOr404(id: number) {
 async function parse(body: unknown, exceptId?: number) {
   const input = salaryComponentSchema.parse(body);
   if (await repo.nameTaken(input.kind, input.name, exceptId)) {
-    throw AppError.conflict(`An ${KIND_LABEL[input.kind]} named "${input.name}" already exists. Edit it, or use another name.`);
+    throw AppError.conflict(`${input.kind === 'allowance' ? 'An' : 'A'} ${KIND_LABEL[input.kind]} named "${input.name}" already exists. Edit it, or use another name.`);
   }
   return input;
 }

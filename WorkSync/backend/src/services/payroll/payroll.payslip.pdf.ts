@@ -40,7 +40,7 @@ export function buildPayslipPdf(payslip: PayslipDetail): Promise<Buffer> {
     doc.y = startY + Math.ceil(facts.length / 2) * rowHeight;
     doc.moveDown(1);
 
-    const section = (title: string, kind: 'earning' | 'deduction', total: number) => {
+    const section = (title: string, kind: 'earning' | 'deduction' | 'employer', total: number) => {
       doc.font('Helvetica-Bold').fontSize(11).text(title, MARGIN, doc.y);
       doc.moveTo(MARGIN, doc.y + 2).lineTo(547, doc.y + 2).strokeColor('#bbb').stroke().moveDown(0.4);
       for (const line of payslip.lines.filter((row) => row.kind === kind)) {
@@ -51,12 +51,16 @@ export function buildPayslipPdf(payslip: PayslipDetail): Promise<Buffer> {
         doc.moveDown(0.3);
       }
       const totalTop = doc.y;
-      doc.font('Helvetica-Bold').fontSize(10).text(`Total ${title.toLowerCase()}`, COLUMN.name, totalTop, { width: 300 });
+      doc.font('Helvetica-Bold').fontSize(10).text(`Total ${title.replace(/ \(.*/, '').toLowerCase()}`, COLUMN.name, totalTop, { width: 300 });
       doc.text(money(total), COLUMN.amount, totalTop, { width: 77, align: 'right' });
       doc.moveDown(1);
     };
     section('Earnings', 'earning', payslip.gross);
     section('Deductions', 'deduction', payslip.deductions + payslip.loss_of_pay_amount);
+
+    if (payslip.employer_contributions > 0) {
+      section('Employer contributions (part of CTC, not paid out)', 'employer', payslip.employer_contributions);
+    }
 
     const netTop = doc.y;
     doc.font('Helvetica-Bold').fontSize(14).text('Net pay', COLUMN.name, netTop, { width: 300 });

@@ -1,6 +1,6 @@
 /* eslint-disable no-console -- a command-line script reports on the console */
 import { db } from '../../config/database.js';
-import { seed } from '../seeders/28_payslip_demo.js';
+import { seed } from '../seeders/30_payslip_demo.js';
 
 /**
  * `npm run db:reset-payslips`: deletes every payslip and writes the demo payslips of the last finished month again (Draft, Confirmed and Paid),

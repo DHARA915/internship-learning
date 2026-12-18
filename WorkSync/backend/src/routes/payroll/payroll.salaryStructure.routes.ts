@@ -11,6 +11,7 @@ const keys = PERMISSION_KEYS.salaryStructure;
 export const salaryStructureRouter = Router();
 salaryStructureRouter.get('/', authorize(keys.view), validateQuery(salaryStructureQuerySchema), controller.list);
 salaryStructureRouter.get('/options', authorize(keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit), controller.options);
+salaryStructureRouter.post('/preview', authorize(keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit), controller.preview);
 salaryStructureRouter.post('/', authorize(keys.create), controller.create);
 salaryStructureRouter.get('/:id', authorize(keys.view), controller.get);
 salaryStructureRouter.put('/:id', authorize(keys.edit), controller.update);

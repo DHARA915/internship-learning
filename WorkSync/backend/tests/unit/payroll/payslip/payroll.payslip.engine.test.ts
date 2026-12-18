@@ -1,66 +1,79 @@
 import { describe, expect, it } from 'vitest';
-import { computeHourlyPayslip, computePayslip, type EngineInput } from '../../../../src/services/payroll/payroll.payslip.engine.js';
+import { computeBreakup, type BreakupComponent } from '../../../../src/services/payroll/payroll.breakup.js';
+import { computeHourlyPayslip, computePayslip, type EngineComponent, type EngineInput } from '../../../../src/services/payroll/payroll.payslip.engine.js';
 
-const STANDARD = [
-  { name: 'House Rent Allowance', kind: 'allowance' as const, calc_type: 'percent_of_basic' as const, value: 40 },
-  { name: 'Special Allowance', kind: 'allowance' as const, calc_type: 'fixed' as const, value: 300 },
-  { name: 'Pension Contribution', kind: 'deduction' as const, calc_type: 'percent_of_basic' as const, value: 12 },
-  { name: 'Payroll Tax', kind: 'deduction' as const, calc_type: 'fixed' as const, value: 120 },
+/** Annual 600,000 → monthly 50,000, basic 50%: the agreed worked example. */
+const STRUCTURE: BreakupComponent[] = [
+  { name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40 },
+  { name: 'Conveyance Allowance', kind: 'allowance', calc_type: 'fixed', value: 1600 },
+  { name: 'Employer PF', kind: 'employer_contribution', calc_type: 'percent_of_basic', value: 12 },
+  { name: 'Employer Insurance', kind: 'employer_contribution', calc_type: 'fixed', value: 800 },
+  { name: 'Pension Contribution', kind: 'deduction', calc_type: 'percent_of_basic', value: 12 },
+  { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 200 },
 ];
-const input = (change: Omit<Partial<EngineInput>, 'contract'> & { contract?: Partial<EngineInput['contract']> } = {}): EngineInput => ({
-  components: STANDARD, calendarDays: 30, workingDays: 26, lossOfPayDays: 4, approvedOvertimeMinutes: 0, shiftHours: 8, overtimeMultiplier: 1.5, ...change,
+const input = (change: Omit<Partial<EngineInput>, 'contract'> & { contract?: Partial<EngineInput['contract']>; components?: BreakupComponent[] } = {}): EngineInput => ({
+  breakup: computeBreakup({ monthlyCtc: 50000, basicPercent: 50, components: change.components ?? STRUCTURE }),
+  calendarDays: 30, workingDays: 26, lossOfPayDays: 2, approvedOvertimeMinutes: 0, shiftHours: 8, overtimeMultiplier: 1.5,
+  ...Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'components' && key !== 'contract')),
   contract: {
-    wage: 6500, monthly_ctc: null, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: 0,
-    daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days', ...change.contract,
+    deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: 0,
+    daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'calendar_days', ...change.contract,
   },
 });
 
-describe('computePayslip', () => {
-  it('works the agreed example: basic 6500, 30 days, 4 loss-of-pay days → net 7633.33', () => {
-    const result = computePayslip(input());
-    expect(result).toMatchObject({ basic: 6500, allowances: 2900, gross: 9400, loss_of_pay: 866.67, deductions: 900, net: 7633.33, paid_days: 26 });
-  });
+const HOURLY_COMPONENTS: EngineComponent[] = [
+  { name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40 },
+  { name: 'Special Allowance', kind: 'allowance', calc_type: 'fixed', value: 300 },
+  { name: 'Pension Contribution', kind: 'deduction', calc_type: 'percent_of_basic', value: 12 },
+  { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120 },
+];
 
-  it('pays approved overtime on the hourly rate × the multiplier (5 h → 234.38)', () => {
-    const result = computePayslip(input({ approvedOvertimeMinutes: 300 }));
-    expect(result).toMatchObject({ hourly_rate: 31.25, overtime: 234.38, gross: 9634.38, net: 7867.71 });
-    expect(result.lines.find((line) => line.source === 'overtime')?.rule_text).toBe('5 h × 31.25 × 1.5');
-  });
-
-  it('has no loss-of-pay line without loss-of-pay days, and no overtime line without overtime', () => {
+describe('computePayslip (annual CTC)', () => {
+  it('splits an annual CTC of 600,000: fixed pay plus employer contributions is exactly the monthly CTC', () => {
     const result = computePayslip(input({ lossOfPayDays: 0 }));
-    expect(result.lines.map((line) => line.source)).toEqual(['basic', 'component', 'component', 'component', 'component']);
-    expect(result.net).toBe(8500);
-    expect(result.paid_days).toBe(30);
+    expect(result).toMatchObject({ monthly_ctc: 50000, basic: 25000, allowances: 21200, gross: 46200, employer_contributions: 3800, deductions: 3200, net: 43000 });
+    expect(result.gross + result.employer_contributions).toBe(50000);
+    expect(result.lines.find((line) => line.source === 'balancing')).toMatchObject({ name: 'Special Allowance', amount: 9600, kind: 'earning' });
   });
 
-  it('takes nothing off when the contract does not deduct loss of pay', () => {
-    expect(computePayslip(input({ contract: { deduct_leave_from_basic_pay: false } })).net).toBe(8500);
+  it('takes loss of pay from gross: 2 days of 46,200 ÷ 30 = 3,080 → net 39,920', () => {
+    const result = computePayslip(input());
+    expect(result).toMatchObject({ loss_of_pay: 3080, net: 39920, paid_days: 28 });
+  });
+
+  it('keeps employer contributions out of the net pay and shows them as their own lines', () => {
+    const result = computePayslip(input({ lossOfPayDays: 0 }));
+    expect(result.lines.filter((line) => line.kind === 'employer').map((line) => [line.name, line.amount])).toEqual([['Employer PF', 3000], ['Employer Insurance', 800]]);
+    expect(result.net).toBe(result.gross - result.deductions);
+  });
+
+  it('pays approved overtime on the hourly rate of the basic × the multiplier (5 h)', () => {
+    const result = computePayslip(input({ lossOfPayDays: 0, approvedOvertimeMinutes: 300 }));
+    // 25,000 ÷ 26 ÷ 8 = 120.19 per hour × 5 × 1.5
+    expect(result.hourly_rate).toBe(120.19);
+    expect(result.overtime).toBe(901.44);
+    expect(result.gross).toBe(47101.44);
+  });
+
+  it('works the daily amount from basic, gross, monthly CTC, or a fixed amount', () => {
+    expect(computePayslip(input({ contract: { daily_leave_amount_base: 'basic_pay' } })).loss_of_pay).toBe(1666.67);
+    expect(computePayslip(input({ contract: { daily_leave_amount_base: 'monthly_ctc' } })).loss_of_pay).toBe(3333.33);
+    const fixed = computePayslip(input({ lossOfPayDays: 2.5, contract: { calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 200 } }));
+    expect(fixed.loss_of_pay).toBe(500);
+    expect(fixed.lines.find((line) => line.source === 'loss_of_pay')?.rule_text).toBe('200 per day × 2.5 days');
   });
 
   it('divides by working days when the contract says so', () => {
-    expect(computePayslip(input({ contract: { daily_leave_amount_divisor: 'working_days' } })).loss_of_pay).toBe(1000);
+    expect(computePayslip(input({ contract: { daily_leave_amount_divisor: 'working_days' } })).loss_of_pay).toBe(3553.85);
   });
 
-  it('works the daily amount from gross or from monthly CTC', () => {
-    expect(computePayslip(input({ contract: { daily_leave_amount_base: 'gross_pay' } })).loss_of_pay).toBe(1253.33);
-    expect(computePayslip(input({ contract: { daily_leave_amount_base: 'monthly_ctc', monthly_ctc: 9000 } })).loss_of_pay).toBe(1200);
-  });
-
-  it('uses the fixed amount per day when daily calculation is off', () => {
-    const result = computePayslip(input({ lossOfPayDays: 2.5, contract: { calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 200 } }));
-    expect(result.loss_of_pay).toBe(500);
-    expect(result.lines.find((line) => line.source === 'loss_of_pay')?.rule_text).toBe('200 per day × 2.5 days');
-  });
-
-  it('works without a structure (basic pay only)', () => {
-    const result = computePayslip(input({ components: [], lossOfPayDays: 0 }));
-    expect(result).toMatchObject({ gross: 6500, deductions: 0, net: 6500 });
+  it('takes nothing off when the contract does not deduct loss of pay', () => {
+    expect(computePayslip(input({ contract: { deduct_leave_from_basic_pay: false } })).net).toBe(43000);
   });
 
   it('never takes more loss of pay than was earned', () => {
-    const result = computePayslip(input({ components: [], lossOfPayDays: 40 }));
-    expect(result.loss_of_pay).toBe(6500);
+    const result = computePayslip(input({ lossOfPayDays: 400, components: [] }));
+    expect(result.loss_of_pay).toBe(result.gross);
     expect(result.net).toBe(0);
   });
 
@@ -69,15 +82,20 @@ describe('computePayslip', () => {
     expect(computePayslip(input({ approvedOvertimeMinutes: 300, shiftHours: 0 })).overtime).toBe(0);
   });
 
-  it('rounds every line once to two decimals', () => {
-    const result = computePayslip(input({ contract: { wage: 1000.005 }, components: [{ name: 'Third', kind: 'allowance', calc_type: 'percent_of_basic', value: 33.33 }] }));
+  it('a structure with no components pays the basic and a Special Allowance that makes up the rest of the CTC', () => {
+    const result = computePayslip(input({ lossOfPayDays: 0, components: [] }));
+    expect(result).toMatchObject({ basic: 25000, allowances: 25000, gross: 50000, employer_contributions: 0, net: 50000 });
+  });
+
+  it('every line has at most two decimals', () => {
+    const result = computePayslip({ ...input({ lossOfPayDays: 1.5 }), breakup: computeBreakup({ monthlyCtc: 100000 / 12, basicPercent: 33.33, components: STRUCTURE }) });
     expect(result.lines.every((line) => Math.abs(line.amount * 100 - Math.round(line.amount * 100)) < 1e-9)).toBe(true);
   });
 });
 
 describe('computeHourlyPayslip', () => {
   const hourly = (change: Partial<Parameters<typeof computeHourlyPayslip>[0]> = {}) => computeHourlyPayslip({
-    hourlyRate: 25, components: STANDARD, calendarDays: 30, regularMinutes: 160 * 60, paidLeaveMinutes: 8 * 60, approvedOvertimeMinutes: 5 * 60, overtimeMultiplier: 1.5, ...change,
+    hourlyRate: 25, components: HOURLY_COMPONENTS, calendarDays: 30, regularMinutes: 160 * 60, paidLeaveMinutes: 8 * 60, approvedOvertimeMinutes: 5 * 60, overtimeMultiplier: 1.5, ...change,
   });
 
   it('works the agreed example: 160 h + 8 h paid leave + 5 h overtime → net 5,743.50', () => {

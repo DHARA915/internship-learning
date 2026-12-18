@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { FormField } from '@/components/common/form-field';
+import { KIND_LABEL, KIND_TONE } from '../constants/salaryComponent.options';
 import { describeValue } from '../../../shared/payroll.format';
 import { KIND_FILTER_OPTIONS } from '../constants/salaryStructure.options';
 import type { SalaryComponentCalcType, SalaryComponentKind } from '../types/salaryComponent.types';
 
 export interface PickableComponent { id: number; name: string; kind: SalaryComponentKind; calc_type: SalaryComponentCalcType; value: number; is_active: boolean }
 
-const GRID = 'grid grid-cols-[28px_minmax(0,1fr)_110px_150px] items-center gap-3 px-3';
-const KIND_LABEL = { allowance: 'Allowance', deduction: 'Deduction' } as const;
+const GRID = 'grid grid-cols-[28px_minmax(0,1fr)_170px_150px] items-center gap-3 px-3';
 
 interface SalaryComponentPickerProps {
   components: PickableComponent[];
@@ -53,14 +53,14 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
             value={allShown} onChange={toggleShown} />
           <span>Component</span><span>Type</span><span>Calculation</span>
         </div>
-        {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-text-soft">{components.length ? 'No components match your search.' : 'No allowances or deductions yet. Create them in the Allowances and Deductions tabs first.'}</p>}
+        {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-text-soft">{components.length ? 'No components match your search.' : 'No components yet. Create them in the Allowances, Deductions and Employer Contributions tabs first.'}</p>}
         {shown.map((component) => {
           const id = String(component.id);
           return (
             <div key={component.id} className={`${GRID} border-b border-border py-2 text-sm last:border-b-0 ${chosen.has(id) ? 'bg-primary/5' : ''}`}>
               <FormField type="checkbox" name={`component-${id}`} aria-label={`Use ${component.name}`} value={chosen.has(id)} onChange={() => toggle(id)} />
               <span className="truncate font-medium">{component.name}{!component.is_active && <Badge tone="neutral" size="xs" className="ml-2">Archived</Badge>}</span>
-              <span><Badge tone={component.kind === 'allowance' ? 'success' : 'danger'} size="xs">{KIND_LABEL[component.kind]}</Badge></span>
+              <span><Badge tone={KIND_TONE[component.kind]} size="xs">{KIND_LABEL[component.kind]}</Badge></span>
               <span className="text-text-soft">{describeValue(component.calc_type, component.value)}</span>
             </div>
           );

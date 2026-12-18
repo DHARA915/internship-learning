@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, Settings, SquarePen, Trash2 } from 'lucide-react';
+import { BreakupPanel } from '../../../shared/BreakupPanel';
 import { PageLoader } from '@/components/common/PageLoader';
-import { useSalaryStructure } from '@/hooks/queries/payroll/useSalaryStructures';
+import { useCtcPreview, useSalaryStructure } from '@/hooks/queries/payroll/useSalaryStructures';
 import { StructureComponentsList } from '../../configuration/components/StructureComponentsList';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
@@ -70,6 +71,7 @@ export default function ContractListPage() {
   const viewedData = viewed.data;
   // The Components tab shows what the contract's salary structure adds to and takes from its wage on every payslip.
   const structure = useSalaryStructure(viewedData?.salary_structure_id ?? null);
+  const monthlySplit = useCtcPreview(viewedData && viewedData.wage_type === 'monthly' && viewedData.annual_ctc && viewedData.salary_structure_id ? { annual_ctc: viewedData.annual_ctc, structure_id: viewedData.salary_structure_id } : null);
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -183,12 +185,12 @@ export default function ContractListPage() {
           ]}>
           {viewed.isPending ? <PageLoader inline /> : viewed.isError ? <p className="p-6 text-center text-destructive">{(viewed.error as Error).message}</p>
             : viewedData && viewTab === 'components' && (!viewedData.salary_structure_id
-              ? <p className="py-10 text-center text-xs text-muted-foreground">This contract has no salary structure, so its payslips are the contract wage only. Choose one when editing the contract.</p>
+              ? <p className="py-10 text-center text-xs text-muted-foreground">This contract has no salary structure, so its payslips have no allowances or deductions. Choose one when editing the contract.</p>
               : structure.isPending ? <PageLoader inline />
                 : structure.data && (
                   <div className="grid gap-3 py-4">
-                    <p className="text-xs text-text-soft">From the structure “{structure.data.name}”. Each amount is worked out on the contract wage when a payslip is made.</p>
-                    <StructureComponentsList lines={structure.data.lines} />
+                    <p className="text-xs text-text-soft">From the structure “{structure.data.name}”. {viewedData.wage_type === 'monthly' ? 'The monthly CTC is split like this on every payslip.' : 'Each amount is worked out on the hours pay when a payslip is made.'}</p>
+                    {viewedData.wage_type === 'monthly' ? <BreakupPanel breakup={monthlySplit.data} loading={monthlySplit.isFetching} /> : <StructureComponentsList lines={structure.data.lines} />}
                   </div>
                 ))}
         </RecordDetailDialog>

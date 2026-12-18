@@ -7,8 +7,23 @@ import type { SalaryStructure, SalaryStructureDetail, SalaryStructureListItem } 
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, payrollChanged } from './payroll.shared.js';
+import { computeBreakup, percentShareOfCtc, type Breakup } from './payroll.breakup.js';
+import { z } from 'zod';
 
 const keys = PERMISSION_KEYS.salaryStructure;
+
+/** The breakup as the API sends it (snake_case like every other response). */
+export const breakupBody = (breakup: Breakup) => ({
+  monthly_ctc: breakup.monthlyCtc, basic: breakup.basic, allowances: breakup.allowances, balancing: breakup.balancing, employer_contributions: breakup.employerContributions,
+  deductions: breakup.deductions, gross: breakup.gross, lines: breakup.lines, problem: breakup.problem,
+});
+
+const previewSchema = z.object({
+  annual_ctc: z.coerce.number({ error: 'Enter the annual CTC' }).positive('Enter the annual CTC').max(99_999_999_999, 'The annual CTC is too large'),
+  structure_id: z.coerce.number().int().positive().nullish().transform((id) => id ?? null),
+  basic_percent: z.coerce.number().gt(0).max(100).nullish().transform((percent) => percent ?? null),
+  component_ids: z.array(z.coerce.number().int().positive()).max(50).default([]),
+});
 
 async function findOr404(id: number): Promise<SalaryStructure> {
   const row = await repo.findById(id);
@@ -28,6 +43,18 @@ async function parse(body: unknown, exceptId?: number): Promise<SalaryStructureI
   const archived = choices.filter((choice) => !choice.is_active && !kept.has(choice.id));
   if (missing.length) throw invalid({ component_ids: 'An allowance or deduction you chose no longer exists. Reload the list and choose again.' });
   if (archived.length) throw invalid({ component_ids: `${archived.map((choice) => `"${choice.name}"`).join(', ')} ${archived.length === 1 ? 'is' : 'are'} archived. Choose active ones.` });
+  if (input.pay_type === 'hourly') {
+    const unfit = choices.filter((choice) => choice.kind === 'employer_contribution' || choice.calc_type === 'percent_of_ctc');
+    if (unfit.length) throw invalid({ component_ids: `${unfit.map((choice) => `"${choice.name}"`).join(', ')} cannot be used in an Hourly structure: an hourly wage has no CTC to take a share of. Choose fixed or % of basic ones.` });
+  } else {
+    const share = percentShareOfCtc(input.basic_percent ?? 0, choices);
+    if (share > 100) throw invalid({ component_ids: `The basic and the percent allowances and employer contributions already take ${share}% of the monthly CTC. Lower the basic or a percent so they fit within 100%.` });
+  }
+  if (exceptId) {
+    const other = input.pay_type === 'monthly' ? 'hourly' : 'monthly';
+    const blocking = await repo.contractsOfType(exceptId, other);
+    if (blocking) throw invalid({ pay_type: `${blocking} ${other} ${blocking === 1 ? 'contract uses' : 'contracts use'} this structure, so its pay type can't change. Create another structure instead.` });
+  }
   return input;
 }
 
@@ -49,7 +76,7 @@ export const salaryStructureService = {
       const own = lines.filter((line) => line.structure_id === structure.id);
       return {
         ...structure, contract_count: contractCounts.get(structure.id) ?? 0, component_count: own.length,
-        allowance_count: own.filter((line) => line.kind === 'allowance').length, deduction_count: own.filter((line) => line.kind === 'deduction').length,
+        allowance_count: own.filter((line) => line.kind === 'allowance').length, deduction_count: own.filter((line) => line.kind === 'deduction').length, employer_count: own.filter((line) => line.kind === 'employer_contribution').length,
       };
     });
   },
@@ -59,6 +86,21 @@ export const salaryStructureService = {
     const allowed = [keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit].some((key) => accessService.can(access, key));
     if (!allowed) throw AppError.forbidden();
     return repo.options();
+  },
+
+  /** The live breakup under a contract or structure form: the monthly CTC split by a saved structure, or by a basic percent and chosen components that are not saved yet. */
+  async preview(access: ResolvedAccess, body: unknown) {
+    const allowed = [keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit].some((key) => accessService.can(access, key));
+    if (!allowed) throw AppError.forbidden();
+    const input = previewSchema.parse(body);
+    const monthlyCtc = Math.round((input.annual_ctc / 12) * 100) / 100;
+    if (input.structure_id) {
+      const structure = await findOr404(input.structure_id);
+      const lines = await repo.lines([structure.id]);
+      return breakupBody(computeBreakup({ monthlyCtc, basicPercent: structure.basic_percent ?? 100, components: lines }));
+    }
+    const choices = await repo.componentsByIds(input.component_ids);
+    return breakupBody(computeBreakup({ monthlyCtc, basicPercent: input.basic_percent ?? 100, components: choices }));
   },
 
   /** One structure with its components and what uses it. */

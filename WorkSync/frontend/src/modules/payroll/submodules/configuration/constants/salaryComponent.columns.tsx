@@ -1,13 +1,14 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
+import { CALC_LABEL } from './salaryComponent.options';
 import { describeValue } from '../../../shared/payroll.format';
 import type { SalaryComponent } from '../types/salaryComponent.types';
 
 export const SALARY_COMPONENT_PRIMARY_COLUMN: DataTableColumn<SalaryComponent> = { key: 'name', header: 'Name', width: 240 };
 
 export const SALARY_COMPONENT_COLUMNS: DataTableColumn<SalaryComponent>[] = [
-  { key: 'calc_type', header: 'Calculation', width: 160, text: (row) => (row.calc_type === 'fixed' ? 'Fixed amount' : '% of basic pay') },
+  { key: 'calc_type', header: 'Calculation', width: 160, text: (row) => CALC_LABEL[row.calc_type] },
   { key: 'value', header: 'Value', width: 140, text: (row) => describeValue(row.calc_type, row.value) },
   { key: 'description', header: 'Description', width: 300, text: (row) => row.description ?? '-' },
   {

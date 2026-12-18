@@ -36,8 +36,8 @@ export function contractFilterSections(employeeLookups: ScopedLookups | undefine
       fields: [
         { key: 'start_from', label: 'Contract Start Date', type: 'dateRange', toKey: 'start_to' },
         { key: 'end_from', label: 'Contract End Date', type: 'dateRange', toKey: 'end_to' },
-        { key: 'wage_min', label: 'Contract Wage At Least', type: 'number', half: true, placeholder: '0' },
-        { key: 'wage_max', label: 'Contract Wage At Most', type: 'number', half: true, placeholder: '0' },
+        { key: 'wage_min', label: 'Monthly CTC / Hourly Wage At Least', type: 'number', half: true, placeholder: '0' },
+        { key: 'wage_max', label: 'Monthly CTC / Hourly Wage At Most', type: 'number', half: true, placeholder: '0' },
       ],
     },
   ];

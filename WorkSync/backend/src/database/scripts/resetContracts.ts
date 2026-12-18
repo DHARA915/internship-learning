@@ -1,6 +1,6 @@
 /* eslint-disable no-console -- a command-line script reports on the console */
 import { db } from '../../config/database.js';
-import { seed as seedContracts } from '../seeders/03_contracts.js';
+import { seed as seedContracts } from '../seeders/28_payroll_contracts.js';
 import { seed as seedStructures } from '../seeders/27_payroll_salary_structures.js';
 
 /**

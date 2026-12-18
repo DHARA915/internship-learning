@@ -16,8 +16,9 @@ vi.mock('@/hooks/queries/payroll/useSalaryComponents', () => ({
 }));
 vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
   useSalaryStructures: (params: unknown) => { state.params(params); return { data: state.rows, isPending: false, isError: false, error: null, refetch: vi.fn() }; },
+  useCtcPreview: () => ({ data: undefined, isFetching: false }),
   useSalaryStructure: () => ({ data: {
-    id: 1, name: 'Standard Employee', description: null, is_active: true, created_at: '', updated_at: '', used_in: [{ count: 2, label: 'contracts' }],
+    id: 1, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, created_at: '', updated_at: '', used_in: [{ count: 2, label: 'contracts' }],
     lines: [{ component_id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, component_active: true }],
   } }),
   useSalaryStructureMutations: () => ({
@@ -28,7 +29,7 @@ vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{reactElement}</MemoryRouter></QueryClientProvider>);
-const STRUCTURE = { id: 1, name: 'Standard Employee', description: null, is_active: true, contract_count: 31, component_count: 4, allowance_count: 2, deduction_count: 2, created_at: '2027-02-02T09:00:00Z', updated_at: '2027-02-02T09:00:00Z' };
+const STRUCTURE = { id: 1, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, employer_count: 0, is_active: true, contract_count: 31, component_count: 4, allowance_count: 2, deduction_count: 2, created_at: '2027-02-02T09:00:00Z', updated_at: '2027-02-02T09:00:00Z' };
 
 beforeEach(() => {
   vi.clearAllMocks();

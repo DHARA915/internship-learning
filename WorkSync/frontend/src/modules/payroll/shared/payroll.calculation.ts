@@ -3,9 +3,12 @@ import type { SalaryComponentCalcType } from '../submodules/configuration/types/
 /** Money is rounded once, to 2 decimals (half up). Mirrors the server's calculation file, so a preview always equals what the server works out. */
 export const roundMoney = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
 
-/** The amount of an allowance or deduction on a basic pay: a fixed one is its value, a percent is that share of the basic. */
-export const componentAmount = (basic: number, calcType: SalaryComponentCalcType, value: number) =>
-  roundMoney(calcType === 'fixed' ? value : (basic * value) / 100);
+/** The amount of a component: a fixed one is its value, a percent is that share of the basic pay or of the monthly CTC. */
+export const componentAmount = (basic: number, calcType: SalaryComponentCalcType, value: number, monthlyCtc = 0) => {
+  if (calcType === 'fixed') return roundMoney(value);
+  return roundMoney(((calcType === 'percent_of_ctc' ? monthlyCtc : basic) * value) / 100);
+};
 
-/** The basic pay the Allowance / Deduction form's example uses (the payslip example). It is only an example and is never saved. */
+/** The basic pay and monthly CTC the Allowance form's example uses. They are only an example and are never saved. */
 export const SAMPLE_BASIC = 6500;
+export const SAMPLE_MONTHLY_CTC = 13000;

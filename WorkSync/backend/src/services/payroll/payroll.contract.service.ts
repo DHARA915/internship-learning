@@ -1,3 +1,4 @@
+import { computeBreakup } from './payroll.breakup.js';
 import path from 'node:path';
 import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
@@ -19,7 +20,7 @@ const LABEL: Record<string, string> = {
 const EXPORT: [string, (contractListItem: ContractListItem) => unknown][] = [
   ['Contract', (contractListItem) => contractListItem.contract_name], ['Employee', (contractListItem) => contractListItem.employee_name], ['Badge ID', (contractListItem) => contractListItem.employee_badge_id],
   ['Start Date', (contractListItem) => contractListItem.contract_start_date], ['End Date', (contractListItem) => contractListItem.contract_end_date], ['Wage Type', (contractListItem) => LABEL[contractListItem.wage_type]],
-  ['Contract Wage', (contractListItem) => contractListItem.wage], 
+  ['Annual CTC', (contractListItem) => contractListItem.annual_ctc], ['Monthly CTC / Hourly Wage', (contractListItem) => contractListItem.wage],
   ['Salary Structure', (contractListItem) => contractListItem.salary_structure], ['Status', (contractListItem) => LABEL[contractListItem.contract_status]],
 ];
 
@@ -177,7 +178,7 @@ export const contractService = {
     const problem = await contractRepository.placementProblem(input.department_id, input.job_position_id, input.job_role_id);
     if (problem === 'position') errors.job_position_id = "This job position doesn't belong to the chosen department";
     if (problem === 'role') errors.job_role_id = "This job role doesn't belong to the chosen job position";
-    try { await this.checkStructure(input.salary_structure_id, currentStructureId); } catch (error) {
+    try { await this.checkStructure(input, currentStructureId); } catch (error) {
       if (error instanceof AppError && error.errors) Object.assign(errors, error.errors); else throw error;
     }
     if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
@@ -189,13 +190,21 @@ export const contractService = {
     if (clash) throw AppError.unprocessable('Please correct the highlighted fields', { contract_status: overlapMessage(clash) });
   },
 
-  /** The structure a contract names must exist and still be offered (a contract that already has an inactive one may keep it). */
-  async checkStructure(structureId: number | null | undefined, currentId: number | null) {
+  /**
+   * The structure a contract names must exist, still be offered (a contract that already has an inactive one may keep it) and match the wage type: a Monthly
+   * contract splits its CTC by a monthly structure, and the split must fit (basic + allowances + employer contributions can't be more than the monthly CTC).
+   */
+  async checkStructure(input: Pick<ContractInput, 'salary_structure_id' | 'wage_type' | 'annual_ctc'>, currentId: number | null) {
+    const structureId = input.salary_structure_id;
     if (!structureId) return;
+    const fail = (message: string) => AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: message });
     const structure = await salaryStructureRepository.findById(structureId);
-    if (!structure) throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: 'This salary structure no longer exists. Reload the list and choose again.' });
-    if (!structure.is_active && structureId !== currentId) {
-      throw AppError.unprocessable('Please correct the highlighted fields', { salary_structure_id: `"${structure.name}" is inactive. Choose an active structure.` });
+    if (!structure) throw fail('This salary structure no longer exists. Reload the list and choose again.');
+    if (!structure.is_active && structureId !== currentId) throw fail(`"${structure.name}" is inactive. Choose an active structure.`);
+    if (structure.pay_type !== input.wage_type) throw fail(`"${structure.name}" is a ${structure.pay_type} structure. Choose a ${input.wage_type} one.`);
+    if (input.wage_type === 'monthly' && input.annual_ctc) {
+      const breakup = computeBreakup({ monthlyCtc: input.annual_ctc / 12, basicPercent: structure.basic_percent ?? 100, components: await salaryStructureRepository.lines([structureId]) });
+      if (breakup.problem) throw AppError.unprocessable('Please correct the highlighted fields', { annual_ctc: breakup.problem });
     }
   },
 };

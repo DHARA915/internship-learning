@@ -4,7 +4,7 @@ import type { EngineContract } from '../../services/payroll/payroll.payslip.engi
 const DATE = (column: string, alias: string) => db.raw(`to_char(${column}, 'YYYY-MM-DD') as ${alias}`);
 
 export interface SourceContract extends EngineContract {
-  id: number; contract_name: string; contract_status: string; wage_type: 'monthly' | 'hourly'; hourly_wage: number | null;
+  id: number; contract_name: string; contract_status: string; wage_type: 'monthly' | 'hourly'; hourly_wage: number | null; wage: number; annual_ctc: number | null;
   contract_start_date: string; contract_end_date: string | null; shift_id: number | null; salary_structure_id: number | null;
 }
 export interface SourceAttendanceDay { date: string; is_validated: boolean; clock_status: string; worked_minutes: number; minimum_minutes: number; grace_minutes: number }
@@ -16,10 +16,10 @@ export const payslipSourceRepository = {
     const row = await db('employee_contracts').where({ employee_id: employeeId }).whereIn('contract_status', ['active', 'expired', 'terminated'])
       .andWhere('contract_start_date', '<=', to).andWhere((inner) => inner.whereNull('contract_end_date').orWhere('contract_end_date', '>=', from))
       .orderBy('contract_start_date', 'desc')
-      .first('id', 'contract_name', 'contract_status', 'wage_type', 'hourly_wage', 'wage', 'monthly_ctc', 'shift_id', 'salary_structure_id', 'deduct_leave_from_basic_pay',
+      .first('id', 'contract_name', 'contract_status', 'wage_type', 'hourly_wage', 'wage', 'annual_ctc', 'shift_id', 'salary_structure_id', 'deduct_leave_from_basic_pay',
         'calculate_daily_leave_amount', 'deduction_for_one_leave_amount', 'daily_leave_amount_base', 'daily_leave_amount_divisor',
         DATE('contract_start_date', 'contract_start_date'), DATE('contract_end_date', 'contract_end_date'));
-    return row && { ...row, wage: Number(row.wage), hourly_wage: row.hourly_wage === null ? null : Number(row.hourly_wage), monthly_ctc: row.monthly_ctc === null ? null : Number(row.monthly_ctc), deduction_for_one_leave_amount: Number(row.deduction_for_one_leave_amount) };
+    return row && { ...row, wage: Number(row.wage), hourly_wage: row.hourly_wage === null ? null : Number(row.hourly_wage), annual_ctc: row.annual_ctc === null ? null : Number(row.annual_ctc), deduction_for_one_leave_amount: Number(row.deduction_for_one_leave_amount) };
   },
 
   async companyOf(employeeId: number): Promise<number | null> {
