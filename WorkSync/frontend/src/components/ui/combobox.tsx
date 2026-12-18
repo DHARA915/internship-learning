@@ -1,6 +1,6 @@
 import { forwardRef, useId, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, Plus, X } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 import { Button } from './button';
@@ -105,7 +105,7 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
             aria-activedescendant={open && active < count ? `${listId}-${active}` : undefined}
             aria-label={aria['aria-label']}
             autoComplete="off"
-            className={cn(fieldVariants({ look, state }), selected && !open && 'placeholder:text-foreground', disabled && 'cursor-default opacity-60')}
+            className={cn(fieldVariants({ look, state }), 'pr-8', selected && !open && 'placeholder:text-foreground', disabled && 'cursor-default opacity-60')}
             placeholder={selected?.label ?? placeholder}
             value={open ? query : ''}
             onChange={(event) => { setQuery(event.target.value); setActive(0); if (!open) setOpen(true); }}
@@ -117,10 +117,11 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
           {selected && clearable && !disabled && (
             <Button variant="bare" type="button" aria-label="Clear selection" tabIndex={-1}
               onClick={() => { onChange(''); input.current?.focus(); }}
-              className="absolute inset-y-0 right-1.5 grid place-items-center text-muted-foreground hover:text-foreground">
+              className="absolute inset-y-0 right-7 grid place-items-center text-muted-foreground hover:text-foreground">
               <X className="size-3.5" />
             </Button>
           )}
+          <ChevronDown aria-hidden="true" className={cn('pointer-events-none absolute right-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </div>
       </Popover.Anchor>
       <Popover.Portal>
