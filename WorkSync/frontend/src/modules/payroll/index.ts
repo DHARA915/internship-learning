@@ -4,6 +4,8 @@ export { salaryComponentService } from './submodules/configuration/services/sala
 export type {
   SalaryComponent, SalaryComponentBody, SalaryComponentDetail, SalaryComponentKind, SalaryComponentParams,
 } from './submodules/configuration/types/salaryComponent.types';
+export { payrollSettingService } from './submodules/configuration/services/payrollSetting.service';
+export type { PayrollSettings, PayrollSettingsBody } from './submodules/configuration/types/payrollSetting.types';
 export { salaryStructureService } from './submodules/configuration/services/salaryStructure.service';
 export type {
   SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureOption, SalaryStructureParams,

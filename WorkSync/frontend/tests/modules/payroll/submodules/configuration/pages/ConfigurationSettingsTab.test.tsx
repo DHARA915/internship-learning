@@ -1,0 +1,64 @@
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ConfigurationPage from '@/modules/payroll/submodules/configuration/pages/ConfigurationPage';
+import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
+
+const state = vi.hoisted(() => ({ grants: new Set<string>(), save: vi.fn(), settings: { data: { overtime_multiplier: 1.5, updated_at: '' }, isPending: false } }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => state.grants.has(key) }) }));
+vi.mock('@/hooks/queries/payroll/useSalaryComponents', () => ({
+  useSalaryComponents: () => ({ data: [], isPending: false, isError: false, error: null, refetch: vi.fn() }),
+  useSalaryComponentMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, setActive: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+}));
+vi.mock('@/hooks/queries/payroll/usePayrollSettings', () => ({
+  usePayrollSettings: () => state.settings,
+  usePayrollSettingsMutation: () => ({ mutate: state.save, isPending: false }),
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{reactElement}</MemoryRouter></QueryClientProvider>);
+const openSettings = () => userEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+
+beforeEach(() => { vi.clearAllMocks(); state.grants = new Set([P.salaryComponent.view, P.payrollSetting.view, P.payrollSetting.edit]); });
+
+describe('Payroll Configuration: Settings tab', () => {
+  it('shows the tab only to someone who may view the settings', () => {
+    state.grants = new Set([P.salaryComponent.view]);
+    render(<ConfigurationPage />);
+    expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+
+  it('shows the current multiplier and saves a changed one as a number', async () => {
+    render(<ConfigurationPage />);
+    await openSettings();
+    const field = screen.getByLabelText(/Overtime Pay Multiplier/);
+    expect(field).toHaveValue(1.5);
+    await userEvent.clear(field);
+    await userEvent.type(field, '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(state.save).toHaveBeenCalledWith({ overtime_multiplier: 2 }, expect.anything()));
+  });
+
+  it('asks for a valid value under the field and sends nothing', async () => {
+    render(<ConfigurationPage />);
+    await openSettings();
+    const field = screen.getByLabelText(/Overtime Pay Multiplier/);
+    await userEvent.clear(field);
+    await userEvent.type(field, '9');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/cannot be above 5/)).toBeInTheDocument();
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
+  it('a viewer without edit permission sees the value locked and no Save button', async () => {
+    state.grants = new Set([P.salaryComponent.view, P.payrollSetting.view]);
+    render(<ConfigurationPage />);
+    await openSettings();
+    expect(screen.getByLabelText(/Overtime Pay Multiplier/)).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+});

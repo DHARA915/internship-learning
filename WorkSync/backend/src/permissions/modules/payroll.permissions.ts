@@ -5,6 +5,7 @@ const { features, feature, keysOf } = moduleHelpers('payroll');
 feature('Contracts', 'contract', 'Contracts', ['view', 'create', 'edit', 'delete', 'export']);
 feature('Salary Structures', 'salary_structure', 'Salary Structures (bundles of allowances and deductions that contracts use)', ['view', 'create', 'edit', 'delete']);
 feature('Configuration', 'salary_component', 'Allowances and Deductions (the amounts a salary structure is made of)', ['view', 'create', 'edit', 'delete']);
+feature('Settings', 'payroll_setting', 'Payroll Settings (company-wide payroll choices such as the overtime multiplier)', ['view', 'edit']);
 
 const PAYROLL_KEYS = {
   contract: {
@@ -17,6 +18,7 @@ const PAYROLL_KEYS = {
   salaryComponent: {
     view: 'payroll.salary_component.view', create: 'payroll.salary_component.create', edit: 'payroll.salary_component.edit', delete: 'payroll.salary_component.delete',
   },
+  payrollSetting: { view: 'payroll.payroll_setting.view', edit: 'payroll.payroll_setting.edit' },
 } as const;
 
 export const payrollPermissions: ModuleDef<typeof PAYROLL_KEYS> = {
@@ -26,7 +28,7 @@ export const payrollPermissions: ModuleDef<typeof PAYROLL_KEYS> = {
   keys: PAYROLL_KEYS,
   defaultGrants: {
     employee: grant('own', [PAYROLL_KEYS.contract.view]),
-    hr_executive: grant('all', [...keysOf('contract', ['view', 'create', 'edit', 'export']), ...keysOf('salary_component', ['view']), ...keysOf('salary_structure', ['view'])]),
-    hr_manager: grant('all', [...keysOf('contract'), ...keysOf('salary_component'), ...keysOf('salary_structure')]),
+    hr_executive: grant('all', [...keysOf('contract', ['view', 'create', 'edit', 'export']), ...keysOf('salary_component', ['view']), ...keysOf('salary_structure', ['view']), ...keysOf('payroll_setting', ['view'])]),
+    hr_manager: grant('all', [...keysOf('contract'), ...keysOf('salary_component'), ...keysOf('salary_structure'), ...keysOf('payroll_setting')]),
   },
 };

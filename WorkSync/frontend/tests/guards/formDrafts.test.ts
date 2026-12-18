@@ -9,6 +9,7 @@ const NOT_DRAFTED = new Map<string, string>([
   ['modules/auth/components/LoginForm.tsx', 'sign-in: a password must never be kept'],
   ['modules/auth/pages/ChangePasswordPage.tsx', 'passwords must never be kept'],
   ['components/common/ActionDialog.tsx', 'the confirmation reason box of a decision, not a record being created'],
+  ['modules/payroll/submodules/configuration/components/PayrollSettingsPanel.tsx', 'edits the one settings row; never creates'],
   ['modules/assets/submodules/assets/components/AssetItemFormDialog.tsx', 'edits an existing unit (serial, status); never creates'],
   ['modules/assets/submodules/request-allocation/components/ApproveRequestDialog.tsx', 'a decision on an existing request, not a record being created'],
   ['modules/employee/submodules/employees/components/profile/DocumentsTab.tsx', 'upload dialog: the only thing worth keeping is the file, which is never stored'],

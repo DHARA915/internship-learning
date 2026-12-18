@@ -1,0 +1,53 @@
+import { useEffect, type ReactNode } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
+import { usePayrollSettings, usePayrollSettingsMutation } from '@/hooks/queries/payroll/usePayrollSettings';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { Button } from '@/components/ui/button';
+import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { OVERTIME_MULTIPLIER_MAX, OVERTIME_MULTIPLIER_MIN, payrollSettingSchema, type PayrollSettingValues } from '../schemas/payrollSetting.schema';
+
+/**
+ * Payroll → Configuration → Settings tab: choices that apply to every payslip. Today that is the overtime multiplier.
+ * The HR executive reads it; the HR manager and Admin change it. An edit-only form, so it keeps no draft.
+ */
+export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
+  const { can } = usePermission();
+  const canEdit = can(P.payrollSetting.edit);
+  const settings = usePayrollSettings();
+  const save = usePayrollSettingsMutation();
+  useLiveRefresh(LIVE_TOPICS.payroll, queryKeys.payroll.settings(), true);
+  const { control, handleSubmit, reset, setError } = useForm<PayrollSettingValues>({
+    resolver: zodResolver(payrollSettingSchema), defaultValues: { overtime_multiplier: '' }, mode: 'onTouched',
+  });
+  useEffect(() => { if (settings.data) reset({ overtime_multiplier: String(settings.data.overtime_multiplier) }); }, [settings.data, reset]);
+
+  const submit = handleSubmit((values) => {
+    save.mutate({ overtime_multiplier: Number(values.overtime_multiplier) }, {
+      onSuccess: () => toast.success('Payroll settings saved. They apply to payslips made from now on.'),
+      onError: (error) => { setServerErrors(error, setError); toast.error(error.message); },
+    });
+  });
+
+  return (
+    <div>
+      {tabs}
+      <section aria-label="Payroll settings" className="max-w-xl rounded-2xl bg-card px-5 py-5 shadow-card">
+        <h2 className="text-base font-semibold text-text-strong">Payroll Settings</h2>
+        <p className="mt-1 text-sm text-text-soft">Choices that apply to every payslip.</p>
+        {settings.isPending ? <p className="mt-4 text-sm text-text-soft">Loading…</p> : (
+          <form className="mt-4 grid gap-4" noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+            <ControlledField control={control} name="overtime_multiplier" type="number" id="ps-overtime" label="Overtime Pay Multiplier" required disabled={!canEdit}
+              min={OVERTIME_MULTIPLIER_MIN} max={OVERTIME_MULTIPLIER_MAX} step={0.01} placeholder="1.5"
+              helperText="Approved overtime hours are paid at the hourly rate × this number (basic ÷ working days ÷ shift hours). 1.5 means time and a half. From 1 to 5." />
+            {canEdit && <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button></div>}
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}
