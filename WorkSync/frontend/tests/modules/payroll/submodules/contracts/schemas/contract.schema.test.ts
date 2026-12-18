@@ -26,7 +26,7 @@ describe('contract form rules (mirror the server)', () => {
 
   it('needs an end date once expired or terminated, and not before the start', () => {
     expect(problems({ ...valid(), contract_status: 'expired' }).contract_end_date).toMatch(/needs an end date/);
-    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-04-01' }).contract_end_date).toMatch(/before the start/);
+    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-04-30' }).contract_end_date).toMatch(/before the start/);
   });
 
   it('an hourly contract needs the hourly wage, not a basic salary, and none of the monthly loss-of-pay rules', () => {
@@ -45,5 +45,13 @@ describe('contract form rules (mirror the server)', () => {
     expect(problems({ ...valid(), calculate_daily_leave_amount: false, deduction_for_one_leave_amount: '0' }).deduction_for_one_leave_amount).toBeDefined();
     expect(problems({ ...valid(), calculate_daily_leave_amount: false, deduction_for_one_leave_amount: '7000' }).deduction_for_one_leave_amount).toMatch(/more than the basic/);
     expect(problems({ ...valid(), monthly_ctc: '100' }).monthly_ctc).toMatch(/less than/);
+  });
+
+  it('contracts cover whole months: the start is the 1st, an end is a month\'s last day, no end renews every month', () => {
+    expect(problems({ ...valid(), contract_start_date: '2026-05-15' }).contract_start_date).toMatch(/1st of a month/);
+    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-07-30' }).contract_end_date).toMatch(/last day of a month/);
+    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-07-31' })).toEqual({});
+    expect(problems({ ...valid(), contract_start_date: '2028-02-01', contract_end_date: '2028-02-29' })).toEqual({}); // leap year
+    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '' })).toEqual({});
   });
 });

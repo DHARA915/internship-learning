@@ -4,12 +4,14 @@ import type { Knex } from 'knex';
 const NO_STRUCTURE_NOTE = 'Basic pay only (no salary structure).';
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
+/** The 1st of the month `count` months after the month of `date` (negative = before). */
+const addMonthsStart = (date: string, count: number) => iso(new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + count, 1)));
 const addDays = (date: string, days: number) => { const value = new Date(`${date}T00:00:00Z`); value.setUTCDate(value.getUTCDate() + days); return iso(value); };
 
 /**
  * Demo contracts built from each employee's work information (development only; idempotent: only when there are no contracts yet).
  * Most employees get one Active monthly contract from their joining date; a few are shaped to show what the payslip does with them:
- * a clean split (Expired, then a new Active one the next day), one that ended mid-last-month, one that started mid-last-month,
+ * a clean split (Expired on a month's last day, then a new Active one on the 1st), one that ended with last month, one that started last month,
  * a Draft, an hourly one (paid for the hours worked), a different shift/work type from the employee's, one with no structure, and one employee with no contract.
  * Loss-of-pay settings rotate through every combination the payslip supports.
  */
@@ -25,14 +27,15 @@ export async function seed(knex: Knex): Promise<void> {
   const today = new Date();
   const lastMonthStart = iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)));
   const lastMonthEnd = addDays(iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))), -1);
-  const midLastMonth = addDays(lastMonthStart, 14);
+  const thisMonthStart = iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)));
   const [otherShift, otherWorkType] = await Promise.all([knex('shifts').orderBy('id', 'desc').first('id'), knex('work_types').orderBy('id', 'desc').first('id')]);
 
   const rows: Record<string, unknown>[] = [];
   employees.forEach((employee, index) => {
     if (index === employees.length - 1 && employees.length > 12) return; // one employee with no contract
     const name = `${employee.first_name} ${employee.last_name ?? ''}`.trim();
-    const joined: string = employee.date_joining ? iso(new Date(employee.date_joining)) : '2024-01-01';
+    // Contracts cover whole months, so the first one starts on the 1st of the month the employee joined.
+    const joined = `${(employee.date_joining ? iso(new Date(employee.date_joining)) : '2024-01-01').slice(0, 7)}-01`;
     const wage = 4000 + ((index * 750) % 6000) + (index % 2 ? 500 : 0);
     const lopOptions = [
       { calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days' },
@@ -54,12 +57,15 @@ export async function seed(knex: Knex): Promise<void> {
     else if (index === 3 && joined < lastMonthStart) {
       rows.push({ ...base, contract_name: `${name} — Probation`, contract_status: 'expired', contract_end_date: addDays(lastMonthStart, -1), wage: Math.round(wage * 0.85), monthly_ctc: null, ...lop, calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay' });
       rows.push({ ...base, contract_name: `${name} — Confirmed`, contract_start_date: lastMonthStart });
-    } else if (index === 5) rows.push({ ...base, contract_name: `${name} — Fixed term`, contract_status: 'expired', contract_end_date: midLastMonth > joined ? midLastMonth : lastMonthEnd });
-    else if (index === 7) rows.push({ ...base, contract_name: `${name} — Mid-month start`, contract_start_date: midLastMonth > joined ? midLastMonth : joined });
-    else if (index === 9) rows.push({ ...base, contract_name: `${name} — Renewal (draft)`, contract_status: 'draft', contract_start_date: iso(today) > joined ? iso(today) : joined });
+    } else if (index === 5) rows.push({ ...base, contract_name: `${name} — Fixed term`, contract_status: 'expired', contract_end_date: lastMonthEnd }); // ended with last month: its last payslip is last month's
+    else if (index === 7) rows.push({ ...base, contract_name: `${name} — Started last month`, contract_start_date: lastMonthStart > joined ? lastMonthStart : joined });
+    else if (index === 9) rows.push({ ...base, contract_name: `${name} — Renewal (draft)`, contract_status: 'draft', contract_start_date: thisMonthStart > joined ? thisMonthStart : joined });
     else if (index === 12) rows.push({ ...base, contract_name: `${name} — Hourly`, wage_type: 'hourly', wage: 25, hourly_wage: 25, monthly_ctc: null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
     else if (index === 13) rows.push({ ...base, contract_name: `${name} — Basic only`, note: NO_STRUCTURE_NOTE });
-    else rows.push(base);
+    else if (index === 15 && joined <= addMonthsStart(thisMonthStart, -3)) {
+      // A three-month fixed term (Sep–Nov): one payslip for each of its months, none after it.
+      rows.push({ ...base, contract_name: `${name} — Fixed term (3 months)`, contract_status: 'expired', contract_start_date: addMonthsStart(thisMonthStart, -3), contract_end_date: lastMonthEnd });
+    } else rows.push(base);
   });
   await knex('employee_contracts').insert(rows);
 }

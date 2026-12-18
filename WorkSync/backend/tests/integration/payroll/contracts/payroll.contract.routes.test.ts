@@ -157,7 +157,7 @@ describe('/api/contracts', () => {
     const res = await agent.post('/api/contracts').send(CONTRACT);
     expect(res.status).toBe(422);
     expect(res.body.errors.job_position_id).toMatch(/department/);
-    expect(res.body.errors.contract_start_date).toMatch(/before the employee joined/);
+    expect(res.body.errors.contract_start_date).toMatch(/before the month the employee joined/);
     expect(repo.create).not.toHaveBeenCalled();
   });
 
@@ -207,5 +207,31 @@ describe('/api/contracts', () => {
     repo.findById.mockResolvedValue({ id: 7 } as never);
     await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, pay_frequency: 'weekly' });
     expect(repo.create.mock.calls.at(-1)![0]).toMatchObject({ pay_frequency: 'monthly' });
+  });
+
+  it('contracts cover whole months: the start is the 1st, an end date is a month\'s last day', async () => {
+    const agent = await signedIn();
+    const mid = await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2024-01-15' });
+    expect(mid.body.errors.contract_start_date).toMatch(/1st of a month/);
+    const badEnd = await agent.post('/api/contracts').send({ ...CONTRACT, contract_end_date: '2024-03-30' });
+    expect(badEnd.body.errors.contract_end_date).toMatch(/last day of a month/);
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts an open-ended contract (renews every month) and a fixed term of whole months', async () => {
+    repo.create.mockResolvedValue(8);
+    repo.findById.mockResolvedValue({ id: 8 } as never);
+    const agent = await signedIn();
+    expect((await agent.post('/api/contracts').send(CONTRACT)).status).toBe(201);
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2027-01-01', contract_end_date: '2027-03-31' })).status).toBe(201);
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2028-02-01', contract_end_date: '2028-02-29' })).status).toBe(201); // a leap-year February
+  });
+
+  it('allows a start on the 1st of the month the employee joined, even if they joined later that month', async () => {
+    repo.joiningDate.mockResolvedValue('2024-01-18');
+    repo.create.mockResolvedValue(9);
+    repo.findById.mockResolvedValue({ id: 9 } as never);
+    expect((await (await signedIn()).post('/api/contracts').send(CONTRACT)).status).toBe(201);
+    repo.joiningDate.mockResolvedValue(null);
   });
 });

@@ -158,7 +158,7 @@ export const contractService = {
 
   /**
    * Everything about a contract that needs the database, checked together so the person sees every problem at once: the employee and structure exist,
-   * the job position follows the department (and the role the position), the contract doesn't start before the employee joined, and its period
+   * the job position follows the department (and the role the position), the contract doesn't start before the month the employee joined, and its period
    * doesn't overlap another contract of theirs that counts for pay (a payslip must find exactly one contract for a month).
    */
   async checkTerms(input: ContractInput, exceptId?: number, currentStructureId: number | null = null) {
@@ -166,7 +166,9 @@ export const contractService = {
     if (!(await employeeRepository.exists(input.employee_id))) errors.employee_id = 'Employee not found';
     else {
       const joining = await contractRepository.joiningDate(input.employee_id);
-      if (joining && input.contract_start_date < joining) errors.contract_start_date = `The contract can't start before the employee joined (${joining})`;
+      // Contracts start on the 1st, so the earliest start is the first day of the month the employee joined.
+      const earliest = joining ? `${joining.slice(0, 7)}-01` : null;
+      if (earliest && input.contract_start_date < earliest) errors.contract_start_date = `The contract can't start before the month the employee joined (${joining}): the earliest start is ${earliest}`;
       if (input.contract_status !== 'draft') {
         const clash = (await contractRepository.overlapping(input.employee_id, input.contract_start_date, input.contract_end_date, exceptId))[0];
         if (clash) errors.contract_start_date ||= overlapMessage(clash);

@@ -60,7 +60,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   if (end >= today) return skip(employeeId, month, `${month} is not finished yet. Payslips are made after the month ends.`);
 
   const contract = await source.contractForMonth(employeeId, start, end);
-  if (!contract) return skip(employeeId, month, 'No active, expired or terminated contract covers this month.');
+  if (!contract) return skip(employeeId, month, 'No active, expired or terminated contract covers this month. A contract covers whole months: check its start and end dates.');
 
   const [companyId, weeklyOffs, holidays, attendance, leave, settings, shiftMinutes] = await Promise.all([
     source.companyOf(employeeId), leaveAttendanceRepository.weeklyOffs(), leaveAttendanceRepository.holidaysForAll(), source.attendanceDays(employeeId, start, end),

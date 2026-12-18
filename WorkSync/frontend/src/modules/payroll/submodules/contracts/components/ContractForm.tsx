@@ -11,12 +11,13 @@ import { useSalaryStructureOptions } from '@/hooks/queries/payroll/useSalaryStru
 import { Button } from '@/components/ui/button';
 import { type ComboboxOption } from '@/components/ui/combobox';
 import { FieldWrapper, FormField } from '@/components/common/form-field';
-import { contractFormSchema, emptyContractForm, type ContractFormValues } from '../schemas/contract.schema';
+import { contractFormSchema, emptyContractForm, firstOfMonth, type ContractFormValues } from '../schemas/contract.schema';
 import { toContractFormValues } from '../services/contract.service';
 import {
   CONTRACT_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS,
   WAGE_TYPE_OPTIONS, WAGE_UNIT,
 } from '../constants/contract.options';
+import { coverageNote } from '../utils/contractMonths';
 import type { Contract, ContractDetail, DocumentChange, EmployeeContractDefaults } from '../types/contract.types';
 import { DocumentDrop } from './DocumentDrop';
 
@@ -29,8 +30,8 @@ const HELP = {
   employee: 'Choosing an employee fills department, job position, role, shift, work type and start date from their work information. You can change them: the contract is what payroll uses.',
   shift: 'Working hours per day come from this shift. They set the hourly rate used to pay overtime on the payslip.',
   workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
-  start: 'The first day this contract applies, not before the employee joined. Days of a month outside the contract are unpaid on the payslip.',
-  end: 'The last day it applies. Leave empty for an open-ended contract. It is also what the Employee profile shows as contract end date.',
+  start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
+  end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
   ctc: 'Total monthly cost to company (information only, not less than the basic salary). Required when loss of pay is worked out from it.',
   structure: 'The allowances and deductions applied to this wage on the payslip. Leave empty for basic pay only.',
@@ -90,13 +91,15 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       const set = (name: Path, value: string | number | null) => setValue(name, value === null ? '' : String(value), { shouldDirty: true });
       set('department_id', info.department_id); set('job_position_id', info.job_position_id); set('job_role_id', info.job_role_id);
       set('shift_id', info.shift_id); set('work_type_id', info.work_type_id);
-      if (info.date_joining) set('contract_start_date', info.date_joining);
+      if (info.date_joining) set('contract_start_date', firstOfMonth(info.date_joining));
       if (!form.getValues('contract_name')) set('contract_name', `${label} — ${(info.date_joining ?? form.getValues('contract_start_date')).slice(0, 4)}`);
     } catch (error) { toast.error((error as Error).message); }
   };
   const wageType = watch('wage_type');
   const hourly = wageType === 'hourly';
   const statusValue = watch('contract_status');
+  const startDate = watch('contract_start_date');
+  const endDate = watch('contract_end_date');
   const baseKind = watch('daily_leave_amount_base');
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
@@ -203,6 +206,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {select('employee_id', 'Employee', options.employees, { required: true, help: HELP.employee, after: (value) => void pickEmployee(value, (options.employees.find((option) => option.value === value)?.label ?? '').replace(/\s*\([^)]*\)\s*$/, '')) })}
           {text('contract_start_date', 'Contract start date', { required: true, type: 'date', help: HELP.start })}
           {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
+          {coverageNote(startDate, endDate) && <p role="note" className="text-xs text-text-soft sm:col-span-2">{coverageNote(startDate, endDate)}</p>}
           {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true })}
           {hourly
             ? text('hourly_wage', `Hourly Wage (${WAGE_UNIT.hourly})`, { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })
