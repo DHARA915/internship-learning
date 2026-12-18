@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Download, Settings, SquarePen, Trash2 } from 'lucide-react';
+import { PageLoader } from '@/components/common/PageLoader';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
-import { fetchContractIds, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
+import { fetchContractIds, useContract, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
 import { contractListActions as A, DEFAULT_CONTRACT_FILTERS } from '@/store/slices/payroll/contractList.slice';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
@@ -24,7 +26,8 @@ import { contractFilterSections } from '../constants/filters';
 import { STATUS_ORDER, STATUS_STYLE } from '../constants/contract.status';
 import { contractService } from '../services/contract.service';
 import { ContractFormDialog } from '../components/ContractFormDialog';
-import { ContractDetailDialog } from '../components/ContractDetailDialog';
+import { ContractIntro, type ContractTab } from '../components/ContractIntro';
+import { contractFacts, contractHeading } from '../constants/contract.detail';
 import type { ContractFilters, ContractListItem, ContractSortKey, ContractStatus } from '../types/contract.types';
 
 type Confirm = { ids: number[]; name?: string } | null;
@@ -52,7 +55,7 @@ export default function ContractListPage() {
   const mutations = useContractMutations();
   const { can, isSelf, isSuperAdmin } = usePermission();
   // Nobody changes their own contract (separation of duties), so own rows get no edit / delete.
-  const canChange = (key: string, contractListItem: ContractListItem) => can(key) && (isSuperAdmin || !isSelf(contractListItem.employee_id));
+  const canChange = (key: string, contractListItem: { employee_id: number }) => can(key) && (isSuperAdmin || !isSelf(contractListItem.employee_id));
   const canEdit = can(P.contract.edit);
   const canDelete = can(P.contract.delete);
   const canExport = can(P.contract.export);
@@ -60,6 +63,9 @@ export default function ContractListPage() {
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [formTarget, setFormTarget] = useState<number | 'new' | null>(null);
   const [viewId, setViewId] = useState<number | null>(null);
+  const [viewTab, setViewTab] = useState<ContractTab>('terms');
+  const viewed = useContract(viewId ?? undefined);
+  const viewedData = viewed.data;
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -161,9 +167,20 @@ export default function ContractListPage() {
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Contracts" sections={sections} values={filterValues} onApply={applyFilters} />
       <ContractFormDialog target={formTarget} onClose={() => setFormTarget(null)} />
-      <ContractDetailDialog id={viewId} ids={rows.map((row) => row.id)} onNavigate={setViewId} onClose={() => setViewId(null)}
-        onEdit={canEdit ? (id) => { setViewId(null); setFormTarget(id); } : undefined}
-        onDelete={canDelete ? (contractDetail) => setConfirm({ ids: [contractDetail.id], name: contractDetail.contract_name }) : undefined} />
+      {viewId !== null && (
+        <RecordDetailDialog title={viewedData?.contract_name ?? 'Contract'} size="lg" layout="table" actionsLayout="rowAuto" onClose={() => setViewId(null)}
+          nav={{ ids: rows.map((row) => row.id), current: viewId, onNavigate: setViewId }}
+          heading={viewedData && contractHeading(viewedData)}
+          intro={viewedData && <ContractIntro data={viewedData} tab={viewTab} onTab={setViewTab} />}
+          facts={viewedData && viewTab === 'terms' ? contractFacts(viewedData) : undefined}
+          actions={viewedData && [
+            canEdit && canChange(P.contract.edit, viewedData) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
+            canDelete && canChange(P.contract.delete, viewedData) && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [viewedData.id], name: viewedData.contract_name }) },
+          ]}>
+          {viewed.isPending ? <PageLoader inline /> : viewed.isError ? <p className="p-6 text-center text-destructive">{(viewed.error as Error).message}</p>
+            : viewedData && viewTab === 'components' && <p className="py-10 text-center text-xs text-muted-foreground">No allowances or deductions are linked to this contract yet.</p>}
+        </RecordDetailDialog>
+      )}
       <ActionDialog open={!!confirm} busy={mutations.remove.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
         message={confirm && `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} contracts`}? This cannot be undone.`} />
     </ListPage>

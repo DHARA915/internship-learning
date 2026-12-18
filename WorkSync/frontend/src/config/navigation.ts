@@ -74,7 +74,7 @@ export const NAVIGATION: NavItem[] = [
     icon: Wallet,
     children: [
       { label: 'Payslips', to: '/payroll/view-payslip', match: ['/payroll/generate-payslip', '/payroll/payslip'], permission: P.payslip.view },
-      { label: 'Contracts', to: '/payroll/view-contract', match: ['/payroll/create-contract', '/payroll/update-contract'], permission: P.contract.view },
+      { label: 'Contracts', to: '/payroll/view-contract', permission: P.contract.view },
       { label: 'Configuration', to: '/payroll/payroll-settings-view', permission: [P.salaryComponent.view, P.salaryStructure.view, P.payrollSetting.view] },
     ],
   },
