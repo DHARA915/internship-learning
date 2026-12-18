@@ -37,7 +37,8 @@ export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
   return (
     <div>
       <PageTitle value="Payroll Configuration" />
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      {/* Same height as the other tabs' title bar (their search box and Create button), so the heading and tabs do not jump when switching tabs. */}
+      <div className="mb-6 flex min-h-[38px] flex-wrap items-center justify-between gap-3">
         <h1 className="text-lg font-semibold">Payroll Configuration</h1>
       </div>
       {tabs}
