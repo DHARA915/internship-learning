@@ -21,7 +21,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const tick = (name: string) => userEvent.click(screen.getByRole('checkbox', { name: `Use ${name}` }));
-const listed = () => screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'));
+const listed = () => screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label')).filter((label) => label?.startsWith('Use '));
 
 beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); state.detail = undefined; });
 
@@ -59,10 +59,13 @@ describe('Create / update a salary structure', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Deduction' }));
     expect(listed()).toEqual(['Use Payroll Tax', 'Use Pension Contribution']);
-    await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
+    const all = screen.getByRole('checkbox', { name: 'Select all shown components' });
+    await userEvent.click(all);
     expect(screen.getByText('2 selected')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(all).toBeChecked();
+    await userEvent.click(all);
     expect(screen.getByText('0 selected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
   });
 
   it('a structure with no components is allowed', async () => {
@@ -95,12 +98,12 @@ describe('Create / update a salary structure', () => {
     expect(within(screen.getByRole('region', { name: 'Components' })).getByText('Archived')).toBeInTheDocument();
   });
 
-  it('has an Active switch (on for a new structure) placed after the components and before the description', () => {
+  it('has an Active switch (on for a new structure) placed after the description (last field)', () => {
     render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
     const active = screen.getByRole('switch', { name: 'Active' });
     expect(active).toBeChecked();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(active.compareDocumentPosition(screen.getByLabelText('Description')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(active.compareDocumentPosition(screen.getByLabelText('Description')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('turning Active off on a new structure says it won\'t be offered, and saves it inactive', async () => {

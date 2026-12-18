@@ -79,11 +79,11 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
               <SalaryComponentPicker components={choices} value={field.value} onChange={field.onChange} error={fieldState.error?.message} />
             )} />
           </div>
+          <ControlledField control={control} name="description" type="textarea" id="ss-description" label="Description" rows={3} maxLength={255} />
           <div className="grid gap-1.5">
             <ControlledField control={control} name="is_active" type="switch" id="ss-active" label="Active" />
             {!isActive && <p role="status" className="text-xs text-warning">{inactiveNote(usedByContracts)}</p>}
           </div>
-          <ControlledField control={control} name="description" type="textarea" id="ss-description" label="Description" rows={3} maxLength={255} />
           <Button variant="bare" type="submit" className="hidden" />
         </form>
       </DialogContent>
