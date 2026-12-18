@@ -7,7 +7,8 @@ import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
-import { useAttendanceMutations, useAttendances } from '@/hooks/queries/attendance/useAttendances';
+import { useAttendanceDay, useAttendanceMutations, useAttendances } from '@/hooks/queries/attendance/useAttendances';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
@@ -22,7 +23,8 @@ import { ATTENDANCE_COLUMNS, ATTENDANCE_PRIMARY_COLUMN, ATTENDANCE_QUICK_FILTERS
 import { lookupsForView } from '@/utils/people';
 import { attendanceFilterSections } from '../constants/attendance.filters';
 import { attendanceService } from '../services/attendance.service';
-import { AttendanceDetailDialog } from '../components/AttendanceDetailDialog';
+import { AttendanceDayBody } from '../components/AttendanceDayBody';
+import { attendanceDayActions, attendanceDayFacts, attendanceDayTitle } from '../constants/attendance.detail';
 import { SessionFormDialog, type SessionFormTarget } from '../components/SessionFormDialog';
 import { RequestFormDialog, type RequestFormTarget } from '../../requests/components/RequestFormDialog';
 import { useAttendanceRequest, useAttendanceRequestMutations } from '@/hooks/queries/attendance/useAttendanceRequests';
@@ -66,6 +68,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
   const [perPage, setPerPage] = useState(DEFAULT_PAGE_SIZE);
   const [filterOpen, setFilterOpen] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
+  const viewedDay = useAttendanceDay(viewing ?? undefined);
   const [form, setForm] = useState<SessionFormTarget>(null);
   const [dayForm, setDayForm] = useState<DayRequestTarget>(null);
   const [overtimeForm, setOvertimeForm] = useState<RequestFormTarget>(null);
@@ -182,10 +185,19 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
       pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Attendances" sections={sections} values={filterValues} onApply={applyFilters} />
-      <AttendanceDetailDialog dayId={viewing} dayIds={rows.map((row) => row.id)} onNavigate={setViewing} onClose={() => setViewing(null)} onEdit={setForm}
-        onAsk={(day) => { setViewing(null); setDayForm({ mode: 'create', day }); }}
-        onApplyOvertime={(day) => { setViewing(null); setOvertimeForm({ mode: 'create', date: day.attendance_date }); }}
-        onEditOvertime={(request) => { setViewing(null); setOvertimeForm({ mode: 'edit', row: request }); }} onReview={(requestId) => { setViewing(null); setOpenRequest(requestId); }} />
+      {viewing !== null && (
+        <RecordDetailDialog title={attendanceDayTitle(viewedDay.data)} size="lg" layout="stackedFour" onClose={() => setViewing(null)}
+          nav={{ ids: rows.map((row) => row.id), current: viewing, onNavigate: setViewing }}
+          facts={viewedDay.data && attendanceDayFacts(viewedDay.data)}
+          actions={viewedDay.data && attendanceDayActions(viewedDay.data, {
+            onAsk: (day) => { setViewing(null); setDayForm({ mode: 'create', day }); },
+            onApplyOvertime: (day) => { setViewing(null); setOvertimeForm({ mode: 'create', date: day.attendance_date }); },
+            onEditOvertime: (request) => { setViewing(null); setOvertimeForm({ mode: 'edit', row: request }); },
+            onReview: (requestId) => { setViewing(null); setOpenRequest(requestId); },
+          })}>
+          <AttendanceDayBody day={viewedDay.data} isPending={viewedDay.isPending} isError={viewedDay.isError} onEdit={setForm} />
+        </RecordDetailDialog>
+      )}
       <OpenRequestDialog requestId={openRequest} onClose={() => setOpenRequest(null)} />
       <DayRequestDialog target={dayForm} onClose={() => setDayForm(null)} />
       <RequestFormDialog target={editOvertime !== null && editing.data?.id === editOvertime ? { mode: 'edit', row: editing.data } : overtimeForm} onClose={() => { setOvertimeForm(null); setEditOvertime(null); }} />

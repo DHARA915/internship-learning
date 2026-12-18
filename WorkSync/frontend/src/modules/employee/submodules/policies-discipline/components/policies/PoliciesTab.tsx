@@ -8,7 +8,7 @@ import { PageLoader } from '@/components/common/PageLoader';
 import { FormField } from '@/components/common/form-field';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
-import { usePolicies, usePolicyMutations, usePolicyUsage } from '@/hooks/queries/employee/usePolicies';
+import { usePolicies, usePolicy, usePolicyMutations, usePolicyUsage } from '@/hooks/queries/employee/usePolicies';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
@@ -18,7 +18,8 @@ import { TabPanel } from '../TabPanel';
 import { CardGrid } from '../ContentCard';
 import { PolicyCard } from './PolicyCard';
 import { PolicyFormDialog } from './PolicyFormDialog';
-import { PolicyViewDialog } from './PolicyViewDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { PolicyBody } from './PolicyBody';
 
 const policyPermissions = PERMISSIONS.policy;
 
@@ -40,6 +41,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
 
   const [form, setForm] = useState<'new' | number | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
+  const viewedPolicy = usePolicy(viewing);
   const [deleting, setDeleting] = useState<PolicyListItem | null>(null);
   const usage = usePolicyUsage(deleting?.id ?? null);
 
@@ -75,7 +77,11 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
         )}
 
       <PolicyFormDialog target={form} onClose={() => setForm(null)} />
-      <PolicyViewDialog id={viewing} onClose={() => setViewing(null)} />
+      {viewing !== null && (
+        <RecordDetailDialog title={viewedPolicy.data?.title ?? 'Policy'} size="xl" onClose={() => setViewing(null)}>
+          <PolicyBody policy={viewedPolicy} />
+        </RecordDetailDialog>
+      )}
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.title ?? ''}
         loading={usage.isPending} busy={remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
         blockedHint={usage.data?.blocked_hint} onConfirm={runDelete} onOpenChange={(open) => !open && setDeleting(null)} />

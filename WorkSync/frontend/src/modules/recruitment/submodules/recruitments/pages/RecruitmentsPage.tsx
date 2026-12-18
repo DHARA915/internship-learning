@@ -20,7 +20,9 @@ import { RECRUITMENT_COLUMNS, RECRUITMENT_JOB_COLUMN, RECRUITMENT_PRIMARY_COLUMN
 import { RECRUITMENT_QUICK_FILTERS, RECRUITMENT_STATUS } from '../constants/recruitment.status';
 import type { Recruitment, RecruitmentStatus } from '../types/recruitment.types';
 import { RecruitmentFormDialog, type RecruitmentFormTarget } from '../components/RecruitmentFormDialog';
-import { RecruitmentDetailDialog } from '../components/RecruitmentDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { recruitmentDetail } from '../constants/recruitment.detail';
+import { RecruitmentStagesPanel } from '../components/RecruitmentStagesPanel';
 
 const RECRUITMENTS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 const COLUMNS = [RECRUITMENT_JOB_COLUMN, ...RECRUITMENT_COLUMNS];
@@ -82,8 +84,10 @@ export default function RecruitmentsPage() {
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Recruitments" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
       {viewed && (
-        <RecruitmentDetailDialog recruitment={viewed} can={{ create: false, edit: allowed.edit, delete: allowed.delete }} onClose={() => setViewing(null)}
-          onEdit={() => { setViewing(null); setForm({ mode: 'edit', recruitment: viewed }); }} onDelete={() => setDeleting(viewed)} />
+        <RecordDetailDialog title={viewed.title} size="xl" layout="stacked" onClose={() => setViewing(null)}
+          {...recruitmentDetail(viewed, allowed, { onEdit: () => { setViewing(null); setForm({ mode: 'edit', recruitment: viewed }); }, onDelete: () => setDeleting(viewed) })}>
+          <RecruitmentStagesPanel recruitmentId={viewed.id} />
+        </RecordDetailDialog>
       )}
       <RecruitmentFormDialog target={form} onClose={() => setForm(null)} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.title ?? ''}

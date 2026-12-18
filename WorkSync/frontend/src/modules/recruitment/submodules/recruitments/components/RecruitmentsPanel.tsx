@@ -10,7 +10,9 @@ import { RECRUITMENT_COLUMNS, RECRUITMENT_PRIMARY_COLUMN } from '../constants/re
 import { RECRUITMENT_STATUS } from '../constants/recruitment.status';
 import type { Recruitment } from '../types/recruitment.types';
 import { RecruitmentFormDialog, type RecruitmentFormTarget } from './RecruitmentFormDialog';
-import { RecruitmentDetailDialog } from './RecruitmentDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { recruitmentDetail } from '../constants/recruitment.detail';
+import { RecruitmentStagesPanel } from './RecruitmentStagesPanel';
 
 interface Props {
   openJobId: number; jobOpen: boolean; jobTitle: string; jobVacancies: number; jobClosingDate: string | null;
@@ -61,8 +63,10 @@ export function RecruitmentsPanel({ openJobId, jobOpen, jobTitle, jobVacancies, 
     >
       <RecruitmentFormDialog target={form} onClose={() => setForm(null)} />
       {viewed && (
-        <RecruitmentDetailDialog recruitment={viewed} can={can} onClose={() => setViewing(null)}
-          onEdit={() => { setViewing(null); setForm({ mode: 'edit', recruitment: viewed }); }} onDelete={() => setDeleting(viewed)} />
+        <RecordDetailDialog title={viewed.title} size="xl" layout="stacked" onClose={() => setViewing(null)}
+          {...recruitmentDetail(viewed, can, { onEdit: () => { setViewing(null); setForm({ mode: 'edit', recruitment: viewed }); }, onDelete: () => setDeleting(viewed) })}>
+          <RecruitmentStagesPanel recruitmentId={viewed.id} />
+        </RecordDetailDialog>
       )}
       <ActionDialog open={!!deleting} confirmLabel="Delete" busy={remove.isPending} onConfirm={removeConfirmed} onOpenChange={(open) => !open && setDeleting(null)}
         message={deleting ? `Are you sure you want to delete "${deleting.title}"? This cannot be undone.` : ''} />

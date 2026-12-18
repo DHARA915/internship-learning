@@ -7,7 +7,10 @@ import { ListPage } from '@/components/common/ListPage';
 import { useInterviewMutations, useInterviews } from '@/hooks/queries/recruitment/useInterviews';
 import { INTERVIEW_COLUMNS, INTERVIEW_PRIMARY_COLUMN } from '../constants/interview.columns';
 import { CancelInterviewDialog } from './CancelInterviewDialog';
-import { InterviewDetailDialog } from './InterviewDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { interviewDetail } from '../constants/interview.detail';
+import { InterviewFeedbackList } from './InterviewFeedbackList';
 import { InterviewFeedbackDialog } from './InterviewFeedbackDialog';
 import { InterviewFormDialog, type InterviewFormTarget } from './InterviewFormDialog';
 import type { Interview } from '../types/interview.types';
@@ -51,8 +54,10 @@ export function InterviewsPanel({ candidateId, candidateName, canSchedule }: Pro
       )}
     >
       {viewed && (
-        <InterviewDetailDialog rows={rows} viewed={viewed} onView={setViewing} onClose={() => setViewing(null)} hideColumns={['recruitment']}
-          onReschedule={(interview) => setForm({ mode: 'edit', interview })} onFeedback={setFeedback} onCancel={setCancelling} onDelete={setDeleting} />
+        <RecordDetailDialog title={viewed.candidate_name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          {...interviewDetail(viewed, { onClose: () => setViewing(null), onReschedule: (interview) => setForm({ mode: 'edit', interview }), onFeedback: setFeedback, onCancel: setCancelling, onDelete: setDeleting }, ['recruitment'])}>
+          <InterviewFeedbackList interview={viewed} />
+        </RecordDetailDialog>
       )}
       <InterviewFormDialog target={form} onClose={() => setForm(null)} />
       <InterviewFeedbackDialog interview={feedback} onClose={() => setFeedback(null)} />

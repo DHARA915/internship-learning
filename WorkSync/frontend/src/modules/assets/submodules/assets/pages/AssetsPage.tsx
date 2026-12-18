@@ -6,14 +6,18 @@ import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useAssetBatches } from '@/hooks/queries/assets/useAssetBatches';
 import { useAssetCategories } from '@/hooks/queries/assets/useAssetCategories';
-import { useAssetMutations, useAssets, useAssetUsage } from '@/hooks/queries/assets/useAssets';
+import { useAsset, useAssetMutations, useAssets, useAssetUsage } from '@/hooks/queries/assets/useAssets';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
 import { Pagination } from '@/components/common/Pagination';
 import { QuickFilters } from '@/components/common/QuickFilters';
-import { AssetDetailsDialog } from '../components/AssetDetailsDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { assetDetail } from '../constants/asset.detail';
+import { AssetItemsPanel } from '../components/AssetItemsPanel';
+import { AssetLifecycle } from '../components/AssetLifecycle';
 import { AssetFormDialog, type AssetFormTarget } from '../components/AssetFormDialog';
 import { ASSET_COLUMNS, ASSET_PRIMARY_COLUMN, assetFilterSections } from '../constants/asset.columns';
 import { ASSET_QUICK_FILTERS, ASSET_STATUS } from '../constants/asset.status';
@@ -36,6 +40,7 @@ export default function AssetsPage() {
   const { filters } = list;
   const [form, setForm] = useState<AssetFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
+  const detail = useAsset(viewing);
   const [deleting, setDeleting] = useState<Asset | null>(null);
   const mutations = useAssetMutations();
   const usage = useAssetUsage(deleting?.id ?? null);
@@ -52,6 +57,10 @@ export default function AssetsPage() {
   ), [categories.data, batches.data]);
   const chips = describeFilters(sections, filters);
   const rows = assets.data?.data ?? [];
+  // The window opens from the list row at once and fills in from the loaded asset.
+  const listedAsset = rows.find((row) => row.id === viewing);
+  const fullAsset = detail.data ?? undefined;
+  const viewedAsset = viewing !== null ? (fullAsset ?? listedAsset) : undefined;
   const allowed = { create: can(P.asset.create), edit: can(P.asset.edit), delete: can(P.asset.delete) };
 
   const remove = () => {
@@ -80,9 +89,12 @@ export default function AssetsPage() {
       pagination={(assets.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={assets.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Assets" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
-      {viewing !== null && (
-        <AssetDetailsDialog assetId={viewing} rows={rows} can={allowed} onNavigate={setViewing} onClose={() => setViewing(null)}
-          onEdit={(asset) => { setViewing(null); setForm({ mode: 'edit', asset }); }} onDelete={setDeleting} />
+      {viewedAsset && (
+        <RecordDetailDialog title={viewedAsset.name} size="lg" layout="stacked" onClose={() => setViewing(null)} nav={listedAsset ? detailNav(rows, listedAsset, setViewing) : undefined}
+          {...assetDetail(viewedAsset, allowed, { onEdit: (asset) => { setViewing(null); setForm({ mode: 'edit', asset }); }, onDelete: setDeleting })}>
+          {fullAsset && <AssetLifecycle asset={fullAsset} />}
+          <AssetItemsPanel assetId={viewedAsset.id} can={allowed} />
+        </RecordDetailDialog>
       )}
       <AssetFormDialog target={form} onClose={() => setForm(null)} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}

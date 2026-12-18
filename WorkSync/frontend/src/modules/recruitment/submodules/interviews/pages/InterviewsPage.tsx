@@ -17,7 +17,10 @@ import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { INTERVIEW_COLUMNS, INTERVIEW_PRIMARY_COLUMN, interviewFilterSections } from '../constants/interview.columns';
 import { INTERVIEW_QUICK_FILTERS, INTERVIEW_STATUS } from '../constants/interview.status';
 import { CancelInterviewDialog } from '../components/CancelInterviewDialog';
-import { InterviewDetailDialog } from '../components/InterviewDetailDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav } from '@/components/common/recordDetail';
+import { interviewDetail } from '../constants/interview.detail';
+import { InterviewFeedbackList } from '../components/InterviewFeedbackList';
 import { InterviewFeedbackDialog } from '../components/InterviewFeedbackDialog';
 import { InterviewFormDialog, type InterviewFormTarget } from '../components/InterviewFormDialog';
 import type { Interview, InterviewStatus } from '../types/interview.types';
@@ -80,8 +83,10 @@ export default function InterviewsPage() {
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Interviews" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
       {viewed && (
-        <InterviewDetailDialog rows={rows} viewed={viewed} onView={setViewing} onClose={() => setViewing(null)}
-          onReschedule={(interview) => setForm({ mode: 'edit', interview })} onFeedback={setFeedback} onCancel={setCancelling} onDelete={setDeleting} />
+        <RecordDetailDialog title={viewed.candidate_name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          {...interviewDetail(viewed, { onClose: () => setViewing(null), onReschedule: (interview) => setForm({ mode: 'edit', interview }), onFeedback: setFeedback, onCancel: setCancelling, onDelete: setDeleting })}>
+          <InterviewFeedbackList interview={viewed} />
+        </RecordDetailDialog>
       )}
       <InterviewFormDialog target={form} onClose={() => setForm(null)} />
       <InterviewFeedbackDialog interview={feedback} onClose={() => setFeedback(null)} />

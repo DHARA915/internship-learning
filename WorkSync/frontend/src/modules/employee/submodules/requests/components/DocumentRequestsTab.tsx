@@ -26,7 +26,9 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { statusQuickFilters } from '../constants/statusChips';
 import { DocumentRequestFormDialog, type DocumentRequestFormTarget } from './DocumentRequestFormDialog';
 import { DocumentUploadDialog } from './DocumentUploadDialog';
-import { DocumentItemDialog, type DocumentItemHandlers } from './DocumentItemDialog';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { documentItemDetail, type DocumentItemHandlers } from '../constants/documentItem.detail';
+import { DocumentPreview } from './DocumentPreview';
 import { rejectPrompt } from '@/components/common/actionText';
 import { plural } from '@/utils/plural';
 
@@ -102,7 +104,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
     return `${plural(done, 'document')} ${verb}.`;
   };
 
-  const handlers: DocumentItemHandlers & { onRemoveFile?: (documentRequestItem: Item) => void } = {
+  const handlers: DocumentItemHandlers = {
     isOwn: (documentRequestItem) => employeeId !== null && documentRequestItem.employee.id === employeeId,
     onUpload: allowed.upload ? setUploading : undefined,
     onRemoveFile: allowed.upload ? (documentRequestItem) => setConfirm({
@@ -182,7 +184,13 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
       expandAll={!!list.search} rowActions={actions} actionsWidth={210} onRowClick={setViewing} maxHeight="calc(100dvh - 360px)"
       emptyTitle={list.search || chips.length ? 'No document requests match' : 'No records available at the moment'}
     >
-      <DocumentItemDialog item={shownItem} request={requestOf(shownItem)} items={rows} onNavigate={setViewing} onClose={() => setViewing(null)} {...handlers} />
+      {shownItem && requestOf(shownItem) && (
+        <RecordDetailDialog size="lg" layout="compact" onClose={() => setViewing(null)}
+          nav={{ ids: rows.map((row) => row.id), current: shownItem.id, onNavigate: (id) => setViewing(rows.find((row) => row.id === id) ?? null) }}
+          {...documentItemDetail(shownItem, requestOf(shownItem)!, handlers)}>
+          <DocumentPreview item={shownItem} />
+        </RecordDetailDialog>
+      )}
       <DocumentRequestFormDialog target={form} onClose={() => setForm(null)} />
       <DocumentUploadDialog item={latest(uploading)} request={requestOf(uploading)} onClose={() => setUploading(null)} />
       <ActionDialog open={!!rejecting} message={rejectPrompt(rejecting?.length ?? 0, 'document').message} confirmLabel="Reject" tone="danger" reason={{ label: 'Reject Reason' }} busy={busy}
