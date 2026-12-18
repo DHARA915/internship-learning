@@ -8,6 +8,7 @@ import { usePayrollSettings, usePayrollSettingsMutation } from '@/hooks/queries/
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { Button } from '@/components/ui/button';
+import { PageTitle } from '@/components/common/PageTitle';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { OVERTIME_MULTIPLIER_MAX, OVERTIME_MULTIPLIER_MIN, payrollSettingSchema, type PayrollSettingValues } from '../schemas/payrollSetting.schema';
 
@@ -35,6 +36,10 @@ export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
 
   return (
     <div>
+      <PageTitle value="Payroll Configuration" />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-lg font-semibold">Payroll Configuration</h1>
+      </div>
       {tabs}
       <section aria-label="Payroll settings" className="max-w-xl rounded-2xl bg-card px-5 py-5 shadow-card">
         <h2 className="text-base font-semibold text-text-strong">Payroll Settings</h2>

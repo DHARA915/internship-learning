@@ -32,6 +32,12 @@ describe('Payroll Configuration: Settings tab', () => {
     expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument();
   });
 
+  it('has the same Payroll Configuration heading as the other tabs', async () => {
+    render(<ConfigurationPage />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Payroll Configuration' })).toBeInTheDocument();
+  });
+
   it('shows the current multiplier and saves a changed one as a number', async () => {
     render(<ConfigurationPage />);
     await openSettings();
