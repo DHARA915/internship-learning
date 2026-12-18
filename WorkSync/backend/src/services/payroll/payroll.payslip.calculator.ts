@@ -103,7 +103,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     const hours = hourlyHours({ workingDates, contract, contractEnd, attendanceByDate, leaveByDate, shiftMinutes: shiftMinutes > 0 ? shiftMinutes : DEFAULT_SHIFT_HOURS * 60 });
     const structureLines = contract.salary_structure_id ? await salaryStructureRepository.lines([contract.salary_structure_id]) : [];
     const amounts = computeHourlyPayslip({
-      hourlyRate: contract.hourly_wage ?? contract.wage, components: structureLines.filter((line) => line.kind !== 'employer_contribution' && line.calc_type !== 'percent_of_ctc').map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
+      hourlyRate: contract.hourly_wage ?? contract.wage, components: structureLines.filter((line) => line.calc_type !== 'percent_of_ctc').map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
       calendarDays: dates.length, regularMinutes: hours.regular, paidLeaveMinutes: hours.paidLeave, approvedOvertimeMinutes: overtimeOnly, overtimeMultiplier: settings.overtime_multiplier,
     });
     const paidDays = hours.paidDays;

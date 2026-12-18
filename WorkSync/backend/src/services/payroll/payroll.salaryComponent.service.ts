@@ -11,7 +11,7 @@ import { contractsThatNoLongerFit, unprocessable } from './payroll.fit.js';
 import { audit, payrollChanged } from './payroll.shared.js';
 
 const keys = PERMISSION_KEYS.salaryComponent;
-const KIND_LABEL = { allowance: 'allowance', deduction: 'deduction', employer_contribution: 'employer contribution' } as const;
+const KIND_LABEL = { allowance: 'allowance', deduction: 'deduction' } as const;
 
 async function findOr404(id: number) {
   const row = await repo.findById(id);
@@ -62,7 +62,7 @@ export const salaryComponentService = {
       throw invalid({ kind: "The type can't be changed after it is created. Add a new one instead." });
     }
     if (input.kind !== 'deduction' && (input.value !== current.value || input.calc_type !== current.calc_type)) {
-      // A bigger allowance or employer contribution can leave less than nothing for the Special Allowance of a contract that already uses it.
+      // A bigger allowance can leave less than nothing for the Special Allowance of a contract that already uses it.
       for (const structureId of await structureRepo.idsWithComponent(id)) {
         const structure = await structureRepo.findById(structureId);
         if (!structure || structure.pay_type !== 'monthly') continue;

@@ -27,14 +27,14 @@ const named = (list?: { id: number; name: string }[]) => (list ?? []).map((optio
 
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
-  annual: 'The yearly cost to company. The salary structure splits it: monthly CTC = annual ÷ 12, basic is its share, allowances and employer contributions follow their rules and the Special Allowance is what is left.',
+  annual: 'The yearly cost to company. The salary structure splits it: monthly CTC = annual ÷ 12, basic is its share, allowances follow their rules and the Special Allowance is what is left.',
   employee: 'Choosing an employee fills department, job position, role, shift, work type and start date from their work information. You can change them: the contract is what payroll uses.',
   shift: 'Working hours per day come from this shift. They set the hourly rate used to pay overtime on the payslip.',
   workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
   start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
   end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
-  structure: 'Splits the CTC into basic, allowances, employer contributions and deductions. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
+  structure: 'Splits the CTC into basic, allowances and deductions. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
   lop: 'Take unpaid leave and absent days off the pay on the payslip.',
   daily: 'Work out the amount for one leave day from the pay below. Turn off to use a fixed amount instead.',
   base: 'The pay the daily leave amount is calculated from.',

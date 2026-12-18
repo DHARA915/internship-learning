@@ -6,8 +6,6 @@ import { computeHourlyPayslip, computePayslip, type EngineComponent, type Engine
 const STRUCTURE: BreakupComponent[] = [
   { name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40 },
   { name: 'Conveyance Allowance', kind: 'allowance', calc_type: 'fixed', value: 1600 },
-  { name: 'Employer PF', kind: 'employer_contribution', calc_type: 'percent_of_basic', value: 12 },
-  { name: 'Employer Insurance', kind: 'employer_contribution', calc_type: 'fixed', value: 800 },
   { name: 'Pension Contribution', kind: 'deduction', calc_type: 'percent_of_basic', value: 12 },
   { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 200 },
 ];
@@ -29,21 +27,20 @@ const HOURLY_COMPONENTS: EngineComponent[] = [
 ];
 
 describe('computePayslip (annual CTC)', () => {
-  it('splits an annual CTC of 600,000: fixed pay plus employer contributions is exactly the monthly CTC', () => {
+  it('splits an annual CTC of 600,000: basic + allowances + Special Allowance is exactly the monthly CTC', () => {
     const result = computePayslip(input({ lossOfPayDays: 0 }));
-    expect(result).toMatchObject({ monthly_ctc: 50000, basic: 25000, allowances: 21200, gross: 46200, employer_contributions: 3800, deductions: 3200, net: 43000 });
-    expect(result.gross + result.employer_contributions).toBe(50000);
-    expect(result.lines.find((line) => line.source === 'balancing')).toMatchObject({ name: 'Special Allowance', amount: 9600, kind: 'earning' });
+    expect(result).toMatchObject({ monthly_ctc: 50000, basic: 25000, allowances: 25000, gross: 50000, deductions: 3200, net: 46800 });
+    expect(result.lines.find((line) => line.source === 'balancing')).toMatchObject({ name: 'Special Allowance', amount: 13400, kind: 'earning' });
   });
 
-  it('takes loss of pay from gross: 2 days of 46,200 ÷ 30 = 3,080 → net 39,920', () => {
+  it('takes loss of pay from gross: 2 days of 50,000 ÷ 30 = 3,333.33 → net 43,466.67', () => {
     const result = computePayslip(input());
-    expect(result).toMatchObject({ loss_of_pay: 3080, net: 39920, paid_days: 28 });
+    expect(result).toMatchObject({ loss_of_pay: 3333.33, net: 43466.67, paid_days: 28 });
   });
 
-  it('keeps employer contributions out of the net pay and shows them as their own lines', () => {
+  it('has only earning and deduction lines (no employer lines)', () => {
     const result = computePayslip(input({ lossOfPayDays: 0 }));
-    expect(result.lines.filter((line) => line.kind === 'employer').map((line) => [line.name, line.amount])).toEqual([['Employer PF', 3000], ['Employer Insurance', 800]]);
+    expect(new Set(result.lines.map((line) => line.kind))).toEqual(new Set(['earning', 'deduction']));
     expect(result.net).toBe(result.gross - result.deductions);
   });
 
@@ -52,7 +49,7 @@ describe('computePayslip (annual CTC)', () => {
     // 25,000 ÷ 26 ÷ 8 = 120.19 per hour × 5 × 1.5
     expect(result.hourly_rate).toBe(120.19);
     expect(result.overtime).toBe(901.44);
-    expect(result.gross).toBe(47101.44);
+    expect(result.gross).toBe(50901.44);
   });
 
   it('works the daily amount from basic, gross, monthly CTC, or a fixed amount', () => {
@@ -64,11 +61,11 @@ describe('computePayslip (annual CTC)', () => {
   });
 
   it('divides by working days when the contract says so', () => {
-    expect(computePayslip(input({ contract: { daily_leave_amount_divisor: 'working_days' } })).loss_of_pay).toBe(3553.85);
+    expect(computePayslip(input({ contract: { daily_leave_amount_divisor: 'working_days' } })).loss_of_pay).toBe(3846.15);
   });
 
   it('takes nothing off when the contract does not deduct loss of pay', () => {
-    expect(computePayslip(input({ contract: { deduct_leave_from_basic_pay: false } })).net).toBe(43000);
+    expect(computePayslip(input({ contract: { deduct_leave_from_basic_pay: false } })).net).toBe(46800);
   });
 
   it('never takes more loss of pay than was earned', () => {
@@ -84,7 +81,7 @@ describe('computePayslip (annual CTC)', () => {
 
   it('a structure with no components pays the basic and a Special Allowance that makes up the rest of the CTC', () => {
     const result = computePayslip(input({ lossOfPayDays: 0, components: [] }));
-    expect(result).toMatchObject({ basic: 25000, allowances: 25000, gross: 50000, employer_contributions: 0, net: 50000 });
+    expect(result).toMatchObject({ basic: 25000, allowances: 25000, gross: 50000, net: 50000 });
   });
 
   it('every line has at most two decimals', () => {

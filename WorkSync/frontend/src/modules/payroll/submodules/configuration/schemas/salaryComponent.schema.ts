@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const salaryComponentSchema = z.object({
   name: z.string().trim().min(1, 'Enter the name').max(100, 'Use at most 100 characters')
     .refine((name) => name.toLowerCase() !== 'special allowance', 'Special Allowance is the balancing line every payslip adds by itself. Use another name, for example Fixed Special Allowance.'),
-  kind: z.enum(['allowance', 'deduction', 'employer_contribution']),
+  kind: z.enum(['allowance', 'deduction']),
   calc_type: z.enum(['fixed', 'percent_of_basic', 'percent_of_ctc']),
   value: z.string().trim().min(1, 'Enter the value'),
   description: z.string().trim().max(255, 'Use at most 255 characters'),

@@ -15,7 +15,7 @@ export interface EngineComponent { name: string; kind: SalaryComponentKind; calc
 
 export interface EngineInput {
   contract: EngineContract;
-  /** The monthly CTC split by the contract's salary structure (basic, allowances, Special Allowance, employer contributions, deductions). */
+  /** The monthly CTC split by the contract's salary structure (basic, allowances, Special Allowance, deductions). */
   breakup: Breakup;
   calendarDays: number;
   /** Days of the month that are not weekly offs or holidays. */
@@ -29,7 +29,7 @@ export interface EngineInput {
 }
 
 export type PayslipLineSource = 'basic' | 'component' | 'balancing' | 'overtime' | 'loss_of_pay';
-export interface PayslipLine { kind: 'earning' | 'deduction' | 'employer'; source: PayslipLineSource; name: string; rule_text: string; amount: number }
+export interface PayslipLine { kind: 'earning' | 'deduction'; source: PayslipLineSource; name: string; rule_text: string; amount: number }
 
 export interface PayslipAmounts {
   lines: PayslipLine[];
@@ -41,8 +41,6 @@ export interface PayslipAmounts {
   gross: number;
   loss_of_pay: number;
   deductions: number;
-  /** Paid by the employer inside the CTC, not part of the net pay. */
-  employer_contributions: number;
   net: number;
   paid_days: number;
   hourly_rate: number;
@@ -54,13 +52,13 @@ const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 
 /**
  * One month's pay for one employee, worked out only from what it is given (no database), so every rule can be tested with plain numbers.
- * The fixed pay (basic, allowances, Special Allowance), the employee deductions and the employer contributions come from the CTC breakup; overtime is paid on the hourly rate
+ * The fixed pay (basic, allowances, Special Allowance), and the employee deductions come from the CTC breakup; overtime is paid on the hourly rate
  * (basic ÷ working days ÷ shift hours) × the company multiplier; loss of pay is taken off per the contract's own rule. Each line is rounded once.
  */
 export function computePayslip(input: EngineInput): PayslipAmounts {
   const { contract, breakup, calendarDays, workingDays, lossOfPayDays } = input;
   const basic = breakup.basic;
-  const lines: PayslipLine[] = breakup.lines.filter((line) => line.kind !== 'deduction' && line.kind !== 'employer');
+  const lines: PayslipLine[] = breakup.lines.filter((line) => line.kind === 'earning');
 
   const hourlyRate = workingDays > 0 && input.shiftHours > 0 ? basic / workingDays / input.shiftHours : 0;
   const overtimeHours = input.approvedOvertimeMinutes / 60;
@@ -88,12 +86,11 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
     lines.push({ kind: 'deduction', source: 'loss_of_pay', name: 'Loss of Pay', rule_text: rule, amount: Math.min(roundMoney(amount), gross) });
   }
 
-  lines.push(...breakup.lines.filter((line) => line.kind === 'deduction'), ...breakup.lines.filter((line) => line.kind === 'employer'));
+  lines.push(...breakup.lines.filter((line) => line.kind === 'deduction'));
   const loss = sum(lines, 'loss_of_pay');
   const deductions = sum(lines, 'component', 'deduction');
   return {
     lines, monthly_ctc: breakup.monthlyCtc, basic, allowances: roundMoney(sum(lines, 'component', 'earning') + sum(lines, 'balancing')), overtime: sum(lines, 'overtime'), gross, loss_of_pay: loss, deductions,
-    employer_contributions: breakup.employerContributions,
     net: roundMoney(gross - loss - deductions), paid_days: Math.max(0, calendarDays - lossOfPayDays), hourly_rate: roundMoney(hourlyRate),
   };
 }
@@ -138,7 +135,7 @@ export function computeHourlyPayslip(input: HourlyInput): PayslipAmounts {
   const gross = roundMoney(lines.filter((line) => line.kind === 'earning').reduce((total, line) => total + line.amount, 0));
   const deductions = sum(lines, 'component', 'deduction');
   return {
-    lines, monthly_ctc: null, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: 0, deductions, employer_contributions: 0,
+    lines, monthly_ctc: null, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: 0, deductions,
     net: roundMoney(gross - deductions), paid_days: 0, hourly_rate: roundMoney(rate),
   };
 }

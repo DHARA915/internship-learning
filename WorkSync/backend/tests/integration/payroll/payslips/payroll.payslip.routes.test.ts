@@ -49,7 +49,7 @@ const ROW = {
 const OK = {
   ok: true as const, employee_id: 3, month: '2026-11', contract_id: 9, contract_name: 'Standard', wage_type: 'monthly' as const, structure_id: 2,
   days: { calendar: 30, working: 21, not_employed: 0, unpaid_leave: 0, absent: 4, loss_of_pay: 4, paid: 26, overtime_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, lost_minutes: 0, short_minutes: 0 },
-  amounts: { lines: [], monthly_ctc: 13000, employer_contributions: 0, basic: 6500, allowances: 2900, overtime: 0, gross: 9400, loss_of_pay: 866.67, deductions: 900, net: 7633.33, paid_days: 26, hourly_rate: 0 },
+  amounts: { lines: [], monthly_ctc: 13000, basic: 6500, allowances: 2900, overtime: 0, gross: 9400, loss_of_pay: 866.67, deductions: 900, net: 7633.33, paid_days: 26, hourly_rate: 0 },
 };
 
 beforeEach(() => {

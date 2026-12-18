@@ -53,7 +53,7 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
             value={allShown} onChange={toggleShown} />
           <span>Component</span><span>Type</span><span>Calculation</span>
         </div>
-        {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-text-soft">{components.length ? 'No components match your search.' : 'No components yet. Create them in the Allowances, Deductions and Employer Contributions tabs first.'}</p>}
+        {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-text-soft">{components.length ? 'No components match your search.' : 'No components yet. Create them in the Allowances and Deductions tabs first.'}</p>}
         {shown.map((component) => {
           const id = String(component.id);
           return (

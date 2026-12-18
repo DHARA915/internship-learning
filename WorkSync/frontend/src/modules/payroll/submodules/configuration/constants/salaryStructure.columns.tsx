@@ -12,7 +12,6 @@ export const SALARY_STRUCTURE_COLUMNS: DataTableColumn<SalaryStructure>[] = [
   { key: 'component_count', header: 'Components', width: 130, text: (row) => String(row.component_count) },
   { key: 'allowance_count', header: 'Allowances', width: 120, text: (row) => String(row.allowance_count) },
   { key: 'deduction_count', header: 'Deductions', width: 120, text: (row) => String(row.deduction_count) },
-  { key: 'employer_count', header: 'Employer', width: 110, text: (row) => String(row.employer_count) },
   { key: 'contract_count', header: 'Contracts', width: 110, text: (row) => String(row.contract_count) },
   { key: 'description', header: 'Description', width: 300, text: (row) => row.description ?? '-' },
   {

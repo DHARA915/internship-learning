@@ -7,7 +7,7 @@ export const PAYSLIP: PayslipDetail = {
   id: 1, employee_id: 3, employee_name: 'Mia Chen', badge_id: 'EMP0003', employee_photo_url: null, department: 'Sales', job_position: 'Rep', period_start: '2026-11-01', period_end: '2026-11-30',
   status: 'paid', paid_on: '2026-12-02', basic: 6500, gross: 9400, deductions: 900, loss_of_pay_amount: 866.67, net: 7633.33, contract_id: 9, contract_name: 'Standard', structure_name: 'Standard Employee',
   calendar_days: 30, working_days: 21, not_employed_days: 0, unpaid_leave_days: 1, absent_days: 3, loss_of_pay_days: 4, paid_days: 26, overtime_minutes: 0, allowances: 2900, overtime_amount: 0,
-  monthly_ctc: 13000, employer_contributions: 1000, wage_type: 'monthly', lost_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, short_minutes: 0,
+  monthly_ctc: 13000, wage_type: 'monthly', lost_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, short_minutes: 0,
   generated_at: '2026-12-01T09:00:00Z', confirmed_at: null,
   can: { confirm: false, pay: false, make_draft: false, regenerate: false, delete: false, download: true },
   lines: [
@@ -16,8 +16,6 @@ export const PAYSLIP: PayslipDetail = {
     { id: 3, sort_order: 2, kind: 'earning', source: 'component', name: 'Special Allowance', rule_text: 'Fixed amount', amount: 300 },
     { id: 4, sort_order: 3, kind: 'deduction', source: 'component', name: 'Pension Contribution', rule_text: '12% of basic', amount: 780 },
     { id: 5, sort_order: 4, kind: 'deduction', source: 'component', name: 'Payroll Tax', rule_text: 'Fixed amount', amount: 120 },
-    { id: 7, sort_order: 6, kind: 'employer', source: 'component', name: 'Employer PF', rule_text: '12% of basic', amount: 780 },
-    { id: 8, sort_order: 7, kind: 'employer', source: 'component', name: 'Employer Insurance', rule_text: 'Fixed amount', amount: 220 },
     { id: 6, sort_order: 5, kind: 'deduction', source: 'loss_of_pay', name: 'Loss of Pay', rule_text: '6500 basic ÷ 30 calendar days × 4 days', amount: 866.67 },
   ],
 };
@@ -55,18 +53,5 @@ describe('PayslipDocument', () => {
     expect(screen.getByText('18 h')).toBeInTheDocument();
     expect(screen.getByText('1 unpaid leave · 1 absent · 2 h short on days worked')).toBeInTheDocument();
     expect(screen.queryByText('Loss of pay days')).not.toBeInTheDocument();
-  });
-
-  it('shows the employer contributions apart from the net pay, with the check against the monthly CTC', () => {
-    render(<PayslipDocument payslip={PAYSLIP} />);
-    const employer = screen.getByRole('region', { name: 'Employer contributions' });
-    expect(within(employer).getByText('Employer PF')).toBeInTheDocument();
-    expect(within(employer).getByText(/Paid by the company inside the CTC, not part of the net pay\. Fixed pay 9,400\.00 \+ employer contributions 1,000\.00 = monthly CTC 13,000\.00/)).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Earnings' })).queryByText('Employer PF')).not.toBeInTheDocument();
-  });
-
-  it('has no employer block for an hourly payslip', () => {
-    render(<PayslipDocument payslip={{ ...PAYSLIP, wage_type: 'hourly', monthly_ctc: null, employer_contributions: 0, lines: PAYSLIP.lines.filter((line) => line.kind !== 'employer') }} />);
-    expect(screen.queryByRole('region', { name: 'Employer contributions' })).not.toBeInTheDocument();
   });
 });

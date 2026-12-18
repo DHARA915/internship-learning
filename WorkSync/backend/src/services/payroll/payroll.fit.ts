@@ -3,8 +3,7 @@ import { salaryStructureRepository as repo } from '../../repositories/payroll/pa
 import { computeBreakup, type BreakupComponent } from './payroll.breakup.js';
 
 /**
- * A structure (or a component inside it) must not be changed so that a Monthly contract that uses it can no longer be split: its basic, allowances and employer
- * contributions would take more than that contract's monthly CTC and its payslips would be refused. Returns the message naming the contracts, or null when all still fit.
+ * A structure (or a component inside it) must not be changed so that a Monthly contract that uses it can no longer be split: its basic and allowances would take more than that contract's monthly CTC and its payslips would be refused. Returns the message naming the contracts, or null when all still fit.
  */
 export async function contractsThatNoLongerFit(structure: { id: number; name: string; basic_percent: number | null }, components: BreakupComponent[]): Promise<string | null> {
   const contracts = await repo.monthlyContracts(structure.id);

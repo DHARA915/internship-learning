@@ -192,7 +192,7 @@ export const contractService = {
 
   /**
    * The structure a contract names must exist, still be offered (a contract that already has an inactive one may keep it) and match the wage type: a Monthly
-   * contract splits its CTC by a monthly structure, and the split must fit (basic + allowances + employer contributions can't be more than the monthly CTC).
+   * contract splits its CTC by a monthly structure, and the split must fit (basic + allowances can't be more than the monthly CTC).
    */
   async checkStructure(input: Pick<ContractInput, 'salary_structure_id' | 'wage_type' | 'annual_ctc'>, currentId: number | null) {
     const structureId = input.salary_structure_id;

@@ -31,7 +31,6 @@ export interface SalaryStructureListItem extends SalaryStructure {
   component_count: number;
   allowance_count: number;
   deduction_count: number;
-  employer_count: number;
 }
 
 export interface SalaryStructureDetail extends SalaryStructure {

@@ -15,7 +15,7 @@ const keys = PERMISSION_KEYS.salaryStructure;
 
 /** The breakup as the API sends it (snake_case like every other response). */
 export const breakupBody = (breakup: Breakup) => ({
-  monthly_ctc: breakup.monthlyCtc, basic: breakup.basic, allowances: breakup.allowances, balancing: breakup.balancing, employer_contributions: breakup.employerContributions,
+  monthly_ctc: breakup.monthlyCtc, basic: breakup.basic, allowances: breakup.allowances, balancing: breakup.balancing,
   deductions: breakup.deductions, gross: breakup.gross, lines: breakup.lines, problem: breakup.problem,
 });
 
@@ -45,11 +45,11 @@ async function parse(body: unknown, exceptId?: number): Promise<SalaryStructureI
   if (missing.length) throw invalid({ component_ids: 'An allowance or deduction you chose no longer exists. Reload the list and choose again.' });
   if (archived.length) throw invalid({ component_ids: `${archived.map((choice) => `"${choice.name}"`).join(', ')} ${archived.length === 1 ? 'is' : 'are'} archived. Choose active ones.` });
   if (input.pay_type === 'hourly') {
-    const unfit = choices.filter((choice) => choice.kind === 'employer_contribution' || choice.calc_type === 'percent_of_ctc');
+    const unfit = choices.filter((choice) => choice.calc_type === 'percent_of_ctc');
     if (unfit.length) throw invalid({ component_ids: `${unfit.map((choice) => `"${choice.name}"`).join(', ')} cannot be used in an Hourly structure: an hourly wage has no CTC to take a share of. Choose fixed or % of basic ones.` });
   } else {
     const share = percentShareOfCtc(input.basic_percent ?? 0, choices);
-    if (share > 100) throw invalid({ component_ids: `The basic and the percent allowances and employer contributions already take ${share}% of the monthly CTC. Lower the basic or a percent so they fit within 100%.` });
+    if (share > 100) throw invalid({ component_ids: `The basic and the percent allowances already take ${share}% of the monthly CTC. Lower the basic or a percent so they fit within 100%.` });
   }
   if (exceptId && input.pay_type === 'monthly') {
     const unfit = await contractsThatNoLongerFit({ id: exceptId, name: input.name, basic_percent: input.basic_percent }, choices);
@@ -81,7 +81,7 @@ export const salaryStructureService = {
       const own = lines.filter((line) => line.structure_id === structure.id);
       return {
         ...structure, contract_count: contractCounts.get(structure.id) ?? 0, component_count: own.length,
-        allowance_count: own.filter((line) => line.kind === 'allowance').length, deduction_count: own.filter((line) => line.kind === 'deduction').length, employer_count: own.filter((line) => line.kind === 'employer_contribution').length,
+        allowance_count: own.filter((line) => line.kind === 'allowance').length, deduction_count: own.filter((line) => line.kind === 'deduction').length,
       };
     });
   },

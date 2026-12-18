@@ -1,7 +1,7 @@
-export type SalaryComponentKind = 'allowance' | 'deduction' | 'employer_contribution';
+export type SalaryComponentKind = 'allowance' | 'deduction';
 export type SalaryComponentCalcType = 'fixed' | 'percent_of_basic' | 'percent_of_ctc';
 
-/** One allowance, deduction or employer contribution (Payroll → Configuration). */
+/** One allowance or deduction (Payroll → Configuration). */
 export interface SalaryComponent {
   id: number;
   name: string;

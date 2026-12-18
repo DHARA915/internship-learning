@@ -46,8 +46,8 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
     (detail.data?.lines ?? []).forEach((line) => {
       if (!byId.has(line.component_id)) byId.set(line.component_id, { id: line.component_id, name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value, is_active: line.component_active });
     });
-    // An hourly wage has no CTC to take a share of: employer contributions and "% of CTC" components are not offered.
-    return [...byId.values()].filter((component) => monthly || (component.kind !== 'employer_contribution' && component.calc_type !== 'percent_of_ctc'));
+    // An hourly wage has no CTC to take a share of: "% of CTC" components are not offered.
+    return [...byId.values()].filter((component) => monthly || component.calc_type !== 'percent_of_ctc');
   }, [components.data, detail.data, monthly]);
 
   const previewBody = useDebounce(useMemo(() => {

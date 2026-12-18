@@ -3,12 +3,12 @@ import type { Knex } from 'knex';
 /** Monthly structures split a monthly CTC (the basic is a share of it); the Hourly one only adds to the hours' pay. */
 export const STRUCTURES = [
   {
-    name: 'Standard Employee', description: 'Basic 50% of the CTC, house rent, conveyance, employer PF and insurance, pension and payroll tax', pay_type: 'monthly', basic_percent: 50,
-    components: ['House Rent Allowance', 'Conveyance Allowance', 'Employer PF', 'Employer Insurance', 'Pension Contribution', 'Payroll Tax'],
+    name: 'Standard Employee', description: 'Basic 50% of the CTC, house rent, conveyance, pension and payroll tax', pay_type: 'monthly', basic_percent: 50,
+    components: ['House Rent Allowance', 'Conveyance Allowance', 'Pension Contribution', 'Payroll Tax'],
   },
   {
     name: 'Senior Employee', description: 'Standard pay plus a performance allowance of 5% of the CTC', pay_type: 'monthly', basic_percent: 50,
-    components: ['House Rent Allowance', 'Conveyance Allowance', 'Performance Allowance', 'Employer PF', 'Employer Insurance', 'Pension Contribution', 'Payroll Tax'],
+    components: ['House Rent Allowance', 'Conveyance Allowance', 'Performance Allowance', 'Pension Contribution', 'Payroll Tax'],
   },
   { name: 'Hourly Employee', description: 'Hours worked × the hourly wage, with pension and payroll tax taken off', pay_type: 'hourly', basic_percent: null, components: ['Pension Contribution', 'Payroll Tax'] },
 ] as const;

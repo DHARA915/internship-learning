@@ -92,7 +92,7 @@ describe('Create / update a salary structure', () => {
       id: 5, name: 'Standard Employee', description: 'Everyone', pay_type: 'monthly', basic_percent: 50, is_active: true, created_at: '', updated_at: '', used_in: [],
       lines: [{ component_id: 9, name: 'Old Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, component_active: false }],
     };
-    render(<SalaryStructureFormDialog target={{ mode: 'edit', row: { id: 5, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, employer_count: 0, is_active: true, component_count: 1, allowance_count: 1, deduction_count: 0, contract_count: 0, created_at: '', updated_at: '' } }} onClose={state.onClose} />);
+    render(<SalaryStructureFormDialog target={{ mode: 'edit', row: { id: 5, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, component_count: 1, allowance_count: 1, deduction_count: 0, contract_count: 0, created_at: '', updated_at: '' } }} onClose={state.onClose} />);
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Standard Employee');
     expect(screen.getByLabelText('Description')).toHaveValue('Everyone');
     expect(screen.getByRole('checkbox', { name: 'Use Old Bonus' })).toBeChecked();
@@ -121,7 +121,7 @@ describe('Create / update a salary structure', () => {
       id: 5, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, created_at: '', updated_at: '', used_in: [{ count: 31, label: 'contracts' }],
       lines: [],
     };
-    render(<SalaryStructureFormDialog target={{ mode: 'edit', row: { id: 5, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, employer_count: 0, is_active: true, component_count: 0, allowance_count: 0, deduction_count: 0, contract_count: 31, created_at: '', updated_at: '' } }} onClose={state.onClose} />);
+    render(<SalaryStructureFormDialog target={{ mode: 'edit', row: { id: 5, name: 'Standard Employee', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, component_count: 0, allowance_count: 0, deduction_count: 0, contract_count: 31, created_at: '', updated_at: '' } }} onClose={state.onClose} />);
     await userEvent.click(screen.getByRole('switch', { name: 'Active' }));
     expect(screen.getByRole('status')).toHaveTextContent("Used by 31 contracts. They keep this structure and their payslips still use it. It just can't be chosen for new contracts.");
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

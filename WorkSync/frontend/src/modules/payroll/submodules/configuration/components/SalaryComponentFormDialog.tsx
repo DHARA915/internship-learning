@@ -26,7 +26,7 @@ function example(calcType: SalaryComponentValues['calc_type'], value: string) {
   return `${formatMoney(amount)} every month`;
 }
 
-/** Create and edit an allowance, deduction or employer contribution. The type is chosen from the tab you add from and can't change afterwards. */
+/** Create and edit an allowance or deduction. The type is chosen from the tab you add from and can't change afterwards. */
 export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryComponentFormTarget; onClose: () => void }) {
   const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<SalaryComponentValues>(
     { resolver: zodResolver(salaryComponentSchema), defaultValues: emptyValues('allowance') }, { key: target?.mode === 'create' ? `salary-component-${target.kind}` : null },

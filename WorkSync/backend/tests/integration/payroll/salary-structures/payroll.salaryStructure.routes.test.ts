@@ -91,7 +91,7 @@ describe('Payroll salary structures: who may do what', () => {
 describe('Payroll salary structures: what is shown', () => {
   it('the list counts the components, the allowances, the deductions and the contracts that use it (no sample amounts)', async () => {
     const res = await (await signedIn()).get(URL);
-    expect(res.body.data[0]).toEqual({ ...STRUCTURE, contract_count: 31, component_count: 4, allowance_count: 2, deduction_count: 2, employer_count: 0 });
+    expect(res.body.data[0]).toEqual({ ...STRUCTURE, contract_count: 31, component_count: 4, allowance_count: 2, deduction_count: 2 });
   });
 
   it('the details give each component with its rule, and what uses the structure', async () => {
@@ -193,7 +193,6 @@ describe('Payroll salary structures: rules', () => {
 });
 
 describe('Payroll salary structures: annual CTC rules', () => {
-  const EMPLOYER = { id: 5, name: 'Employer PF', kind: 'employer_contribution' as const, calc_type: 'percent_of_basic' as const, value: 12, is_active: true };
 
   it('a monthly structure needs the basic percent, between 0 and 100', async () => {
     const agent = await signedIn();
@@ -201,9 +200,9 @@ describe('Payroll salary structures: annual CTC rules', () => {
     expect((await agent.post(URL).send({ name: 'Too much', basic_percent: 120, component_ids: [] })).body.errors.basic_percent).toMatch(/at most 100/);
   });
 
-  it('an hourly structure has no basic percent and takes no employer contribution or % of CTC component', async () => {
+  it('an hourly structure has no basic percent and takes no % of CTC component', async () => {
     const agent = await signedIn();
-    repo.componentsByIds.mockResolvedValue([EMPLOYER]);
+    repo.componentsByIds.mockResolvedValue([{ id: 5, name: 'Performance', kind: 'allowance', calc_type: 'percent_of_ctc', value: 5, is_active: true }]);
     const refused = await agent.post(URL).send({ name: 'Hourly', pay_type: 'hourly', component_ids: [5] });
     expect(refused.status).toBe(422);
     expect(refused.body.errors.component_ids).toMatch(/cannot be used in an Hourly structure/);
@@ -213,9 +212,9 @@ describe('Payroll salary structures: annual CTC rules', () => {
     expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ pay_type: 'hourly', basic_percent: null }), expect.anything());
   });
 
-  it('refuses percent rules that can never fit in the CTC (basic 50% + 40% of basic + 12% of basic + 40% of CTC is over 100%)', async () => {
-    repo.componentsByIds.mockResolvedValue([CHOICES[0]!, EMPLOYER, { id: 6, name: 'Big', kind: 'allowance', calc_type: 'percent_of_ctc', value: 40, is_active: true }]);
-    const res = await (await signedIn()).post(URL).send({ ...BODY, component_ids: [1, 5, 6] });
+  it('refuses percent rules that can never fit in the CTC (basic 50% + 40% of basic + 50% of CTC is over 100%)', async () => {
+    repo.componentsByIds.mockResolvedValue([CHOICES[0]!, { id: 6, name: 'Big', kind: 'allowance', calc_type: 'percent_of_ctc', value: 50, is_active: true }]);
+    const res = await (await signedIn()).post(URL).send({ ...BODY, component_ids: [1, 6] });
     expect(res.status).toBe(422);
     expect(res.body.errors.component_ids).toMatch(/within 100%/);
   });
@@ -232,7 +231,7 @@ describe('Payroll salary structures: annual CTC rules', () => {
     const res = await (await signedIn()).post(`${URL}/preview`).send({ annual_ctc: 600000, structure_id: 1 });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ monthly_ctc: 50000, basic: 25000, problem: null });
-    expect(res.body.gross + res.body.employer_contributions).toBe(50000);
+    expect(res.body.gross).toBe(50000);
   });
 
   it('previews an unsaved structure from the basic percent and chosen components, and says when it does not fit', async () => {

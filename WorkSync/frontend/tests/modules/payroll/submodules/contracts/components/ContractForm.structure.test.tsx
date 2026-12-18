@@ -96,8 +96,8 @@ describe('Contract form: Monthly and Hourly', () => {
 
   it('shows the monthly split under the structure once the annual CTC and structure are chosen', async () => {
     state.preview = {
-      monthly_ctc: 50000, basic: 25000, allowances: 21200, balancing: 9600, employer_contributions: 3800, deductions: 3200, gross: 46200, problem: null,
-      lines: [{ kind: 'earning', source: 'basic', name: 'Basic Pay', rule_text: '50% of monthly CTC', amount: 25000 }, { kind: 'earning', source: 'balancing', name: 'Special Allowance', rule_text: 'Monthly CTC − basic − allowances − employer contributions', amount: 9600 }],
+      monthly_ctc: 50000, basic: 25000, allowances: 25000, balancing: 13400, deductions: 3200, gross: 50000, problem: null,
+      lines: [{ kind: 'earning', source: 'basic', name: 'Basic Pay', rule_text: '50% of monthly CTC', amount: 25000 }, { kind: 'earning', source: 'balancing', name: 'Special Allowance', rule_text: 'Monthly CTC − basic − allowances', amount: 9600 }],
     };
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
     await userEvent.type(screen.getByLabelText(/^Annual CTC/), '600000');
@@ -105,6 +105,6 @@ describe('Contract form: Monthly and Hourly', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Standard Employee' }));
     const panel = await screen.findByRole('region', { name: 'Monthly CTC split' });
     expect(within(panel).getByText('Special Allowance')).toBeInTheDocument();
-    expect(within(panel).getByText(/Check: gross 46,200\.00 \+ employer contributions 3,800\.00 = monthly CTC 50,000\.00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Check: basic \+ allowances \+ Special Allowance 50,000\.00 = monthly CTC 50,000\.00/)).toBeInTheDocument();
   });
 });

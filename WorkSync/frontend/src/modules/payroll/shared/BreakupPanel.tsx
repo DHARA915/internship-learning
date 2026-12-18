@@ -18,8 +18,7 @@ const Group = ({ title, lines }: { title: string; lines: CtcBreakupLine[] }) => 
 interface BreakupPanelProps { breakup: CtcBreakup | undefined; loading?: boolean; className?: string }
 
 /**
- * The monthly CTC split into what the employee is paid (basic, allowances, Special Allowance), what the company adds inside the CTC (employer contributions)
- * and what is taken from the employee. It shows what the server worked out, so the form, the contract and the payslip always agree.
+ * The monthly CTC split into what the employee is paid (basic, allowances, Special Allowance), and what is taken from the employee. It shows what the server worked out, so the form, the contract and the payslip always agree.
  */
 export function BreakupPanel({ breakup, loading, className }: BreakupPanelProps) {
   if (!breakup) return <p className={cn('text-sm text-text-soft', className)}>{loading ? 'Working out the split…' : 'Enter the annual CTC to see the monthly split.'}</p>;
@@ -29,12 +28,11 @@ export function BreakupPanel({ breakup, loading, className }: BreakupPanelProps)
       <Row label="Monthly CTC" hint="annual ÷ 12" amount={breakup.monthly_ctc} strong />
       <Group title="Paid to the employee" lines={lines('earning')} />
       <Row label="Gross pay (fixed part)" amount={breakup.gross} strong />
-      <Group title="Employer contributions (part of CTC, not paid out)" lines={lines('employer')} />
       <Group title="Taken from the employee" lines={lines('deduction')} />
       <Row label="Net pay before loss of pay and overtime" amount={Math.round((breakup.gross - breakup.deductions) * 100) / 100} strong />
       {breakup.problem
         ? <p role="alert" className="border-t border-border bg-danger/10 px-3 py-2 text-sm text-danger">{breakup.problem}</p>
-        : <p className="border-t border-border px-3 py-2 text-xs text-text-soft">Check: gross {formatMoney(breakup.gross)} + employer contributions {formatMoney(breakup.employer_contributions)} = monthly CTC {formatMoney(breakup.monthly_ctc)}.</p>}
+        : <p className="border-t border-border px-3 py-2 text-xs text-text-soft">Check: basic + allowances + Special Allowance {formatMoney(breakup.gross)} = monthly CTC {formatMoney(breakup.monthly_ctc)}.</p>}
     </section>
   );
 }
