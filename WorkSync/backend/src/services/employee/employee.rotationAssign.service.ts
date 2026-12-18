@@ -1,5 +1,4 @@
 import type { Knex } from 'knex';
-import { db } from '../../config/database.js';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { formatDay, today } from '../../utils/date.js';
@@ -245,7 +244,7 @@ export const rotationAssignService = {
   async runDue(kind: RotationKind, date = today()) {
     let changed = 0;
     for (const row of await repo.started(kind, date)) {
-      if (await this.applyRow(kind, row.id, db)) {
+      if (await this.applyRow(kind, row.id, repo.connection)) {
         changed += 1;
         await auditService.record({ actorId: null, action: `employee.${FEATURE[kind]}.switched`, targetType: FEATURE[kind], targetId: row.id, ip: null,
           details: { employee_id: row.employee.id } });

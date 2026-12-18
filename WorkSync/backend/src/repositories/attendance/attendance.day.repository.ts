@@ -41,6 +41,9 @@ export const attendanceDayRepository = {
     return trx('employees').where({ id: employeeId }).first('id', 'is_active');
   },
 
+  /** The plain connection, for a service that passes "no transaction" to code that also runs inside one. */
+  connection: db,
+
   transaction<T>(work: (trx: Knex.Transaction) => Promise<T>): Promise<T> {
     return db.transaction(work);
   },

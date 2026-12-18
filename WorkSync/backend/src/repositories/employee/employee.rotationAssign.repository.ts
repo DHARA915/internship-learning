@@ -42,6 +42,8 @@ const columns = (kindConfig: KindConfig) => [
 
 /** Rotating Shift Assign / Rotating Work Type Assign (one repository, `kind` picks the tables). */
 export const rotationAssignRepository = {
+  /** The plain connection, for code that also runs inside a transaction. */
+  connection: db,
   transaction: <T>(callback: (trx: Knex.Transaction) => Promise<T>) => db.transaction(callback),
 
   async list(kind: RotationKind, filters: RotationAssignQuery, ctx: ScopeCtx): Promise<RotationAssignRow[]> {

@@ -13,6 +13,7 @@ vi.mock('../../../../src/repositories/access/access.scope.js', () => ({ employee
 vi.mock('../../../../src/repositories/employee/employee.rotationAssign.repository.js', async (orig) => ({
   ...(await orig<object>()),
   rotationAssignRepository: {
+    connection: { fn: { now: () => 'now' } },
     transaction: vi.fn(async (callback: (trx: unknown) => unknown) => callback({ fn: { now: () => 'now' } })),
     list: vi.fn(async () => []), findById: vi.fn(), started: vi.fn(async () => []), raw: vi.fn(), forApply: vi.fn(), activeFor: vi.fn(async () => undefined),
     openRequest: vi.fn(async () => undefined), pendingRequestIds: vi.fn(async () => []), closeRequests: vi.fn(), employee: vi.fn(), rotation: vi.fn(), create: vi.fn(async () => 7), update: vi.fn(), remove: vi.fn(async () => 1),

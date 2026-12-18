@@ -32,10 +32,10 @@ export function buildPayslipPdf(payslip: PayslipDetail): Promise<Buffer> {
     const rowHeight = 16;
     const startY = doc.y;
     facts.forEach(([label, value], index) => {
-      const x = MARGIN + (index % 2) * 250;
-      const y = startY + Math.floor(index / 2) * rowHeight;
-      doc.font('Helvetica').fontSize(9).fillColor('#555').text(label, x, y, { width: 85, lineBreak: false });
-      doc.fillColor('#000').fontSize(10).text(value, x + 90, y - 1, { width: 150, lineBreak: false, ellipsis: true });
+      const left = MARGIN + (index % 2) * 250;
+      const top = startY + Math.floor(index / 2) * rowHeight;
+      doc.font('Helvetica').fontSize(9).fillColor('#555').text(label, left, top, { width: 85, lineBreak: false });
+      doc.fillColor('#000').fontSize(10).text(value, left + 90, top - 1, { width: 150, lineBreak: false, ellipsis: true });
     });
     doc.y = startY + Math.ceil(facts.length / 2) * rowHeight;
     doc.moveDown(1);

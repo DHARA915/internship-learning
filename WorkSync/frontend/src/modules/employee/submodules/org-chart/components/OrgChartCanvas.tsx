@@ -27,15 +27,15 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
   /** Top person centred at the top, at 100 % (80 % on phones); glides there when the manager or search changes. */
   const placed = useRef(false);
   const fitTop = useCallback((animate = false) => {
-    const z = zoom.current;
-    const wrapper = z?.instance.wrapperComponent;
-    const top = z?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${root.member.id}"]`);
-    if (!z || !wrapper || !top) return;
-    const { positionX, scale } = z.instance.transformState;
+    const zoomApi = zoom.current;
+    const wrapper = zoomApi?.instance.wrapperComponent;
+    const top = zoomApi?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${root.member.id}"]`);
+    if (!zoomApi || !wrapper || !top) return;
+    const { positionX, scale } = zoomApi.instance.transformState;
     const bounds = wrapper.getBoundingClientRect(), currentBounds = top.getBoundingClientRect();
     const centre = (currentBounds.left + currentBounds.width / 2 - bounds.left - positionX) / scale;
     const fit = bounds.width < 640 ? 0.8 : 1;
-    z.setTransform(bounds.width / 2 - centre * fit, TOP * fit, fit, animate ? GLIDE_MS : 0, EASE);
+    zoomApi.setTransform(bounds.width / 2 - centre * fit, TOP * fit, fit, animate ? GLIDE_MS : 0, EASE);
   }, [root.member.id]);
 
   useLayoutEffect(() => {
@@ -45,25 +45,25 @@ export function OrgChartCanvas({ root, search, notice }: Props) {
 
   // Opening / closing a branch: first keep the clicked card where it was (no jump), then glide (open: team in view; closed: manager back in view).
   useLayoutEffect(() => {
-    const anchorNode = anchor.current, z = zoom.current;
+    const anchorNode = anchor.current, zoomApi = zoom.current;
     anchor.current = null;
-    const element = anchorNode && z?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${anchorNode.id}"]`);
-    const wrapper = z?.instance.wrapperComponent;
-    if (!anchorNode || !z || !element || !wrapper) return;
-    const { positionX, positionY, scale } = z.instance.transformState;
+    const element = anchorNode && zoomApi?.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${anchorNode.id}"]`);
+    const wrapper = zoomApi?.instance.wrapperComponent;
+    if (!anchorNode || !zoomApi || !element || !wrapper) return;
+    const { positionX, positionY, scale } = zoomApi.instance.transformState;
     const bounds = element.getBoundingClientRect();
     const keepX = positionX - (bounds.left - anchorNode.x), keepY = positionY - (bounds.top - anchorNode.y);
     const team = element.nextElementSibling as HTMLElement | null;
     const currentBounds = wrapper.getBoundingClientRect(), boundsItem = team?.getBoundingClientRect(); // measure before moving (setTransform is synchronous)
-    z.setTransform(keepX, keepY, scale, 0);
+    zoomApi.setTransform(keepX, keepY, scale, 0);
     // Two frames later: the library's resize check (the team just changed the chart's size) cancels any animation started before it.
     const glide = (deltaX: number, deltaY: number) => {
-      if (deltaX || deltaY) requestAnimationFrame(() => requestAnimationFrame(() => z.setTransform(keepX + deltaX, keepY + deltaY, scale, GLIDE_MS, EASE)));
+      if (deltaX || deltaY) requestAnimationFrame(() => requestAnimationFrame(() => zoomApi.setTransform(keepX + deltaX, keepY + deltaY, scale, GLIDE_MS, EASE)));
     };
     if (!boundsItem) {
       // Closed: glide up so the level above (the manager) is back in view, keeping the clicked card on screen.
       if (anchorNode.parentId === undefined) return fitTop(true);
-      const boundsEntry = z.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${anchorNode.parentId}"]`)?.getBoundingClientRect();
+      const boundsEntry = zoomApi.instance.contentComponent?.querySelector<HTMLElement>(`[data-node-id="${anchorNode.parentId}"]`)?.getBoundingClientRect();
       const shiftY = keepY - positionY, shiftX = keepX - positionX;
       let deltaX = 0, deltaY = 0;
       if (anchorNode.x < currentBounds.left + EDGE || anchorNode.x + bounds.width > currentBounds.right - EDGE) deltaX = currentBounds.left + currentBounds.width / 2 - (anchorNode.x + bounds.width / 2);

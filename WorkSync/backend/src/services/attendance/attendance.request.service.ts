@@ -3,7 +3,6 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { formatDuration } from '../../utils/attendanceEngine.js';
 import { dayOf, partsOf } from '../../utils/companyTime.js';
-import { db } from '../../config/database.js';
 import { accessService } from '../access/access.service.js';
 import { attendanceDayRepository as dayRepo } from '../../repositories/attendance/attendance.day.repository.js';
 import { attendanceRequestRepository as repo, type RequestRow } from '../../repositories/attendance/attendance.request.repository.js';
@@ -85,7 +84,7 @@ export const attendanceRequestService = {
     accessService.require(access, keys.attendanceRequest.create);
     const employeeId = access.employeeId;
     if (!employeeId) return { shift: null };
-    const snapshot = await shiftSnapshotOn(employeeId, date, db);
+    const snapshot = await shiftSnapshotOn(employeeId, date, dayRepo.connection);
     if (!snapshot.shift_id) return { shift: null };
     return { shift: { id: snapshot.shift_id, name: (await repo.shiftName(snapshot.shift_id)) ?? '', start_time: snapshot.shift_start ? partsOf(snapshot.shift_start).time.slice(0, 5) : null, end_time: snapshot.shift_end ? partsOf(snapshot.shift_end).time.slice(0, 5) : null } };
   },

@@ -38,7 +38,7 @@ export function PipelineBoard({ recruitmentId, canEdit, canApprove, canManageSta
   if (board.isPending || !board.data) return <PageLoader inline />;
   const { stages, candidates, all_stages: allStages } = board.data;
   // Next stage and Reject look at the whole pipeline: a stage manager may hand a candidate on to a stage someone else manages.
-  const orderedStages = [...allStages].sort((a, b) => a.sequence - b.sequence);
+  const orderedStages = [...allStages].sort((first, second) => first.sequence - second.sequence);
   const stageOf = (id: number) => allStages.find((stage) => stage.id === id);
   const cancelledStage = orderedStages.find((stage) => stage.stage_type === 'cancelled');
   // The same rule drag-and-drop uses for whether a stage may be dropped into: "own" (a stage manager) may only move candidates into a stage they manage, out of hiring/rejecting which need the approve key.

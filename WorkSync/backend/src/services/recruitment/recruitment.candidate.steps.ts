@@ -13,7 +13,7 @@ const worked = (stage: { manager_ids: number[] }, employeeId: number | null) => 
  * own reject action). Null when the candidate is already done or this is the last stage. This is the same rule the pipeline enforces when the move is made.
  */
 export function nextStageOf(stages: RecruitmentStage[], candidate: Pick<CandidateView, 'stage_id'>) {
-  const ordered = [...stages].sort((a, b) => a.sequence - b.sequence);
+  const ordered = [...stages].sort((first, second) => first.sequence - second.sequence);
   const index = ordered.findIndex((stage) => stage.id === candidate.stage_id);
   if (index < 0 || finished(ordered[index]!)) return null;
   return ordered.slice(index + 1).find((stage) => stage.stage_type !== 'cancelled') ?? null;

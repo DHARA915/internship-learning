@@ -92,7 +92,7 @@ export const roleService = {
     if (role.is_system) throw AppError.forbidden('System roles cannot be deleted');
     const block = await editBlock(actor.access, role);
     if (block) throw AppError.forbidden(block);
-    if (await roleRepository.hasUsersOrChildren(id)) throw AppError.unprocessable('Remove this role from every account and child role first');
+    if (await roleRepository.hasUsersOrChildren(id)) throw AppError.conflict('This role is still in use, so it can\'t be deleted. Remove it from every account and child role first.');
     await roleRepository.remove(id);
     await auditService.record({ actorId: actor.userId, action: 'role.deleted', targetType: 'role', targetId: id, ip: actor.ip, details: { name: role.name } });
     return { deleted: 1 };
