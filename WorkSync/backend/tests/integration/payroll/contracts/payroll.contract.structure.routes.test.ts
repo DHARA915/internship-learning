@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
-  contractRepository: { findById: vi.fn(), create: vi.fn(), update: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)) },
+  contractRepository: { joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), placementProblem: vi.fn(async () => null), workDefaults: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)) },
 }));
 vi.mock('../../../../src/repositories/employee/employee.employees.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
 vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
@@ -41,6 +41,7 @@ async function signedIn(...keys: string[]) {
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
   wage_type: 'monthly', pay_frequency: 'monthly', wage: 6500, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
+  department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
 };
 const ACTIVE = { id: 2, name: 'Standard Employee', description: null, is_active: true, created_at: '', updated_at: '' };
 

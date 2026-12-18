@@ -46,7 +46,6 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
     ...(data.calculate_daily_leave_amount
       ? [['Daily leave amount from', label(LEAVE_BASE_OPTIONS, data.daily_leave_amount_base)], ['Daily leave amount divided by', label(LEAVE_DIVISOR_OPTIONS, data.daily_leave_amount_divisor)]] as [string, ReactNode][]
       : [['Deduction for one leave', formatWage(data.deduction_for_one_leave_amount)]] as [string, ReactNode][]),
-    ['Loss of pay is pre-tax', yesNo(data.loss_of_pay_is_pretax)],
     ['Document', data.contract_document ? <a href={data.contract_document} target="_blank" rel="noreferrer" className="text-primary hover:underline">View document</a> : null],
     ['Note', data.note],
   ] : [];
@@ -73,7 +72,6 @@ export function ContractDetailDialog({ id, ids, onNavigate, onClose, onEdit, onD
             <Badge tone={STATUS_STYLE[data.contract_status].tone} size="xs" className="font-bold tracking-wide uppercase">{STATUS_STYLE[data.contract_status].label}</Badge>
             <span>Pay <strong className="text-sm text-foreground">{data.wage.toFixed(2)}</strong> {label(WAGE_TYPE_OPTIONS, data.wage_type)?.toLowerCase()}</span>
             <span>Structure <span className="text-foreground">{data.salary_structure ?? 'None'}</span></span>
-            <span>Tax <span className="text-foreground">{data.filing_status ?? 'None'}</span></span>
           </div>
           <div role="tablist" className="mt-4 flex gap-6 border-b border-border text-sm">
             {(['terms', 'components'] as const).map((value) => (

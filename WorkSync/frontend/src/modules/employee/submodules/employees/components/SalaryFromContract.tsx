@@ -15,6 +15,7 @@ export function SalaryFromContract({ employeeId }: { employeeId: number }) {
     ['Basic Salary', isPending ? '' : show(contract?.wage)],
     ['Monthly CTC', isPending ? '' : show(contract?.monthly_ctc)],
     ['Salary Per Hour', isPending ? '' : show(contract?.hourly_wage)],
+    ['Contract End Date', isPending ? '' : (contract?.contract_end_date ?? '-')],
   ];
   return (
     <div className="sm:col-span-2 lg:col-span-3" aria-label="Salary from the contract" role="group">

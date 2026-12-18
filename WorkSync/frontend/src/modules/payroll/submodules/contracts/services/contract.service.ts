@@ -3,7 +3,7 @@ import { toQueryString } from '@/utils/url';
 import { endpoints } from '@/services/http/endpoints';
 import type { ContractFormValues } from '../schemas/contract.schema';
 import { emptyContractForm } from '../schemas/contract.schema';
-import type { Contract, ContractDetail, ContractListParams, ContractPage, ContractStatus, ContractSummary } from '../types/contract.types';
+import type { Contract, ContractDetail, ContractListParams, ContractPage, ContractStatus, ContractSummary, EmployeeContractDefaults } from '../types/contract.types';
 
 const ID_FIELDS = ['employee_id', 'salary_structure_id', 'department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id'] as const;
 const MONEY_FIELDS = ['wage', 'hourly_wage', 'monthly_ctc', 'deduction_for_one_leave_amount'] as const;
@@ -12,7 +12,7 @@ const MONEY_FIELDS = ['wage', 'hourly_wage', 'monthly_ctc', 'deduction_for_one_l
 export function toContractPayload(value: ContractFormValues) {
   const out: Record<string, unknown> = { ...value };
   for (const key of [...ID_FIELDS, ...MONEY_FIELDS]) out[key] = value[key] === '' ? null : Number(value[key]);
-  for (const key of ['contract_end_date', 'filing_status', 'note'] as const) out[key] = value[key] || null;
+  for (const key of ['contract_end_date', 'note'] as const) out[key] = value[key] || null;
   return out;
 }
 
@@ -59,6 +59,10 @@ export const contractService = {
   async current(employeeId: number): Promise<ContractSummary | null> {
     const { data } = await httpClient.get<{ contract: ContractSummary | null }>(`${endpoints.contracts.current}?employee_id=${employeeId}`);
     return data.contract;
+  },
+  async employeeDefaults(employeeId: number): Promise<EmployeeContractDefaults> {
+    const { data } = await httpClient.get<{ defaults: EmployeeContractDefaults }>(`${endpoints.contracts.employeeDefaults}?employee_id=${employeeId}`);
+    return data.defaults;
   },
   async create(values: ContractFormValues): Promise<Contract> {
     const { data } = await httpClient.post<Contract>(endpoints.contracts.root, toContractPayload(values));

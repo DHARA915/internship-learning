@@ -3,7 +3,7 @@ import type { ContractFilters, ContractSortKey } from '@/modules/payroll';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import type { ColumnLayout } from '@/utils/columnLayout';
 
-export const DEFAULT_CONTRACT_COLUMNS = ['employee', 'contract_start_date', 'contract_end_date', 'wage_type', 'wage', 'filing_status', 'salary_structure', 'contract_status'];
+export const DEFAULT_CONTRACT_COLUMNS = ['employee', 'contract_start_date', 'contract_end_date', 'wage_type', 'wage', 'salary_structure', 'contract_status'];
 /** Horilla opens Contracts showing Draft + Active. */
 export const DEFAULT_CONTRACT_FILTERS: ContractFilters = { contract_status: 'draft,active' };
 

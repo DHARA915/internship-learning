@@ -21,7 +21,6 @@ export function contractColumns(onStatus?: (row: ContractListItem, status: Contr
     { key: 'contract_end_date', header: 'End Date', sortKey: 'contract_end_date', width: 110 },
     { key: 'wage_type', header: 'Wage Type', width: 100, text: (contractListItem) => label(WAGE_TYPE_OPTIONS, contractListItem.wage_type) },
     { key: 'wage', header: 'Contract wage', sortKey: 'wage', width: 130, text: (contractListItem) => formatWage(contractListItem.wage) },
-    { key: 'filing_status', header: 'Filing Status', width: 120 },
     { key: 'salary_structure', header: 'Salary Structure', width: 130 },
     {
       key: 'contract_status', header: 'Status', sortKey: 'contract_status', width: 120, text: (contractListItem) => label(CONTRACT_STATUS_OPTIONS, contractListItem.contract_status),

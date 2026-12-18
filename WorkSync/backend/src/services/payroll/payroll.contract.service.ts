@@ -6,7 +6,7 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { salaryStructureRepository } from '../../repositories/payroll/payroll.salaryStructure.repository.js';
 import { toCsv } from '../../utils/csv.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
-import type { ContractListItem } from '../../types/payroll/payroll.contract.types.js';
+import type { ContractListItem, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -19,11 +19,14 @@ const LABEL: Record<string, string> = {
 const EXPORT: [string, (contractListItem: ContractListItem) => unknown][] = [
   ['Contract', (contractListItem) => contractListItem.contract_name], ['Employee', (contractListItem) => contractListItem.employee_name], ['Badge ID', (contractListItem) => contractListItem.employee_badge_id],
   ['Start Date', (contractListItem) => contractListItem.contract_start_date], ['End Date', (contractListItem) => contractListItem.contract_end_date], ['Wage Type', (contractListItem) => LABEL[contractListItem.wage_type]],
-  ['Pay Frequency', (contractListItem) => LABEL[contractListItem.pay_frequency]], ['Contract Wage', (contractListItem) => contractListItem.wage], ['Filing Status', (contractListItem) => contractListItem.filing_status],
+  ['Pay Frequency', (contractListItem) => LABEL[contractListItem.pay_frequency]], ['Contract Wage', (contractListItem) => contractListItem.wage], 
   ['Salary Structure', (contractListItem) => contractListItem.salary_structure], ['Status', (contractListItem) => LABEL[contractListItem.contract_status]],
 ];
 
 const NOT_FOUND = 'Contract not found';
+
+const overlapMessage = (clash: { contract_name: string; contract_start_date: string; contract_end_date: string | null }) =>
+  `This period overlaps "${clash.contract_name}" (${clash.contract_start_date} to ${clash.contract_end_date ?? 'no end date'}). Change the dates, or end that contract first.`;
 
 /**
  * Contracts are sensitive: the permission's scope must reach the contract's employee, and nobody changes
@@ -59,9 +62,14 @@ export const contractService = {
     return toCsv(EXPORT, await contractRepository.exportRows(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.export), ids));
   },
 
-  /** Inline status change from the list. */
+  /** Inline status change from the list. An ended contract needs its end date, and one that counts for pay can't overlap another. */
   async setStatus(access: ResolvedAccess, id: number, status: string) {
     await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
+    const contract = await this.load(id);
+    if ((status === 'expired' || status === 'terminated') && !contract.contract_end_date) {
+      throw AppError.unprocessable('Please correct the highlighted fields', { contract_end_date: 'Add the end date first (edit the contract): an expired or terminated contract has ended.' });
+    }
+    if (status !== 'draft') await this.checkOverlap(contract.employee_id, contract.contract_start_date, contract.contract_end_date, id);
     if (!(await contractRepository.setStatus(id, status))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
   },
@@ -86,19 +94,26 @@ export const contractService = {
     return { contract: await contractRepository.currentForEmployee(employeeId) };
   },
 
+  /** What picking an employee fills into a new contract: only their work information. */
+  async employeeDefaults(access: ResolvedAccess, employeeId: number): Promise<EmployeeContractDefaults> {
+    const key = accessService.can(access, PERMISSION_KEYS.contract.create) ? PERMISSION_KEYS.contract.create : PERMISSION_KEYS.contract.edit;
+    await guard(access, key, [employeeId], false);
+    const defaults = await contractRepository.workDefaults(employeeId);
+    if (!defaults) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'Employee not found' });
+    return defaults;
+  },
+
   /** Creates a contract for an employee; refuses to let someone create their own. */
   async create(access: ResolvedAccess, input: ContractInput) {
-    await this.checkEmployee(input.employee_id);
-    await this.checkStructure(input.salary_structure_id, null);
     await guard(access, PERMISSION_KEYS.contract.create, [input.employee_id], true);
+    await this.checkTerms(input);
     return this.load(await contractRepository.create(input));
   },
 
   /** Updates a contract, checking both its current and (if reassigned) its new employee; refuses to let someone change their own. */
   async update(access: ResolvedAccess, id: number, input: ContractInput) {
-    await this.checkEmployee(input.employee_id);
-    await this.checkStructure(input.salary_structure_id, (await this.load(id)).salary_structure_id ?? null);
     await guard(access, PERMISSION_KEYS.contract.edit, [...await employeesOf([id]), input.employee_id], true);
+    await this.checkTerms(input, id, (await this.load(id)).salary_structure_id ?? null);
     if (!(await contractRepository.update(id, input))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
   },
@@ -141,9 +156,35 @@ export const contractService = {
     return { contract_document: null };
   },
 
-  /** Confirms the employee a contract names still exists before writing. */
-  async checkEmployee(id: number) {
-    if (!(await employeeRepository.exists(id))) throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: 'Employee not found' });
+  /**
+   * Everything about a contract that needs the database, checked together so the person sees every problem at once: the employee and structure exist,
+   * the job position follows the department (and the role the position), the contract doesn't start before the employee joined, and its period
+   * doesn't overlap another contract of theirs that counts for pay (a payslip must find exactly one contract for a month).
+   */
+  async checkTerms(input: ContractInput, exceptId?: number, currentStructureId: number | null = null) {
+    const errors: Record<string, string> = {};
+    if (!(await employeeRepository.exists(input.employee_id))) errors.employee_id = 'Employee not found';
+    else {
+      const joining = await contractRepository.joiningDate(input.employee_id);
+      if (joining && input.contract_start_date < joining) errors.contract_start_date = `The contract can't start before the employee joined (${joining})`;
+      if (input.contract_status !== 'draft') {
+        const clash = (await contractRepository.overlapping(input.employee_id, input.contract_start_date, input.contract_end_date, exceptId))[0];
+        if (clash) errors.contract_start_date ||= overlapMessage(clash);
+      }
+    }
+    const problem = await contractRepository.placementProblem(input.department_id, input.job_position_id, input.job_role_id);
+    if (problem === 'position') errors.job_position_id = "This job position doesn't belong to the chosen department";
+    if (problem === 'role') errors.job_role_id = "This job role doesn't belong to the chosen job position";
+    try { await this.checkStructure(input.salary_structure_id, currentStructureId); } catch (error) {
+      if (error instanceof AppError && error.errors) Object.assign(errors, error.errors); else throw error;
+    }
+    if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
+  },
+
+  /** For a status change: this period must not overlap another contract of the employee that counts for pay. */
+  async checkOverlap(employeeId: number, start: string, end: string | null, exceptId: number) {
+    const clash = (await contractRepository.overlapping(employeeId, start, end, exceptId))[0];
+    if (clash) throw AppError.unprocessable('Please correct the highlighted fields', { contract_status: overlapMessage(clash) });
   },
 
   /** The structure a contract names must exist and still be offered (a contract that already has an inactive one may keep it). */

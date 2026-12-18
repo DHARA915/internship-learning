@@ -13,6 +13,9 @@ export const useContract = (id: number | undefined) =>
 export const useCurrentContract = (employeeId: number | undefined) =>
   useQuery({ queryKey: queryKeys.contracts.current(employeeId ?? 0), queryFn: () => contractService.current(employeeId!), enabled: !!employeeId, refetchOnWindowFocus: 'always' });
 
+/** Work information that pre-fills a new contract once an employee is picked (fetched on demand, not cached). */
+export const fetchContractDefaults = (employeeId: number) => contractService.employeeDefaults(employeeId);
+
 export function useContractMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.contracts.all });

@@ -1,48 +1,75 @@
 import { z } from 'zod';
 import {
-  CONTRACT_STATUSES, FILING_STATUSES, LEAVE_AMOUNT_BASES, LEAVE_AMOUNT_DIVISORS, PAY_FREQUENCIES, WAGE_TYPES,
+  CONTRACT_STATUSES, LEAVE_AMOUNT_BASES, LEAVE_AMOUNT_DIVISORS, PAY_FREQUENCIES, WAGE_TYPES,
 } from '../../constants/contract.js';
 
 const REQUIRED = 'This field is required';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_AMOUNT = 9_999_999_999;
 const toNull = (value: unknown) => (value === '' || value === undefined ? null : value);
+const twoDecimals = (value: number) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+/** A real calendar date written YYYY-MM-DD ("2026-02-30" is not one). */
+const realDate = (value: string) => DATE.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
-const money = z.number({ error: 'Enter a valid amount' }).min(0, 'Amount cannot be negative').max(9_999_999_999, 'Amount is too large');
-const optMoney = z.preprocess(toNull, money.nullable());
+/** An amount of money: a number with at most 2 decimals, never negative, never absurd. `what` names it in the message. */
+const amount = (what: string) => z.number({ error: `Enter the ${what} as a number` }).min(0, `The ${what} can't be negative`).max(MAX_AMOUNT, `The ${what} is too large`).refine(twoDecimals, `Use at most 2 decimals for the ${what}`);
+const optAmount = (what: string) => z.preprocess(toNull, amount(what).nullable());
+/** An id from a dropdown: required ones say what to choose. */
+const requiredId = (what: string) => z.number({ error: `Choose the ${what}` }).int(`Choose the ${what}`).positive(`Choose the ${what}`);
 const optId = z.preprocess(toNull, z.number().int().positive('Invalid selection').nullable());
-const optEnum = <T extends readonly [string, ...string[]]>(list: T) => z.preprocess(toNull, z.enum(list, { error: 'Invalid selection' }).nullable());
+const dateField = (what: string) => z.string({ error: `Enter the ${what}` }).regex(DATE, `Enter the ${what}`).refine(realDate, `Enter a real ${what}`);
 
-/** Create / update contract body (Horilla "Contract" form). */
+/**
+ * Create / update contract body. A contract feeds payslips, so what a payslip needs is required (wage, dates, placement, shift, work type) and the
+ * loss-of-pay settings are checked as a set: a setting that is switched off is not asked for and is stored as its neutral value.
+ */
 export const contractSchema = z.object({
-  contract_name: z.string({ error: REQUIRED }).trim().min(1, REQUIRED).max(150),
-  employee_id: z.number({ error: REQUIRED }).int().positive(REQUIRED),
+  contract_name: z.string({ error: REQUIRED }).trim().min(1, REQUIRED).max(150, 'Use at most 150 characters'),
+  employee_id: requiredId('employee'),
   contract_status: z.enum(CONTRACT_STATUSES).default('draft'),
-  contract_start_date: z.string({ error: REQUIRED }).regex(DATE, REQUIRED),
-  contract_end_date: z.preprocess(toNull, z.string().regex(DATE, 'Enter a valid date').nullable()),
-  wage_type: z.enum(WAGE_TYPES, { error: REQUIRED }),
-  pay_frequency: z.enum(PAY_FREQUENCIES, { error: REQUIRED }),
-  wage: z.preprocess((value) => (value === '' || value === null ? undefined : value), money.optional()).refine((value) => value !== undefined, REQUIRED),
-  hourly_wage: optMoney,
-  monthly_ctc: optMoney,
-  filing_status: optEnum(FILING_STATUSES),
+  contract_start_date: dateField('start date'),
+  contract_end_date: z.preprocess(toNull, dateField('end date').nullable()),
+  wage_type: z.enum(WAGE_TYPES, { error: 'Choose the wage type' }),
+  pay_frequency: z.enum(PAY_FREQUENCIES, { error: 'Choose the pay frequency' }),
+  wage: z.preprocess((value) => (value === '' || value === null ? undefined : value), amount('basic salary').gt(0, 'The basic salary must be more than 0').optional()).refine((value) => value !== undefined, 'Enter the basic salary'),
+  hourly_wage: optAmount('hourly wage'),
+  monthly_ctc: optAmount('monthly CTC'),
   salary_structure_id: optId,
-  department_id: optId,
-  job_position_id: optId,
+  department_id: requiredId('department'),
+  job_position_id: requiredId('job position'),
   job_role_id: optId,
-  shift_id: optId,
-  work_type_id: optId,
+  shift_id: requiredId('shift'),
+  work_type_id: requiredId('work type'),
   deduct_leave_from_basic_pay: z.boolean().default(true),
   calculate_daily_leave_amount: z.boolean().default(true),
-  deduction_for_one_leave_amount: z.preprocess((value) => toNull(value) ?? 0, money),
-  daily_leave_amount_base: z.enum(LEAVE_AMOUNT_BASES, { error: REQUIRED }),
-  loss_of_pay_is_pretax: z.boolean().default(true),
-  daily_leave_amount_divisor: z.enum(LEAVE_AMOUNT_DIVISORS, { error: REQUIRED }),
-  note: z.preprocess(toNull, z.string().trim().max(1000).nullable()).transform((value) => value || null),
-}).refine((item) => !item.contract_end_date || item.contract_end_date >= item.contract_start_date, {
-  message: 'Contract end date cannot be before the start date', path: ['contract_end_date'],
-});
+  deduction_for_one_leave_amount: z.preprocess((value) => toNull(value) ?? 0, amount('amount for one leave day')),
+  daily_leave_amount_base: z.enum(LEAVE_AMOUNT_BASES, { error: 'Choose what the daily amount is calculated from' }),
+  daily_leave_amount_divisor: z.enum(LEAVE_AMOUNT_DIVISORS, { error: 'Choose what the daily amount is divided by' }),
+  note: z.preprocess(toNull, z.string().trim().max(1000, 'Use at most 1000 characters').nullable()).transform((value) => value || null),
+}).superRefine((item, context) => {
+  const fail = (path: string, message: string) => context.addIssue({ code: 'custom', path: [path], message });
+  if (item.contract_end_date && item.contract_end_date < item.contract_start_date) fail('contract_end_date', 'The end date cannot be before the start date');
+  if ((item.contract_status === 'expired' || item.contract_status === 'terminated') && !item.contract_end_date) fail('contract_end_date', 'Enter the end date: an expired or terminated contract has ended');
+  if (item.wage_type === 'hourly' && (item.hourly_wage === null || item.hourly_wage <= 0)) fail('hourly_wage', 'Enter the hourly wage for an hourly contract');
+  if (item.hourly_wage !== null && item.hourly_wage > MAX_AMOUNT) fail('hourly_wage', 'The hourly wage is too large');
+  if (item.monthly_ctc !== null && typeof item.wage === 'number' && item.monthly_ctc < item.wage) fail('monthly_ctc', "The monthly CTC can't be less than the basic salary");
+  if (!item.deduct_leave_from_basic_pay) return;
+  if (item.calculate_daily_leave_amount) {
+    if (item.daily_leave_amount_base === 'monthly_ctc' && (item.monthly_ctc === null || item.monthly_ctc <= 0)) fail('monthly_ctc', 'Enter the monthly CTC: loss of pay is calculated from it');
+  } else if (item.deduction_for_one_leave_amount <= 0) {
+    fail('deduction_for_one_leave_amount', 'Enter the amount deducted for one day of leave');
+  } else if (typeof item.wage === 'number' && item.deduction_for_one_leave_amount > item.wage) {
+    fail('deduction_for_one_leave_amount', "The amount for one day can't be more than the basic salary");
+  }
+}).transform((item) => ({
+  ...item,
+  // What does not apply is stored as its neutral value, so a payslip never reads a setting that is switched off.
+  hourly_wage: item.wage_type === 'hourly' ? item.hourly_wage : null,
+  deduction_for_one_leave_amount: item.deduct_leave_from_basic_pay && !item.calculate_daily_leave_amount ? item.deduction_for_one_leave_amount : 0,
+}));
 export type ContractInput = z.infer<typeof contractSchema>;
 
+export const employeeDefaultsQuery = z.object({ employee_id: z.coerce.number().int().positive() });
 export const currentContractQuery = z.object({ employee_id: z.coerce.number().int().positive() });
 
 const id = z.coerce.number().int().positive();
@@ -61,7 +88,6 @@ export const contractListQuery = z.object({
   search: z.string().trim().max(100).optional(),
   employee_id: id.optional(),
   wage_type: z.enum(WAGE_TYPES).optional(),
-  filing_status: z.enum(FILING_STATUSES).optional(),
   pay_frequency: z.enum(PAY_FREQUENCIES).optional(),
   contract_status: csvOf(CONTRACT_STATUSES).optional(),
   company_id: id.optional(),

@@ -170,7 +170,6 @@ export function EmployeeFormWizard({ mode, defaultValues, lookups, employeeId, c
           { name: 'work.email', label: 'Email', type: 'email' },
           { name: 'work.mobile', label: 'Work Phone' },
           { name: 'work.date_joining', label: 'Joining Date', type: 'date' },
-          { name: 'work.contract_end_date', label: 'Contract End Date', type: 'date' },
         ] },
       ],
       [

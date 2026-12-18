@@ -3,7 +3,7 @@ import { db } from '../../config/database.js';
 import { applyEmployeeScope } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
-import type { ContractListItem, ContractRow, ContractSummary } from '../../types/payroll/payroll.contract.types.js';
+import type { ContractListItem, ContractRow, ContractSummary, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
 
 const MONEY = ['wage', 'hourly_wage', 'monthly_ctc', 'deduction_for_one_leave_amount'] as const;
 /** pg returns numeric as string → numbers for the API. */
@@ -20,7 +20,7 @@ const SORT: Record<ContractListQuery['sort'], string> = {
 };
 const LIST_COLUMNS = [
   'c.id', 'c.contract_name', 'c.contract_status', 'c.contract_start_date', 'c.contract_end_date', 'c.wage_type', 'c.pay_frequency',
-  'c.wage', 'c.filing_status', 'c.salary_structure_id', 'ss.name as salary_structure', 'c.employee_id',
+  'c.wage', 'c.salary_structure_id', 'ss.name as salary_structure', 'c.employee_id',
   db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
 ];
 
@@ -37,7 +37,7 @@ function applyFilters(queryBuilder: Knex.QueryBuilder, filters: Partial<Contract
     queryBuilder.where((condition) => condition.where('c.contract_name', 'ilike', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like));
   }
   const exactFilters: [keyof ContractListQuery, string][] = [
-    ['employee_id', 'c.employee_id'], ['wage_type', 'c.wage_type'], ['filing_status', 'c.filing_status'], ['pay_frequency', 'c.pay_frequency'],
+    ['employee_id', 'c.employee_id'], ['wage_type', 'c.wage_type'], ['pay_frequency', 'c.pay_frequency'],
     ['department_id', 'c.department_id'], ['job_position_id', 'c.job_position_id'], ['job_role_id', 'c.job_role_id'],
     ['shift_id', 'c.shift_id'], ['work_type_id', 'c.work_type_id'], ['company_id', 'w.company_id'],
   ];
@@ -94,10 +94,40 @@ export const contractRepository = {
   /** The contract whose salary shows on the employee form: the active one, otherwise the latest. */
   async currentForEmployee(employeeId: number): Promise<ContractSummary | null> {
     const row = await db('employee_contracts')
-      .select('id', 'contract_name', 'contract_status', 'wage', 'monthly_ctc', 'hourly_wage')
+      .select('id', 'contract_name', 'contract_status', 'contract_start_date', 'contract_end_date', 'wage', 'monthly_ctc', 'hourly_wage')
       .where({ employee_id: employeeId })
       .orderByRaw("contract_status = 'active' desc, contract_start_date desc, id desc").first();
     return row ? toNumbers(row) : null;
+  },
+
+  /** What the employee's work information already says (the contract form starts from it). */
+  async workDefaults(employeeId: number): Promise<EmployeeContractDefaults | undefined> {
+    return db('employee_work_info').select('department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id', 'date_joining').where({ employee_id: employeeId }).first();
+  },
+
+  /** The joining date on the employee's work information (a contract can't start before it). */
+  async joiningDate(employeeId: number): Promise<string | null> {
+    const row = await db('employee_work_info').select('date_joining').where({ employee_id: employeeId }).first();
+    return row?.date_joining ?? null;
+  },
+
+  /** The employee's other contracts (not Draft) whose period touches this one; an open end date means "no end". */
+  async overlapping(employeeId: number, start: string, end: string | null, exceptId?: number): Promise<{ id: number; contract_name: string; contract_start_date: string; contract_end_date: string | null }[]> {
+    const query = db('employee_contracts').select('id', 'contract_name', 'contract_start_date', 'contract_end_date')
+      .where({ employee_id: employeeId }).whereIn('contract_status', ['active', 'expired', 'terminated'])
+      .andWhere((period) => period.whereNull('contract_end_date').orWhere('contract_end_date', '>=', start));
+    if (end) query.andWhere('contract_start_date', '<=', end);
+    if (exceptId) query.whereNot('id', exceptId);
+    return query;
+  },
+
+  /** Does this job position belong to this department, and this role to this position? (The dropdowns follow each other; the server checks it too.) */
+  async placementProblem(departmentId: number, jobPositionId: number, jobRoleId: number | null): Promise<'position' | 'role' | null> {
+    const position = await db('job_positions').select('department_id').where({ id: jobPositionId }).first();
+    if (!position || position.department_id !== departmentId) return 'position';
+    if (jobRoleId === null) return null;
+    const role = await db('job_roles').select('job_position_id').where({ id: jobRoleId }).first();
+    return !role || role.job_position_id !== jobPositionId ? 'role' : null;
   },
 
   async create(input: ContractInput): Promise<number> {

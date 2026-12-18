@@ -29,7 +29,6 @@ export interface ContractListItem {
   wage_type: string;
   pay_frequency: string;
   wage: number;
-  filing_status: string | null;
   salary_structure_id: number | null;
   /** The structure's name. */
   salary_structure: string | null;
@@ -44,7 +43,19 @@ export interface ContractSummary {
   id: number;
   contract_name: string;
   contract_status: string;
+  contract_start_date: string;
+  contract_end_date: string | null;
   wage: number;
   monthly_ctc: number | null;
   hourly_wage: number | null;
+}
+
+/** What picking an employee fills into a new contract: their work information (department, job position, job role, shift, work type, joining date). */
+export interface EmployeeContractDefaults {
+  department_id: number | null;
+  job_position_id: number | null;
+  job_role_id: number | null;
+  shift_id: number | null;
+  work_type_id: number | null;
+  date_joining: string | null;
 }

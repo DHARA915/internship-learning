@@ -6,7 +6,7 @@ import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '@/services/http/apiError';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
-import { useContractMutations } from '@/hooks/queries/payroll/useContracts';
+import { fetchContractDefaults, useContractMutations } from '@/hooks/queries/payroll/useContracts';
 import { useSalaryStructureOptions } from '@/hooks/queries/payroll/useSalaryStructures';
 import { Button } from '@/components/ui/button';
 import { type ComboboxOption } from '@/components/ui/combobox';
@@ -14,10 +14,10 @@ import { FieldWrapper, FormField } from '@/components/common/form-field';
 import { contractFormSchema, emptyContractForm, type ContractFormValues } from '../schemas/contract.schema';
 import { toContractFormValues } from '../services/contract.service';
 import {
-  CONTRACT_STATUS_OPTIONS, FILING_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS,
+  CONTRACT_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS,
   WAGE_TYPE_OPTIONS, WAGE_UNIT,
 } from '../constants/contract.options';
-import type { Contract, ContractDetail, DocumentChange } from '../types/contract.types';
+import type { Contract, ContractDetail, DocumentChange, EmployeeContractDefaults } from '../types/contract.types';
 import { DocumentDrop } from './DocumentDrop';
 
 type Path = FieldPath<ContractFormValues>;
@@ -25,13 +25,17 @@ const named = (list?: { id: number; name: string }[]) => (list ?? []).map((optio
 
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
-  wage: 'Basic pay. Allowances are added on top of it to reach gross.',
-  hourly: 'Pay for one hour. Used when Wage Type is Hourly, multiplied by the hours actually worked. Leave empty to use Basic Salary as the hourly rate instead.',
-  ctc: 'The total monthly cost to company. Used when loss of pay is worked out from Monthly CTC.',
+  wage: 'Basic pay for the period, more than 0. Payslips start from it: allowances are added to reach gross pay, deductions are taken off.',
+  employee: 'Choosing an employee fills department, job position, role, shift, work type and start date from their work information. You can change them: the contract is what payroll uses.',
+  shift: 'Working hours per day come from this shift. They set the hourly rate used to pay overtime on the payslip.',
+  workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
+  start: 'The first day this contract applies, not before the employee joined. Days of a month outside the contract are unpaid on the payslip.',
+  end: 'The last day it applies. Leave empty for an open-ended contract. It is also what the Employee profile shows as contract end date.',
+  hourly: 'Pay for one hour, more than 0. Needed when the wage type is Hourly. Payslips do not cover hourly contracts yet.',
+  ctc: 'Total monthly cost to company (information only, not less than the basic salary). Required when loss of pay is worked out from it.',
   structure: 'The allowances and deductions applied to this wage on the payslip. Leave empty for basic pay only.',
-  lop: 'Deduct loss-of-pay (unpaid leave) from the basic pay.',
+  lop: 'Take unpaid leave and absent days off the pay on the payslip.',
   daily: 'Work out the amount for one leave day from the pay below. Turn off to use a fixed amount instead.',
-  pretax: 'Deduct loss of pay before tax is calculated.',
   base: 'The pay the daily leave amount is calculated from.',
   divisor: 'The number of days the pay is divided by to get one day’s amount.',
   fixed: 'Fixed amount deducted for one day of leave.',
@@ -67,7 +71,32 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const dept = watch('department_id');
   const pos = watch('job_position_id');
   const calcDaily = watch('calculate_daily_leave_amount');
+  const deductLop = watch('deduct_leave_from_basic_pay');
+  const employeeId = watch('employee_id');
+  const shiftId = watch('shift_id');
+  const workTypeId = watch('work_type_id');
+  const [workInfo, setWorkInfo] = useState<EmployeeContractDefaults | null>(null);
+  // The employee's own work information: what a new contract is filled from, and what the mismatch note compares with.
+  useEffect(() => {
+    if (!employeeId) { setWorkInfo(null); return; }
+    let current = true;
+    fetchContractDefaults(Number(employeeId)).then((info) => { if (current) setWorkInfo(info); }, () => { if (current) setWorkInfo(null); });
+    return () => { current = false; };
+  }, [employeeId]);
+  const pickEmployee = async (id: string, label: string) => {
+    if (contractId || !id) return;
+    try {
+      const info = await fetchContractDefaults(Number(id));
+      const set = (name: Path, value: string | number | null) => setValue(name, value === null ? '' : String(value), { shouldDirty: true });
+      set('department_id', info.department_id); set('job_position_id', info.job_position_id); set('job_role_id', info.job_role_id);
+      set('shift_id', info.shift_id); set('work_type_id', info.work_type_id);
+      if (info.date_joining) set('contract_start_date', info.date_joining);
+      if (!form.getValues('contract_name')) set('contract_name', `${label} — ${(info.date_joining ?? form.getValues('contract_start_date')).slice(0, 4)}`);
+    } catch (error) { toast.error((error as Error).message); }
+  };
   const wageType = watch('wage_type');
+  const statusValue = watch('contract_status');
+  const baseKind = watch('daily_leave_amount_base');
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
     departments: named(lookups?.departments),
@@ -82,6 +111,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     ],
   }), [lookups, dept, pos, structureChoices.data, detail?.salary_structure_id]);
 
+  const differs = (chosen: string, own: number | null | undefined) => !!workInfo && !!chosen && own !== null && own !== undefined && Number(chosen) !== own;
+  const mismatch = differs(shiftId, workInfo?.shift_id) || differs(workTypeId, workInfo?.work_type_id)
+    ? 'This contract’s shift or work type differs from the employee’s current work information. Payroll uses the contract; update the employee too if it is a permanent change.' : '';
   const saving = create.isPending || update.isPending || document.isPending;
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
@@ -103,12 +135,12 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
 
   const err = (name: Path) => errors[name]?.message;
   const message = (name: Path) => err(name) && <p role="alert" className="mt-1 text-xs text-destructive">{err(name)}</p>;
-  const select = (name: Path, text: string, opts: ComboboxOption[] | readonly ComboboxOption[], extra: { required?: boolean; help?: string; clears?: Path[] } = {}) => (
+  const select = (name: Path, text: string, opts: ComboboxOption[] | readonly ComboboxOption[], extra: { required?: boolean; help?: string; clears?: Path[]; after?: (value: string) => void } = {}) => (
     <Controller key={name} control={control} name={name} render={({ field: field }) => (
       <FormField type="select" look="detail" id={`c-${name}`} name={name} label={text} required={extra.required} help={extra.help}
         clearable={!extra.required} options={opts} placeholder={`---Choose ${text}---`} error={err(name)}
         value={(field.value as string) ?? ''} onBlur={field.onBlur} inputRef={field.ref}
-        onChange={(value) => { if (value !== field.value) extra.clears?.forEach((clear) => setValue(clear, '', { shouldDirty: true })); field.onChange(value); }} />
+        onChange={(value) => { if (value !== field.value) extra.clears?.forEach((clear) => setValue(clear, '', { shouldDirty: true })); field.onChange(value); if (value !== field.value) extra.after?.(value); }} />
     )} />
   );
   const text = (name: Path, currentText: string, extra: { required?: boolean; help?: string; type?: 'text' | 'date' | 'number'; placeholder?: string } = {}) => {
@@ -167,31 +199,29 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       <section className={dialog ? 'rounded-lg border border-border px-4 py-4' : 'rounded-2xl bg-card px-5 py-5 shadow-card'}>
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           {text('contract_name', 'Contract', { required: true, help: HELP.contract })}
-          {select('employee_id', 'Employee', options.employees, { required: true })}
-          {text('contract_start_date', 'Contract start date', { required: true, type: 'date' })}
-          {text('contract_end_date', 'Contract end date', { type: 'date' })}
+          {select('employee_id', 'Employee', options.employees, { required: true, help: HELP.employee, after: (value) => void pickEmployee(value, options.employees.find((option) => option.value === value)?.label ?? '') })}
+          {text('contract_start_date', 'Contract start date', { required: true, type: 'date', help: HELP.start })}
+          {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
           {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true })}
           {select('pay_frequency', 'Pay Frequency', PAY_FREQUENCY_OPTIONS, { required: true })}
           {text('wage', `Basic Salary (${WAGE_UNIT[wageType] ?? 'per month'})`, { required: true, help: HELP.wage, type: 'number', placeholder: 'Basic Salary' })}
-          {text('hourly_wage', 'Hourly Wage (per hour)', { help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })}
-          {text('monthly_ctc', 'Monthly Ctc (per month)', { help: HELP.ctc, type: 'number', placeholder: 'Monthly Ctc' })}
-          {select('filing_status', 'Filing Status', FILING_STATUS_OPTIONS)}
+          {wageType === 'hourly' && text('hourly_wage', 'Hourly Wage (per hour)', { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })}
+          {text('monthly_ctc', 'Monthly CTC (per month)', { required: deductLop && calcDaily && baseKind === 'monthly_ctc', help: HELP.ctc, type: 'number', placeholder: 'Monthly CTC' })}
           {select('salary_structure_id', 'Salary Structure', options.structures, { help: HELP.structure })}
-          {select('department_id', 'Department', options.departments, { clears: ['job_position_id', 'job_role_id'] })}
-          {select('job_position_id', 'Job Position', options.positions, { clears: ['job_role_id'] })}
+          {select('department_id', 'Department', options.departments, { required: true, clears: ['job_position_id', 'job_role_id'] })}
+          {select('job_position_id', 'Job Position', options.positions, { required: true, clears: ['job_role_id'] })}
           {select('job_role_id', 'Job Role', options.roles)}
-          {select('shift_id', 'Shift', options.shifts)}
-          {select('work_type_id', 'Work Type', options.workTypes)}
+          {select('shift_id', 'Shift', options.shifts, { required: true, help: HELP.shift })}
+          {select('work_type_id', 'Work Type', options.workTypes, { required: true, help: HELP.workType })}
+          {mismatch && <p role="note" className="text-xs text-muted-foreground sm:col-span-2">{mismatch}</p>}
           <FieldWrapper look="detail" id="c-document" label="Contract Document">
             <DocumentDrop id="c-document" current={detail?.contract_document ?? null} value={doc} onChange={setDoc} />
           </FieldWrapper>
           {toggle('deduct_leave_from_basic_pay', 'Take Loss Of Pay Off Basic Pay', HELP.lop)}
-          {toggle('calculate_daily_leave_amount', 'Calculate Daily Leave Amount', HELP.daily)}
-          {calcDaily
-            ? select('daily_leave_amount_base', 'Daily Leave Amount From', LEAVE_BASE_OPTIONS, { required: true, help: HELP.base })
-            : text('deduction_for_one_leave_amount', 'Deduction For One Leave Amount', { help: HELP.fixed, type: 'number' })}
-          {toggle('loss_of_pay_is_pretax', 'Loss Of Pay Is Pre-Tax', HELP.pretax)}
-          {calcDaily ? select('daily_leave_amount_divisor', 'Daily Leave Amount Divided By', LEAVE_DIVISOR_OPTIONS, { required: true, help: HELP.divisor }) : <div />}
+          {deductLop && toggle('calculate_daily_leave_amount', 'Calculate Daily Leave Amount', HELP.daily)}
+          {deductLop && calcDaily && select('daily_leave_amount_base', 'Daily Leave Amount From', LEAVE_BASE_OPTIONS, { required: true, help: HELP.base })}
+          {deductLop && calcDaily && select('daily_leave_amount_divisor', 'Daily Leave Amount Divided By', LEAVE_DIVISOR_OPTIONS, { required: true, help: HELP.divisor })}
+          {deductLop && !calcDaily && text('deduction_for_one_leave_amount', 'Deduction For One Leave Amount', { required: true, help: HELP.fixed, type: 'number' })}
           <Controller control={control} name="note" render={({ field: field }) => (
             <FormField type="textarea" look="detail" id="c-note" name="note" label="Note" rows={4} placeholder="Note" className="sm:col-span-2"
               error={err('note')} value={field.value ?? ''} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref} />

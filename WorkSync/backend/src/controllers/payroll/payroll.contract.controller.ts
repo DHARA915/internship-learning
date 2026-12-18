@@ -36,6 +36,11 @@ export const contractController = {
   async bulkRemove(req: Request, res: Response) {
     res.json(await contractService.remove(await acc(req), (req.body as { ids: number[] }).ids));
   },
+  /** Work information that pre-fills a new contract once an employee is picked. */
+  async employeeDefaults(req: Request, res: Response) {
+    res.json({ defaults: await contractService.employeeDefaults(await acc(req), (res.locals.query as { employee_id: number }).employee_id) });
+  },
+
   /** The one active/current contract for an employee (used by other modules, e.g. payroll runs). */
   async current(req: Request, res: Response) {
     res.json(await contractService.current(await acc(req), (res.locals.query as { employee_id: number }).employee_id));

@@ -94,7 +94,7 @@ export interface EmployeeDetail {
   }> & { id: number; first_name: string; is_active: boolean; photo_url: string | null };
   work: Nullable<{
     department_id: number; job_position_id: number; job_role_id: number; work_type_id: number; employee_type_id: number; shift_id: number;
-    company_id: number; reporting_manager_id: number; location: string; email: string; mobile: string; date_joining: string; contract_end_date: string;
+    company_id: number; reporting_manager_id: number; location: string; email: string; mobile: string; date_joining: string;
   }> | null;
   bank: Nullable<{
     bank_name: string; account_number: string; branch: string; bank_code_1: string; bank_code_2: string; address: string;

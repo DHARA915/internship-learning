@@ -20,6 +20,7 @@
     "db:make-migration": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts migrate:make -x ts",
     "db:seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:run",
     "db:reset-attendance": "tsx src/database/scripts/resetAttendance.ts",
+    "db:reset-contracts": "tsx src/database/scripts/resetContracts.ts",
     "db:reset-leave": "tsx src/database/scripts/resetLeave.ts",
     "db:reset-recruitment": "tsx src/database/scripts/resetRecruitment.ts",
     "db:make-seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:make -x ts",

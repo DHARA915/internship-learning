@@ -105,7 +105,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Work Email" value={work?.email} />
             <Row label="Work Phone" value={work?.mobile} />
             <Row label="Joining Date" value={formatDate(work?.date_joining)} />
-            <Row label="End Date" value={formatDate(work?.contract_end_date)} />
+            <Row label="Contract End Date" value={formatDate(contract?.contract_end_date)} />
             <Row label="Tags" value={tags.length ? (
               <span className="flex flex-wrap justify-end gap-1">{tags.map((tag) => <Badge key={tag.id} size="xs" color={tag.color ?? DEFAULT_TAG_COLOR} title={tag.name} className="max-w-[120px] truncate">{tag.name}</Badge>)}</span>
             ) : null} />

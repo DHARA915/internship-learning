@@ -66,6 +66,7 @@ export const endpoints = {
   contracts: {
     root: '/contracts',
     current: '/contracts/current',
+    employeeDefaults: '/contracts/employee-defaults',
     ids: '/contracts/ids',
     export: '/contracts/export',
     bulkDelete: '/contracts/bulk-delete',

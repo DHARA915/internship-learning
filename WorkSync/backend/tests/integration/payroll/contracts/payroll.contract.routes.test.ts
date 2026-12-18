@@ -12,6 +12,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
   contractRepository: {
     findById: vi.fn(), currentForEmployee: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), getDocument: vi.fn(), setDocument: vi.fn(),
+    joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), placementProblem: vi.fn(async () => null), workDefaults: vi.fn(),
     list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), setStatus: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)),
   },
 }));
@@ -23,6 +24,7 @@ const employees = vi.mocked(employeeRepository);
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
   wage_type: 'monthly', pay_frequency: 'monthly', wage: 6500, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
+  department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
 };
 
 async function signedIn() {
@@ -44,7 +46,7 @@ describe('/api/contracts', () => {
   });
 
   it('returns the current contract of an employee (salary block)', async () => {
-    repo.currentForEmployee.mockResolvedValue({ id: 5, contract_name: 'x', contract_status: 'active', wage: 6500, monthly_ctc: null, hourly_wage: null });
+    repo.currentForEmployee.mockResolvedValue({ id: 5, contract_name: 'x', contract_status: 'active', wage: 6500, monthly_ctc: null, hourly_wage: null, contract_start_date: '2026-01-01', contract_end_date: null });
     const res = await (await signedIn()).get('/api/contracts/current?employee_id=3');
     expect(res.status).toBe(200);
     expect(res.body.contract.wage).toBe(6500);
@@ -62,10 +64,10 @@ describe('/api/contracts', () => {
 
   it('validates required fields, options and dates', async () => {
     const res = await (await signedIn()).post('/api/contracts').send({
-      ...CONTRACT, contract_name: ' ', wage: null, wage_type: 'yearly', contract_end_date: '2023-12-31', filing_status: 'Nope',
+      ...CONTRACT, contract_name: ' ', wage: null, wage_type: 'yearly', contract_end_date: '2023-12-31',
     });
     expect(res.status).toBe(422);
-    expect(Object.keys(res.body.errors)).toEqual(expect.arrayContaining(['contract_name', 'wage', 'wage_type', 'filing_status']));
+    expect(Object.keys(res.body.errors)).toEqual(expect.arrayContaining(['contract_name', 'wage', 'wage_type']));
     const dates = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_end_date: '2023-12-31' });
     expect(dates.body.errors.contract_end_date).toMatch(/before the start date/);
   });
@@ -111,12 +113,16 @@ describe('/api/contracts', () => {
 
   it('changes the status inline and blocks a second active contract', async () => {
     repo.setStatus.mockResolvedValue(true);
-    repo.findById.mockResolvedValue({ id: 5, contract_status: 'expired' } as never);
+    repo.findById.mockResolvedValue({ id: 5, employee_id: 3, contract_status: 'expired', contract_start_date: '2024-01-01', contract_end_date: '2025-01-01' } as never);
     const agent = await signedIn();
     const response = await agent.patch('/api/contracts/5/status').send({ contract_status: 'expired' });
     expect(response.status).toBe(200);
     expect(repo.setStatus).toHaveBeenCalledWith(5, 'expired');
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'gone' })).status).toBe(422);
+    repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Other', contract_start_date: '2024-06-01', contract_end_date: null } as never]);
+    expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).body.errors.contract_status).toMatch(/overlaps "Other"/);
+    repo.findById.mockResolvedValueOnce({ id: 5, employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01', contract_end_date: null } as never);
+    expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'terminated' })).body.errors.contract_end_date).toMatch(/end date/);
     repo.setStatus.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505', constraint: 'employee_contracts_one_active' }));
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).status).toBe(409);
   });
@@ -137,5 +143,39 @@ describe('/api/contracts', () => {
     expect(res.text).toContain(`"'=HYPERLINK(""x"")"`);
     expect(res.text).toContain('Monthly');
     expect(repo.exportRows).toHaveBeenCalledWith(expect.anything(), { scope: 'all', employeeId: null }, [1, 2]);
+  });
+
+  it('rejects missing shift / work type, a wrong placement, a start before joining and an overlap', async () => {
+    const agent = await signedIn();
+    const missing = await agent.post('/api/contracts').send({ ...CONTRACT, shift_id: null, work_type_id: null });
+    expect(Object.keys(missing.body.errors)).toEqual(expect.arrayContaining(['shift_id', 'work_type_id']));
+    repo.placementProblem.mockResolvedValueOnce('position');
+    repo.joiningDate.mockResolvedValueOnce('2025-01-01');
+    repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Other', contract_start_date: '2024-01-01', contract_end_date: null } as never]);
+    const res = await agent.post('/api/contracts').send(CONTRACT);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.job_position_id).toMatch(/department/);
+    expect(res.body.errors.contract_start_date).toMatch(/before the employee joined/);
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('applies the loss-of-pay and amount rules', async () => {
+    const agent = await signedIn();
+    const hourly = await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly' });
+    expect(hourly.body.errors.hourly_wage).toBeDefined();
+    const ctc = await agent.post('/api/contracts').send({ ...CONTRACT, daily_leave_amount_base: 'monthly_ctc', calculate_daily_leave_amount: true });
+    expect(ctc.body.errors.monthly_ctc).toBeDefined();
+    const fixed = await agent.post('/api/contracts').send({ ...CONTRACT, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
+    expect(fixed.body.errors.deduction_for_one_leave_amount).toBeDefined();
+    const lowCtc = await agent.post('/api/contracts').send({ ...CONTRACT, monthly_ctc: 100 });
+    expect(lowCtc.body.errors.monthly_ctc).toBeDefined();
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, wage: 0 })).body.errors.wage).toBeDefined();
+  });
+
+  it('returns the work information that pre-fills a contract', async () => {
+    repo.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, shift_id: 3, work_type_id: 4, date_joining: '2024-01-01' });
+    const res = await (await signedIn()).get('/api/contracts/employee-defaults?employee_id=3');
+    expect(res.status).toBe(200);
+    expect(res.body.defaults.shift_id).toBe(3);
   });
 });

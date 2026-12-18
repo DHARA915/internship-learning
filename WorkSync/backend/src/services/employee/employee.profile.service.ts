@@ -30,7 +30,7 @@ const TRACKED: [model: string, fields: Field[]][] = [
     ['Shift', (found) => found.summary.shift], ['Work type', (found) => found.summary.work_type], ['Employee type', (found) => found.summary.employee_type],
     ['Reporting manager', (found) => found.summary.reporting_manager], ['Company', (found) => found.summary.company], ['Work location', (found) => found.work?.location],
     ['Work email', (found) => found.work?.email], ['Work phone', (found) => found.work?.mobile], ['Joining date', (found) => found.work?.date_joining],
-    ['Contract end date', (found) => found.work?.contract_end_date], ['Tags', (found, tags) => found.tag_ids.map((id) => tags.get(id) ?? `#${id}`).sort().join(', ')],
+    ['Tags', (found, tags) => found.tag_ids.map((id) => tags.get(id) ?? `#${id}`).sort().join(', ')],
   ]],
   ['Bank Information', [
     ['Bank name', (found) => found.bank?.bank_name], ['Account number', (found) => found.bank?.account_number], ['Branch', (found) => found.bank?.branch],

@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({ create: vi.fn(), structures: [] as unknown[] }
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { managers: [{ id: 3, name: 'Daniel Nguyen' }], departments: [], jobPositions: [], jobRoles: [], shifts: [], workTypes: [] } }) }));
 vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({ useSalaryStructureOptions: () => ({ data: state.structures }) }));
 vi.mock('@/hooks/queries/payroll/useContracts', () => ({
+  fetchContractDefaults: vi.fn(async () => ({ department_id: null, job_position_id: null, job_role_id: null, shift_id: null, work_type_id: null, date_joining: null })),
   useContractMutations: () => ({
     create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, document: { mutateAsync: vi.fn(), isPending: false },
   }),

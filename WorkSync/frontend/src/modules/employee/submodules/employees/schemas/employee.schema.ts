@@ -59,10 +59,7 @@ export const workSchema = z.object({
   email,
   mobile: phone,
   date_joining: z.string(),
-  contract_end_date: z.string(),
   tag_ids: z.array(z.string()),
-}).refine((item) => !item.date_joining || !item.contract_end_date || item.contract_end_date >= item.date_joining, {
-  message: 'Contract end date cannot be before joining date', path: ['contract_end_date'],
 });
 
 const BANK_REQUIRED = ['bank_name', 'account_number', 'branch', 'bank_code_1', 'address'] as const;
