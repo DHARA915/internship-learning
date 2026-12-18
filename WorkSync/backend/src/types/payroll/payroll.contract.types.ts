@@ -27,7 +27,6 @@ export interface ContractListItem {
   contract_start_date: string;
   contract_end_date: string | null;
   wage_type: string;
-  pay_frequency: string;
   wage: number;
   salary_structure_id: number | null;
   /** The structure's name. */

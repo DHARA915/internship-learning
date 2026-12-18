@@ -14,8 +14,8 @@ export const contractFormSchema = z.object({
   contract_start_date: z.string().min(1, REQUIRED),
   contract_end_date: z.string(),
   wage_type: z.string().min(1, REQUIRED),
-  pay_frequency: z.string().min(1, REQUIRED),
-  wage: amount.refine((value) => value !== '', REQUIRED).refine((value) => value === '' || Number(value) > 0, 'Basic salary must be more than 0'),
+  // Monthly only: an hourly contract is paid by its hourly wage.
+  wage: amount.refine((value) => value === '' || Number(value) > 0, 'Basic salary must be more than 0'),
   hourly_wage: amount,
   monthly_ctc: amount,
   salary_structure_id: z.string(),
@@ -34,7 +34,11 @@ export const contractFormSchema = z.object({
   const fail = (path: keyof typeof item, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
   if (item.contract_end_date && item.contract_end_date < item.contract_start_date) fail('contract_end_date', 'Contract end date cannot be before the start date');
   if ((item.contract_status === 'expired' || item.contract_status === 'terminated') && !item.contract_end_date) fail('contract_end_date', 'An expired or terminated contract needs an end date');
-  if (item.wage_type === 'hourly' && !(money(item.hourly_wage) > 0)) fail('hourly_wage', 'Enter the pay for one hour (more than 0)');
+  if (item.wage_type === 'hourly') {
+    if (!(money(item.hourly_wage) > 0)) fail('hourly_wage', 'Enter the pay for one hour (more than 0)');
+    return; // CTC and loss-of-pay settings belong to monthly pay
+  }
+  if (item.wage === '') fail('wage', REQUIRED);
   const wage = money(item.wage);
   if (item.monthly_ctc && money(item.monthly_ctc) < wage) fail('monthly_ctc', 'Monthly CTC cannot be less than the basic salary');
   const lop = item.deduct_leave_from_basic_pay;
@@ -49,7 +53,7 @@ export type ContractFormValues = z.infer<typeof contractFormSchema>;
 
 export const emptyContractForm = (): ContractFormValues => ({
   contract_name: '', employee_id: '', contract_status: 'draft', contract_start_date: new Date().toISOString().slice(0, 10), contract_end_date: '',
-  wage_type: 'monthly', pay_frequency: 'monthly', wage: '', hourly_wage: '', monthly_ctc: '', salary_structure_id: '',
+  wage_type: 'monthly', wage: '', hourly_wage: '', monthly_ctc: '', salary_structure_id: '',
   department_id: '', job_position_id: '', job_role_id: '', shift_id: '', work_type_id: '',
   deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: '0',
   daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', note: '',

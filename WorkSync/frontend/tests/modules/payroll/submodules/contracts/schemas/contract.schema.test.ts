@@ -29,9 +29,14 @@ describe('contract form rules (mirror the server)', () => {
     expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-04-01' }).contract_end_date).toMatch(/before the start/);
   });
 
-  it('needs the hourly wage only for hourly contracts', () => {
-    expect(problems({ ...valid(), wage_type: 'hourly' }).hourly_wage).toBeDefined();
-    expect(problems({ ...valid(), wage_type: 'hourly', hourly_wage: '25' }).hourly_wage).toBeUndefined();
+  it('an hourly contract needs the hourly wage, not a basic salary, and none of the monthly loss-of-pay rules', () => {
+    expect(problems({ ...valid(), wage_type: 'hourly', wage: '' }).hourly_wage).toBeDefined();
+    expect(problems({ ...valid(), wage_type: 'hourly', wage: '', hourly_wage: '0' }).hourly_wage).toMatch(/more than 0/);
+    expect(problems({ ...valid(), wage_type: 'hourly', wage: '', hourly_wage: '25', daily_leave_amount_base: 'monthly_ctc' })).toEqual({});
+  });
+
+  it('a monthly contract needs the basic salary', () => {
+    expect(problems({ ...valid(), wage: '' }).wage).toBe('This field is required');
   });
 
   it('loss-of-pay inputs are required only where they apply', () => {

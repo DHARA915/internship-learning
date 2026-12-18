@@ -2,7 +2,7 @@ import { Briefcase, FileText, SlidersHorizontal } from 'lucide-react';
 import type { FilterSection } from '@/components/common/FilterDrawer';
 import type { Option } from '@/types/common.types';
 import type { ScopedLookups } from '@/modules/employee';
-import { CONTRACT_STATUS_OPTIONS, PAY_FREQUENCY_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
+import { CONTRACT_STATUS_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
 
 const opts = (list?: { id: number; name: string }[]): Option[] => (list ?? []).map((option) => ({ value: String(option.id), label: option.name }));
 
@@ -15,7 +15,6 @@ export function contractFilterSections(employeeLookups: ScopedLookups | undefine
       fields: [
         { key: 'employee_id', label: 'Employee', type: 'select', placeholder: 'Search employee...', options: opts(employeeLookups?.employees) },
         { key: 'wage_type', label: 'Wage Type', type: 'select', half: true, placeholder: '---------', options: [...WAGE_TYPE_OPTIONS] },
-        { key: 'pay_frequency', label: 'Pay Frequency', type: 'select', half: true, placeholder: '---------', options: [...PAY_FREQUENCY_OPTIONS] },
         { key: 'contract_status', label: 'Status', type: 'multiselect', half: true, placeholder: 'Select...', options: [...CONTRACT_STATUS_OPTIONS] },
       ],
     },

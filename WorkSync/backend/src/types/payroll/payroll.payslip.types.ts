@@ -8,6 +8,9 @@ export interface PayslipListItem {
   id: number; employee_id: number; employee_name: string; badge_id: string | null; employee_photo_url: string | null; department: string | null; job_position: string | null;
   period_start: string; period_end: string; status: PayslipStatus; paid_on: string | null;
   basic: number; gross: number; deductions: number; loss_of_pay_amount: number; net: number;
+  wage_type: 'monthly' | 'hourly';
+  /** What the pay lost: days for a monthly payslip (loss_of_pay_days), hours for an hourly one (lost_minutes). */
+  loss_of_pay_days: number; lost_minutes: number;
 }
 export interface PayslipListRow extends PayslipListItem { can: PayslipCan }
 
@@ -15,7 +18,9 @@ export interface PayslipLineRow { id: number; sort_order: number; kind: 'earning
 
 export interface PayslipDetail extends PayslipListRow {
   contract_id: number | null; contract_name: string; structure_name: string | null;
-  calendar_days: number; working_days: number; not_employed_days: number; unpaid_leave_days: number; absent_days: number; loss_of_pay_days: number; paid_days: number;
+  calendar_days: number; working_days: number; not_employed_days: number; unpaid_leave_days: number; absent_days: number; paid_days: number;
+  /** Hourly payslips: hours behind the pay (all 0 for monthly). */
+  worked_minutes: number; paid_leave_minutes: number; expected_minutes: number; short_minutes: number;
   overtime_minutes: number; allowances: number; overtime_amount: number; generated_at: string; confirmed_at: string | null;
   lines: PayslipLineRow[];
 }

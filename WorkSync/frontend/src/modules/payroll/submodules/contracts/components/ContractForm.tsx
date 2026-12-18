@@ -14,7 +14,7 @@ import { FieldWrapper, FormField } from '@/components/common/form-field';
 import { contractFormSchema, emptyContractForm, type ContractFormValues } from '../schemas/contract.schema';
 import { toContractFormValues } from '../services/contract.service';
 import {
-  CONTRACT_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS, PAY_FREQUENCY_OPTIONS,
+  CONTRACT_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS,
   WAGE_TYPE_OPTIONS, WAGE_UNIT,
 } from '../constants/contract.options';
 import type { Contract, ContractDetail, DocumentChange, EmployeeContractDefaults } from '../types/contract.types';
@@ -31,7 +31,7 @@ const HELP = {
   workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
   start: 'The first day this contract applies, not before the employee joined. Days of a month outside the contract are unpaid on the payslip.',
   end: 'The last day it applies. Leave empty for an open-ended contract. It is also what the Employee profile shows as contract end date.',
-  hourly: 'Pay for one hour, more than 0. Needed when the wage type is Hourly. Payslips do not cover hourly contracts yet.',
+  hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
   ctc: 'Total monthly cost to company (information only, not less than the basic salary). Required when loss of pay is worked out from it.',
   structure: 'The allowances and deductions applied to this wage on the payslip. Leave empty for basic pay only.',
   lop: 'Take unpaid leave and absent days off the pay on the payslip.',
@@ -95,7 +95,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     } catch (error) { toast.error((error as Error).message); }
   };
   const wageType = watch('wage_type');
-  const payFrequency = watch('pay_frequency');
+  const hourly = wageType === 'hourly';
   const statusValue = watch('contract_status');
   const baseKind = watch('daily_leave_amount_base');
   const options = useMemo(() => ({
@@ -204,13 +204,10 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {text('contract_start_date', 'Contract start date', { required: true, type: 'date', help: HELP.start })}
           {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
           {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true })}
-          {select('pay_frequency', 'Pay Frequency', PAY_FREQUENCY_OPTIONS, { required: true })}
-          {(wageType !== 'monthly' || payFrequency !== 'monthly') && (
-            <p role="note" className="text-xs text-warning sm:col-span-2">Payslips are made only for contracts with a Monthly wage type and a Monthly pay frequency for now. This contract can be saved, but it will be skipped when payslips are generated.</p>
-          )}
-          {text('wage', `Basic Salary (${WAGE_UNIT[wageType] ?? 'per month'})`, { required: true, help: HELP.wage, type: 'number', placeholder: 'Basic Salary' })}
-          {wageType === 'hourly' && text('hourly_wage', 'Hourly Wage (per hour)', { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })}
-          {text('monthly_ctc', 'Monthly CTC (per month)', { required: deductLop && calcDaily && baseKind === 'monthly_ctc', help: HELP.ctc, type: 'number', placeholder: 'Monthly CTC' })}
+          {hourly
+            ? text('hourly_wage', `Hourly Wage (${WAGE_UNIT.hourly})`, { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })
+            : text('wage', `Basic Salary (${WAGE_UNIT.monthly})`, { required: true, help: HELP.wage, type: 'number', placeholder: 'Basic Salary' })}
+          {!hourly && text('monthly_ctc', 'Monthly CTC (per month)', { required: deductLop && calcDaily && baseKind === 'monthly_ctc', help: HELP.ctc, type: 'number', placeholder: 'Monthly CTC' })}
           {select('salary_structure_id', 'Salary Structure', options.structures, { help: HELP.structure })}
           {select('department_id', 'Department', options.departments, { required: true, clears: ['job_position_id', 'job_role_id'] })}
           {select('job_position_id', 'Job Position', options.positions, { required: true, clears: ['job_role_id'] })}
@@ -221,11 +218,11 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           <FieldWrapper look="detail" id="c-document" label="Contract Document">
             <DocumentDrop id="c-document" current={detail?.contract_document ?? null} value={doc} onChange={setDoc} />
           </FieldWrapper>
-          {toggle('deduct_leave_from_basic_pay', 'Take Loss Of Pay Off Basic Pay', HELP.lop)}
-          {deductLop && toggle('calculate_daily_leave_amount', 'Calculate Daily Leave Amount', HELP.daily)}
-          {deductLop && calcDaily && select('daily_leave_amount_base', 'Daily Leave Amount From', LEAVE_BASE_OPTIONS, { required: true, help: HELP.base })}
-          {deductLop && calcDaily && select('daily_leave_amount_divisor', 'Daily Leave Amount Divided By', LEAVE_DIVISOR_OPTIONS, { required: true, help: HELP.divisor })}
-          {deductLop && !calcDaily && text('deduction_for_one_leave_amount', 'Deduction For One Leave Amount', { required: true, help: HELP.fixed, type: 'number' })}
+          {!hourly && toggle('deduct_leave_from_basic_pay', 'Take Loss Of Pay Off Basic Pay', HELP.lop)}
+          {!hourly && deductLop && toggle('calculate_daily_leave_amount', 'Calculate Daily Leave Amount', HELP.daily)}
+          {!hourly && deductLop && calcDaily && select('daily_leave_amount_base', 'Daily Leave Amount From', LEAVE_BASE_OPTIONS, { required: true, help: HELP.base })}
+          {!hourly && deductLop && calcDaily && select('daily_leave_amount_divisor', 'Daily Leave Amount Divided By', LEAVE_DIVISOR_OPTIONS, { required: true, help: HELP.divisor })}
+          {!hourly && deductLop && !calcDaily && text('deduction_for_one_leave_amount', 'Deduction For One Leave Amount', { required: true, help: HELP.fixed, type: 'number' })}
           <Controller control={control} name="note" render={({ field: field }) => (
             <FormField type="textarea" look="detail" id="c-note" name="note" label="Note" rows={4} placeholder="Note" className="sm:col-span-2"
               error={err('note')} value={field.value ?? ''} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computePayslip, type EngineInput } from '../../../../src/services/payroll/payroll.payslip.engine.js';
+import { computeHourlyPayslip, computePayslip, type EngineInput } from '../../../../src/services/payroll/payroll.payslip.engine.js';
 
 const STANDARD = [
   { name: 'House Rent Allowance', kind: 'allowance' as const, calc_type: 'percent_of_basic' as const, value: 40 },
@@ -72,5 +72,35 @@ describe('computePayslip', () => {
   it('rounds every line once to two decimals', () => {
     const result = computePayslip(input({ contract: { wage: 1000.005 }, components: [{ name: 'Third', kind: 'allowance', calc_type: 'percent_of_basic', value: 33.33 }] }));
     expect(result.lines.every((line) => Math.abs(line.amount * 100 - Math.round(line.amount * 100)) < 1e-9)).toBe(true);
+  });
+});
+
+describe('computeHourlyPayslip', () => {
+  const hourly = (change: Partial<Parameters<typeof computeHourlyPayslip>[0]> = {}) => computeHourlyPayslip({
+    hourlyRate: 25, components: STANDARD, calendarDays: 30, regularMinutes: 160 * 60, paidLeaveMinutes: 8 * 60, approvedOvertimeMinutes: 5 * 60, overtimeMultiplier: 1.5, ...change,
+  });
+
+  it('works the agreed example: 160 h + 8 h paid leave + 5 h overtime → net 5,743.50', () => {
+    expect(hourly()).toMatchObject({ basic: 4200, allowances: 1980, overtime: 187.5, gross: 6367.5, deductions: 624, net: 5743.5, loss_of_pay: 0 });
+  });
+
+  it('shows hours and the rate on each line, and has no loss-of-pay line', () => {
+    const result = hourly();
+    expect(result.lines.find((line) => line.name === 'Hours Worked')?.rule_text).toBe('160 h × 25');
+    expect(result.lines.find((line) => line.name === 'Paid Leave')?.rule_text).toBe('8 h × 25');
+    expect(result.lines.find((line) => line.source === 'overtime')?.rule_text).toBe('5 h × 25 × 1.5');
+    expect(result.lines.some((line) => line.source === 'loss_of_pay')).toBe(false);
+  });
+
+  it('percent components use the pay for the hours, fixed ones stay fixed', () => {
+    const result = hourly({ regularMinutes: 60 * 10, paidLeaveMinutes: 0, approvedOvertimeMinutes: 0 });
+    expect(result.basic).toBe(250);
+    expect(result.lines.find((line) => line.name === 'House Rent Allowance')?.amount).toBe(100);
+    expect(result.lines.find((line) => line.name === 'Special Allowance')?.amount).toBe(300);
+  });
+
+  it('no hours worked pays nothing but the fixed parts', () => {
+    const result = hourly({ regularMinutes: 0, paidLeaveMinutes: 0, approvedOvertimeMinutes: 0, components: [] });
+    expect(result).toMatchObject({ basic: 0, gross: 0, net: 0 });
   });
 });

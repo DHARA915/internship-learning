@@ -11,7 +11,6 @@ export interface Contract {
   contract_start_date: string;
   contract_end_date: string | null;
   wage_type: string;
-  pay_frequency: string;
   wage: number;
   hourly_wage: number | null;
   monthly_ctc: number | null;
@@ -52,7 +51,6 @@ export interface ContractListItem {
   contract_start_date: string;
   contract_end_date: string | null;
   wage_type: string;
-  pay_frequency: string;
   wage: number;
   salary_structure_id: number | null;
   /** The chosen structure's name. */
@@ -67,7 +65,7 @@ export type ContractSortKey = 'contract_name' | 'employee' | 'contract_start_dat
 
 /** Filter values (all strings, as in the URL); contract_status is comma-separated. */
 export interface ContractFilters {
-  employee_id?: string; wage_type?: string; pay_frequency?: string; contract_status?: string;
+  employee_id?: string; wage_type?: string; contract_status?: string;
   company_id?: string; department_id?: string; job_position_id?: string; job_role_id?: string; shift_id?: string; work_type_id?: string;
   start_from?: string; start_to?: string; end_from?: string; end_to?: string; wage_min?: string; wage_max?: string;
 }

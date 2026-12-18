@@ -19,7 +19,7 @@ const SORT: Record<ContractListQuery['sort'], string> = {
   contract_end_date: 'c.contract_end_date', wage: 'c.wage', contract_status: 'c.contract_status',
 };
 const LIST_COLUMNS = [
-  'c.id', 'c.contract_name', 'c.contract_status', 'c.contract_start_date', 'c.contract_end_date', 'c.wage_type', 'c.pay_frequency',
+  'c.id', 'c.contract_name', 'c.contract_status', 'c.contract_start_date', 'c.contract_end_date', 'c.wage_type',
   'c.wage', 'c.salary_structure_id', 'ss.name as salary_structure', 'c.employee_id',
   db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
 ];
@@ -37,7 +37,7 @@ function applyFilters(queryBuilder: Knex.QueryBuilder, filters: Partial<Contract
     queryBuilder.where((condition) => condition.where('c.contract_name', 'ilike', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like));
   }
   const exactFilters: [keyof ContractListQuery, string][] = [
-    ['employee_id', 'c.employee_id'], ['wage_type', 'c.wage_type'], ['pay_frequency', 'c.pay_frequency'],
+    ['employee_id', 'c.employee_id'], ['wage_type', 'c.wage_type'],
     ['department_id', 'c.department_id'], ['job_position_id', 'c.job_position_id'], ['job_role_id', 'c.job_role_id'],
     ['shift_id', 'c.shift_id'], ['work_type_id', 'c.work_type_id'], ['company_id', 'w.company_id'],
   ];

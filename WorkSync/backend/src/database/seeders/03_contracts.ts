@@ -10,7 +10,7 @@ const addDays = (date: string, days: number) => { const value = new Date(`${date
  * Demo contracts built from each employee's work information (development only; idempotent: only when there are no contracts yet).
  * Most employees get one Active monthly contract from their joining date; a few are shaped to show what the payslip does with them:
  * a clean split (Expired, then a new Active one the next day), one that ended mid-last-month, one that started mid-last-month,
- * a Draft, an hourly one (not paid by payslips yet), a different shift/work type from the employee's, one with no structure, and one employee with no contract.
+ * a Draft, an hourly one (paid for the hours worked), a different shift/work type from the employee's, one with no structure, and one employee with no contract.
  * Loss-of-pay settings rotate through every combination the payslip supports.
  */
 export async function seed(knex: Knex): Promise<void> {
@@ -57,7 +57,7 @@ export async function seed(knex: Knex): Promise<void> {
     } else if (index === 5) rows.push({ ...base, contract_name: `${name} — Fixed term`, contract_status: 'expired', contract_end_date: midLastMonth > joined ? midLastMonth : lastMonthEnd });
     else if (index === 7) rows.push({ ...base, contract_name: `${name} — Mid-month start`, contract_start_date: midLastMonth > joined ? midLastMonth : joined });
     else if (index === 9) rows.push({ ...base, contract_name: `${name} — Renewal (draft)`, contract_status: 'draft', contract_start_date: iso(today) > joined ? iso(today) : joined });
-    else if (index === 11) rows.push({ ...base, contract_name: `${name} — Hourly`, wage_type: 'hourly', wage: 25, hourly_wage: 25, monthly_ctc: null, calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay' });
+    else if (index === 12) rows.push({ ...base, contract_name: `${name} — Hourly`, wage_type: 'hourly', wage: 25, hourly_wage: 25, monthly_ctc: null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
     else if (index === 13) rows.push({ ...base, contract_name: `${name} — Basic only`, note: NO_STRUCTURE_NOTE });
     else rows.push(base);
   });

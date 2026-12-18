@@ -22,7 +22,7 @@ const SORT: Record<PayslipListQuery['sort'], string> = { employee: 'employee_nam
 const LIST_COLUMNS = [
   'p.id', 'p.employee_id', 'p.employee_name', 'p.badge_id', 'e.photo_url as employee_photo_url', 'p.department', 'p.job_position', 'p.status',
   DATE('p.period_start', 'period_start'), DATE('p.period_end', 'period_end'), DATE('p.paid_on', 'paid_on'),
-  'p.basic', 'p.gross', 'p.deductions', 'p.loss_of_pay_amount', 'p.net',
+  'p.basic', 'p.gross', 'p.deductions', 'p.loss_of_pay_amount', 'p.net', 'p.wage_type', 'p.loss_of_pay_days', 'p.lost_minutes',
 ];
 
 const baseQuery = () => db('payslips as p').join('employees as e', 'e.id', 'p.employee_id').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id');
@@ -57,7 +57,7 @@ export const payslipRepository = {
 
   async findById(id: number): Promise<(PayslipListItem & Record<string, unknown>) | undefined> {
     const row = await baseQuery().where('p.id', id).first(...LIST_COLUMNS, 'p.contract_id', 'p.contract_name', 'p.structure_name', 'p.calendar_days', 'p.working_days',
-      'p.not_employed_days', 'p.unpaid_leave_days', 'p.absent_days', 'p.loss_of_pay_days', 'p.paid_days', 'p.overtime_minutes', 'p.allowances', 'p.overtime_amount',
+      'p.not_employed_days', 'p.unpaid_leave_days', 'p.absent_days', 'p.paid_days', 'p.overtime_minutes', 'p.worked_minutes', 'p.paid_leave_minutes', 'p.expected_minutes', 'p.short_minutes', 'p.allowances', 'p.overtime_amount',
       db.raw("to_char(p.generated_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as generated_at"), db.raw("to_char(p.confirmed_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as confirmed_at"));
     return row && toNumbers(row);
   },
@@ -103,6 +103,7 @@ export const payslipRepository = {
       ...meta, contract_name: calculation.contract_name,
       calendar_days: days.calendar, working_days: days.working, not_employed_days: days.not_employed, unpaid_leave_days: days.unpaid_leave, absent_days: days.absent,
       loss_of_pay_days: days.loss_of_pay, paid_days: days.paid, overtime_minutes: days.overtime_minutes,
+      wage_type: calculation.wage_type, worked_minutes: days.worked_minutes, paid_leave_minutes: days.paid_leave_minutes, expected_minutes: days.expected_minutes, lost_minutes: days.lost_minutes, short_minutes: days.short_minutes,
       basic: amounts.basic, allowances: amounts.allowances, overtime_amount: amounts.overtime, gross: amounts.gross, loss_of_pay_amount: amounts.loss_of_pay, deductions: amounts.deductions, net: amounts.net,
       created_by: userId, confirmed_by: null, confirmed_at: null, paid_by: null, generated_at: db.fn.now(), updated_at: db.fn.now(),
     };

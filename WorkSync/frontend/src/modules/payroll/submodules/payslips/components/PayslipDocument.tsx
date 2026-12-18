@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatDate } from '@/utils/date';
 import { formatMoney } from '../../../shared/payroll.format';
 import { PAYSLIP_STATUS } from '../constants/payslip.status';
-import { dayCount, hoursLabel, monthLabel } from '../utils/payslipMonth';
+import { dayCount, hoursLabel, hoursShort, monthLabel } from '../utils/payslipMonth';
 import type { PayslipDetail, PayslipLine } from '../types/payslip.types';
 
 const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -50,10 +50,12 @@ export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
   const earnings = payslip.lines.filter((line) => line.kind === 'earning');
   const deductions = payslip.lines.filter((line) => line.kind === 'deduction');
   const status = PAYSLIP_STATUS[payslip.status];
+  const hourly = payslip.wage_type === 'hourly';
   const lost = [
-    payslip.not_employed_days > 0 && `${dayCount(payslip.not_employed_days)} outside the contract`,
+    !hourly && payslip.not_employed_days > 0 && `${dayCount(payslip.not_employed_days)} outside the contract`,
     payslip.unpaid_leave_days > 0 && `${dayCount(payslip.unpaid_leave_days)} unpaid leave`,
     payslip.absent_days > 0 && `${dayCount(payslip.absent_days)} absent`,
+    hourly && payslip.short_minutes > 0 && `${hoursShort(payslip.short_minutes)} short on days worked`,
   ].filter(Boolean).join(' · ');
 
   return (
@@ -85,8 +87,17 @@ export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Days in the month" value={payslip.calendar_days} note={`${payslip.working_days} working days`} />
-        <Tile label="Loss of pay days" value={dayCount(payslip.loss_of_pay_days)} note={lost || 'No days lost'} />
-        <Tile label="Paid days" value={dayCount(payslip.paid_days)} />
+        {hourly ? (
+          <>
+            <Tile label="Hours worked" value={hoursShort(payslip.worked_minutes + payslip.paid_leave_minutes)} note={payslip.paid_leave_minutes > 0 ? `${hoursShort(payslip.paid_leave_minutes)} paid leave` : `of ${hoursShort(payslip.expected_minutes)} expected`} />
+            <Tile label="Hours lost" value={hoursShort(payslip.lost_minutes)} note={lost || 'No hours lost'} />
+          </>
+        ) : (
+          <>
+            <Tile label="Loss of pay days" value={dayCount(payslip.loss_of_pay_days)} note={lost || 'No days lost'} />
+            <Tile label="Paid days" value={dayCount(payslip.paid_days)} />
+          </>
+        )}
         <Tile label="Gross pay" value={formatMoney(payslip.gross)} note={`Basic ${formatMoney(payslip.basic)}`} />
       </div>
 

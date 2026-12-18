@@ -80,7 +80,7 @@ export default function PayslipListPage() {
 
   return (
     <ListPage<Payslip>
-      live={PAYROLL_LIVE} columnsKey="payroll.payslips" hiddenColumns={['period', 'department', 'loss_of_pay']}
+      live={PAYROLL_LIVE} columnsKey="payroll.payslips" hiddenColumns={['period', 'department', 'loss_of_pay', 'wage_type']}
       title="Payslips" searchText={searchText} onSearch={(text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={list.removeFilter} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Generate" onCreate={can(P.payslip.create) ? () => navigate(paths.payroll.generatePayslips()) : undefined}

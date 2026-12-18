@@ -50,12 +50,28 @@ describe('Contract form: Salary Structure', () => {
   });
 });
 
-describe('Contract form: what payslips cover', () => {
-  it('warns when the wage type or pay frequency is not Monthly, and not for a monthly contract', async () => {
+describe('Contract form: Monthly and Hourly', () => {
+  it('offers only Monthly and Hourly, and no pay frequency', async () => {
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('combobox', { name: /^Pay Frequency/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Weekly' }));
-    expect(screen.getByRole('note')).toHaveTextContent(/only for contracts with a Monthly wage type and a Monthly pay frequency/);
+    expect(screen.queryByRole('combobox', { name: /^Pay Frequency/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: /^Wage Type/ }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Monthly', 'Hourly']);
+  });
+
+  it('a monthly contract asks for the basic salary and the loss-of-pay settings, not an hourly wage', () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    expect(screen.getByLabelText(/^Basic Salary \(per month\)/)).toBeInTheDocument();
+    expect(screen.getByText('Take Loss Of Pay Off Basic Pay')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Hourly Wage/)).not.toBeInTheDocument();
+  });
+
+  it('choosing Hourly swaps the basic salary for the hourly wage and hides CTC and loss-of-pay settings', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Wage Type/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Hourly' }));
+    expect(screen.getByLabelText(/^Hourly Wage \(per hour\)/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Basic Salary/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Monthly CTC/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Take Loss Of Pay Off Basic Pay')).not.toBeInTheDocument();
   });
 });

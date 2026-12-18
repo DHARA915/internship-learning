@@ -3,6 +3,7 @@ import type { PayslipDetail } from '../../types/payroll/payroll.payslip.types.js
 
 const money = (amount: number) => amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const monthName = (isoDate: string) => new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const hours = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} m`;
 const days = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 const MARGIN = 48;
 const COLUMN = { name: MARGIN, rule: 250, amount: 470 };
@@ -22,7 +23,10 @@ export function buildPayslipPdf(payslip: PayslipDetail): Promise<Buffer> {
     const facts: [string, string][] = [
       ['Employee', `${payslip.employee_name}${payslip.badge_id ? ` (${payslip.badge_id})` : ''}`], ['Department', payslip.department ?? '-'], ['Job position', payslip.job_position ?? '-'],
       ['Contract', payslip.contract_name], ['Salary structure', payslip.structure_name ?? '-'], ['Status', payslip.status[0]!.toUpperCase() + payslip.status.slice(1) + (payslip.paid_on ? ` on ${payslip.paid_on}` : '')],
-      ['Days in month', String(payslip.calendar_days)], ['Working days', String(payslip.working_days)], ['Loss of pay days', days(payslip.loss_of_pay_days)], ['Paid days', days(payslip.paid_days)],
+      ['Days in month', String(payslip.calendar_days)], ['Working days', String(payslip.working_days)],
+      ...(payslip.wage_type === 'hourly'
+        ? [['Hours worked', hours(payslip.worked_minutes + payslip.paid_leave_minutes)], ['Hours lost', hours(payslip.lost_minutes)]] as [string, string][]
+        : [['Loss of pay days', days(payslip.loss_of_pay_days)], ['Paid days', days(payslip.paid_days)]] as [string, string][]),
     ];
     // Two columns of "label  value" pairs, each cell placed by hand so a long value wraps inside its own cell.
     const rowHeight = 16;

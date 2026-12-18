@@ -64,10 +64,12 @@ describe('/api/contracts', () => {
 
   it('validates required fields, options and dates', async () => {
     const res = await (await signedIn()).post('/api/contracts').send({
-      ...CONTRACT, contract_name: ' ', wage: null, wage_type: 'yearly', contract_end_date: '2023-12-31',
+      ...CONTRACT, contract_name: ' ', wage_type: 'daily', contract_end_date: '2023-12-31',
     });
     expect(res.status).toBe(422);
-    expect(Object.keys(res.body.errors)).toEqual(expect.arrayContaining(['contract_name', 'wage', 'wage_type']));
+    expect(Object.keys(res.body.errors)).toEqual(expect.arrayContaining(['contract_name', 'wage_type']));
+    const noWage = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage: null });
+    expect(noWage.body.errors.wage).toMatch(/basic salary/);
     const dates = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_end_date: '2023-12-31' });
     expect(dates.body.errors.contract_end_date).toMatch(/before the start date/);
   });
@@ -177,5 +179,33 @@ describe('/api/contracts', () => {
     const res = await (await signedIn()).get('/api/contracts/employee-defaults?employee_id=3');
     expect(res.status).toBe(200);
     expect(res.body.defaults.shift_id).toBe(3);
+  });
+
+  it('stores an hourly contract by its hourly wage, with no CTC or loss-of-pay settings, paid monthly', async () => {
+    repo.create.mockResolvedValue(6);
+    repo.findById.mockResolvedValue({ id: 6 } as never);
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', wage: '', hourly_wage: 25, monthly_ctc: 9000, deduct_leave_from_basic_pay: true });
+    expect(res.status).toBe(201);
+    expect(repo.create.mock.calls[0]![0]).toMatchObject({
+      wage_type: 'hourly', wage: 25, hourly_wage: 25, monthly_ctc: null, pay_frequency: 'monthly',
+      deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0,
+    });
+  });
+
+  it('an hourly contract needs its hourly wage, and does not ask for a basic salary', async () => {
+    const agent = await signedIn();
+    const res = await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', wage: null, hourly_wage: null });
+    expect(res.body.errors.hourly_wage).toMatch(/hourly wage/);
+    expect(res.body.errors.wage).toBeUndefined();
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', hourly_wage: 0 })).body.errors.hourly_wage).toBeDefined();
+  });
+
+  it('only Monthly and Hourly exist: Daily is refused, and there is no pay frequency to send', async () => {
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'daily', pay_frequency: 'weekly' });
+    expect(res.body.errors.wage_type).toBeDefined();
+    repo.create.mockResolvedValue(7);
+    repo.findById.mockResolvedValue({ id: 7 } as never);
+    await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, pay_frequency: 'weekly' });
+    expect(repo.create.mock.calls.at(-1)![0]).toMatchObject({ pay_frequency: 'monthly' });
   });
 });

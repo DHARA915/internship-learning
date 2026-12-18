@@ -44,10 +44,11 @@ const key = (action: string) => `payroll.payslip.${action}`;
 const ROW = {
   id: 1, employee_id: 3, employee_name: 'Mia Chen', badge_id: 'EMP0003', employee_photo_url: null, department: 'Sales', job_position: 'Rep', status: 'draft' as const,
   period_start: '2026-11-01', period_end: '2026-11-30', paid_on: null, basic: 6500, gross: 9400, deductions: 900, loss_of_pay_amount: 866.67, net: 7633.33,
+  wage_type: 'monthly' as const, loss_of_pay_days: 4, lost_minutes: 0,
 };
 const OK = {
-  ok: true as const, employee_id: 3, month: '2026-11', contract_id: 9, contract_name: 'Standard', structure_id: 2,
-  days: { calendar: 30, working: 21, not_employed: 0, unpaid_leave: 0, absent: 4, loss_of_pay: 4, paid: 26, overtime_minutes: 0 },
+  ok: true as const, employee_id: 3, month: '2026-11', contract_id: 9, contract_name: 'Standard', wage_type: 'monthly' as const, structure_id: 2,
+  days: { calendar: 30, working: 21, not_employed: 0, unpaid_leave: 0, absent: 4, loss_of_pay: 4, paid: 26, overtime_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, lost_minutes: 0, short_minutes: 0 },
   amounts: { lines: [], basic: 6500, allowances: 2900, overtime: 0, gross: 9400, loss_of_pay: 866.67, deductions: 900, net: 7633.33, paid_days: 26, hourly_rate: 0 },
 };
 

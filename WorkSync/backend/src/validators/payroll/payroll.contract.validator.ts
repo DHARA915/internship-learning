@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  CONTRACT_STATUSES, LEAVE_AMOUNT_BASES, LEAVE_AMOUNT_DIVISORS, PAY_FREQUENCIES, WAGE_TYPES,
+  CONTRACT_STATUSES, LEAVE_AMOUNT_BASES, LEAVE_AMOUNT_DIVISORS, WAGE_TYPES,
 } from '../../constants/contract.js';
 
 const REQUIRED = 'This field is required';
@@ -30,8 +30,8 @@ export const contractSchema = z.object({
   contract_start_date: dateField('start date'),
   contract_end_date: z.preprocess(toNull, dateField('end date').nullable()),
   wage_type: z.enum(WAGE_TYPES, { error: 'Choose the wage type' }),
-  pay_frequency: z.enum(PAY_FREQUENCIES, { error: 'Choose the pay frequency' }),
-  wage: z.preprocess((value) => (value === '' || value === null ? undefined : value), amount('basic salary').gt(0, 'The basic salary must be more than 0').optional()).refine((value) => value !== undefined, 'Enter the basic salary'),
+  // Monthly: the basic salary. Hourly: not asked, the hourly wage is stored as it.
+  wage: z.preprocess((value) => (value === '' || value === null ? undefined : value), amount('basic salary').gt(0, 'The basic salary must be more than 0').optional()),
   hourly_wage: optAmount('hourly wage'),
   monthly_ctc: optAmount('monthly CTC'),
   salary_structure_id: optId,
@@ -50,8 +50,11 @@ export const contractSchema = z.object({
   const fail = (path: string, message: string) => context.addIssue({ code: 'custom', path: [path], message });
   if (item.contract_end_date && item.contract_end_date < item.contract_start_date) fail('contract_end_date', 'The end date cannot be before the start date');
   if ((item.contract_status === 'expired' || item.contract_status === 'terminated') && !item.contract_end_date) fail('contract_end_date', 'Enter the end date: an expired or terminated contract has ended');
-  if (item.wage_type === 'hourly' && (item.hourly_wage === null || item.hourly_wage <= 0)) fail('hourly_wage', 'Enter the hourly wage for an hourly contract');
-  if (item.hourly_wage !== null && item.hourly_wage > MAX_AMOUNT) fail('hourly_wage', 'The hourly wage is too large');
+  if (item.wage_type === 'hourly') {
+    if (item.hourly_wage === null || item.hourly_wage <= 0) fail('hourly_wage', 'Enter the hourly wage for an hourly contract');
+    return; // loss-of-pay settings and CTC belong to monthly pay: an hourly contract is paid for the hours worked
+  }
+  if (item.wage === undefined) fail('wage', 'Enter the basic salary');
   if (item.monthly_ctc !== null && typeof item.wage === 'number' && item.monthly_ctc < item.wage) fail('monthly_ctc', "The monthly CTC can't be less than the basic salary");
   if (!item.deduct_leave_from_basic_pay) return;
   if (item.calculate_daily_leave_amount) {
@@ -61,12 +64,21 @@ export const contractSchema = z.object({
   } else if (typeof item.wage === 'number' && item.deduction_for_one_leave_amount > item.wage) {
     fail('deduction_for_one_leave_amount', "The amount for one day can't be more than the basic salary");
   }
-}).transform((item) => ({
-  ...item,
-  // What does not apply is stored as its neutral value, so a payslip never reads a setting that is switched off.
-  hourly_wage: item.wage_type === 'hourly' ? item.hourly_wage : null,
-  deduction_for_one_leave_amount: item.deduct_leave_from_basic_pay && !item.calculate_daily_leave_amount ? item.deduction_for_one_leave_amount : 0,
-}));
+}).transform((item) => {
+  const hourly = item.wage_type === 'hourly';
+  return {
+    ...item,
+    // The pay of an hourly contract is its hourly wage; a payslip is always monthly.
+    wage: (hourly ? item.hourly_wage : item.wage) as number,
+    pay_frequency: 'monthly' as const,
+    // What does not apply is stored as its neutral value, so a payslip never reads a setting that is switched off.
+    hourly_wage: hourly ? item.hourly_wage : null,
+    monthly_ctc: hourly ? null : item.monthly_ctc,
+    deduct_leave_from_basic_pay: hourly ? false : item.deduct_leave_from_basic_pay,
+    calculate_daily_leave_amount: hourly ? false : item.calculate_daily_leave_amount,
+    deduction_for_one_leave_amount: !hourly && item.deduct_leave_from_basic_pay && !item.calculate_daily_leave_amount ? item.deduction_for_one_leave_amount : 0,
+  };
+});
 export type ContractInput = z.infer<typeof contractSchema>;
 
 export const employeeDefaultsQuery = z.object({ employee_id: z.coerce.number().int().positive() });
@@ -88,7 +100,6 @@ export const contractListQuery = z.object({
   search: z.string().trim().max(100).optional(),
   employee_id: id.optional(),
   wage_type: z.enum(WAGE_TYPES).optional(),
-  pay_frequency: z.enum(PAY_FREQUENCIES).optional(),
   contract_status: csvOf(CONTRACT_STATUSES).optional(),
   company_id: id.optional(),
   department_id: id.optional(),

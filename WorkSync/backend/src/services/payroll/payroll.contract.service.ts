@@ -14,12 +14,12 @@ import type { Paged } from '../../types/employee/employee.employees.types.js';
 
 const LABEL: Record<string, string> = {
   draft: 'Draft', active: 'Active', expired: 'Expired', terminated: 'Terminated',
-  daily: 'Daily', monthly: 'Monthly', hourly: 'Hourly', weekly: 'Weekly', semi_monthly: 'Semi-Monthly',
+  monthly: 'Monthly', hourly: 'Hourly',
 };
 const EXPORT: [string, (contractListItem: ContractListItem) => unknown][] = [
   ['Contract', (contractListItem) => contractListItem.contract_name], ['Employee', (contractListItem) => contractListItem.employee_name], ['Badge ID', (contractListItem) => contractListItem.employee_badge_id],
   ['Start Date', (contractListItem) => contractListItem.contract_start_date], ['End Date', (contractListItem) => contractListItem.contract_end_date], ['Wage Type', (contractListItem) => LABEL[contractListItem.wage_type]],
-  ['Pay Frequency', (contractListItem) => LABEL[contractListItem.pay_frequency]], ['Contract Wage', (contractListItem) => contractListItem.wage], 
+  ['Contract Wage', (contractListItem) => contractListItem.wage], 
   ['Salary Structure', (contractListItem) => contractListItem.salary_structure], ['Status', (contractListItem) => LABEL[contractListItem.contract_status]],
 ];
 

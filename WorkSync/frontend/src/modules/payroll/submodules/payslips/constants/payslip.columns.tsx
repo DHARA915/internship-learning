@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { employeeLabel } from '@/components/common/EmployeesField';
 import { formatDate } from '@/utils/date';
 import { formatMoney } from '../../../shared/payroll.format';
-import { finishedMonths, monthLabel } from '../utils/payslipMonth';
+import { dayCount, finishedMonths, hoursShort, monthLabel } from '../utils/payslipMonth';
 import type { Payslip } from '../types/payslip.types';
 import { PAYSLIP_STATUS } from './payslip.status';
 
@@ -29,7 +29,9 @@ export const PAYSLIP_COLUMNS: DataTableColumn<Payslip>[] = [
   { key: 'period', header: 'Period', width: 190, text: (row) => `${formatDate(row.period_start)} to ${formatDate(row.period_end)}` },
   { key: 'department', header: 'Department', width: 150, text: (row) => row.department },
   { key: 'gross', header: 'Gross Pay', sortKey: 'gross', width: 120, text: (row) => formatMoney(row.gross), cell: (row) => money(row.gross) },
+  { key: 'lost', header: 'Lost', width: 100, text: (row) => (row.wage_type === 'hourly' ? hoursShort(row.lost_minutes) : `${dayCount(row.loss_of_pay_days)} ${row.loss_of_pay_days === 1 ? 'day' : 'days'}`) },
   { key: 'loss_of_pay', header: 'Loss of Pay', width: 120, text: (row) => formatMoney(row.loss_of_pay_amount), cell: (row) => money(row.loss_of_pay_amount) },
+  { key: 'wage_type', header: 'Wage Type', width: 110, text: (row) => (row.wage_type === 'hourly' ? 'Hourly' : 'Monthly') },
   { key: 'deductions', header: 'Deductions', width: 120, text: (row) => formatMoney(row.deductions), cell: (row) => money(row.deductions) },
   { key: 'net', header: 'Net Pay', sortKey: 'net', width: 120, text: (row) => formatMoney(row.net), cell: (row) => <strong className="tabular-nums">{formatMoney(row.net)}</strong> },
   { key: 'status', header: 'Status', sortKey: 'status', width: 120, text: (row) => PAYSLIP_STATUS[row.status].label, cell: (row) => <Badge tone={PAYSLIP_STATUS[row.status].tone} size="xs">{PAYSLIP_STATUS[row.status].label}</Badge> },

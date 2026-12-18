@@ -97,3 +97,48 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
     net: roundMoney(gross - loss - deductions), paid_days: Math.max(0, calendarDays - lossOfPayDays), hourly_rate: roundMoney(hourlyRate),
   };
 }
+
+export interface HourlyInput {
+  /** Pay for one hour (the contract's hourly wage). */
+  hourlyRate: number;
+  components: EngineComponent[];
+  calendarDays: number;
+  /** Minutes worked on confirmed days, each day capped at what its shift expects (overtime is paid on its own). */
+  regularMinutes: number;
+  /** Minutes of paid leave, at the shift's hours for each day. */
+  paidLeaveMinutes: number;
+  approvedOvertimeMinutes: number;
+  overtimeMultiplier: number;
+}
+
+const hoursText = (minutes: number) => `${roundMoney(minutes / 60)} h`;
+
+/**
+ * One month's pay of an hourly contract: the hours worked (and paid leave) × the hourly wage is the basic; allowances and deductions come from the structure on that basic;
+ * overtime is approved hours × the hourly wage × the company multiplier. Unworked hours are simply not paid, so there is no loss-of-pay line.
+ */
+export function computeHourlyPayslip(input: HourlyInput): PayslipAmounts {
+  const rate = input.hourlyRate;
+  const lines: PayslipLine[] = [];
+  const regular = roundMoney((input.regularMinutes / 60) * rate);
+  const leave = roundMoney((input.paidLeaveMinutes / 60) * rate);
+  lines.push({ kind: 'earning', source: 'basic', name: 'Hours Worked', rule_text: `${hoursText(input.regularMinutes)} × ${roundMoney(rate)}`, amount: regular });
+  if (input.paidLeaveMinutes > 0) lines.push({ kind: 'earning', source: 'basic', name: 'Paid Leave', rule_text: `${hoursText(input.paidLeaveMinutes)} × ${roundMoney(rate)}`, amount: leave });
+  const basic = roundMoney(regular + leave);
+
+  for (const component of input.components) {
+    const amount = computeComponentAmount(basic, component.calc_type, component.value);
+    const rule = component.calc_type === 'fixed' ? 'Fixed amount' : `${component.value}% of basic`;
+    lines.push({ kind: component.kind === 'allowance' ? 'earning' : 'deduction', source: 'component', name: component.name, rule_text: rule, amount });
+  }
+  if (input.approvedOvertimeMinutes > 0) {
+    const amount = roundMoney((input.approvedOvertimeMinutes / 60) * rate * input.overtimeMultiplier);
+    lines.push({ kind: 'earning', source: 'overtime', name: 'Overtime', rule_text: `${hoursText(input.approvedOvertimeMinutes)} × ${roundMoney(rate)} × ${input.overtimeMultiplier}`, amount });
+  }
+  const gross = roundMoney(lines.filter((line) => line.kind === 'earning').reduce((total, line) => total + line.amount, 0));
+  const deductions = sum(lines, 'component', 'deduction');
+  return {
+    lines, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: 0, deductions,
+    net: roundMoney(gross - deductions), paid_days: 0, hourly_rate: roundMoney(rate),
+  };
+}
