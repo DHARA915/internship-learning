@@ -1,16 +1,18 @@
+import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { paths } from '@/routes/paths';
 import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
+import { ContractFormDialog } from '@/modules/payroll';
+import { Button } from '@/components/ui/button';
 
 const show = (value: number | null | undefined) => (value === null || value === undefined ? '-' : String(value));
 
 /**
  * Work Information → "Salary (from the contract)": read-only values from the employee's current contract,
- * with "Edit in contract ↗" (opens the contract in a new tab so unsaved form changes are kept; values refresh on return).
+ * with "Edit in contract": the same Contract window as Payroll → Contracts, opened over the form so nothing typed is lost; the values refresh when it is saved.
  */
 export function SalaryFromContract({ employeeId }: { employeeId: number }) {
   const { data: contract, isPending } = useCurrentContract(employeeId);
-  const href = contract ? paths.payroll.updateContract(contract.id) : paths.payroll.createContract(employeeId);
+  const [open, setOpen] = useState(false);
   const cells: [string, string][] = [
     ['Basic Salary', isPending ? '' : show(contract?.wage)],
     ['Monthly CTC', isPending ? '' : show(contract?.monthly_ctc)],
@@ -21,9 +23,9 @@ export function SalaryFromContract({ employeeId }: { employeeId: number }) {
     <div className="sm:col-span-2 lg:col-span-3" aria-label="Salary from the contract" role="group">
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <span className="text-xs font-medium">Salary (from the contract)</span>
-        <a href={href} target="_blank" rel="noopener" className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline">
+        <Button variant="link" size="sm" type="button" className="h-auto gap-0.5 p-0 text-xs" onClick={() => setOpen(true)}>
           {contract ? 'Edit in contract' : 'Create contract'} <ArrowUpRight className="size-3.5" />
-        </a>
+        </Button>
       </div>
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
         {cells.map(([label, value]) => (
@@ -35,6 +37,10 @@ export function SalaryFromContract({ employeeId }: { employeeId: number }) {
             </output>
           </div>
         ))}
+      </div>
+      {/* The window sits in a portal but, for React, still inside the employee form: its own submit must not reach that form. */}
+      <div onSubmit={(event) => event.stopPropagation()}>
+        <ContractFormDialog target={open ? (contract ? contract.id : 'new') : null} employeeId={employeeId} onClose={() => setOpen(false)} />
       </div>
     </div>
   );

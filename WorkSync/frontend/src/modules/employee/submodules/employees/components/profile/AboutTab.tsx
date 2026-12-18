@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Lock } from 'lucide-react';
 import { formatDate } from '@/utils/date';
 import { paths } from '@/routes/paths';
+import { ContractFormDialog } from '@/modules/payroll';
+import { Button } from '@/components/ui/button';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
 import { Avatar } from '@/components/ui/avatar';
@@ -25,9 +27,10 @@ function Row({ label, value }: { label: string; value: Value }) {
   );
 }
 
-/** Rounded "value ↗" chip; links when `to` is given. */
-function Chip({ children, to: until }: { children: ReactNode; to?: string }) {
+/** Rounded "value ↗" chip; links when `to` is given, runs `onOpen` (opens a window) when that is given. */
+function Chip({ children, to: until, onOpen }: { children: ReactNode; to?: string; onOpen?: () => void }) {
   const cls = 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[13px]';
+  if (onOpen) return <Button variant="bare" type="button" className={`${cls} h-auto hover:border-primary-line hover:text-primary`} onClick={onOpen}>{children}<ArrowUpRight className="size-3.5 shrink-0 text-primary" /></Button>;
   if (!until) return <span className={cls}>{children}</span>;
   return <Link to={until} className={`${cls} hover:border-primary-line hover:text-primary`}>{children}<ArrowUpRight className="size-3.5 shrink-0 text-primary" /></Link>;
 }
@@ -61,6 +64,9 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   // Salary comes from the contract; only ask for it when the viewer may see this employee's contract.
   const { data: contract } = useCurrentContract(reaches(PERMISSIONS.contract.view, employee.id) ? employee.id : undefined);
   const editContract = reaches(PERMISSIONS.contract.edit, employee.id) && !isSelf(employee.id);
+  const createContract = reaches(PERMISSIONS.contract.create, employee.id) && !isSelf(employee.id);
+  // The same Create / Edit window as Payroll → Contracts, so a contract is edited one way wherever it is opened from.
+  const [contractWindow, setContractWindow] = useState<number | 'new' | null>(null);
   const tags = (lookups?.tags ?? []).filter((value) => detail.tag_ids.includes(value.id));
   const chip = (value: string | null | undefined) => (value ? <Chip>{value}</Chip> : null);
   const hidden = (fieldGroup: 'personal' | 'sensitive') => detail.restricted?.includes(fieldGroup);
@@ -99,7 +105,8 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Reporting Manager" value={work?.reporting_manager_id && summary.reporting_manager
               ? <Chip to={reaches(PERMISSIONS.employee.view, work.reporting_manager_id) ? paths.employee.view(work.reporting_manager_id) : undefined}><Avatar size="xs" />{summary.reporting_manager}</Chip> : null} />
             <Row label="Salary" value={contract
-              ? <Chip to={editContract ? paths.payroll.updateContract(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip> : null} />
+              ? <Chip onOpen={editContract ? () => setContractWindow(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip>
+              : createContract ? <Chip onOpen={() => setContractWindow('new')}>Create contract</Chip> : null} />
             <Row label="Company" value={chip(summary.company)} />
             <Row label="Work Location" value={work?.location} />
             <Row label="Work Email" value={work?.email} />
@@ -121,6 +128,7 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
           </Group>}
         </Card>
       </div>
+      <ContractFormDialog target={contractWindow} employeeId={employee.id} onClose={() => setContractWindow(null)} />
     </div>
   );
 }

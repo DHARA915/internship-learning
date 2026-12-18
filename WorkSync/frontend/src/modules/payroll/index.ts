@@ -12,6 +12,7 @@ export { salaryStructureService } from './submodules/configuration/services/sala
 export type {
   SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureOption, SalaryStructureParams,
 } from './submodules/configuration/types/salaryStructure.types';
+export { ContractFormDialog } from './submodules/contracts/components/ContractFormDialog';
 export { contractService } from './submodules/contracts/services/contract.service';
 export type {
   Contract, ContractDetail, ContractFilters, ContractListItem, ContractListParams, ContractSortKey, ContractStatus, ContractSummary, DocumentChange,
