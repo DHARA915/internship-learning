@@ -15,7 +15,7 @@ export function contractFacts(data: ContractDetail): { label: string; value: Rea
   const terms: [string, ReactNode][] = [
     ['Start date', formatDate(data.contract_start_date)], ['End date', formatDate(data.contract_end_date)],
     ['Wage type', optionLabel(WAGE_TYPE_OPTIONS, data.wage_type)],
-    ...(data.wage_type === 'hourly' ? [['Hourly wage', formatWage(data.hourly_wage)]] as [string, ReactNode][] : [['Annual CTC', formatWage(data.annual_ctc)], ['Monthly CTC', formatWage(data.wage)], ['Salary structure', data.salary_structure]] as [string, ReactNode][]),
+    ...(data.wage_type === 'hourly' ? [['Hourly wage', formatWage(data.hourly_wage)]] as [string, ReactNode][] : [['Annual basic salary', formatWage(data.annual_basic)], ['Monthly basic salary', formatWage(data.wage)], ['Salary structure', data.salary_structure]] as [string, ReactNode][]),
     ['Department', data.department],
     ['Job position', data.job_position], ['Job role', data.job_role],
     ['Shift', data.shift], ['Work type', data.work_type],

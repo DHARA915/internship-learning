@@ -21,8 +21,6 @@ export interface PayslipDetail extends PayslipListRow {
   calendar_days: number; working_days: number; not_employed_days: number; unpaid_leave_days: number; absent_days: number; paid_days: number;
   /** Hourly payslips: hours behind the pay (all 0 for monthly). */
   worked_minutes: number; paid_leave_minutes: number; expected_minutes: number; short_minutes: number;
-  /** Monthly payslips: the monthly CTC the pay was split from (null for hourly). */
-  monthly_ctc: number | null;
   overtime_minutes: number; allowances: number; overtime_amount: number; generated_at: string; confirmed_at: string | null;
   lines: PayslipLineRow[];
 }

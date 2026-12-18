@@ -18,21 +18,19 @@ const Group = ({ title, lines }: { title: string; lines: CtcBreakupLine[] }) => 
 interface BreakupPanelProps { breakup: CtcBreakup | undefined; loading?: boolean; className?: string }
 
 /**
- * The monthly CTC split into what the employee is paid (basic, allowances, Special Allowance), and what is taken from the employee. It shows what the server worked out, so the form, the contract and the payslip always agree.
+ * The monthly pay worked out from the yearly basic salary: the basic, the allowances added to it, the deductions taken off, and the yearly CTC (gross × 12) for information.
+ * It shows what the server worked out, so the form, the contract and the payslip always agree.
  */
 export function BreakupPanel({ breakup, loading, className }: BreakupPanelProps) {
-  if (!breakup) return <p className={cn('text-sm text-text-soft', className)}>{loading ? 'Working out the split…' : 'Enter the annual CTC to see the monthly split.'}</p>;
+  if (!breakup) return <p className={cn('text-sm text-text-soft', className)}>{loading ? 'Working out the pay…' : 'Enter the yearly basic salary to see the monthly pay.'}</p>;
   const lines = (kind: CtcBreakupLine['kind']) => breakup.lines.filter((line) => line.kind === kind);
   return (
-    <section aria-label="Monthly CTC split" className={cn('overflow-hidden rounded-md border border-border', className)}>
-      <Row label="Monthly CTC" hint="annual ÷ 12" amount={breakup.monthly_ctc} strong />
+    <section aria-label="Monthly pay" className={cn('overflow-hidden rounded-md border border-border', className)}>
       <Group title="Paid to the employee" lines={lines('earning')} />
-      <Row label="Gross pay (fixed part)" amount={breakup.gross} strong />
+      <Row label="Gross pay" hint="basic + allowances" amount={breakup.gross} strong />
       <Group title="Taken from the employee" lines={lines('deduction')} />
       <Row label="Net pay before loss of pay and overtime" amount={Math.round((breakup.gross - breakup.deductions) * 100) / 100} strong />
-      {breakup.problem
-        ? <p role="alert" className="border-t border-border bg-danger/10 px-3 py-2 text-sm text-danger">{breakup.problem}</p>
-        : <p className="border-t border-border px-3 py-2 text-xs text-text-soft">Check: basic + allowances + Special Allowance {formatMoney(breakup.gross)} = monthly CTC {formatMoney(breakup.monthly_ctc)}.</p>}
+      <p className="border-t border-border px-3 py-2 text-xs text-text-soft">Yearly CTC for information: gross × 12 = {formatMoney(breakup.annual_ctc)}.</p>
     </section>
   );
 }

@@ -14,8 +14,8 @@ export function SalaryFromContract({ employeeId }: { employeeId: number }) {
   const { data: contract, isPending } = useCurrentContract(employeeId);
   const [open, setOpen] = useState(false);
   const cells: [string, string][] = [
-    ['Annual CTC', isPending ? '' : show(contract?.annual_ctc)],
-    ['Monthly CTC', isPending ? '' : show(contract?.annual_ctc === null || !contract ? null : contract.wage)],
+    ['Annual Basic Salary', isPending ? '' : show(contract?.annual_basic)],
+    ['Monthly Basic Salary', isPending ? '' : show(contract?.annual_basic === null || !contract ? null : contract.wage)],
     ['Salary Per Hour', isPending ? '' : show(contract?.hourly_wage)],
     ['Contract End Date', isPending ? '' : (contract?.contract_end_date ?? '-')],
   ];

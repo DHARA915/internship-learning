@@ -6,8 +6,6 @@ import { salaryComponentSchema, type SalaryComponentQuery } from '../../validato
 import type { SalaryComponent } from '../../types/payroll/payroll.salaryComponent.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { salaryStructureRepository as structureRepo } from '../../repositories/payroll/payroll.salaryStructure.repository.js';
-import { contractsThatNoLongerFit, unprocessable } from './payroll.fit.js';
 import { audit, payrollChanged } from './payroll.shared.js';
 
 const keys = PERMISSION_KEYS.salaryComponent;
@@ -60,16 +58,6 @@ export const salaryComponentService = {
     const input = await parse({ ...(body as object), kind: (body as { kind?: string } | null)?.kind ?? current.kind }, id);
     if (input.kind !== current.kind) {
       throw invalid({ kind: "The type can't be changed after it is created. Add a new one instead." });
-    }
-    if (input.kind !== 'deduction' && (input.value !== current.value || input.calc_type !== current.calc_type)) {
-      // A bigger allowance can leave less than nothing for the Special Allowance of a contract that already uses it.
-      for (const structureId of await structureRepo.idsWithComponent(id)) {
-        const structure = await structureRepo.findById(structureId);
-        if (!structure || structure.pay_type !== 'monthly') continue;
-        const lines = (await structureRepo.lines([structureId])).map((line) => (line.component_id === id ? { ...line, calc_type: input.calc_type, value: input.value } : line));
-        const unfit = await contractsThatNoLongerFit(structure, lines);
-        if (unfit) throw unprocessable('value', unfit);
-      }
     }
     await repo.update(id, input);
     await audit(actor, 'salary_component', 'update', id, { name: input.name });

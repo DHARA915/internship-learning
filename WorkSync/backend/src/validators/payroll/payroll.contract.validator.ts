@@ -23,7 +23,7 @@ const isLastOfMonth = (value: string) => new Date(`${value}T00:00:00Z`).getUTCDa
 const dateField = (what: string) => z.string({ error: `Enter the ${what}` }).regex(DATE, `Enter the ${what}`).refine(realDate, `Enter a real ${what}`);
 
 /**
- * Create / update contract body. A contract feeds payslips, so what a payslip needs is required (annual CTC or hourly wage, dates, placement, shift, work type) and the
+ * Create / update contract body. A contract feeds payslips, so what a payslip needs is required (annual basic or hourly wage, dates, placement, shift, work type) and the
  * loss-of-pay settings are checked as a set: a setting that is switched off is not asked for and is stored as its neutral value.
  */
 export const contractSchema = z.object({
@@ -33,8 +33,8 @@ export const contractSchema = z.object({
   contract_start_date: dateField('start date'),
   contract_end_date: z.preprocess(toNull, dateField('end date').nullable()),
   wage_type: z.enum(WAGE_TYPES, { error: 'Choose the wage type' }),
-  // Monthly: the yearly CTC (the structure splits it into basic, allowances and the rest). Hourly: the hourly wage.
-  annual_ctc: optAmount('annual CTC'),
+  // Monthly: the yearly basic salary (the structure's allowances are added to it, its deductions taken off). Hourly: the hourly wage.
+  annual_basic: optAmount('annual basic salary'),
   hourly_wage: optAmount('hourly wage'),
   salary_structure_id: optId,
   department_id: requiredId('department'),
@@ -56,22 +56,22 @@ export const contractSchema = z.object({
   if ((item.contract_status === 'expired' || item.contract_status === 'terminated') && !item.contract_end_date) fail('contract_end_date', 'Enter the end date: an expired or terminated contract has ended');
   if (item.wage_type === 'hourly') {
     if (item.hourly_wage === null || item.hourly_wage <= 0) fail('hourly_wage', 'Enter the hourly wage for an hourly contract');
-    return; // loss-of-pay settings and CTC belong to monthly pay: an hourly contract is paid for the hours worked
+    return; // loss-of-pay settings and the annual basic belong to monthly pay: an hourly contract is paid for the hours worked
   }
-  if (item.annual_ctc === null || item.annual_ctc <= 0) fail('annual_ctc', 'Enter the annual CTC');
-  if (item.salary_structure_id === null) fail('salary_structure_id', 'Choose the salary structure: it splits the CTC into basic, allowances and deductions');
+  if (item.annual_basic === null || item.annual_basic <= 0) fail('annual_basic', 'Enter the annual basic salary');
+  if (item.salary_structure_id === null) fail('salary_structure_id', 'Choose the salary structure: it says which allowances are added to the basic and which deductions are taken off');
   if (!item.deduct_leave_from_basic_pay) return;
   if (!item.calculate_daily_leave_amount) {
     if (item.deduction_for_one_leave_amount <= 0) fail('deduction_for_one_leave_amount', 'Enter the amount deducted for one day of leave');
-    else if (item.annual_ctc !== null && item.deduction_for_one_leave_amount > item.annual_ctc / 12) fail('deduction_for_one_leave_amount', "The amount for one day can't be more than the monthly CTC");
+    else if (item.annual_basic !== null && item.deduction_for_one_leave_amount > item.annual_basic / 12) fail('deduction_for_one_leave_amount', "The amount for one day can't be more than the monthly basic salary");
   }
 }).transform((item) => {
   const hourly = item.wage_type === 'hourly';
   return {
     ...item,
-    // `wage` is the monthly pay figure the lists show: the hourly wage, or the monthly CTC (annual ÷ 12).
-    wage: (hourly ? item.hourly_wage : Math.round(((item.annual_ctc ?? 0) / 12) * 100) / 100) as number,
-    annual_ctc: hourly ? null : item.annual_ctc,
+    // `wage` is the monthly pay figure the lists show: the hourly wage, or the monthly basic (annual ÷ 12).
+    wage: (hourly ? item.hourly_wage : Math.round(((item.annual_basic ?? 0) / 12) * 100) / 100) as number,
+    annual_basic: hourly ? null : item.annual_basic,
     pay_frequency: 'monthly' as const,
     // What does not apply is stored as its neutral value, so a payslip never reads a setting that is switched off.
     hourly_wage: hourly ? item.hourly_wage : null,

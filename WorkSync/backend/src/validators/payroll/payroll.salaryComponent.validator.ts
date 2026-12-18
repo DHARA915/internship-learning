@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { SALARY_COMPONENT_CALC_TYPES, SALARY_COMPONENT_KINDS } from '../../types/payroll/payroll.salaryComponent.types.js';
 
-const RESERVED_NAME = 'Special Allowance';
-
 /** Lists: which tab (kind), search by name, and active or archived. */
 export const salaryComponentQuerySchema = z.object({
   kind: z.enum(SALARY_COMPONENT_KINDS).optional().catch(undefined),
@@ -22,10 +20,6 @@ export const salaryComponentSchema = z.object({
 }).superRefine((input, context) => {
   if (input.calc_type !== 'fixed' && (input.value <= 0 || input.value > 100)) {
     context.addIssue({ code: 'custom', path: ['value'], message: 'A percent must be above 0 and at most 100' });
-  }
-  // The balancing line of every payslip is called Special Allowance, so a component cannot take the name.
-  if (input.name.toLowerCase() === RESERVED_NAME.toLowerCase()) {
-    context.addIssue({ code: 'custom', path: ['name'], message: `"${RESERVED_NAME}" is the balancing line every payslip adds by itself. Use another name, for example "Fixed ${RESERVED_NAME}".` });
   }
 });
 export type SalaryComponentInput = z.infer<typeof salaryComponentSchema>;

@@ -1,60 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { computeBreakup, percentShareOfCtc, type BreakupComponent } from '../../../../src/services/payroll/payroll.breakup.js';
+import { computeBreakup, type BreakupComponent } from '../../../../src/services/payroll/payroll.breakup.js';
 
 const component = (name: string, kind: BreakupComponent['kind'], calcType: BreakupComponent['calc_type'], value: number): BreakupComponent => ({ name, kind, calc_type: calcType, value });
 const STANDARD: BreakupComponent[] = [
   component('House Rent Allowance', 'allowance', 'percent_of_basic', 40),
   component('Conveyance Allowance', 'allowance', 'fixed', 1600),
-  component('Performance Allowance', 'allowance', 'percent_of_ctc', 5),
   component('Pension Contribution', 'deduction', 'percent_of_basic', 12),
   component('Payroll Tax', 'deduction', 'fixed', 120),
 ];
 
-describe('computeBreakup', () => {
-  it('splits 600,000 a year: basic 25,000, allowances and the Special Allowance that is left', () => {
-    const result = computeBreakup({ monthlyCtc: 600000 / 12, basicPercent: 50, components: STANDARD.filter((item) => item.name !== 'Performance Allowance') });
-    expect(result).toMatchObject({ monthlyCtc: 50000, basic: 25000, balancing: 13400, deductions: 3120, gross: 50000, problem: null });
-    expect(result.lines.filter((line) => line.kind === 'earning').map((line) => line.name)).toEqual(['Basic Pay', 'House Rent Allowance', 'Conveyance Allowance', 'Special Allowance']);
+describe('computeBreakup (pay counted from the basic)', () => {
+  it('yearly basic 300,000: monthly basic 25,000, gross = basic + allowances, deductions apart', () => {
+    const result = computeBreakup({ monthlyBasic: 300000 / 12, components: STANDARD });
+    expect(result).toMatchObject({ basic: 25000, allowances: 11600, gross: 36600, deductions: 3120, annualCtc: 439200 });
+    expect(result.lines.filter((line) => line.kind === 'earning').map((line) => [line.name, line.amount])).toEqual([['Basic Pay', 25000], ['House Rent Allowance', 10000], ['Conveyance Allowance', 1600]]);
+    expect(result.lines.filter((line) => line.kind === 'deduction').map((line) => [line.name, line.amount])).toEqual([['Pension Contribution', 3000], ['Payroll Tax', 120]]);
   });
 
-  it('takes "% of CTC" from the monthly CTC, not from the basic', () => {
-    const result = computeBreakup({ monthlyCtc: 50000, basicPercent: 50, components: STANDARD });
-    expect(result.lines.find((line) => line.name === 'Performance Allowance')).toMatchObject({ amount: 2500, rule_text: '5% of monthly CTC' });
-    expect(result.balancing).toBe(10900);
+  it('every allowance and deduction comes from a component: no component, no extra line', () => {
+    const result = computeBreakup({ monthlyBasic: 25000, components: [] });
+    expect(result).toMatchObject({ basic: 25000, allowances: 0, deductions: 0, gross: 25000, annualCtc: 300000 });
+    expect(result.lines).toHaveLength(1);
   });
 
-  it('fixed pay is the monthly CTC for any CTC and structure (the Special Allowance absorbs the rounding)', () => {
-    for (const annual of [96000, 100000, 123456.78, 600000, 1_250_000.5, 999_999]) {
-      for (const basicPercent of [35, 40, 50, 62.5]) {
-        const result = computeBreakup({ monthlyCtc: Math.round((annual / 12) * 100) / 100, basicPercent, components: STANDARD });
-        if (result.problem) continue;
-        expect(Math.round(result.gross * 100) / 100).toBe(result.monthlyCtc);
-      }
-    }
+  it('changing a fixed allowance changes the gross by exactly that amount (nothing is balanced against a CTC)', () => {
+    const base = computeBreakup({ monthlyBasic: 25000, components: STANDARD });
+    const more = computeBreakup({ monthlyBasic: 25000, components: STANDARD.map((item) => (item.name === 'Conveyance Allowance' ? { ...item, value: 1800 } : item)) });
+    expect(more.gross - base.gross).toBe(200);
+    expect(more.deductions).toBe(base.deductions);
   });
 
-  it('rounds the monthly CTC once: 100,000 a year is 8,333.33 a month', () => {
-    expect(computeBreakup({ monthlyCtc: 100000 / 12, basicPercent: 50, components: [] })).toMatchObject({ monthlyCtc: 8333.33, basic: 4166.67, balancing: 4166.66 });
+  it('percent components follow the basic, fixed ones do not', () => {
+    const low = computeBreakup({ monthlyBasic: 10000, components: STANDARD });
+    expect(low.lines.find((line) => line.name === 'House Rent Allowance')?.amount).toBe(4000);
+    expect(low.lines.find((line) => line.name === 'Conveyance Allowance')?.amount).toBe(1600);
+    expect(low.lines.find((line) => line.name === 'Pension Contribution')?.amount).toBe(1200);
+    expect(low.lines.find((line) => line.name === 'Payroll Tax')?.amount).toBe(120);
   });
 
-  it('refuses a split that takes more than the CTC, with the amount by which it is over', () => {
-    const result = computeBreakup({ monthlyCtc: 5000, basicPercent: 50, components: STANDARD });
-    expect(result.problem).toContain('more than the monthly CTC');
-    expect(result.balancing).toBe(0);
+  it('rounds the monthly basic once: a yearly basic of 100,000 is 8,333.33 a month', () => {
+    expect(computeBreakup({ monthlyBasic: 100000 / 12, components: [] }).basic).toBe(8333.33);
   });
 
-  it('puts deductions in their own lines and keeps them out of gross', () => {
-    const result = computeBreakup({ monthlyCtc: 50000, basicPercent: 50, components: STANDARD });
-    expect(result.lines.filter((line) => line.kind === 'deduction').map((line) => line.name)).toEqual(['Pension Contribution', 'Payroll Tax']);
-    expect(result.gross).toBe(result.basic + result.allowances);
-  });
-});
-
-describe('percentShareOfCtc', () => {
-  it('adds the basic, the percent of basic and the percent of CTC parts of allowances (deductions do not count)', () => {
-    expect(percentShareOfCtc(50, STANDARD)).toBe(50 + 20 + 5);
-  });
-  it('is just the basic when the structure has no percent rules', () => {
-    expect(percentShareOfCtc(40, [component('Tax', 'deduction', 'percent_of_basic', 90)])).toBe(40);
+  it('shows the rule behind each line', () => {
+    const result = computeBreakup({ monthlyBasic: 25000, components: STANDARD });
+    expect(result.lines.map((line) => line.rule_text)).toEqual(['Contract basic', '40% of basic', 'Fixed amount', '12% of basic', 'Fixed amount']);
   });
 });

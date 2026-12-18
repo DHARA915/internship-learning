@@ -19,8 +19,8 @@ export const contractFormSchema = z.object({
   contract_start_date: z.string().min(1, REQUIRED),
   contract_end_date: z.string(),
   wage_type: z.string().min(1, REQUIRED),
-  // Monthly: the yearly CTC, which the salary structure splits. Hourly: the hourly wage.
-  annual_ctc: amount.refine((value) => value === '' || Number(value) > 0, 'The annual CTC must be more than 0'),
+  // Monthly: the yearly basic salary (basic = yearly ÷ 12). Hourly: the hourly wage.
+  annual_basic: amount.refine((value) => value === '' || Number(value) > 0, 'The yearly basic salary must be more than 0'),
   hourly_wage: amount,
   salary_structure_id: z.string(),
   department_id: z.string().min(1, REQUIRED),
@@ -42,22 +42,22 @@ export const contractFormSchema = z.object({
   if ((item.contract_status === 'expired' || item.contract_status === 'terminated') && !item.contract_end_date) fail('contract_end_date', 'An expired or terminated contract needs an end date');
   if (item.wage_type === 'hourly') {
     if (!(money(item.hourly_wage) > 0)) fail('hourly_wage', 'Enter the pay for one hour (more than 0)');
-    return; // CTC and loss-of-pay settings belong to monthly pay
+    return; // The yearly basic salary and loss-of-pay settings belong to monthly pay
   }
-  if (item.annual_ctc === '') fail('annual_ctc', 'Enter the annual CTC');
-  if (!item.salary_structure_id) fail('salary_structure_id', 'Choose the salary structure: it splits the CTC into basic, allowances and deductions');
-  const monthlyCtc = money(item.annual_ctc) / 12;
+  if (item.annual_basic === '') fail('annual_basic', 'Enter the annual basic salary');
+  if (!item.salary_structure_id) fail('salary_structure_id', 'Choose the salary structure: it says which allowances are added to the basic and which deductions are taken off');
+  const monthlyBasic = money(item.annual_basic) / 12;
   if (item.deduct_leave_from_basic_pay && !item.calculate_daily_leave_amount) {
     const fixed = money(item.deduction_for_one_leave_amount);
     if (!(fixed > 0)) fail('deduction_for_one_leave_amount', 'Enter the amount deducted for one day of leave (more than 0)');
-    else if (fixed > monthlyCtc) fail('deduction_for_one_leave_amount', 'One day of leave cannot cost more than the monthly CTC');
+    else if (fixed > monthlyBasic) fail('deduction_for_one_leave_amount', 'One day of leave cannot cost more than the monthly basic salary');
   }
 });
 export type ContractFormValues = z.infer<typeof contractFormSchema>;
 
 export const emptyContractForm = (): ContractFormValues => ({
   contract_name: '', employee_id: '', contract_status: 'draft', contract_start_date: firstOfMonth(new Date().toISOString().slice(0, 10)), contract_end_date: '',
-  wage_type: 'monthly', annual_ctc: '', hourly_wage: '', salary_structure_id: '',
+  wage_type: 'monthly', annual_basic: '', hourly_wage: '', salary_structure_id: '',
   department_id: '', job_position_id: '', job_role_id: '', shift_id: '', work_type_id: '',
   deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: '0',
   daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', note: '',

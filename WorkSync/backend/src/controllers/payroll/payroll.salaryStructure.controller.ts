@@ -13,7 +13,7 @@ export const salaryStructureController = {
   async list(req: Request, res: Response) { res.json({ data: await salaryStructureService.list(await loadAccess(req), res.locals.query as SalaryStructureQuery) }); },
   /** The structures a contract can choose from. */
   async options(req: Request, res: Response) { res.json({ data: await salaryStructureService.options(await loadAccess(req)) }); },
-  /** The CTC split a form shows live. */
+  /** The pay breakup a form shows live. */
   async preview(req: Request, res: Response) { res.json(await salaryStructureService.preview(await loadAccess(req), req.body)); },
   /** One structure with its lines. */
   async get(req: Request, res: Response) { res.json(await salaryStructureService.get(await loadAccess(req), idParam(req, WHAT))); },

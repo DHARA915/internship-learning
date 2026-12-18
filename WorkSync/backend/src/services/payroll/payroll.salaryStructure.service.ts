@@ -7,22 +7,19 @@ import type { SalaryStructure, SalaryStructureDetail, SalaryStructureListItem } 
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, payrollChanged } from './payroll.shared.js';
-import { contractsThatNoLongerFit, unprocessable } from './payroll.fit.js';
-import { computeBreakup, percentShareOfCtc, type Breakup } from './payroll.breakup.js';
+import { computeBreakup, type Breakup } from './payroll.breakup.js';
 import { z } from 'zod';
 
 const keys = PERMISSION_KEYS.salaryStructure;
 
 /** The breakup as the API sends it (snake_case like every other response). */
 export const breakupBody = (breakup: Breakup) => ({
-  monthly_ctc: breakup.monthlyCtc, basic: breakup.basic, allowances: breakup.allowances, balancing: breakup.balancing,
-  deductions: breakup.deductions, gross: breakup.gross, lines: breakup.lines, problem: breakup.problem,
+  basic: breakup.basic, allowances: breakup.allowances, deductions: breakup.deductions, gross: breakup.gross, annual_ctc: breakup.annualCtc, lines: breakup.lines,
 });
 
 const previewSchema = z.object({
-  annual_ctc: z.coerce.number({ error: 'Enter the annual CTC' }).positive('Enter the annual CTC').max(99_999_999_999, 'The annual CTC is too large'),
+  annual_basic: z.coerce.number({ error: 'Enter the annual basic salary' }).positive('Enter the annual basic salary').max(99_999_999_999, 'The annual basic salary is too large'),
   structure_id: z.coerce.number().int().positive().nullish().transform((id) => id ?? null),
-  basic_percent: z.coerce.number().gt(0).max(100).nullish().transform((percent) => percent ?? null),
   component_ids: z.array(z.coerce.number().int().positive()).max(50).default([]),
 });
 
@@ -44,17 +41,6 @@ async function parse(body: unknown, exceptId?: number): Promise<SalaryStructureI
   const archived = choices.filter((choice) => !choice.is_active && !kept.has(choice.id));
   if (missing.length) throw invalid({ component_ids: 'An allowance or deduction you chose no longer exists. Reload the list and choose again.' });
   if (archived.length) throw invalid({ component_ids: `${archived.map((choice) => `"${choice.name}"`).join(', ')} ${archived.length === 1 ? 'is' : 'are'} archived. Choose active ones.` });
-  if (input.pay_type === 'hourly') {
-    const unfit = choices.filter((choice) => choice.calc_type === 'percent_of_ctc');
-    if (unfit.length) throw invalid({ component_ids: `${unfit.map((choice) => `"${choice.name}"`).join(', ')} cannot be used in an Hourly structure: an hourly wage has no CTC to take a share of. Choose fixed or % of basic ones.` });
-  } else {
-    const share = percentShareOfCtc(input.basic_percent ?? 0, choices);
-    if (share > 100) throw invalid({ component_ids: `The basic and the percent allowances already take ${share}% of the monthly CTC. Lower the basic or a percent so they fit within 100%.` });
-  }
-  if (exceptId && input.pay_type === 'monthly') {
-    const unfit = await contractsThatNoLongerFit({ id: exceptId, name: input.name, basic_percent: input.basic_percent }, choices);
-    if (unfit) throw unprocessable('component_ids', unfit);
-  }
   if (exceptId) {
     const other = input.pay_type === 'monthly' ? 'hourly' : 'monthly';
     const blocking = await repo.contractsOfType(exceptId, other);
@@ -69,7 +55,7 @@ async function detailOf(id: number): Promise<SalaryStructureDetail> {
   return { ...structure, lines: await repo.lines([id]), used_in: (await repo.usage(id)).filter((use) => use.count > 0) };
 }
 
-/** Payroll → Configuration → Salary Structures: HR executive views, HR manager and Admin manage. A structure only says which components apply; the payslip works the amounts out from each contract's wage. */
+/** Payroll → Configuration → Salary Structures: HR executive views, HR manager and Admin manage. A structure only says which components apply; the payslip works the amounts out from each contract's basic. */
 export const salaryStructureService = {
   /** Lists the structures with how many allowances and deductions each has. */
   async list(access: ResolvedAccess, query: SalaryStructureQuery): Promise<SalaryStructureListItem[]> {
@@ -93,19 +79,17 @@ export const salaryStructureService = {
     return repo.options();
   },
 
-  /** The live breakup under a contract or structure form: the monthly CTC split by a saved structure, or by a basic percent and chosen components that are not saved yet. */
+  /** The live breakup under a contract or structure form: a yearly basic with a saved structure's allowances and deductions, or with chosen components that are not saved yet. */
   async preview(access: ResolvedAccess, body: unknown) {
     const allowed = [keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit].some((key) => accessService.can(access, key));
     if (!allowed) throw AppError.forbidden();
     const input = previewSchema.parse(body);
-    const monthlyCtc = Math.round((input.annual_ctc / 12) * 100) / 100;
+    const monthlyBasic = input.annual_basic / 12;
     if (input.structure_id) {
       const structure = await findOr404(input.structure_id);
-      const lines = await repo.lines([structure.id]);
-      return breakupBody(computeBreakup({ monthlyCtc, basicPercent: structure.basic_percent ?? 100, components: lines }));
+      return breakupBody(computeBreakup({ monthlyBasic, components: await repo.lines([structure.id]) }));
     }
-    const choices = await repo.componentsByIds(input.component_ids);
-    return breakupBody(computeBreakup({ monthlyCtc, basicPercent: input.basic_percent ?? 100, components: choices }));
+    return breakupBody(computeBreakup({ monthlyBasic, components: await repo.componentsByIds(input.component_ids) }));
   },
 
   /** One structure with its components and what uses it. */

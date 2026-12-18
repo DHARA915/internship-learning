@@ -2,10 +2,9 @@ import { z } from 'zod';
 
 /** The form keeps the value as typed text; it becomes a number on save. A percent must be above 0 and at most 100, a fixed amount 0 or more, both with at most 2 decimals. */
 export const salaryComponentSchema = z.object({
-  name: z.string().trim().min(1, 'Enter the name').max(100, 'Use at most 100 characters')
-    .refine((name) => name.toLowerCase() !== 'special allowance', 'Special Allowance is the balancing line every payslip adds by itself. Use another name, for example Fixed Special Allowance.'),
+  name: z.string().trim().min(1, 'Enter the name').max(100, 'Use at most 100 characters'),
   kind: z.enum(['allowance', 'deduction']),
-  calc_type: z.enum(['fixed', 'percent_of_basic', 'percent_of_ctc']),
+  calc_type: z.enum(['fixed', 'percent_of_basic']),
   value: z.string().trim().min(1, 'Enter the value'),
   description: z.string().trim().max(255, 'Use at most 255 characters'),
 }).superRefine((input, context) => {

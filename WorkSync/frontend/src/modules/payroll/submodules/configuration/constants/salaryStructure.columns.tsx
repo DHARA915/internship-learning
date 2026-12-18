@@ -8,7 +8,6 @@ export const SALARY_STRUCTURE_PRIMARY_COLUMN: DataTableColumn<SalaryStructure> =
 
 export const SALARY_STRUCTURE_COLUMNS: DataTableColumn<SalaryStructure>[] = [
   { key: 'pay_type', header: 'Pay Type', width: 110, text: (row) => PAY_TYPE_LABEL[row.pay_type] },
-  { key: 'basic_percent', header: 'Basic', width: 90, text: (row) => (row.basic_percent === null ? '-' : `${row.basic_percent}% of CTC`) },
   { key: 'component_count', header: 'Components', width: 130, text: (row) => String(row.component_count) },
   { key: 'allowance_count', header: 'Allowances', width: 120, text: (row) => String(row.allowance_count) },
   { key: 'deduction_count', header: 'Deductions', width: 120, text: (row) => String(row.deduction_count) },

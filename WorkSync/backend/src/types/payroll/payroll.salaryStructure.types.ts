@@ -5,10 +5,8 @@ export interface SalaryStructure {
   id: number;
   name: string;
   description: string | null;
-  /** Monthly structures split a monthly CTC; Hourly ones only add to the hours' pay. */
+  /** Monthly structures work on a contract's basic; Hourly ones on the pay for the hours worked. */
   pay_type: 'monthly' | 'hourly';
-  /** The basic's share of the monthly CTC (monthly structures only). */
-  basic_percent: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

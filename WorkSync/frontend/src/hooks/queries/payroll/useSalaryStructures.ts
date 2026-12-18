@@ -10,7 +10,7 @@ export const useSalaryStructures = (params: SalaryStructureParams = {}, enabled 
 export const useSalaryStructureOptions = () =>
   useQuery({ queryKey: queryKeys.payroll.salaryStructureOptions(), queryFn: () => salaryStructureService.options() });
 
-/** The live monthly CTC split under the structure and contract forms (kept while the next one loads, so the panel does not flicker). */
+/** The live monthly pay under the structure and contract forms (kept while the next one loads, so the panel does not flicker). */
 export const useCtcPreview = (body: CtcPreviewBody | null) =>
   useQuery({ queryKey: queryKeys.payroll.ctcPreview(body ?? {}), queryFn: () => salaryStructureService.preview(body!), enabled: body !== null, placeholderData: (previous) => previous });
 

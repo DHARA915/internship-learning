@@ -20,8 +20,8 @@ export function contractColumns(onStatus?: (row: ContractListItem, status: Contr
     { key: 'contract_start_date', header: 'Start Date', sortKey: 'contract_start_date', width: 110 },
     { key: 'contract_end_date', header: 'End Date', sortKey: 'contract_end_date', width: 110 },
     { key: 'wage_type', header: 'Wage Type', width: 100, text: (contractListItem) => label(WAGE_TYPE_OPTIONS, contractListItem.wage_type) },
-    { key: 'annual_ctc', header: 'Annual CTC', width: 130, text: (contractListItem) => (contractListItem.annual_ctc === null ? '-' : formatWage(contractListItem.annual_ctc)) },
-    { key: 'wage', header: 'Monthly CTC / hourly wage', sortKey: 'wage', width: 130, text: (contractListItem) => formatWage(contractListItem.wage) },
+    { key: 'annual_basic', header: 'Annual Basic', width: 130, text: (contractListItem) => (contractListItem.annual_basic === null ? '-' : formatWage(contractListItem.annual_basic)) },
+    { key: 'wage', header: 'Monthly basic / hourly wage', sortKey: 'wage', width: 130, text: (contractListItem) => formatWage(contractListItem.wage) },
     { key: 'salary_structure', header: 'Salary Structure', width: 130 },
     {
       key: 'contract_status', header: 'Status', sortKey: 'contract_status', width: 120, text: (contractListItem) => label(CONTRACT_STATUS_OPTIONS, contractListItem.contract_status),

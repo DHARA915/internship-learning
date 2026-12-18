@@ -1,7 +1,7 @@
 export const SALARY_COMPONENT_KINDS = ['allowance', 'deduction'] as const;
 export type SalaryComponentKind = (typeof SALARY_COMPONENT_KINDS)[number];
 
-export const SALARY_COMPONENT_CALC_TYPES = ['fixed', 'percent_of_basic', 'percent_of_ctc'] as const;
+export const SALARY_COMPONENT_CALC_TYPES = ['fixed', 'percent_of_basic'] as const;
 export type SalaryComponentCalcType = (typeof SALARY_COMPONENT_CALC_TYPES)[number];
 
 /** One allowance or deduction, as listed and shown in the details window. */

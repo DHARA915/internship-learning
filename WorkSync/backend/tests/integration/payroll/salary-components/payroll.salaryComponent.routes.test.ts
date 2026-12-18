@@ -5,7 +5,6 @@ import { userRepository } from '../../../../src/repositories/auth/auth.user.repo
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { salaryComponentRepository } from '../../../../src/repositories/payroll/payroll.salaryComponent.repository.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
-import { salaryStructureRepository } from '../../../../src/repositories/payroll/payroll.salaryStructure.repository.js';
 import { adminUser } from '../../../fixtures/users.js';
 
 vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../../helpers/mocks.js')).userRepositoryMock());
@@ -15,13 +14,9 @@ vi.mock('../../../../src/repositories/payroll/payroll.salaryComponent.repository
   salaryComponentRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), usage: vi.fn(), remove: vi.fn() },
 }));
 
-vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
-  salaryStructureRepository: { idsWithComponent: vi.fn(async () => [4]), findById: vi.fn(), lines: vi.fn(), monthlyContracts: vi.fn() },
-}));
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const repo = vi.mocked(salaryComponentRepository);
-const structures = vi.mocked(salaryStructureRepository);
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const URL = '/api/payroll/salary-components';
 
@@ -171,28 +166,18 @@ describe('Payroll allowances and deductions: rules', () => {
     expect(res.body.used_in).toEqual([{ count: 1, label: 'salary structure' }]);
   });
 
-  it('accepts a "% of CTC" rule, and keeps the percent between 0 and 100', async () => {
+  it('there is no "% of CTC" rule any more: a component is fixed or a percent of basic (0 to 100)', async () => {
     const agent = await signedIn();
-    expect((await agent.post(URL).send({ name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_ctc', value: 5 })).status).toBe(201);
-    expect((await agent.post(URL).send({ name: 'Too much', kind: 'allowance', calc_type: 'percent_of_ctc', value: 150 })).body.errors.value).toMatch(/at most 100/);
+    const refused = await agent.post(URL).send({ name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_ctc', value: 5 });
+    expect(refused.status).toBe(422);
+    expect(refused.body.errors.calc_type).toBeDefined();
+    expect((await agent.post(URL).send({ name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 15 })).status).toBe(201);
+    expect((await agent.post(URL).send({ name: 'Too much', kind: 'allowance', calc_type: 'percent_of_basic', value: 150 })).body.errors.value).toMatch(/at most 100/);
   });
 
-  it('keeps "Special Allowance" for the balancing line of every payslip', async () => {
-    const res = await (await signedIn()).post(URL).send({ name: 'special allowance', kind: 'allowance', calc_type: 'fixed', value: 300 });
-    expect(res.status).toBe(422);
-    expect(res.body.errors.name).toMatch(/balancing line/);
-    expect(repo.create).not.toHaveBeenCalled();
-  });
-
-  it('refuses raising an allowance when a Monthly contract using it would be left with a negative Special Allowance', async () => {
-    repo.findById.mockResolvedValue({ ...ROW, kind: 'allowance', calc_type: 'fixed', value: 1000 });
-    structures.findById.mockResolvedValue({ id: 4, name: 'Standard', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, created_at: '', updated_at: '' });
-    structures.lines.mockResolvedValue([{ structure_id: 4, component_id: 1, name: ROW.name, kind: 'allowance', calc_type: 'fixed', value: 1000, component_active: true }]);
-    structures.monthlyContracts.mockResolvedValue([{ contract_name: 'Mia — Standard', annual_ctc: 24000 }]);
-    const res = await (await signedIn()).put(`${URL}/1`).send({ name: ROW.name, kind: 'allowance', calc_type: 'fixed', value: 5000 });
-    expect(res.status).toBe(422);
-    expect(res.body.errors.value).toMatch(/"Mia — Standard"/);
-    expect(repo.update).not.toHaveBeenCalled();
+  it('"Special Allowance" is an ordinary name now: nothing adds that line by itself', async () => {
+    const res = await (await signedIn()).post(URL).send({ name: 'Special Allowance', kind: 'allowance', calc_type: 'fixed', value: 300 });
+    expect(res.status).toBe(201);
   });
 
   it('has no employer contribution kind: only Allowance and Deduction', async () => {

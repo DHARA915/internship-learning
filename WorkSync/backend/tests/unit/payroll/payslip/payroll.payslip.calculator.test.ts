@@ -27,7 +27,7 @@ const WORKING = ['02', '03', '04', '05', '06', '09', '10', '11', '12', '13', '16
 const present = (date: string, validated = true) => ({ date, is_validated: validated, clock_status: 'closed', worked_minutes: 480, minimum_minutes: 480, grace_minutes: 10, approved_overtime_minutes: 0 });
 const CONTRACT = {
   id: 9, contract_name: 'Standard', contract_status: 'active', wage_type: 'monthly' as const, hourly_wage: null, contract_start_date: '2024-01-01', contract_end_date: null,
-  shift_id: 3, salary_structure_id: 1, wage: 4200, annual_ctc: 50400, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true,
+  shift_id: 3, salary_structure_id: 1, wage: 2100, annual_basic: 25200, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true,
   deduction_for_one_leave_amount: 0, daily_leave_amount_base: 'basic_pay' as const, daily_leave_amount_divisor: 'working_days' as const,
 };
 
@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map());
   vi.mocked(payrollSettingRepository.get).mockResolvedValue({ overtime_multiplier: 1.5, updated_at: '' });
   vi.mocked(salaryStructureRepository.lines).mockResolvedValue([]);
-  vi.mocked(salaryStructureRepository.findById).mockResolvedValue({ id: 1, name: 'Standard', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, created_at: '', updated_at: '' });
+  vi.mocked(salaryStructureRepository.findById).mockResolvedValue({ id: 1, name: 'Standard', description: null, pay_type: 'monthly', is_active: true, created_at: '', updated_at: '' });
 });
 
 const calc = () => calculatePayslip(5, MONTH, AFTER);
@@ -65,10 +65,10 @@ describe('calculatePayslip: when it refuses', () => {
 });
 
 describe('calculatePayslip: the days', () => {
-  it('a full month with every day present has no loss of pay and pays the full monthly CTC', async () => {
+  it('a full month with every day present has no loss of pay and pays the full basic', async () => {
     const result = await calc();
     expect(result).toMatchObject({ ok: true, days: { calendar: 30, working: 21, loss_of_pay: 0, paid: 30 } });
-    if (result.ok) expect(result.amounts.net).toBe(4200);
+    if (result.ok) expect(result.amounts.net).toBe(2100);
   });
 
   it('a working day with no attendance and no leave is absent', async () => {
@@ -112,32 +112,34 @@ describe('calculatePayslip: the days', () => {
     vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map([[5, 120]]));
     vi.mocked(salaryStructureRepository.lines).mockResolvedValue([{ structure_id: 1, component_id: 1, name: 'Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, component_active: true }]);
     const result = await calc();
-    // annual 50,400 → monthly 4,200, basic 50% = 2,100, Bonus 100, Special Allowance 2,000; hourly rate 2100 ÷ 21 ÷ 8 = 12.5; 2 h × 12.5 × 1.5 = 37.5
+    // yearly basic 25,200 → monthly basic 2,100, Bonus 100; hourly rate 2100 ÷ 21 ÷ 8 = 12.5; 2 h × 12.5 × 1.5 = 37.5
     if (!result.ok) throw new Error(result.reason);
-    expect(result.amounts).toMatchObject({ monthly_ctc: 4200, basic: 2100, overtime: 37.5, allowances: 2100, gross: 4237.5, net: 4237.5 });
+    expect(result.amounts).toMatchObject({ basic: 2100, overtime: 37.5, allowances: 100, gross: 2237.5, net: 2237.5 });
   });
 });
 
-describe('calculatePayslip: annual CTC', () => {
-  it('is refused, saying what to change, when the structure takes more than the monthly CTC', async () => {
-    vi.mocked(salaryStructureRepository.lines).mockResolvedValue([{ structure_id: 1, component_id: 1, name: 'Big', kind: 'allowance', calc_type: 'fixed', value: 9000, component_active: true }]);
-    expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('more than the monthly CTC') });
+describe('calculatePayslip: pay counted from the basic', () => {
+  it('is refused, saying what to change, when a monthly contract has no annual basic or structure', async () => {
+    source.contractForMonth.mockResolvedValue({ ...CONTRACT, annual_basic: null });
+    expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('no annual basic salary or salary structure') });
   });
-  it('is refused when a monthly contract has no annual CTC or structure', async () => {
-    source.contractForMonth.mockResolvedValue({ ...CONTRACT, annual_ctc: null });
-    expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('no annual CTC or salary structure') });
+  it('takes the monthly basic from the yearly one (25,200 ÷ 12 = 2,100) and adds the allowances of the structure', async () => {
+    vi.mocked(salaryStructureRepository.lines).mockResolvedValue([{ structure_id: 1, component_id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, component_active: true }]);
+    const result = await calc();
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.amounts).toMatchObject({ basic: 2100, allowances: 840, gross: 2940, net: 2940 });
   });
-  it('takes loss of pay from the monthly CTC when the contract says so', async () => {
-    source.contractForMonth.mockResolvedValue({ ...CONTRACT, daily_leave_amount_base: 'monthly_ctc' });
+  it('takes loss of pay from the gross when the contract says so', async () => {
+    source.contractForMonth.mockResolvedValue({ ...CONTRACT, daily_leave_amount_base: 'gross_pay' });
     source.attendanceDays.mockResolvedValue(WORKING.slice(1).map((date) => present(date)));
     const result = await calc();
     if (!result.ok) throw new Error(result.reason);
-    expect(result.amounts.loss_of_pay).toBe(200); // 4,200 ÷ 21 working days × 1 absent day
+    expect(result.amounts.loss_of_pay).toBe(100); // 2,100 ÷ 21 working days × 1 absent day
   });
 });
 
 describe('calculatePayslip: an hourly contract', () => {
-  const HOURLY = { ...CONTRACT, wage_type: 'hourly' as const, wage: 25, hourly_wage: 25, annual_ctc: null, salary_structure_id: null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false };
+  const HOURLY = { ...CONTRACT, wage_type: 'hourly' as const, wage: 25, hourly_wage: 25, annual_basic: null, salary_structure_id: null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false };
 
   it('pays the hours worked (capped at the shift) and paid leave, and shows the hours lost', async () => {
     source.contractForMonth.mockResolvedValue(HOURLY);

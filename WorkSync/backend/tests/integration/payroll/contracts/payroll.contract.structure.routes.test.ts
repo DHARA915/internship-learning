@@ -40,10 +40,10 @@ async function signedIn(...keys: string[]) {
 
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
-  wage_type: 'monthly', pay_frequency: 'monthly', annual_ctc: 156000, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
+  wage_type: 'monthly', pay_frequency: 'monthly', annual_basic: 156000, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
   department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
 };
-const ACTIVE = { id: 2, name: 'Standard Employee', description: null, pay_type: 'monthly' as const, basic_percent: 50, is_active: true, created_at: '', updated_at: '' };
+const ACTIVE = { id: 2, name: 'Standard Employee', description: null, pay_type: 'monthly' as const, is_active: true, created_at: '', updated_at: '' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,7 +63,7 @@ describe('A contract and its salary structure', () => {
     expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: 2 }));
   });
 
-  it('a Monthly contract needs a structure: it splits the CTC', async () => {
+  it('a Monthly contract needs a structure: it says which allowances and deductions apply', async () => {
     const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: '' });
     expect(res.status).toBe(422);
     expect(res.body.errors.salary_structure_id).toMatch(/Choose the salary structure/);
@@ -71,21 +71,14 @@ describe('A contract and its salary structure', () => {
   });
 
   it('an Hourly contract may have no structure', async () => {
-    expect((await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', hourly_wage: 25, annual_ctc: null, salary_structure_id: '' })).status).toBe(201);
-    expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: null, annual_ctc: null }));
+    expect((await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', hourly_wage: 25, annual_basic: null, salary_structure_id: '' })).status).toBe(201);
+    expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: null, annual_basic: null }));
   });
 
   it('refuses a structure of the other pay type, under the field', async () => {
-    structures.findById.mockResolvedValue({ ...ACTIVE, pay_type: 'hourly', basic_percent: null });
+    structures.findById.mockResolvedValue({ ...ACTIVE, pay_type: 'hourly' });
     const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
     expect(res.body.errors.salary_structure_id).toBe('"Standard Employee" is a hourly structure. Choose a monthly one.');
-  });
-
-  it('refuses a CTC the structure takes more than, under the annual CTC', async () => {
-    structures.lines.mockResolvedValue([{ structure_id: 2, component_id: 1, name: 'Big', kind: 'allowance', calc_type: 'fixed', value: 20000, component_active: true }]);
-    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
-    expect(res.status).toBe(422);
-    expect(res.body.errors.annual_ctc).toMatch(/more than the monthly CTC/);
   });
 
   it('refuses a structure that is gone, under the field', async () => {

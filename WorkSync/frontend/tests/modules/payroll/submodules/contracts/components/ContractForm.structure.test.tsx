@@ -43,7 +43,7 @@ describe('Contract form: Salary Structure', () => {
   });
 
   it('a contract that already has an inactive structure still shows it, marked archived', async () => {
-    const detail = { id: 9, employee_id: 3, salary_structure_id: 3, salary_structure: 'Old Structure', contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', wage_type: 'monthly', pay_frequency: 'monthly', wage: 6500, annual_ctc: 78000,
+    const detail = { id: 9, employee_id: 3, salary_structure_id: 3, salary_structure: 'Old Structure', contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', wage_type: 'monthly', pay_frequency: 'monthly', wage: 6500, annual_basic: 78000,
       daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', employee_name: 'Daniel Nguyen' } as unknown as ContractDetail;
     render(<ContractForm variant="dialog" detail={detail} onSaved={vi.fn()} />);
     expect(screen.getByRole('combobox', { name: /^Salary Structure/ })).toHaveAttribute('placeholder', 'Old Structure (inactive)');
@@ -75,36 +75,36 @@ describe('Contract form: Monthly and Hourly', () => {
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Monthly', 'Hourly']);
   });
 
-  it('a monthly contract asks for the annual CTC and the loss-of-pay settings, not an hourly wage or a basic salary', () => {
+  it('a monthly contract asks for the annual basic salary and the loss-of-pay settings, not an hourly wage or a basic salary', () => {
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
-    expect(screen.getByLabelText(/^Annual CTC \(per year\)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Annual Basic Salary \(per year\)/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Basic Salary/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Monthly CTC/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Monthly Basic/)).not.toBeInTheDocument();
     expect(screen.getByText('Take Loss Of Pay Off Basic Pay')).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Hourly Wage/)).not.toBeInTheDocument();
   });
 
-  it('choosing Hourly swaps the annual CTC for the hourly wage and hides the split and loss-of-pay settings', async () => {
+  it('choosing Hourly swaps the annual basic salary for the hourly wage and hides the split and loss-of-pay settings', async () => {
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
     await userEvent.click(screen.getByRole('combobox', { name: /^Wage Type/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'Hourly' }));
     expect(screen.getByLabelText(/^Hourly Wage \(per hour\)/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Annual CTC/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Monthly CTC split' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Annual Basic Salary/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Monthly pay' })).not.toBeInTheDocument();
     expect(screen.queryByText('Take Loss Of Pay Off Basic Pay')).not.toBeInTheDocument();
   });
 
-  it('shows the monthly split under the structure once the annual CTC and structure are chosen', async () => {
+  it('shows the monthly split under the structure once the annual basic salary and structure are chosen', async () => {
     state.preview = {
-      monthly_ctc: 50000, basic: 25000, allowances: 25000, balancing: 13400, deductions: 3200, gross: 50000, problem: null,
-      lines: [{ kind: 'earning', source: 'basic', name: 'Basic Pay', rule_text: '50% of monthly CTC', amount: 25000 }, { kind: 'earning', source: 'balancing', name: 'Special Allowance', rule_text: 'Monthly CTC − basic − allowances', amount: 9600 }],
+      basic: 25000, allowances: 11600, deductions: 3120, gross: 36600, annual_ctc: 439200,
+      lines: [{ kind: 'earning', source: 'basic', name: 'Basic Pay', rule_text: 'Contract basic', amount: 25000 }, { kind: 'earning', source: 'component', name: 'House Rent Allowance', rule_text: '40% of basic', amount: 10000 }],
     };
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
-    await userEvent.type(screen.getByLabelText(/^Annual CTC/), '600000');
+    await userEvent.type(screen.getByLabelText(/^Annual Basic Salary/), '300000');
     await openStructures();
     await userEvent.click(await screen.findByRole('option', { name: 'Standard Employee' }));
-    const panel = await screen.findByRole('region', { name: 'Monthly CTC split' });
-    expect(within(panel).getByText('Special Allowance')).toBeInTheDocument();
-    expect(within(panel).getByText(/Check: basic \+ allowances \+ Special Allowance 50,000\.00 = monthly CTC 50,000\.00/)).toBeInTheDocument();
+    const panel = await screen.findByRole('region', { name: 'Monthly pay' });
+    expect(within(panel).getByText('House Rent Allowance')).toBeInTheDocument();
+    expect(within(panel).getByText(/Yearly CTC for information: gross × 12 = 439,200\.00/)).toBeInTheDocument();
   });
 });

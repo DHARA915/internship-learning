@@ -1,5 +1,5 @@
 export type SalaryComponentKind = 'allowance' | 'deduction';
-export type SalaryComponentCalcType = 'fixed' | 'percent_of_basic' | 'percent_of_ctc';
+export type SalaryComponentCalcType = 'fixed' | 'percent_of_basic';
 
 /** One allowance or deduction (Payroll → Configuration). */
 export interface SalaryComponent {

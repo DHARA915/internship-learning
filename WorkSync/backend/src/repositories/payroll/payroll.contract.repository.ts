@@ -5,7 +5,7 @@ import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem, ContractRow, ContractSummary, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
 
-const MONEY = ['wage', 'hourly_wage', 'annual_ctc', 'deduction_for_one_leave_amount'] as const;
+const MONEY = ['wage', 'hourly_wage', 'annual_basic', 'deduction_for_one_leave_amount'] as const;
 /** pg returns numeric as string → numbers for the API. */
 const toNumbers = <T extends Record<string, unknown>>(row: T): T => {
   const out: Record<string, unknown> = { ...row };
@@ -20,7 +20,7 @@ const SORT: Record<ContractListQuery['sort'], string> = {
 };
 const LIST_COLUMNS = [
   'c.id', 'c.contract_name', 'c.contract_status', 'c.contract_start_date', 'c.contract_end_date', 'c.wage_type',
-  'c.wage', 'c.annual_ctc', 'c.salary_structure_id', 'ss.name as salary_structure', 'c.employee_id',
+  'c.wage', 'c.annual_basic', 'c.salary_structure_id', 'ss.name as salary_structure', 'c.employee_id',
   db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
 ];
 
@@ -94,7 +94,7 @@ export const contractRepository = {
   /** The contract whose salary shows on the employee form: the active one, otherwise the latest. */
   async currentForEmployee(employeeId: number): Promise<ContractSummary | null> {
     const row = await db('employee_contracts')
-      .select('id', 'contract_name', 'contract_status', 'contract_start_date', 'contract_end_date', 'wage', 'annual_ctc', 'hourly_wage')
+      .select('id', 'contract_name', 'contract_status', 'contract_start_date', 'contract_end_date', 'wage', 'annual_basic', 'hourly_wage')
       .where({ employee_id: employeeId })
       .orderByRaw("contract_status = 'active' desc, contract_start_date desc, id desc").first();
     return row ? toNumbers(row) : null;

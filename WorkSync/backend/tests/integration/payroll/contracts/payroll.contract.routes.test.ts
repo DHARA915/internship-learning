@@ -23,11 +23,11 @@ const users = vi.mocked(userRepository);
 const repo = vi.mocked(contractRepository);
 const employees = vi.mocked(employeeRepository);
 const structures = vi.mocked(salaryStructureRepository);
-const MONTHLY_STRUCTURE = { id: 2, name: 'Standard', description: null, pay_type: 'monthly' as const, basic_percent: 50, is_active: true, created_at: '', updated_at: '' };
+const MONTHLY_STRUCTURE = { id: 2, name: 'Standard', description: null, pay_type: 'monthly' as const, is_active: true, created_at: '', updated_at: '' };
 
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
-  wage_type: 'monthly', pay_frequency: 'monthly', annual_ctc: 156000, salary_structure_id: 2, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
+  wage_type: 'monthly', pay_frequency: 'monthly', annual_basic: 156000, salary_structure_id: 2, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
   department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
 };
 
@@ -52,20 +52,20 @@ describe('/api/contracts', () => {
   });
 
   it('returns the current contract of an employee (salary block)', async () => {
-    repo.currentForEmployee.mockResolvedValue({ id: 5, contract_name: 'x', contract_status: 'active', wage: 13000, annual_ctc: 156000, hourly_wage: null, contract_start_date: '2026-01-01', contract_end_date: null });
+    repo.currentForEmployee.mockResolvedValue({ id: 5, contract_name: 'x', contract_status: 'active', wage: 13000, annual_basic: 156000, hourly_wage: null, contract_start_date: '2026-01-01', contract_end_date: null });
     const res = await (await signedIn()).get('/api/contracts/current?employee_id=3');
     expect(res.status).toBe(200);
-    expect(res.body.contract.annual_ctc).toBe(156000);
+    expect(res.body.contract.annual_basic).toBe(156000);
     expect(repo.currentForEmployee).toHaveBeenCalledWith(3);
   });
 
-  it('creates a contract with defaults filled in: the monthly CTC is the annual CTC ÷ 12', async () => {
+  it('creates a contract with defaults filled in: the monthly basic is the annual basic ÷ 12', async () => {
     repo.create.mockResolvedValue(5);
     repo.findById.mockResolvedValue({ id: 5 } as never);
     const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, hourly_wage: '', note: '  ' });
     expect(res.status).toBe(201);
     const saved = repo.create.mock.calls[0]![0];
-    expect(saved).toMatchObject({ wage: 13000, annual_ctc: 156000, salary_structure_id: 2, hourly_wage: null, note: null, deduct_leave_from_basic_pay: true, deduction_for_one_leave_amount: 0 });
+    expect(saved).toMatchObject({ wage: 13000, annual_basic: 156000, salary_structure_id: 2, hourly_wage: null, note: null, deduct_leave_from_basic_pay: true, deduction_for_one_leave_amount: 0 });
   });
 
   it('validates required fields, options and dates', async () => {
@@ -74,8 +74,8 @@ describe('/api/contracts', () => {
     });
     expect(res.status).toBe(422);
     expect(Object.keys(res.body.errors)).toEqual(expect.arrayContaining(['contract_name', 'wage_type']));
-    const noCtc = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, annual_ctc: null });
-    expect(noCtc.body.errors.annual_ctc).toMatch(/annual CTC/);
+    const noBasic = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, annual_basic: null });
+    expect(noBasic.body.errors.annual_basic).toMatch(/annual basic salary/);
     const noStructure = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: null });
     expect(noStructure.body.errors.salary_structure_id).toMatch(/Choose the salary structure/);
     const dates = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_end_date: '2023-12-31' });
@@ -173,13 +173,14 @@ describe('/api/contracts', () => {
     const agent = await signedIn();
     const hourly = await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', salary_structure_id: null });
     expect(hourly.body.errors.hourly_wage).toBeDefined();
-    // Loss of pay can always be worked from the monthly CTC: it is annual ÷ 12, so no separate figure is asked for.
-    expect((await agent.post('/api/contracts').send({ ...CONTRACT, daily_leave_amount_base: 'monthly_ctc', calculate_daily_leave_amount: true })).body.errors?.annual_ctc).toBeUndefined();
+    // Loss of pay is worked from the basic or from the gross; "monthly CTC" no longer exists.
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, daily_leave_amount_base: 'gross_pay', calculate_daily_leave_amount: true })).status).not.toBe(422);
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, daily_leave_amount_base: 'monthly_ctc' })).body.errors.daily_leave_amount_base).toBeDefined();
     const fixed = await agent.post('/api/contracts').send({ ...CONTRACT, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
     expect(fixed.body.errors.deduction_for_one_leave_amount).toBeDefined();
     const tooMuch = await agent.post('/api/contracts').send({ ...CONTRACT, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 20000 });
-    expect(tooMuch.body.errors.deduction_for_one_leave_amount).toMatch(/monthly CTC/);
-    expect((await agent.post('/api/contracts').send({ ...CONTRACT, annual_ctc: 0 })).body.errors.annual_ctc).toBeDefined();
+    expect(tooMuch.body.errors.deduction_for_one_leave_amount).toMatch(/monthly basic salary/);
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, annual_basic: 0 })).body.errors.annual_basic).toBeDefined();
   });
 
   it('returns the work information that pre-fills a contract', async () => {
@@ -192,19 +193,19 @@ describe('/api/contracts', () => {
   it('stores an hourly contract by its hourly wage, with no CTC or loss-of-pay settings, paid monthly', async () => {
     repo.create.mockResolvedValue(6);
     repo.findById.mockResolvedValue({ id: 6 } as never);
-    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', salary_structure_id: null, hourly_wage: 25, annual_ctc: 900000, deduct_leave_from_basic_pay: true });
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', salary_structure_id: null, hourly_wage: 25, annual_basic: 900000, deduct_leave_from_basic_pay: true });
     expect(res.status).toBe(201);
     expect(repo.create.mock.calls[0]![0]).toMatchObject({
-      wage_type: 'hourly', wage: 25, hourly_wage: 25, annual_ctc: null, pay_frequency: 'monthly',
+      wage_type: 'hourly', wage: 25, hourly_wage: 25, annual_basic: null, pay_frequency: 'monthly',
       deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0,
     });
   });
 
-  it('an hourly contract needs its hourly wage, and does not ask for an annual CTC', async () => {
+  it('an hourly contract needs its hourly wage, and does not ask for an annual basic', async () => {
     const agent = await signedIn();
     const res = await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', salary_structure_id: null, hourly_wage: null });
     expect(res.body.errors.hourly_wage).toMatch(/hourly wage/);
-    expect(res.body.errors.annual_ctc).toBeUndefined();
+    expect(res.body.errors.annual_basic).toBeUndefined();
     expect((await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', salary_structure_id: null, hourly_wage: 0 })).body.errors.hourly_wage).toBeDefined();
   });
 

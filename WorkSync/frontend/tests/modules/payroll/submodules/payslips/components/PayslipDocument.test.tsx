@@ -7,7 +7,7 @@ export const PAYSLIP: PayslipDetail = {
   id: 1, employee_id: 3, employee_name: 'Mia Chen', badge_id: 'EMP0003', employee_photo_url: null, department: 'Sales', job_position: 'Rep', period_start: '2026-11-01', period_end: '2026-11-30',
   status: 'paid', paid_on: '2026-12-02', basic: 6500, gross: 9400, deductions: 900, loss_of_pay_amount: 866.67, net: 7633.33, contract_id: 9, contract_name: 'Standard', structure_name: 'Standard Employee',
   calendar_days: 30, working_days: 21, not_employed_days: 0, unpaid_leave_days: 1, absent_days: 3, loss_of_pay_days: 4, paid_days: 26, overtime_minutes: 0, allowances: 2900, overtime_amount: 0,
-  monthly_ctc: 13000, wage_type: 'monthly', lost_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, short_minutes: 0,
+  wage_type: 'monthly', lost_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, short_minutes: 0,
   generated_at: '2026-12-01T09:00:00Z', confirmed_at: null,
   can: { confirm: false, pay: false, make_draft: false, regenerate: false, delete: false, download: true },
   lines: [

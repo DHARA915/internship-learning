@@ -17,7 +17,7 @@ import type { SalaryStructure, SalaryStructureBody } from '../types/salaryStruct
 
 export type SalaryStructureFormTarget = { mode: 'create' } | { mode: 'edit'; row: SalaryStructure } | null;
 
-const EMPTY: SalaryStructureValues = { name: '', pay_type: 'monthly', basic_percent: '50', sample_annual_ctc: '600000', component_ids: [], is_active: true, description: '' };
+const EMPTY: SalaryStructureValues = { name: '', pay_type: 'monthly', sample_annual_basic: '300000', component_ids: [], is_active: true, description: '' };
 
 /** What turning Active off means for this structure: contracts that use it keep it, new ones can't choose it. */
 const inactiveNote = (contracts: number) => (contracts > 0
@@ -35,7 +35,7 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
     { resolver: zodResolver(salaryStructureSchema), defaultValues: EMPTY }, { key: target?.mode === 'create' ? 'salary-structure' : null },
   );
 
-  const [isActive, payType, basicPercent, componentIds, sampleCtc] = useWatch({ control, name: ['is_active', 'pay_type', 'basic_percent', 'component_ids', 'sample_annual_ctc'] });
+  const [isActive, payType, componentIds, sampleBasic] = useWatch({ control, name: ['is_active', 'pay_type', 'component_ids', 'sample_annual_basic'] });
   const monthly = payType === 'monthly';
   const usedByContracts = (detail.data?.used_in ?? []).reduce((total, use) => total + use.count, 0);
 
@@ -46,29 +46,27 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
     (detail.data?.lines ?? []).forEach((line) => {
       if (!byId.has(line.component_id)) byId.set(line.component_id, { id: line.component_id, name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value, is_active: line.component_active });
     });
-    // An hourly wage has no CTC to take a share of: "% of CTC" components are not offered.
-    return [...byId.values()].filter((component) => monthly || component.calc_type !== 'percent_of_ctc');
-  }, [components.data, detail.data, monthly]);
+    return [...byId.values()];
+  }, [components.data, detail.data]);
 
   const previewBody = useDebounce(useMemo(() => {
-    const annual = Number(sampleCtc);
-    const percent = Number(basicPercent);
-    return monthly && annual > 0 && percent > 0 && percent <= 100 ? { annual_ctc: annual, basic_percent: percent, component_ids: componentIds.map(Number) } : null;
-  }, [monthly, sampleCtc, basicPercent, componentIds]), 400);
+    const annualBasic = Number(sampleBasic);
+    return monthly && annualBasic > 0 ? { annual_basic: annualBasic, component_ids: componentIds.map(Number) } : null;
+  }, [monthly, sampleBasic, componentIds]), 400);
   const preview = useCtcPreview(previewBody);
 
   useEffect(() => { if (target?.mode === 'create') reset(applyDraft(EMPTY)); }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const structure = detail.data;
     if (!editing || !structure || structure.id !== editing.id) return;
-    reset({ name: structure.name, pay_type: structure.pay_type, basic_percent: structure.basic_percent === null ? '' : String(structure.basic_percent), sample_annual_ctc: '600000', component_ids: structure.lines.map((line) => String(line.component_id)), is_active: structure.is_active, description: structure.description ?? '' });
+    reset({ name: structure.name, pay_type: structure.pay_type, sample_annual_basic: '300000', component_ids: structure.lines.map((line) => String(line.component_id)), is_active: structure.is_active, description: structure.description ?? '' });
   }, [editing, detail.data, reset]);
 
   if (!target) return null;
   const loading = !!editing && detail.data?.id !== editing.id;
 
   const submit = handleSubmit((values) => {
-    const body: SalaryStructureBody = { name: values.name.trim(), pay_type: values.pay_type, basic_percent: values.pay_type === 'monthly' ? Number(values.basic_percent) : null, description: values.description.trim() || null, is_active: values.is_active, component_ids: values.component_ids.map(Number) };
+    const body: SalaryStructureBody = { name: values.name.trim(), pay_type: values.pay_type, description: values.description.trim() || null, is_active: values.is_active, component_ids: values.component_ids.map(Number) };
     const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Salary structure updated.'), onError: fail });
@@ -87,8 +85,7 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
           <ControlledField control={control} name="name" type="text" id="ss-name" label="Name" required maxLength={100} placeholder="Standard Employee" />
           <div className="grid gap-4 sm:grid-cols-2">
             <ControlledField control={control} name="pay_type" type="select" id="ss-pay-type" label="Pay Type" required clearable={false} options={PAY_TYPE_OPTIONS}
-              helperText={monthly ? 'The monthly CTC is split by this structure.' : 'Pay is the hours worked × the hourly wage; these components apply to it.'} />
-            {monthly && <ControlledField control={control} name="basic_percent" type="number" id="ss-basic-percent" label="Basic (% of monthly CTC)" required min={0} max={100} step={0.01} />}
+              helperText={monthly ? 'Pay is the yearly basic salary ÷ 12, plus the allowances and minus the deductions of this structure.' : 'Pay is the hours worked × the hourly wage; these components apply to it.'} />
           </div>
           <div className="grid gap-1.5">
             <h3 className="text-sm font-semibold">Components</h3>
@@ -98,8 +95,8 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
           </div>
           {monthly && (
             <div className="grid gap-2">
-              <h3 className="text-sm font-semibold">Try it with an annual CTC</h3>
-              <ControlledField control={control} name="sample_annual_ctc" type="number" id="ss-sample-ctc" label="Annual CTC (example only, not saved)" min={0} step={1} className="sm:w-64" />
+              <h3 className="text-sm font-semibold">Try it with a yearly basic salary</h3>
+              <ControlledField control={control} name="sample_annual_basic" type="number" id="ss-sample-basic" label="Yearly basic salary (example only, not saved)" min={0} step={1} className="sm:w-64" />
               <BreakupPanel breakup={preview.data} loading={preview.isFetching} />
             </div>
           )}

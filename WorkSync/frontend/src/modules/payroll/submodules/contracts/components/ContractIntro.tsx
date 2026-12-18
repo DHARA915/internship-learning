@@ -12,8 +12,8 @@ export function ContractIntro({ data, tab, onTab, componentCount }: { data: Cont
     <>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
         <Badge tone={STATUS_STYLE[data.contract_status].tone} size="xs" className="font-bold tracking-wide uppercase">{STATUS_STYLE[data.contract_status].label}</Badge>
-        {data.annual_ctc !== null && <span>Annual CTC <strong className="text-sm text-foreground">{data.annual_ctc.toFixed(2)}</strong></span>}
-        <span>{data.wage_type === 'hourly' ? 'Wage' : 'Monthly CTC'} <strong className="text-sm text-foreground">{data.wage.toFixed(2)}</strong> {data.wage_type === 'hourly' ? 'per hour' : 'per month'}</span>
+        {data.annual_basic !== null && <span>Annual basic <strong className="text-sm text-foreground">{data.annual_basic.toFixed(2)}</strong></span>}
+        <span>{data.wage_type === 'hourly' ? 'Wage' : 'Monthly basic'} <strong className="text-sm text-foreground">{data.wage.toFixed(2)}</strong> {data.wage_type === 'hourly' ? 'per hour' : 'per month'}</span>
         <span>Structure <span className="text-foreground">{data.salary_structure ?? 'None'}</span></span>
       </div>
       <div role="tablist" className="mt-4 flex gap-6 border-b border-border text-sm">

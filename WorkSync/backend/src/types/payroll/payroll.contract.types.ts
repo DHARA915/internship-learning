@@ -28,7 +28,7 @@ export interface ContractListItem {
   contract_end_date: string | null;
   wage_type: string;
   wage: number;
-  annual_ctc: number | null;
+  annual_basic: number | null;
   salary_structure_id: number | null;
   /** The structure's name. */
   salary_structure: string | null;
@@ -46,7 +46,7 @@ export interface ContractSummary {
   contract_start_date: string;
   contract_end_date: string | null;
   wage: number;
-  annual_ctc: number | null;
+  annual_basic: number | null;
   hourly_wage: number | null;
 }
 

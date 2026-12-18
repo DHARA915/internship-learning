@@ -27,14 +27,14 @@ const named = (list?: { id: number; name: string }[]) => (list ?? []).map((optio
 
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
-  annual: 'The yearly cost to company. The salary structure splits it: monthly CTC = annual ÷ 12, basic is its share, allowances follow their rules and the Special Allowance is what is left.',
+  annual: 'The basic salary for the whole year. Monthly basic = yearly ÷ 12. The salary structure adds its allowances (fixed, or a % of basic) and takes off its deductions; gross = basic + allowances.',
   employee: 'Choosing an employee fills department, job position, role, shift, work type and start date from their work information. You can change them: the contract is what payroll uses.',
   shift: 'Working hours per day come from this shift. They set the hourly rate used to pay overtime on the payslip.',
   workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
   start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
   end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
-  structure: 'Splits the CTC into basic, allowances and deductions. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
+  structure: 'Says which allowances are added to the basic and which deductions are taken off. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
   lop: 'Take unpaid leave and absent days off the pay on the payslip.',
   daily: 'Work out the amount for one leave day from the pay below. Turn off to use a fixed amount instead.',
   base: 'The pay the daily leave amount is calculated from.',
@@ -100,9 +100,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const statusValue = watch('contract_status');
   const startDate = watch('contract_start_date');
   const endDate = watch('contract_end_date');
-  const annualCtc = watch('annual_ctc');
+  const annualBasic = watch('annual_basic');
   const structureId = watch('salary_structure_id');
-  const previewBody = useMemo(() => (!hourly && Number(annualCtc) > 0 && structureId ? { annual_ctc: Number(annualCtc), structure_id: Number(structureId) } : null), [hourly, annualCtc, structureId]);
+  const previewBody = useMemo(() => (!hourly && Number(annualBasic) > 0 && structureId ? { annual_basic: Number(annualBasic), structure_id: Number(structureId) } : null), [hourly, annualBasic, structureId]);
   const preview = useCtcPreview(previewBody);
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
@@ -213,7 +213,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
           {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true, clears: ['salary_structure_id'] })}
           {hourly
             ? text('hourly_wage', `Hourly Wage (${WAGE_UNIT.hourly})`, { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })
-            : text('annual_ctc', `Annual CTC (${WAGE_UNIT.monthly})`, { required: true, help: HELP.annual, type: 'number', placeholder: 'Annual CTC' })}
+            : text('annual_basic', `Annual Basic Salary (${WAGE_UNIT.monthly})`, { required: true, help: HELP.annual, type: 'number', placeholder: 'Annual Basic Salary' })}
           {select('salary_structure_id', 'Salary Structure', options.structures, { required: !hourly, help: HELP.structure })}
           {!hourly && <BreakupPanel className="sm:col-span-2" breakup={previewBody ? preview.data : undefined} loading={preview.isFetching} />}
           {select('department_id', 'Department', options.departments, { required: true, clears: ['job_position_id', 'job_role_id'] })}

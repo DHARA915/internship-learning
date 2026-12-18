@@ -81,7 +81,6 @@ export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="Contract">{payslip.contract_name}</Fact>
         <Fact label="Salary structure">{payslip.structure_name}</Fact>
-        {payslip.monthly_ctc !== null && <Fact label="Monthly CTC">{formatMoney(payslip.monthly_ctc)}</Fact>}
         <Fact label="Paid on">{payslip.paid_on ? formatDate(payslip.paid_on) : null}</Fact>
         <Fact label="Overtime approved">{payslip.overtime_minutes > 0 ? hoursLabel(payslip.overtime_minutes) : null}</Fact>
       </dl>

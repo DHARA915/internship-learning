@@ -1,16 +1,16 @@
 import type { Knex } from 'knex';
 
-/** Monthly structures split a monthly CTC (the basic is a share of it); the Hourly one only adds to the hours' pay. */
+/** Monthly structures add allowances to the contract's basic and take deductions off; the Hourly one does the same on the pay for the hours worked. */
 export const STRUCTURES = [
   {
-    name: 'Standard Employee', description: 'Basic 50% of the CTC, house rent, conveyance, pension and payroll tax', pay_type: 'monthly', basic_percent: 50,
+    name: 'Standard Employee', description: 'House rent and conveyance added to the basic, pension and payroll tax taken off', pay_type: 'monthly',
     components: ['House Rent Allowance', 'Conveyance Allowance', 'Pension Contribution', 'Payroll Tax'],
   },
   {
-    name: 'Senior Employee', description: 'Standard pay plus a performance allowance of 5% of the CTC', pay_type: 'monthly', basic_percent: 50,
+    name: 'Senior Employee', description: 'Standard pay plus a performance allowance of 15% of basic', pay_type: 'monthly',
     components: ['House Rent Allowance', 'Conveyance Allowance', 'Performance Allowance', 'Pension Contribution', 'Payroll Tax'],
   },
-  { name: 'Hourly Employee', description: 'Hours worked × the hourly wage, with pension and payroll tax taken off', pay_type: 'hourly', basic_percent: null, components: ['Pension Contribution', 'Payroll Tax'] },
+  { name: 'Hourly Employee', description: 'Hours worked × the hourly wage, with pension and payroll tax taken off', pay_type: 'hourly', components: ['Pension Contribution', 'Payroll Tax'] },
 ] as const;
 
 /**
@@ -24,7 +24,7 @@ export async function seed(knex: Knex): Promise<void> {
     const components = await knex('salary_components').whereIn('name', [...wanted.components]).select('id');
     if (!components.length) continue;
     const [structure] = await knex('salary_structures').insert({
-      name: wanted.name, description: wanted.description, pay_type: wanted.pay_type, basic_percent: wanted.basic_percent, created_by: admin?.id ?? null,
+      name: wanted.name, description: wanted.description, pay_type: wanted.pay_type, created_by: admin?.id ?? null,
     }).returning('id');
     await knex('salary_structure_components').insert(components.map((component) => ({ structure_id: structure.id, component_id: component.id })));
   }

@@ -103,7 +103,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     const hours = hourlyHours({ workingDates, contract, contractEnd, attendanceByDate, leaveByDate, shiftMinutes: shiftMinutes > 0 ? shiftMinutes : DEFAULT_SHIFT_HOURS * 60 });
     const structureLines = contract.salary_structure_id ? await salaryStructureRepository.lines([contract.salary_structure_id]) : [];
     const amounts = computeHourlyPayslip({
-      hourlyRate: contract.hourly_wage ?? contract.wage, components: structureLines.filter((line) => line.calc_type !== 'percent_of_ctc').map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
+      hourlyRate: contract.hourly_wage ?? contract.wage, components: structureLines.map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
       calendarDays: dates.length, regularMinutes: hours.regular, paidLeaveMinutes: hours.paidLeave, approvedOvertimeMinutes: overtimeOnly, overtimeMultiplier: settings.overtime_multiplier,
     });
     const paidDays = hours.paidDays;
@@ -119,13 +119,11 @@ export async function calculatePayslip(employeeId: number, month: string, today:
 
   const lossOfPayDays = notEmployed + unpaidLeave + absent;
   const overtimeMinutes = overtimeOnly;
-  const structure = contract.salary_structure_id ? await salaryStructureRepository.findById(contract.salary_structure_id) : undefined;
-  if (!structure || contract.annual_ctc === null) return skip(employeeId, month, 'The contract has no annual CTC or salary structure. Edit it in Payroll → Contracts.');
+  if (contract.salary_structure_id === null || contract.annual_basic === null) return skip(employeeId, month, 'The contract has no annual basic salary or salary structure. Edit it in Payroll → Contracts.');
   const breakup = computeBreakup({
-    monthlyCtc: contract.annual_ctc / 12, basicPercent: structure.basic_percent ?? 100,
-    components: (await salaryStructureRepository.lines([structure.id])).map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
+    monthlyBasic: contract.annual_basic / 12,
+    components: (await salaryStructureRepository.lines([contract.salary_structure_id])).map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
   });
-  if (breakup.problem) return skip(employeeId, month, `${breakup.problem} (Salary structure "${structure.name}".)`);
   const amounts = computePayslip({
     contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, approvedOvertimeMinutes: overtimeMinutes,
     shiftHours: shiftMinutes > 0 ? shiftMinutes / 60 : DEFAULT_SHIFT_HOURS, overtimeMultiplier: settings.overtime_multiplier,

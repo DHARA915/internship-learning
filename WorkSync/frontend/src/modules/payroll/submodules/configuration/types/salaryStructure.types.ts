@@ -8,8 +8,6 @@ export interface SalaryStructure {
   name: string;
   description: string | null;
   pay_type: PayType;
-  /** The basic's share of the monthly CTC (monthly structures only). */
-  basic_percent: number | null;
   is_active: boolean;
   /** How many contracts use it. */
   contract_count: number;
@@ -44,18 +42,13 @@ export interface SalaryStructureBody {
   name: string;
   description: string | null;
   pay_type: PayType;
-  basic_percent: number | null;
   is_active: boolean;
   component_ids: number[];
 }
 
-/** One row of a monthly CTC split: what is paid (earning), or taken from the employee (deduction). */
-export interface CtcBreakupLine { kind: 'earning' | 'deduction'; source: 'basic' | 'component' | 'balancing'; name: string; rule_text: string; amount: number }
-export interface CtcBreakup {
-  monthly_ctc: number; basic: number; allowances: number; balancing: number; deductions: number; gross: number;
-  lines: CtcBreakupLine[];
-  /** Set when the structure takes more than the CTC. */
-  problem: string | null;
-}
-/** What the live split asks for: the CTC and either a saved structure or a basic percent with chosen components. */
-export interface CtcPreviewBody { annual_ctc: number; structure_id?: number | null; basic_percent?: number | null; component_ids?: number[] }
+/** One row of a monthly pay split: what is paid (earning), or taken from the employee (deduction). */
+export interface CtcBreakupLine { kind: 'earning' | 'deduction'; source: 'basic' | 'component'; name: string; rule_text: string; amount: number }
+/** The monthly pay worked out from a yearly basic salary. `annual_ctc` is gross × 12, shown for information only. */
+export interface CtcBreakup { basic: number; allowances: number; deductions: number; gross: number; annual_ctc: number; lines: CtcBreakupLine[] }
+/** What the live split asks for: the yearly basic salary and either a saved structure or chosen components. */
+export interface CtcPreviewBody { annual_basic: number; structure_id?: number | null; component_ids?: number[] }

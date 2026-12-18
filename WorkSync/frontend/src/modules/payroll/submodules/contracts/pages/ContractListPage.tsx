@@ -71,7 +71,7 @@ export default function ContractListPage() {
   const viewedData = viewed.data;
   // The Components tab shows what the contract's salary structure adds to and takes from its wage on every payslip.
   const structure = useSalaryStructure(viewedData?.salary_structure_id ?? null);
-  const monthlySplit = useCtcPreview(viewedData && viewedData.wage_type === 'monthly' && viewedData.annual_ctc && viewedData.salary_structure_id ? { annual_ctc: viewedData.annual_ctc, structure_id: viewedData.salary_structure_id } : null);
+  const monthlySplit = useCtcPreview(viewedData && viewedData.wage_type === 'monthly' && viewedData.annual_basic && viewedData.salary_structure_id ? { annual_basic: viewedData.annual_basic, structure_id: viewedData.salary_structure_id } : null);
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -190,7 +190,7 @@ export default function ContractListPage() {
               : structure.isPending ? <PageLoader inline />
                 : structure.data && (
                   <div className="grid gap-3 py-4">
-                    <p className="text-xs text-text-soft">From the structure “{structure.data.name}”. {viewedData.wage_type === 'monthly' ? 'The monthly CTC is split like this on every payslip.' : 'Each amount is worked out on the hours pay when a payslip is made.'}</p>
+                    <p className="text-xs text-text-soft">From the structure “{structure.data.name}”. {viewedData.wage_type === 'monthly' ? 'The monthly pay is worked out like this on every payslip.' : 'Each amount is worked out on the hours pay when a payslip is made.'}</p>
                     {viewedData.wage_type === 'monthly' ? <BreakupPanel breakup={monthlySplit.data} loading={monthlySplit.isFetching} /> : <StructureComponentsList lines={structure.data.lines} />}
                   </div>
                 ))}
