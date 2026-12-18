@@ -26,6 +26,12 @@ export const payslipSourceRepository = {
     return (await db('employee_work_info').where({ employee_id: employeeId }).first('company_id'))?.company_id ?? null;
   },
 
+  /** The day the employee joined (null when unknown): pay never starts before it, even when the contract covers the whole month. */
+  async joiningDate(employeeId: number): Promise<string | null> {
+    const row = await db('employee_work_info').where({ employee_id: employeeId }).first(db.raw("to_char(date_joining, 'YYYY-MM-DD') as date_joining"));
+    return row?.date_joining ?? null;
+  },
+
   /** The days the employee has an attendance row for in the month. */
   async attendanceDays(employeeId: number, from: string, to: string): Promise<SourceAttendanceDay[]> {
     return db('attendances').where({ employee_id: employeeId }).whereBetween('attendance_date', [from, to])

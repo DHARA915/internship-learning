@@ -8,7 +8,7 @@ import { payrollSettingRepository } from '../../../../src/repositories/payroll/p
 import { salaryStructureRepository } from '../../../../src/repositories/payroll/payroll.salaryStructure.repository.js';
 
 vi.mock('../../../../src/repositories/payroll/payroll.payslipSource.repository.js', () => ({
-  payslipSourceRepository: { contractForMonth: vi.fn(), companyOf: vi.fn(), attendanceDays: vi.fn(), shiftMinimumMinutes: vi.fn() },
+  payslipSourceRepository: { contractForMonth: vi.fn(), joiningDate: vi.fn(), companyOf: vi.fn(), attendanceDays: vi.fn(), shiftMinimumMinutes: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/leave/leave.attendance.repository.js', () => ({ leaveAttendanceRepository: { weeklyOffs: vi.fn(), holidaysForAll: vi.fn() } }));
 vi.mock('../../../../src/services/leave/leave.attendance.service.js', () => ({ leaveAttendanceService: { daysBetween: vi.fn() } }));
@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   source.contractForMonth.mockResolvedValue({ ...CONTRACT });
   source.companyOf.mockResolvedValue(1);
+  source.joiningDate.mockResolvedValue(null);
   source.attendanceDays.mockResolvedValue(WORKING.map((date) => present(date)));
   source.shiftMinimumMinutes.mockResolvedValue(480);
   leaveRepo.weeklyOffs.mockResolvedValue([{ weekday: 6, week_of_month: null, company_id: null }, { weekday: 7, week_of_month: null, company_id: null }]);
@@ -61,6 +62,19 @@ describe('calculatePayslip: when it refuses', () => {
   it('days whose attendance is not confirmed, saying how many', async () => {
     source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => present(date, index > 1)));
     expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('2 attendance days are not confirmed') });
+  });
+});
+
+describe('calculatePayslip: someone who joined mid-month', () => {
+  it('is paid only from the day they joined: the days before are days not employed', async () => {
+    source.joiningDate.mockResolvedValue('2026-11-16');
+    source.attendanceDays.mockResolvedValue(WORKING.filter((date) => date >= '2026-11-16').map((date) => present(date)));
+    const result = await calc();
+    expect(result).toMatchObject({ ok: true, days: { not_employed: 10, absent: 0, loss_of_pay: 10 } });
+  });
+  it('a joining date before the contract starts changes nothing', async () => {
+    source.joiningDate.mockResolvedValue('2020-01-01');
+    expect(await days()).toMatchObject({ not_employed: 0, loss_of_pay: 0 });
   });
 });
 

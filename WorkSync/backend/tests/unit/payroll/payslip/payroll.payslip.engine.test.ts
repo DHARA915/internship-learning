@@ -74,6 +74,34 @@ describe('computePayslip (pay counted from the basic)', () => {
     expect(result.net).toBe(0);
   });
 
+  it('works a gross-based day from the fixed pay: overtime does not make a missed day cost more', () => {
+    const without = computePayslip(input({ lossOfPayDays: 2 })).loss_of_pay;
+    const withOvertime = computePayslip(input({ lossOfPayDays: 2, approvedOvertimeMinutes: 300 })).loss_of_pay;
+    expect(withOvertime).toBe(without);
+    expect(without).toBe(2440);
+  });
+
+  it('limits deductions to the pay that is left, so net is never negative (a month of full loss of pay)', () => {
+    const result = computePayslip(input({ lossOfPayDays: 400 }));
+    expect(result.loss_of_pay).toBe(36600);
+    expect(result.deductions).toBe(0);
+    expect(result.net).toBe(0);
+    expect(result.lines.filter((line) => line.source === 'component' && line.kind === 'deduction').every((line) => line.rule_text.includes('limited to the pay left'))).toBe(true);
+  });
+
+  it('takes each deduction in order and limits only the one that no longer fits', () => {
+    // Pay left after loss of pay: 36,600 − 33,600 = 3,000. Pension 3,000 fits; Payroll Tax 120 has nothing left.
+    const result = computePayslip(input({ contract: { calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 16800 } }));
+    expect(result.loss_of_pay).toBe(33600);
+    expect(result.deductions).toBe(3000);
+    expect(result.net).toBe(0);
+  });
+
+  it('an hourly month with no hours worked still has no negative net', () => {
+    const result = computeHourlyPayslip({ hourlyRate: 25, components: [{ name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120 }], calendarDays: 30, regularMinutes: 0, paidLeaveMinutes: 0, approvedOvertimeMinutes: 0, overtimeMultiplier: 1.5 });
+    expect(result).toMatchObject({ gross: 0, deductions: 0, net: 0 });
+  });
+
   it('pays no overtime when the rate cannot be worked out (no working days or no shift hours)', () => {
     expect(computePayslip(input({ approvedOvertimeMinutes: 300, workingDays: 0 })).overtime).toBe(0);
     expect(computePayslip(input({ approvedOvertimeMinutes: 300, shiftHours: 0 })).overtime).toBe(0);

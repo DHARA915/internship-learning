@@ -7,10 +7,16 @@ import { leaveAttendanceService } from '../../services/leave/leave.attendance.se
 /** Marks the days this seeder wrote, so a second run knows they are there and `db:reset-payroll` can compare them with the payslips. */
 export const VALIDATION_NOTE = 'Payslip validation demo';
 /** The case number is written after the note ("Payslip validation demo #2"). */
+/** Marks the Unpaid Leave requests this seeder wrote, so the reset removes them with the days. */
+export const VALIDATION_LEAVE_NOTE = 'Payslip validation demo: unpaid leave';
 export const caseOfNote = (notes: string) => Number(notes.split('#')[1]);
 
 /** What each chosen employee's month is shaped to show: days with no attendance, half days, approved overtime (days of 90 minutes) and short hourly days. */
-export interface ValidationCase { label: string; absentDays: number; halfDays: number; overtimeDays: number; shortDays: number }
+export interface ValidationCase {
+  label: string; absentDays: number; halfDays: number; overtimeDays: number; shortDays: number;
+  /** Whole days and half days of approved Unpaid Leave written for the month (they count as loss of pay, not as absent). */
+  unpaidLeaveDays?: number; unpaidHalfDays?: number;
+}
 export const VALIDATION_CASES: ValidationCase[] = [
   { label: 'Full month with approved overtime', absentDays: 0, halfDays: 0, overtimeDays: 4, shortDays: 0 },
   { label: 'Two absent days and overtime', absentDays: 2, halfDays: 0, overtimeDays: 2, shortDays: 0 },
@@ -19,6 +25,8 @@ export const VALIDATION_CASES: ValidationCase[] = [
   { label: 'Full month, no overtime', absentDays: 0, halfDays: 0, overtimeDays: 0, shortDays: 0 },
   { label: 'Three absent days', absentDays: 3, halfDays: 0, overtimeDays: 0, shortDays: 0 },
   { label: 'Two half days and overtime', absentDays: 0, halfDays: 2, overtimeDays: 2, shortDays: 0 },
+  { label: 'Two days of approved unpaid leave and overtime', absentDays: 0, halfDays: 0, overtimeDays: 1, shortDays: 0, unpaidLeaveDays: 2 },
+  { label: 'Half day of unpaid leave and an absent day', absentDays: 1, halfDays: 0, overtimeDays: 0, shortDays: 0, unpaidHalfDays: 1 },
   { label: 'Hourly: short days, absent days, overtime', absentDays: 2, halfDays: 0, overtimeDays: 2, shortDays: 3 },
 ];
 const OVERTIME_MINUTES = 90;
@@ -38,6 +46,7 @@ const clock = (time: string, plusMinutes: number) => {
  */
 export async function seed(knex: Knex): Promise<void> {
   if (await knex('attendances').where('notes', 'like', `${VALIDATION_NOTE}%`).first('id')) return;
+  await knex('leave_requests').where({ description: VALIDATION_LEAVE_NOTE }).delete();
   const today = new Date();
   const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
   const { start, end } = monthRange(month);
@@ -46,8 +55,11 @@ export async function seed(knex: Knex): Promise<void> {
     .whereIn('c.contract_status', ['active', 'expired', 'terminated']).andWhere('c.contract_start_date', '<=', start)
     .andWhere((inner) => inner.whereNull('c.contract_end_date').orWhere('c.contract_end_date', '>=', end))
     .orderBy('c.employee_id').select('c.employee_id', 'c.wage_type', 'c.shift_id');
-  const hourly = contracts.filter((contract) => contract.wage_type === 'hourly').slice(0, 1);
-  const monthly = contracts.filter((contract) => contract.wage_type === 'monthly').slice(0, VALIDATION_CASES.length - 1);
+  // Night shifts cross midnight: the demo days are only written for day shifts, so those contracts are not chosen.
+  const nightShifts = new Set((await knex('shift_schedules').where({ is_night_shift: true }).distinct('shift_id')).map((row) => row.shift_id as number));
+  const dayContracts = contracts.filter((contract) => !nightShifts.has(contract.shift_id as number));
+  const hourly = dayContracts.filter((contract) => contract.wage_type === 'hourly').slice(0, 1);
+  const monthly = dayContracts.filter((contract) => contract.wage_type === 'monthly').slice(0, VALIDATION_CASES.length - 1);
   const chosen = [...monthly.map((contract, index) => ({ contract, caseIndex: index })), ...hourly.map((contract) => ({ contract, caseIndex: VALIDATION_CASES.length - 1 }))];
   if (!chosen.length) return;
 
@@ -72,7 +84,20 @@ export async function seed(knex: Knex): Promise<void> {
 
     // Days without leave are the ones that can be absent, half, short or carry overtime; the rest are plain full days.
     const free = workingDates.filter((date) => !leaveByDate.has(date));
+    const unpaidType = (caseDef.unpaidLeaveDays || caseDef.unpaidHalfDays) ? await knex('leave_types').where({ payment: 'unpaid' }).first('id') : undefined;
     const take = (count: number) => (count > 0 ? free.splice(Math.max(0, free.length - count), count) : []);
+    // Unpaid leave is approved leave: it is written first (the days it covers are skipped below, like any leave day).
+    if (unpaidType) {
+      const writeLeave = async (date: string, breakdown: 'full' | 'second_half') => {
+        await knex('leave_requests').insert({
+          employee_id: employeeId, leave_type_id: unpaidType.id, start_date: date, end_date: date, start_breakdown: breakdown, end_breakdown: breakdown,
+          days: breakdown === 'full' ? 1 : 0.5, description: VALIDATION_LEAVE_NOTE, status: 'approved', decided_at: knex.fn.now(),
+        });
+        leaveByDate.set(date, (leaveByDate.get(date) ?? 0) + (breakdown === 'full' ? 1 : 0.5));
+      };
+      for (const date of take(caseDef.unpaidLeaveDays ?? 0)) await writeLeave(date, 'full');
+      for (const date of take(caseDef.unpaidHalfDays ?? 0)) await writeLeave(date, 'second_half');
+    }
     const absent = new Set(take(caseDef.absentDays));
     const half = new Set(take(caseDef.halfDays));
     const short = new Set(take(caseDef.shortDays));

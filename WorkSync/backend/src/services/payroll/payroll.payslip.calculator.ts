@@ -64,8 +64,8 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   const contract = await source.contractForMonth(employeeId, start, end);
   if (!contract) return skip(employeeId, month, 'No active, expired or terminated contract covers this month. A contract covers whole months: check its start and end dates.');
 
-  const [companyId, weeklyOffs, holidays, attendance, leave, settings, shiftMinutes] = await Promise.all([
-    source.companyOf(employeeId), leaveAttendanceRepository.weeklyOffs(), leaveAttendanceRepository.holidaysForAll(), source.attendanceDays(employeeId, start, end),
+  const [joiningDate, companyId, weeklyOffs, holidays, attendance, leave, settings, shiftMinutes] = await Promise.all([
+    source.joiningDate(employeeId), source.companyOf(employeeId), leaveAttendanceRepository.weeklyOffs(), leaveAttendanceRepository.holidaysForAll(), source.attendanceDays(employeeId, start, end),
     leaveAttendanceService.daysBetween(start, end, { employeeIds: [employeeId] }), payrollSettingRepository.get(),
     contract.shift_id ? source.shiftMinimumMinutes(contract.shift_id) : Promise.resolve(0),
   ]);
@@ -74,6 +74,8 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   const dates = eachDate(start, end);
   const workingDates = dates.filter((date) => !isWeeklyOff(date, offs) && !companyHolidays.some((holiday) => isHolidayOn(date, holiday)));
 
+  // Contracts cover whole months, so someone who joined mid-month is paid only from the day they joined (the days before count as days not employed: they are taken off like any other day without pay).
+  const employedFrom = joiningDate && joiningDate > contract.contract_start_date ? joiningDate : contract.contract_start_date;
   const contractEnd = contract.contract_end_date ?? addDays(end, 1);
   const attendanceByDate = new Map(attendance.map((day) => [day.date, day]));
   const leaveByDate = new Map<string, typeof leave>();
@@ -81,7 +83,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
 
   let notEmployed = 0; let unpaidLeave = 0; let absent = 0; let unconfirmed = 0;
   for (const date of workingDates) {
-    if (date < contract.contract_start_date || date > contractEnd) { notEmployed += 1; continue; }
+    if (date < employedFrom || date > contractEnd) { notEmployed += 1; continue; }
     const leaveToday = leaveByDate.get(date) ?? [];
     const leaveShare = Math.min(1, leaveToday.reduce((total, entry) => total + (entry.part === 'full' ? 1 : 0.5), 0));
     unpaidLeave += leaveToday.filter((entry) => entry.payment === 'unpaid').reduce((total, entry) => total + (entry.part === 'full' ? 1 : 0.5), 0);
@@ -100,7 +102,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
 
   const overtimeOnly = (await attendanceOvertimeService.approvedMinutes(start, end, [employeeId])).get(employeeId) ?? 0;
   if (contract.wage_type === 'hourly') {
-    const hours = hourlyHours({ workingDates, contract, contractEnd, attendanceByDate, leaveByDate, shiftMinutes: shiftMinutes > 0 ? shiftMinutes : DEFAULT_SHIFT_HOURS * 60 });
+    const hours = hourlyHours({ workingDates, contract: { contract_start_date: employedFrom }, contractEnd, attendanceByDate, leaveByDate, shiftMinutes: shiftMinutes > 0 ? shiftMinutes : DEFAULT_SHIFT_HOURS * 60 });
     const structureLines = contract.salary_structure_id ? await salaryStructureRepository.lines([contract.salary_structure_id]) : [];
     const amounts = computeHourlyPayslip({
       hourlyRate: contract.hourly_wage ?? contract.wage, components: structureLines.map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),

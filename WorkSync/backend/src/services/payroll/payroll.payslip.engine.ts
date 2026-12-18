@@ -47,6 +47,18 @@ export interface PayslipAmounts {
 
 const sum = (lines: PayslipLine[], source: PayslipLineSource, kind?: PayslipLine['kind']) =>
   roundMoney(lines.filter((line) => line.source === source && (!kind || line.kind === kind)).reduce((total, line) => total + line.amount, 0));
+/**
+ * Deductions can never take more than the pay that is left: each one is limited to what remains after the ones before it, so a payslip never has a negative net
+ * (for example a month of full loss of pay still has its fixed deductions).
+ */
+function limitDeductions(deductions: PayslipLine[], available: number): PayslipLine[] {
+  let remaining = Math.max(0, available);
+  return deductions.map((line) => {
+    const amount = Math.min(line.amount, remaining);
+    remaining = roundMoney(remaining - amount);
+    return amount < line.amount ? { ...line, amount, rule_text: `${line.rule_text} (limited to the pay left)` } : line;
+  });
+}
 const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 
 /**
@@ -66,13 +78,15 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
     lines.push({ kind: 'earning', source: 'overtime', name: 'Overtime', rule_text: `${roundMoney(overtimeHours)} h × ${roundMoney(hourlyRate)} × ${input.overtimeMultiplier}`, amount });
   }
 
+  const fixedGross = roundMoney(breakup.basic + breakup.allowances);
   const gross = roundMoney(lines.filter((line) => line.kind === 'earning').reduce((total, line) => total + line.amount, 0));
 
   if (contract.deduct_leave_from_basic_pay && lossOfPayDays > 0) {
     let amount: number;
     let rule: string;
     if (contract.calculate_daily_leave_amount) {
-      const base = contract.daily_leave_amount_base === 'gross_pay' ? gross : basic;
+      // Gross here is the fixed pay (basic + allowances): overtime does not raise what a missed day costs.
+      const base = contract.daily_leave_amount_base === 'gross_pay' ? fixedGross : basic;
       const divisor = contract.daily_leave_amount_divisor === 'calendar_days' ? calendarDays : workingDays;
       amount = divisor > 0 ? (base / divisor) * lossOfPayDays : 0;
       const baseName = contract.daily_leave_amount_base === 'gross_pay' ? 'gross' : 'basic';
@@ -85,8 +99,9 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
     lines.push({ kind: 'deduction', source: 'loss_of_pay', name: 'Loss of Pay', rule_text: rule, amount: Math.min(roundMoney(amount), gross) });
   }
 
-  lines.push(...breakup.lines.filter((line) => line.kind === 'deduction'));
-  const loss = sum(lines, 'loss_of_pay');
+  const lossBeforeDeductions = sum(lines, 'loss_of_pay');
+  lines.push(...limitDeductions(breakup.lines.filter((line) => line.kind === 'deduction'), roundMoney(gross - lossBeforeDeductions)));
+  const loss = lossBeforeDeductions;
   const deductions = sum(lines, 'component', 'deduction');
   return {
     lines, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: loss, deductions,
@@ -132,6 +147,9 @@ export function computeHourlyPayslip(input: HourlyInput): PayslipAmounts {
     lines.push({ kind: 'earning', source: 'overtime', name: 'Overtime', rule_text: `${hoursText(input.approvedOvertimeMinutes)} × ${roundMoney(rate)} × ${input.overtimeMultiplier}`, amount });
   }
   const gross = roundMoney(lines.filter((line) => line.kind === 'earning').reduce((total, line) => total + line.amount, 0));
+  const limited = [...lines.filter((line) => line.kind === 'earning'), ...limitDeductions(lines.filter((line) => line.kind === 'deduction'), gross)];
+  lines.length = 0;
+  lines.push(...limited);
   const deductions = sum(lines, 'component', 'deduction');
   return {
     lines, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: 0, deductions,

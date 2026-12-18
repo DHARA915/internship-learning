@@ -3,7 +3,7 @@ import { db } from '../../config/database.js';
 import { seed as seedComponents } from '../seeders/26_payroll_configuration.js';
 import { seed as seedStructures } from '../seeders/27_payroll_salary_structures.js';
 import { seed as seedContracts } from '../seeders/28_payroll_contracts.js';
-import { seed as seedValidation, VALIDATION_NOTE, VALIDATION_CASES, caseOfNote } from '../seeders/29_payslip_validation_demo.js';
+import { seed as seedValidation, VALIDATION_LEAVE_NOTE, VALIDATION_NOTE, VALIDATION_CASES, caseOfNote } from '../seeders/29_payslip_validation_demo.js';
 import { seed as seedPayslips } from '../seeders/30_payslip_demo.js';
 import { calculatePayslip } from '../../services/payroll/payroll.payslip.calculator.js';
 
@@ -24,6 +24,7 @@ async function main() {
   await seedContracts(db);
   await db('attendance_activities').whereIn('attendance_id', db('attendances').where('notes', 'like', `${VALIDATION_NOTE}%`).select('id')).delete();
   await db('attendances').where('notes', 'like', `${VALIDATION_NOTE}%`).delete(); // the validation days are written again, shaped for the new contracts
+  await db('leave_requests').where({ description: VALIDATION_LEAVE_NOTE }).delete();
   await seedValidation(db);
   await seedPayslips(db);
 
