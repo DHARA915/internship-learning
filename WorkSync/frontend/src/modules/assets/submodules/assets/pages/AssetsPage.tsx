@@ -59,7 +59,8 @@ export default function AssetsPage() {
   const rows = assets.data?.data ?? [];
   // The window opens from the list row at once and fills in from the loaded asset.
   const listedAsset = rows.find((row) => row.id === viewing);
-  const fullAsset = detail.data ?? undefined;
+  // While the next asset loads the list row stands in for it, so the window keeps its size.
+  const fullAsset = detail.data && !detail.isPlaceholderData ? detail.data : undefined;
   const viewedAsset = viewing !== null ? (fullAsset ?? listedAsset) : undefined;
   const allowed = { create: can(P.asset.create), edit: can(P.asset.edit), delete: can(P.asset.delete) };
 

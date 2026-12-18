@@ -7,7 +7,7 @@ export const useContracts = (params: ContractListParams) =>
   useQuery({ queryKey: queryKeys.contracts.list(params), queryFn: () => contractService.list(params), placeholderData: keepPreviousData });
 
 export const useContract = (id: number | undefined) =>
-  useQuery({ queryKey: queryKeys.contracts.detail(id ?? 0), queryFn: () => contractService.get(id!), enabled: !!id });
+  useQuery({ queryKey: queryKeys.contracts.detail(id ?? 0), queryFn: () => contractService.get(id!), enabled: !!id, placeholderData: keepPreviousData });
 
 /** Salary block on the employee form. Refetches when the tab regains focus (the contract is edited in another tab). */
 export const useCurrentContract = (employeeId: number | undefined) =>

@@ -189,12 +189,12 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
         <RecordDetailDialog title={attendanceDayTitle(viewedDay.data)} size="lg" layout="stackedFour" onClose={() => setViewing(null)}
           nav={{ ids: rows.map((row) => row.id), current: viewing, onNavigate: setViewing }}
           facts={viewedDay.data && attendanceDayFacts(viewedDay.data)}
-          actions={viewedDay.data && attendanceDayActions(viewedDay.data, {
+          actions={viewedDay.data && (viewedDay.isPlaceholderData ? [] : attendanceDayActions(viewedDay.data, {
             onAsk: (day) => { setViewing(null); setDayForm({ mode: 'create', day }); },
             onApplyOvertime: (day) => { setViewing(null); setOvertimeForm({ mode: 'create', date: day.attendance_date }); },
             onEditOvertime: (request) => { setViewing(null); setOvertimeForm({ mode: 'edit', row: request }); },
             onReview: (requestId) => { setViewing(null); setOpenRequest(requestId); },
-          })}>
+          }))}>
           <AttendanceDayBody day={viewedDay.data} isPending={viewedDay.isPending} isError={viewedDay.isError} onEdit={setForm} />
         </RecordDetailDialog>
       )}

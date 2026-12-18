@@ -179,10 +179,11 @@ export default function ContractListPage() {
           heading={viewedData && contractHeading(viewedData)}
           intro={viewedData && <ContractIntro data={viewedData} tab={viewTab} onTab={setViewTab} componentCount={viewedData.salary_structure_id ? (structure.data?.lines.length ?? null) : 0} />}
           facts={viewedData && viewTab === 'terms' ? contractFacts(viewedData) : undefined}
-          actions={viewedData && [
+          // While the next contract loads the previous one stays on screen (no flicker), but its buttons are off so nothing acts on the wrong contract.
+          actions={viewedData && (viewed.isPlaceholderData ? [] : [
             canEdit && canChange(P.contract.edit, viewedData) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
             canDelete && canChange(P.contract.delete, viewedData) && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [viewedData.id], name: viewedData.contract_name }) },
-          ]}>
+          ])}>
           {viewed.isPending ? <PageLoader inline /> : viewed.isError ? <p className="p-6 text-center text-destructive">{(viewed.error as Error).message}</p>
             : viewedData && viewTab === 'components' && (!viewedData.salary_structure_id
               ? <p className="py-10 text-center text-xs text-muted-foreground">This contract has no salary structure, so its payslips have no allowances or deductions. Choose one when editing the contract.</p>

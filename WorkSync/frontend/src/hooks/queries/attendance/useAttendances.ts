@@ -8,7 +8,7 @@ export const useAttendances = (params: AttendanceListParams, enabled = true) =>
 
 /** One day with its sessions and requests. */
 export const useAttendanceDay = (id: number | undefined) =>
-  useQuery({ queryKey: queryKeys.attendance.day(id ?? 0), queryFn: () => attendanceService.get(id!), enabled: !!id });
+  useQuery({ queryKey: queryKeys.attendance.day(id ?? 0), queryFn: () => attendanceService.get(id!), enabled: !!id, placeholderData: keepPreviousData });
 
 /** Edit a session, add a day, delete: every attendance list, dashboard and request refreshes. */
 export function useAttendanceMutations() {

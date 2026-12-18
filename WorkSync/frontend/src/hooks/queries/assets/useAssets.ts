@@ -9,7 +9,7 @@ export const useAssets = (params: AssetParams, enabled = true) =>
 
 /** One asset with its lifecycle (the details window). */
 export const useAsset = (id: number | null) =>
-  useQuery({ queryKey: queryKeys.assets.detail(id ?? 0), queryFn: () => assetService.get(id!), enabled: id !== null });
+  useQuery({ queryKey: queryKeys.assets.detail(id ?? 0), queryFn: () => assetService.get(id!), enabled: id !== null, placeholderData: keepPreviousData });
 
 /** What deleting one asset would affect (the delete-confirmation dialog). */
 export const useAssetUsage = (id: number | null) =>

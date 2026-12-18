@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { salaryStructureService } from '@/modules/payroll';
 import type { CtcPreviewBody, SalaryStructureBody, SalaryStructureParams } from '@/modules/payroll';
 import { queryKeys } from '../queryKeys';
@@ -16,7 +16,7 @@ export const useCtcPreview = (body: CtcPreviewBody | null) =>
 
 /** One structure with its lines (to edit it, or to show its details). */
 export const useSalaryStructure = (id: number | null) =>
-  useQuery({ queryKey: queryKeys.payroll.salaryStructure(id ?? 0), queryFn: () => salaryStructureService.get(id!), enabled: id !== null });
+  useQuery({ queryKey: queryKeys.payroll.salaryStructure(id ?? 0), queryFn: () => salaryStructureService.get(id!), enabled: id !== null, placeholderData: keepPreviousData });
 
 /** After any change every Payroll list is read again (a component's "used in" and a structure's totals change too). */
 export function useSalaryStructureMutations() {
