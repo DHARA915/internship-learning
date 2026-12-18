@@ -24,5 +24,8 @@ export const paths = {
     contracts: () => '/payroll/view-contract',
     createContract: (employeeId?: number) => (employeeId ? `/payroll/create-contract?employee=${employeeId}` : '/payroll/create-contract'),
     updateContract: (id: number) => `/payroll/update-contract/${id}`,
+    payslips: () => '/payroll/view-payslip',
+    generatePayslips: () => '/payroll/generate-payslip',
+    payslip: (id: number) => `/payroll/payslip/${id}`,
   },
 } as const;

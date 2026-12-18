@@ -45,7 +45,7 @@ const UNIQUE_FIELDS: Record<string, [string, string]> = {
 
 /** Table → what a person calls its rows, for "is already in use by ..." messages. */
 const TABLE_LABEL: Record<string, string> = {
-  employees: 'employees', employee_work_info: 'employees', employee_contracts: 'contracts', employee_work_info_tags: 'employees', departments: 'departments', job_positions: 'job positions',
+  employees: 'employees', employee_work_info: 'employees', employee_contracts: 'contracts', payslips: 'payslips', employee_work_info_tags: 'employees', departments: 'departments', job_positions: 'job positions',
   job_roles: 'job roles', companies: 'companies', shifts: 'shifts', shift_schedules: 'shift schedules', shift_requests: 'shift requests', work_types: 'work types',
   work_type_requests: 'work type requests', rotating_shifts: 'rotating shifts', rotating_shift_steps: 'rotating shifts', rotating_shift_assigns: 'rotating shift assignments',
   rotating_work_types: 'rotating work types', rotating_work_type_steps: 'rotating work types', rotating_work_type_assigns: 'rotating work type assignments',

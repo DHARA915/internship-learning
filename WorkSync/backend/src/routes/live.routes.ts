@@ -21,6 +21,10 @@ export const TOPIC_PERMISSION: Record<string, string | string[]> = {
     PERMISSION_KEYS.recruitmentConfig.view, PERMISSION_KEYS.skillZone.view, PERMISSION_KEYS.openJob.view, PERMISSION_KEYS.recruitment.view,
     PERMISSION_KEYS.candidate.view, PERMISSION_KEYS.recruitmentPipeline.view,
   ],
+  // Payroll screens: the lists and settings for HR, Payslips for everyone who may see their own.
+  [LIVE_TOPICS.payroll]: [
+    PERMISSION_KEYS.contract.view, PERMISSION_KEYS.salaryComponent.view, PERMISSION_KEYS.salaryStructure.view, PERMISSION_KEYS.payrollSetting.view, PERMISSION_KEYS.payslip.view,
+  ],
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */

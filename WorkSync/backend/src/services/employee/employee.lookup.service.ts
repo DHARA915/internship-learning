@@ -13,7 +13,7 @@ const PARENT_TABLE: Record<string, [string, string]> = {
 /** Pages where the viewer does something TO another person (assign leave, give a rotation, add a day): the list leaves out people the viewer stands level with or below. */
 const ACTS_ON_PEOPLE = new Set<string>([
   PERMISSION_KEYS.assignedLeave.create, PERMISSION_KEYS.assignedLeave.edit, PERMISSION_KEYS.rotatingShift.create, PERMISSION_KEYS.rotatingWorkType.create,
-  PERMISSION_KEYS.attendance.create,
+  PERMISSION_KEYS.attendance.create, PERMISSION_KEYS.payslip.create,
 ]);
 
 const KNOWN_PERMISSIONS = new Set(PERMISSIONS.map((permission) => permission.key));

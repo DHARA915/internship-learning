@@ -106,6 +106,7 @@ export const PERMISSIONS = {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',
   },
+  payslip: { view: 'payroll.payslip.view', create: 'payroll.payslip.create', approve: 'payroll.payslip.approve', delete: 'payroll.payslip.delete', export: 'payroll.payslip.export' },
   payrollSetting: { view: 'payroll.payroll_setting.view', edit: 'payroll.payroll_setting.edit' },
   salaryStructure: { view: 'payroll.salary_structure.view', create: 'payroll.salary_structure.create', edit: 'payroll.salary_structure.edit', delete: 'payroll.salary_structure.delete' },
   salaryComponent: { view: 'payroll.salary_component.view', create: 'payroll.salary_component.create', edit: 'payroll.salary_component.edit', delete: 'payroll.salary_component.delete' },

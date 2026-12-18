@@ -7,7 +7,7 @@ const componentGrants = (roleKey: string) => Object.entries(grantsOf(roleKey)).f
 describe('payroll configuration permissions', () => {
   it('has a role-editor row for salary structures and one for allowances and deductions, after Contracts', () => {
     const features = FEATURES.filter((featureDef) => featureDef.module === 'payroll').map((featureDef) => featureDef.feature);
-    expect(features).toEqual(['contract', 'salary_structure', 'salary_component', 'payroll_setting']);
+    expect(features).toEqual(['contract', 'salary_structure', 'salary_component', 'payslip', 'payroll_setting']);
   });
 
   it('the HR manager manages them, the HR executive only views, nobody else sees them', () => {
@@ -40,5 +40,15 @@ describe('payroll settings permissions', () => {
     expect(Object.fromEntries(settingGrants('hr_manager'))).toEqual({ 'payroll.payroll_setting.view': 'all', 'payroll.payroll_setting.edit': 'all' });
     expect(Object.fromEntries(settingGrants('hr_executive'))).toEqual({ 'payroll.payroll_setting.view': 'all' });
     expect(settingGrants('employee')).toEqual([]);
+  });
+});
+
+describe('payslip permissions', () => {
+  const payslipGrants = (roleKey: string) => Object.fromEntries(Object.entries(grantsOf(roleKey)).filter(([key]) => key.startsWith('payroll.payslip.')));
+  it('an employee sees and downloads only their own, HR executive makes and views all, HR manager also confirms, pays and deletes', () => {
+    expect(payslipGrants('employee')).toEqual({ 'payroll.payslip.view': 'own', 'payroll.payslip.export': 'own' });
+    expect(payslipGrants('hr_executive')).toEqual({ 'payroll.payslip.view': 'all', 'payroll.payslip.create': 'all', 'payroll.payslip.export': 'all' });
+    expect(Object.keys(payslipGrants('hr_manager')).sort()).toEqual(['payroll.payslip.approve', 'payroll.payslip.create', 'payroll.payslip.delete', 'payroll.payslip.export', 'payroll.payslip.view']);
+    expect(payslipGrants('reporting_manager')).toEqual({});
   });
 });

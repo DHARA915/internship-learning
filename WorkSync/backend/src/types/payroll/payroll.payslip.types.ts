@@ -1,0 +1,27 @@
+export const PAYSLIP_STATUSES = ['draft', 'confirmed', 'paid'] as const;
+export type PayslipStatus = (typeof PAYSLIP_STATUSES)[number];
+
+/** What the signed-in person may do with one payslip (permission, status and the HR ladder). */
+export interface PayslipCan { confirm: boolean; pay: boolean; make_draft: boolean; regenerate: boolean; delete: boolean; download: boolean }
+
+export interface PayslipListItem {
+  id: number; employee_id: number; employee_name: string; badge_id: string | null; employee_photo_url: string | null; department: string | null; job_position: string | null;
+  period_start: string; period_end: string; status: PayslipStatus; paid_on: string | null;
+  basic: number; gross: number; deductions: number; loss_of_pay_amount: number; net: number;
+}
+export interface PayslipListRow extends PayslipListItem { can: PayslipCan }
+
+export interface PayslipLineRow { id: number; sort_order: number; kind: 'earning' | 'deduction'; source: 'basic' | 'component' | 'overtime' | 'loss_of_pay'; name: string; rule_text: string; amount: number }
+
+export interface PayslipDetail extends PayslipListRow {
+  contract_id: number | null; contract_name: string; structure_name: string | null;
+  calendar_days: number; working_days: number; not_employed_days: number; unpaid_leave_days: number; absent_days: number; loss_of_pay_days: number; paid_days: number;
+  overtime_minutes: number; allowances: number; overtime_amount: number; generated_at: string; confirmed_at: string | null;
+  lines: PayslipLineRow[];
+}
+
+/** What generating (or previewing) one employee's payslip does: make a new one, make a draft again, or skip with the reason. */
+export type GenerateOutcome = 'create' | 'refresh' | 'skip';
+export interface GeneratePreviewRow {
+  employee_id: number; employee_name: string; badge_id: string | null; outcome: GenerateOutcome; reason: string | null; gross: number | null; net: number | null;
+}
