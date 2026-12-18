@@ -100,6 +100,17 @@ export const salaryStructureRepository = {
     return Number(row?.count ?? 0);
   },
 
+  /** The Monthly contracts that still pay with this structure (draft and active ones), with the CTC each splits. */
+  async monthlyContracts(structureId: number): Promise<{ contract_name: string; annual_ctc: number }[]> {
+    const rows = await db('employee_contracts').where({ salary_structure_id: structureId, wage_type: 'monthly' }).whereIn('contract_status', ['draft', 'active']).select('contract_name', 'annual_ctc');
+    return rows.map((row) => ({ contract_name: row.contract_name as string, annual_ctc: Number(row.annual_ctc) }));
+  },
+
+  /** The structures that contain this component. */
+  async idsWithComponent(componentId: number): Promise<number[]> {
+    return db('salary_structure_components').where({ component_id: componentId }).pluck('structure_id');
+  },
+
   async remove(id: number): Promise<void> {
     await db('salary_structures').where({ id }).delete();
   },

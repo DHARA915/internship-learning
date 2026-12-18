@@ -5,6 +5,7 @@ import { userRepository } from '../../../../src/repositories/auth/auth.user.repo
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { salaryComponentRepository } from '../../../../src/repositories/payroll/payroll.salaryComponent.repository.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
+import { salaryStructureRepository } from '../../../../src/repositories/payroll/payroll.salaryStructure.repository.js';
 import { adminUser } from '../../../fixtures/users.js';
 
 vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../../helpers/mocks.js')).userRepositoryMock());
@@ -14,9 +15,13 @@ vi.mock('../../../../src/repositories/payroll/payroll.salaryComponent.repository
   salaryComponentRepository: { list: vi.fn(), findById: vi.fn(), nameTaken: vi.fn(), create: vi.fn(), update: vi.fn(), setActive: vi.fn(), usage: vi.fn(), remove: vi.fn() },
 }));
 
+vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
+  salaryStructureRepository: { idsWithComponent: vi.fn(async () => [4]), findById: vi.fn(), lines: vi.fn(), monthlyContracts: vi.fn() },
+}));
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const repo = vi.mocked(salaryComponentRepository);
+const structures = vi.mocked(salaryStructureRepository);
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const URL = '/api/payroll/salary-components';
 
@@ -178,5 +183,16 @@ describe('Payroll allowances and deductions: rules', () => {
     expect(res.status).toBe(422);
     expect(res.body.errors.name).toMatch(/balancing line/);
     expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses raising an allowance when a Monthly contract using it would be left with a negative Special Allowance', async () => {
+    repo.findById.mockResolvedValue({ ...ROW, kind: 'allowance', calc_type: 'fixed', value: 1000 });
+    structures.findById.mockResolvedValue({ id: 4, name: 'Standard', description: null, pay_type: 'monthly', basic_percent: 50, is_active: true, created_at: '', updated_at: '' });
+    structures.lines.mockResolvedValue([{ structure_id: 4, component_id: 1, name: ROW.name, kind: 'allowance', calc_type: 'fixed', value: 1000, component_active: true }]);
+    structures.monthlyContracts.mockResolvedValue([{ contract_name: 'Mia — Standard', annual_ctc: 24000 }]);
+    const res = await (await signedIn()).put(`${URL}/1`).send({ name: ROW.name, kind: 'allowance', calc_type: 'fixed', value: 5000 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.value).toMatch(/"Mia — Standard"/);
+    expect(repo.update).not.toHaveBeenCalled();
   });
 });

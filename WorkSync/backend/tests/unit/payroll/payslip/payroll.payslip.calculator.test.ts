@@ -24,7 +24,7 @@ const leave = vi.mocked(leaveAttendanceService);
 const MONTH = '2026-11';
 const AFTER = '2026-12-05';
 const WORKING = ['02', '03', '04', '05', '06', '09', '10', '11', '12', '13', '16', '17', '18', '19', '20', '23', '24', '25', '26', '27', '30'].map((day) => `2026-11-${day}`);
-const present = (date: string, validated = true) => ({ date, is_validated: validated, clock_status: 'closed', worked_minutes: 480, minimum_minutes: 480, grace_minutes: 10 });
+const present = (date: string, validated = true) => ({ date, is_validated: validated, clock_status: 'closed', worked_minutes: 480, minimum_minutes: 480, grace_minutes: 10, approved_overtime_minutes: 0 });
 const CONTRACT = {
   id: 9, contract_name: 'Standard', contract_status: 'active', wage_type: 'monthly' as const, hourly_wage: null, contract_start_date: '2024-01-01', contract_end_date: null,
   shift_id: 3, salary_structure_id: 1, wage: 4200, annual_ctc: 50400, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true,
@@ -159,6 +159,16 @@ describe('calculatePayslip: an hourly contract', () => {
     const result = await calc();
     if (!result.ok) throw new Error(result.reason);
     expect(result.days).toMatchObject({ worked_minutes: 21 * 480, lost_minutes: 0 });
+  });
+
+  it('a shift with no minimum does not pay the approved overtime twice (hours worked exclude it)', async () => {
+    source.contractForMonth.mockResolvedValue(HOURLY);
+    source.shiftMinimumMinutes.mockResolvedValue(480);
+    source.attendanceDays.mockResolvedValue(WORKING.map((date) => ({ ...present(date), minimum_minutes: 0, worked_minutes: 570, approved_overtime_minutes: 90 })));
+    vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map([[5, 21 * 90]]));
+    const result = await calc();
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.days.worked_minutes).toBe(21 * 480);
   });
 
   it('is skipped, with the reason, while attendance days are not confirmed', async () => {

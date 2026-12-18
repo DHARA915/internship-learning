@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
   salaryStructureRepository: {
     list: vi.fn(), findById: vi.fn(), lines: vi.fn(), contractCounts: vi.fn(), componentsByIds: vi.fn(), componentIdsOf: vi.fn(), nameTaken: vi.fn(),
-    create: vi.fn(), update: vi.fn(), setActive: vi.fn(), usage: vi.fn(), remove: vi.fn(), contractsOfType: vi.fn(),
+    create: vi.fn(), update: vi.fn(), setActive: vi.fn(), usage: vi.fn(), remove: vi.fn(), contractsOfType: vi.fn(), monthlyContracts: vi.fn(),
   },
 }));
 
@@ -60,6 +60,7 @@ beforeEach(() => {
   repo.create.mockResolvedValue(1);
   repo.usage.mockResolvedValue([]);
   repo.contractsOfType.mockResolvedValue(0);
+  repo.monthlyContracts.mockResolvedValue([]);
 });
 
 describe('Payroll salary structures: who may do what', () => {
@@ -244,5 +245,14 @@ describe('Payroll salary structures: annual CTC rules', () => {
     expect((await (await signedIn()).post(`${URL}/preview`).send({ structure_id: 1 })).status).toBe(422);
     expect((await (await signedIn('payroll.payslip.view')).post(`${URL}/preview`).send({ annual_ctc: 1000, structure_id: 1 })).status).toBe(403);
     expect((await (await signedIn('payroll.contract.create')).post(`${URL}/preview`).send({ annual_ctc: 1000, structure_id: 1 })).status).toBe(200);
+  });
+
+  it('refuses an edit that would leave a Monthly contract with a negative Special Allowance, naming the contract', async () => {
+    repo.monthlyContracts.mockResolvedValue([{ contract_name: 'Mia — Standard', annual_ctc: 96000 }]);
+    repo.componentsByIds.mockResolvedValue([{ id: 8, name: 'Big', kind: 'allowance', calc_type: 'fixed', value: 9000, is_active: true }]);
+    const res = await (await signedIn()).put(`${URL}/1`).send({ ...BODY, component_ids: [8] });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.component_ids).toMatch(/"Mia — Standard"/);
+    expect(repo.update).not.toHaveBeenCalled();
   });
 });

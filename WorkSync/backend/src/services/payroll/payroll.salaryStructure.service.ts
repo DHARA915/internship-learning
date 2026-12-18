@@ -7,6 +7,7 @@ import type { SalaryStructure, SalaryStructureDetail, SalaryStructureListItem } 
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, payrollChanged } from './payroll.shared.js';
+import { contractsThatNoLongerFit, unprocessable } from './payroll.fit.js';
 import { computeBreakup, percentShareOfCtc, type Breakup } from './payroll.breakup.js';
 import { z } from 'zod';
 
@@ -49,6 +50,10 @@ async function parse(body: unknown, exceptId?: number): Promise<SalaryStructureI
   } else {
     const share = percentShareOfCtc(input.basic_percent ?? 0, choices);
     if (share > 100) throw invalid({ component_ids: `The basic and the percent allowances and employer contributions already take ${share}% of the monthly CTC. Lower the basic or a percent so they fit within 100%.` });
+  }
+  if (exceptId && input.pay_type === 'monthly') {
+    const unfit = await contractsThatNoLongerFit({ id: exceptId, name: input.name, basic_percent: input.basic_percent }, choices);
+    if (unfit) throw unprocessable('component_ids', unfit);
   }
   if (exceptId) {
     const other = input.pay_type === 'monthly' ? 'hourly' : 'monthly';

@@ -1,3 +1,4 @@
+import { companyToday } from '../../utils/companyTime.js';
 import { dayCredit } from '../../utils/attendanceEngine.js';
 import { addDays, eachDate, isHolidayOn, isWeeklyOff, monthRange } from '../../utils/leaveCalendar.js';
 import { leaveAttendanceRepository } from '../../repositories/leave/leave.attendance.repository.js';
@@ -25,7 +26,7 @@ export type PayslipCalculation =
 /** The hours behind an hourly payslip, day by day over the working days the contract covers. */
 function hourlyHours(input: {
   workingDates: string[]; contract: { contract_start_date: string }; contractEnd: string;
-  attendanceByDate: Map<string, { is_validated: boolean; worked_minutes: number; minimum_minutes: number }>;
+  attendanceByDate: Map<string, { is_validated: boolean; worked_minutes: number; minimum_minutes: number; approved_overtime_minutes: number }>;
   leaveByDate: Map<string, { payment: 'paid' | 'unpaid'; part: 'full' | 'first_half' | 'second_half' }[]>; shiftMinutes: number;
 }) {
   const share = (entries: { part: string }[]) => entries.reduce((total, entry) => total + (entry.part === 'full' ? 1 : 0.5), 0);
@@ -36,8 +37,8 @@ function hourlyHours(input: {
     const paidShare = Math.min(1, share(leave.filter((entry) => entry.payment === 'paid')));
     const unpaidShare = Math.min(1 - paidShare, share(leave.filter((entry) => entry.payment === 'unpaid')));
     const attendance = input.attendanceByDate.get(date);
-    // A shift with a minimum caps the day: time beyond it is overtime and is paid on its own.
-    const dayRegular = attendance ? (attendance.minimum_minutes > 0 ? Math.min(attendance.worked_minutes, attendance.minimum_minutes) : attendance.worked_minutes) : 0;
+    // A shift with a minimum caps the day: time beyond it is overtime and is paid on its own. Without a minimum, the approved overtime is taken out so it is not paid twice.
+    const dayRegular = attendance ? (attendance.minimum_minutes > 0 ? Math.min(attendance.worked_minutes, attendance.minimum_minutes) : Math.max(0, attendance.worked_minutes - attendance.approved_overtime_minutes)) : 0;
     const dayLeave = paidShare * input.shiftMinutes;
     regular += dayRegular; paidLeave += dayLeave; expected += input.shiftMinutes;
     lost += Math.max(0, input.shiftMinutes - dayRegular - dayLeave);
@@ -56,7 +57,7 @@ const skip = (employeeId: number, month: string, reason: string): PayslipCalcula
  * approved leave and approved overtime. It returns a reason instead of numbers when the month cannot be paid yet (so nothing is ever guessed).
  * `today` is a parameter so "finished month" can be tested.
  */
-export async function calculatePayslip(employeeId: number, month: string, today: string = new Date().toISOString().slice(0, 10)): Promise<PayslipCalculation> {
+export async function calculatePayslip(employeeId: number, month: string, today: string = companyToday()): Promise<PayslipCalculation> {
   const { start, end } = monthRange(month);
   if (end >= today) return skip(employeeId, month, `${month} is not finished yet. Payslips are made after the month ends.`);
 

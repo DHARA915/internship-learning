@@ -7,7 +7,7 @@ export interface SourceContract extends EngineContract {
   id: number; contract_name: string; contract_status: string; wage_type: 'monthly' | 'hourly'; hourly_wage: number | null; wage: number; annual_ctc: number | null;
   contract_start_date: string; contract_end_date: string | null; shift_id: number | null; salary_structure_id: number | null;
 }
-export interface SourceAttendanceDay { date: string; is_validated: boolean; clock_status: string; worked_minutes: number; minimum_minutes: number; grace_minutes: number }
+export interface SourceAttendanceDay { date: string; is_validated: boolean; clock_status: string; worked_minutes: number; minimum_minutes: number; grace_minutes: number; approved_overtime_minutes: number }
 
 /** What a payslip is worked out from, read without changing anything. */
 export const payslipSourceRepository = {
@@ -29,7 +29,7 @@ export const payslipSourceRepository = {
   /** The days the employee has an attendance row for in the month. */
   async attendanceDays(employeeId: number, from: string, to: string): Promise<SourceAttendanceDay[]> {
     return db('attendances').where({ employee_id: employeeId }).whereBetween('attendance_date', [from, to])
-      .select(DATE('attendance_date', 'date'), 'is_validated', 'clock_status', 'worked_minutes', 'minimum_minutes', 'grace_minutes');
+      .select(DATE('attendance_date', 'date'), 'is_validated', 'clock_status', 'worked_minutes', 'minimum_minutes', 'grace_minutes', db.raw("case when ot_status = 'approved' then approved_overtime_minutes else 0 end as approved_overtime_minutes"));
   },
 
   /** Hours a working day of this shift is expected to last: the longest minimum its schedules ask for (0 when the shift has none). */
