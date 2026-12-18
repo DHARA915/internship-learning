@@ -199,7 +199,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       <section className={dialog ? 'rounded-lg border border-border px-4 py-4' : 'rounded-2xl bg-card px-5 py-5 shadow-card'}>
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           {text('contract_name', 'Contract', { required: true, help: HELP.contract })}
-          {select('employee_id', 'Employee', options.employees, { required: true, help: HELP.employee, after: (value) => void pickEmployee(value, options.employees.find((option) => option.value === value)?.label ?? '') })}
+          {select('employee_id', 'Employee', options.employees, { required: true, help: HELP.employee, after: (value) => void pickEmployee(value, (options.employees.find((option) => option.value === value)?.label ?? '').replace(/\s*\([^)]*\)\s*$/, '')) })}
           {text('contract_start_date', 'Contract start date', { required: true, type: 'date', help: HELP.start })}
           {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
           {select('wage_type', 'Wage Type', WAGE_TYPE_OPTIONS, { required: true })}
