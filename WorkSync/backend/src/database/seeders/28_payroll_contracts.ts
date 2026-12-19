@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 
 /** From this monthly basic a Monthly contract uses the Senior structure, below it the Standard one. */
-const SENIOR_FROM_MONTHLY_BASIC = 42000;
+const SENIOR_FROM_MONTHLY_BASIC = 52000;
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 /** The 1st of the month `count` months after the month of `date` (negative = before). */
@@ -39,8 +39,8 @@ export async function seed(knex: Knex): Promise<void> {
     const name = `${employee.first_name} ${employee.last_name ?? ''}`.trim();
     // The first contract starts on the day the employee joined (a contract can't start before it).
     const joined = employee.date_joining ? iso(new Date(employee.date_joining)) : '2024-01-01';
-    // Monthly basic from 30,000 to about 50,500, so the yearly CTC starts at about 5.2 lakh (basic + allowances, before employer costs); the yearly figure is what the contract stores.
-    const monthlyBasic = 30000 + ((index * 1250) % 20000) + (index % 2 ? 500 : 0);
+    // Monthly basic from 42,000 to about 62,500, so the yearly basic starts above 5 lakh (the yearly CTC is higher still); the yearly figure is what the contract stores.
+    const monthlyBasic = 42000 + ((index * 1250) % 20000) + (index % 2 ? 500 : 0);
     const annualBasic = monthlyBasic * 12;
     const structureId = structureIds.get(monthlyBasic >= SENIOR_FROM_MONTHLY_BASIC ? 'Senior Employee' : 'Standard Employee')!;
     // One lost day costs its share of the whole fixed pay (gross ÷ working days), so a month with every working day lost pays nothing.
@@ -55,7 +55,7 @@ export async function seed(knex: Knex): Promise<void> {
       deduction_for_one_leave_amount: 0, ...lop,
     };
     if (index === 3 && joined < lastMonthStart) {
-      rows.push({ ...base, contract_name: `${name} — Probation`, contract_status: 'expired', contract_end_date: addDays(lastMonthStart, -1), annual_basic: Math.round(annualBasic * 0.9), wage: Math.round((annualBasic * 0.9) / 12), ...lop });
+      rows.push({ ...base, contract_name: `${name} — Probation`, contract_status: 'expired', contract_end_date: addDays(lastMonthStart, -1), annual_basic: Math.round(annualBasic * 0.95), wage: Math.round((annualBasic * 0.95) / 12), ...lop });
       rows.push({ ...base, contract_name: `${name} — Confirmed`, contract_start_date: lastMonthStart });
     } else if (index === 5) rows.push({ ...base, contract_name: `${name} — Fixed term`, contract_status: 'expired', contract_end_date: lastMonthEnd }); // ended with last month: its last payslip is last month's
     else if (index === 7) rows.push({ ...base, contract_name: `${name} — Started last month`, contract_start_date: lastMonthStart > joined ? lastMonthStart : joined });
