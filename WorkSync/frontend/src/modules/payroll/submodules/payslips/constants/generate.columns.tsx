@@ -28,7 +28,7 @@ export const GENERATE_COLUMNS: DataTableColumn<Row>[] = [
     key: field, header: DAY_HEADER[field], width: 110, text: (row) => (row.days ? dayCount(row.days[field]) : '-'),
   })),
   { key: 'overtime', header: 'Overtime', width: 110, text: (row) => (row.days ? (row.days.overtime_minutes ? hoursLabel(row.days.overtime_minutes) : '0 h') : '-') },
-  { key: 'gross', header: 'Gross Pay', width: 120, text: (row) => (row.gross === null ? null : formatMoney(row.gross)) },
-  { key: 'net', header: 'Net Pay', width: 120, text: (row) => (row.net === null ? null : formatMoney(row.net)) },
-  { key: 'reason', header: 'Why', width: 420, text: (row) => row.reason },
+  { key: 'gross', header: 'Gross Pay', width: 120, text: (row) => (row.gross === null ? '-' : formatMoney(row.gross)) },
+  { key: 'net', header: 'Net Pay', width: 120, text: (row) => (row.net === null ? '-' : formatMoney(row.net)) },
+  { key: 'reason', header: 'Why', width: 420, text: (row) => row.reason ?? '-' },
 ];

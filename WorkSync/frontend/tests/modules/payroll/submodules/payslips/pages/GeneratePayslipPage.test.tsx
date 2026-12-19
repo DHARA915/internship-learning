@@ -27,7 +27,7 @@ const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider cl
 const DAYS = { present: 17, absent: 2, paid_leave: 1, unpaid_leave: 1, week_off: 6, holiday: 1, working: 21, paid: 27, overtime_minutes: 90 };
 const ROWS = [
   { employee_id: 3, employee_name: 'Mia Chen', badge_id: 'EMP0003', outcome: 'create', reason: null, gross: 9400, net: 7633.33, days: DAYS },
-  { employee_id: 4, employee_name: 'Leo Park', badge_id: 'EMP0004', outcome: 'skip', reason: '2 attendance days are not confirmed yet.', gross: null, net: null, days: null },
+  { employee_id: 4, employee_name: 'Leo Park', badge_id: 'EMP0004', outcome: 'skip', reason: '2 attendance days are not confirmed yet.', gross: null, net: null, days: { ...DAYS, present: 15, working: 17, paid: 25, overtime_minutes: 0 } },
 ];
 const GENERATED = [{
   id: 11, employee_id: 3, employee_name: 'Mia Chen', badge_id: 'EMP0003', employee_photo_url: null, department: 'Sales', job_position: 'Rep', status: 'draft', period_start: '2026-11-01', period_end: '2026-11-30', paid_on: null,
@@ -96,6 +96,9 @@ describe('Generate payslips page: the preview', () => {
     const mia = screen.getByText(/Mia Chen \(EMP0003\)/).closest('tr')!;
     for (const value of ['17', '21', '27', '1 h 30 m']) expect(within(mia).getByText(value)).toBeInTheDocument();
     expect(screen.getByText('2 attendance days are not confirmed yet.')).toBeInTheDocument();
+    // A skipped row still shows how its month went, not dashes.
+    const leo = screen.getByText(/Leo Park \(EMP0004\)/).closest('tr')!;
+    for (const value of ['15', '17', '25']) expect(within(leo).getByText(value)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled(); // nothing is ticked yet
   });
 

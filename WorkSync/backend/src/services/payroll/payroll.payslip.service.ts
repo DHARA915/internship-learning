@@ -94,12 +94,13 @@ export const payslipService = {
       const person = names.get(employeeId);
       const base = { employee_id: employeeId, employee_name: person?.name ?? `#${employeeId}`, badge_id: person?.badge_id ?? null, gross: null, net: null, days: null };
       const found = existing.get(employeeId);
+      const result = await calculatePayslip(employeeId, input.month);
+      // A payslip already confirmed or paid is left alone, but its month is still shown: the amounts it was made with and the days as they stand.
       if (found && found.status !== 'draft') {
-        rows.push({ ...base, outcome: 'skip', reason: `Already ${STATUS_LABEL[found.status].toLowerCase()}. Make it a draft first if it must be made again.`, gross: null, net: null, days: null });
+        rows.push({ ...base, outcome: 'skip', reason: `Already ${STATUS_LABEL[found.status].toLowerCase()}. Make it a draft first if it must be made again.`, gross: found.gross, net: found.net, days: result.ok ? daysOf(result) : (result.summary ?? null) });
         continue;
       }
-      const result = await calculatePayslip(employeeId, input.month);
-      if (!result.ok) rows.push({ ...base, outcome: 'skip', reason: result.reason });
+      if (!result.ok) rows.push({ ...base, outcome: 'skip', reason: result.reason, days: result.summary ?? null });
       else { results.set(employeeId, result); rows.push({ ...base, outcome: found ? 'refresh' : 'create', reason: null, gross: result.amounts.gross, net: result.amounts.net, days: daysOf(result) }); }
     }
     return { rows, results };

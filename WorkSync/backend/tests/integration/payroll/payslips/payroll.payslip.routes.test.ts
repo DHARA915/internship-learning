@@ -116,13 +116,14 @@ describe('generating payslips', () => {
   });
 
   it('shows why an employee is skipped, and a draft that exists is made again', async () => {
-    calculate.mockResolvedValueOnce({ ok: false, employee_id: 3, month: '2026-11', reason: '2 attendance days are not confirmed yet.' });
+    calculate.mockResolvedValueOnce({ ok: false, employee_id: 3, month: '2026-11', reason: '2 attendance days are not confirmed yet.', summary: { present: 15, absent: 0, paid_leave: 0, unpaid_leave: 0, week_off: 8, holiday: 1, working: 21, paid: 28, overtime_minutes: 0 } });
     const agent = await signedIn('all', key('create'));
-    expect((await agent.post(`${URL}/preview`).send(BODY)).body.rows[0]).toMatchObject({ outcome: 'skip', reason: expect.stringContaining('not confirmed') });
-    repo.existing.mockResolvedValue([{ id: 1, employee_id: 3, status: 'draft' }]);
+    expect((await agent.post(`${URL}/preview`).send(BODY)).body.rows[0]).toMatchObject({ outcome: 'skip', reason: expect.stringContaining('not confirmed'), days: expect.objectContaining({ present: 15 }) });
+    repo.existing.mockResolvedValue([{ id: 1, employee_id: 3, status: 'draft', gross: 9400, net: 7633.33 }]);
     expect((await agent.post(`${URL}/preview`).send(BODY)).body.rows[0].outcome).toBe('refresh');
-    repo.existing.mockResolvedValue([{ id: 1, employee_id: 3, status: 'confirmed' }]);
-    expect((await agent.post(`${URL}/preview`).send(BODY)).body.rows[0]).toMatchObject({ outcome: 'skip', reason: expect.stringContaining('Already confirmed') });
+    repo.existing.mockResolvedValue([{ id: 1, employee_id: 3, status: 'confirmed', gross: 9400, net: 7633.33 }]);
+    // A confirmed payslip is left alone, but the row still shows what it was made with and how the month went.
+    expect((await agent.post(`${URL}/preview`).send(BODY)).body.rows[0]).toMatchObject({ outcome: 'skip', reason: expect.stringContaining('Already confirmed'), gross: 9400, net: 7633.33, days: expect.objectContaining({ present: 17, working: 21 }) });
   });
 
   it('creates drafts, reports what it made and what it skipped', async () => {

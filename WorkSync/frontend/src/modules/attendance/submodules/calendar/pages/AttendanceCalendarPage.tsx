@@ -67,6 +67,8 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
       : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime, leave, leaveOnly: false };
   };
 
+  // One person's Half Day is amber (the Half Day badge colour), a leave-only day indigo, a full day green: a half day is seen at a glance.
+  const dayTone = (day: CalendarDay) => (day.confirmed === 0 ? 'leave' : day.day_credit === 'half' ? 'pending' : 'confirmed');
   const renderDay = (day: CalendarDay) => {
     const text = cellText(day);
     return (
@@ -114,7 +116,12 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
         <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
           <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked{totals.overtime > 0 && <> · <span className={cn('font-semibold', STATE_LOOK.overtime.text)}>Overtime {formatHoursMinutes(totals.overtime)}</span></>} in {monthTitle(month)}
         </p>
-        <MonthGrid calendar={calendar} days={data?.days ?? []} renderDay={renderDay} label={dayLabel} tone={(day) => (day.confirmed === 0 ? 'leave' : 'confirmed')} onOpenDay={setOpened} onDatesSet={onDatesSet} />
+        <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-soft" aria-label="Colours">
+          <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('size-2 rounded-full', STATE_LOOK.confirmed.dot)} />Full Day</span>
+          <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('size-2 rounded-full', STATE_LOOK.pending.dot)} />Half Day</span>
+          <span className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('size-2 rounded-full', STATE_LOOK.leave.dot)} />On leave</span>
+        </p>
+        <MonthGrid calendar={calendar} days={data?.days ?? []} renderDay={renderDay} label={dayLabel} tone={dayTone} onOpenDay={setOpened} onDatesSet={onDatesSet} />
       </div>
 
       <CalendarDayDialog date={opened} params={filters} onClose={() => setOpened(null)} />

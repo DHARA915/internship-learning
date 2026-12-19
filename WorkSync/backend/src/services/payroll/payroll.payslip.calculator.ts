@@ -14,6 +14,7 @@ import { computeHourlyPayslip, computePayslip, type PayslipAmounts } from './pay
 export const DEFAULT_SHIFT_HOURS = 8;
 const CREDIT_ABSENT_SHARE = { absent: 1, half: 0.5, full: 0 } as const;
 
+
 export interface PayslipDays {
   calendar: number; working: number; not_employed: number; unpaid_leave: number; absent: number; loss_of_pay: number; paid: number; overtime_minutes: number;
   /** How the days the employee was employed in this month were spent (a joiner's or leaver's month counts only the days inside the contract): working days, and of them present, absent, on paid and on unpaid leave; plus the weekly offs and holidays. Shown in the Generate preview. */
@@ -21,9 +22,12 @@ export interface PayslipDays {
   /** Hourly contracts only (0 for monthly): the hours behind the pay and the hours not paid. */
   worked_minutes: number; paid_leave_minutes: number; expected_minutes: number; lost_minutes: number; short_minutes: number;
 }
+/** How one employee's month went, over the days inside their contract (the Generate preview shows it even for a month that cannot be paid yet). Overtime is in minutes. */
+export interface MonthSummary { present: number; absent: number; paid_leave: number; unpaid_leave: number; week_off: number; holiday: number; working: number; paid: number; overtime_minutes: number }
 export type PayslipCalculation =
   | { ok: true; employee_id: number; month: string; contract_id: number; contract_name: string; wage_type: 'monthly' | 'hourly'; structure_id: number | null; days: PayslipDays; amounts: PayslipAmounts }
-  | { ok: false; employee_id: number; month: string; reason: string };
+  /** `summary` is there when the month's days could be counted although it cannot be paid yet (for example unconfirmed attendance). */
+  | { ok: false; employee_id: number; month: string; reason: string; summary?: MonthSummary };
 
 /** The hours behind an hourly payslip, day by day over the working days the contract covers. */
 function hourlyHours(input: {
@@ -66,7 +70,7 @@ async function noContractReason(employeeId: number, month: string, start: string
   return `No contract for ${month}: ${contracts.slice(0, 3).map((contract) => `"${contract.contract_name}" runs ${period(contract)}`).join('; ')}. Add or extend a contract that covers ${month} in Payroll → Contracts.`;
 }
 
-const skip = (employeeId: number, month: string, reason: string): PayslipCalculation => ({ ok: false, employee_id: employeeId, month, reason });
+const skip = (employeeId: number, month: string, reason: string): Extract<PayslipCalculation, { ok: false }> => ({ ok: false, employee_id: employeeId, month, reason });
 
 /**
  * Works out one employee's payslip for a finished month from the database: the contract that covers it, the working calendar, confirmed attendance,
@@ -117,10 +121,6 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     // A shift with no minimum cannot judge the day: being there counts as present.
     if (credit) absent += remaining * CREDIT_ABSENT_SHARE[credit];
   }
-  if (unconfirmed > 0) {
-    return skip(employeeId, month, `${unconfirmed} attendance ${unconfirmed === 1 ? 'day is' : 'days are'} not confirmed yet. Confirm ${unconfirmed === 1 ? 'it' : 'them'} in Attendances first, so pay is not worked out from a guess.`);
-  }
-
   // How the employed days were spent. Present is what is left of the working days once leave and absence are taken out, so the four always add up to the working days.
   const employedDates = dates.filter((date) => date >= employedFrom && date <= contractEnd);
   const employedWorking = workingDates.filter((date) => date >= employedFrom && date <= contractEnd);
@@ -131,6 +131,15 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   const spent = (absentDays: number) => ({ employed_working: employedWorking.length, present: Math.max(0, employedWorking.length - paidLeaveDays - unpaidLeave - absentDays), paid_leave: paidLeaveDays, week_off: weekOff, holiday: holidayDays });
 
   const overtimeOnly = (await attendanceOvertimeService.approvedMinutes(start, end, [employeeId])).get(employeeId) ?? 0;
+  // The same counts for a month that cannot be paid yet: days not confirmed are neither present nor paid, and the reason says so.
+  const summary: MonthSummary = {
+    present: Math.max(0, employedWorking.length - paidLeaveDays - unpaidLeave - absent - unconfirmed), absent, paid_leave: paidLeaveDays, unpaid_leave: unpaidLeave, week_off: weekOff, holiday: holidayDays,
+    working: employedWorking.length, paid: Math.max(0, employedDates.length - unpaidLeave - absent - unconfirmed), overtime_minutes: overtimeOnly,
+  };
+  if (unconfirmed > 0) {
+    return { ...skip(employeeId, month, `${unconfirmed} attendance ${unconfirmed === 1 ? 'day is' : 'days are'} not confirmed yet. Confirm ${unconfirmed === 1 ? 'it' : 'them'} in Attendances first, so pay is not worked out from a guess.`), summary };
+  }
+
   if (contract.wage_type === 'hourly') {
     const hours = hourlyHours({ workingDates, contract: { contract_start_date: employedFrom }, contractEnd, attendanceByDate, leaveByDate, dayMinutes: (date) => minutesOf(attendanceByDate.get(date)) });
     const structureLines = contract.salary_structure_id ? await salaryStructureRepository.lines([contract.salary_structure_id]) : [];

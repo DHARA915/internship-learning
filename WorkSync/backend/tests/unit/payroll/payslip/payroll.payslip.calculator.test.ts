@@ -78,6 +78,12 @@ describe('calculatePayslip: when it refuses', () => {
     source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => present(date, index > 1)));
     expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('2 attendance days are not confirmed') });
   });
+
+  it('an unpayable month still says how its days went: the unconfirmed days are neither present nor paid', async () => {
+    source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => present(date, index > 1)));
+    const result = await calc();
+    expect(result).toMatchObject({ ok: false, summary: { working: 21, present: 19, absent: 0, paid_leave: 0, unpaid_leave: 0, week_off: 9, holiday: 0, paid: 28, overtime_minutes: 0 } });
+  });
 });
 
 describe('calculatePayslip: someone who joined mid-month', () => {

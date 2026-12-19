@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AttendanceCalendarPage from '@/modules/attendance/submodules/calendar/pages/AttendanceCalendarPage';
@@ -43,6 +43,17 @@ describe('Attendance calendar, by role', () => {
     expect(screen.queryByLabelText(new RegExp(`^${thisMonthDay(5)}:`))).not.toBeInTheDocument();
   });
 
+  it('a Half Day is its own colour (amber) so it is seen at a glance, a full day stays green, and a legend names the colours', () => {
+    state.grants = { 'attendance.calendar.view': 'own' };
+    state.days = [day(thisMonthDay(3)), day(thisMonthDay(4), { worked_minutes: 338, credit_days: 0.5, day_credit: 'half' })];
+    render(<AttendanceCalendarPage />);
+    const cell = (dayNumber: number) => screen.getByLabelText(new RegExp(`^${thisMonthDay(dayNumber)}:`)).closest('.fc-event');
+    expect(cell(3)).toHaveClass('fc-tone-confirmed');
+    expect(cell(4)).toHaveClass('fc-tone-pending');
+    expect(cell(4)).toHaveTextContent('Half Day');
+    expect(screen.getByLabelText('Colours')).toHaveTextContent('Full DayHalf DayOn leave');
+  });
+
   it('a manager gets My Calendar and Team Calendar; the team view shows counts per day and has Employee / Department filters', async () => {
     state.grants = { 'attendance.calendar.view': 'direct_reports' };
     state.days = [day(thisMonthDay(3), { confirmed: 5, credit_days: 4.5, worked_minutes: 2400, check_in_time: null, check_out_time: null })];
@@ -73,7 +84,7 @@ describe('Attendance calendar, by role', () => {
     await userEvent.click(screen.getByLabelText(`${thisMonthDay(3)}: 09:00 – 18:00, 08:00 worked · Full Day`));
     expect(screen.getByRole('dialog', { name: `Attendance · ${thisMonthDay(3)}` })).toBeInTheDocument();
     expect(screen.getByText('Priya Raman')).toBeInTheDocument();
-    expect(screen.getByText('Half Day')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: `Attendance · ${thisMonthDay(3)}` })).getByText('Half Day')).toBeInTheDocument();
     expect(state.day).toHaveBeenCalledWith(thisMonthDay(3), { view: 'own' });
   });
 

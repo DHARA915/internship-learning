@@ -105,8 +105,9 @@ export const payslipRepository = {
   },
 
   /** The payslips that already exist for these employees in a month (period start = the 1st). */
-  async existing(month: string, employeeIds: number[]): Promise<{ id: number; employee_id: number; status: PayslipStatus }[]> {
-    return db('payslips').where('period_start', `${month}-01`).whereIn('employee_id', employeeIds).select('id', 'employee_id', 'status');
+  async existing(month: string, employeeIds: number[]): Promise<{ id: number; employee_id: number; status: PayslipStatus; gross: number; net: number }[]> {
+    const rows = await db('payslips').where('period_start', `${month}-01`).whereIn('employee_id', employeeIds).select('id', 'employee_id', 'status', 'gross', 'net');
+    return rows.map((row) => ({ ...row, gross: Number(row.gross), net: Number(row.net) }));
   },
 
   /** Names to copy into a payslip: the person and, from the contract that pays them, the department, position and structure. */
