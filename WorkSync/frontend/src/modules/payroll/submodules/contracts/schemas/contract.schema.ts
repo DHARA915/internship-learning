@@ -55,5 +55,5 @@ export const emptyContractForm = (): ContractFormValues => ({
   contract_name: '', employee_id: '', contract_status: 'draft', contract_start_date: `${new Date().toISOString().slice(0, 7)}-01`, contract_end_date: '',
   wage_type: 'monthly', annual_basic: '', hourly_wage: '', salary_structure_id: '',
   employer_contributions: false, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: '0',
-  daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', note: '',
+  daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'working_days', note: '',
 });

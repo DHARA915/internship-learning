@@ -43,14 +43,8 @@ export async function seed(knex: Knex): Promise<void> {
     const monthlyBasic = 4000 + ((index * 750) % 6000) + (index % 2 ? 500 : 0);
     const annualBasic = monthlyBasic * 12;
     const structureId = structureIds.get(monthlyBasic >= SENIOR_FROM_MONTHLY_BASIC ? 'Senior Employee' : 'Standard Employee')!;
-    const lopOptions = [
-      { calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days' },
-      { calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days' },
-      { calculate_daily_leave_amount: true, daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'working_days' },
-      { calculate_daily_leave_amount: true, daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'working_days' },
-      { calculate_daily_leave_amount: false, deduction_for_one_leave_amount: Math.round(monthlyBasic / 30) },
-    ];
-    const lop = lopOptions[index % lopOptions.length]!;
+    // One lost day costs its share of the whole fixed pay (gross ÷ working days), so a month with every working day lost pays nothing.
+    const lop = { calculate_daily_leave_amount: true, daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'working_days' };
     const base = {
       employee_id: employee.id, contract_name: `${name} — Standard`, contract_status: 'active', contract_start_date: joined,
       wage_type: 'monthly', pay_frequency: 'monthly', wage: monthlyBasic, annual_basic: annualBasic, salary_structure_id: structureId, hourly_wage: null,
@@ -61,7 +55,7 @@ export async function seed(knex: Knex): Promise<void> {
       deduction_for_one_leave_amount: 0, ...lop,
     };
     if (index === 3 && joined < lastMonthStart) {
-      rows.push({ ...base, contract_name: `${name} — Probation`, contract_status: 'expired', contract_end_date: addDays(lastMonthStart, -1), annual_basic: Math.round(annualBasic * 0.9), wage: Math.round((annualBasic * 0.9) / 12), ...lop, calculate_daily_leave_amount: true, daily_leave_amount_base: 'basic_pay' });
+      rows.push({ ...base, contract_name: `${name} — Probation`, contract_status: 'expired', contract_end_date: addDays(lastMonthStart, -1), annual_basic: Math.round(annualBasic * 0.9), wage: Math.round((annualBasic * 0.9) / 12), ...lop });
       rows.push({ ...base, contract_name: `${name} — Confirmed`, contract_start_date: lastMonthStart });
     } else if (index === 5) rows.push({ ...base, contract_name: `${name} — Fixed term`, contract_status: 'expired', contract_end_date: lastMonthEnd }); // ended with last month: its last payslip is last month's
     else if (index === 7) rows.push({ ...base, contract_name: `${name} — Started last month`, contract_start_date: lastMonthStart > joined ? lastMonthStart : joined });
