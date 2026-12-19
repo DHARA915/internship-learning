@@ -15,9 +15,10 @@ async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: nu
 
 /**
  * Project demo data (development only): three projects covering every status and both member roles — one ongoing with a manager and
- * members, one on hold, one already completed — with tasks of every status and priority (some with subtasks) and milestones of every
- * status, so the Projects, Tasks, Board and Milestones lists and the role scopes ("own" for the manager, HR seeing all) have something
- * real to show. Written only while there are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
+ * members, one on hold, one already completed — with tasks of every status and priority (some with subtasks), milestones of every status,
+ * and a few timesheet entries logged by more than one employee, so the Projects, Tasks, Board, Milestones and Timesheets lists and the
+ * role scopes ("own" for the manager, HR seeing all) have something real to show. Written only while there are no projects at all;
+ * `npm run db:reset-project` clears the demo and writes it again.
  */
 export async function seed(knex: Knex): Promise<void> {
   const already = await knex('projects').first('id');
@@ -55,6 +56,10 @@ export async function seed(knex: Knex): Promise<void> {
   const milestone = async (projectId: number, input: { title: string; dueDate: string | null; status: string }) => {
     await knex('milestones').insert({ project_id: projectId, title: input.title, due_date: input.dueDate, status: input.status, created_by: createdBy });
   };
+  const timesheet = async (taskId: number, loggedBy: { id: number } | undefined, date: string, hours: number, note?: string) => {
+    if (!loggedBy) return;
+    await knex('timesheets').insert({ task_id: taskId, employee_id: loggedBy.id, date, hours, note: note ?? null, created_by: createdBy });
+  };
 
   const website = await project({
     title: 'Website Redesign', description: 'Refresh the public website: new design, faster pages, and a simpler careers page.', status: 'ongoing',
@@ -65,9 +70,14 @@ export async function seed(knex: Knex): Promise<void> {
   await subtasks(design, [['Wireframe the layout', true], ['Pick the hero image', true], ['Review with the design lead', false]]);
   const careers = await task(website, { title: 'Rebuild the careers page', status: 'todo', priority: 'medium', assignee: hrExecutive, dueDate: addDays(today(), 25) });
   await subtasks(careers, [['List the sections to keep', false], ['Draft the new copy', false]]);
-  await task(website, { title: 'Set up the staging environment', status: 'review', priority: 'medium', assignee: manager, dueDate: addDays(today(), 3) });
+  const staging = await task(website, { title: 'Set up the staging environment', status: 'review', priority: 'medium', assignee: manager, dueDate: addDays(today(), 3) });
   await task(website, { title: 'Write the launch announcement', status: 'done', priority: 'low', assignee: employee, dueDate: addDays(today(), -2) });
   await task(website, { title: 'Audit page load speed', status: 'todo', priority: 'low', dueDate: null });
+  // A few logged entries, by more than one employee, so "own" scope (mine only) and the HR company-wide view both have something real to show.
+  await timesheet(design, employee, addDays(today(), -3), 4, 'Wireframes and the hero section');
+  await timesheet(design, employee, addDays(today(), -2), 2.5, 'Review feedback from the design lead');
+  await timesheet(careers, hrExecutive, addDays(today(), -1), 3, 'Listed the sections to keep');
+  await timesheet(staging, manager, addDays(today(), -1), 5, 'Provisioned the staging server');
   // One of each status, so the list and its quick filters have something to show.
   await milestone(website, { title: 'Design approved', dueDate: addDays(today(), -15), status: 'achieved' });
   await milestone(website, { title: 'Beta release', dueDate: addDays(today(), 20), status: 'pending' });

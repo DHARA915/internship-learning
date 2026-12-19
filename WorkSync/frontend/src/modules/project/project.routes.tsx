@@ -31,5 +31,11 @@ export const projectRoutes: RouteObject = {
       lazy: async () => ({ Component: (await import('./submodules/milestones/pages/MilestonesPage')).default }),
       handle: { crumb: 'Milestones', to: '/project/milestones', permission: P.milestone.view },
     },
+    // Project → Timesheets: /project/timesheets
+    {
+      path: 'timesheets',
+      lazy: async () => ({ Component: (await import('./submodules/timesheets/pages/TimesheetsPage')).default }),
+      handle: { crumb: 'Timesheets', to: '/project/timesheets', permission: P.timesheet.view },
+    },
   ],
 };

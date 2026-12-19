@@ -6,12 +6,14 @@ const { features, feature, keysOf } = moduleHelpers('project');
 feature('Project', 'project', 'Projects (own = projects you are a member of; a manager also edits its members)', ['view', 'create', 'edit', 'delete']);
 feature('Tasks', 'task', 'Tasks and Subtasks (own = tasks in the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
 feature('Milestones', 'milestone', 'Milestones (own = milestones of the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
+feature('Timesheets', 'timesheet', 'Timesheets (own = your own logged hours; HR sees and manages everyone\'s)', ['view', 'create', 'edit', 'delete']);
 
 /** Typed keys used by routes and services, e.g. PROJECT_KEYS.project.create → 'project.project.create'. */
 const PROJECT_KEYS = {
   project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
   task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
   milestone: { view: 'project.milestone.view', create: 'project.milestone.create', edit: 'project.milestone.edit', delete: 'project.milestone.delete' },
+  timesheet: { view: 'project.timesheet.view', create: 'project.timesheet.create', edit: 'project.timesheet.edit', delete: 'project.timesheet.delete' },
 } as const;
 
 /**
@@ -22,6 +24,10 @@ const PROJECT_KEYS = {
  * Tasks (and their subtasks, which take the same key) are day-to-day work, not administration: every member of a project — plain employee included —
  * may create and edit its tasks, add subtasks and tick them off. Deleting a task is a bigger step, left to a reporting manager or above.
  * Milestones follow the Project tier instead: planning checkpoints for a project, not day-to-day work, so a plain employee only views them.
+ *
+ * Timesheets: "own" always means "the entries I logged myself" (scoped by `employee_id`, not project membership) — an employee and a reporting
+ * manager see and manage only their own logged hours, whatever project they are in; cross-project totals belong to the Dashboard, not this list.
+ * HR holds "all" scope for company-wide correction and oversight.
  */
 export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   key: 'project',
@@ -29,9 +35,9 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   features,
   keys: PROJECT_KEYS,
   defaultGrants: {
-    employee: grant('own', [...keysOf('project', ['view']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view'])]),
-    reporting_manager: grant('own', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task'), ...keysOf('milestone')]),
-    hr_executive: grant('all', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view', 'create', 'edit'])]),
-    hr_manager: grant('all', [...keysOf('project'), ...keysOf('task'), ...keysOf('milestone')]),
+    employee: grant('own', [...keysOf('project', ['view']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view']), ...keysOf('timesheet')]),
+    reporting_manager: grant('own', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
+    hr_executive: grant('all', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view', 'create', 'edit']), ...keysOf('timesheet', ['view', 'create', 'edit'])]),
+    hr_manager: grant('all', [...keysOf('project'), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
   },
 };

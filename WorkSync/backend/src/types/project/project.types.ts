@@ -64,3 +64,18 @@ export interface Milestone {
   status: MilestoneStatus;
   created_at: string;
 }
+
+/** Project → Timesheets: hours an employee logged against one of a project's tasks, on one date. */
+export interface Timesheet {
+  id: number;
+  task_id: number;
+  task_title: string;
+  project_id: number;
+  project_title: string;
+  employee_id: number;
+  employee_name: string;
+  date: string;
+  hours: number;
+  note: string | null;
+  created_at: string;
+}

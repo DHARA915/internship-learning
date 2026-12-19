@@ -120,6 +120,7 @@ export const PERMISSIONS = {
   project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
   task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
   milestone: { view: 'project.milestone.view', create: 'project.milestone.create', edit: 'project.milestone.edit', delete: 'project.milestone.delete' },
+  timesheet: { view: 'project.timesheet.view', create: 'project.timesheet.create', edit: 'project.timesheet.edit', delete: 'project.timesheet.delete' },
   /** Per page, e.g. PERMISSIONS.orgPage.departments.view */
   orgPage: ORG_PAGE,
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },

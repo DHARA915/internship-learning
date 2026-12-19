@@ -6,3 +6,5 @@ export { taskService } from './submodules/tasks/services/task.service';
 export type { Subtask, Task, TaskCreateBody, TaskPage, TaskParams, TaskPriority, TaskStatus, TaskUpdateBody } from './submodules/tasks/types/task.types';
 export { milestoneService } from './submodules/milestones/services/milestone.service';
 export type { Milestone, MilestoneCreateBody, MilestonePage, MilestoneParams, MilestoneStatus, MilestoneUpdateBody } from './submodules/milestones/types/milestone.types';
+export { timesheetService } from './submodules/timesheets/services/timesheet.service';
+export type { Timesheet, TimesheetCreateBody, TimesheetPage, TimesheetParams, TimesheetUpdateBody } from './submodules/timesheets/types/timesheet.types';
