@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 
 /** From this monthly basic a Monthly contract uses the Senior structure, below it the Standard one. */
-const SENIOR_FROM_MONTHLY_BASIC = 8500;
+const SENIOR_FROM_MONTHLY_BASIC = 42000;
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 /** The 1st of the month `count` months after the month of `date` (negative = before). */
@@ -39,8 +39,8 @@ export async function seed(knex: Knex): Promise<void> {
     const name = `${employee.first_name} ${employee.last_name ?? ''}`.trim();
     // The first contract starts on the day the employee joined (a contract can't start before it).
     const joined = employee.date_joining ? iso(new Date(employee.date_joining)) : '2024-01-01';
-    // Monthly basic from 4,000 to about 10,500; the yearly figure is what the contract stores.
-    const monthlyBasic = 4000 + ((index * 750) % 6000) + (index % 2 ? 500 : 0);
+    // Monthly basic from 30,000 to about 50,500, so the yearly CTC starts at about 5.2 lakh (basic + allowances, before employer costs); the yearly figure is what the contract stores.
+    const monthlyBasic = 30000 + ((index * 1250) % 20000) + (index % 2 ? 500 : 0);
     const annualBasic = monthlyBasic * 12;
     const structureId = structureIds.get(monthlyBasic >= SENIOR_FROM_MONTHLY_BASIC ? 'Senior Employee' : 'Standard Employee')!;
     // One lost day costs its share of the whole fixed pay (gross ÷ working days), so a month with every working day lost pays nothing.
