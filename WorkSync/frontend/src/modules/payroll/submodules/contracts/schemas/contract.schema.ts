@@ -28,6 +28,7 @@ export const contractFormSchema = z.object({
   job_role_id: z.string(),
   shift_id: z.string().min(1, REQUIRED),
   work_type_id: z.string().min(1, REQUIRED),
+  employer_contributions: z.boolean(),
   deduct_leave_from_basic_pay: z.boolean(),
   calculate_daily_leave_amount: z.boolean(),
   deduction_for_one_leave_amount: amount,
@@ -59,6 +60,6 @@ export const emptyContractForm = (): ContractFormValues => ({
   contract_name: '', employee_id: '', contract_status: 'draft', contract_start_date: firstOfMonth(new Date().toISOString().slice(0, 10)), contract_end_date: '',
   wage_type: 'monthly', annual_basic: '', hourly_wage: '', salary_structure_id: '',
   department_id: '', job_position_id: '', job_role_id: '', shift_id: '', work_type_id: '',
-  deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: '0',
+  employer_contributions: false, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: '0',
   daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', note: '',
 });

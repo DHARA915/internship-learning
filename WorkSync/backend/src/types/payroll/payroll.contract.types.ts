@@ -58,4 +58,6 @@ export interface EmployeeContractDefaults {
   shift_id: number | null;
   work_type_id: number | null;
   date_joining: string | null;
+  /** The employee's type is Full-Time: a new contract starts with employer contributions on. */
+  is_full_time: boolean;
 }

@@ -1,3 +1,4 @@
+import { computeYearly } from './payroll.ctc.js';
 import path from 'node:path';
 import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
@@ -180,7 +181,18 @@ export const contractService = {
     try { await this.checkStructure(input, currentStructureId); } catch (error) {
       if (error instanceof AppError && error.errors) Object.assign(errors, error.errors); else throw error;
     }
+    if (!errors.salary_structure_id) {
+      const payProblem = await this.payProblem(input);
+      if (payProblem) errors.salary_structure_id = payProblem;
+    }
     if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
+  },
+
+  /** A Monthly contract whose structure takes more than the gross pay would have negative take-home: it is refused with the numbers. */
+  async payProblem(input: Pick<ContractInput, 'wage_type' | 'annual_basic' | 'salary_structure_id'>): Promise<string | null> {
+    if (input.wage_type !== 'monthly' || !input.salary_structure_id || !input.annual_basic) return null;
+    const components = await salaryStructureRepository.lines([input.salary_structure_id]);
+    return computeYearly({ monthlyBasic: input.annual_basic / 12, components, months: null, employerContributions: false, rates: { employerPfPercent: 0, gratuityPercent: 0 } }).problem;
   },
 
   /** For a status change: this period must not overlap another contract of the employee that counts for pay. */

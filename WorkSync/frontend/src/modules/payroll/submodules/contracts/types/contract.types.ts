@@ -23,6 +23,8 @@ export interface Contract {
   shift_id: number | null;
   work_type_id: number | null;
   contract_document: string | null;
+  /** Monthly contracts: are the company's PF and gratuity counted in the CTC? (The rates are in the payroll settings.) */
+  employer_contributions: boolean;
   deduct_leave_from_basic_pay: boolean;
   calculate_daily_leave_amount: boolean;
   deduction_for_one_leave_amount: number;
@@ -96,4 +98,6 @@ export type DocumentChange = { file: File } | { remove: true } | null;
 export interface EmployeeContractDefaults {
   department_id: number | null; job_position_id: number | null; job_role_id: number | null;
   shift_id: number | null; work_type_id: number | null; date_joining: string | null;
+  /** The employee's type is Full-Time: a new contract starts with employer contributions on. */
+  is_full_time: boolean;
 }

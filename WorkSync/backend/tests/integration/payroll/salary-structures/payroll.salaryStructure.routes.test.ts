@@ -17,6 +17,10 @@ vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository
   },
 }));
 
+vi.mock('../../../../src/repositories/payroll/payroll.setting.repository.js', () => ({
+  payrollSettingRepository: { get: vi.fn(async () => ({ overtime_multiplier: 1.5, employer_pf_percent: 12, gratuity_percent: 4.81, updated_at: '' })), update: vi.fn() },
+}));
+
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const repo = vi.mocked(salaryStructureRepository);
@@ -210,8 +214,22 @@ describe('Payroll salary structures: pay counted from the basic', () => {
   it('previews the pay of a yearly basic by a saved structure: 300,000 → basic 25,000, allowances 10,300, gross 35,300, yearly CTC 423,600', async () => {
     const res = await (await signedIn()).post(`${URL}/preview`).send({ annual_basic: 300000, structure_id: 1 });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ basic: 25000, allowances: 10300, gross: 35300, deductions: 3120, annual_ctc: 423600 });
+    expect(res.body).toMatchObject({ basic: 25000, allowances: 10300, gross: 35300, deductions: 3120, net: 32180, monthly_ctc: 35300, annual_ctc: 423600, employer_lines: [], contract_total: null, problem: null });
     expect(res.body.lines[0]).toMatchObject({ name: 'Basic Pay', amount: 25000 });
+  });
+
+  it('adds the company PF and gratuity to the CTC only when the contract flag is on, and totals the months between the dates', async () => {
+    const on = (await (await signedIn()).post(`${URL}/preview`).send({ annual_basic: 300000, structure_id: 1, employer_contributions: true, start_date: '2026-09-01', end_date: '2026-11-30' })).body;
+    expect(on.employer_lines.map((line: { name: string; amount: number }) => [line.name, line.amount])).toEqual([['Employer PF', 3000], ['Gratuity', 1202.5]]);
+    expect(on).toMatchObject({ gross: 35300, employer_total: 4202.5, monthly_ctc: 39502.5, annual_ctc: 474030, contract_months: 3, contract_total: 118507.5, net: 32180 });
+    const off = (await (await signedIn()).post(`${URL}/preview`).send({ annual_basic: 300000, structure_id: 1, start_date: '2026-09-01', end_date: '2026-11-30' })).body;
+    expect(off).toMatchObject({ employer_lines: [], monthly_ctc: 35300, contract_total: 105900, net: 32180 });
+  });
+
+  it('says so when the deductions are more than the gross pay', async () => {
+    repo.componentsByIds.mockResolvedValue([{ id: 9, name: 'Big Deduction', kind: 'deduction', calc_type: 'fixed', value: 5000, is_active: true } as never]);
+    const res = await (await signedIn()).post(`${URL}/preview`).send({ annual_basic: 12000, component_ids: [9] });
+    expect(res.body.problem).toMatch(/more than the gross pay/);
   });
 
   it('previews an unsaved structure from the chosen components', async () => {

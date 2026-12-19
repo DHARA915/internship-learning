@@ -3,14 +3,14 @@ import type { Knex } from 'knex';
 /** Monthly structures add allowances to the contract's basic and take deductions off; the Hourly one does the same on the pay for the hours worked. */
 export const STRUCTURES = [
   {
-    name: 'Standard Employee', description: 'House rent and conveyance added to the basic, pension and payroll tax taken off', pay_type: 'monthly',
-    components: ['House Rent Allowance', 'Conveyance Allowance', 'Pension Contribution', 'Payroll Tax'],
+    name: 'Standard Employee', description: 'House rent and conveyance added to the basic, employee PF and professional tax taken off', pay_type: 'monthly',
+    components: ['House Rent Allowance', 'Conveyance Allowance', 'Employee PF', 'Professional Tax'],
   },
   {
     name: 'Senior Employee', description: 'Standard pay plus a performance allowance of 15% of basic', pay_type: 'monthly',
-    components: ['House Rent Allowance', 'Conveyance Allowance', 'Performance Allowance', 'Pension Contribution', 'Payroll Tax'],
+    components: ['House Rent Allowance', 'Conveyance Allowance', 'Performance Allowance', 'Employee PF', 'Professional Tax'],
   },
-  { name: 'Hourly Employee', description: 'Hours worked × the hourly wage, with pension and payroll tax taken off', pay_type: 'hourly', components: ['Pension Contribution', 'Payroll Tax'] },
+  { name: 'Hourly Employee', description: 'Hours worked × the hourly wage, with employee PF and professional tax taken off', pay_type: 'hourly', components: ['Employee PF', 'Professional Tax'] },
 ] as const;
 
 /**

@@ -21,12 +21,13 @@ export async function seed(knex: Knex): Promise<void> {
 
   const employees = await knex('employees as e')
     .leftJoin('employee_work_info as w', 'w.employee_id', 'e.id')
-    .select('e.id', 'e.first_name', 'e.last_name', 'w.date_joining', 'w.department_id', 'w.job_position_id', 'w.job_role_id', 'w.shift_id', 'w.work_type_id')
+    .select('e.id', 'e.first_name', 'e.last_name', 'w.date_joining', 'w.department_id', 'w.job_position_id', 'w.job_role_id', 'w.shift_id', 'w.work_type_id', 'w.employee_type_id')
     .orderBy('e.id');
   if (!employees.length) return;
   const structureIds = new Map((await knex('salary_structures').select('id', 'name')).map((row) => [row.name as string, row.id as number]));
   if (!structureIds.has('Standard Employee')) return;
 
+  const fullTimeIds = new Set((await knex('employee_types').whereRaw("lower(name) in ('full-time', 'full time', 'fulltime')").select('id')).map((row) => row.id as number));
   const today = new Date();
   const lastMonthStart = iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)));
   const lastMonthEnd = addDays(iso(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1))), -1);
@@ -56,6 +57,8 @@ export async function seed(knex: Knex): Promise<void> {
       wage_type: 'monthly', pay_frequency: 'monthly', wage: monthlyBasic, annual_basic: annualBasic, salary_structure_id: structureId, hourly_wage: null,
       department_id: employee.department_id, job_position_id: employee.job_position_id, job_role_id: employee.job_role_id,
       shift_id: employee.shift_id, work_type_id: employee.work_type_id, deduct_leave_from_basic_pay: true,
+      // The company's PF and gratuity are counted in the CTC for Full-Time employees (the form's default); HR can change it per contract.
+      employer_contributions: fullTimeIds.has(employee.employee_type_id as number),
       deduction_for_one_leave_amount: 0, ...lop,
     };
     if (index === 1) rows.push({ ...base, contract_name: `${name} — Night shift`, shift_id: otherShift?.id ?? base.shift_id, work_type_id: otherWorkType?.id ?? base.work_type_id }); // differs from the employee's own
@@ -65,7 +68,7 @@ export async function seed(knex: Knex): Promise<void> {
     } else if (index === 5) rows.push({ ...base, contract_name: `${name} — Fixed term`, contract_status: 'expired', contract_end_date: lastMonthEnd }); // ended with last month: its last payslip is last month's
     else if (index === 7) rows.push({ ...base, contract_name: `${name} — Started last month`, contract_start_date: lastMonthStart > joined ? lastMonthStart : joined });
     else if (index === 9) rows.push({ ...base, contract_name: `${name} — Renewal (draft)`, contract_status: 'draft', contract_start_date: thisMonthStart > joined ? thisMonthStart : joined });
-    else if (index === 12) rows.push({ ...base, contract_name: `${name} — Hourly`, wage_type: 'hourly', wage: 25, hourly_wage: 25, annual_basic: null, salary_structure_id: structureIds.get('Hourly Employee') ?? null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
+    else if (index === 12) rows.push({ ...base, contract_name: `${name} — Hourly`, wage_type: 'hourly', wage: 25, hourly_wage: 25, annual_basic: null, employer_contributions: false, salary_structure_id: structureIds.get('Hourly Employee') ?? null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
     else if (index === 15 && joined <= addMonthsStart(thisMonthStart, -3)) {
       // A three-month fixed term (Sep–Nov): one payslip for each of its months, none after it.
       rows.push({ ...base, contract_name: `${name} — Fixed term (3 months)`, contract_status: 'expired', contract_start_date: addMonthsStart(thisMonthStart, -3), contract_end_date: lastMonthEnd });

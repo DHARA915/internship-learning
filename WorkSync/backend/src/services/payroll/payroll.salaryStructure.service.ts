@@ -7,20 +7,28 @@ import type { SalaryStructure, SalaryStructureDetail, SalaryStructureListItem } 
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { audit, payrollChanged } from './payroll.shared.js';
-import { computeBreakup, type Breakup } from './payroll.breakup.js';
+import { computeYearly, contractMonths, type YearlyCtc } from './payroll.ctc.js';
+import { payrollSettingRepository } from '../../repositories/payroll/payroll.setting.repository.js';
 import { z } from 'zod';
 
 const keys = PERMISSION_KEYS.salaryStructure;
 
-/** The breakup as the API sends it (snake_case like every other response). */
-export const breakupBody = (breakup: Breakup) => ({
-  basic: breakup.basic, allowances: breakup.allowances, deductions: breakup.deductions, gross: breakup.gross, annual_ctc: breakup.annualCtc, lines: breakup.lines,
+/** The yearly CTC as the API sends it (snake_case like every other response). `annual_ctc` is the annualised CTC (monthly CTC × 12). */
+export const ctcBody = (ctc: YearlyCtc) => ({
+  basic: ctc.basic, allowances: ctc.allowances, deductions: ctc.deductions, gross: ctc.gross, net: ctc.net, lines: ctc.lines,
+  employer_lines: ctc.employerLines, employer_total: ctc.employerTotal, monthly_ctc: ctc.monthlyCtc, annual_ctc: ctc.annualisedCtc,
+  contract_total: ctc.contractTotal, contract_months: ctc.months, problem: ctc.problem, warning: ctc.warning,
 });
 
 const previewSchema = z.object({
   annual_basic: z.coerce.number({ error: 'Enter the annual basic salary' }).positive('Enter the annual basic salary').max(99_999_999_999, 'The annual basic salary is too large'),
   structure_id: z.coerce.number().int().positive().nullish().transform((id) => id ?? null),
   component_ids: z.array(z.coerce.number().int().positive()).max(50).default([]),
+  /** The contract's flag: count the company's PF and gratuity in the CTC. */
+  employer_contributions: z.boolean().default(false),
+  /** The contract's dates: the months between them give the contract total (no end date: no total). */
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((date) => date ?? null),
+  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((date) => date ?? null),
 });
 
 async function findOr404(id: number): Promise<SalaryStructure> {
@@ -84,12 +92,13 @@ export const salaryStructureService = {
     const allowed = [keys.view, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit].some((key) => accessService.can(access, key));
     if (!allowed) throw AppError.forbidden();
     const input = previewSchema.parse(body);
-    const monthlyBasic = input.annual_basic / 12;
-    if (input.structure_id) {
-      const structure = await findOr404(input.structure_id);
-      return breakupBody(computeBreakup({ monthlyBasic, components: await repo.lines([structure.id]) }));
-    }
-    return breakupBody(computeBreakup({ monthlyBasic, components: await repo.componentsByIds(input.component_ids) }));
+    const settings = await payrollSettingRepository.get();
+    const components = input.structure_id ? await repo.lines([(await findOr404(input.structure_id)).id]) : await repo.componentsByIds(input.component_ids);
+    return ctcBody(computeYearly({
+      monthlyBasic: input.annual_basic / 12, components, employerContributions: input.employer_contributions,
+      months: input.start_date ? contractMonths(input.start_date, input.end_date) : null,
+      rates: { employerPfPercent: settings.employer_pf_percent, gratuityPercent: settings.gratuity_percent },
+    }));
   },
 
   /** One structure with its components and what uses it. */

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ConfigurationPage from '@/modules/payroll/submodules/configuration/pages/ConfigurationPage';
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 
-const state = vi.hoisted(() => ({ grants: new Set<string>(), save: vi.fn(), settings: { data: { overtime_multiplier: 1.5, updated_at: '' }, isPending: false } }));
+const state = vi.hoisted(() => ({ grants: new Set<string>(), save: vi.fn(), settings: { data: { overtime_multiplier: 1.5, employer_pf_percent: 12, gratuity_percent: 4.81, updated_at: '' }, isPending: false } }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => state.grants.has(key) }) }));
 vi.mock('@/hooks/queries/payroll/useSalaryComponents', () => ({
@@ -46,7 +46,30 @@ describe('Payroll Configuration: Settings tab', () => {
     await userEvent.clear(field);
     await userEvent.type(field, '2');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(state.save).toHaveBeenCalledWith({ overtime_multiplier: 2 }, expect.anything()));
+    await waitFor(() => expect(state.save).toHaveBeenCalledWith({ overtime_multiplier: 2, employer_pf_percent: 12, gratuity_percent: 4.81 }, expect.anything()));
+  });
+
+  it('shows the employer PF and gratuity rates beside the multiplier and saves changed ones as numbers', async () => {
+    render(<ConfigurationPage />);
+    await openSettings();
+    const pf = screen.getByLabelText(/Employer PF/);
+    expect(pf).toHaveValue(12);
+    expect(screen.getByLabelText(/Gratuity/)).toHaveValue(4.81);
+    await userEvent.clear(pf);
+    await userEvent.type(pf, '13.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(state.save).toHaveBeenCalledWith({ overtime_multiplier: 1.5, employer_pf_percent: 13.5, gratuity_percent: 4.81 }, expect.anything()));
+  });
+
+  it('refuses a rate above 100 under its field and sends nothing', async () => {
+    render(<ConfigurationPage />);
+    await openSettings();
+    const gratuity = screen.getByLabelText(/Gratuity/);
+    await userEvent.clear(gratuity);
+    await userEvent.type(gratuity, '101');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/gratuity percent cannot be above 100/)).toBeInTheDocument();
+    expect(state.save).not.toHaveBeenCalled();
   });
 
   it('asks for a valid value under the field and sends nothing', async () => {

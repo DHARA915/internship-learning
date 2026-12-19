@@ -102,7 +102,11 @@ export const contractRepository = {
 
   /** What the employee's work information already says (the contract form starts from it). */
   async workDefaults(employeeId: number): Promise<EmployeeContractDefaults | undefined> {
-    return db('employee_work_info').select('department_id', 'job_position_id', 'job_role_id', 'shift_id', 'work_type_id', 'date_joining').where({ employee_id: employeeId }).first();
+    const row = await db('employee_work_info as w').leftJoin('employee_types as t', 't.id', 'w.employee_type_id')
+      .select('w.department_id', 'w.job_position_id', 'w.job_role_id', 'w.shift_id', 'w.work_type_id', 'w.date_joining', 't.name as employee_type').where({ 'w.employee_id': employeeId }).first();
+    if (!row) return undefined;
+    const { employee_type: employeeType, ...defaults } = row;
+    return { ...defaults, is_full_time: /^full[\s-]?time$/i.test(String(employeeType ?? '').trim()) };
   },
 
   /** The joining date on the employee's work information (a contract can't start before it). */

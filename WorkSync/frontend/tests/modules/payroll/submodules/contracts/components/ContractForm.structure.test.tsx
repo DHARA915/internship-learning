@@ -1,4 +1,4 @@
-import { render as rtlRender, screen, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -7,14 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractForm } from '@/modules/payroll/submodules/contracts/components/ContractForm';
 import type { ContractDetail } from '@/modules/payroll/submodules/contracts/types/contract.types';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), structures: [] as unknown[], preview: undefined as unknown }));
+const state = vi.hoisted(() => ({ create: vi.fn(), structures: [] as unknown[], preview: undefined as unknown, fullTime: true, previewBody: undefined as unknown }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { managers: [{ id: 3, name: 'Daniel Nguyen' }], departments: [], jobPositions: [], jobRoles: [], shifts: [], workTypes: [] } }) }));
 vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
   useSalaryStructureOptions: () => ({ data: state.structures }),
-  useCtcPreview: () => ({ data: state.preview, isFetching: false }),
+  useCtcPreview: (body: unknown) => { state.previewBody = body; return { data: state.preview, isFetching: false }; },
 }));
 vi.mock('@/hooks/queries/payroll/useContracts', () => ({
-  fetchContractDefaults: vi.fn(async () => ({ department_id: null, job_position_id: null, job_role_id: null, shift_id: null, work_type_id: null, date_joining: null })),
+  fetchContractDefaults: vi.fn(async () => ({ department_id: null, job_position_id: null, job_role_id: null, shift_id: null, work_type_id: null, date_joining: null, is_full_time: state.fullTime })),
   useContractMutations: () => ({
     create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, document: { mutateAsync: vi.fn(), isPending: false },
   }),
@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   state.preview = undefined;
+  state.fullTime = true;
   state.structures = [
     { id: 2, name: 'Standard Employee', is_active: true, pay_type: 'monthly' }, { id: 3, name: 'Old Structure', is_active: false, pay_type: 'monthly' },
     { id: 4, name: 'Hourly Employee', is_active: true, pay_type: 'hourly' },
@@ -96,7 +97,7 @@ describe('Contract form: Monthly and Hourly', () => {
 
   it('shows the monthly split under the structure once the annual basic salary and structure are chosen', async () => {
     state.preview = {
-      basic: 25000, allowances: 11600, deductions: 3120, gross: 36600, annual_ctc: 439200,
+      basic: 25000, allowances: 11600, deductions: 3120, gross: 36600, net: 33480, monthly_ctc: 36600, annual_ctc: 439200, employer_lines: [], employer_total: 0, contract_total: null, contract_months: null, problem: null, warning: null,
       lines: [{ kind: 'earning', source: 'basic', name: 'Basic Pay', rule_text: 'Contract basic', amount: 25000 }, { kind: 'earning', source: 'component', name: 'House Rent Allowance', rule_text: '40% of basic', amount: 10000 }],
     };
     render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
@@ -105,6 +106,43 @@ describe('Contract form: Monthly and Hourly', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Standard Employee' }));
     const panel = await screen.findByRole('region', { name: 'Monthly pay' });
     expect(within(panel).getByText('House Rent Allowance')).toBeInTheDocument();
-    expect(within(panel).getByText(/Yearly CTC for information: gross × 12 = 439,200\.00/)).toBeInTheDocument();
+    expect(within(panel).getByText('Annualised CTC')).toBeInTheDocument();
+    expect(within(panel).getByText('439,200.00')).toBeInTheDocument();
+  });
+
+  it('a monthly contract has the Employer contributions box, off until it is chosen; it feeds the preview and the saved payload', async () => {
+    state.structures = [{ id: 2, name: 'Standard Employee', is_active: true, pay_type: 'monthly' }];
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    const box = screen.getByRole('checkbox', { name: /Employer contributions \(PF and gratuity\) in CTC/ });
+    expect(box).not.toBeChecked();
+    await userEvent.type(screen.getByLabelText(/^Annual Basic Salary/), '300000');
+    await openStructures();
+    await userEvent.click(await screen.findByRole('option', { name: 'Standard Employee' }));
+    await userEvent.click(box);
+    expect(box).toBeChecked();
+    expect(state.previewBody).toMatchObject({ annual_basic: 300000, structure_id: 2, employer_contributions: true });
+  });
+
+  it('picking a Full-Time employee ticks the box by default; another type leaves it unticked', async () => {
+    const { unmount } = render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Employer contributions/ })).toBeChecked());
+    unmount();
+    sessionStorage.clear();
+    state.fullTime = false;
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: /Employer contributions/ }));
+    expect(screen.getByRole('checkbox', { name: /Employer contributions/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Employer contributions/ })).not.toBeChecked());
+  });
+
+  it('an hourly contract has no Employer contributions box', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Wage Type/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Hourly' }));
+    expect(screen.queryByRole('checkbox', { name: /Employer contributions/ })).not.toBeInTheDocument();
   });
 });

@@ -34,6 +34,7 @@ const HELP = {
   start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
   end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
+  employerContributions: 'Count the company’s PF and gratuity (rates in Payroll → Configuration → Settings) in the CTC. It is on by default for a Full-Time employee; change it per contract. Take-home pay never changes with it.',
   structure: 'Says which allowances are added to the basic and which deductions are taken off. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
   lop: 'Take unpaid leave and absent days off the pay on the payslip.',
   daily: 'Work out the amount for one leave day from the pay below. Turn off to use a fixed amount instead.',
@@ -92,6 +93,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       const set = (name: Path, value: string | number | null) => setValue(name, value === null ? '' : String(value), { shouldDirty: true });
       set('department_id', info.department_id); set('job_position_id', info.job_position_id); set('job_role_id', info.job_role_id);
       set('shift_id', info.shift_id); set('work_type_id', info.work_type_id);
+      setValue('employer_contributions', info.is_full_time, { shouldDirty: true });
       if (info.date_joining) set('contract_start_date', firstOfMonth(info.date_joining));
       if (!form.getValues('contract_name')) set('contract_name', `${label} — ${(info.date_joining ?? form.getValues('contract_start_date')).slice(0, 4)}`);
     } catch (error) { toast.error((error as Error).message); }
@@ -102,7 +104,10 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const endDate = watch('contract_end_date');
   const annualBasic = watch('annual_basic');
   const structureId = watch('salary_structure_id');
-  const previewBody = useMemo(() => (!hourly && Number(annualBasic) > 0 && structureId ? { annual_basic: Number(annualBasic), structure_id: Number(structureId) } : null), [hourly, annualBasic, structureId]);
+  const employerContributions = watch('employer_contributions');
+  const previewBody = useMemo(() => (!hourly && Number(annualBasic) > 0 && structureId
+    ? { annual_basic: Number(annualBasic), structure_id: Number(structureId), employer_contributions: employerContributions, start_date: startDate || null, end_date: endDate || null } : null),
+  [hourly, annualBasic, structureId, employerContributions, startDate, endDate]);
   const preview = useCtcPreview(previewBody);
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
@@ -215,6 +220,10 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
             ? text('hourly_wage', `Hourly Wage (${WAGE_UNIT.hourly})`, { required: true, help: HELP.hourly, type: 'number', placeholder: 'Hourly Wage' })
             : text('annual_basic', `Annual Basic Salary (${WAGE_UNIT.monthly})`, { required: true, help: HELP.annual, type: 'number', placeholder: 'Annual Basic Salary' })}
           {select('salary_structure_id', 'Salary Structure', options.structures, { required: !hourly, help: HELP.structure })}
+          {!hourly && (
+            <FormField type="checkbox" look="detail" id="c-employer_contributions" name="employer_contributions" label="Employer contributions (PF and gratuity) in CTC" help={HELP.employerContributions} className="sm:col-span-2"
+              value={employerContributions} onChange={(value) => setValue('employer_contributions', !!value, { shouldDirty: true })} />
+          )}
           {!hourly && <BreakupPanel className="sm:col-span-2" breakup={previewBody ? preview.data : undefined} loading={preview.isFetching} />}
           {select('department_id', 'Department', options.departments, { required: true, clears: ['job_position_id', 'job_role_id'] })}
           {select('job_position_id', 'Job Position', options.positions, { required: true, clears: ['job_role_id'] })}

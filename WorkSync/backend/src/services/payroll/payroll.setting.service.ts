@@ -19,9 +19,11 @@ export const payrollSettingService = {
     accessService.require(actor.access, keys.edit);
     const input = payrollSettingSchema.parse(body);
     const before = await repo.get();
-    await repo.update(input.overtime_multiplier, actor.userId);
-    await audit(actor, 'setting', 'update', 1, { overtime_multiplier: { from: before.overtime_multiplier, to: input.overtime_multiplier } });
+    await repo.update(input, actor.userId);
+    const after = await repo.get();
+    const changed = (['overtime_multiplier', 'employer_pf_percent', 'gratuity_percent'] as const).filter((field) => before[field] !== after[field]);
+    await audit(actor, 'setting', 'update', 1, Object.fromEntries(changed.map((field) => [field, { from: before[field], to: after[field] }])));
     payrollChanged();
-    return repo.get();
+    return after;
   },
 };

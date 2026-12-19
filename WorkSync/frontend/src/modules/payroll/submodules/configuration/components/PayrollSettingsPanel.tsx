@@ -13,7 +13,7 @@ import { ControlledField, setServerErrors } from '@/components/common/form-field
 import { OVERTIME_MULTIPLIER_MAX, OVERTIME_MULTIPLIER_MIN, payrollSettingSchema, type PayrollSettingValues } from '../schemas/payrollSetting.schema';
 
 /**
- * Payroll → Configuration → Settings tab: choices that apply to every payslip. Today that is the overtime multiplier.
+ * Payroll → Configuration → Settings tab: choices that apply to every payslip. The overtime multiplier, and the company's PF and gratuity rates used for the CTC of contracts that count them.
  * The HR executive reads it; the HR manager and Admin change it. An edit-only form, so it keeps no draft.
  */
 export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
@@ -23,12 +23,12 @@ export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
   const save = usePayrollSettingsMutation();
   useLiveRefresh(LIVE_TOPICS.payroll, queryKeys.payroll.settings(), true);
   const { control, handleSubmit, reset, setError } = useForm<PayrollSettingValues>({
-    resolver: zodResolver(payrollSettingSchema), defaultValues: { overtime_multiplier: '' }, mode: 'onTouched',
+    resolver: zodResolver(payrollSettingSchema), defaultValues: { overtime_multiplier: '', employer_pf_percent: '', gratuity_percent: '' }, mode: 'onTouched',
   });
-  useEffect(() => { if (settings.data) reset({ overtime_multiplier: String(settings.data.overtime_multiplier) }); }, [settings.data, reset]);
+  useEffect(() => { if (settings.data) reset({ overtime_multiplier: String(settings.data.overtime_multiplier), employer_pf_percent: String(settings.data.employer_pf_percent), gratuity_percent: String(settings.data.gratuity_percent) }); }, [settings.data, reset]);
 
   const submit = handleSubmit((values) => {
-    save.mutate({ overtime_multiplier: Number(values.overtime_multiplier) }, {
+    save.mutate({ overtime_multiplier: Number(values.overtime_multiplier), employer_pf_percent: Number(values.employer_pf_percent), gratuity_percent: Number(values.gratuity_percent) }, {
       onSuccess: () => toast.success('Payroll settings saved. They apply to payslips made from now on.'),
       onError: (error) => { setServerErrors(error, setError); toast.error(error.message); },
     });
@@ -50,6 +50,12 @@ export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
             <ControlledField control={control} name="overtime_multiplier" type="number" id="ps-overtime" label="Overtime Pay Multiplier" required disabled={!canEdit}
               min={OVERTIME_MULTIPLIER_MIN} max={OVERTIME_MULTIPLIER_MAX} step={0.01} placeholder="1.5"
               helperText="Approved overtime hours are paid at the hourly rate × this number (basic ÷ working days ÷ shift hours). 1.5 means time and a half. From 1 to 5." />
+            <ControlledField control={control} name="employer_pf_percent" type="number" id="ps-employer-pf" label="Employer PF (% of basic)" required disabled={!canEdit}
+              min={0} max={100} step={0.01} placeholder="12"
+              helperText="The company's PF, counted in the CTC of a contract whose Employer contributions box is ticked. It never lowers take-home pay. From 0 to 100." />
+            <ControlledField control={control} name="gratuity_percent" type="number" id="ps-gratuity" label="Gratuity (% of basic)" required disabled={!canEdit}
+              min={0} max={100} step={0.01} placeholder="4.81"
+              helperText="Gratuity set aside by the company, counted in the CTC the same way. About 4.81% of basic. From 0 to 100." />
             {canEdit && <div className="flex justify-end"><Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button></div>}
           </form>
         )}

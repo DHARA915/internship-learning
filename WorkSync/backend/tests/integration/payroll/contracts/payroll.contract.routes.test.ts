@@ -184,7 +184,7 @@ describe('/api/contracts', () => {
   });
 
   it('returns the work information that pre-fills a contract', async () => {
-    repo.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, shift_id: 3, work_type_id: 4, date_joining: '2024-01-01' });
+    repo.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, shift_id: 3, work_type_id: 4, date_joining: '2024-01-01', is_full_time: true });
     const res = await (await signedIn()).get('/api/contracts/employee-defaults?employee_id=3');
     expect(res.status).toBe(200);
     expect(res.body.defaults.shift_id).toBe(3);

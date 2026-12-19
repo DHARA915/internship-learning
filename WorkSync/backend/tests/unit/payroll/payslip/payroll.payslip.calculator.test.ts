@@ -42,7 +42,7 @@ beforeEach(() => {
   leaveRepo.holidaysForAll.mockResolvedValue([]);
   leave.daysBetween.mockResolvedValue([]);
   vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map());
-  vi.mocked(payrollSettingRepository.get).mockResolvedValue({ overtime_multiplier: 1.5, updated_at: '' });
+  vi.mocked(payrollSettingRepository.get).mockResolvedValue({ overtime_multiplier: 1.5, employer_pf_percent: 12, gratuity_percent: 4.81, updated_at: '' });
   vi.mocked(salaryStructureRepository.lines).mockResolvedValue([]);
   vi.mocked(salaryStructureRepository.findById).mockResolvedValue({ id: 1, name: 'Standard', description: null, pay_type: 'monthly', is_active: true, created_at: '', updated_at: '' });
 });

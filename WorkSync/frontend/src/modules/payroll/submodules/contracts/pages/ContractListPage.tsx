@@ -71,7 +71,10 @@ export default function ContractListPage() {
   const viewedData = viewed.data;
   // The Components tab shows what the contract's salary structure adds to and takes from its wage on every payslip.
   const structure = useSalaryStructure(viewedData?.salary_structure_id ?? null);
-  const monthlySplit = useCtcPreview(viewedData && viewedData.wage_type === 'monthly' && viewedData.annual_basic && viewedData.salary_structure_id ? { annual_basic: viewedData.annual_basic, structure_id: viewedData.salary_structure_id } : null);
+  const monthlySplit = useCtcPreview(viewedData && viewedData.wage_type === 'monthly' && viewedData.annual_basic && viewedData.salary_structure_id ? {
+    annual_basic: viewedData.annual_basic, structure_id: viewedData.salary_structure_id, employer_contributions: viewedData.employer_contributions,
+    start_date: viewedData.contract_start_date, end_date: viewedData.contract_end_date,
+  } : null);
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;

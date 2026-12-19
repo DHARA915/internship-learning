@@ -170,7 +170,7 @@ describe('Payroll allowances and deductions: rules', () => {
     const agent = await signedIn();
     const refused = await agent.post(URL).send({ name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_ctc', value: 5 });
     expect(refused.status).toBe(422);
-    expect(refused.body.errors.calc_type).toBeDefined();
+    expect(refused.body.errors.calc_type).toMatch(/circular/);
     expect((await agent.post(URL).send({ name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 15 })).status).toBe(201);
     expect((await agent.post(URL).send({ name: 'Too much', kind: 'allowance', calc_type: 'percent_of_basic', value: 150 })).body.errors.value).toMatch(/at most 100/);
   });

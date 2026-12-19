@@ -37,6 +37,8 @@ export const contractSchema = z.object({
   annual_basic: optAmount('annual basic salary'),
   hourly_wage: optAmount('hourly wage'),
   salary_structure_id: optId,
+  // Monthly only: are the company's PF and gratuity counted in the CTC? (The rates are in the payroll settings; take-home never changes with it.)
+  employer_contributions: z.boolean().default(false),
   department_id: requiredId('department'),
   job_position_id: requiredId('job position'),
   job_role_id: optId,
@@ -72,6 +74,8 @@ export const contractSchema = z.object({
     // `wage` is the monthly pay figure the lists show: the hourly wage, or the monthly basic (annual ÷ 12).
     wage: (hourly ? item.hourly_wage : Math.round(((item.annual_basic ?? 0) / 12) * 100) / 100) as number,
     annual_basic: hourly ? null : item.annual_basic,
+    // An hourly contract has no fixed monthly pay to add the company's share to.
+    employer_contributions: hourly ? false : item.employer_contributions,
     pay_frequency: 'monthly' as const,
     // What does not apply is stored as its neutral value, so a payslip never reads a setting that is switched off.
     hourly_wage: hourly ? item.hourly_wage : null,

@@ -70,6 +70,24 @@ describe('A contract and its salary structure', () => {
     expect(contracts.create).not.toHaveBeenCalled();
   });
 
+  it('keeps the employer-contributions flag on a Monthly contract, and never on an Hourly one', async () => {
+    const agent = await signedIn();
+    await agent.post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2, employer_contributions: true });
+    expect(contracts.create).toHaveBeenLastCalledWith(expect.objectContaining({ employer_contributions: true }));
+    await agent.post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
+    expect(contracts.create).toHaveBeenLastCalledWith(expect.objectContaining({ employer_contributions: false }));
+    await agent.post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', hourly_wage: 25, annual_basic: null, salary_structure_id: '', employer_contributions: true });
+    expect(contracts.create).toHaveBeenLastCalledWith(expect.objectContaining({ employer_contributions: false }));
+  });
+
+  it('refuses a structure whose deductions are more than the gross pay: take-home would be negative', async () => {
+    structures.lines.mockResolvedValue([{ structure_id: 2, component_id: 1, name: 'Big Deduction', kind: 'deduction', calc_type: 'fixed', value: 20000, component_active: true }]);
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, salary_structure_id: 2 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.salary_structure_id).toMatch(/more than the gross pay/);
+    expect(contracts.create).not.toHaveBeenCalled();
+  });
+
   it('an Hourly contract may have no structure', async () => {
     expect((await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, wage_type: 'hourly', hourly_wage: 25, annual_basic: null, salary_structure_id: '' })).status).toBe(201);
     expect(contracts.create).toHaveBeenCalledWith(expect.objectContaining({ salary_structure_id: null, annual_basic: null }));

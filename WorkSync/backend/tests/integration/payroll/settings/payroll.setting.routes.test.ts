@@ -29,7 +29,7 @@ async function signedIn(...keys: string[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  repo.get.mockResolvedValue({ overtime_multiplier: 1.5, updated_at: '2027-02-06T09:00:00.000Z' });
+  repo.get.mockResolvedValue({ overtime_multiplier: 1.5, employer_pf_percent: 12, gratuity_percent: 4.81, updated_at: '2027-02-06T09:00:00.000Z' });
 });
 
 describe('/api/payroll/settings', () => {
@@ -51,7 +51,22 @@ describe('/api/payroll/settings', () => {
   it('saves a valid multiplier', async () => {
     const res = await (await signedIn('payroll.payroll_setting.edit')).put(URL).send({ overtime_multiplier: '2.25' });
     expect(res.status).toBe(200);
-    expect(repo.update).toHaveBeenCalledWith(2.25, 5);
+    expect(repo.update).toHaveBeenCalledWith({ overtime_multiplier: 2.25 }, 5);
+  });
+
+  it('shows and saves the employer PF and gratuity rates beside the multiplier', async () => {
+    const agent = await signedIn('payroll.payroll_setting.view', 'payroll.payroll_setting.edit');
+    expect((await agent.get(URL)).body).toMatchObject({ employer_pf_percent: 12, gratuity_percent: 4.81 });
+    const res = await agent.put(URL).send({ overtime_multiplier: 1.5, employer_pf_percent: '13.5', gratuity_percent: 0 });
+    expect(res.status).toBe(200);
+    expect(repo.update).toHaveBeenCalledWith({ overtime_multiplier: 1.5, employer_pf_percent: 13.5, gratuity_percent: 0 }, 5);
+  });
+
+  it.each([[{ employer_pf_percent: 101 }, /above 100/], [{ gratuity_percent: -1 }, /below 0/], [{ employer_pf_percent: 4.811 }, /2 decimals/], [{ gratuity_percent: 'abc' }, /number/]])('refuses the rate %j with a clear message', async (rate, message) => {
+    const res = await (await signedIn('payroll.payroll_setting.edit')).put(URL).send({ overtime_multiplier: 1.5, ...rate });
+    expect(res.status).toBe(422);
+    expect(JSON.stringify(res.body)).toMatch(message);
+    expect(repo.update).not.toHaveBeenCalled();
   });
 
   it.each([[0.5, /below 1/], [6, /above 5/], [1.234, /2 decimals/], ['abc', /number/]])('refuses %s with a clear message', async (value, message) => {

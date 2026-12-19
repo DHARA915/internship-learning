@@ -4,8 +4,8 @@ const COMPONENTS = [
   { name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, description: '40% of basic pay' },
   { name: 'Conveyance Allowance', kind: 'allowance', calc_type: 'fixed', value: 1600, description: 'Fixed monthly amount' },
   { name: 'Performance Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 15, description: '15% of basic pay' },
-  { name: 'Pension Contribution', kind: 'deduction', calc_type: 'percent_of_basic', value: 12, description: '12% of basic pay' },
-  { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120, description: 'Fixed monthly amount' },
+  { name: 'Employee PF', kind: 'deduction', calc_type: 'percent_of_basic', value: 12, description: '12% of basic pay' },
+  { name: 'Professional Tax', kind: 'deduction', calc_type: 'fixed', value: 120, description: 'Fixed monthly amount' },
 ];
 
 /** Standard allowances and deductions (development only). One that already exists (same kind and name, capitals ignored) is left as it is, so ones edited in the app are never touched. */
