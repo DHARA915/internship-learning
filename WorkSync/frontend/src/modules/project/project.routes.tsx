@@ -4,9 +4,15 @@ import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 /** Project module base route: /project/*. */
 export const projectRoutes: RouteObject = {
   path: 'project',
-  handle: { crumb: 'Project', to: '/project/projects' },
+  handle: { crumb: 'Project', to: '/project/dashboard' },
   children: [
-    { index: true, element: <Navigate to="projects" replace /> },
+    { index: true, element: <Navigate to="dashboard" replace /> },
+    // Project → Dashboard: /project/dashboard
+    {
+      path: 'dashboard',
+      lazy: async () => ({ Component: (await import('./submodules/dashboard/pages/ProjectDashboardPage')).default }),
+      handle: { crumb: 'Dashboard', to: '/project/dashboard', permission: P.projectDashboard.view },
+    },
     // Project → Projects: /project/projects
     {
       path: 'projects',

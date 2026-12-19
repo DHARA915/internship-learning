@@ -8,3 +8,5 @@ export { milestoneService } from './submodules/milestones/services/milestone.ser
 export type { Milestone, MilestoneCreateBody, MilestonePage, MilestoneParams, MilestoneStatus, MilestoneUpdateBody } from './submodules/milestones/types/milestone.types';
 export { timesheetService } from './submodules/timesheets/services/timesheet.service';
 export type { Timesheet, TimesheetCreateBody, TimesheetPage, TimesheetParams, TimesheetUpdateBody } from './submodules/timesheets/types/timesheet.types';
+export { projectDashboardService } from './submodules/dashboard/services/dashboard.service';
+export type { ProjectDashboard } from './submodules/dashboard/types/dashboard.types';

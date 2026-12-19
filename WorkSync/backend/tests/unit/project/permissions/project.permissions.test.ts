@@ -9,7 +9,7 @@ describe('project permissions', () => {
     const keys = MODULES.map((moduleEntry) => moduleEntry.key);
     expect(keys.indexOf('project')).toBe(keys.indexOf('recruitment') + 1);
     const features = FEATURES.filter((featureDef) => featureDef.module === 'project').map((featureDef) => featureDef.feature);
-    expect(features).toEqual(['project', 'task', 'milestone', 'timesheet']);
+    expect(features).toEqual(['dashboard', 'project', 'task', 'milestone', 'timesheet']);
   });
 
   it('an employee only views the projects and milestones they are a member of, may create and edit their tasks, and fully manages their own timesheet entries', () => {
@@ -29,9 +29,10 @@ describe('project permissions', () => {
     });
   });
 
-  it('an HR executive manages every project, task, milestone and timesheet entry company-wide, but cannot delete any of them', () => {
+  it('an HR executive manages every project, task, milestone and timesheet entry company-wide, sees the Dashboard, but cannot delete any of them', () => {
     const executive = Object.fromEntries(projectGrants('hr_executive'));
     expect(executive).toEqual({
+      'project.dashboard.view': 'all',
       'project.project.view': 'all', 'project.project.create': 'all', 'project.project.edit': 'all',
       'project.task.view': 'all', 'project.task.create': 'all', 'project.task.edit': 'all',
       'project.milestone.view': 'all', 'project.milestone.create': 'all', 'project.milestone.edit': 'all',

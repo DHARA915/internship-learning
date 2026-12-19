@@ -117,6 +117,7 @@ export const PERMISSIONS = {
   skillZone: { view: 'recruitment.skill_zone.view', create: 'recruitment.skill_zone.create', edit: 'recruitment.skill_zone.edit', delete: 'recruitment.skill_zone.delete' },
   recruitmentConfig: { view: 'recruitment.recruitment_config.view', create: 'recruitment.recruitment_config.create', edit: 'recruitment.recruitment_config.edit', delete: 'recruitment.recruitment_config.delete' },
   /** Project (mirrors the backend registry; a backend test checks every key exists). */
+  projectDashboard: { view: 'project.dashboard.view' },
   project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
   task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
   milestone: { view: 'project.milestone.view', create: 'project.milestone.create', edit: 'project.milestone.edit', delete: 'project.milestone.delete' },

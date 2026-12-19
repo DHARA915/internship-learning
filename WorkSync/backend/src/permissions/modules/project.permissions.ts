@@ -3,6 +3,7 @@ import { grant, moduleHelpers, type ModuleDef } from '../permission.types.js';
 const { features, feature, keysOf } = moduleHelpers('project');
 
 // Rows of the role editor, in sidebar order. Each submodule adds its own rows here as it is built.
+feature('Dashboard', 'dashboard', 'Project Dashboard (active projects, tasks, hours logged, upcoming milestones)', ['view']);
 feature('Project', 'project', 'Projects (own = projects you are a member of; a manager also edits its members)', ['view', 'create', 'edit', 'delete']);
 feature('Tasks', 'task', 'Tasks and Subtasks (own = tasks in the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
 feature('Milestones', 'milestone', 'Milestones (own = milestones of the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
@@ -10,6 +11,7 @@ feature('Timesheets', 'timesheet', 'Timesheets (own = your own logged hours; HR 
 
 /** Typed keys used by routes and services, e.g. PROJECT_KEYS.project.create → 'project.project.create'. */
 const PROJECT_KEYS = {
+  projectDashboard: { view: 'project.dashboard.view' },
   project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
   task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
   milestone: { view: 'project.milestone.view', create: 'project.milestone.create', edit: 'project.milestone.edit', delete: 'project.milestone.delete' },
@@ -28,6 +30,10 @@ const PROJECT_KEYS = {
  * Timesheets: "own" always means "the entries I logged myself" (scoped by `employee_id`, not project membership) — an employee and a reporting
  * manager see and manage only their own logged hours, whatever project they are in; cross-project totals belong to the Dashboard, not this list.
  * HR holds "all" scope for company-wide correction and oversight.
+ *
+ * Dashboard: company-wide operational overview for HR only (no "own" grant, so there is no view toggle, same as the Recruitment dashboard) —
+ * every number on it (active projects, tasks, overdue tasks, hours logged) is already visible per-project on the other pages; the Dashboard
+ * just totals them for HR, not a second personal view of data an employee or manager already sees in Projects/Tasks/Milestones/Timesheets.
  */
 export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   key: 'project',
@@ -37,7 +43,7 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   defaultGrants: {
     employee: grant('own', [...keysOf('project', ['view']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view']), ...keysOf('timesheet')]),
     reporting_manager: grant('own', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
-    hr_executive: grant('all', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view', 'create', 'edit']), ...keysOf('timesheet', ['view', 'create', 'edit'])]),
-    hr_manager: grant('all', [...keysOf('project'), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
+    hr_executive: grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view', 'create', 'edit']), ...keysOf('timesheet', ['view', 'create', 'edit'])]),
+    hr_manager: grant('all', [...keysOf('dashboard'), ...keysOf('project'), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
   },
 };

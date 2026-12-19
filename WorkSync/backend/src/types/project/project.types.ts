@@ -79,3 +79,16 @@ export interface Timesheet {
   note: string | null;
   created_at: string;
 }
+
+/** Project → Dashboard: active projects, tasks, hours logged, the task-status breakdown and the lists below. Company-wide, HR only. */
+export interface ProjectDashboard {
+  today: string;
+  projects: { active: number; total: number };
+  tasks: { total: number; done: number };
+  overdue_tasks: number;
+  hours_logged: { this_month: number; total: number };
+  task_status: { status: TaskStatus; count: number }[];
+  year: { year: number; hours_by_month: { month: number; hours: number }[] };
+  upcoming_milestones: { id: number; title: string; project_title: string; due_date: string }[];
+  overdue_task_list: { id: number; title: string; project_title: string; due_date: string }[];
+}

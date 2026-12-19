@@ -132,6 +132,7 @@ export const queryKeys = {
     timesheets: (params: object) => [...queryKeys.project.all, 'timesheets', params] as const,
     timesheet: (id: number) => [...queryKeys.project.all, 'timesheet', id] as const,
     timesheetUsage: (id: number) => [...queryKeys.project.all, 'timesheet-usage', id] as const,
+    dashboard: () => [...queryKeys.project.all, 'dashboard'] as const,
   },
   assets: {
     all: ['assets'] as const,

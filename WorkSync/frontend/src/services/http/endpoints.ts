@@ -178,6 +178,7 @@ export const endpoints = {
     timesheetUsage: (id: number) => `/project/timesheets/${id}/usage`,
     taskSubtasks: (taskId: number) => `/project/tasks/${taskId}/subtasks`,
     taskSubtask: (subtaskId: number) => `/project/tasks/subtasks/${subtaskId}`,
+    dashboard: '/project/dashboard',
   },
   assets: {
     categories: '/assets/categories',
