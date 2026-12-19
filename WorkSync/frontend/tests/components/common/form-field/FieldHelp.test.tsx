@@ -4,13 +4,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { FormField } from '@/components/common/form-field';
 
 describe('field help icon', () => {
-  it('shows what the field means on hover and does not send the person into the input when clicked', async () => {
+  it('shows what the field means on hover, in full, and does not send the person into the input when clicked', async () => {
     render(<FormField type="text" id="wage" name="wage" label="Annual CTC" help="The yearly cost to company." value="" onChange={vi.fn()} />);
     const icon = screen.getByRole('img', { name: 'The yearly cost to company.' });
     await userEvent.hover(icon);
-    expect(icon).toHaveTextContent('The yearly cost to company.');
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('The yearly cost to company.');
     await userEvent.click(icon);
     expect(screen.getByRole('textbox')).not.toHaveFocus();
+  });
+
+  it('Tab goes from field to field: the help icon is not a tab stop, so no field shows its help just by being reached', async () => {
+    render(<><FormField type="text" id="first" name="first" label="First" help="First help." value="" onChange={vi.fn()} /><FormField type="text" id="second" name="second" label="Second" help="Second help." value="" onChange={vi.fn()} /></>);
+    await userEvent.tab();
+    const [first, second] = screen.getAllByRole('textbox');
+    expect(first).toHaveFocus();
+    await userEvent.tab();
+    expect(second).toHaveFocus();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });
 

@@ -69,6 +69,17 @@ describe('Create / update a salary structure', () => {
     expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
   });
 
+  it('the heading box is ticked only while every shown component is ticked, never for just some', async () => {
+    render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
+    const all = screen.getByRole('checkbox', { name: 'Select all shown components' });
+    await tick('House Rent Allowance');
+    expect(all).not.toBeChecked();
+    await userEvent.click(all);
+    expect(all).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Use House Rent Allowance' }));
+    expect(all).not.toBeChecked();
+  });
+
   it('a structure with no components is allowed', async () => {
     render(<SalaryStructureFormDialog target={{ mode: 'create' }} onClose={state.onClose} />);
     await userEvent.type(screen.getByLabelText(/^Name/), 'Basic only');

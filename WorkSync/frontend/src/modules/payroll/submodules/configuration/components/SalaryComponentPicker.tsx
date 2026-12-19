@@ -18,7 +18,7 @@ interface SalaryComponentPickerProps {
   error?: string;
 }
 
-/** The allowances and deductions a structure can use, as a checklist: search by name, filter by type, tick one, or tick the heading box to select / clear everything shown. */
+/** The allowances and deductions a structure can use, as a checklist: search by name, filter by type, tick one, or tick the heading box to select / clear everything shown (it is ticked only while everything shown is ticked). */
 export function SalaryComponentPicker({ components, value, onChange, error }: SalaryComponentPickerProps) {
   const [searchText, setSearchText] = useState('');
   const [kind, setKind] = useState('');
@@ -33,8 +33,7 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
 
   const toggle = (id: string) => onChange(chosen.has(id) ? value.filter((entry) => entry !== id) : [...value, id]);
   const shownIds = shown.map((component) => String(component.id));
-  const shownChosen = shownIds.filter((id) => chosen.has(id)).length;
-  const allShown = shownIds.length > 0 && shownChosen === shownIds.length;
+  const allShown = shownIds.length > 0 && shownIds.every((id) => chosen.has(id));
   // One box for the whole list: all ticked clears what is shown, otherwise it ticks what is shown (components hidden by the search keep their state).
   const toggleShown = () => onChange(allShown ? value.filter((id) => !shownIds.includes(id)) : [...new Set([...value, ...shownIds])]);
 
@@ -49,7 +48,7 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
       </div>
       <div className="max-h-72 overflow-y-auto rounded-md border border-border">
         <div className={`${GRID} sticky top-0 border-b border-border bg-muted py-2 text-xs font-semibold uppercase text-text-soft`}>
-          <FormField type="checkbox" name="component-all" aria-label="Select all shown components" indeterminate={shownChosen > 0 && !allShown} disabled={!shown.length}
+          <FormField type="checkbox" name="component-all" aria-label="Select all shown components" disabled={!shown.length}
             value={allShown} onChange={toggleShown} />
           <span>Component</span><span>Type</span><span>Calculation</span>
         </div>

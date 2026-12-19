@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import * as Tooltip from '@radix-ui/react-tooltip';
 import { Info } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Label } from '@/components/ui/label';
@@ -24,13 +25,25 @@ interface FieldWrapperProps {
 /** Label (+ required star, help icon) above the control, error / helper text below. Shared by every field. */
 export function FieldWrapper({ id, label, required, error, helperText, help, showError = true, look = 'form', className, children }: FieldWrapperProps) {
   const star = required && <span className={cn('text-primary', look !== 'detail' && 'ml-0.5')}>*</span>;
-  // Hover or keyboard focus shows what the field means. A click must not send the person into the input (the icon sits inside the label), so it is swallowed.
+  // Hover shows what the field means, in a portal so no dialog edge cuts it. The icon is not a tab stop: Tab goes from field to field and never opens another field's help. A click must not send the person into the input (the icon sits inside the label), so it is swallowed.
   const helpIcon = help && (
-    <span role="img" aria-label={help} tabIndex={0} onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}
-      className="group relative ml-1 inline-flex cursor-help align-[-2px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground">
-      <Info className="size-3.5" />
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-full left-1/2 z-[100] mb-1.5 hidden w-60 -translate-x-1/2 rounded-md border border-border bg-popover px-2.5 py-2 text-left text-xs font-normal normal-case leading-snug text-foreground shadow-pop group-hover:block group-focus-visible:block">{help}</span>
-    </span>
+    <Tooltip.Provider delayDuration={150}>
+      <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+          <span role="img" aria-label={help} onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}
+            className="ml-1 inline-flex cursor-help align-[-2px] text-muted-foreground outline-none hover:text-foreground">
+            <Info className="size-3.5" />
+          </span>
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Content side="top" align="center" sideOffset={6} collisionPadding={12}
+            className="z-[200] max-w-xs rounded-md border border-border bg-popover px-2.5 py-2 text-left text-xs font-normal normal-case leading-snug text-foreground shadow-pop">
+            {help}
+            <Tooltip.Arrow className="fill-popover" />
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    </Tooltip.Provider>
   );
   return (
     <div className={cn(fieldLookVariants({ look }), className)}>

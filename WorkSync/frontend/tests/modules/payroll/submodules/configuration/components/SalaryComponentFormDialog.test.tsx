@@ -41,6 +41,15 @@ describe('Create / update an allowance or deduction', () => {
     );
   });
 
+  it('changing the calculation clears the typed amount or percent, so a fixed price never stays as a percentage', async () => {
+    render(<SalaryComponentFormDialog target={{ mode: 'edit', row: {
+      id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, description: null, is_active: true, created_at: '', updated_at: '',
+    } }} onClose={state.onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Calculation/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Fixed amount' }));
+    expect(screen.getByLabelText(/^Amount/)).toHaveValue(null);
+  });
+
   it('edit opens filled in, keeps the type fixed and shows the example for a percent', () => {
     render(<SalaryComponentFormDialog target={{ mode: 'edit', row: {
       id: 1, name: 'House Rent Allowance', kind: 'allowance', calc_type: 'percent_of_basic', value: 40, description: null, is_active: true, created_at: '', updated_at: '',

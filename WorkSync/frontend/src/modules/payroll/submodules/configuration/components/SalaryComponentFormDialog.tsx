@@ -27,7 +27,7 @@ function example(calcType: SalaryComponentValues['calc_type'], value: string) {
 
 /** Create and edit an allowance or deduction. The type is chosen from the tab you add from and can't change afterwards. */
 export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryComponentFormTarget; onClose: () => void }) {
-  const { control, handleSubmit, reset, setError, applyDraft, clearDraft } = useDraftForm<SalaryComponentValues>(
+  const { control, handleSubmit, reset, setError, setValue, clearErrors, applyDraft, clearDraft } = useDraftForm<SalaryComponentValues>(
     { resolver: zodResolver(salaryComponentSchema), defaultValues: emptyValues('allowance') }, { key: target?.mode === 'create' ? `salary-component-${target.kind}` : null },
   );
   const [calcType, value] = useWatch({ control, name: ['calc_type', 'value'] });
@@ -65,7 +65,8 @@ export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryC
           <ControlledField control={control} name="name" type="text" id="sc-name" label="Name" required maxLength={100} placeholder="House Rent Allowance" />
           <ControlledField control={control} name="kind" type="select" id="sc-kind" label="Type" required clearable={false} disabled options={KIND_OPTIONS}
             helperText={editing ? "The type can't change after it is created." : 'Set by the tab you added from.'} />
-          <ControlledField control={control} name="calc_type" type="select" id="sc-calc" label="Calculation" required clearable={false} options={CALC_OPTIONS} />
+          <ControlledField control={control} name="calc_type" type="select" id="sc-calc" label="Calculation" required clearable={false} options={CALC_OPTIONS}
+            onValueChange={() => { setValue('value', ''); clearErrors('value'); }} />
           <ControlledField control={control} name="value" type="number" id="sc-value" label={calcType === 'percent_of_basic' ? 'Percent of Basic Pay' : 'Amount'} required
             min={0} max={calcType === 'fixed' ? undefined : 100} step={0.01} helperText={example(calcType, value)} />
           <ControlledField control={control} name="description" type="textarea" id="sc-description" label="Description" rows={3} maxLength={255} className="sm:col-span-2" />
