@@ -15,8 +15,9 @@ async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: nu
 
 /**
  * Project demo data (development only): three projects covering every status and both member roles — one ongoing with a manager and
- * members, one on hold, one already completed — so the Projects list and the role scopes ("own" for the manager, HR seeing all) have
- * something real to show. Written only while there are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
+ * members, one on hold, one already completed — with tasks of every status and priority (some with subtasks) and milestones of every
+ * status, so the Projects, Tasks, Board and Milestones lists and the role scopes ("own" for the manager, HR seeing all) have something
+ * real to show. Written only while there are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
  */
 export async function seed(knex: Knex): Promise<void> {
   const already = await knex('projects').first('id');
@@ -51,6 +52,9 @@ export async function seed(knex: Knex): Promise<void> {
   const subtasks = async (taskId: number, items: [string, boolean][]) => {
     await knex('subtasks').insert(items.map(([title, isDone]) => ({ task_id: taskId, title, is_done: isDone })));
   };
+  const milestone = async (projectId: number, input: { title: string; dueDate: string | null; status: string }) => {
+    await knex('milestones').insert({ project_id: projectId, title: input.title, due_date: input.dueDate, status: input.status, created_by: createdBy });
+  };
 
   const website = await project({
     title: 'Website Redesign', description: 'Refresh the public website: new design, faster pages, and a simpler careers page.', status: 'ongoing',
@@ -64,15 +68,21 @@ export async function seed(knex: Knex): Promise<void> {
   await task(website, { title: 'Set up the staging environment', status: 'review', priority: 'medium', assignee: manager, dueDate: addDays(today(), 3) });
   await task(website, { title: 'Write the launch announcement', status: 'done', priority: 'low', assignee: employee, dueDate: addDays(today(), -2) });
   await task(website, { title: 'Audit page load speed', status: 'todo', priority: 'low', dueDate: null });
+  // One of each status, so the list and its quick filters have something to show.
+  await milestone(website, { title: 'Design approved', dueDate: addDays(today(), -15), status: 'achieved' });
+  await milestone(website, { title: 'Beta release', dueDate: addDays(today(), 20), status: 'pending' });
+  await milestone(website, { title: 'Content freeze', dueDate: addDays(today(), -5), status: 'missed' });
 
   const mobile = await project({
     title: 'Mobile App Launch', description: 'Ship the first version of the employee mobile app (clock-in, leave requests, payslips).', status: 'on_hold',
     startDate: addDays(today(), -60), endDate: null, managers: [hrExecutive], members: [manager],
   });
   await task(mobile, { title: 'Decide the clock-in flow', status: 'in_progress', priority: 'high', assignee: hrExecutive, dueDate: null });
+  await milestone(mobile, { title: 'App store submission', dueDate: addDays(today(), 45), status: 'pending' });
 
-  await project({
+  const marketing = await project({
     title: 'Q4 Marketing Campaign', description: 'Plan and run the quarter-end marketing push across every channel.', status: 'completed',
     startDate: addDays(today(), -90), endDate: addDays(today(), -10), managers: [manager], members: [],
   });
+  await milestone(marketing, { title: 'Campaign wrap-up report', dueDate: addDays(today(), -10), status: 'achieved' });
 }

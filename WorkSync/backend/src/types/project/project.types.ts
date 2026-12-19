@@ -49,3 +49,18 @@ export interface Subtask {
   is_done: boolean;
   created_at: string;
 }
+
+export const MILESTONE_STATUSES = ['pending', 'achieved', 'missed'] as const;
+export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
+
+/** Project → Milestones: a dated checkpoint inside a project. */
+export interface Milestone {
+  id: number;
+  project_id: number;
+  project_title: string;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  status: MilestoneStatus;
+  created_at: string;
+}

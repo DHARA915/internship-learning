@@ -126,6 +126,9 @@ export const queryKeys = {
     task: (id: number) => [...queryKeys.project.all, 'task', id] as const,
     taskUsage: (id: number) => [...queryKeys.project.all, 'task-usage', id] as const,
     taskSubtasks: (taskId: number) => [...queryKeys.project.all, 'task-subtasks', taskId] as const,
+    milestones: (params: object) => [...queryKeys.project.all, 'milestones', params] as const,
+    milestone: (id: number) => [...queryKeys.project.all, 'milestone', id] as const,
+    milestoneUsage: (id: number) => [...queryKeys.project.all, 'milestone-usage', id] as const,
   },
   assets: {
     all: ['assets'] as const,

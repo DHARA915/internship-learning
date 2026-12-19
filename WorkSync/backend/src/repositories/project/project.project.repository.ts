@@ -60,15 +60,28 @@ export const projectRepository = {
     await db('projects').where({ id }).delete();
   },
 
-  /** What deleting this project would affect: its members (removed with it) — a project has nothing else referencing it yet. */
-  async usage(id: number): Promise<{ memberCount: number }> {
-    const row = await db('project_members').where({ project_id: id }).count<{ count: string }[]>('id as count').first();
-    return { memberCount: Number(row?.count ?? 0) };
+  /** What deleting this project would affect: its members, tasks (with their subtasks) and milestones, all removed with it. */
+  async usage(id: number): Promise<{ memberCount: number; taskCount: number; milestoneCount: number }> {
+    const [members, tasks, milestones] = await Promise.all([
+      db('project_members').where({ project_id: id }).count<{ count: string }[]>('id as count').first(),
+      db('tasks').where({ project_id: id }).count<{ count: string }[]>('id as count').first(),
+      db('milestones').where({ project_id: id }).count<{ count: string }[]>('id as count').first(),
+    ]);
+    return { memberCount: Number(members?.count ?? 0), taskCount: Number(tasks?.count ?? 0), milestoneCount: Number(milestones?.count ?? 0) };
   },
 
   async employeesExist(ids: number[]): Promise<Set<number>> {
     if (!ids.length) return new Set();
     return new Set((await db('employees').whereIn('id', ids).where('is_active', true).pluck('id')) as number[]);
+  },
+
+  async exists(id: number): Promise<boolean> {
+    return !!(await db('projects').where({ id }).first('id'));
+  },
+
+  /** Whether this employee is a member (manager or plain) of this project — checked before letting an "own" scope actor add something (a task, a milestone) to it. */
+  async isMember(projectId: number, employeeId: number): Promise<boolean> {
+    return !!(await db('project_members').where({ project_id: projectId, employee_id: employeeId }).first('id'));
   },
 };
 

@@ -41,6 +41,7 @@ import { publicOpeningRouter } from './recruitment/recruitment.public.routes.js'
 import { recruitmentDashboardRouter } from './recruitment/recruitment.dashboard.routes.js';
 import { projectRouter } from './project/project.project.routes.js';
 import { taskRouter } from './project/project.task.routes.js';
+import { milestoneRouter } from './project/project.milestone.routes.js';
 import { attendanceCalendarRouter } from './attendance/attendance.calendar.routes.js';
 import { attendanceDashboardRouter, attendanceDayRouter, attendanceRequestRouter } from './attendance/attendance.day.routes.js';
 import { contractRouter } from './payroll/payroll.contract.routes.js';
@@ -103,6 +104,7 @@ apiRouter.use('/recruitment/pipeline', session, pipelineRouter);
 apiRouter.use('/recruitment/interviews', session, interviewRouter);
 apiRouter.use('/project/projects', session, projectRouter);
 apiRouter.use('/project/tasks', session, taskRouter);
+apiRouter.use('/project/milestones', session, milestoneRouter);
 apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

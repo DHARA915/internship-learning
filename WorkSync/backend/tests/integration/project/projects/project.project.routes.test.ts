@@ -49,7 +49,7 @@ beforeEach(() => {
   projects.list.mockResolvedValue({ rows: [PROJECT], total: 1 });
   projects.findById.mockResolvedValue(PROJECT);
   projects.create.mockResolvedValue(1);
-  projects.usage.mockResolvedValue({ memberCount: 2 });
+  projects.usage.mockResolvedValue({ memberCount: 2, taskCount: 0, milestoneCount: 0 });
   projects.employeesExist.mockResolvedValue(new Set([3, 7, 8]));
 });
 
@@ -87,7 +87,10 @@ describe('Projects: who may do what', () => {
   it('reports what deleting a project would affect, for the delete-confirmation dialog', async () => {
     const res = await (await allScope(DELETE)).get('/api/project/projects/1/usage');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ record_label: 'Website Redesign', blocked: [], related: [{ key: 'members', label: 'Members', count: 2 }] });
+    expect(res.body).toMatchObject({
+      record_label: 'Website Redesign', blocked: [],
+      related: [{ key: 'members', label: 'Members', count: 2 }, { key: 'tasks', label: 'Tasks', count: 0 }, { key: 'milestones', label: 'Milestones', count: 0 }],
+    });
   });
 
   it('refuses the usage check without the delete key, and 404s for a project that no longer exists', async () => {

@@ -42,15 +42,6 @@ export const taskRepository = {
     return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Task | undefined>;
   },
 
-  /** Whether this employee is a member (manager or plain) of this project — checked before letting an "own" scope actor create a task in it. */
-  async isMember(projectId: number, employeeId: number): Promise<boolean> {
-    return !!(await db('project_members').where({ project_id: projectId, employee_id: employeeId }).first('id'));
-  },
-
-  async projectExists(projectId: number): Promise<boolean> {
-    return !!(await db('projects').where({ id: projectId }).first('id'));
-  },
-
   async create(input: { project_id: number; title: string; description: string | null; status: string; priority: string; assignee_id: number | null; due_date: string | null }, userId: number): Promise<number> {
     const [created] = await db('tasks').insert({ ...input, created_by: userId }).returning('id');
     return created.id as number;
@@ -73,10 +64,6 @@ export const taskRepository = {
   async usage(id: number): Promise<{ subtaskCount: number }> {
     const row = await db('subtasks').where({ task_id: id }).count<{ count: string }[]>('id as count').first();
     return { subtaskCount: Number(row?.count ?? 0) };
-  },
-
-  async employeeExists(employeeId: number): Promise<boolean> {
-    return !!(await db('employees').where({ id: employeeId, is_active: true }).first('id'));
   },
 
   // --- Subtasks ---

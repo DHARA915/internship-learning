@@ -2,11 +2,12 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { taskRepository as repo } from '../../repositories/project/project.task.repository.js';
+import { projectRepository } from '../../repositories/project/project.project.repository.js';
 import { subtaskCreateSchema, subtaskUpdateSchema, taskCreateSchema, taskStatusSchema, taskUpdateSchema, type TaskQuery } from '../../validators/project/project.task.validator.js';
 import type { ResolvedAccess, ScopeCtx } from '../../types/access/access.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { audit, projectChanged } from './project.shared.js';
+import { assertCanCreateIn, audit, projectChanged } from './project.shared.js';
 
 const keys = PERMISSION_KEYS.task;
 
@@ -32,15 +33,8 @@ async function findSubtaskOr404(id: number) {
 /** The chosen assignee must still be an active employee. */
 async function checkAssignee(assigneeId: number | null) {
   if (assigneeId === null) return;
-  if (!(await repo.employeeExists(assigneeId))) throw invalid({ assignee_id: 'This employee no longer exists or is inactive. Reload and choose again.' });
-}
-
-/** With "own" scope, a task can only be opened inside a project the actor is themselves a member of. */
-async function checkCanCreateIn(access: ResolvedAccess, projectId: number) {
-  if (accessService.scopeOf(access, keys.create) === 'all') return;
-  const employeeId = access.employeeId;
-  if (!employeeId || !(await repo.isMember(projectId, employeeId))) {
-    throw AppError.forbidden('You are not a member of that project, so you cannot add a task to it.');
+  if (!(await projectRepository.employeesExist([assigneeId])).has(assigneeId)) {
+    throw invalid({ assignee_id: 'This employee no longer exists or is inactive. Reload and choose again.' });
   }
 }
 
@@ -59,8 +53,8 @@ export const taskService = {
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = taskCreateSchema.parse(body);
-    if (!(await repo.projectExists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
-    await checkCanCreateIn(actor.access, input.project_id);
+    if (!(await projectRepository.exists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
+    await assertCanCreateIn(actor.access, input.project_id, keys.create, 'a task');
     await checkAssignee(input.assignee_id);
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'task', 'create', id, { title: input.title, project_id: input.project_id });

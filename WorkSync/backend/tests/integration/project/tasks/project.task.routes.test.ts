@@ -4,6 +4,7 @@ import { createApp } from '../../../../src/app.js';
 import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { taskRepository } from '../../../../src/repositories/project/project.task.repository.js';
+import { projectRepository } from '../../../../src/repositories/project/project.project.repository.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { adminUser } from '../../../fixtures/users.js';
 
@@ -12,14 +13,18 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/project/project.task.repository.js', () => ({
   taskRepository: {
-    list: vi.fn(), findById: vi.fn(), isMember: vi.fn(), projectExists: vi.fn(), create: vi.fn(), update: vi.fn(), updateStatus: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeeExists: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), updateStatus: vi.fn(), remove: vi.fn(), usage: vi.fn(),
     listSubtasks: vi.fn(), findSubtaskById: vi.fn(), createSubtask: vi.fn(), updateSubtask: vi.fn(), removeSubtask: vi.fn(),
   },
+}));
+vi.mock('../../../../src/repositories/project/project.project.repository.js', () => ({
+  projectRepository: { isMember: vi.fn(), exists: vi.fn(), employeesExist: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const tasks = vi.mocked(taskRepository);
+const projects = vi.mocked(projectRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const VIEW = 'project.task.view';
@@ -53,11 +58,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   tasks.list.mockResolvedValue({ rows: [TASK], total: 1 });
   tasks.findById.mockResolvedValue(TASK);
-  tasks.isMember.mockResolvedValue(true);
-  tasks.projectExists.mockResolvedValue(true);
+  projects.isMember.mockResolvedValue(true);
+  projects.exists.mockResolvedValue(true);
   tasks.create.mockResolvedValue(1);
   tasks.usage.mockResolvedValue({ subtaskCount: 2 });
-  tasks.employeeExists.mockResolvedValue(true);
+  projects.employeesExist.mockResolvedValue(new Set([3]));
   tasks.listSubtasks.mockResolvedValue([SUBTASK]);
   tasks.findSubtaskById.mockResolvedValue(SUBTASK);
   tasks.createSubtask.mockResolvedValue(2);
@@ -95,7 +100,7 @@ describe('Tasks: who may do what', () => {
   });
 
   it('with "own" scope, refuses to open a task in a project the actor is not a member of', async () => {
-    tasks.isMember.mockResolvedValue(false);
+    projects.isMember.mockResolvedValue(false);
     const res = await (await ownScope(CREATE)).post('/api/project/tasks').send(FORM);
     expect(res.status).toBe(403);
     expect(res.body.message).toMatch(/not a member of that project/);
@@ -103,7 +108,7 @@ describe('Tasks: who may do what', () => {
   });
 
   it('with "all" scope (HR), creates a task in any project without the membership check', async () => {
-    tasks.isMember.mockResolvedValue(false);
+    projects.isMember.mockResolvedValue(false);
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
     expect(res.status).toBe(201);
   });
@@ -131,14 +136,14 @@ describe('Tasks: rules', () => {
   });
 
   it('refuses a project that no longer exists', async () => {
-    tasks.projectExists.mockResolvedValue(false);
+    projects.exists.mockResolvedValue(false);
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
     expect(res.status).toBe(422);
     expect(res.body.errors.project_id).toMatch(/no longer exists/);
   });
 
   it('refuses an assignee who no longer exists or is inactive', async () => {
-    tasks.employeeExists.mockResolvedValue(false);
+    projects.employeesExist.mockResolvedValue(new Set());
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
     expect(res.status).toBe(422);
     expect(res.body.errors.assignee_id).toMatch(/no longer exists or is inactive/);

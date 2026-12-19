@@ -79,7 +79,11 @@ export const projectService = {
     return {
       record_label: project.title,
       blocked: [],
-      related: [{ key: 'members', label: 'Members', count: usage.memberCount }],
+      related: [
+        { key: 'members', label: 'Members', count: usage.memberCount },
+        { key: 'tasks', label: 'Tasks', count: usage.taskCount },
+        { key: 'milestones', label: 'Milestones', count: usage.milestoneCount },
+      ],
     };
   },
 
