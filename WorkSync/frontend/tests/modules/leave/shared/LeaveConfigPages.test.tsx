@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -13,6 +13,7 @@ const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider cl
 
 const state = vi.hoisted(() => ({
   grants: new Set<string>(),
+  inUse: { balance_count: 0, request_count: 0 },
   createType: vi.fn(), removeType: vi.fn(), setActive: vi.fn(), removeHoliday: vi.fn(), removeWeeklyOff: vi.fn(), removePeriod: vi.fn(),
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
@@ -35,7 +36,7 @@ const PERIOD = { id: 5, title: 'Year end freeze', start_date: '2026-12-20', end_
 const result = (data: unknown) => ({ data, isPending: false, isError: false, refetch: vi.fn() });
 const mutation = (mutate: unknown) => ({ mutate, isPending: false });
 vi.mock('@/hooks/queries/leave/useLeaveConfiguration', () => ({
-  useLeaveTypes: () => result([LEAVE_TYPE]),
+  useLeaveTypes: () => result([{ ...LEAVE_TYPE, ...state.inUse }]),
   useLeaveTypeMutations: () => ({ create: mutation(state.createType), update: mutation(vi.fn()), setActive: mutation(state.setActive), remove: mutation(state.removeType) }),
   useLeaveTypeUsage: () => result({ record_label: LEAVE_TYPE.name, blocked: [], related: [{ key: 'restricted_periods', label: 'Restricted Periods', count: 0, items: [] }] }),
   useHolidays: () => result([HOLIDAY]),
@@ -53,7 +54,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 /** The row's name in the list (a name can also appear in a dialog, so take the first). */
 const firstMatch = (text: string) => screen.getAllByText(text).at(0) as HTMLElement;
 const show = (page: ReactElement) => render(<MemoryRouter>{page}</MemoryRouter>);
-beforeEach(() => { vi.clearAllMocks(); state.grants = new Set(); });
+beforeEach(() => { vi.clearAllMocks(); state.grants = new Set(); state.inUse = { balance_count: 0, request_count: 0 }; });
 
 /** [page, feature key, the row's name, how its Edit / Delete icons are labelled, the remove mock, the create dialog title] */
 const PAGES = [
@@ -151,12 +152,24 @@ describe.each(PAGES)('$name details window', ({ page, feature, row, dialog, conf
 });
 
 describe('Leave Types', () => {
-  it('archives a type from its row (with the edit permission) without deleting it', async () => {
+  it('makes a type nobody uses inactive from the switch in its row (with the edit permission) without deleting it', async () => {
     state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.edit']);
     show(<LeaveTypesPage />);
-    await userEvent.click(screen.getByRole('button', { name: 'Archive Annual Leave' }));
-    expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: false }, expect.anything());
+    await userEvent.click(screen.getByRole('switch', { name: 'Make inactive Annual Leave' }));
+    await waitFor(() => expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: false }, expect.anything()));
     expect(state.removeType).not.toHaveBeenCalled();
+  });
+
+  it('making a type that balances and requests use inactive asks first, and says what keeps it', async () => {
+    state.grants = new Set(['leave.leave_type.view', 'leave.leave_type.edit']);
+    state.inUse = { balance_count: 29, request_count: 14 };
+    show(<LeaveTypesPage />);
+    await userEvent.click(screen.getByRole('switch', { name: 'Make inactive Annual Leave' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Annual Leave is used by 29 employee balances and 14 leave requests. They keep it and the history stays, but nobody can choose it for new leave or assign it. Make it inactive?');
+    expect(state.setActive).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, make inactive' }));
+    expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: false }, expect.anything());
   });
 
   it('sets a policy like "Menstrual Leave: 12 a year, 1 a month, women only" and sends every rule', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { salaryComponentSchema } from '@/modules/payroll/submodules/configuration/schemas/salaryComponent.schema';
 
-const base = { name: 'House Rent', kind: 'allowance', calc_type: 'percent_of_basic', value: '40', description: '' } as const;
+const base = { name: 'House Rent', kind: 'allowance', calc_type: 'percent_of_basic', value: '40', description: '', is_active: true } as const;
 const messageOf = (input: object, field: string) => salaryComponentSchema.safeParse(input).error?.issues.find((issue) => issue.path[0] === field)?.message;
 
 describe('salary component schema', () => {

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Archive, ArchiveRestore, SquarePen, Trash2 } from 'lucide-react';
+import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -13,6 +13,7 @@ import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { statusToggleColumn } from '@/components/common/statusToggleColumn';
 import { SALARY_STRUCTURE_COLUMNS, SALARY_STRUCTURE_PRIMARY_COLUMN } from '../constants/salaryStructure.columns';
 import { SalaryStructureFormDialog, type SalaryStructureFormTarget } from './SalaryStructureFormDialog';
 import { StructureComponentsList } from './StructureComponentsList';
@@ -38,7 +39,7 @@ function StructureDetails({ id }: { id: number }) {
 
 /**
  * Payroll → Configuration → Salary Structures tab: the bundles of allowances and deductions a contract uses. HR executive reads; HR manager and Admin create, edit,
- * archive and delete. An archived structure can't be picked for new contracts; one a contract uses can't be deleted.
+ * switch Active / Inactive and delete. An inactive structure can't be picked for new contracts but the contracts that have it keep it; one a contract uses can't be deleted.
  */
 export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
   const { can } = usePermission();
@@ -61,7 +62,10 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
   const changeActive = (row: SalaryStructure, isActive: boolean) => mutations.setActive.mutate({ id: row.id, isActive },
     { onSuccess: () => { toast.success(isActive ? 'Made active.' : 'Made inactive.'); setDeactivating(null); }, onError: (error) => { fail(error); setDeactivating(null); } });
   /** Making a structure that contracts use inactive asks first; one nobody uses, or making one active again, goes straight through. */
-  const toggleActive = (row: SalaryStructure) => (row.is_active && row.contract_count > 0 ? setDeactivating(row) : changeActive(row, !row.is_active));
+  const requestChange = (row: SalaryStructure, isActive: boolean) => (!isActive && row.contract_count > 0 ? setDeactivating(row) : changeActive(row, isActive));
+  const columns = useMemo(() => SALARY_STRUCTURE_COLUMNS.map((column) => (column.key === 'is_active'
+    ? statusToggleColumn<SalaryStructure>({ canEdit: mayEdit, busy: mutations.setActive.isPending, nameOf: (row) => row.name, onChange: requestChange })
+    : column)), [mayEdit, mutations.setActive.isPending]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = () => {
     if (!deleting) return;
     mutations.remove.mutate(deleting.id, { onSuccess: () => { toast.success('Deleted.'); setDeleting(null); }, onError: (error) => { fail(error); setDeleting(null); } });
@@ -77,24 +81,19 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
       tabs={tabs}
       quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ active }} onToggle={(_key, value) => setActive((previous) => (previous === value ? undefined : value))} />}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={SALARY_STRUCTURE_PRIMARY_COLUMN} columns={SALARY_STRUCTURE_COLUMNS} rowAccent={(row) => STATE_LOOK[row.is_active ? 'confirmed' : 'none'].edge}
+      primaryColumn={SALARY_STRUCTURE_PRIMARY_COLUMN} columns={columns} rowAccent={(row) => STATE_LOOK[row.is_active ? 'confirmed' : 'none'].edge}
       emptyTitle={active === 'false' ? 'No inactive salary structures.' : `No salary structures found. ${can(P.salaryStructure.create) ? 'Create one to use on contracts.' : ''}`.trim()}
-      actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
+      actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(mayEdit || mayDelete) ? (row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
-          {mayEdit && (
-            <RowActionButton label={`${row.is_active ? 'Make inactive' : 'Make active'} ${row.name}`} disabled={mutations.setActive.isPending} onClick={() => toggleActive(row)}>
-              {row.is_active ? <Archive /> : <ArchiveRestore />}
-            </RowActionButton>
-          )}
           {mayDelete && <RowActionButton tone="danger" label={`Delete ${row.name}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
         </>
       ) : undefined}
     >
       {viewed && (
         <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
-          facts={factsFromColumns([SALARY_STRUCTURE_PRIMARY_COLUMN, ...SALARY_STRUCTURE_COLUMNS], viewed)}
+          facts={factsFromColumns([SALARY_STRUCTURE_PRIMARY_COLUMN, ...columns], viewed)}
           actions={[
             mayEdit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
             mayDelete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
@@ -104,7 +103,7 @@ export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
       )}
       <SalaryStructureFormDialog target={form} onClose={() => setForm(null)} />
       <ActionDialog open={!!deactivating} confirmLabel="Yes, make inactive" busy={mutations.setActive.isPending}
-        message={`"${deactivating?.name ?? ''}" is used by ${deactivating?.contract_count ?? 0} ${deactivating?.contract_count === 1 ? 'contract' : 'contracts'}. They keep using it, but it can't be chosen for new contracts. Make it inactive?`}
+        message={`"${deactivating?.name ?? ''}" is used by ${deactivating?.contract_count ?? 0} ${deactivating?.contract_count === 1 ? 'contract' : 'contracts'}. They keep using it, and so do their payslips, but it can't be chosen for new contracts. Make it inactive?`}
         onConfirm={() => deactivating && changeActive(deactivating, false)} onOpenChange={(open) => !open && setDeactivating(null)} />
       <ActionDialog open={!!deleting} tone="danger" confirmLabel="Delete" busy={mutations.remove.isPending}
         message={`Are you sure you want to delete ${deleting?.name ?? 'this'}? This cannot be undone. If a contract uses it, make it inactive instead.`}

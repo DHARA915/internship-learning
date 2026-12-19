@@ -89,7 +89,7 @@ export const leaveBalanceService = {
     const errors: Record<string, string> = {};
     const leaveType = await typeRepo.findById(input.leave_type_id);
     if (!leaveType) errors.leave_type_id = 'This leave type no longer exists';
-    else if (!leaveType.is_active) errors.leave_type_id = 'This leave type is archived';
+    else if (!leaveType.is_active) errors.leave_type_id = 'This leave type is inactive';
     else if (leaveType.total_days <= 0) errors.leave_type_id = 'This leave type has no yearly limit, so it needs no balance';
     if (leaveType && !errors.leave_type_id) { const problem = carryProblem(leaveType, input.carryforward_days); if (problem) errors.carryforward_days = problem; }
     if (leaveType && leaveType.eligible_gender !== 'all' && !errors.leave_type_id) {

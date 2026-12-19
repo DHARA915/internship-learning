@@ -35,15 +35,15 @@ export const LEAVE_TYPE_COLUMNS: DataTableColumn<LeaveType>[] = [
     text: (row) => (row.carryforward === 'none' ? 'No' : `Up to ${formatDays(row.carryforward_max ?? 0)}${row.carryforward === 'carry_expire' ? `, expire after ${row.carryforward_expire_months} months` : ''}`),
   },
   {
-    key: 'is_active', header: 'Status', width: 100, text: (row) => (row.is_active ? 'Active' : 'Archived'),
-    cell: (row) => <Badge tone={row.is_active ? 'success' : 'neutral'}>{row.is_active ? 'Active' : 'Archived'}</Badge>,
+    key: 'is_active', header: 'Status', width: 100, text: (row) => (row.is_active ? 'Active' : 'Inactive'),
+    cell: (row) => <Badge tone={row.is_active ? 'success' : 'neutral'}>{row.is_active ? 'Active' : 'Inactive'}</Badge>,
   },
 ];
 
-/** "Filter Leave Types": paid or unpaid, active or archived. */
+/** "Filter Leave Types": paid or unpaid, active or inactive. */
 export const LEAVE_TYPE_FILTER_SECTIONS: FilterSection[] = [{
   fields: [
     { key: 'payment', label: 'Payment', type: 'segmented', options: [{ value: '', label: 'Any' }, { value: 'paid', label: 'Paid' }, { value: 'unpaid', label: 'Unpaid' }] },
-    { key: 'is_active', label: 'Status', type: 'segmented', options: [{ value: '', label: 'Any' }, { value: 'true', label: 'Active' }, { value: 'false', label: 'Archived' }] },
+    { key: 'is_active', label: 'Status', type: 'segmented', options: [{ value: '', label: 'Any' }, { value: 'true', label: 'Active' }, { value: 'false', label: 'Inactive' }] },
   ],
 }];

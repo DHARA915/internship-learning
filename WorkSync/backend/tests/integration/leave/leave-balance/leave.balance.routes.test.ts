@@ -161,7 +161,7 @@ describe('assigning leave', () => {
   it('refuses an archived leave type and one without a yearly limit', async () => {
     const agent = await signedIn('all', 'leave.assigned_leave.create');
     leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, is_active: false } as never);
-    expect((await agent.post('/api/leave/assigned-leaves').send(ASSIGN)).body.errors.leave_type_id).toMatch(/archived/);
+    expect((await agent.post('/api/leave/assigned-leaves').send(ASSIGN)).body.errors.leave_type_id).toMatch(/inactive/);
     leaveTypes.findById.mockResolvedValue({ ...LEAVE_TYPE, total_days: 0 } as never);
     expect((await agent.post('/api/leave/assigned-leaves').send(ASSIGN)).body.errors.leave_type_id).toMatch(/no yearly limit/);
   });

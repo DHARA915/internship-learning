@@ -116,7 +116,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     roles: named((lookups?.jobRoles ?? []).filter((row) => !pos || String(row.job_position_id) === pos)),
     shifts: named(lookups?.shifts),
     workTypes: named(lookups?.workTypes),
-    // Active structures; the one this contract already has stays offered even if it was archived since.
+    // Active structures; the one this contract already has stays offered even if it was made inactive since.
     structures: [
       ...(structureChoices.data ?? []).filter((structure) => structure.pay_type === wageType && (structure.is_active || structure.id === detail?.salary_structure_id))
         .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (inactive)` })),

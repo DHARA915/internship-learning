@@ -7,7 +7,7 @@ import { LIVE_TOPICS } from '@/constants/liveTopics';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { useRecordList } from '@/components/common/record-list';
-import { Badge } from '@/components/ui/badge';
+import { statusToggleColumn } from '@/components/common/statusToggleColumn';
 import { formatDate } from '@/utils/date';
 import { NameFormDialog } from './NameFormDialog';
 import type { NameBody, NameParams, NameRow } from './lookup.types';
@@ -32,20 +32,27 @@ const statusLabel = (row: NameRow) => (row.is_active ? 'Active' : 'Inactive');
 
 /**
  * One recruitment list of unique names (Configuration → Sources / Rejection Reasons, Skill Zone): search, Create, the table with
- * details, edit and delete, and the form (name, optional description, Active switch). The server's message shows when a delete is refused.
+ * details, edit and delete, the Active / Inactive switch in the Status column, and the form (name, optional description, Active switch). The server's message shows when a delete is refused.
+ * An inactive one is no longer offered for new records; the candidates that already have it keep it.
  */
 export function NameListPanel({ list, can, title, noun, plural, description, withDescription, columnsKey, embedded }: NameListPanelProps) {
   const [searchText, setSearchText] = useState('');
   const search = useDebounce(searchText.trim());
   const [order, setOrder] = useState<'asc' | 'desc'>('asc');
   const rows = useRecruitmentList(list, { search: search || undefined, order });
-  const { remove } = useRecruitmentListMutations(list);
+  const { update, remove } = useRecruitmentListMutations(list);
   const [target, setTarget] = useState<'new' | NameRow | null>(null);
   const nounTitle = noun.replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   const columns: DataTableColumn<NameRow>[] = [
     ...(withDescription ? [{ key: 'description', header: 'Description', width: 320, text: (row: NameRow) => row.description ?? '-' }] : []),
-    { key: 'is_active', header: 'Status', width: 110, text: statusLabel, cell: (row) => <Badge tone={row.is_active ? 'success' : 'neutral'}>{statusLabel(row)}</Badge> },
+    statusToggleColumn<NameRow>({
+      canEdit: can.edit, busy: update.isPending, nameOf: (row) => row.name,
+      onChange: (row, isActive) => update.mutate({ id: row.id, body: { name: row.name, is_active: isActive, ...(withDescription ? { description: row.description ?? null } : {}) } }, {
+        onSuccess: () => toast.success(isActive ? `${nounTitle} made active.` : `${nounTitle} made inactive: it is no longer offered for new records, and what already has it keeps it.`),
+        onError: (error) => toast.error(error.message),
+      }),
+    }),
     { key: 'created_at', header: 'Created', width: 140, text: (row) => formatDate(row.created_at) },
   ];
 

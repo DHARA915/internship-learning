@@ -17,12 +17,16 @@ const shape = (row: RawLeaveType): LeaveTypeRow => ({
 
 /** Leave → Leave Types. */
 export const leaveTypeRepository = {
-  async list(filters: LeaveTypeQuery): Promise<LeaveTypeRow[]> {
-    const query = db('leave_types').select(COLUMNS).orderBy('is_active', 'desc').orderByRaw('lower(name)');
+  /** The list also says how many balances and requests use each type, so making one inactive can say what keeps using it. */
+  async list(filters: LeaveTypeQuery): Promise<(LeaveTypeRow & { balance_count: number; request_count: number })[]> {
+    const query = db('leave_types').select(...COLUMNS,
+      db.raw('(select count(*)::int from leave_balances where leave_type_id = leave_types.id) as balance_count'),
+      db.raw('(select count(*)::int from leave_requests where leave_type_id = leave_types.id) as request_count'),
+    ).orderBy('is_active', 'desc').orderByRaw('lower(name)');
     if (filters.search) query.whereILike('name', `%${filters.search}%`);
     if (filters.payment) query.where('payment', filters.payment);
     if (filters.is_active) query.where('is_active', filters.is_active === 'true');
-    return ((await query) as RawLeaveType[]).map(shape);
+    return ((await query) as (RawLeaveType & { balance_count: number; request_count: number })[]).map((row) => ({ ...shape(row), balance_count: row.balance_count, request_count: row.request_count }));
   },
 
   async findById(id: number): Promise<LeaveTypeRow | undefined> {

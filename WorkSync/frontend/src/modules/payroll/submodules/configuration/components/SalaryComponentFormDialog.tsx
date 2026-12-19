@@ -15,7 +15,7 @@ import type { SalaryComponent, SalaryComponentBody, SalaryComponentKind } from '
 
 export type SalaryComponentFormTarget = { mode: 'create'; kind: SalaryComponentKind } | { mode: 'edit'; row: SalaryComponent } | null;
 
-const emptyValues = (kind: SalaryComponentKind): SalaryComponentValues => ({ name: '', kind, calc_type: 'fixed', value: '', description: '' });
+const emptyValues = (kind: SalaryComponentKind): SalaryComponentValues => ({ name: '', kind, calc_type: 'fixed', value: '', description: '', is_active: true });
 
 /** What the typed value comes to on a sample basic ("40% of basic = 2,600.00 on a basic of 6,500.00"), once it is a valid number. */
 function example(calcType: SalaryComponentValues['calc_type'], value: string) {
@@ -39,14 +39,14 @@ export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryC
     if (target?.mode === 'create') reset(applyDraft(emptyValues(target.kind)));
     if (target?.mode === 'edit') {
       const { row } = target;
-      reset({ name: row.name, kind: row.kind, calc_type: row.calc_type, value: String(row.value), description: row.description ?? '' });
+      reset({ name: row.name, kind: row.kind, calc_type: row.calc_type, value: String(row.value), description: row.description ?? '', is_active: row.is_active });
     }
   }, [target, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!target) return null;
 
   const submit = handleSubmit((values) => {
-    const body: SalaryComponentBody = { name: values.name.trim(), kind: values.kind, calc_type: values.calc_type, value: Number(values.value), description: values.description.trim() || null };
+    const body: SalaryComponentBody = { name: values.name.trim(), kind: values.kind, calc_type: values.calc_type, value: Number(values.value), description: values.description.trim() || null, is_active: values.is_active };
     const done = (message: string) => () => { toast.success(message); if (!editing) clearDraft(); onClose(); };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: done('Saved.'), onError: fail });
@@ -70,6 +70,8 @@ export function SalaryComponentFormDialog({ target, onClose }: { target: SalaryC
           <ControlledField control={control} name="value" type="number" id="sc-value" label={calcType === 'percent_of_basic' ? 'Percent of Basic Pay' : 'Amount'} required
             min={0} max={calcType === 'fixed' ? undefined : 100} step={0.01} helperText={example(calcType, value)} />
           <ControlledField control={control} name="description" type="textarea" id="sc-description" label="Description" rows={3} maxLength={255} className="sm:col-span-2" />
+          <ControlledField control={control} name="is_active" type="switch" id="sc-active" label="Active" className="sm:col-span-2"
+            helperText="An inactive one can't be added to new salary structures. The structures that already have it keep it, and so do their payslips." />
           <Button variant="bare" type="submit" className="hidden" />
         </form>
       </DialogContent>

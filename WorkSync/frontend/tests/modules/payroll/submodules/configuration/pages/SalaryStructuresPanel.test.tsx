@@ -73,10 +73,10 @@ describe('Payroll Configuration: Salary Structures', () => {
   it('making a structure that contracts use inactive asks first, and says they keep using it', async () => {
     render(<ConfigurationPage />);
     await openStructures();
-    await userEvent.click(screen.getByRole('button', { name: 'Make inactive Standard Employee' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Make inactive Standard Employee' }));
     expect(state.setActive).not.toHaveBeenCalled();
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent('"Standard Employee" is used by 31 contracts. They keep using it, but it can\'t be chosen for new contracts. Make it inactive?');
+    expect(dialog).toHaveTextContent('"Standard Employee" is used by 31 contracts. They keep using it, and so do their payslips, but it can\'t be chosen for new contracts. Make it inactive?');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Yes, make inactive' }));
     expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: false }, expect.anything());
   });
@@ -85,7 +85,7 @@ describe('Payroll Configuration: Salary Structures', () => {
     state.rows = [{ ...STRUCTURE, contract_count: 0 }];
     render(<ConfigurationPage />);
     await openStructures();
-    await userEvent.click(screen.getByRole('button', { name: 'Make inactive Standard Employee' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Make inactive Standard Employee' }));
     expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: false }, expect.anything());
   });
 
@@ -93,7 +93,7 @@ describe('Payroll Configuration: Salary Structures', () => {
     state.rows = [{ ...STRUCTURE, is_active: false }];
     render(<ConfigurationPage />);
     await openStructures();
-    await userEvent.click(screen.getByRole('button', { name: 'Make active Standard Employee' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Make active Standard Employee' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(state.setActive).toHaveBeenCalledWith({ id: 1, isActive: true }, expect.anything());
   });
@@ -109,7 +109,7 @@ describe('Payroll Configuration: Salary Structures', () => {
     expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
   });
 
-  it('a viewer sees the list but no Create, Edit, Archive or Delete', async () => {
+  it('a viewer sees the list but no Create, Edit, switch or Delete', async () => {
     state.grants = new Set([P.salaryComponent.view, P.salaryStructure.view]);
     render(<ConfigurationPage />);
     await openStructures();

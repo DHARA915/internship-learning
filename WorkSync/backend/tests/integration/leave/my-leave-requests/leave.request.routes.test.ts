@@ -296,7 +296,7 @@ describe('the rules, as the live preview and the save both apply them', () => {
 
   it('refuses an archived leave type', async () => {
     types.findById.mockResolvedValue({ ...TYPE, is_active: false } as never);
-    expect((await preview(await signedIn(...ALL_KEYS))).body.errors.leave_type_id).toMatch(/archived/);
+    expect((await preview(await signedIn(...ALL_KEYS))).body.errors.leave_type_id).toMatch(/inactive/);
   });
 
   it('allows a few days back but not more, and not further than a year ahead', async () => {

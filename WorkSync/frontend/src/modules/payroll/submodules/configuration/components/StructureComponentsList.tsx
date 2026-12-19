@@ -15,7 +15,7 @@ export function StructureComponentsList({ lines }: { lines: SalaryStructureLine[
           <li key={line.component_id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="flex items-center gap-2 font-medium">
               {line.name}
-              {!line.component_active && <Badge tone="neutral" size="xs">Archived</Badge>}
+              {!line.component_active && <Badge tone="neutral" size="xs">Inactive</Badge>}
             </span>
             <span className="flex items-center gap-3">
               <Badge tone={KIND_TONE[line.kind]} size="xs">{KIND_LABEL[line.kind]}</Badge>

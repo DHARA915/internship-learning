@@ -58,7 +58,7 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
           return (
             <div key={component.id} className={`${GRID} border-b border-border py-2 text-sm last:border-b-0 ${chosen.has(id) ? 'bg-primary/5' : ''}`}>
               <FormField type="checkbox" name={`component-${id}`} aria-label={`Use ${component.name}`} value={chosen.has(id)} onChange={() => toggle(id)} />
-              <span className="truncate font-medium">{component.name}{!component.is_active && <Badge tone="neutral" size="xs" className="ml-2">Archived</Badge>}</span>
+              <span className="truncate font-medium">{component.name}{!component.is_active && <Badge tone="neutral" size="xs" className="ml-2">Inactive</Badge>}</span>
               <span><Badge tone={KIND_TONE[component.kind]} size="xs">{KIND_LABEL[component.kind]}</Badge></span>
               <span className="text-text-soft">{describeValue(component.calc_type, component.value)}</span>
             </div>

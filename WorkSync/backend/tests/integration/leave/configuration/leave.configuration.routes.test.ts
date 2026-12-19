@@ -57,7 +57,7 @@ const PERIOD = { id: 5, title: 'Year end freeze', start_date: '2026-12-20', end_
 
 beforeEach(() => {
   vi.clearAllMocks();
-  types.list.mockResolvedValue([LEAVE_TYPE]);
+  types.list.mockResolvedValue([{ ...LEAVE_TYPE, balance_count: 29, request_count: 14 }]);
   types.findById.mockResolvedValue(LEAVE_TYPE);
   types.usage.mockResolvedValue({ balances: 0, requests: 0 });
   types.restrictedPeriodTitles.mockResolvedValue([]);
@@ -178,13 +178,18 @@ describe('Leave Types', () => {
     types.usage.mockResolvedValue({ balances: 29, requests: 1 });
     const res = await (await signedIn()).delete('/api/leave/leave-types/1');
     expect(res.status).toBe(409);
-    expect(res.body.message).toBe(`${LEAVE_TYPE.name} is already in use (29 employee balances and 1 leave request), so it can't be deleted. Archive it instead: nobody can choose it for new leave and the history stays.`);
+    expect(res.body.message).toBe(`${LEAVE_TYPE.name} is already in use (29 employee balances and 1 leave request), so it can't be deleted. Make it inactive instead: nobody can choose it for new leave and the history stays.`);
     expect(types.remove).not.toHaveBeenCalled();
   });
   it('deletes a type nothing uses', async () => {
     expect((await (await signedIn()).delete('/api/leave/leave-types/1')).status).toBe(200);
     expect(types.remove).toHaveBeenCalledWith(1);
   });
+  it('the list says how many balances and requests use each type, so making one inactive can name them', async () => {
+    const res = await (await signedIn('leave.leave_type.view')).get('/api/leave/leave-types');
+    expect(res.body.data[0]).toMatchObject({ balance_count: 29, request_count: 14 });
+  });
+
   it('archive needs the edit key and keeps the type', async () => {
     const res = await (await signedIn('leave.leave_type.edit')).patch('/api/leave/leave-types/1/active').send({ is_active: false });
     expect(res.status).toBe(200);

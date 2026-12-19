@@ -48,7 +48,7 @@ async function parse(body: unknown, exceptId?: number): Promise<SalaryStructureI
   const missing = input.component_ids.filter((id) => !choices.some((choice) => choice.id === id));
   const archived = choices.filter((choice) => !choice.is_active && !kept.has(choice.id));
   if (missing.length) throw invalid({ component_ids: 'An allowance or deduction you chose no longer exists. Reload the list and choose again.' });
-  if (archived.length) throw invalid({ component_ids: `${archived.map((choice) => `"${choice.name}"`).join(', ')} ${archived.length === 1 ? 'is' : 'are'} archived. Choose active ones.` });
+  if (archived.length) throw invalid({ component_ids: `${archived.map((choice) => `"${choice.name}"`).join(', ')} ${archived.length === 1 ? 'is' : 'are'} inactive. Choose active ones.` });
   if (exceptId) {
     const other = input.pay_type === 'monthly' ? 'hourly' : 'monthly';
     const blocking = await repo.contractsOfType(exceptId, other);

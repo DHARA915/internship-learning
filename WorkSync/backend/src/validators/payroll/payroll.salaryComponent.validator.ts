@@ -21,6 +21,8 @@ export const salaryComponentSchema = z.object({
   value: z.coerce.number({ error: 'Enter the value as a number' }).min(0, 'The value cannot be negative').max(9_999_999_999, 'The value is too large')
     .refine((amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < 1e-6, 'Use at most 2 decimals'),
   description: z.string().trim().max(255, 'Use at most 255 characters').nullish().transform((text) => text || null),
+  /** Left out, a new one is active and an edit keeps the current status. */
+  is_active: z.boolean().optional(),
 }).superRefine((input, context) => {
   if (input.calc_type !== 'fixed' && (input.value <= 0 || input.value > 100)) {
     context.addIssue({ code: 'custom', path: ['value'], message: 'A percent must be above 0 and at most 100' });

@@ -111,7 +111,7 @@ export function LeaveTypeFormDialog({ target, onClose }: { target: LeaveTypeForm
           <ControlledField control={control} type="switch" name="allow_half_day" id="lt-half" label="Allow half days" />
           <ControlledField control={control} type="switch" name="exclude_company_leaves" id="lt-weekly" label="Skip weekly offs when counting days" />
           <ControlledField control={control} type="switch" name="exclude_holidays" id="lt-holidays" label="Skip holidays when counting days" />
-          <ControlledField control={control} type="switch" name="is_active" id="lt-active" label="Active" helperText="An archived type stays in the list but cannot be chosen for new leave." />
+          <ControlledField control={control} type="switch" name="is_active" id="lt-active" label="Active" helperText="An inactive type stays in the list and keeps its history, but cannot be chosen for new leave." />
           <ControlledField control={control} type="textarea" name="description" id="lt-description" label="Description" rows={3} maxLength={500} className="sm:col-span-2" />
           <Button variant="bare" type="submit" className="hidden" />
         </form>

@@ -82,7 +82,7 @@ export const leaveTypeService = {
     const usage = await repo.usage(id);
     if (usage.balances || usage.requests) {
       const parts = [usage.balances && `${usage.balances} employee ${usage.balances === 1 ? 'balance' : 'balances'}`, usage.requests && `${usage.requests} leave ${usage.requests === 1 ? 'request' : 'requests'}`].filter(Boolean);
-      throw AppError.conflict(`${leaveType.name} is already in use (${parts.join(' and ')}), so it can't be deleted. Archive it instead: nobody can choose it for new leave and the history stays.`);
+      throw AppError.conflict(`${leaveType.name} is already in use (${parts.join(' and ')}), so it can't be deleted. Make it inactive instead: nobody can choose it for new leave and the history stays.`);
     }
     await repo.remove(id);
     await audit(actor, 'leave_type', 'delete', id, { name: leaveType.name });

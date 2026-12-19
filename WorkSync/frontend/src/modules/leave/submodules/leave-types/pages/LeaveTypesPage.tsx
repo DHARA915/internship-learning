@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, SquarePen, Trash2 } from 'lucide-react';
+import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useLeaveTypeMutations, useLeaveTypeUsage, useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
+import { statusToggleColumn } from '@/components/common/statusToggleColumn';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { ListPage } from '@/components/common/ListPage';
@@ -18,7 +20,7 @@ import { STATE_LOOK } from '@/components/common/stateColors';
 
 /**
  * Leave → Leave Types: what employees can take and the rules around it. HR Manager maintains them; everyone can read them. A type that should no
- * longer be offered is archived (kept for past leave), and only deleted when nothing depends on it.
+ * longer be offered is made inactive with its switch (kept for past leave), and only deleted when nothing depends on it.
  */
 export default function LeaveTypesPage() {
   const { can } = usePermission();
@@ -29,6 +31,7 @@ export default function LeaveTypesPage() {
   const [form, setForm] = useState<LeaveTypeFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<LeaveType | null>(null);
+  const [deactivating, setDeactivating] = useState<{ row: LeaveType; usedBy: string } | null>(null);
   const mutations = useLeaveTypeMutations();
   const usage = useLeaveTypeUsage(deleting?.id ?? null);
 
@@ -40,8 +43,19 @@ export default function LeaveTypesPage() {
   const mayDelete = can(P.leaveType.delete);
 
   const fail = (error: Error) => toast.error(error.message);
-  const toggleActive = (row: LeaveType) => mutations.setActive.mutate({ id: row.id, isActive: !row.is_active },
-    { onSuccess: () => toast.success(row.is_active ? 'Leave type archived.' : 'Leave type restored.'), onError: fail });
+  const changeActive = (row: LeaveType, isActive: boolean) => mutations.setActive.mutate({ id: row.id, isActive },
+    { onSuccess: () => { toast.success(isActive ? 'Leave type made active.' : 'Leave type made inactive.'); setDeactivating(null); }, onError: (error) => { fail(error); setDeactivating(null); } });
+  /** Making a type that balances or requests use inactive asks first; one nobody uses, or making one active again, goes straight through. */
+  const requestChange = (row: LeaveType, isActive: boolean) => {
+    const balances = row.balance_count ?? 0;
+    const requests = row.request_count ?? 0;
+    if (isActive || (!balances && !requests)) return changeActive(row, isActive);
+    const used = [balances && `${balances} employee ${balances === 1 ? 'balance' : 'balances'}`, requests && `${requests} leave ${requests === 1 ? 'request' : 'requests'}`].filter(Boolean);
+    return setDeactivating({ row, usedBy: used.join(' and ') });
+  };
+  const columns = useMemo(() => LEAVE_TYPE_COLUMNS.map((column) => (column.key === 'is_active'
+    ? statusToggleColumn<LeaveType>({ canEdit: mayEdit, busy: mutations.setActive.isPending, nameOf: (row) => row.name, onChange: requestChange })
+    : column)), [mayEdit, mutations.setActive.isPending]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = () => {
     if (!deleting) return;
     mutations.remove.mutate(deleting.id, { onSuccess: () => { toast.success('Leave type deleted.'); setDeleting(null); }, onError: (error) => { fail(error); setDeleting(null); } });
@@ -55,16 +69,11 @@ export default function LeaveTypesPage() {
       onRemoveFilter={(key) => setFilters((previous) => ({ ...previous, [key]: undefined }))} onClearFilters={() => { setFilters({}); setSearchText(''); }}
       createLabel="Create" onCreate={can(P.leaveType.create) ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={LEAVE_TYPE_COLUMNS} rowAccent={(row) => STATE_LOOK[row.is_active ? 'confirmed' : 'none'].edge} emptyTitle="No leave types found"
-      actionsWidth={20 + (Number(mayEdit) * 2 + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
+      primaryColumn={LEAVE_TYPE_PRIMARY_COLUMN} columns={columns} rowAccent={(row) => STATE_LOOK[row.is_active ? 'confirmed' : 'none'].edge} emptyTitle="No leave types found"
+      actionsWidth={20 + (Number(mayEdit) + Number(mayDelete)) * 32} onRowClick={(row) => setViewing(row.id)}
       rowActions={(mayEdit || mayDelete) ? (row) => (
         <>
           {mayEdit && <RowActionButton label={`Edit ${row.name}`} onClick={() => setForm({ mode: 'edit', row })}><SquarePen /></RowActionButton>}
-          {mayEdit && (
-            <RowActionButton label={`${row.is_active ? 'Archive' : 'Restore'} ${row.name}`} disabled={mutations.setActive.isPending} onClick={() => toggleActive(row)}>
-              {row.is_active ? <Archive /> : <ArchiveRestore />}
-            </RowActionButton>
-          )}
           {mayDelete && <RowActionButton tone="danger" label={`Delete ${row.name}`} onClick={() => setDeleting(row)}><Trash2 /></RowActionButton>}
         </>
       ) : undefined}
@@ -72,7 +81,7 @@ export default function LeaveTypesPage() {
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Leave Types" sections={LEAVE_TYPE_FILTER_SECTIONS} values={filters} onApply={(values) => { setFilters(values); setFilterOpen(false); }} />
       {viewed && (
         <RecordDetailDialog title={viewed.name} size="lg" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
-          facts={factsFromColumns([LEAVE_TYPE_PRIMARY_COLUMN, ...LEAVE_TYPE_COLUMNS], viewed)}
+          facts={factsFromColumns([LEAVE_TYPE_PRIMARY_COLUMN, ...columns], viewed)}
           actions={[
             mayEdit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', row: viewed }); } },
             mayDelete && { label: 'Delete', variant: 'destructive', onClick: () => { setViewing(null); setDeleting(viewed); } },
@@ -81,6 +90,9 @@ export default function LeaveTypesPage() {
         </RecordDetailDialog>
       )}
       <LeaveTypeFormDialog target={form} onClose={() => setForm(null)} />
+      <ActionDialog open={!!deactivating} confirmLabel="Yes, make inactive" busy={mutations.setActive.isPending}
+        message={`${deactivating?.row.name ?? ''} is used by ${deactivating?.usedBy ?? ''}. They keep it and the history stays, but nobody can choose it for new leave or assign it. Make it inactive?`}
+        onConfirm={() => deactivating && changeActive(deactivating.row, false)} onOpenChange={(open) => !open && setDeactivating(null)} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.name ?? ''}
         loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
         blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />

@@ -127,6 +127,16 @@ describe('Payroll allowances and deductions: rules', () => {
     expect(repo.update).not.toHaveBeenCalled();
   });
 
+  it('create and edit take the Active status: a new one is active unless told otherwise, an edit keeps the status when none is sent', async () => {
+    const agent = await signedIn();
+    await agent.post(URL).send({ name: 'Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, is_active: false });
+    expect(repo.create).toHaveBeenLastCalledWith(expect.objectContaining({ is_active: false }), expect.anything());
+    await agent.put(`${URL}/1`).send({ name: 'Bonus', kind: 'allowance', calc_type: 'fixed', value: 100 });
+    expect(repo.update).toHaveBeenLastCalledWith(1, expect.not.objectContaining({ is_active: expect.anything() }));
+    await agent.put(`${URL}/1`).send({ name: 'Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, is_active: false });
+    expect(repo.update).toHaveBeenLastCalledWith(1, expect.objectContaining({ is_active: false }));
+  });
+
   it('archives and restores, and does nothing when it is already in that state', async () => {
     const agent = await signedIn();
     await agent.post(`${URL}/1/archive`);

@@ -39,7 +39,7 @@ export function SalaryStructureFormDialog({ target, onClose }: { target: SalaryS
   const monthly = payType === 'monthly';
   const usedByContracts = (detail.data?.used_in ?? []).reduce((total, use) => total + use.count, 0);
 
-  /** What the list offers: the active components, plus archived ones this structure already has (they stay while editing). */
+  /** What the list offers: the active components, plus inactive ones this structure already has (they stay while editing). */
   const choices = useMemo(() => {
     const byId = new Map<number, PickableComponent>();
     (components.data ?? []).forEach((component) => byId.set(component.id, component));

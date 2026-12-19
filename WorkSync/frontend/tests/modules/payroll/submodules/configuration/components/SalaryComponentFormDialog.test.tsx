@@ -37,7 +37,7 @@ describe('Create / update an allowance or deduction', () => {
     await userEvent.type(screen.getByLabelText('Description'), 'Monthly');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith(
-      { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120, description: 'Monthly' }, expect.anything(),
+      { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120, description: 'Monthly', is_active: true }, expect.anything(),
     );
   });
 

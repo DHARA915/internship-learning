@@ -98,7 +98,7 @@ describe('Create / update a salary structure', () => {
     expect(state.create).toHaveBeenCalledWith({ name: 'Standard Employee', description: 'Everyone', pay_type: 'monthly', is_active: true, component_ids: [1, 3] }, expect.anything());
   });
 
-  it('edit opens filled in from the structure, keeping an archived component it already has', () => {
+  it('edit opens filled in from the structure, keeping an inactive component it already has', () => {
     state.detail = {
       id: 5, name: 'Standard Employee', description: 'Everyone', pay_type: 'monthly', is_active: true, created_at: '', updated_at: '', used_in: [],
       lines: [{ component_id: 9, name: 'Old Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, component_active: false }],
@@ -107,7 +107,7 @@ describe('Create / update a salary structure', () => {
     expect(screen.getByLabelText(/^Name/)).toHaveValue('Standard Employee');
     expect(screen.getByLabelText('Description')).toHaveValue('Everyone');
     expect(screen.getByRole('checkbox', { name: 'Use Old Bonus' })).toBeChecked();
-    expect(within(screen.getByRole('region', { name: 'Components' })).getByText('Archived')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Components' })).getByText('Inactive')).toBeInTheDocument();
   });
 
   it('has an Active switch (on for a new structure) placed after the description (last field)', () => {

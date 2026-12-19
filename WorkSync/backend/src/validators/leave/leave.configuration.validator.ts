@@ -62,7 +62,7 @@ export const leaveTypeSchema = z.object({
 }));
 export type LeaveTypeInput = z.infer<typeof leaveTypeSchema>;
 
-export const archiveSchema = z.object({ is_active: z.boolean({ error: 'Choose active or archived' }) });
+export const archiveSchema = z.object({ is_active: z.boolean({ error: 'Choose active or inactive' }) });
 
 /** Holidays list: search by name, and a year (holidays that fall in it, recurring ones included). */
 export const holidayQuerySchema = z.object({ search: z.string().trim().max(100).optional(), year });

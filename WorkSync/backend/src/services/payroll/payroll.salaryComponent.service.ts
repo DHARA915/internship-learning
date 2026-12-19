@@ -61,11 +61,12 @@ export const salaryComponentService = {
     }
     await repo.update(id, input);
     await audit(actor, 'salary_component', 'update', id, { name: input.name });
+    if (input.is_active !== undefined && input.is_active !== current.is_active) await audit(actor, 'salary_component', input.is_active ? 'restore' : 'archive', id, { name: input.name });
     payrollChanged();
     return findOr404(id);
   },
 
-  /** Archives or restores: an archived one can't be added to new structures, existing ones keep working. */
+  /** Makes it inactive or active again: an inactive one can't be added to new structures, the structures that already have it keep it (and so do their payslips). */
   async setActive(actor: Actor, id: number, isActive: boolean): Promise<SalaryComponent> {
     accessService.require(actor.access, keys.edit);
     const row = await findOr404(id);
@@ -84,7 +85,7 @@ export const salaryComponentService = {
     const usage = (await repo.usage(id)).filter((use) => use.count > 0);
     if (usage.length) {
       const used = usage.map((use) => `${use.count} ${use.label}`).join(' and ');
-      throw AppError.conflict(`"${row.name}" is already in use (${used}), so it can't be deleted. Archive it instead: it stays where it is, but can't be added to new structures.`);
+      throw AppError.conflict(`"${row.name}" is already in use (${used}), so it can't be deleted. Make it inactive instead: it stays where it is, but can't be added to new structures.`);
     }
     await repo.remove(id);
     await audit(actor, 'salary_component', 'delete', id, { name: row.name });

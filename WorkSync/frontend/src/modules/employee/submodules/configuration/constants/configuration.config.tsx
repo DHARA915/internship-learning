@@ -4,6 +4,7 @@ import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ListGroup } from '@/components/common/GroupedList';
 import type { RecordDetails } from '@/components/common/record-list';
 import type { Option } from '@/components/common/form-field/fields/Types';
+import { AdditionalInfoFieldStatus } from '../components/AdditionalInfoFieldStatus';
 import type {
   AdditionalInfoField, AnyConfigRow, ConfigType, DisciplinaryActionType, EmployeeTag, Rotation, Shift, ShiftSchedule,
 } from '../types/configuration.types';
@@ -142,7 +143,10 @@ export const CONFIG: Record<ConfigType, TabConfig> = {
       { key: 'field_type', header: 'Type', width: 120, text: (row) => labelOf(FIELD_TYPES, (row as AdditionalInfoField).field_type) },
       { key: 'help_text', header: 'Help Text', width: 220, text: (row) => (row as AdditionalInfoField).help_text },
       { key: 'is_required', header: 'Required', width: 100, text: (row) => yesNo((row as AdditionalInfoField).is_required) },
-      { key: 'is_active', header: 'Active', width: 100, text: (row) => yesNo((row as AdditionalInfoField).is_active) },
+      {
+        key: 'is_active', header: 'Status', width: 150, text: (row) => ((row as AdditionalInfoField).is_active ? 'Active' : 'Inactive'),
+        cell: (row) => <AdditionalInfoFieldStatus row={row as AdditionalInfoField} />,
+      },
       { key: 'sort_order', header: 'Order', width: 80, text: (row) => String((row as AdditionalInfoField).sort_order) },
     ],
   },

@@ -7,6 +7,7 @@ export const salaryComponentSchema = z.object({
   calc_type: z.enum(['fixed', 'percent_of_basic']),
   value: z.string().trim().min(1, 'Enter the value'),
   description: z.string().trim().max(255, 'Use at most 255 characters'),
+  is_active: z.boolean(),
 }).superRefine((input, context) => {
   if (!input.value) return;
   const amount = Number(input.value);

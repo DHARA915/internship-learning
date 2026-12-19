@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
  * data to save; adding a file here is a decision that shows in review.
  */
 const SINGLE_CONTROLS = new Set([
+  // StatusToggle: the Active / Inactive switch in a list's Status column saves one flag on click; it is not a form.
+  'components/common/StatusToggle.tsx',
   'components/common/DeleteConfirmationDialog.tsx',
   'components/common/EmployeesField/EmployeePickerDialog.tsx', 'components/common/EmployeesField/EmployeesField.tsx', 'components/common/FilterDrawer/FilterDrawer.tsx',
   'components/common/Pagination.tsx', 'components/common/calendar/MonthPicker.tsx', 'components/common/dashboard/CustomizeDashboard.tsx',

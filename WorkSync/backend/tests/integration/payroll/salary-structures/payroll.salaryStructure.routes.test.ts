@@ -163,7 +163,7 @@ describe('Payroll salary structures: rules', () => {
     repo.componentsByIds.mockResolvedValue([]);
     expect((await agent.post(URL).send({ ...BODY, component_ids: [77] })).body.errors.component_ids).toMatch(/no longer exists/);
     repo.componentsByIds.mockResolvedValue([{ ...CHOICES[0]!, is_active: false }]);
-    expect((await agent.post(URL).send({ ...BODY, component_ids: [1] })).body.errors.component_ids).toBe('"House Rent Allowance" is archived. Choose active ones.');
+    expect((await agent.post(URL).send({ ...BODY, component_ids: [1] })).body.errors.component_ids).toBe('"House Rent Allowance" is inactive. Choose active ones.');
   });
 
   it('an archived component already in the structure stays allowed when editing', async () => {

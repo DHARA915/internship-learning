@@ -64,7 +64,7 @@ async function check(executor: Executor, employeeId: number, input: Pick<LeaveRe
   if (!context?.is_active) throw AppError.forbidden('Only an active employee can apply for leave');
   const leaveType = await typeRepo.findById(input.leave_type_id);
   if (!leaveType) { errors.leave_type_id = 'This leave type no longer exists'; return failed(null); }
-  if (!leaveType.is_active) { errors.leave_type_id = 'This leave type is archived and cannot be used'; return failed(leaveType); }
+  if (!leaveType.is_active) { errors.leave_type_id = 'This leave type is inactive and cannot be used'; return failed(leaveType); }
   // Who the type is open to (gender, length of service): a problem of the type for this person, so nothing else is worked out.
   const ineligible = eligibilityProblem(leaveType, { gender: context.gender, date_joining: context.date_joining }, input.start_date, formatDay);
   if (ineligible) { errors.leave_type_id = ineligible; return failed(leaveType); }

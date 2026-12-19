@@ -26,4 +26,6 @@ export interface SalaryComponentBody {
   calc_type: SalaryComponentCalcType;
   value: number;
   description: string | null;
+  /** Left out, a new one is active and an edit keeps the status. */
+  is_active?: boolean;
 }

@@ -37,8 +37,8 @@ export const salaryComponentRepository = {
 
   /** The kind never changes, so it is not written. */
   async update(id: number, input: SalaryComponentInput): Promise<void> {
-    const { name, calc_type, value, description } = input;
-    await db('salary_components').where({ id }).update({ name, calc_type, value, description, updated_at: db.fn.now() });
+    const { name, calc_type, value, description, is_active: isActive } = input;
+    await db('salary_components').where({ id }).update({ name, calc_type, value, description, ...(isActive === undefined ? {} : { is_active: isActive }), updated_at: db.fn.now() });
   },
 
   async setActive(id: number, isActive: boolean): Promise<void> {
