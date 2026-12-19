@@ -19,5 +19,11 @@ export const projectRoutes: RouteObject = {
       lazy: async () => ({ Component: (await import('./submodules/tasks/pages/TasksPage')).default }),
       handle: { crumb: 'Tasks', to: '/project/tasks', permission: P.task.view },
     },
+    // Project → Board: /project/board
+    {
+      path: 'board',
+      lazy: async () => ({ Component: (await import('./submodules/board/pages/BoardPage')).default }),
+      handle: { crumb: 'Board', to: '/project/board', permission: P.task.view },
+    },
   ],
 };

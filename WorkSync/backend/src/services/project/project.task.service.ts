@@ -2,7 +2,7 @@ import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
 import { taskRepository as repo } from '../../repositories/project/project.task.repository.js';
-import { subtaskCreateSchema, subtaskUpdateSchema, taskCreateSchema, taskUpdateSchema, type TaskQuery } from '../../validators/project/project.task.validator.js';
+import { subtaskCreateSchema, subtaskUpdateSchema, taskCreateSchema, taskStatusSchema, taskUpdateSchema, type TaskQuery } from '../../validators/project/project.task.validator.js';
 import type { ResolvedAccess, ScopeCtx } from '../../types/access/access.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
@@ -75,6 +75,17 @@ export const taskService = {
     await checkAssignee(input.assignee_id);
     await repo.update(id, input);
     await audit(actor, 'task', 'update', id, { title: input.title });
+    projectChanged();
+    return mustFind(id);
+  },
+
+  /** The Board drags a task to another column: only its status changes, nothing else the task holds is touched or resent. */
+  async updateStatus(actor: Actor, id: number, body: unknown) {
+    const ctx = accessService.require(actor.access, keys.edit);
+    await findOr404(id, ctx);
+    const input = taskStatusSchema.parse(body);
+    await repo.updateStatus(id, input.status);
+    await audit(actor, 'task', 'move', id, { status: input.status });
     projectChanged();
     return mustFind(id);
   },

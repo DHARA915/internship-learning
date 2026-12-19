@@ -11,6 +11,7 @@ export const taskController = {
   async get(req: Request, res: Response) { res.json(await taskService.get(await loadAccess(req), idParam(req, 'Task'))); },
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await taskService.create(await actor(req), req.body)); },
   async update(req: Request, res: Response) { res.json(await taskService.update(await actor(req), idParam(req, 'Task'), req.body)); },
+  async updateStatus(req: Request, res: Response) { res.json(await taskService.updateStatus(await actor(req), idParam(req, 'Task'), req.body)); },
   async usage(req: Request, res: Response) { res.json(await taskService.usage(await loadAccess(req), idParam(req, 'Task'))); },
   async remove(req: Request, res: Response) { res.json(await taskService.remove(await actor(req), idParam(req, 'Task'))); },
 

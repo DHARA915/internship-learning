@@ -109,6 +109,7 @@ export const NAVIGATION: NavItem[] = [
     children: [
       { label: 'Projects', to: '/project/projects', permission: P.project.view },
       { label: 'Tasks', to: '/project/tasks', permission: P.task.view },
+      { label: 'Board', to: '/project/board', permission: P.task.view },
     ],
   },
   { label: 'Tickets', icon: Headset },

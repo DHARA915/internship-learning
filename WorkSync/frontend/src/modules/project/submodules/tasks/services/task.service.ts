@@ -12,6 +12,7 @@ export const taskService = {
   async get(id: number): Promise<Task> { return (await httpClient.get<Task>(api.task(id))).data; },
   async create(body: TaskCreateBody): Promise<Task> { return (await httpClient.post<Task>(api.tasks, body)).data; },
   async update(id: number, body: TaskUpdateBody): Promise<Task> { return (await httpClient.put<Task>(api.task(id), body)).data; },
+  async updateStatus(id: number, status: Task['status']): Promise<Task> { return (await httpClient.put<Task>(api.taskStatus(id), { status })).data; },
   async usage(id: number): Promise<DeleteUsage> { return (await httpClient.get<DeleteUsage>(api.taskUsage(id))).data; },
   async remove(id: number): Promise<void> { await httpClient.delete(api.task(id)); },
 

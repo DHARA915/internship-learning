@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { taskService } from '@/modules/project';
-import type { TaskCreateBody, TaskParams, TaskUpdateBody } from '@/modules/project';
+import type { Task, TaskCreateBody, TaskParams, TaskUpdateBody } from '@/modules/project';
 import { queryKeys } from '../queryKeys';
 
 /** The tasks, paged and filtered (the server narrows the list to the viewer's own projects unless they hold company-wide access). */
@@ -21,6 +21,7 @@ export function useTaskMutations() {
   return {
     create: useMutation({ mutationFn: (body: TaskCreateBody) => taskService.create(body), onSuccess: refresh }),
     update: useMutation({ mutationFn: (input: { id: number; body: TaskUpdateBody }) => taskService.update(input.id, input.body), onSuccess: refresh }),
+    moveStatus: useMutation({ mutationFn: (input: { id: number; status: Task['status'] }) => taskService.updateStatus(input.id, input.status), onSuccess: refresh }),
     remove: useMutation({ mutationFn: (id: number) => taskService.remove(id), onSuccess: refresh }),
   };
 }

@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/project/project.task.repository.js', () => ({
   taskRepository: {
-    list: vi.fn(), findById: vi.fn(), isMember: vi.fn(), projectExists: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeeExists: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), isMember: vi.fn(), projectExists: vi.fn(), create: vi.fn(), update: vi.fn(), updateStatus: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeeExists: vi.fn(),
     listSubtasks: vi.fn(), findSubtaskById: vi.fn(), createSubtask: vi.fn(), updateSubtask: vi.fn(), removeSubtask: vi.fn(),
   },
 }));
@@ -164,6 +164,33 @@ describe('Tasks: rules', () => {
     expect((await (await allScope()).get('/api/project/tasks/9')).status).toBe(404);
     expect((await (await allScope()).put('/api/project/tasks/9').send(EDIT_FORM)).status).toBe(404);
     expect((await (await allScope()).delete('/api/project/tasks/9')).status).toBe(404);
+  });
+});
+
+describe('Tasks: the Board moves a task between its fixed columns', () => {
+  it('moves a task to another status and tells open screens to reload, touching nothing else the task holds', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
+    expect(res.status).toBe(200);
+    expect(tasks.updateStatus).toHaveBeenCalledWith(1, 'in_progress');
+    expect(tasks.update).not.toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledWith('project');
+  });
+
+  it('needs the edit key', async () => {
+    expect((await (await allScope(VIEW)).put('/api/project/tasks/1/status').send({ status: 'done' })).status).toBe(403);
+    expect(tasks.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('refuses a status outside the fixed columns', async () => {
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'blocked' });
+    expect(res.status).toBe(422);
+    expect(tasks.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('a task that no longer exists answers 404', async () => {
+    tasks.findById.mockResolvedValue(undefined);
+    expect((await (await allScope(EDIT)).put('/api/project/tasks/9/status').send({ status: 'done' })).status).toBe(404);
   });
 });
 

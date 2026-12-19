@@ -34,6 +34,10 @@ export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
 export const taskUpdateSchema = taskCreateSchema.omit({ project_id: true });
 export type TaskUpdateInput = z.infer<typeof taskUpdateSchema>;
 
+/** Moving a task on the Board: only its status changes. */
+export const taskStatusSchema = z.object({ status: z.enum(TASK_STATUSES, { error: 'Choose a status' }) });
+export type TaskStatusInput = z.infer<typeof taskStatusSchema>;
+
 /** A checklist step on a task. */
 export const subtaskCreateSchema = z.object({
   title: z.string({ error: 'Enter a title' }).trim().min(1, 'Enter a title').max(150, 'Use at most 150 characters'),

@@ -11,6 +11,7 @@ taskRouter.get('/', authorize(keys.task.view), validateQuery(taskQuerySchema), t
 taskRouter.post('/', authorize(keys.task.create), taskController.create);
 taskRouter.get('/:id', authorize(keys.task.view), taskController.get);
 taskRouter.put('/:id', authorize(keys.task.edit), taskController.update);
+taskRouter.put('/:id/status', authorize(keys.task.edit), taskController.updateStatus);
 taskRouter.get('/:id/usage', authorize(keys.task.delete), taskController.usage);
 taskRouter.delete('/:id', authorize(keys.task.delete), taskController.remove);
 

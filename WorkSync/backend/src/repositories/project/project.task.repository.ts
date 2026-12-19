@@ -60,6 +60,11 @@ export const taskRepository = {
     await db('tasks').where({ id }).update({ ...input, updated_at: db.fn.now() });
   },
 
+  /** The Board drags a task to another column: only its status changes. */
+  async updateStatus(id: number, status: string): Promise<void> {
+    await db('tasks').where({ id }).update({ status, updated_at: db.fn.now() });
+  },
+
   async remove(id: number): Promise<void> {
     await db('tasks').where({ id }).delete();
   },
