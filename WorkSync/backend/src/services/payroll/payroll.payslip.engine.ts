@@ -22,6 +22,8 @@ export interface EngineInput {
   workingDays: number;
   /** Working days lost to unpaid leave or absence (a half day counts 0.5): taken off by the contract's own loss-of-pay rule. */
   lossOfPayDays: number;
+  /** Calendar days the employee was employed in the month (a joiner's or leaver's month counts only the days inside the contract); the whole month when left out. Paid days = these less the days lost. */
+  employedCalendarDays?: number;
   /** Working days before the employee joined, before the contract started or after it ended. Pay is simply not earned for them, whatever the contract's loss-of-pay rule says. */
   notEmployedDays: number;
   /** Approved overtime day by day, each with the hours of the shift that day was worked on (the day's own shift, so a request, rotation or roster is respected). */
@@ -121,7 +123,7 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
   const deductions = sum(lines, 'component', 'deduction');
   return {
     lines, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: loss, deductions,
-    net: roundMoney(gross - loss - deductions), paid_days: Math.max(0, calendarDays - lossOfPayDays - notEmployedDays), hourly_rate: roundMoney(hourlyRate),
+    net: roundMoney(gross - loss - deductions), paid_days: Math.max(0, (input.employedCalendarDays ?? calendarDays) - lossOfPayDays), hourly_rate: roundMoney(hourlyRate),
   };
 }
 

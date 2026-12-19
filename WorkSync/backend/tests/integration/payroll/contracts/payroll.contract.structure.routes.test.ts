@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
-  contractRepository: { joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), workDefaults: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)) },
+  contractRepository: { joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), hasPayslips: vi.fn(async () => false), payslipMonths: vi.fn(async () => null), workDefaults: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)) },
 }));
 vi.mock('../../../../src/repositories/employee/employee.employees.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
 vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({

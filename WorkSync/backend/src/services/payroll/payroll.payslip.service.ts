@@ -65,13 +65,17 @@ export const payslipService = {
 
   /**
    * The employees a payslip can be made for in a month: active, already joined, with an active, expired or terminated contract that covers some day of it, and
-   * somebody the viewer may act on. The Generate page offers only these, so a month never ends in "no contract" refusals.
+   * somebody the viewer may act on (`rows`). The Generate page offers only these, so a month never ends in "no contract" refusals. `drafts` are other people who
+   * already have a draft for the month (kept so the preview accounts for every draft in the list, saying why one cannot be made again).
    */
-  async eligible(access: ResolvedAccess, month: string): Promise<EligibleEmployee[]> {
+  async eligible(access: ResolvedAccess, month: string): Promise<{ rows: EligibleEmployee[]; drafts: EligibleEmployee[] }> {
     const ctx = accessService.require(access, keys.create);
-    const people = await repo.eligible(month, ctx);
-    const allowed = await accessService.actableIds(access, people.map((person) => person.id));
-    return people.filter((person) => allowed.has(person.id));
+    const [people, holders] = await Promise.all([repo.eligible(month, ctx), repo.draftHolders(month, ctx)]);
+    const allowed = await accessService.actableIds(access, [...people, ...holders].map((person) => person.id));
+    const rows = people.filter((person) => allowed.has(person.id));
+    const offered = new Set(rows.map((person) => person.id));
+    // A draft whose employee is no longer offered (no covering contract any more, left the company ...) is still a draft in the list: it goes to the preview too, with the reason.
+    return { rows, drafts: holders.filter((person) => allowed.has(person.id) && !offered.has(person.id)) };
   },
 
   /** What generating would do for each chosen employee, without saving anything. */

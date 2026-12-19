@@ -287,6 +287,8 @@ describe('calculatePayslip: a contract from the 9th of December to the 12th of F
     // Weekdays 9-31 December: 17, less Christmas = 16 working days inside the contract.
     expect(result.days).toMatchObject({ employed_working: 16, paid_leave: 1, unpaid_leave: 1, absent: 1, present: 13, week_off: 6, holiday: 1 });
     expect(result.days.present + result.days.absent + result.days.paid_leave + result.days.unpaid_leave).toBe(result.days.employed_working);
+    // Paid days are the calendar days inside the contract (9-31 December = 23) less the 2 days lost, not the whole month.
+    expect(result.amounts.paid_days).toBe(21);
   });
 
   it('January: the whole month is inside the contract, so it is paid in full', async () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
-import { ContractFormDialog } from '@/modules/payroll';
+import { ContractFormDialog, isContractEnded } from '@/modules/payroll';
 import { Button } from '@/components/ui/button';
 
 const show = (value: number | null | undefined) => (value === null || value === undefined ? '-' : String(value));
@@ -13,6 +13,8 @@ const show = (value: number | null | undefined) => (value === null || value === 
 export function SalaryFromContract({ employeeId }: { employeeId: number }) {
   const { data: contract, isPending } = useCurrentContract(employeeId);
   const [open, setOpen] = useState(false);
+  // An ended (Expired or Terminated) contract is final: the next step is a new contract, not an edit.
+  const editable = !!contract && !isContractEnded(contract.contract_status);
   const cells: [string, string][] = [
     ['Annual Basic Salary', isPending ? '' : show(contract?.annual_basic)],
     ['Monthly Basic Salary', isPending ? '' : show(contract?.annual_basic === null || !contract ? null : contract.wage)],
@@ -24,7 +26,7 @@ export function SalaryFromContract({ employeeId }: { employeeId: number }) {
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <span className="text-xs font-medium">Salary (from the contract)</span>
         <Button variant="link" size="sm" type="button" className="h-auto gap-0.5 p-0 text-xs" onClick={() => setOpen(true)}>
-          {contract ? 'Edit in contract' : 'Create contract'} <ArrowUpRight className="size-3.5" />
+          {editable ? 'Edit in contract' : 'Create contract'} <ArrowUpRight className="size-3.5" />
         </Button>
       </div>
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -40,7 +42,7 @@ export function SalaryFromContract({ employeeId }: { employeeId: number }) {
       </div>
       {/* The window sits in a portal but, for React, still inside the employee form: its own submit must not reach that form. */}
       <div onSubmit={(event) => event.stopPropagation()}>
-        <ContractFormDialog target={open ? (contract ? contract.id : 'new') : null} employeeId={employeeId} onClose={() => setOpen(false)} />
+        <ContractFormDialog target={open ? (editable && contract ? contract.id : 'new') : null} employeeId={employeeId} onClose={() => setOpen(false)} />
       </div>
     </div>
   );

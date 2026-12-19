@@ -158,7 +158,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     components: (await salaryStructureRepository.lines([contract.salary_structure_id])).map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
   });
   const amounts = computePayslip({
-    contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, notEmployedDays: notEmployed, overtimeDays: attendance.filter((day) => day.approved_overtime_minutes > 0).map((day) => ({ minutes: day.approved_overtime_minutes, shiftHours: minutesOf(day) / 60 })),
+    contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, notEmployedDays: notEmployed, employedCalendarDays: employedDates.length, overtimeDays: attendance.filter((day) => day.approved_overtime_minutes > 0).map((day) => ({ minutes: day.approved_overtime_minutes, shiftHours: minutesOf(day) / 60 })),
     shiftHours: fallbackMinutes / 60, overtimeMultiplier: settings.overtime_multiplier,
   });
   return {

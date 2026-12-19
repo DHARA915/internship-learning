@@ -83,6 +83,13 @@ export const payslipRepository = {
     return query.select('e.id', db.raw(`${EMPLOYEE_NAME} as name`), 'e.badge_id').orderBy('name');
   },
 
+  /** Employees who already have a Draft payslip for the month (their contract may have changed since): the Generate page lists them with the rest, so its numbers match the Payslips list. */
+  async draftHolders(month: string, ctx: ScopeCtx): Promise<{ id: number; name: string; badge_id: string | null }[]> {
+    const query = db('payslips as p').join('employees as e', 'e.id', 'p.employee_id').where('p.period_start', `${month}-01`).where('p.status', 'draft');
+    applyEmployeeScope(query, 'e.id', ctx);
+    return query.select('e.id', db.raw(`${EMPLOYEE_NAME} as name`), 'e.badge_id').orderBy('name');
+  },
+
   /** The employee behind each payslip id (empty when none exist). */
   async employeeIds(ids: number[]): Promise<number[]> {
     return (await db('payslips').whereIn('id', ids).select('employee_id')).map((row) => row.employee_id as number);

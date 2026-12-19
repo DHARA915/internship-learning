@@ -19,7 +19,8 @@ import {
   WAGE_TYPE_OPTIONS, WAGE_UNIT,
 } from '../constants/contract.options';
 import { coverageNote } from '../utils/contractMonths';
-import type { Contract, ContractDetail, DocumentChange, EmployeeContractDefaults } from '../types/contract.types';
+import { statusChangeMessage, statusChoices } from '../constants/contract.status';
+import type { Contract, ContractDetail, ContractStatus, DocumentChange, EmployeeContractDefaults } from '../types/contract.types';
 import { DocumentDrop } from './DocumentDrop';
 
 type Path = FieldPath<ContractFormValues>;
@@ -51,10 +52,12 @@ interface Props {
   /** 'page': status card on the left (Horilla update page); 'dialog': status at the top right (Horilla modal). */
   variant: 'page' | 'dialog';
   onSaved: (saved: Contract, created: boolean) => void;
+  /** Asks the person before a changed status is saved (editing only); resolves true to go on. Without it the change is saved as is. */
+  confirmStatusChange?: (message: string, to: string) => Promise<boolean>;
 }
 
 /** The Horilla contract form (all fields, document, toggles); used by the contract page and the Create / Edit dialog. */
-export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved }: Props) {
+export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved, confirmStatusChange }: Props) {
   const contractId = detail?.id;
   const { data: lookups } = useEmployeeLookups();
   const { create, update, document } = useContractMutations();
@@ -128,6 +131,8 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const saving = create.isPending || update.isPending || document.isPending;
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
+    if (detail && values.contract_status !== detail.contract_status && confirmStatusChange
+      && !(await confirmStatusChange(statusChangeMessage(detail.contract_name, values.contract_status as ContractStatus), values.contract_status))) return;
     try {
       const saved = contractId ? await update.mutateAsync({ id: contractId, values }) : await create.mutateAsync(values);
       if (doc) {
@@ -175,7 +180,7 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const status = (
     <Controller control={control} name="contract_status" render={({ field: field }) => (
       <FormField type="select" id="c-contract_status" name="contract_status" aria-label="Contract status" className="w-[160px]" clearable={false}
-        options={CONTRACT_STATUS_OPTIONS} value={field.value} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref}
+        options={detail ? CONTRACT_STATUS_OPTIONS.filter((option) => statusChoices(detail.contract_status).includes(option.value)) : CONTRACT_STATUS_OPTIONS} value={field.value} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref}
         error={err('contract_status')} showError={false} />
     )} />
   );

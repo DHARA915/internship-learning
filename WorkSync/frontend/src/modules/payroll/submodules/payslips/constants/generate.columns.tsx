@@ -25,9 +25,9 @@ export const GENERATE_PRIMARY_COLUMN: DataTableColumn<Row> = {
 export const GENERATE_COLUMNS: DataTableColumn<Row>[] = [
   { key: 'outcome', header: 'Result', width: 140, text: (row) => OUTCOME[row.outcome].label, cell: (row) => <Badge tone={STATE_TONE[OUTCOME[row.outcome].state]} size="xs">{OUTCOME[row.outcome].label}</Badge> },
   ...(['present', 'absent', 'paid_leave', 'unpaid_leave', 'week_off', 'holiday', 'working', 'paid'] as const).map((field): DataTableColumn<Row> => ({
-    key: field, header: DAY_HEADER[field], width: 110, text: (row) => (row.days ? dayCount(row.days[field]) : null),
+    key: field, header: DAY_HEADER[field], width: 110, text: (row) => (row.days ? dayCount(row.days[field]) : '-'),
   })),
-  { key: 'overtime', header: 'Overtime', width: 110, text: (row) => (row.days ? (row.days.overtime_minutes ? hoursLabel(row.days.overtime_minutes) : '0 h') : null) },
+  { key: 'overtime', header: 'Overtime', width: 110, text: (row) => (row.days ? (row.days.overtime_minutes ? hoursLabel(row.days.overtime_minutes) : '0 h') : '-') },
   { key: 'gross', header: 'Gross Pay', width: 120, text: (row) => (row.gross === null ? null : formatMoney(row.gross)) },
   { key: 'net', header: 'Net Pay', width: 120, text: (row) => (row.net === null ? null : formatMoney(row.net)) },
   { key: 'reason', header: 'Why', width: 420, text: (row) => row.reason },

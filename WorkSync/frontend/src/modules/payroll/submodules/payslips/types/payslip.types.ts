@@ -37,6 +37,8 @@ export interface GeneratePreviewRow {
 }
 /** Someone a payslip can be made for in the chosen month: active, joined by then, with a contract that covers it. */
 export interface EligibleEmployee { id: number; name: string; badge_id: string | null }
+/** `rows` can be given a payslip; `drafts` are other people who already have a draft for the month (shown in the preview so every draft in the list is accounted for). */
+export interface EligibleResult { rows: EligibleEmployee[]; drafts: EligibleEmployee[] }
 /** `ids` are the payslips this run made or made again: the Generate page shows them as its result. */
 export interface GenerateResult { created: number; refreshed: number; ids: number[]; skipped: { employee_id: number; employee_name: string; reason: string }[] }
 /** What a status change or delete did: how many, and a line for each one left alone. */

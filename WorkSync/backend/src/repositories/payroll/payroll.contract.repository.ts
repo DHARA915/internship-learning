@@ -116,12 +116,12 @@ export const contractRepository = {
   },
 
   /**
-   * The employee's other contracts (not Draft) that share a calendar month with this one; an open end date means "no end". A month has one payslip and so one contract:
-   * a contract that ends on the 12th still owns the whole month, and the next one starts in the following month.
+   * The employee's other contracts, whatever their status (Draft, Active, Expired, Terminated), that share a calendar month with this one; an open end date means "no end".
+   * A month has one payslip and so one contract: a contract that ends on the 12th still owns the whole month, and the next one starts in the following month.
    */
-  async overlapping(employeeId: number, start: string, end: string | null, exceptId?: number): Promise<{ id: number; contract_name: string; contract_start_date: string; contract_end_date: string | null }[]> {
-    const query = db('employee_contracts').select('id', 'contract_name', 'contract_start_date', 'contract_end_date')
-      .where({ employee_id: employeeId }).whereIn('contract_status', ['active', 'expired', 'terminated'])
+  async overlapping(employeeId: number, start: string, end: string | null, exceptId?: number): Promise<{ id: number; contract_name: string; contract_status: string; contract_start_date: string; contract_end_date: string | null }[]> {
+    const query = db('employee_contracts').select('id', 'contract_name', 'contract_status', 'contract_start_date', 'contract_end_date')
+      .where({ employee_id: employeeId })
       .andWhere((period) => period.whereNull('contract_end_date').orWhereRaw("date_trunc('month', contract_end_date)::date >= date_trunc('month', ?::date)::date", [start]));
     if (end) query.andWhereRaw("date_trunc('month', contract_start_date)::date <= date_trunc('month', ?::date)::date", [end]);
     if (exceptId) query.whereNot('id', exceptId);
@@ -135,6 +135,17 @@ export const contractRepository = {
 
   async update(id: number, input: ContractInput & Partial<ContractPlacement>): Promise<boolean> {
     return (await db('employee_contracts').where({ id }).update({ ...input, updated_at: db.fn.now() })) > 0;
+  },
+
+  /** The first and last month of the payslips made from this contract (null when there are none): the contract's dates must keep covering them. */
+  async payslipMonths(id: number): Promise<{ first: string; last: string } | null> {
+    const row = await db('payslips').where({ contract_id: id }).first(db.raw("to_char(min(period_start), 'YYYY-MM-DD') as first"), db.raw("to_char(max(period_start), 'YYYY-MM-DD') as last"));
+    return row?.first ? { first: row.first as string, last: row.last as string } : null;
+  },
+
+  /** Whether any payslip was made from this contract. */
+  async hasPayslips(id: number): Promise<boolean> {
+    return !!(await db('payslips').where({ contract_id: id }).first('id'));
   },
 
   async setStatus(id: number, status: string): Promise<boolean> {

@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import GeneratePayslipPage from '@/modules/payroll/submodules/payslips/pages/GeneratePayslipPage';
 
-const state = vi.hoisted(() => ({ preview: vi.fn(), generate: vi.fn(), navigate: vi.fn(), eligible: [] as { id: number; name: string; badge_id: string | null }[], generated: [] as unknown[] }));
+const state = vi.hoisted(() => ({ preview: vi.fn(), generate: vi.fn(), navigate: vi.fn(), eligible: [] as { id: number; name: string; badge_id: string | null }[], drafts: [] as { id: number; name: string; badge_id: string | null }[], generated: [] as unknown[] }));
 vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => state.navigate }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/queries/auth/useCurrentUser', () => ({ useCurrentUser: () => ({ data: { user: { username: 'olivia' } } }) }));
@@ -15,7 +15,7 @@ vi.mock('@/hooks/queries/employee/usePickerEmployees', async (importOriginal) =>
   usePickerEmployees: () => [{ id: 3, name: 'Mia Chen', badge_id: 'EMP0003', photo_url: null }, { id: 4, name: 'Leo Park', badge_id: 'EMP0004', photo_url: null }, { id: 5, name: 'No Contract', badge_id: 'EMP0005', photo_url: null }],
 }));
 vi.mock('@/hooks/queries/payroll/usePayslips', () => ({
-  useEligibleEmployees: () => ({ data: state.eligible, isPending: false }),
+  useEligibleEmployees: () => ({ data: { rows: state.eligible, drafts: state.drafts }, isPending: false }),
   usePayslipMutations: () => ({ preview: { mutate: state.preview, isPending: false }, generate: { mutate: state.generate, isPending: false } }),
   usePayslips: () => ({ data: { data: state.generated, total: state.generated.length }, isPending: false }),
   usePayslip: (id: number | null) => ({ data: id === null ? undefined : { id, can: { download: false } }, isPending: false, isError: false }),
@@ -46,6 +46,7 @@ const chooseEmployee = async (name: string) => {
 beforeEach(() => {
   vi.clearAllMocks();
   state.eligible = [{ id: 3, name: 'Mia Chen', badge_id: 'EMP0003' }, { id: 4, name: 'Leo Park', badge_id: 'EMP0004' }];
+  state.drafts = [];
   state.generated = GENERATED;
 });
 
@@ -95,7 +96,32 @@ describe('Generate payslips page: the preview', () => {
     const mia = screen.getByText(/Mia Chen \(EMP0003\)/).closest('tr')!;
     for (const value of ['17', '21', '27', '1 h 30 m']) expect(within(mia).getByText(value)).toBeInTheDocument();
     expect(screen.getByText('2 attendance days are not confirmed yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled(); // nothing is ticked yet
+  });
+
+  it('only ticked rows are made: Select (N) ticks the ones that can be made, a skipped row cannot be ticked, and Generate sends exactly the ticked', async () => {
+    state.preview.mockImplementation((_body: unknown, options: { onSuccess: (rows: unknown[]) => void }) => options.onSuccess([
+      ...ROWS, { employee_id: 6, employee_name: 'Zoe Hall', badge_id: 'EMP0006', outcome: 'refresh', reason: null, gross: 8000, net: 7000, days: DAYS },
+    ]));
+    state.generate.mockImplementation((_body: unknown, options: { onSuccess: (result: unknown) => void }) => options.onSuccess({ created: 1, refreshed: 0, ids: [11], skipped: [] }));
+    render(<GeneratePayslipPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Preview/ }));
+    expect(await screen.findByRole('button', { name: /Select \(2\)/ })).toBeInTheDocument(); // Mia and Zoe, not the skipped Leo
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Leo Park' })); // a skipped row ignores the tick
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Mia Chen' }));
     expect(screen.getByRole('button', { name: 'Generate 1 Payslip' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Generate 1 Payslip' }));
+    expect(state.generate).toHaveBeenCalledWith({ month: expect.any(String), employee_ids: [3] }, expect.anything());
+  });
+
+  it('All active employees also previews people who already have a draft for the month but are no longer offered, so every draft in the list is accounted for', async () => {
+    state.drafts = [{ id: 9, name: 'Old Draft', badge_id: 'EMP0009' }];
+    state.preview.mockImplementation((_body: unknown, options: { onSuccess: (rows: unknown[]) => void }) => options.onSuccess(ROWS));
+    render(<GeneratePayslipPage />);
+    expect(screen.getByText(/1 more employee already has a draft for it/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Preview/ }));
+    expect(state.preview).toHaveBeenCalledWith({ month: expect.any(String), employee_ids: [3, 4, 9] }, expect.anything());
   });
 });
 
@@ -105,6 +131,7 @@ describe('Generate payslips page: the result', () => {
     state.generate.mockImplementation((_body: unknown, options: { onSuccess: (result: unknown) => void }) => options.onSuccess({ created: 1, refreshed: 0, ids: [11], skipped: [] }));
     render(<GeneratePayslipPage />);
     await userEvent.click(screen.getByRole('button', { name: /Preview/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Select \(1\)/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Generate 1 Payslip' }));
   };
 

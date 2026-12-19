@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
   contractRepository: {
     findById: vi.fn(), currentForEmployee: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), getDocument: vi.fn(), setDocument: vi.fn(),
-    joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), workDefaults: vi.fn(),
+    joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), hasPayslips: vi.fn(async () => false), payslipMonths: vi.fn(async () => null), workDefaults: vi.fn(),
     list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), setStatus: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)),
   },
 }));
@@ -124,7 +124,7 @@ describe('/api/contracts', () => {
 
   it('changes the status inline and blocks a second active contract', async () => {
     repo.setStatus.mockResolvedValue(true);
-    repo.findById.mockResolvedValue({ id: 5, employee_id: 3, contract_status: 'expired', contract_start_date: '2024-01-01', contract_end_date: '2025-01-01' } as never);
+    repo.findById.mockResolvedValue({ id: 5, employee_id: 3, contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', contract_end_date: '2025-01-01' } as never);
     const agent = await signedIn();
     const response = await agent.patch('/api/contracts/5/status').send({ contract_status: 'expired' });
     expect(response.status).toBe(200);
@@ -132,7 +132,7 @@ describe('/api/contracts', () => {
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'gone' })).status).toBe(422);
     repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Other', contract_start_date: '2024-06-01', contract_end_date: null } as never]);
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).body.errors.contract_status).toMatch(/shares a month with "Other"/);
-    repo.findById.mockResolvedValueOnce({ id: 5, employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01', contract_end_date: null } as never);
+    repo.findById.mockResolvedValueOnce({ id: 5, employee_id: 3, contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', contract_end_date: null } as never);
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'terminated' })).body.errors.contract_end_date).toMatch(/end date/);
     repo.setStatus.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505', constraint: 'employee_contracts_one_active' }));
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).status).toBe(409);
@@ -272,9 +272,77 @@ describe('/api/contracts', () => {
   });
 
   it('a month belongs to one contract: a clash in the same month is refused with the other contract named', async () => {
-    repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Fixed term', contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' } as never]);
+    repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Fixed term', contract_status: 'expired', contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' } as never]);
     const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2027-02-20' });
     expect(res.status).toBe(422);
-    expect(res.body.errors.contract_start_date).toMatch(/shares a month with "Fixed term" \(2026-12-09 to 2027-02-12\)/);
+    expect(res.body.errors.contract_start_date).toMatch(/shares a month with "Fixed term" \(Expired, 2026-12-09 to 2027-02-12\)/);
+  });
+
+  describe('clashes, ended contracts and status changes', () => {
+    const AT = { id: 5, employee_id: 3, contract_name: 'Standard', contract_start_date: '2026-01-01', contract_end_date: null, salary_structure_id: 2 };
+
+    it('a new contract is checked against every other contract of the employee, a Draft one too, and a Draft clash is named', async () => {
+      repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Renewal', contract_status: 'draft', contract_start_date: '2027-01-01', contract_end_date: null } as never]);
+      const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_status: 'draft', contract_start_date: '2027-01-01' });
+      expect(res.status).toBe(422);
+      expect(res.body.errors.contract_start_date).toMatch(/shares a month with "Renewal" \(Draft, 2027-01-01 to no end date\)/);
+      expect(repo.overlapping).toHaveBeenCalled();
+      expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('an Expired or Terminated contract cannot be edited, change status or change its document', async () => {
+      const agent = await signedIn();
+      for (const contract_status of ['expired', 'terminated']) {
+        repo.findById.mockResolvedValue({ ...AT, contract_status, contract_end_date: '2026-06-30' } as never);
+        const edit = await agent.put('/api/contracts/5').send({ ...CONTRACT, contract_status, contract_end_date: '2026-06-30' });
+        expect(edit.status).toBe(409);
+        expect(edit.body.message).toMatch(/can't be changed any more.*Create a new contract instead/);
+        expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).status).toBe(409);
+        expect((await agent.delete('/api/contracts/5/document')).status).toBe(409);
+      }
+      expect(repo.update).not.toHaveBeenCalled();
+      expect(repo.setStatus).not.toHaveBeenCalled();
+    });
+
+    it('Draft cannot end, and Active cannot go back to Draft once a payslip was made from it', async () => {
+      const agent = await signedIn();
+      repo.findById.mockResolvedValue({ ...AT, contract_status: 'draft', contract_end_date: '2026-12-31' } as never);
+      expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'terminated' })).body.errors.contract_status).toMatch(/Make it Active first/);
+      repo.findById.mockResolvedValue({ ...AT, contract_status: 'active' } as never);
+      repo.hasPayslips.mockResolvedValueOnce(true);
+      expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'draft' })).body.errors.contract_status).toMatch(/Payslips were already made/);
+      expect(repo.setStatus).not.toHaveBeenCalled();
+    });
+
+    it('activating a Draft that starts before the employee joined is refused', async () => {
+      repo.findById.mockResolvedValue({ ...AT, contract_status: 'draft' } as never);
+      repo.joiningDate.mockResolvedValueOnce('2026-03-10');
+      const res = await (await signedIn()).patch('/api/contracts/5/status').send({ contract_status: 'active' });
+      expect(res.status).toBe(422);
+      expect(res.body.errors.contract_status).toMatch(/before the employee joined on 2026-03-10/);
+    });
+
+    it('dates that would leave a payslip without its contract are refused', async () => {
+      repo.findById.mockResolvedValue({ ...AT, contract_status: 'active' } as never);
+      repo.payslipMonths.mockResolvedValue({ first: '2026-09-01', last: '2026-11-01' });
+      const agent = await signedIn();
+      const late = await agent.put('/api/contracts/5').send({ ...CONTRACT, contract_status: 'active', contract_start_date: '2026-10-05' });
+      expect(late.status).toBe(422);
+      expect(late.body.errors.contract_start_date).toMatch(/from 2026-09, so it must start in or before that month/);
+      const early = await agent.put('/api/contracts/5').send({ ...CONTRACT, contract_status: 'active', contract_start_date: '2026-09-09', contract_end_date: '2026-10-31' });
+      expect(early.body.errors.contract_end_date).toMatch(/up to 2026-11, so it must end in or after that month/);
+      repo.update.mockResolvedValue(true);
+      expect((await agent.put('/api/contracts/5').send({ ...CONTRACT, contract_status: 'active', contract_start_date: '2026-09-09', contract_end_date: '2026-11-12' })).status).toBe(200);
+      repo.payslipMonths.mockResolvedValue(null);
+    });
+
+    it('an Active contract can be ended with an end date, and a Draft can be activated', async () => {
+      const agent = await signedIn();
+      repo.setStatus.mockResolvedValue(true);
+      repo.findById.mockResolvedValue({ ...AT, contract_status: 'active', contract_end_date: '2026-12-31' } as never);
+      expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'terminated' })).status).toBe(200);
+      repo.findById.mockResolvedValue({ ...AT, contract_status: 'draft' } as never);
+      expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).status).toBe(200);
+    });
   });
 });

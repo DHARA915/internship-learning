@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ArrowUpRight, Lock } from 'lucide-react';
 import { formatDate } from '@/utils/date';
 import { paths } from '@/routes/paths';
-import { ContractFormDialog } from '@/modules/payroll';
+import { ContractFormDialog, isContractEnded } from '@/modules/payroll';
 import { Button } from '@/components/ui/button';
 import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
 import { useCurrentContract } from '@/hooks/queries/payroll/useContracts';
@@ -105,8 +105,9 @@ export function AboutTab({ detail }: { detail: EmployeeDetail }) {
             <Row label="Reporting Manager" value={work?.reporting_manager_id && summary.reporting_manager
               ? <Chip to={reaches(PERMISSIONS.employee.view, work.reporting_manager_id) ? paths.employee.view(work.reporting_manager_id) : undefined}><Avatar size="xs" />{summary.reporting_manager}</Chip> : null} />
             <Row label="Salary" value={contract
-              ? <Chip onOpen={editContract ? () => setContractWindow(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip>
+              ? <Chip onOpen={editContract && !isContractEnded(contract.contract_status) ? () => setContractWindow(contract.id) : undefined}><span className="text-muted-foreground">Basic</span> {contract.wage}</Chip>
               : createContract ? <Chip onOpen={() => setContractWindow('new')}>Create contract</Chip> : null} />
+            {contract && isContractEnded(contract.contract_status) && createContract && <Row label="Contract" value={<Chip onOpen={() => setContractWindow('new')}>Create new contract</Chip>} />}
             <Row label="Company" value={chip(summary.company)} />
             <Row label="Work Location" value={work?.location} />
             <Row label="Work Email" value={work?.email} />

@@ -13,7 +13,7 @@ export const payslipController = {
   async get(req: Request, res: Response) { res.json(await payslipService.get(await loadAccess(req), idParam(req, WHAT))); },
   async preview(req: Request, res: Response) { res.json({ rows: await payslipService.preview(await loadAccess(req), req.body as GenerateInput) }); },
   async generate(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await payslipService.generate(await actor(req), req.body as GenerateInput)); },
-  async eligible(req: Request, res: Response) { res.json({ rows: await payslipService.eligible(await loadAccess(req), (res.locals.query as { month: string }).month) }); },
+  async eligible(req: Request, res: Response) { res.json(await payslipService.eligible(await loadAccess(req), (res.locals.query as { month: string }).month)); },
   async confirm(req: Request, res: Response) { res.json(await payslipService.confirm(await actor(req), (req.body as { ids: number[] }).ids)); },
   async makeDraft(req: Request, res: Response) { res.json(await payslipService.makeDraft(await actor(req), (req.body as { ids: number[] }).ids)); },
   async markPaid(req: Request, res: Response) { const body = req.body as { ids: number[]; paid_on: string }; res.json(await payslipService.markPaid(await actor(req), body.ids, body.paid_on)); },

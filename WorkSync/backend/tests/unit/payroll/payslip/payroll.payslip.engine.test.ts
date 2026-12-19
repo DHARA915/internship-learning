@@ -28,14 +28,14 @@ const HOURLY_COMPONENTS: EngineComponent[] = [
 
 describe('computePayslip: a month the contract covers only in part', () => {
   // December 2026: 31 days, 23 working days; joined on the 9th, so the 6 working days of 1-8 December earn nothing.
-  const december = { calendarDays: 31, workingDays: 23, lossOfPayDays: 0, notEmployedDays: 6 };
+  const december = { calendarDays: 31, workingDays: 23, lossOfPayDays: 0, notEmployedDays: 6, employedCalendarDays: 23 };
 
   it('pays per working day inside the contract: fixed pay 36,600 ÷ 23 × 6 days = 9,547.83 taken off', () => {
     const result = computePayslip(input(december));
     expect(result.loss_of_pay).toBe(9547.83);
     expect(result.lines.find((line) => line.name === 'Days outside the contract')).toMatchObject({ source: 'loss_of_pay', kind: 'deduction', amount: 9547.83 });
     expect(result.net).toBe(result.gross - result.loss_of_pay - result.deductions);
-    expect(result.paid_days).toBe(25);
+    expect(result.paid_days).toBe(23); // 9-31 December, not the whole month
   });
 
   it('does not depend on the contract loss-of-pay rule: a contract that deducts no leave still does not pay days nobody was employed', () => {

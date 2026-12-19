@@ -19,14 +19,14 @@ import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { RowActionButton } from '@/components/common/DataTable';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
 import { CONTRACT_PRIMARY_COLUMN, contractColumns } from '../constants/columns';
 import { contractFilterSections } from '../constants/filters';
-import { STATUS_ORDER, STATUS_STYLE } from '../constants/contract.status';
+import { STATUS_ORDER, STATUS_STYLE, isEnded, statusChangeMessage } from '../constants/contract.status';
 import { contractService } from '../services/contract.service';
 import { ContractFormDialog } from '../components/ContractFormDialog';
 import { ContractIntro, type ContractTab } from '../components/ContractIntro';
@@ -99,12 +99,17 @@ export default function ContractListPage() {
   const statusChips: QuickFilter[] = STATUS_ORDER.map((contractStatus) => ({ key: 'contract_status', value: contractStatus, label: STATUS_STYLE[contractStatus].label, dot: STATUS_STYLE[contractStatus].dot }));
   const toggleStatus = (_key: string, value: string) => dispatch(A.setFilters({ ...contractListState.filters, contract_status: contractListState.filters.contract_status === value ? undefined : value }));
 
-  const changeStatus = useCallback((contractListItem: ContractListItem, status: ContractStatus) => {
-    mutations.setStatus.mutate({ id: contractListItem.id, status }, {
-      onSuccess: () => toast.success(`Contract status changed to ${STATUS_STYLE[status].label}.`),
-      onError: (error) => toast.error(error.message),
+  // A status change is asked first: it decides whether the contract counts for pay, and an ended one can never be changed again.
+  const [statusAsk, setStatusAsk] = useState<{ item: ContractListItem; status: ContractStatus } | null>(null);
+  const changeStatus = useCallback((contractListItem: ContractListItem, status: ContractStatus) => setStatusAsk({ item: contractListItem, status }), []);
+  const confirmStatus = () => {
+    if (!statusAsk) return;
+    const { item, status } = statusAsk;
+    mutations.setStatus.mutate({ id: item.id, status }, {
+      onSuccess: () => { setStatusAsk(null); toast.success(`${item.contract_name} is now ${STATUS_STYLE[status].label}.`); },
+      onError: (error) => { setStatusAsk(null); toast.error(error.message); },
     });
-  }, [mutations.setStatus]);
+  };
   const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), contractListState.columnOrder), [canEdit, changeStatus, contractListState.columnOrder]);
   const shownColumns = columns.filter((column) => contractListState.visibleColumns.includes(column.key));
 
@@ -134,7 +139,9 @@ export default function ContractListPage() {
 
   const rowActions = (canEdit || canDelete) ? (contractListItem: ContractListItem) => (
     <>
-      {canChange(P.contract.edit, contractListItem) && <RowActionButton label={`Edit ${contractListItem.contract_name}`} onClick={() => setFormTarget(contractListItem.id)}><SquarePen /></RowActionButton>}
+      {canChange(P.contract.edit, contractListItem) && (isEnded(contractListItem.contract_status)
+        ? <RowActionSpacer />
+        : <RowActionButton label={`Edit ${contractListItem.contract_name}`} onClick={() => setFormTarget(contractListItem.id)}><SquarePen /></RowActionButton>)}
       {canChange(P.contract.delete, contractListItem) && <RowActionButton tone="danger" label={`Delete ${contractListItem.contract_name}`} onClick={() => setConfirm({ ids: [contractListItem.id], name: contractListItem.contract_name })}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
@@ -184,7 +191,7 @@ export default function ContractListPage() {
           facts={viewedData && viewTab === 'terms' ? contractFacts(viewedData) : undefined}
           // While the next contract loads the previous one stays on screen (no flicker), but its buttons are off so nothing acts on the wrong contract.
           actions={viewedData && (viewed.isPlaceholderData ? [] : [
-            canEdit && canChange(P.contract.edit, viewedData) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
+            canEdit && canChange(P.contract.edit, viewedData) && !isEnded(viewedData.contract_status) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
             canDelete && canChange(P.contract.delete, viewedData) && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [viewedData.id], name: viewedData.contract_name }) },
           ])}>
           {viewed.isPending ? <PageLoader inline /> : viewed.isError ? <p className="p-6 text-center text-destructive">{(viewed.error as Error).message}</p>
@@ -199,6 +206,9 @@ export default function ContractListPage() {
                 ))}
         </RecordDetailDialog>
       )}
+      <ActionDialog open={statusAsk !== null} title="Change contract status?" busy={mutations.setStatus.isPending} tone={statusAsk && isEnded(statusAsk.status) ? 'danger' : undefined}
+        confirmLabel={statusAsk ? `Yes, ${STATUS_STYLE[statusAsk.status].label}` : 'OK'} onConfirm={confirmStatus} onOpenChange={(open) => !open && setStatusAsk(null)}
+        message={statusAsk ? statusChangeMessage(statusAsk.item.contract_name, statusAsk.status) : ''} />
       <ActionDialog open={!!confirm} busy={mutations.remove.isPending} onOpenChange={(open) => !open && setConfirm(null)} onConfirm={runDelete} confirmLabel="Delete"
         message={confirm && `Do you want to delete ${confirm.name ? `"${confirm.name}"` : `${confirm.ids.length} contracts`}? This cannot be undone.`} />
     </ListPage>

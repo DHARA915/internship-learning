@@ -6,6 +6,7 @@ import { contractRepository } from '../../repositories/payroll/payroll.contract.
 import { employeeRepository } from '../../repositories/employee/employee.employees.repository.js';
 import { salaryStructureRepository } from '../../repositories/payroll/payroll.salaryStructure.repository.js';
 import { toCsv } from '../../utils/csv.js';
+import { isEnded, lockedMessage, statusLabel, transitionProblem } from '../../constants/contract.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem, ContractPlacement, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
@@ -26,8 +27,8 @@ const EXPORT: [string, (contractListItem: ContractListItem) => unknown][] = [
 
 const NOT_FOUND = 'Contract not found';
 
-const overlapMessage = (clash: { contract_name: string; contract_start_date: string; contract_end_date: string | null }) =>
-  `This period shares a month with "${clash.contract_name}" (${clash.contract_start_date} to ${clash.contract_end_date ?? 'no end date'}). A month is paid from one contract only, so start this one in a later month than the other ends, or end that contract earlier.`;
+const overlapMessage = (clash: { contract_name: string; contract_status: string; contract_start_date: string; contract_end_date: string | null }) =>
+  `This period shares a month with "${clash.contract_name}" (${statusLabel(clash.contract_status)}, ${clash.contract_start_date} to ${clash.contract_end_date ?? 'no end date'}). A month is paid from one contract only, so start this one in a later month than the other ends, or end that contract first.`;
 
 /**
  * Contracts are sensitive: the permission's scope must reach the contract's employee, and nobody changes
@@ -67,12 +68,35 @@ export const contractService = {
   async setStatus(access: ResolvedAccess, id: number, status: string) {
     await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
     const contract = await this.load(id);
+    this.assertNotEnded(contract);
+    const problem = transitionProblem(contract.contract_status, status, await contractRepository.hasPayslips(id));
+    if (problem) throw AppError.unprocessable('Please correct the highlighted fields', { contract_status: problem });
     if ((status === 'expired' || status === 'terminated') && !contract.contract_end_date) {
       throw AppError.unprocessable('Please correct the highlighted fields', { contract_end_date: 'Add the end date first (edit the contract): an expired or terminated contract has ended.' });
+    }
+    if (status === 'active') {
+      const joining = await contractRepository.joiningDate(contract.employee_id);
+      if (joining && contract.contract_start_date < joining) throw AppError.unprocessable('Please correct the highlighted fields', { contract_status: `It starts on ${contract.contract_start_date}, before the employee joined on ${joining}. Edit the start date first.` });
     }
     if (status !== 'draft') await this.checkOverlap(contract.employee_id, contract.contract_start_date, contract.contract_end_date, id);
     if (!(await contractRepository.setStatus(id, status))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
+  },
+
+  /** Payslips were made from this contract's months: moving its dates so they no longer cover one of those months would leave a payslip with no contract behind it. */
+  async checkKeepsPayslips(id: number, input: Pick<ContractInput, 'contract_start_date' | 'contract_end_date'>) {
+    const months = await contractRepository.payslipMonths(id);
+    if (!months) return;
+    const firstMonthEnd = `${months.first.slice(0, 8)}${new Date(Date.UTC(Number(months.first.slice(0, 4)), Number(months.first.slice(5, 7)), 0)).getUTCDate()}`;
+    const errors: Record<string, string> = {};
+    if (input.contract_start_date > firstMonthEnd) errors.contract_start_date = `Payslips were already made from this contract from ${months.first.slice(0, 7)}, so it must start in or before that month.`;
+    if (input.contract_end_date && input.contract_end_date < months.last) errors.contract_end_date = `Payslips were already made from this contract up to ${months.last.slice(0, 7)}, so it must end in or after that month.`;
+    if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
+  },
+
+  /** An ended contract (Expired or Terminated) is final: 409 with why and what to do instead. */
+  assertNotEnded(contract: { contract_name: string; contract_status: string }) {
+    if (isEnded(contract.contract_status)) throw AppError.conflict(lockedMessage(contract.contract_name, contract.contract_status));
   },
 
   /** Fetches a contract by id with no access check (used internally once the check has already run). */
@@ -114,9 +138,14 @@ export const contractService = {
   /** Updates a contract, checking both its current and (if reassigned) its new employee; refuses to let someone change their own. */
   async update(access: ResolvedAccess, id: number, input: ContractInput) {
     await guard(access, PERMISSION_KEYS.contract.edit, [...await employeesOf([id]), input.employee_id], true);
-    await this.checkTerms(input, id, (await this.load(id)).salary_structure_id ?? null);
+    const current = await this.load(id);
+    this.assertNotEnded(current);
+    const problem = transitionProblem(current.contract_status, input.contract_status, await contractRepository.hasPayslips(id));
+    if (problem) throw AppError.unprocessable('Please correct the highlighted fields', { contract_status: problem });
+    await this.checkTerms(input, id, current.salary_structure_id ?? null);
+    await this.checkKeepsPayslips(id, input);
     // The placement is the employee's: it is read again only when the contract is given to another employee.
-    const placement = input.employee_id === (await this.load(id)).employee_id ? {} : await this.placementOf(input.employee_id);
+    const placement = input.employee_id === current.employee_id ? {} : await this.placementOf(input.employee_id);
     if (!(await contractRepository.update(id, { ...input, ...placement }))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
   },
@@ -134,6 +163,7 @@ export const contractService = {
   async setDocument(access: ResolvedAccess, id: number, file: Express.Multer.File) {
     try {
       await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
+      this.assertNotEnded(await this.load(id));
     } catch (err) {
       discardUpload(file);
       throw err;
@@ -152,6 +182,7 @@ export const contractService = {
   /** Detaches and deletes a contract's stored document. */
   async removeDocument(access: ResolvedAccess, id: number) {
     await guard(access, PERMISSION_KEYS.contract.edit, await employeesOf([id]), true);
+    this.assertNotEnded(await this.load(id));
     const old = await contractRepository.getDocument(id);
     if (old === undefined) throw AppError.notFound(NOT_FOUND);
     await contractRepository.setDocument(id, null);
@@ -171,10 +202,9 @@ export const contractService = {
       const joining = await contractRepository.joiningDate(input.employee_id);
       // The first day of a contract is the day the employee joined or later: pay never starts before it.
       if (joining && input.contract_start_date < joining) errors.contract_start_date = `The contract can't start before the employee joined on ${joining}. Start it on ${joining} or later.`;
-      if (input.contract_status !== 'draft') {
-        const clash = (await contractRepository.overlapping(input.employee_id, input.contract_start_date, input.contract_end_date, exceptId))[0];
-        if (clash) errors.contract_start_date ||= overlapMessage(clash);
-      }
+      // Every other contract of theirs counts, Draft included: two contracts for the same month would be one payslip with two answers.
+      const clash = (await contractRepository.overlapping(input.employee_id, input.contract_start_date, input.contract_end_date, exceptId))[0];
+      if (clash) errors.contract_start_date ||= overlapMessage(clash);
     }
     try { await this.checkStructure(input, currentStructureId); } catch (error) {
       if (error instanceof AppError && error.errors) Object.assign(errors, error.errors); else throw error;

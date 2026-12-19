@@ -58,7 +58,7 @@ export function GeneratedPayslips({ month, ids, skipped }: Props) {
   const lowNet = rows.filter((row) => row.net <= 0).length;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold text-text-strong">{monthLabel(month)}</h2>
         {statuses.length === 1 && statuses[0] ? <Badge tone={PAYSLIP_STATUS[statuses[0]].tone} size="xs">{PAYSLIP_STATUS[statuses[0]].label}</Badge> : statuses.length > 1 && <Badge tone="neutral" size="xs">Mixed</Badge>}
@@ -75,7 +75,7 @@ export function GeneratedPayslips({ month, ids, skipped }: Props) {
       </div>
       <ListPage<Payslip>
         title={`Payslips made for ${monthLabel(month)}`} embedded rows={rows} loading={isPending} primaryColumn={PAYSLIP_PRIMARY_COLUMN} columns={COLUMNS}
-        onRowClick={(row) => setOpenId(row.id)} emptyTitle="No payslips were made in this run." />
+        onRowClick={(row) => setOpenId(row.id)} emptyTitle="No payslips were made in this run." maxHeight="max(320px, calc(100dvh - 520px))" />
       {openId !== null && <PayslipWindow ids={rows.map((row) => row.id)} current={openId} onNavigate={setOpenId} onClose={() => setOpenId(null)} />}
     </div>
   );

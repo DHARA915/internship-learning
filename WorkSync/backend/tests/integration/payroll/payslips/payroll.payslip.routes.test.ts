@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/access/access.scope.js', () => ({ employee
 vi.mock('../../../../src/repositories/payroll/payroll.payslip.repository.js', () => ({
   payslipRepository: {
     list: vi.fn(), findById: vi.fn(), linesOf: vi.fn(), employeeIds: vi.fn(), statusesOf: vi.fn(), employeeNames: vi.fn(), existing: vi.fn(),
-    snapshotMeta: vi.fn(), save: vi.fn(), setStatus: vi.fn(), removeDrafts: vi.fn(), eligible: vi.fn(),
+    snapshotMeta: vi.fn(), save: vi.fn(), setStatus: vi.fn(), removeDrafts: vi.fn(), eligible: vi.fn(), draftHolders: vi.fn(),
   },
 }));
 vi.mock('../../../../src/services/payroll/payroll.payslip.calculator.js', () => ({ calculatePayslip: vi.fn() }));
@@ -151,13 +151,23 @@ describe('generating payslips', () => {
 
 describe('who can be given a payslip for a month', () => {
   it('lists only the employees the repository found for the month, in the viewer scope, without anyone above their rank', async () => {
+    repo.draftHolders.mockResolvedValue([]);
     repo.eligible.mockResolvedValue([{ id: 21, name: 'Mia Chen', badge_id: 'EMP0021' }, { id: 22, name: 'Noah Park', badge_id: 'EMP0022' }]);
     access.ranksOf.mockImplementation(async () => new Map([[22, 2]])); // employee 22 is an HR executive too (ids not used by other tests: ranks are remembered)
     const agent = await signedInAs({ id: 4, key: 'hr_executive', name: 'HR Executive', grants_all: false }, 'all', key('create'));
     const res = await agent.get(`${URL}/eligible?month=2026-11`);
     expect(res.status).toBe(200);
     expect(res.body.rows).toEqual([{ id: 21, name: 'Mia Chen', badge_id: 'EMP0021' }]);
+    expect(res.body.drafts).toEqual([]);
     expect(repo.eligible).toHaveBeenCalledWith('2026-11', expect.objectContaining({ scope: 'all' }));
+  });
+
+  it('also returns people who have a draft for the month but are no longer offered, so the preview accounts for every draft in the list', async () => {
+    repo.eligible.mockResolvedValue([{ id: 31, name: 'Mia Chen', badge_id: 'EMP0031' }]);
+    repo.draftHolders.mockResolvedValue([{ id: 31, name: 'Mia Chen', badge_id: 'EMP0031' }, { id: 32, name: 'Leo Park', badge_id: 'EMP0032' }]);
+    const res = await (await signedIn('all', key('create'))).get(`${URL}/eligible?month=2026-11`);
+    expect(res.body.rows.map((row: { id: number }) => row.id)).toEqual([31]);
+    expect(res.body.drafts).toEqual([{ id: 32, name: 'Leo Park', badge_id: 'EMP0032' }]);
   });
 
   it('needs the create permission and a month', async () => {

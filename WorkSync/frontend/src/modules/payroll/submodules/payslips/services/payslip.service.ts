@@ -1,7 +1,7 @@
 import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
-import type { BulkResult, EligibleEmployee, GeneratePreviewRow, GenerateResult, PayslipDetail, PayslipPage, PayslipParams } from '../types/payslip.types';
+import type { BulkResult, EligibleResult, GeneratePreviewRow, GenerateResult, PayslipDetail, PayslipPage, PayslipParams } from '../types/payslip.types';
 
 const api = endpoints.payroll;
 
@@ -10,7 +10,7 @@ export const payslipService = {
   async get(id: number): Promise<PayslipDetail> { return (await httpClient.get<PayslipDetail>(api.payslip(id))).data; },
   async preview(body: { month: string; employee_ids: number[] }): Promise<GeneratePreviewRow[]> { return (await httpClient.post<{ rows: GeneratePreviewRow[] }>(api.payslipAction('preview'), body)).data.rows; },
   async generate(body: { month: string; employee_ids: number[] }): Promise<GenerateResult> { return (await httpClient.post<GenerateResult>(api.payslipAction('generate'), body)).data; },
-  async eligible(month: string): Promise<EligibleEmployee[]> { return (await httpClient.get<{ rows: EligibleEmployee[] }>(api.payslipEligible + toQueryString({ month }))).data.rows; },
+  async eligible(month: string): Promise<EligibleResult> { return (await httpClient.get<EligibleResult>(api.payslipEligible + toQueryString({ month }))).data; },
   async confirm(ids: number[]): Promise<BulkResult> { return (await httpClient.post<BulkResult>(api.payslipAction('confirm'), { ids })).data; },
   async makeDraft(ids: number[]): Promise<BulkResult> { return (await httpClient.post<BulkResult>(api.payslipAction('make-draft'), { ids })).data; },
   async markPaid(ids: number[], paidOn: string): Promise<BulkResult> { return (await httpClient.post<BulkResult>(api.payslipAction('mark-paid'), { ids, paid_on: paidOn })).data; },
