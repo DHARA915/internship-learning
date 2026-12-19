@@ -61,11 +61,11 @@ const SCENARIOS: Scenario[] = [
   { who: 'employee', type: S, from: 0, status: 'approved', decider: 'manager', description: 'Fever, doctor advised rest', createdDaysAgo: 0 },
   { who: 'employee', type: A, from: 9, length: 4, status: 'approved', decider: 'manager', description: 'Trip with family', createdDaysAgo: 6 },
   { who: 'employee', type: C, from: 5, status: 'requested', description: 'Bank work', createdDaysAgo: 1 },
-  { who: 'employee', type: A, from: 16, startPart: 'first_half', status: 'requested', description: 'Dentist in the morning', createdDaysAgo: 2 },
+  { who: 'employee', type: A, from: 16, status: 'requested', description: 'Dentist appointment', createdDaysAgo: 2 },
   { who: 'employee', type: A, from: -10, length: 2, status: 'rejected', decider: 'manager', reason: 'Month-end release. Please pick another week.', description: 'Short break', createdDaysAgo: 14 },
   { who: 'employee', type: C, from: 30, status: 'cancelled', description: 'Cancelled: plans changed', createdDaysAgo: 3 },
   { who: 'employee', type: A, from: 20, status: 'approved', decider: 'manager', cancelledAfterApproval: true, description: 'Cancelled after approval: days given back', createdDaysAgo: 8 },
-  { who: 'employee', type: C, from: -3, endPart: 'full', startPart: 'second_half', status: 'approved', decider: 'manager', description: 'Left after lunch', createdDaysAgo: 5 },
+  { who: 'employee', type: C, from: -3, status: 'approved', decider: 'manager', description: 'Family errand', createdDaysAgo: 5 },
   { who: 'employee', type: U, from: -14, status: 'approved', decider: 'manager', description: 'Personal errand (unpaid, no balance)', createdDaysAgo: 18 },
   // Daniel Nguyen: the manager demo account (his own leave is decided by HR).
   { who: 'manager', type: A, from: 20, length: 5, status: 'approved', decider: 'hrManager', description: 'Annual holiday', createdDaysAgo: 10 },
@@ -83,7 +83,7 @@ const SCENARIOS: Scenario[] = [
   // Leave types with rules of their own (see the Leave Type form): a one-off type with notice, a certificate someone chose to attach.
   { who: 'employee', type: S, from: -60, length: 3, status: 'approved', decider: 'manager', attachment: true, description: 'Viral infection: three days, certificate attached', createdDaysAgo: 63 },
   { who: 'report1', type: S, from: 20, length: 3, status: 'requested', attachment: true, description: 'Planned surgery: more than two days, certificate attached', createdDaysAgo: 3 },
-  // The manager's other reports: overlaps, a request that can no longer be approved, half days.
+  // The manager's other reports: overlaps, a request that can no longer be approved. Leave is taken in whole days.
   { who: 'report0', type: A, from: 0, length: 3, status: 'approved', decider: 'manager', description: 'Short trip', createdDaysAgo: 9 },
   { who: 'report1', type: A, from: 4, length: 3, status: 'requested', description: 'Brother\'s engagement', createdDaysAgo: 2 },
   { who: 'report1', type: C, from: 1, status: 'requested', description: 'Passport renewal', createdDaysAgo: 1 },
@@ -94,7 +94,7 @@ const SCENARIOS: Scenario[] = [
   { who: 'report3', type: C, from: -20, length: 3, status: 'approved', decider: 'manager', description: 'Cousin\'s wedding', createdDaysAgo: 25 },
   { who: 'report3', type: C, from: -9, length: 2, status: 'approved', decider: 'manager', description: 'Home repairs', createdDaysAgo: 12 },
   { who: 'report3', type: C, from: 8, length: 2, status: 'requested', description: 'Needs 2 days but only 1 is left: cannot be approved', createdDaysAgo: 2 },
-  { who: 'report4', type: A, from: 3, startPart: 'second_half', status: 'approved', decider: 'manager', description: 'Afternoon off', createdDaysAgo: 4 },
+  { who: 'report4', type: A, from: 3, status: 'approved', decider: 'manager', description: 'Personal day', createdDaysAgo: 4 },
   { who: 'report4', type: S, from: 9, length: 2, status: 'requested', description: 'Seasonal flu', createdDaysAgo: 0 },
   { who: 'report5', type: A, from: 10, length: 5, status: 'requested', description: 'Overlaps with a colleague\'s approved leave', createdDaysAgo: 3 },
   // Other departments (HR and admin see these; the manager does not).

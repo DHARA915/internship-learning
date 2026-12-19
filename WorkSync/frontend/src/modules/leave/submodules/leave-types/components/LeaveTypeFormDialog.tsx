@@ -17,7 +17,7 @@ export type LeaveTypeFormTarget = { mode: 'create' } | { mode: 'edit'; row: Leav
 const EMPTY: LeaveTypeValues = {
   name: '', payment: 'paid', total_days: '', max_days_per_request: '', require_approval: true, attachment: 'none', exclude_company_leaves: true, exclude_holidays: true,
   reset_period: 'yearly', reset_month: '1', reset_day: '1', carryforward: 'none', carryforward_max: '', carryforward_expire_months: '', description: '', is_active: true,
-  max_days_per_month: '', allow_half_day: true, min_notice_days: '0', eligible_gender: 'all', min_service_months: '0', attachment_after_days: '',
+  max_days_per_month: '', allow_half_day: false, min_notice_days: '0', eligible_gender: 'all', min_service_months: '0', attachment_after_days: '',
 };
 
 const text = (value: number | null) => (value === null ? '' : String(value));

@@ -143,7 +143,7 @@ describe('Leave Types', () => {
   });
   it('keeps today\'s behaviour for a type that sets none of the new rules', async () => {
     await (await signedIn()).post('/api/leave/leave-types').send({ name: 'Plain', total_days: 5 });
-    expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ max_days_per_month: null, allow_half_day: true, min_notice_days: 0, eligible_gender: 'all', min_service_months: 0, attachment_after_days: null }), 5);
+    expect(types.create).toHaveBeenLastCalledWith(expect.objectContaining({ max_days_per_month: null, allow_half_day: false, min_notice_days: 0, eligible_gender: 'all', min_service_months: 0, attachment_after_days: null }), 5);
   });
   it('refuses a monthly limit that does not fit: zero, more than a month, or more than the days per year', async () => {
     const agent = await signedIn();

@@ -27,10 +27,10 @@ export async function removeValidationLeave(knex: Knex): Promise<void> {
 /** What each chosen employee's month is shaped to show: days with no attendance, half days, approved overtime (days of 90 minutes) and short hourly days. */
 export interface ValidationCase {
   label: string; absentDays: number; halfDays: number; overtimeDays: number; shortDays: number;
-  /** Whole days and half days of approved Unpaid Leave written for the month (they count as loss of pay, not as absent). */
-  unpaidLeaveDays?: number; unpaidHalfDays?: number;
-  /** Whole days and half days of approved paid leave (Annual Leave, taken off the balance): they are neither absent nor lost pay. */
-  paidLeaveDays?: number; paidHalfDays?: number;
+  /** Whole days of approved Unpaid Leave written for the month (they count as loss of pay, not as absent). Leave is taken in whole days. */
+  unpaidLeaveDays?: number;
+  /** Whole days of approved paid leave (Annual Leave, taken off the balance): they are neither absent nor lost pay. */
+  paidLeaveDays?: number;
 }
 export const VALIDATION_CASES: ValidationCase[] = [
   { label: 'Full month with approved overtime', absentDays: 0, halfDays: 0, overtimeDays: 4, shortDays: 0 },
@@ -41,9 +41,9 @@ export const VALIDATION_CASES: ValidationCase[] = [
   { label: 'Three absent days', absentDays: 3, halfDays: 0, overtimeDays: 0, shortDays: 0 },
   { label: 'Two half days and overtime', absentDays: 0, halfDays: 2, overtimeDays: 2, shortDays: 0 },
   { label: 'Two days of approved unpaid leave and overtime', absentDays: 0, halfDays: 0, overtimeDays: 1, shortDays: 0, unpaidLeaveDays: 2 },
-  { label: 'Half day of unpaid leave and an absent day', absentDays: 1, halfDays: 0, overtimeDays: 0, shortDays: 0, unpaidHalfDays: 1 },
+  { label: 'A day of unpaid leave and an absent day', absentDays: 1, halfDays: 0, overtimeDays: 0, shortDays: 0, unpaidLeaveDays: 1 },
   { label: 'Three days of approved paid leave', absentDays: 0, halfDays: 0, overtimeDays: 0, shortDays: 0, paidLeaveDays: 3 },
-  { label: 'Paid leave, half day of paid leave and an absent day', absentDays: 1, halfDays: 0, overtimeDays: 1, shortDays: 0, paidLeaveDays: 2, paidHalfDays: 1 },
+  { label: 'Two days of paid leave, an absent day and overtime', absentDays: 1, halfDays: 0, overtimeDays: 1, shortDays: 0, paidLeaveDays: 2 },
   { label: 'Hourly: short days, absent days, overtime', absentDays: 2, halfDays: 0, overtimeDays: 2, shortDays: 3 },
 ];
 const OVERTIME_MINUTES = 90;
@@ -124,30 +124,28 @@ export async function seed(knex: Knex): Promise<void> {
       const free = workingDates.filter((date) => !leaveByDate.has(date));
       const take = (count: number) => (count > 0 ? free.splice(Math.max(0, free.length - count), count) : []);
       // Approved leave is written first (the days it covers are skipped below, like any leave day).
-      const writeLeave = async (typeId: number, note: string, date: string, breakdown: 'full' | 'second_half') => {
-        const days = breakdown === 'full' ? 1 : 0.5;
+      const writeLeave = async (typeId: number, note: string, date: string) => {
+        const days = 1;
         const [request] = await knex('leave_requests').insert({
-          employee_id: employeeId, leave_type_id: typeId, start_date: date, end_date: date, start_breakdown: breakdown, end_breakdown: breakdown,
+          employee_id: employeeId, leave_type_id: typeId, start_date: date, end_date: date, start_breakdown: 'full', end_breakdown: 'full',
           days, description: note, status: 'approved', decided_at: knex.fn.now(),
         }).returning('id');
         leaveByDate.set(date, (leaveByDate.get(date) ?? 0) + days);
         return { id: request.id as number, days };
       };
       if (unpaidType) {
-        for (const date of take(caseDef.unpaidLeaveDays ?? 0)) await writeLeave(unpaidType.id, VALIDATION_LEAVE_NOTE, date, 'full');
-        for (const date of take(caseDef.unpaidHalfDays ?? 0)) await writeLeave(unpaidType.id, VALIDATION_LEAVE_NOTE, date, 'second_half');
+        for (const date of take(caseDef.unpaidLeaveDays ?? 0)) await writeLeave(unpaidType.id, VALIDATION_LEAVE_NOTE, date);
       }
-      if (paidType && (caseDef.paidLeaveDays || caseDef.paidHalfDays)) {
+      if (paidType && caseDef.paidLeaveDays) {
         const balance = await knex('leave_balances').where({ employee_id: employeeId, leave_type_id: paidType.id }).first('id', 'assigned_days', 'carryforward_days', 'used_days', 'cycle_start');
         // A balance counts the leave of its own cycle: leave taken before it began (the previous year) is written without touching it.
         const cycleStart = balance ? new Date(balance.cycle_start).toISOString().slice(0, 10) : '';
         const inCycle = !!balance && start >= cycleStart;
         let available = balance ? Number(balance.assigned_days) + Number(balance.carryforward_days) - Number(balance.used_days) : 0;
-        const paidDates = [...take(caseDef.paidLeaveDays ?? 0).map((date) => ({ date, breakdown: 'full' as const })), ...take(caseDef.paidHalfDays ?? 0).map((date) => ({ date, breakdown: 'second_half' as const }))];
-        for (const { date, breakdown } of paidDates) {
-          const days = breakdown === 'full' ? 1 : 0.5;
+        for (const date of take(caseDef.paidLeaveDays ?? 0)) {
+          const days = 1;
           if (!balance || (inCycle && available < days)) { free.push(date); continue; } // no balance left: that day is simply worked
-          const request = await writeLeave(paidType.id, VALIDATION_PAID_LEAVE_NOTE, date, breakdown);
+          const request = await writeLeave(paidType.id, VALIDATION_PAID_LEAVE_NOTE, date);
           if (!inCycle) continue;
           available -= days;
           await knex('leave_balances').where({ id: balance.id }).increment('used_days', days);

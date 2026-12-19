@@ -184,7 +184,7 @@ describe('Leave Types', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Allow half days' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.createType).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Menstrual Leave', total_days: 12, max_days_per_month: 1, eligible_gender: 'female', allow_half_day: false, min_notice_days: 0, min_service_months: 0, attachment_after_days: null,
+      name: 'Menstrual Leave', total_days: 12, max_days_per_month: 1, eligible_gender: 'female', allow_half_day: true, min_notice_days: 0, min_service_months: 0, attachment_after_days: null,
     }), expect.anything());
   });
 

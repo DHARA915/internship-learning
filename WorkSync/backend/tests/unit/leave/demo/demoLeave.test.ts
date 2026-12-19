@@ -3,7 +3,7 @@ import { buildDemoLeave, overlappingLeave, type DemoContext } from '../../../../
 import { addDays, countLeaveDaysByMonth, isHolidayOn, isWeeklyOff } from '../../../../src/utils/leaveCalendar.js';
 
 /** The types as the seeders write them, with the rules the Leave Type form can set (monthly limit, notice, half days, certificate). */
-const POLICY = { allow_half_day: true, min_notice_days: 0, min_service_months: 0, max_days_per_month: null as number | null, attachment_after_days: null as number | null, require_attachment: false, max_days_per_request: null as number | null };
+const POLICY = { allow_half_day: false, min_notice_days: 0, min_service_months: 0, max_days_per_month: null as number | null, attachment_after_days: null as number | null, require_attachment: false, max_days_per_request: null as number | null };
 const TYPES = [
   { id: 1, name: 'Annual Leave', payment: 'paid' as const, total_days: 20, require_approval: true, exclude_company_leaves: true, exclude_holidays: true, ...POLICY, min_notice_days: 3 },
   { id: 2, name: 'Sick Leave', payment: 'paid' as const, total_days: 9, require_approval: true, exclude_company_leaves: false, exclude_holidays: false, ...POLICY },
@@ -17,10 +17,10 @@ const context = (today: string): DemoContext => ({
 const TODAYS = ['2026-12-10', '2026-12-12', '2026-12-13', '2027-03-01'];
 
 describe('demo leave', () => {
-  it.each(TODAYS)('covers every status, a half day, a long weekend-spanning leave, and an attachment (today %s)', (today) => {
+  it.each(TODAYS)('covers every status, a long weekend-spanning leave, and an attachment (today %s)', (today) => {
     const { requests } = buildDemoLeave(context(today));
     expect(new Set(requests.map((request) => request.status))).toEqual(new Set(['requested', 'approved', 'rejected', 'cancelled']));
-    expect(requests.some((request) => request.days === 0.5)).toBe(true);
+    expect(requests.every((request) => Number.isInteger(request.days))).toBe(true); // leave is taken in whole days
     expect(requests.some((request) => request.days >= 3 && request.start < request.end)).toBe(true);
     expect(requests.some((request) => request.attachment)).toBe(true);
     expect(requests.filter((request) => request.status === 'rejected').every((request) => !!request.reason)).toBe(true);

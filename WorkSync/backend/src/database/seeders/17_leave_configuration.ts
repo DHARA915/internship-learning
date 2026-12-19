@@ -1,10 +1,10 @@
 import type { Knex } from 'knex';
 
 const LEAVE_TYPES = [
-  { name: 'Annual Leave', payment: 'paid', total_days: 20, require_approval: true, require_attachment: false, carryforward: 'carry', carryforward_max: 5, min_notice_days: 3 },
-  { name: 'Sick Leave', payment: 'paid', total_days: 9, require_approval: true, require_attachment: false, exclude_company_leaves: false, exclude_holidays: false },
-  { name: 'Casual Leave', payment: 'paid', total_days: 6, require_approval: true, require_attachment: false, max_days_per_request: 3 },
-  { name: 'Unpaid Leave', payment: 'unpaid', total_days: 0, require_approval: true, require_attachment: false, reset_period: 'none' },
+  { name: 'Annual Leave', payment: 'paid', total_days: 20, require_approval: true, require_attachment: false, carryforward: 'carry', carryforward_max: 5, min_notice_days: 3, allow_half_day: false },
+  { name: 'Sick Leave', payment: 'paid', total_days: 9, require_approval: true, require_attachment: false, exclude_company_leaves: false, exclude_holidays: false, allow_half_day: false },
+  { name: 'Casual Leave', payment: 'paid', total_days: 6, require_approval: true, require_attachment: false, max_days_per_request: 3, allow_half_day: false },
+  { name: 'Unpaid Leave', payment: 'unpaid', total_days: 0, require_approval: true, require_attachment: false, reset_period: 'none', allow_half_day: false },
 ];
 // ISO weekdays: 6 = Saturday, 7 = Sunday.
 const COMPANY_LEAVES = [{ weekday: 6, week_of_month: null }, { weekday: 7, week_of_month: null }];

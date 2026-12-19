@@ -31,7 +31,7 @@ export const leaveTypeSchema = z.object({
   carryforward_max: days('Carry forward limit').nullish().transform((value) => value ?? null),
   carryforward_expire_months: z.number().int().min(1, 'Use 1 to 36 months').max(36, 'Use 1 to 36 months').nullish().transform((value) => value ?? null),
   max_days_per_month: days('Days per month').nullish().transform((value) => value ?? null),
-  allow_half_day: z.boolean().default(true),
+  allow_half_day: z.boolean().default(false),
   min_notice_days: z.number({ error: 'Notice must be a number' }).int('Use whole days').min(0, 'Use 0 to 365 days').max(365, 'Use 0 to 365 days').default(0),
   eligible_gender: z.enum(['all', 'female', 'male'], { error: 'Choose who can take it' }).default('all'),
   min_service_months: z.number({ error: 'Months of service must be a number' }).int('Use whole months').min(0, 'Use 0 to 120 months').max(120, 'Use 0 to 120 months').default(0),
