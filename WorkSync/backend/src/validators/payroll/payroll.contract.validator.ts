@@ -17,9 +17,6 @@ const optAmount = (what: string) => z.preprocess(toNull, amount(what).nullable()
 /** An id from a dropdown: required ones say what to choose. */
 const requiredId = (what: string) => z.number({ error: `Choose the ${what}` }).int(`Choose the ${what}`).positive(`Choose the ${what}`);
 const optId = z.preprocess(toNull, z.number().int().positive('Invalid selection').nullable());
-/** Contracts cover whole calendar months, so every month has exactly one contract and one payslip: they start on the 1st and end on a month's last day. */
-const isFirstOfMonth = (value: string) => value.slice(8) === '01';
-const isLastOfMonth = (value: string) => new Date(`${value}T00:00:00Z`).getUTCDate() === new Date(Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)), 0)).getUTCDate();
 const dateField = (what: string) => z.string({ error: `Enter the ${what}` }).regex(DATE, `Enter the ${what}`).refine(realDate, `Enter a real ${what}`);
 
 /**
@@ -47,8 +44,6 @@ export const contractSchema = z.object({
   note: z.preprocess(toNull, z.string().trim().max(1000, 'Use at most 1000 characters').nullable()).transform((value) => value || null),
 }).superRefine((item, context) => {
   const fail = (path: string, message: string) => context.addIssue({ code: 'custom', path: [path], message });
-  if (!isFirstOfMonth(item.contract_start_date)) fail('contract_start_date', 'A contract starts on the 1st of a month: it covers whole months, and each month gets one payslip');
-  if (item.contract_end_date && !isLastOfMonth(item.contract_end_date)) fail('contract_end_date', "A contract ends on the last day of a month. Leave the end date empty if it renews every month");
   if (item.contract_end_date && item.contract_end_date < item.contract_start_date) fail('contract_end_date', 'The end date cannot be before the start date');
   if ((item.contract_status === 'expired' || item.contract_status === 'terminated') && !item.contract_end_date) fail('contract_end_date', 'Enter the end date: an expired or terminated contract has ended');
   if (item.wage_type === 'hourly') {

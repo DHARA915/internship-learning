@@ -53,6 +53,17 @@ function hourlyHours(input: {
   return { regular: rounded(regular), paidLeave: rounded(paidLeave), expected: rounded(expected), lost: rounded(lost), short: rounded(Math.max(0, lost - absentMinutes - unpaidMinutes)), paidDays, absentDays };
 }
 
+/** Says why a month has no contract: never made, still a Draft, or made for other months (with their dates), so the person knows what to fix. */
+async function noContractReason(employeeId: number, month: string, start: string, end: string): Promise<string> {
+  const [contracts, joined] = await Promise.all([source.contractsOf(employeeId), source.joiningDate(employeeId)]);
+  if (joined && joined > end) return `The employee joined on ${joined}, after ${month}, so there is no contract for this month.`;
+  const period = (contract: (typeof contracts)[number]) => `${contract.contract_start_date} to ${contract.contract_end_date ?? 'no end date'}`;
+  if (!contracts.length) return `No contract for ${month}: this employee has no contract yet. Create one in Payroll → Contracts, starting on or after the joining date.`;
+  const covering = contracts.find((contract) => contract.contract_start_date <= end && (contract.contract_end_date === null || contract.contract_end_date >= start));
+  if (covering) return `No contract for ${month}: "${covering.contract_name}" (${period(covering)}) covers it but is ${covering.contract_status}. Make it Active in Payroll → Contracts.`;
+  return `No contract for ${month}: ${contracts.slice(0, 3).map((contract) => `"${contract.contract_name}" runs ${period(contract)}`).join('; ')}. Add or extend a contract that covers ${month} in Payroll → Contracts.`;
+}
+
 const skip = (employeeId: number, month: string, reason: string): PayslipCalculation => ({ ok: false, employee_id: employeeId, month, reason });
 
 /**
@@ -65,7 +76,9 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   if (end >= today) return skip(employeeId, month, `${month} is not finished yet. Payslips are made after the month ends.`);
 
   const contract = await source.contractForMonth(employeeId, start, end);
-  if (!contract) return skip(employeeId, month, 'No active, expired or terminated contract covers this month. A contract covers whole months: check its start and end dates.');
+  if (!contract) return skip(employeeId, month, await noContractReason(employeeId, month, start, end));
+  const joined = await source.joiningDate(employeeId);
+  if (joined && joined > end) return skip(employeeId, month, `The employee joined on ${joined}, after ${month}, so there is nothing to pay for this month.`);
 
   const [joiningDate, companyId, weeklyOffs, holidays, attendance, leave, settings] = await Promise.all([
     source.joiningDate(employeeId), source.companyOf(employeeId), leaveAttendanceRepository.weeklyOffs(), leaveAttendanceRepository.holidaysForAll(), source.attendanceDays(employeeId, start, end),
@@ -76,7 +89,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   const dates = eachDate(start, end);
   const workingDates = dates.filter((date) => !isWeeklyOff(date, offs) && !companyHolidays.some((holiday) => isHolidayOn(date, holiday)));
 
-  // Contracts cover whole months, so someone who joined mid-month is paid only from the day they joined (the days before count as days not employed: they are taken off like any other day without pay).
+  // A contract may start and end on any day. The first and last month are paid per working day inside it: the days before it starts, after it ends, or before the employee joined count as days not employed and earn nothing.
   const employedFrom = joiningDate && joiningDate > contract.contract_start_date ? joiningDate : contract.contract_start_date;
   const contractEnd = contract.contract_end_date ?? addDays(end, 1);
   const attendanceByDate = new Map(attendance.map((day) => [day.date, day]));
@@ -125,7 +138,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     };
   }
 
-  const lossOfPayDays = notEmployed + unpaidLeave + absent;
+  const lossOfPayDays = unpaidLeave + absent;
   const overtimeMinutes = overtimeOnly;
   if (contract.salary_structure_id === null || contract.annual_basic === null) return skip(employeeId, month, 'The contract has no annual basic salary or salary structure. Edit it in Payroll → Contracts.');
   const breakup = computeBreakup({
@@ -133,7 +146,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     components: (await salaryStructureRepository.lines([contract.salary_structure_id])).map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
   });
   const amounts = computePayslip({
-    contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, overtimeDays: attendance.filter((day) => day.approved_overtime_minutes > 0).map((day) => ({ minutes: day.approved_overtime_minutes, shiftHours: minutesOf(day) / 60 })),
+    contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, notEmployedDays: notEmployed, overtimeDays: attendance.filter((day) => day.approved_overtime_minutes > 0).map((day) => ({ minutes: day.approved_overtime_minutes, shiftHours: minutesOf(day) / 60 })),
     shiftHours: fallbackMinutes / 60, overtimeMultiplier: settings.overtime_multiplier,
   });
   return {

@@ -83,7 +83,7 @@ export const contractRepository = {
       .leftJoin('job_roles as jr', 'jr.id', 'c.job_role_id')
       .leftJoin('salary_structures as ss', 'ss.id', 'c.salary_structure_id')
       .select('c.*', 'ss.name as salary_structure', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
-        'ejp.name as employee_job_position', 'ed.name as employee_department',
+        'ejp.name as employee_job_position', 'ed.name as employee_department', db.raw("to_char(w.date_joining, 'YYYY-MM-DD') as employee_joining_date"),
         'd.name as department', 'jp.name as job_position', 'jr.name as job_role')
       .where('c.id', id).first();
     return row && toNumbers(row);
@@ -115,12 +115,15 @@ export const contractRepository = {
     return row?.date_joining ?? null;
   },
 
-  /** The employee's other contracts (not Draft) whose period touches this one; an open end date means "no end". */
+  /**
+   * The employee's other contracts (not Draft) that share a calendar month with this one; an open end date means "no end". A month has one payslip and so one contract:
+   * a contract that ends on the 12th still owns the whole month, and the next one starts in the following month.
+   */
   async overlapping(employeeId: number, start: string, end: string | null, exceptId?: number): Promise<{ id: number; contract_name: string; contract_start_date: string; contract_end_date: string | null }[]> {
     const query = db('employee_contracts').select('id', 'contract_name', 'contract_start_date', 'contract_end_date')
       .where({ employee_id: employeeId }).whereIn('contract_status', ['active', 'expired', 'terminated'])
-      .andWhere((period) => period.whereNull('contract_end_date').orWhere('contract_end_date', '>=', start));
-    if (end) query.andWhere('contract_start_date', '<=', end);
+      .andWhere((period) => period.whereNull('contract_end_date').orWhereRaw("date_trunc('month', contract_end_date)::date >= date_trunc('month', ?::date)::date", [start]));
+    if (end) query.andWhereRaw("date_trunc('month', contract_start_date)::date <= date_trunc('month', ?::date)::date", [end]);
     if (exceptId) query.whereNot('id', exceptId);
     return query;
   },

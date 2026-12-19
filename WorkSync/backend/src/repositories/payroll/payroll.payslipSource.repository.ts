@@ -22,6 +22,12 @@ export const payslipSourceRepository = {
     return row && { ...row, wage: Number(row.wage), hourly_wage: row.hourly_wage === null ? null : Number(row.hourly_wage), annual_basic: row.annual_basic === null ? null : Number(row.annual_basic), deduction_for_one_leave_amount: Number(row.deduction_for_one_leave_amount) };
   },
 
+  /** Every contract the employee has, newest first, whatever its status: used to say why no contract covers a month. */
+  async contractsOf(employeeId: number): Promise<{ contract_name: string; contract_status: string; contract_start_date: string; contract_end_date: string | null }[]> {
+    return db('employee_contracts').where({ employee_id: employeeId }).orderBy('contract_start_date', 'desc')
+      .select('contract_name', 'contract_status', DATE('contract_start_date', 'contract_start_date'), DATE('contract_end_date', 'contract_end_date'));
+  },
+
   async companyOf(employeeId: number): Promise<number | null> {
     return (await db('employee_work_info').where({ employee_id: employeeId }).first('company_id'))?.company_id ?? null;
   },

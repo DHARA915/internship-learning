@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type FieldPath } from 'react-hook-form';
 import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { type ComboboxOption } from '@/components/ui/combobox';
 import { FieldWrapper, FormField } from '@/components/common/form-field';
 import { BreakupPanel } from '../../../shared/BreakupPanel';
-import { contractFormSchema, emptyContractForm, firstOfMonth, type ContractFormValues } from '../schemas/contract.schema';
+import { contractFormSchemaFor, emptyContractForm, type ContractFormValues } from '../schemas/contract.schema';
 import { toContractFormValues } from '../services/contract.service';
 import {
   CONTRACT_STATUS_OPTIONS, LEAVE_BASE_OPTIONS, LEAVE_DIVISOR_OPTIONS,
@@ -28,9 +28,10 @@ const named = (list?: { id: number; name: string }[]) => (list ?? []).map((optio
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
   annual: 'The basic salary for the whole year. Monthly basic = yearly ÷ 12. The salary structure adds its allowances (fixed, or a % of basic) and takes off its deductions; gross = basic + allowances.',
-  employee: 'Choosing an employee fills department, job position, role and start date from their work information. The shift and work type are not on the contract: they belong to the employee (requests, rotations and the roster change them), and payroll reads the shift of each worked day.',
-  start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
-  end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
+  employee: 'Choosing an employee shows their joining date, department, job position and role (read-only) and starts the contract on the day they joined. The shift and work type are not on the contract: they belong to the employee (requests, rotations and the roster change them), and payroll reads the shift of each worked day.',
+  joining: 'The day the employee joined (from their work information). The contract starts on this day or later: pay never starts before it.',
+  start: 'The first day of the contract: the day the employee joined or any later day, not before. A month the contract covers only in part is paid for the days inside it.',
+  end: 'The last day of the contract, any day. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
   placement: 'The employee’s own work information, shown here for reference. Change it in the employee’s work information; a contract keeps the department, job position and role the employee had when it was made.',
   employerContributions: 'Count the company’s PF and gratuity (rates in Payroll → Configuration → Settings) in the CTC. It is on by default for a Full-Time employee; change it per contract. Take-home pay never changes with it.',
@@ -65,7 +66,13 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
     if (detail) return toContractFormValues(detail);
     return { ...emptyContractForm(), employee_id: defaultEmployeeId };
   }, [detail, defaultEmployeeId]);
-  const form = useDraftForm<ContractFormValues>({ resolver: zodResolver(contractFormSchema), defaultValues: defaults, mode: 'onTouched' }, { key: detail ? null : `contract:${defaultEmployeeId || 'any'}` });
+  // The employee's joining date: shown under the employee, and the earliest day the contract can start. The resolver reads it from a ref so it follows the chosen employee.
+  const [joining, setJoining] = useState<string | null>(detail?.employee_joining_date ?? null);
+  const joiningRef = useRef<string | null>(joining);
+  useEffect(() => { joiningRef.current = joining; }, [joining]);
+  const form = useDraftForm<ContractFormValues>({
+    resolver: (values, context, options) => zodResolver(contractFormSchemaFor(joiningRef.current))(values, context, options), defaultValues: defaults, mode: 'onTouched',
+  }, { key: detail ? null : `contract:${defaultEmployeeId || 'any'}` });
   const { control, handleSubmit, setError, setValue, watch, reset, applyDraft, clearDraft, formState: { errors } } = form;
   useEffect(() => { reset(detail ? defaults : applyDraft(defaults)); }, [defaults, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -81,10 +88,21 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
       const set = (name: Path, value: string | number | null) => setValue(name, value === null ? '' : String(value), { shouldDirty: true });
       setWorkInfo({ department: info.department, job_position: info.job_position, job_role: info.job_role });
       setValue('employer_contributions', info.is_full_time, { shouldDirty: true });
-      if (info.date_joining) set('contract_start_date', firstOfMonth(info.date_joining));
+      setJoining(info.date_joining);
+      if (info.date_joining) set('contract_start_date', info.date_joining);
       if (!form.getValues('contract_name')) set('contract_name', `${label} — ${(info.date_joining ?? form.getValues('contract_start_date')).slice(0, 4)}`);
     } catch (error) { toast.error((error as Error).message); }
   };
+  // Opened from an employee's profile the employee is already chosen: their joining date and work information are shown the same way.
+  useEffect(() => {
+    if (contractId || !defaultEmployeeId) return;
+    void fetchContractDefaults(Number(defaultEmployeeId)).then((info) => {
+      setWorkInfo({ department: info.department, job_position: info.job_position, job_role: info.job_role });
+      setJoining(info.date_joining);
+      if (info.date_joining && form.getValues('contract_start_date') < info.date_joining) setValue('contract_start_date', info.date_joining, { shouldDirty: true });
+    }).catch((error: Error) => toast.error(error.message));
+  }, [contractId, defaultEmployeeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const hourly = wageType === 'hourly';
   const statusValue = watch('contract_status');
   const startDate = watch('contract_start_date');
@@ -193,6 +211,9 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           {text('contract_name', 'Contract', { required: true, help: HELP.contract })}
           {select('employee_id', 'Employee', options.employees, { required: true, help: HELP.employee, after: (value) => void pickEmployee(value, (options.employees.find((option) => option.value === value)?.label ?? '').replace(/\s*\([^)]*\)\s*$/, '')) })}
+          <FieldWrapper look="detail" id="c-joining-date" label="Joining Date" help={HELP.joining}>
+            <output aria-label="Joining Date" className={`flex h-9 items-center rounded-md border border-input bg-muted px-3 text-xs ${joining ? 'text-primary' : 'text-muted-foreground'}`}>{joining || '-'}</output>
+          </FieldWrapper>
           {text('contract_start_date', 'Contract start date', { required: true, type: 'date', help: HELP.start })}
           {text('contract_end_date', 'Contract end date', { type: 'date', required: statusValue === 'expired' || statusValue === 'terminated', help: HELP.end })}
           {coverageNote(startDate, endDate) && <p role="note" className="text-xs text-text-soft sm:col-span-2">{coverageNote(startDate, endDate)}</p>}

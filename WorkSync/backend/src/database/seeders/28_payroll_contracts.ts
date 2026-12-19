@@ -11,7 +11,7 @@ const addDays = (date: string, days: number) => { const value = new Date(`${date
 /**
  * Demo contracts built from each employee's work information (development only; idempotent: only when there are no contracts yet).
  * Most employees get one Active monthly contract from their joining date; a few are shaped to show what the payslip does with them:
- * a clean split (Expired on a month's last day, then a new Active one on the 1st), one that ended with last month, one that started last month,
+ * a clean split (Expired on a month's last day, then a new Active one on the 1st), one that ended with last month, one that started last month, one fixed term that starts and ends mid-month,
  * a Draft, an hourly one (paid for the hours worked), and one employee with no contract. A contract has no shift or work type: they belong to the employee (and the roster), and payroll reads each day's own shift.
  * A Monthly contract is a yearly basic (the structure adds its allowances and takes its deductions); it is created after the salary structures, because a Monthly contract must have one.
  * Loss-of-pay settings rotate through every combination the payslip supports.
@@ -37,8 +37,8 @@ export async function seed(knex: Knex): Promise<void> {
   employees.forEach((employee, index) => {
     if (index === employees.length - 1 && employees.length > 12) return; // one employee with no contract
     const name = `${employee.first_name} ${employee.last_name ?? ''}`.trim();
-    // Contracts cover whole months, so the first one starts on the 1st of the month the employee joined.
-    const joined = `${(employee.date_joining ? iso(new Date(employee.date_joining)) : '2024-01-01').slice(0, 7)}-01`;
+    // The first contract starts on the day the employee joined (a contract can't start before it).
+    const joined = employee.date_joining ? iso(new Date(employee.date_joining)) : '2024-01-01';
     // Monthly basic from 4,000 to about 10,500; the yearly figure is what the contract stores.
     const monthlyBasic = 4000 + ((index * 750) % 6000) + (index % 2 ? 500 : 0);
     const annualBasic = monthlyBasic * 12;
@@ -67,7 +67,10 @@ export async function seed(knex: Knex): Promise<void> {
     else if (index === 7) rows.push({ ...base, contract_name: `${name} — Started last month`, contract_start_date: lastMonthStart > joined ? lastMonthStart : joined });
     else if (index === 9) rows.push({ ...base, contract_name: `${name} — Renewal (draft)`, contract_status: 'draft', contract_start_date: thisMonthStart > joined ? thisMonthStart : joined });
     else if (index === 12) rows.push({ ...base, contract_name: `${name} — Hourly`, wage_type: 'hourly', wage: 25, hourly_wage: 25, annual_basic: null, employer_contributions: false, salary_structure_id: structureIds.get('Hourly Employee') ?? null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 0 });
-    else if (index === 15 && joined <= addMonthsStart(thisMonthStart, -3)) {
+    else if (index === 20 && joined < addMonthsStart(thisMonthStart, -3)) {
+      // A fixed term that starts and ends in the middle of a month: 9th of the month three months ago to the 12th of last month. The first and last month are paid per working day inside it.
+      rows.push({ ...base, contract_name: `${name} — Fixed term (part months)`, contract_status: 'expired', contract_start_date: addDays(addMonthsStart(thisMonthStart, -3), 8), contract_end_date: addDays(lastMonthStart, 11) });
+    } else if (index === 15 && joined <= addMonthsStart(thisMonthStart, -3)) {
       // A three-month fixed term (Sep–Nov): one payslip for each of its months, none after it.
       rows.push({ ...base, contract_name: `${name} — Fixed term (3 months)`, contract_status: 'expired', contract_start_date: addMonthsStart(thisMonthStart, -3), contract_end_date: lastMonthEnd });
     } else rows.push(base);

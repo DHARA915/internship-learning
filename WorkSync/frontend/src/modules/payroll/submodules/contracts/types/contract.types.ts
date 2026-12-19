@@ -36,6 +36,8 @@ export interface ContractDetail extends Contract {
   employee_photo_url: string | null;
   employee_job_position: string | null;
   employee_department: string | null;
+  /** The day the employee joined: a contract starts on it or later. */
+  employee_joining_date: string | null;
   department: string | null;
   job_position: string | null;
   job_role: string | null;

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { usePayrollSettings, usePayrollSettingsMutation } from '@/hooks/queries/
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { Button } from '@/components/ui/button';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { PageTitle } from '@/components/common/PageTitle';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
 import { OVERTIME_MULTIPLIER_MAX, OVERTIME_MULTIPLIER_MIN, payrollSettingSchema, type PayrollSettingValues } from '../schemas/payrollSetting.schema';
@@ -27,12 +28,16 @@ export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
   });
   useEffect(() => { if (settings.data) reset({ overtime_multiplier: String(settings.data.overtime_multiplier), employer_pf_percent: String(settings.data.employer_pf_percent), gratuity_percent: String(settings.data.gratuity_percent) }); }, [settings.data, reset]);
 
-  const submit = handleSubmit((values) => {
-    save.mutate({ overtime_multiplier: Number(values.overtime_multiplier), employer_pf_percent: Number(values.employer_pf_percent), gratuity_percent: Number(values.gratuity_percent) }, {
-      onSuccess: () => toast.success('Payroll settings saved. They apply to payslips made from now on.'),
-      onError: (error) => { setServerErrors(error, setError); toast.error(error.message); },
+  // Saving changes every payslip made or made again from now on, so the values are checked first and held until the person confirms.
+  const [pending, setPending] = useState<PayrollSettingValues | null>(null);
+  const submit = handleSubmit((values) => setPending(values));
+  const confirmSave = () => {
+    if (!pending) return;
+    save.mutate({ overtime_multiplier: Number(pending.overtime_multiplier), employer_pf_percent: Number(pending.employer_pf_percent), gratuity_percent: Number(pending.gratuity_percent) }, {
+      onSuccess: () => { setPending(null); toast.success('Payroll settings saved. They apply to payslips made from now on.'); },
+      onError: (error) => { setPending(null); setServerErrors(error, setError); toast.error(error.message); },
     });
-  });
+  };
 
   return (
     <div>
@@ -60,6 +65,8 @@ export function PayrollSettingsPanel({ tabs }: { tabs: ReactNode }) {
           </form>
         )}
       </section>
+      <ActionDialog open={pending !== null} title="Save payroll settings?" confirmLabel="Save" busy={save.isPending} onConfirm={confirmSave} onOpenChange={(open) => { if (!open) setPending(null); }}
+        message="These settings will be used for every payslip made or made again from now on (overtime pay, and the employer PF and gratuity in the CTC). Payslips already made keep their figures. Do you want to save them?" />
     </div>
   );
 }

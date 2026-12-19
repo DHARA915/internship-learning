@@ -131,7 +131,7 @@ describe('/api/contracts', () => {
     expect(repo.setStatus).toHaveBeenCalledWith(5, 'expired');
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'gone' })).status).toBe(422);
     repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Other', contract_start_date: '2024-06-01', contract_end_date: null } as never]);
-    expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).body.errors.contract_status).toMatch(/overlaps "Other"/);
+    expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'active' })).body.errors.contract_status).toMatch(/shares a month with "Other"/);
     repo.findById.mockResolvedValueOnce({ id: 5, employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01', contract_end_date: null } as never);
     expect((await agent.patch('/api/contracts/5/status').send({ contract_status: 'terminated' })).body.errors.contract_end_date).toMatch(/end date/);
     repo.setStatus.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505', constraint: 'employee_contracts_one_active' }));
@@ -168,7 +168,7 @@ describe('/api/contracts', () => {
     repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Other', contract_start_date: '2024-01-01', contract_end_date: null } as never]);
     const res = await agent.post('/api/contracts').send(CONTRACT);
     expect(res.status).toBe(422);
-    expect(res.body.errors.contract_start_date).toMatch(/before the month the employee joined/);
+    expect(res.body.errors.contract_start_date).toMatch(/before the employee joined on 2025-01-01/);
     expect(repo.create).not.toHaveBeenCalled();
   });
 
@@ -236,13 +236,17 @@ describe('/api/contracts', () => {
     expect(repo.create.mock.calls.at(-1)![0]).toMatchObject({ pay_frequency: 'monthly' });
   });
 
-  it('contracts cover whole months: the start is the 1st, an end date is a month\'s last day', async () => {
-    const agent = await signedIn();
-    const mid = await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2024-01-15' });
-    expect(mid.body.errors.contract_start_date).toMatch(/1st of a month/);
-    const badEnd = await agent.post('/api/contracts').send({ ...CONTRACT, contract_end_date: '2024-03-30' });
-    expect(badEnd.body.errors.contract_end_date).toMatch(/last day of a month/);
-    expect(repo.create).not.toHaveBeenCalled();
+  it('a contract may start and end on any day: the 9th of December to the 12th of February', async () => {
+    repo.create.mockResolvedValue(8);
+    repo.findById.mockResolvedValue({ id: 8 } as never);
+    const response = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' });
+    expect(response.status).toBe(201);
+    expect(repo.create.mock.calls.at(-1)![0]).toMatchObject({ contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' });
+  });
+
+  it('still refuses an end date before the start date', async () => {
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2026-12-09', contract_end_date: '2026-12-08' });
+    expect(res.body.errors.contract_end_date).toMatch(/before the start date/);
   });
 
   it('accepts an open-ended contract (renews every month) and a fixed term of whole months', async () => {
@@ -254,11 +258,23 @@ describe('/api/contracts', () => {
     expect((await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2028-02-01', contract_end_date: '2028-02-29' })).status).toBe(201); // a leap-year February
   });
 
-  it('allows a start on the 1st of the month the employee joined, even if they joined later that month', async () => {
-    repo.joiningDate.mockResolvedValue('2024-01-18');
+  it('the contract starts on the joining date or later, never before it', async () => {
+    const agent = await signedIn();
+    repo.joiningDate.mockResolvedValue('2026-12-09');
+    const early = await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2026-12-01' });
+    expect(early.status).toBe(422);
+    expect(early.body.errors.contract_start_date).toBe("The contract can't start before the employee joined on 2026-12-09. Start it on 2026-12-09 or later.");
     repo.create.mockResolvedValue(9);
     repo.findById.mockResolvedValue({ id: 9 } as never);
-    expect((await (await signedIn()).post('/api/contracts').send(CONTRACT)).status).toBe(201);
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2026-12-09' })).status).toBe(201);
+    expect((await agent.post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2026-12-15' })).status).toBe(201);
     repo.joiningDate.mockResolvedValue(null);
+  });
+
+  it('a month belongs to one contract: a clash in the same month is refused with the other contract named', async () => {
+    repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Fixed term', contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' } as never]);
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_start_date: '2027-02-20' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.contract_start_date).toMatch(/shares a month with "Fixed term" \(2026-12-09 to 2027-02-12\)/);
   });
 });

@@ -71,9 +71,23 @@ export function computeYearly(input: YearlyInput): YearlyCtc {
   };
 }
 
-/** Whole calendar months from a contract's first day to its last day (a contract covers whole months); null when it has no end date. */
+/**
+ * How many months a contract lasts, counting a month it only partly covers by the share of its days (9 Dec to 12 Feb = 23/31 + 1 + 12/28 months); null when it has
+ * no end date. Whole months count as 1 each, so a contract from the 1st to a month's last day is a whole number.
+ */
 export function contractMonths(start: string, end: string | null): number | null {
-  if (!end) return null;
-  const months = (Number(end.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(end.slice(5, 7)) - Number(start.slice(5, 7)) + 1;
-  return months >= 1 ? months : null;
+  if (!end || end < start) return null;
+  const daysIn = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+  let year = Number(start.slice(0, 4)); let month = Number(start.slice(5, 7));
+  const lastYear = Number(end.slice(0, 4)); const lastMonth = Number(end.slice(5, 7));
+  let months = 0;
+  while (year < lastYear || (year === lastYear && month <= lastMonth)) {
+    const total = daysIn(year, month);
+    const first = year === Number(start.slice(0, 4)) && month === Number(start.slice(5, 7)) ? Number(start.slice(8, 10)) : 1;
+    const last = year === lastYear && month === lastMonth ? Number(end.slice(8, 10)) : total;
+    months += (last - first + 1) / total;
+    month += 1;
+    if (month > 12) { month = 1; year += 1; }
+  }
+  return roundMoney(months);
 }

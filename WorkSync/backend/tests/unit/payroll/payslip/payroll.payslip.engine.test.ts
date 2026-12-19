@@ -11,7 +11,7 @@ const STRUCTURE: BreakupComponent[] = [
 ];
 const input = (change: Omit<Partial<EngineInput>, 'contract'> & { contract?: Partial<EngineInput['contract']>; components?: BreakupComponent[] } = {}): EngineInput => ({
   breakup: computeBreakup({ monthlyBasic: 25000, components: change.components ?? STRUCTURE }),
-  calendarDays: 30, workingDays: 26, lossOfPayDays: 2, overtimeDays: [], shiftHours: 8, overtimeMultiplier: 1.5,
+  calendarDays: 30, workingDays: 26, lossOfPayDays: 2, notEmployedDays: 0, overtimeDays: [], shiftHours: 8, overtimeMultiplier: 1.5,
   ...Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'components' && key !== 'contract')),
   contract: {
     deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: 0,
@@ -25,6 +25,50 @@ const HOURLY_COMPONENTS: EngineComponent[] = [
   { name: 'Pension Contribution', kind: 'deduction', calc_type: 'percent_of_basic', value: 12 },
   { name: 'Payroll Tax', kind: 'deduction', calc_type: 'fixed', value: 120 },
 ];
+
+describe('computePayslip: a month the contract covers only in part', () => {
+  // December 2026: 31 days, 23 working days; joined on the 9th, so the 6 working days of 1-8 December earn nothing.
+  const december = { calendarDays: 31, workingDays: 23, lossOfPayDays: 0, notEmployedDays: 6 };
+
+  it('pays per working day inside the contract: fixed pay 36,600 ÷ 23 × 6 days = 9,547.83 taken off', () => {
+    const result = computePayslip(input(december));
+    expect(result.loss_of_pay).toBe(9547.83);
+    expect(result.lines.find((line) => line.name === 'Days outside the contract')).toMatchObject({ source: 'loss_of_pay', kind: 'deduction', amount: 9547.83 });
+    expect(result.net).toBe(result.gross - result.loss_of_pay - result.deductions);
+    expect(result.paid_days).toBe(25);
+  });
+
+  it('does not depend on the contract loss-of-pay rule: a contract that deducts no leave still does not pay days nobody was employed', () => {
+    const noLeaveDeduction = computePayslip(input({ ...december, contract: { deduct_leave_from_basic_pay: false } }));
+    expect(noLeaveDeduction.loss_of_pay).toBe(9547.83);
+    const fixedPerDay = computePayslip(input({ ...december, contract: { calculate_daily_leave_amount: false, deduction_for_one_leave_amount: 200 } }));
+    expect(fixedPerDay.loss_of_pay).toBe(9547.83);
+  });
+
+  it('counts the days outside the contract on working days even when leave is priced on calendar days, and adds absence on top by the contract rule', () => {
+    const result = computePayslip(input({ ...december, lossOfPayDays: 1, contract: { daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'calendar_days' } }));
+    // 9,547.83 outside the contract + 1 day of 36,600 ÷ 31 = 1,180.65 for the absence
+    expect(result.loss_of_pay).toBe(10728.48);
+    expect(result.lines.filter((line) => line.source === 'loss_of_pay').map((line) => line.name)).toEqual(['Days outside the contract', 'Loss of Pay']);
+  });
+
+  it('a contract that ended on the 12th of a 28-day month (20 working days, 12 inside, 8 not): 36,600 ÷ 20 × 8 = 14,640 off', () => {
+    const result = computePayslip(input({ calendarDays: 28, workingDays: 20, lossOfPayDays: 0, notEmployedDays: 8 }));
+    expect(result.loss_of_pay).toBe(14640);
+    expect(result.net).toBe(36600 - 14640 - result.deductions);
+  });
+
+  it('a whole month inside the contract has no such line', () => {
+    const result = computePayslip(input({ lossOfPayDays: 0, notEmployedDays: 0 }));
+    expect(result.lines.some((line) => line.name === 'Days outside the contract')).toBe(false);
+  });
+
+  it('never takes more than was earned and the net is never negative', () => {
+    const result = computePayslip(input({ calendarDays: 31, workingDays: 23, lossOfPayDays: 23, notEmployedDays: 23 }));
+    expect(result.loss_of_pay).toBe(36600);
+    expect(result.net).toBeGreaterThanOrEqual(0);
+  });
+});
 
 describe('computePayslip (pay counted from the basic)', () => {
   it('gross = basic + allowances: 25,000 + 10,000 + 1,600 = 36,600; net = gross − deductions = 33,480', () => {

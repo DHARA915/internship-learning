@@ -14,7 +14,7 @@ vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
   useCtcPreview: (body: unknown) => { state.previewBody = body; return { data: state.preview, isFetching: false }; },
 }));
 vi.mock('@/hooks/queries/payroll/useContracts', () => ({
-  fetchContractDefaults: vi.fn(async () => ({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Account Executive', job_role: null, shift_id: null, work_type_id: null, date_joining: null, is_full_time: state.fullTime })),
+  fetchContractDefaults: vi.fn(async () => ({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Account Executive', job_role: null, shift_id: null, work_type_id: null, date_joining: '2026-12-09', is_full_time: state.fullTime })),
   useContractMutations: () => ({
     create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, document: { mutateAsync: vi.fn(), isPending: false },
   }),
@@ -137,6 +137,35 @@ describe('Contract form: Monthly and Hourly', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
     await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Employer contributions/ })).not.toBeChecked());
+  });
+
+  it('shows the joining date after the employee is picked and starts the contract on it, not on the 1st of the month', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    expect(screen.getByLabelText('Joining Date')).toHaveTextContent('-');
+    await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
+    await waitFor(() => expect(screen.getByLabelText('Joining Date')).toHaveTextContent('2026-12-09'));
+    expect(screen.getByLabelText(/^Contract start date/)).toHaveValue('2026-12-09');
+  });
+
+  it('refuses a start date before the joining date, under the field, and sends nothing', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
+    await waitFor(() => expect(screen.getByLabelText('Joining Date')).toHaveTextContent('2026-12-09'));
+    const start = screen.getByLabelText(/^Contract start date/);
+    await userEvent.clear(start);
+    await userEvent.type(start, '2026-12-01');
+    await userEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    expect(await screen.findByText("The contract can't start before the employee joined on 2026-12-09. Start it on 2026-12-09 or later.")).toBeInTheDocument();
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('an existing contract shows the joining date it came with', () => {
+    const detail = { id: 9, employee_id: 3, salary_structure_id: 2, salary_structure: 'Standard Employee', contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', wage_type: 'monthly', pay_frequency: 'monthly',
+      annual_basic: 60000, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days', employee_name: 'Daniel Nguyen', employee_joining_date: '2023-11-20' } as unknown as ContractDetail;
+    render(<ContractForm variant="dialog" detail={detail} onSaved={vi.fn()} />);
+    expect(screen.getByLabelText('Joining Date')).toHaveTextContent('2023-11-20');
   });
 
   it('the department, job position and role are read-only: shown from the employee after picking them, never typed', async () => {

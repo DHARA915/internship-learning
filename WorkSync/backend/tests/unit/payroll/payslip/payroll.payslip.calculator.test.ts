@@ -8,7 +8,7 @@ import { payrollSettingRepository } from '../../../../src/repositories/payroll/p
 import { salaryStructureRepository } from '../../../../src/repositories/payroll/payroll.salaryStructure.repository.js';
 
 vi.mock('../../../../src/repositories/payroll/payroll.payslipSource.repository.js', () => ({
-  payslipSourceRepository: { contractForMonth: vi.fn(), joiningDate: vi.fn(), companyOf: vi.fn(), attendanceDays: vi.fn() },
+  payslipSourceRepository: { contractForMonth: vi.fn(), contractsOf: vi.fn(), joiningDate: vi.fn(), companyOf: vi.fn(), attendanceDays: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/leave/leave.attendance.repository.js', () => ({ leaveAttendanceRepository: { weeklyOffs: vi.fn(), holidaysForAll: vi.fn() } }));
 vi.mock('../../../../src/services/leave/leave.attendance.service.js', () => ({ leaveAttendanceService: { daysBetween: vi.fn() } }));
@@ -36,6 +36,7 @@ beforeEach(() => {
   source.contractForMonth.mockResolvedValue({ ...CONTRACT });
   source.companyOf.mockResolvedValue(1);
   source.joiningDate.mockResolvedValue(null);
+  source.contractsOf.mockResolvedValue([]);
   source.attendanceDays.mockResolvedValue(WORKING.map((date) => present(date)));
   leaveRepo.weeklyOffs.mockResolvedValue([{ weekday: 6, week_of_month: null, company_id: null }, { weekday: 7, week_of_month: null, company_id: null }]);
   leaveRepo.holidaysForAll.mockResolvedValue([]);
@@ -56,7 +57,22 @@ describe('calculatePayslip: when it refuses', () => {
   });
   it('an employee with no contract in the month', async () => {
     source.contractForMonth.mockResolvedValue(undefined);
-    expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('No active, expired or terminated contract') });
+    expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('this employee has no contract yet') });
+  });
+  it('a month outside every contract, naming the contracts and their dates', async () => {
+    source.contractForMonth.mockResolvedValue(undefined);
+    source.contractsOf.mockResolvedValue([{ contract_name: 'Fixed term', contract_status: 'expired', contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' }]);
+    expect(await calc()).toMatchObject({ ok: false, reason: 'No contract for 2026-11: "Fixed term" runs 2026-12-09 to 2027-02-12. Add or extend a contract that covers 2026-11 in Payroll → Contracts.' });
+  });
+  it('a month covered only by a Draft contract says to make it Active', async () => {
+    source.contractForMonth.mockResolvedValue(undefined);
+    source.contractsOf.mockResolvedValue([{ contract_name: 'Renewal', contract_status: 'draft', contract_start_date: '2026-11-01', contract_end_date: null }]);
+    expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('is draft. Make it Active') });
+  });
+  it('a month before the employee joined', async () => {
+    source.contractForMonth.mockResolvedValue(undefined);
+    source.joiningDate.mockResolvedValue('2026-12-09');
+    expect(await calc()).toMatchObject({ ok: false, reason: 'The employee joined on 2026-12-09, after 2026-11, so there is no contract for this month.' });
   });
   it('days whose attendance is not confirmed, saying how many', async () => {
     source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => present(date, index > 1)));
@@ -69,7 +85,8 @@ describe('calculatePayslip: someone who joined mid-month', () => {
     source.joiningDate.mockResolvedValue('2026-11-16');
     source.attendanceDays.mockResolvedValue(WORKING.filter((date) => date >= '2026-11-16').map((date) => present(date)));
     const result = await calc();
-    expect(result).toMatchObject({ ok: true, days: { not_employed: 10, absent: 0, loss_of_pay: 10 } });
+    expect(result).toMatchObject({ ok: true, days: { not_employed: 10, absent: 0, loss_of_pay: 0 } });
+    if (result.ok) expect(result.amounts.loss_of_pay).toBe(1000);
   });
   it('a joining date before the contract starts changes nothing', async () => {
     source.joiningDate.mockResolvedValue('2020-01-01');
@@ -113,7 +130,7 @@ describe('calculatePayslip: the days', () => {
     source.attendanceDays.mockResolvedValue([]);
     const result = await days();
     // Before the 16th: 10 working days; after the 25th: 3 (26, 27, 30). The 8 working days inside the contract have no attendance.
-    expect(result).toMatchObject({ not_employed: 13, absent: 8, loss_of_pay: 21 });
+    expect(result).toMatchObject({ not_employed: 13, absent: 8, loss_of_pay: 8 });
   });
 
   it('a holiday is not a working day', async () => {
@@ -230,5 +247,59 @@ describe('calculatePayslip: an hourly contract', () => {
     const result = await calc();
     if (!result.ok) throw new Error(result.reason);
     expect(result.days).toMatchObject({ expected_minutes: 21 * 480, lost_minutes: 21 * 480, worked_minutes: 0 });
+  });
+});
+
+/** Weekdays (Monday-Friday) of a month, as ISO dates: the working days when Saturday and Sunday are the weekly offs. */
+const weekdaysOf = (month: string) => {
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  return Array.from({ length: last }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`).filter((date) => ![0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()));
+};
+
+describe('calculatePayslip: a contract from the 9th of December to the 12th of February (joined 9 December)', () => {
+  const CONTRACT_FROM = '2026-12-09';
+  const CONTRACT_TO = '2027-02-12';
+  const TODAY = '2027-04-01';
+  const FIXED_TERM = { ...CONTRACT, contract_name: 'Fixed term', contract_status: 'expired', contract_start_date: CONTRACT_FROM, contract_end_date: CONTRACT_TO };
+  beforeEach(() => {
+    source.joiningDate.mockResolvedValue(CONTRACT_FROM);
+    // Like the database: the contract is found for any month it touches.
+    source.contractForMonth.mockImplementation(async (_employee, from, to) => (CONTRACT_FROM <= to && CONTRACT_TO >= from ? { ...FIXED_TERM } : undefined));
+    source.contractsOf.mockResolvedValue([{ contract_name: 'Fixed term', contract_status: 'expired', contract_start_date: CONTRACT_FROM, contract_end_date: CONTRACT_TO }]);
+    source.attendanceDays.mockImplementation(async (_employee, from, to) => weekdaysOf(from.slice(0, 7)).filter((date) => date >= from && date <= to && date >= CONTRACT_FROM && date <= CONTRACT_TO).map((date) => present(date)));
+  });
+  const payslip = async (month: string) => { const result = await calculatePayslip(5, month, TODAY); if (!result.ok) throw new Error(result.reason); return result; };
+
+  it('December: paid from the 9th. The 6 working days of 1-8 December are not employed: 2,100 ÷ 23 × 6 = 547.83 off', async () => {
+    const result = await payslip('2026-12');
+    expect(result.days).toMatchObject({ calendar: 31, working: 23, not_employed: 6, absent: 0, loss_of_pay: 0 });
+    expect(result.amounts).toMatchObject({ loss_of_pay: 547.83, net: 1552.17 });
+  });
+
+  it('January: the whole month is inside the contract, so it is paid in full', async () => {
+    const result = await payslip('2027-01');
+    expect(result.days).toMatchObject({ working: 21, not_employed: 0, loss_of_pay: 0 });
+    expect(result.amounts).toMatchObject({ loss_of_pay: 0, net: 2100 });
+  });
+
+  it('February: paid until the 12th. The 10 working days of 15-26 February are not employed: 2,100 ÷ 20 × 10 = 1,050 off', async () => {
+    const result = await payslip('2027-02');
+    expect(result.days).toMatchObject({ working: 20, not_employed: 10, absent: 0 });
+    expect(result.amounts).toMatchObject({ loss_of_pay: 1050, net: 1050 });
+  });
+
+  it('the three payslips add up to the days inside the contract: 2,100 × (17/23 + 1 + 10/20)', async () => {
+    const total = (await payslip('2026-12')).amounts.net + (await payslip('2027-01')).amounts.net + (await payslip('2027-02')).amounts.net;
+    expect(Math.round(total * 100) / 100).toBe(4702.17);
+  });
+
+  it('November (before the joining date) and March (after the contract) are refused with a message', async () => {
+    expect(await calculatePayslip(5, '2026-11', TODAY)).toMatchObject({ ok: false, reason: expect.stringContaining('joined on 2026-12-09') });
+    expect(await calculatePayslip(5, '2027-03', TODAY)).toMatchObject({ ok: false, reason: expect.stringContaining('"Fixed term" runs 2026-12-09 to 2027-02-12') });
+  });
+
+  it('a contract that does not deduct leave still does not pay the days before it started', async () => {
+    source.contractForMonth.mockImplementation(async () => ({ ...FIXED_TERM, deduct_leave_from_basic_pay: false }));
+    expect((await payslip('2026-12')).amounts.loss_of_pay).toBe(547.83);
   });
 });

@@ -94,6 +94,15 @@ describe('contractMonths', () => {
     expect(contractMonths('2026-01-01', '2026-12-31')).toBe(12);
     expect(contractMonths('2026-11-01', '2027-02-28')).toBe(4);
   });
+  it('counts a month the contract covers only in part by the share of its days', () => {
+    // 9-31 December = 23/31, January = 1, 1-12 February = 12/28
+    expect(contractMonths('2026-12-09', '2027-02-12')).toBe(2.17);
+    expect(contractMonths('2026-12-09', '2026-12-31')).toBe(0.74);
+    expect(contractMonths('2026-12-15', '2026-12-15')).toBe(0.03);
+  });
+  it('is null when the end is before the start', () => {
+    expect(contractMonths('2026-12-09', '2026-12-08')).toBeNull();
+  });
   it('is null while there is no end date', () => {
     expect(contractMonths('2026-09-01', null)).toBeNull();
   });

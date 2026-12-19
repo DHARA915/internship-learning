@@ -20,8 +20,10 @@ export interface EngineInput {
   calendarDays: number;
   /** Days of the month that are not weekly offs or holidays. */
   workingDays: number;
-  /** Working days lost: outside the contract, unpaid leave, absent (a half day counts 0.5). */
+  /** Working days lost to unpaid leave or absence (a half day counts 0.5): taken off by the contract's own loss-of-pay rule. */
   lossOfPayDays: number;
+  /** Working days before the employee joined, before the contract started or after it ended. Pay is simply not earned for them, whatever the contract's loss-of-pay rule says. */
+  notEmployedDays: number;
   /** Approved overtime day by day, each with the hours of the shift that day was worked on (the day's own shift, so a request, rotation or roster is respected). */
   overtimeDays: OvertimeDay[];
   /** The hours of a typical working day of the month, only for the hourly rate shown on the payslip. */
@@ -70,7 +72,7 @@ const days = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
  * (basic ÷ working days ÷ shift hours) × the company multiplier; loss of pay is taken off per the contract's own rule. Each line is rounded once.
  */
 export function computePayslip(input: EngineInput): PayslipAmounts {
-  const { contract, breakup, calendarDays, workingDays, lossOfPayDays } = input;
+  const { contract, breakup, calendarDays, workingDays, lossOfPayDays, notEmployedDays } = input;
   const basic = breakup.basic;
   const lines: PayslipLine[] = breakup.lines.filter((line) => line.kind === 'earning');
 
@@ -87,6 +89,14 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
   const fixedGross = roundMoney(breakup.basic + breakup.allowances);
   const gross = roundMoney(lines.filter((line) => line.kind === 'earning').reduce((total, line) => total + line.amount, 0));
 
+  // A month the contract covers only in part (joined on the 9th, ended on the 12th): the fixed pay is earned per working day inside the contract, whatever the loss-of-pay rule
+  // below says (that rule is about leave and absence, so a contract that does not deduct leave must still not pay days nobody was employed).
+  let notEmployedAmount = 0;
+  if (notEmployedDays > 0 && workingDays > 0) {
+    notEmployedAmount = Math.min(roundMoney((fixedGross / workingDays) * Math.min(notEmployedDays, workingDays)), gross);
+    lines.push({ kind: 'deduction', source: 'loss_of_pay', name: 'Days outside the contract', rule_text: `${roundMoney(fixedGross)} fixed pay ÷ ${workingDays} working days × ${days(notEmployedDays)} before the contract started or after it ended`, amount: notEmployedAmount });
+  }
+
   if (contract.deduct_leave_from_basic_pay && lossOfPayDays > 0) {
     let amount: number;
     let rule: string;
@@ -102,7 +112,7 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
       rule = `${roundMoney(contract.deduction_for_one_leave_amount)} per day × ${days(lossOfPayDays)}`;
     }
     // Loss of pay can never take more than was earned.
-    lines.push({ kind: 'deduction', source: 'loss_of_pay', name: 'Loss of Pay', rule_text: rule, amount: Math.min(roundMoney(amount), gross) });
+    lines.push({ kind: 'deduction', source: 'loss_of_pay', name: 'Loss of Pay', rule_text: rule, amount: Math.min(roundMoney(amount), roundMoney(gross - notEmployedAmount)) });
   }
 
   const lossBeforeDeductions = sum(lines, 'loss_of_pay');
@@ -111,7 +121,7 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
   const deductions = sum(lines, 'component', 'deduction');
   return {
     lines, basic, allowances: sum(lines, 'component', 'earning'), overtime: sum(lines, 'overtime'), gross, loss_of_pay: loss, deductions,
-    net: roundMoney(gross - loss - deductions), paid_days: Math.max(0, calendarDays - lossOfPayDays), hourly_rate: roundMoney(hourlyRate),
+    net: roundMoney(gross - loss - deductions), paid_days: Math.max(0, calendarDays - lossOfPayDays - notEmployedDays), hourly_rate: roundMoney(hourlyRate),
   };
 }
 

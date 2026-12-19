@@ -27,7 +27,7 @@ const EXPORT: [string, (contractListItem: ContractListItem) => unknown][] = [
 const NOT_FOUND = 'Contract not found';
 
 const overlapMessage = (clash: { contract_name: string; contract_start_date: string; contract_end_date: string | null }) =>
-  `This period overlaps "${clash.contract_name}" (${clash.contract_start_date} to ${clash.contract_end_date ?? 'no end date'}). Change the dates, or end that contract first.`;
+  `This period shares a month with "${clash.contract_name}" (${clash.contract_start_date} to ${clash.contract_end_date ?? 'no end date'}). A month is paid from one contract only, so start this one in a later month than the other ends, or end that contract earlier.`;
 
 /**
  * Contracts are sensitive: the permission's scope must reach the contract's employee, and nobody changes
@@ -161,17 +161,16 @@ export const contractService = {
 
   /**
    * Everything about a contract that needs the database, checked together so the person sees every problem at once: the employee and structure exist,
-   * the job position follows the department (and the role the position), the contract doesn't start before the month the employee joined, and its period
-   * doesn't overlap another contract of theirs that counts for pay (a payslip must find exactly one contract for a month).
+   * the job position follows the department (and the role the position), the contract doesn't start before the day the employee joined, and its months
+   * don't overlap another contract of theirs that counts for pay (a payslip must find exactly one contract for a month).
    */
   async checkTerms(input: ContractInput, exceptId?: number, currentStructureId: number | null = null) {
     const errors: Record<string, string> = {};
     if (!(await employeeRepository.exists(input.employee_id))) errors.employee_id = 'Employee not found';
     else {
       const joining = await contractRepository.joiningDate(input.employee_id);
-      // Contracts start on the 1st, so the earliest start is the first day of the month the employee joined.
-      const earliest = joining ? `${joining.slice(0, 7)}-01` : null;
-      if (earliest && input.contract_start_date < earliest) errors.contract_start_date = `The contract can't start before the month the employee joined (${joining}): the earliest start is ${earliest}`;
+      // The first day of a contract is the day the employee joined or later: pay never starts before it.
+      if (joining && input.contract_start_date < joining) errors.contract_start_date = `The contract can't start before the employee joined on ${joining}. Start it on ${joining} or later.`;
       if (input.contract_status !== 'draft') {
         const clash = (await contractRepository.overlapping(input.employee_id, input.contract_start_date, input.contract_end_date, exceptId))[0];
         if (clash) errors.contract_start_date ||= overlapMessage(clash);

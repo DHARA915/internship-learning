@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractFormSchema, emptyContractForm, type ContractFormValues } from '@/modules/payroll/submodules/contracts/schemas/contract.schema';
+import { contractFormSchema, contractFormSchemaFor, emptyContractForm, type ContractFormValues } from '@/modules/payroll/submodules/contracts/schemas/contract.schema';
 
 const valid = (): ContractFormValues => ({
   ...emptyContractForm(), contract_name: 'Daniel — 2024', employee_id: '3', annual_basic: '156000', salary_structure_id: '2',
@@ -49,11 +49,21 @@ describe('contract form rules (mirror the server)', () => {
     expect(problems({ ...valid(), calculate_daily_leave_amount: false, deduction_for_one_leave_amount: '500' })).toEqual({});
   });
 
-  it('contracts cover whole months: the start is the 1st, an end is a month\'s last day, no end renews every month', () => {
-    expect(problems({ ...valid(), contract_start_date: '2026-05-15' }).contract_start_date).toMatch(/1st of a month/);
-    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-07-30' }).contract_end_date).toMatch(/last day of a month/);
-    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '2026-07-31' })).toEqual({});
+  it('a contract may start and end on any day, and no end renews every month', () => {
+    expect(problems({ ...valid(), contract_start_date: '2026-12-09', contract_end_date: '2027-02-12' })).toEqual({});
+    expect(problems({ ...valid(), contract_start_date: '2026-05-15', contract_end_date: '' })).toEqual({});
     expect(problems({ ...valid(), contract_start_date: '2028-02-01', contract_end_date: '2028-02-29' })).toEqual({}); // leap year
-    expect(problems({ ...valid(), contract_start_date: '2026-05-01', contract_end_date: '' })).toEqual({});
+    expect(problems({ ...valid(), contract_start_date: '2026-12-09', contract_end_date: '2026-12-08' }).contract_end_date).toMatch(/cannot be before the start date/);
+  });
+
+  it('starts on the joining date or later when the joining date is known', () => {
+    const check = (start: string, joining: string | null) => {
+      const result = contractFormSchemaFor(joining).safeParse({ ...valid(), contract_start_date: start });
+      return result.success ? null : result.error.issues[0]?.message;
+    };
+    expect(check('2026-12-01', '2026-12-09')).toBe("The contract can't start before the employee joined on 2026-12-09. Start it on 2026-12-09 or later.");
+    expect(check('2026-12-09', '2026-12-09')).toBeNull();
+    expect(check('2026-12-20', '2026-12-09')).toBeNull();
+    expect(check('2020-01-01', null)).toBeNull();
   });
 });
