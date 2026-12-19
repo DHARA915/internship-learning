@@ -41,14 +41,36 @@ export async function seed(knex: Knex): Promise<void> {
     return id;
   };
 
-  await project({
+  const task = async (projectId: number, input: { title: string; description?: string; status: string; priority: string; assignee?: { id: number } | undefined; dueDate: string | null }) => {
+    const [row] = await knex('tasks').insert({
+      project_id: projectId, title: input.title, description: input.description ?? null, status: input.status, priority: input.priority,
+      assignee_id: input.assignee?.id ?? null, due_date: input.dueDate, created_by: createdBy,
+    }).returning('id');
+    return row.id as number;
+  };
+  const subtasks = async (taskId: number, items: [string, boolean][]) => {
+    await knex('subtasks').insert(items.map(([title, isDone]) => ({ task_id: taskId, title, is_done: isDone })));
+  };
+
+  const website = await project({
     title: 'Website Redesign', description: 'Refresh the public website: new design, faster pages, and a simpler careers page.', status: 'ongoing',
     startDate: addDays(today(), -20), endDate: addDays(today(), 40), managers: [manager], members: [hrExecutive, employee],
   });
-  await project({
+  // Every status and priority once, with subtasks on two of them (one partly done, one not started), so the Board (next step) has something to show in each column.
+  const design = await task(website, { title: 'Design the homepage', description: 'New layout, hero section and a simpler nav.', status: 'in_progress', priority: 'high', assignee: employee, dueDate: addDays(today(), 10) });
+  await subtasks(design, [['Wireframe the layout', true], ['Pick the hero image', true], ['Review with the design lead', false]]);
+  const careers = await task(website, { title: 'Rebuild the careers page', status: 'todo', priority: 'medium', assignee: hrExecutive, dueDate: addDays(today(), 25) });
+  await subtasks(careers, [['List the sections to keep', false], ['Draft the new copy', false]]);
+  await task(website, { title: 'Set up the staging environment', status: 'review', priority: 'medium', assignee: manager, dueDate: addDays(today(), 3) });
+  await task(website, { title: 'Write the launch announcement', status: 'done', priority: 'low', assignee: employee, dueDate: addDays(today(), -2) });
+  await task(website, { title: 'Audit page load speed', status: 'todo', priority: 'low', dueDate: null });
+
+  const mobile = await project({
     title: 'Mobile App Launch', description: 'Ship the first version of the employee mobile app (clock-in, leave requests, payslips).', status: 'on_hold',
     startDate: addDays(today(), -60), endDate: null, managers: [hrExecutive], members: [manager],
   });
+  await task(mobile, { title: 'Decide the clock-in flow', status: 'in_progress', priority: 'high', assignee: hrExecutive, dueDate: null });
+
   await project({
     title: 'Q4 Marketing Campaign', description: 'Plan and run the quarter-end marketing push across every channel.', status: 'completed',
     startDate: addDays(today(), -90), endDate: addDays(today(), -10), managers: [manager], members: [],

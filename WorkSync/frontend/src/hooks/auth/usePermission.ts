@@ -118,6 +118,7 @@ export const PERMISSIONS = {
   recruitmentConfig: { view: 'recruitment.recruitment_config.view', create: 'recruitment.recruitment_config.create', edit: 'recruitment.recruitment_config.edit', delete: 'recruitment.recruitment_config.delete' },
   /** Project (mirrors the backend registry; a backend test checks every key exists). */
   project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
+  task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
   /** Per page, e.g. PERMISSIONS.orgPage.departments.view */
   orgPage: ORG_PAGE,
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },

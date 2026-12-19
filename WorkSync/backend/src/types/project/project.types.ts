@@ -17,3 +17,35 @@ export interface Project {
   member_count: number;
   created_at: string;
 }
+
+export const TASK_STATUSES = ['todo', 'in_progress', 'review', 'done'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_PRIORITIES = ['low', 'medium', 'high'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+/** Project → Tasks: one piece of work inside a project, with a status (the Board's fixed columns), priority, a single assignee and an optional due date. */
+export interface Task {
+  id: number;
+  project_id: number;
+  project_title: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  due_date: string | null;
+  subtask_count: number;
+  subtask_done_count: number;
+  created_at: string;
+}
+
+/** Project → Tasks: one step of a task's own checklist. */
+export interface Subtask {
+  id: number;
+  task_id: number;
+  title: string;
+  is_done: boolean;
+  created_at: string;
+}

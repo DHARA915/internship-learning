@@ -166,6 +166,11 @@ export const endpoints = {
     projects: '/project/projects',
     project: (id: number) => `/project/projects/${id}`,
     projectUsage: (id: number) => `/project/projects/${id}/usage`,
+    tasks: '/project/tasks',
+    task: (id: number) => `/project/tasks/${id}`,
+    taskUsage: (id: number) => `/project/tasks/${id}/usage`,
+    taskSubtasks: (taskId: number) => `/project/tasks/${taskId}/subtasks`,
+    taskSubtask: (subtaskId: number) => `/project/tasks/subtasks/${subtaskId}`,
   },
   assets: {
     categories: '/assets/categories',

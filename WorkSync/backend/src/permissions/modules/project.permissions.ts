@@ -4,16 +4,21 @@ const { features, feature, keysOf } = moduleHelpers('project');
 
 // Rows of the role editor, in sidebar order. Each submodule adds its own rows here as it is built.
 feature('Project', 'project', 'Projects (own = projects you are a member of; a manager also edits its members)', ['view', 'create', 'edit', 'delete']);
+feature('Tasks', 'task', 'Tasks and Subtasks (own = tasks in the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
 
 /** Typed keys used by routes and services, e.g. PROJECT_KEYS.project.create → 'project.project.create'. */
 const PROJECT_KEYS = {
   project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
+  task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
 } as const;
 
 /**
  * Project data belongs to its members, not the whole company, so an ordinary employee only sees projects they are a member of ("own": filtered by
  * `project_members`). A reporting manager also opens and edits projects for their team (still "own": the projects they are a member of, as manager or not).
  * HR executive and HR manager see and manage every project company-wide ("all"); HR manager and Admin also delete.
+ *
+ * Tasks (and their subtasks, which take the same key) are day-to-day work, not administration: every member of a project — plain employee included —
+ * may create and edit its tasks, add subtasks and tick them off. Deleting a task is a bigger step, left to a reporting manager or above.
  */
 export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   key: 'project',
@@ -21,9 +26,9 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   features,
   keys: PROJECT_KEYS,
   defaultGrants: {
-    employee: grant('own', keysOf('project', ['view'])),
-    reporting_manager: grant('own', keysOf('project', ['view', 'create', 'edit'])),
-    hr_executive: grant('all', keysOf('project', ['view', 'create', 'edit'])),
-    hr_manager: grant('all', keysOf('project')),
+    employee: grant('own', [...keysOf('project', ['view']), ...keysOf('task', ['view', 'create', 'edit'])]),
+    reporting_manager: grant('own', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task')]),
+    hr_executive: grant('all', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task', ['view', 'create', 'edit'])]),
+    hr_manager: grant('all', [...keysOf('project'), ...keysOf('task')]),
   },
 };

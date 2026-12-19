@@ -1,0 +1,207 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../../../src/app.js';
+import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
+import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
+import { taskRepository } from '../../../../src/repositories/project/project.task.repository.js';
+import { liveEvents } from '../../../../src/utils/liveEvents.js';
+import { adminUser } from '../../../fixtures/users.js';
+
+vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () => (await import('../../../helpers/mocks.js')).userRepositoryMock());
+vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
+vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
+vi.mock('../../../../src/repositories/project/project.task.repository.js', () => ({
+  taskRepository: {
+    list: vi.fn(), findById: vi.fn(), isMember: vi.fn(), projectExists: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeeExists: vi.fn(),
+    listSubtasks: vi.fn(), findSubtaskById: vi.fn(), createSubtask: vi.fn(), updateSubtask: vi.fn(), removeSubtask: vi.fn(),
+  },
+}));
+
+const users = vi.mocked(userRepository);
+const access = vi.mocked(accessRepository);
+const tasks = vi.mocked(taskRepository);
+
+const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
+const VIEW = 'project.task.view';
+const CREATE = 'project.task.create';
+const EDIT = 'project.task.edit';
+const DELETE = 'project.task.delete';
+
+async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
+  const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
+  users.findByLogin.mockResolvedValue(user);
+  users.findById.mockResolvedValue(user);
+  access.expand.mockResolvedValue(keys.length
+    ? { roles: [ROLE], grants: keys.map((key) => ({ role_id: 4, key, scope })), fields: [] }
+    : { roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+  const agent = request.agent(createApp());
+  await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
+  return agent;
+}
+const allScope = (...keys: string[]) => signedIn('all', ...keys);
+const ownScope = (...keys: string[]) => signedIn('own', ...keys);
+
+const TASK = {
+  id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design the homepage', description: 'New layout', status: 'todo' as const,
+  priority: 'medium' as const, assignee_id: 3, assignee_name: 'Priya Rao', due_date: '2027-03-01', subtask_count: 2, subtask_done_count: 1, created_at: '2027-02-01T09:00:00Z',
+};
+const FORM = { project_id: 9, title: 'Design the homepage', description: 'New layout', status: 'todo', priority: 'medium', assignee_id: 3, due_date: '2027-03-01' };
+const EDIT_FORM = { title: 'Design the homepage', description: 'New layout', status: 'todo', priority: 'medium', assignee_id: 3, due_date: '2027-03-01' };
+const SUBTASK = { id: 1, task_id: 1, title: 'Wireframe', is_done: false, created_at: '2027-02-01T09:00:00Z' };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  tasks.list.mockResolvedValue({ rows: [TASK], total: 1 });
+  tasks.findById.mockResolvedValue(TASK);
+  tasks.isMember.mockResolvedValue(true);
+  tasks.projectExists.mockResolvedValue(true);
+  tasks.create.mockResolvedValue(1);
+  tasks.usage.mockResolvedValue({ subtaskCount: 2 });
+  tasks.employeeExists.mockResolvedValue(true);
+  tasks.listSubtasks.mockResolvedValue([SUBTASK]);
+  tasks.findSubtaskById.mockResolvedValue(SUBTASK);
+  tasks.createSubtask.mockResolvedValue(2);
+});
+
+describe('Tasks: who may do what', () => {
+  it('a viewer reads the list and the details; without the key the answer is 403', async () => {
+    const list = await (await allScope(VIEW)).get('/api/project/tasks');
+    expect(list.status).toBe(200);
+    expect(list.body.data[0]).toMatchObject({ title: 'Design the homepage' });
+    expect((await (await allScope(VIEW)).get('/api/project/tasks/1')).status).toBe(200);
+    expect((await (await allScope('project.project.view')).get('/api/project/tasks')).status).toBe(403);
+  });
+
+  it('a viewer cannot create, edit or delete', async () => {
+    const agent = await allScope(VIEW);
+    expect((await agent.post('/api/project/tasks').send(FORM)).status).toBe(403);
+    expect((await agent.put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(403);
+    expect((await agent.delete('/api/project/tasks/1')).status).toBe(403);
+    expect((await agent.post('/api/project/tasks/1/subtasks').send({ title: 'Wireframe' })).status).toBe(403);
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('each action has its own key', async () => {
+    expect((await (await ownScope(CREATE)).post('/api/project/tasks').send(FORM)).status).toBe(201);
+    expect((await (await ownScope(EDIT)).put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(200);
+    expect((await (await ownScope(DELETE)).delete('/api/project/tasks/1')).status).toBe(200);
+  });
+
+  it('"own" scope is passed through to the list and get', async () => {
+    await (await ownScope(VIEW)).get('/api/project/tasks');
+    expect(tasks.list).toHaveBeenLastCalledWith({ scope: 'own', employeeId: 7 }, expect.any(Object));
+    await (await ownScope(VIEW)).get('/api/project/tasks/1');
+    expect(tasks.findById).toHaveBeenLastCalledWith(1, { scope: 'own', employeeId: 7 });
+  });
+
+  it('with "own" scope, refuses to open a task in a project the actor is not a member of', async () => {
+    tasks.isMember.mockResolvedValue(false);
+    const res = await (await ownScope(CREATE)).post('/api/project/tasks').send(FORM);
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/not a member of that project/);
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('with "all" scope (HR), creates a task in any project without the membership check', async () => {
+    tasks.isMember.mockResolvedValue(false);
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
+    expect(res.status).toBe(201);
+  });
+
+  it('reports what deleting a task would affect, for the delete-confirmation dialog', async () => {
+    const res = await (await allScope(DELETE)).get('/api/project/tasks/1/usage');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ record_label: 'Design the homepage', blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: 2 }] });
+  });
+
+  it('refuses the usage check without the delete key, and 404s for a task that no longer exists', async () => {
+    expect((await (await allScope(VIEW)).get('/api/project/tasks/1/usage')).status).toBe(403);
+    tasks.findById.mockResolvedValue(undefined);
+    expect((await (await allScope(DELETE)).get('/api/project/tasks/9/usage')).status).toBe(404);
+  });
+});
+
+describe('Tasks: rules', () => {
+  it('creates a task and tells open screens to reload', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
+    expect(res.status).toBe(201);
+    expect(tasks.create).toHaveBeenCalledWith(expect.objectContaining({ project_id: 9, title: FORM.title, assignee_id: 3 }), 5);
+    expect(publish).toHaveBeenCalledWith('project');
+  });
+
+  it('refuses a project that no longer exists', async () => {
+    tasks.projectExists.mockResolvedValue(false);
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.project_id).toMatch(/no longer exists/);
+  });
+
+  it('refuses an assignee who no longer exists or is inactive', async () => {
+    tasks.employeeExists.mockResolvedValue(false);
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.assignee_id).toMatch(/no longer exists or is inactive/);
+  });
+
+  it('creates a task with no assignee', async () => {
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send({ ...FORM, assignee_id: undefined });
+    expect(res.status).toBe(201);
+    expect(tasks.create).toHaveBeenCalledWith(expect.objectContaining({ assignee_id: null }), 5);
+  });
+
+  it('updates a task and tells open screens to reload; the project cannot be changed', async () => {
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1').send({ ...EDIT_FORM, status: 'in_progress' });
+    expect(res.status).toBe(200);
+    expect(tasks.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'in_progress' }));
+    expect(tasks.update.mock.calls[0]![1]).not.toHaveProperty('project_id');
+    expect(publish).toHaveBeenCalledWith('project');
+  });
+
+  it('a task that no longer exists answers 404 on get, update and delete', async () => {
+    tasks.findById.mockResolvedValue(undefined);
+    expect((await (await allScope()).get('/api/project/tasks/9')).status).toBe(404);
+    expect((await (await allScope()).put('/api/project/tasks/9').send(EDIT_FORM)).status).toBe(404);
+    expect((await (await allScope()).delete('/api/project/tasks/9')).status).toBe(404);
+  });
+});
+
+describe('Subtasks', () => {
+  it('lists, adds, toggles and removes subtasks behind the task keys, returning the fresh list each time', async () => {
+    expect((await (await allScope(VIEW)).get('/api/project/tasks/1/subtasks')).status).toBe(200);
+
+    const added = await (await allScope(EDIT)).post('/api/project/tasks/1/subtasks').send({ title: 'Wireframe' });
+    expect(added.status).toBe(201);
+    expect(tasks.createSubtask).toHaveBeenCalledWith(1, 'Wireframe');
+    expect(added.body).toEqual([SUBTASK]);
+
+    const toggled = await (await allScope(EDIT)).put('/api/project/tasks/subtasks/1').send({ is_done: true });
+    expect(toggled.status).toBe(200);
+    expect(tasks.updateSubtask).toHaveBeenCalledWith(1, { is_done: true });
+
+    const removed = await (await allScope(EDIT)).delete('/api/project/tasks/subtasks/1');
+    expect(removed.status).toBe(200);
+    expect(tasks.removeSubtask).toHaveBeenCalledWith(1);
+  });
+
+  it('needs the task\'s edit key to add, toggle or remove a subtask', async () => {
+    const agent = await allScope(VIEW);
+    expect((await agent.post('/api/project/tasks/1/subtasks').send({ title: 'Wireframe' })).status).toBe(403);
+    expect((await agent.put('/api/project/tasks/subtasks/1').send({ is_done: true })).status).toBe(403);
+    expect((await agent.delete('/api/project/tasks/subtasks/1')).status).toBe(403);
+  });
+
+  it('refuses to add a subtask to a task that no longer exists', async () => {
+    tasks.findById.mockResolvedValue(undefined);
+    const res = await (await allScope(EDIT)).post('/api/project/tasks/9/subtasks').send({ title: 'Wireframe' });
+    expect(res.status).toBe(404);
+    expect(tasks.createSubtask).not.toHaveBeenCalled();
+  });
+
+  it('a subtask that no longer exists answers 404', async () => {
+    tasks.findSubtaskById.mockResolvedValue(undefined);
+    expect((await (await allScope(EDIT)).put('/api/project/tasks/subtasks/9').send({ is_done: true })).status).toBe(404);
+    expect((await (await allScope(EDIT)).delete('/api/project/tasks/subtasks/9')).status).toBe(404);
+  });
+});

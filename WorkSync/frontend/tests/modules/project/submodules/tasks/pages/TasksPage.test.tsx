@@ -1,0 +1,93 @@
+import { render as rtlRender, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import TasksPage from '@/modules/project/submodules/tasks/pages/TasksPage';
+import type { Task } from '@/modules/project/submodules/tasks/types/task.types';
+
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Task[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown, subtasks: [] as unknown[] }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+vi.mock('@/hooks/queries/project/useTasks', () => ({
+  useTasks: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
+  useTaskMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
+  useTaskUsage: () => ({ data: state.usage, isPending: false }),
+  useSubtasks: () => ({ data: state.subtasks, isPending: false, isError: false, refetch: vi.fn() }),
+  useSubtaskMutations: () => ({ add: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
+}));
+vi.mock('@/hooks/queries/project/useProjects', () => ({
+  useProjects: () => ({ data: { data: [{ id: 9, title: 'Website Redesign' }], total: 1, page: 1, per_page: 100 } }),
+}));
+vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
+vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
+const task = (patch: object = {}): Task => ({
+  id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design the homepage', description: null, status: 'todo', priority: 'medium',
+  assignee_id: null, assignee_name: null, due_date: null, subtask_count: 0, subtask_done_count: 0, created_at: '2027-02-01T09:00:00Z', ...patch,
+});
+const MANAGER = { 'project.task.view': 'all', 'project.task.edit': 'all', 'project.task.delete': 'all', 'project.project.view': 'all' };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.grants = { ...MANAGER };
+  state.rows = [task(), task({ id: 2, title: 'Rebuild the careers page', status: 'in_progress', priority: 'high' })];
+  state.subtasks = [];
+  state.usage = { record_label: 'Design the homepage', blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: 0 }] };
+});
+
+describe('Tasks list', () => {
+  it('shows every task with the project it belongs to', () => {
+    render(<TasksPage />);
+    const row = screen.getByText('Design the homepage').closest('tr')!;
+    expect(within(row).getByText('Website Redesign')).toBeInTheDocument();
+    expect(screen.getByText('Rebuild the careers page')).toBeInTheDocument();
+  });
+
+  it('follows the project live topic', () => {
+    render(<TasksPage />);
+    expect(state.live).toHaveBeenCalledWith('project', ['project'], true);
+  });
+
+  it('has Create Task only with the create permission', () => {
+    const { unmount } = render(<TasksPage />);
+    expect(screen.queryByRole('button', { name: /Create Task/ })).not.toBeInTheDocument();
+    unmount();
+    state.grants = { ...MANAGER, 'project.task.create': 'all' };
+    render(<TasksPage />);
+    expect(screen.getByRole('button', { name: /Create Task/ })).toBeInTheDocument();
+  });
+
+  it('a viewer with only the view key has no Edit or Delete', () => {
+    state.grants = { 'project.task.view': 'all', 'project.project.view': 'all' };
+    render(<TasksPage />);
+    expect(screen.getByText('Design the homepage')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).not.toBeInTheDocument();
+  });
+
+  it('the status quick filters ask the server, and a second click clears them', async () => {
+    render(<TasksPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'In Progress' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'in_progress' }));
+    await userEvent.click(screen.getByRole('button', { name: 'In Progress' }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
+  });
+
+  it('Delete names the task and deletes it once confirmed', async () => {
+    render(<TasksPage />);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Design the homepage' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Confirmation' });
+    expect(dialog).toHaveTextContent('Design the homepage');
+    for (const checkbox of screen.getAllByRole('checkbox')) await userEvent.click(checkbox);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('clicking a row opens the details window with its subtasks panel', async () => {
+    render(<TasksPage />);
+    await userEvent.click(screen.getByText('Design the homepage'));
+    const dialog = screen.getByRole('dialog', { name: 'Design the homepage' });
+    expect(within(dialog).getByText('Subtasks (0/0)')).toBeInTheDocument();
+  });
+});

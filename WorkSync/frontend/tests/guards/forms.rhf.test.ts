@@ -18,6 +18,8 @@ const SINGLE_CONTROLS = new Set([
   'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
   // Selection ticks (a table's row / Select All boxes, a chooser's Show column ticks): they pick rows or columns, they do not enter data to save.
   'components/common/ColumnChooser/ColumnChooser.tsx', 'components/common/DataTable/DataTable.tsx',
+  // A subtask's checkbox saves immediately on click (is_done toggled), like a row's own status edit elsewhere: no multi-field form to validate.
+  'modules/project/submodules/tasks/components/SubtasksPanel.tsx',
   'modules/employee/submodules/employees/components/EmployeeCardGrid.tsx', 'modules/employee/submodules/policies-discipline/components/faq/LoadFaqsDialog.tsx',
   'modules/employee/submodules/work-schedules/components/ShiftRosterTab.tsx',
   // The field components themselves.
