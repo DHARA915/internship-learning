@@ -8,7 +8,7 @@ import { payrollSettingRepository } from '../../../../src/repositories/payroll/p
 import { salaryStructureRepository } from '../../../../src/repositories/payroll/payroll.salaryStructure.repository.js';
 
 vi.mock('../../../../src/repositories/payroll/payroll.payslipSource.repository.js', () => ({
-  payslipSourceRepository: { contractForMonth: vi.fn(), joiningDate: vi.fn(), companyOf: vi.fn(), attendanceDays: vi.fn(), shiftMinimumMinutes: vi.fn() },
+  payslipSourceRepository: { contractForMonth: vi.fn(), joiningDate: vi.fn(), companyOf: vi.fn(), attendanceDays: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/leave/leave.attendance.repository.js', () => ({ leaveAttendanceRepository: { weeklyOffs: vi.fn(), holidaysForAll: vi.fn() } }));
 vi.mock('../../../../src/services/leave/leave.attendance.service.js', () => ({ leaveAttendanceService: { daysBetween: vi.fn() } }));
@@ -27,7 +27,7 @@ const WORKING = ['02', '03', '04', '05', '06', '09', '10', '11', '12', '13', '16
 const present = (date: string, validated = true) => ({ date, is_validated: validated, clock_status: 'closed', worked_minutes: 480, minimum_minutes: 480, grace_minutes: 10, approved_overtime_minutes: 0 });
 const CONTRACT = {
   id: 9, contract_name: 'Standard', contract_status: 'active', wage_type: 'monthly' as const, hourly_wage: null, contract_start_date: '2024-01-01', contract_end_date: null,
-  shift_id: 3, salary_structure_id: 1, wage: 2100, annual_basic: 25200, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true,
+  salary_structure_id: 1, wage: 2100, annual_basic: 25200, deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true,
   deduction_for_one_leave_amount: 0, daily_leave_amount_base: 'basic_pay' as const, daily_leave_amount_divisor: 'working_days' as const,
 };
 
@@ -37,7 +37,6 @@ beforeEach(() => {
   source.companyOf.mockResolvedValue(1);
   source.joiningDate.mockResolvedValue(null);
   source.attendanceDays.mockResolvedValue(WORKING.map((date) => present(date)));
-  source.shiftMinimumMinutes.mockResolvedValue(480);
   leaveRepo.weeklyOffs.mockResolvedValue([{ weekday: 6, week_of_month: null, company_id: null }, { weekday: 7, week_of_month: null, company_id: null }]);
   leaveRepo.holidaysForAll.mockResolvedValue([]);
   leave.daysBetween.mockResolvedValue([]);
@@ -124,11 +123,44 @@ describe('calculatePayslip: the days', () => {
 
   it('uses approved overtime, the structure and the company multiplier', async () => {
     vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map([[5, 120]]));
+    source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => (index === 0 ? { ...present(date), worked_minutes: 600, approved_overtime_minutes: 120 } : present(date))));
     vi.mocked(salaryStructureRepository.lines).mockResolvedValue([{ structure_id: 1, component_id: 1, name: 'Bonus', kind: 'allowance', calc_type: 'fixed', value: 100, component_active: true }]);
     const result = await calc();
     // yearly basic 25,200 → monthly basic 2,100, Bonus 100; hourly rate 2100 ÷ 21 ÷ 8 = 12.5; 2 h × 12.5 × 1.5 = 37.5
     if (!result.ok) throw new Error(result.reason);
     expect(result.amounts).toMatchObject({ basic: 2100, overtime: 37.5, allowances: 100, gross: 2237.5, net: 2237.5 });
+  });
+});
+
+describe('calculatePayslip: the shift is the employee\'s, read from each day', () => {
+  it('overtime is paid at the rate of the shift it was worked on: 2 h on an 8 h day and 2 h on a 6 h day', async () => {
+    vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map([[5, 240]]));
+    source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => {
+      if (index === 0) return { ...present(date), worked_minutes: 600, approved_overtime_minutes: 120 };
+      if (index === 1) return { ...present(date), minimum_minutes: 360, worked_minutes: 480, approved_overtime_minutes: 120 };
+      return present(date);
+    }));
+    const result = await calc();
+    if (!result.ok) throw new Error(result.reason);
+    // basic 2,100 ÷ 21 working days = 100 a day: 100 ÷ 8 = 12.5 an hour, 100 ÷ 6 = 16.67 an hour; (2 × 12.5 + 2 × 16.6667) × 1.5 = 87.5
+    expect(result.amounts.overtime).toBe(87.5);
+  });
+
+  it('a contract has no shift: the same month on one shift gives the same overtime as before', async () => {
+    vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map([[5, 300]]));
+    source.attendanceDays.mockResolvedValue(WORKING.map((date, index) => (index < 2 ? { ...present(date), worked_minutes: 630, approved_overtime_minutes: 150 } : present(date))));
+    const result = await calc();
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.amounts.overtime).toBe(93.75); // 5 h × 12.5 × 1.5
+  });
+
+  it('an hourly contract\'s paid leave is the shift of the month (the longest day shift), 8 h when no day has one', async () => {
+    source.contractForMonth.mockResolvedValue({ ...CONTRACT, wage_type: 'hourly' as const, wage: 25, hourly_wage: 25, annual_basic: null, salary_structure_id: null, deduct_leave_from_basic_pay: false, calculate_daily_leave_amount: false });
+    source.attendanceDays.mockResolvedValue(WORKING.slice(1).map((date) => ({ ...present(date), minimum_minutes: 360, worked_minutes: 360 })));
+    leave.daysBetween.mockResolvedValue([{ date: WORKING[0]!, payment: 'paid', part: 'full' }] as never);
+    const result = await calc();
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.days.paid_leave_minutes).toBe(360);
   });
 });
 
@@ -179,7 +211,6 @@ describe('calculatePayslip: an hourly contract', () => {
 
   it('a shift with no minimum does not pay the approved overtime twice (hours worked exclude it)', async () => {
     source.contractForMonth.mockResolvedValue(HOURLY);
-    source.shiftMinimumMinutes.mockResolvedValue(480);
     source.attendanceDays.mockResolvedValue(WORKING.map((date) => ({ ...present(date), minimum_minutes: 0, worked_minutes: 570, approved_overtime_minutes: 90 })));
     vi.mocked(attendanceOvertimeService.approvedMinutes).mockResolvedValue(new Map([[5, 21 * 90]]));
     const result = await calc();
@@ -193,9 +224,8 @@ describe('calculatePayslip: an hourly contract', () => {
     expect(await calc()).toMatchObject({ ok: false, reason: expect.stringContaining('1 attendance day is not confirmed') });
   });
 
-  it('a shift with no stated hours expects 8 h a day', async () => {
+  it('a month with no attendance days at all expects 8 h a day', async () => {
     source.contractForMonth.mockResolvedValue(HOURLY);
-    source.shiftMinimumMinutes.mockResolvedValue(0);
     source.attendanceDays.mockResolvedValue([]);
     const result = await calc();
     if (!result.ok) throw new Error(result.reason);

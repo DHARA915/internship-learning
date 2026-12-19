@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { contractFormSchema, emptyContractForm, type ContractFormValues } from '@/modules/payroll/submodules/contracts/schemas/contract.schema';
 
 const valid = (): ContractFormValues => ({
-  ...emptyContractForm(), contract_name: 'Daniel — 2024', employee_id: '3', annual_basic: '156000', salary_structure_id: '2', department_id: '1', job_position_id: '2', shift_id: '3', work_type_id: '4',
+  ...emptyContractForm(), contract_name: 'Daniel — 2024', employee_id: '3', annual_basic: '156000', salary_structure_id: '2',
 });
 const problems = (values: ContractFormValues) => {
   const result = contractFormSchema.safeParse(values);
@@ -12,9 +12,11 @@ const problems = (values: ContractFormValues) => {
 describe('contract form rules (mirror the server)', () => {
   it('accepts a complete contract', () => expect(problems(valid())).toEqual({}));
 
-  it('requires shift, work type, department and job position', () => {
-    const errors = problems({ ...valid(), shift_id: '', work_type_id: '', department_id: '', job_position_id: '' });
-    expect(Object.keys(errors)).toEqual(expect.arrayContaining(['shift_id', 'work_type_id', 'department_id', 'job_position_id']));
+  it('has no department, job position, shift or work type: they are the employee\'s and shown read-only', () => {
+    expect(Object.keys(emptyContractForm())).not.toEqual(expect.arrayContaining(['department_id']));
+    expect(Object.keys(emptyContractForm())).not.toEqual(expect.arrayContaining(['job_position_id']));
+    expect(Object.keys(emptyContractForm())).not.toEqual(expect.arrayContaining(['shift_id']));
+    expect(Object.keys(emptyContractForm())).not.toEqual(expect.arrayContaining(['work_type_id']));
   });
 
   it('checks the annual basic salary: more than 0, two decimals, not huge', () => {

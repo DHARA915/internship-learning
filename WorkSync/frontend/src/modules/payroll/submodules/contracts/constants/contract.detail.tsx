@@ -18,7 +18,6 @@ export function contractFacts(data: ContractDetail): { label: string; value: Rea
     ...(data.wage_type === 'hourly' ? [['Hourly wage', formatWage(data.hourly_wage)]] as [string, ReactNode][] : [['Annual basic salary', formatWage(data.annual_basic)], ['Monthly basic salary', formatWage(data.wage)], ['Salary structure', data.salary_structure], ['Employer contributions in CTC', yesNo(data.employer_contributions)]] as [string, ReactNode][]),
     ['Department', data.department],
     ['Job position', data.job_position], ['Job role', data.job_role],
-    ['Shift', data.shift], ['Work type', data.work_type],
     ...(data.wage_type === 'hourly' ? [] as [string, ReactNode][] : [['Deduct leave from basic pay', yesNo(data.deduct_leave_from_basic_pay)], ['Calculate daily leave amount', yesNo(data.calculate_daily_leave_amount)]] as [string, ReactNode][]),
     ...(data.wage_type === 'hourly' ? [] as [string, ReactNode][] : data.calculate_daily_leave_amount
       ? [['Daily leave amount from', optionLabel(LEAVE_BASE_OPTIONS, data.daily_leave_amount_base)], ['Daily leave amount divided by', optionLabel(LEAVE_DIVISOR_OPTIONS, data.daily_leave_amount_divisor)]] as [string, ReactNode][]

@@ -11,7 +11,7 @@ const STRUCTURE: BreakupComponent[] = [
 ];
 const input = (change: Omit<Partial<EngineInput>, 'contract'> & { contract?: Partial<EngineInput['contract']>; components?: BreakupComponent[] } = {}): EngineInput => ({
   breakup: computeBreakup({ monthlyBasic: 25000, components: change.components ?? STRUCTURE }),
-  calendarDays: 30, workingDays: 26, lossOfPayDays: 2, approvedOvertimeMinutes: 0, shiftHours: 8, overtimeMultiplier: 1.5,
+  calendarDays: 30, workingDays: 26, lossOfPayDays: 2, overtimeDays: [], shiftHours: 8, overtimeMultiplier: 1.5,
   ...Object.fromEntries(Object.entries(change).filter(([key]) => key !== 'components' && key !== 'contract')),
   contract: {
     deduct_leave_from_basic_pay: true, calculate_daily_leave_amount: true, deduction_for_one_leave_amount: 0,
@@ -45,7 +45,7 @@ describe('computePayslip (pay counted from the basic)', () => {
   });
 
   it('pays approved overtime on the hourly rate of the basic × the multiplier (5 h)', () => {
-    const result = computePayslip(input({ lossOfPayDays: 0, approvedOvertimeMinutes: 300 }));
+    const result = computePayslip(input({ lossOfPayDays: 0, overtimeDays: [{ minutes: 300, shiftHours: 8 }] }));
     // 25,000 ÷ 26 ÷ 8 = 120.19 per hour × 5 × 1.5
     expect(result.hourly_rate).toBe(120.19);
     expect(result.overtime).toBe(901.44);
@@ -76,7 +76,7 @@ describe('computePayslip (pay counted from the basic)', () => {
 
   it('works a gross-based day from the fixed pay: overtime does not make a missed day cost more', () => {
     const without = computePayslip(input({ lossOfPayDays: 2 })).loss_of_pay;
-    const withOvertime = computePayslip(input({ lossOfPayDays: 2, approvedOvertimeMinutes: 300 })).loss_of_pay;
+    const withOvertime = computePayslip(input({ lossOfPayDays: 2, overtimeDays: [{ minutes: 300, shiftHours: 8 }] })).loss_of_pay;
     expect(withOvertime).toBe(without);
     expect(without).toBe(2440);
   });
@@ -102,9 +102,16 @@ describe('computePayslip (pay counted from the basic)', () => {
     expect(result).toMatchObject({ gross: 0, deductions: 0, net: 0 });
   });
 
+  it('pays each overtime day at its own shift: 2 h on an 8 h shift and 2 h on a 6 h shift', () => {
+    const result = computePayslip(input({ lossOfPayDays: 0, overtimeDays: [{ minutes: 120, shiftHours: 8 }, { minutes: 120, shiftHours: 6 }] }));
+    // basic 25,000 ÷ 26 = 961.54 a day: ÷ 8 = 120.19, ÷ 6 = 160.26 an hour; (2 × 120.19 + 2 × 160.26) × 1.5 = 841.35
+    expect(result.overtime).toBe(841.35);
+    expect(result.lines.find((line) => line.source === 'overtime')?.rule_text).toBe('4 h × 140.22 × 1.5');
+  });
+
   it('pays no overtime when the rate cannot be worked out (no working days or no shift hours)', () => {
-    expect(computePayslip(input({ approvedOvertimeMinutes: 300, workingDays: 0 })).overtime).toBe(0);
-    expect(computePayslip(input({ approvedOvertimeMinutes: 300, shiftHours: 0 })).overtime).toBe(0);
+    expect(computePayslip(input({ overtimeDays: [{ minutes: 300, shiftHours: 8 }], workingDays: 0 })).overtime).toBe(0);
+    expect(computePayslip(input({ overtimeDays: [{ minutes: 300, shiftHours: 0 }], shiftHours: 0 })).overtime).toBe(0);
   });
 
   it('a structure with no components pays the basic only', () => {

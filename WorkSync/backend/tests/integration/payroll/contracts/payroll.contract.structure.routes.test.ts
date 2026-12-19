@@ -12,7 +12,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
-  contractRepository: { joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), placementProblem: vi.fn(async () => null), workDefaults: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)) },
+  contractRepository: { joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), workDefaults: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)) },
 }));
 vi.mock('../../../../src/repositories/employee/employee.employees.repository.js', () => ({ employeeRepository: { exists: vi.fn() } }));
 vi.mock('../../../../src/repositories/payroll/payroll.salaryStructure.repository.js', () => ({
@@ -41,12 +41,13 @@ async function signedIn(...keys: string[]) {
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
   wage_type: 'monthly', pay_frequency: 'monthly', annual_basic: 156000, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
-  department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
+  department_id: 1, job_position_id: 2,
 };
 const ACTIVE = { id: 2, name: 'Standard Employee', description: null, pay_type: 'monthly' as const, is_active: true, created_at: '', updated_at: '' };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  contracts.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Rep', job_role: null, date_joining: '2024-01-01', is_full_time: true });
   vi.mocked(employeeRepository).exists.mockResolvedValue(true);
   contracts.create.mockResolvedValue(5);
   contracts.update.mockResolvedValue(true);

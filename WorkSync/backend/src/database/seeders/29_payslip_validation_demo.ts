@@ -54,7 +54,8 @@ export async function seed(knex: Knex): Promise<void> {
   const contracts = await knex('employee_contracts as c').join('employees as e', 'e.id', 'c.employee_id').where('e.is_active', true)
     .whereIn('c.contract_status', ['active', 'expired', 'terminated']).andWhere('c.contract_start_date', '<=', start)
     .andWhere((inner) => inner.whereNull('c.contract_end_date').orWhere('c.contract_end_date', '>=', end))
-    .orderBy('c.employee_id').select('c.employee_id', 'c.wage_type', 'c.shift_id');
+    .leftJoin('employee_work_info as w', 'w.employee_id', 'c.employee_id')
+    .orderBy('c.employee_id').select('c.employee_id', 'c.wage_type', 'w.shift_id as shift_id');
   // Night shifts cross midnight: the demo days are only written for day shifts, so those contracts are not chosen.
   const nightShifts = new Set((await knex('shift_schedules').where({ is_night_shift: true }).distinct('shift_id')).map((row) => row.shift_id as number));
   const dayContracts = contracts.filter((contract) => !nightShifts.has(contract.shift_id as number));

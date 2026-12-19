@@ -1,6 +1,9 @@
 import type { ContractInput } from '../../validators/payroll/payroll.contract.validator.js';
 
-export type ContractRow = ContractInput & {
+/** The employee's department, job position and role at the time the contract was made: read from their work information by the server, never typed on the form. */
+export interface ContractPlacement { department_id: number; job_position_id: number; job_role_id: number | null }
+
+export type ContractRow = ContractInput & ContractPlacement & {
   id: number;
   contract_document: string | null;
   employee_name: string;
@@ -11,8 +14,6 @@ export type ContractRow = ContractInput & {
   department: string | null;
   job_position: string | null;
   job_role: string | null;
-  shift: string | null;
-  work_type: string | null;
   /** The chosen structure's name (the id is `salary_structure_id`). */
   salary_structure: string | null;
   created_at: string;
@@ -50,13 +51,14 @@ export interface ContractSummary {
   hourly_wage: number | null;
 }
 
-/** What picking an employee fills into a new contract: their work information (department, job position, job role, shift, work type, joining date). */
+/** What picking an employee shows on a new contract (read-only): their work information (department, job position, job role, joining date). */
 export interface EmployeeContractDefaults {
   department_id: number | null;
   job_position_id: number | null;
   job_role_id: number | null;
-  shift_id: number | null;
-  work_type_id: number | null;
+  department: string | null;
+  job_position: string | null;
+  job_role: string | null;
   date_joining: string | null;
   /** The employee's type is Full-Time: a new contract starts with employer contributions on. */
   is_full_time: boolean;

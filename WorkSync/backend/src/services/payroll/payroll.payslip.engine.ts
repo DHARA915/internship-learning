@@ -22,11 +22,14 @@ export interface EngineInput {
   workingDays: number;
   /** Working days lost: outside the contract, unpaid leave, absent (a half day counts 0.5). */
   lossOfPayDays: number;
-  approvedOvertimeMinutes: number;
-  /** Hours the contract's shift expects per working day (the hourly rate divides by it). */
+  /** Approved overtime day by day, each with the hours of the shift that day was worked on (the day's own shift, so a request, rotation or roster is respected). */
+  overtimeDays: OvertimeDay[];
+  /** The hours of a typical working day of the month, only for the hourly rate shown on the payslip. */
   shiftHours: number;
   overtimeMultiplier: number;
 }
+
+export interface OvertimeDay { minutes: number; shiftHours: number }
 
 /** `balancing` only exists on payslips made before pay was counted from the basic (their Special Allowance line). */
 export type PayslipLineSource = 'basic' | 'component' | 'balancing' | 'overtime' | 'loss_of_pay';
@@ -72,10 +75,13 @@ export function computePayslip(input: EngineInput): PayslipAmounts {
   const lines: PayslipLine[] = breakup.lines.filter((line) => line.kind === 'earning');
 
   const hourlyRate = workingDays > 0 && input.shiftHours > 0 ? basic / workingDays / input.shiftHours : 0;
-  const overtimeHours = input.approvedOvertimeMinutes / 60;
-  if (overtimeHours > 0 && hourlyRate > 0) {
-    const amount = roundMoney(overtimeHours * hourlyRate * input.overtimeMultiplier);
-    lines.push({ kind: 'earning', source: 'overtime', name: 'Overtime', rule_text: `${roundMoney(overtimeHours)} h × ${roundMoney(hourlyRate)} × ${input.overtimeMultiplier}`, amount });
+  // Each overtime day is paid at the rate of the shift it was worked on (basic ÷ working days ÷ that shift's hours), so the rate follows the roster; the line is rounded once.
+  const rated = workingDays > 0 ? input.overtimeDays.filter((day) => day.minutes > 0 && day.shiftHours > 0) : [];
+  const overtimeHours = rated.reduce((total, day) => total + day.minutes / 60, 0);
+  if (overtimeHours > 0) {
+    const pay = rated.reduce((total, day) => total + (day.minutes / 60) * (basic / workingDays / day.shiftHours), 0);
+    const amount = roundMoney(pay * input.overtimeMultiplier);
+    lines.push({ kind: 'earning', source: 'overtime', name: 'Overtime', rule_text: `${roundMoney(overtimeHours)} h × ${roundMoney(pay / overtimeHours)} × ${input.overtimeMultiplier}`, amount });
   }
 
   const fixedGross = roundMoney(breakup.basic + breakup.allowances);

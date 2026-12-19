@@ -27,7 +27,9 @@ export type PayslipCalculation =
 function hourlyHours(input: {
   workingDates: string[]; contract: { contract_start_date: string }; contractEnd: string;
   attendanceByDate: Map<string, { is_validated: boolean; worked_minutes: number; minimum_minutes: number; approved_overtime_minutes: number }>;
-  leaveByDate: Map<string, { payment: 'paid' | 'unpaid'; part: 'full' | 'first_half' | 'second_half' }[]>; shiftMinutes: number;
+  leaveByDate: Map<string, { payment: 'paid' | 'unpaid'; part: 'full' | 'first_half' | 'second_half' }[]>;
+  /** Minutes a working day is expected to last on that date: the shift the day was (or would be) worked on. */
+  dayMinutes: (date: string) => number;
 }) {
   const share = (entries: { part: string }[]) => entries.reduce((total, entry) => total + (entry.part === 'full' ? 1 : 0.5), 0);
   let regular = 0; let paidLeave = 0; let expected = 0; let lost = 0; let absentMinutes = 0; let unpaidMinutes = 0; let paidDays = 0; let absentDays = 0;
@@ -39,11 +41,12 @@ function hourlyHours(input: {
     const attendance = input.attendanceByDate.get(date);
     // A shift with a minimum caps the day: time beyond it is overtime and is paid on its own. Without a minimum, the approved overtime is taken out so it is not paid twice.
     const dayRegular = attendance ? (attendance.minimum_minutes > 0 ? Math.min(attendance.worked_minutes, attendance.minimum_minutes) : Math.max(0, attendance.worked_minutes - attendance.approved_overtime_minutes)) : 0;
-    const dayLeave = paidShare * input.shiftMinutes;
-    regular += dayRegular; paidLeave += dayLeave; expected += input.shiftMinutes;
-    lost += Math.max(0, input.shiftMinutes - dayRegular - dayLeave);
-    if (!attendance) { absentMinutes += Math.max(0, 1 - paidShare - unpaidShare) * input.shiftMinutes; absentDays += Math.max(0, 1 - paidShare - unpaidShare); }
-    unpaidMinutes += unpaidShare * input.shiftMinutes;
+    const shiftMinutes = input.dayMinutes(date);
+    const dayLeave = paidShare * shiftMinutes;
+    regular += dayRegular; paidLeave += dayLeave; expected += shiftMinutes;
+    lost += Math.max(0, shiftMinutes - dayRegular - dayLeave);
+    if (!attendance) { absentMinutes += Math.max(0, 1 - paidShare - unpaidShare) * shiftMinutes; absentDays += Math.max(0, 1 - paidShare - unpaidShare); }
+    unpaidMinutes += unpaidShare * shiftMinutes;
     if (dayRegular > 0 || dayLeave > 0) paidDays += 1;
   }
   const rounded = (minutes: number) => Math.round(minutes);
@@ -64,10 +67,9 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   const contract = await source.contractForMonth(employeeId, start, end);
   if (!contract) return skip(employeeId, month, 'No active, expired or terminated contract covers this month. A contract covers whole months: check its start and end dates.');
 
-  const [joiningDate, companyId, weeklyOffs, holidays, attendance, leave, settings, shiftMinutes] = await Promise.all([
+  const [joiningDate, companyId, weeklyOffs, holidays, attendance, leave, settings] = await Promise.all([
     source.joiningDate(employeeId), source.companyOf(employeeId), leaveAttendanceRepository.weeklyOffs(), leaveAttendanceRepository.holidaysForAll(), source.attendanceDays(employeeId, start, end),
     leaveAttendanceService.daysBetween(start, end, { employeeIds: [employeeId] }), payrollSettingRepository.get(),
-    contract.shift_id ? source.shiftMinimumMinutes(contract.shift_id) : Promise.resolve(0),
   ]);
   const offs = weeklyOffs.filter((rule) => rule.company_id === null || rule.company_id === companyId);
   const companyHolidays = holidays.filter((holiday) => holiday.company_id === null || holiday.company_id === companyId);
@@ -78,6 +80,10 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   const employedFrom = joiningDate && joiningDate > contract.contract_start_date ? joiningDate : contract.contract_start_date;
   const contractEnd = contract.contract_end_date ?? addDays(end, 1);
   const attendanceByDate = new Map(attendance.map((day) => [day.date, day]));
+  // The shift is the employee's, not the contract's: each attendance day carries the shift it was worked on (roster, request, rotation or regular). A day without one (leave, absent) uses the month's longest shift, else 8 h.
+  const longestShift = Math.max(0, ...attendance.map((day) => day.minimum_minutes));
+  const fallbackMinutes = longestShift > 0 ? longestShift : DEFAULT_SHIFT_HOURS * 60;
+  const minutesOf = (day: { minimum_minutes: number } | undefined) => (day && day.minimum_minutes > 0 ? day.minimum_minutes : fallbackMinutes);
   const leaveByDate = new Map<string, typeof leave>();
   for (const entry of leave) leaveByDate.set(entry.date, [...(leaveByDate.get(entry.date) ?? []), entry]);
 
@@ -102,7 +108,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
 
   const overtimeOnly = (await attendanceOvertimeService.approvedMinutes(start, end, [employeeId])).get(employeeId) ?? 0;
   if (contract.wage_type === 'hourly') {
-    const hours = hourlyHours({ workingDates, contract: { contract_start_date: employedFrom }, contractEnd, attendanceByDate, leaveByDate, shiftMinutes: shiftMinutes > 0 ? shiftMinutes : DEFAULT_SHIFT_HOURS * 60 });
+    const hours = hourlyHours({ workingDates, contract: { contract_start_date: employedFrom }, contractEnd, attendanceByDate, leaveByDate, dayMinutes: (date) => minutesOf(attendanceByDate.get(date)) });
     const structureLines = contract.salary_structure_id ? await salaryStructureRepository.lines([contract.salary_structure_id]) : [];
     const amounts = computeHourlyPayslip({
       hourlyRate: contract.hourly_wage ?? contract.wage, components: structureLines.map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
@@ -127,8 +133,8 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     components: (await salaryStructureRepository.lines([contract.salary_structure_id])).map((line) => ({ name: line.name, kind: line.kind, calc_type: line.calc_type, value: line.value })),
   });
   const amounts = computePayslip({
-    contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, approvedOvertimeMinutes: overtimeMinutes,
-    shiftHours: shiftMinutes > 0 ? shiftMinutes / 60 : DEFAULT_SHIFT_HOURS, overtimeMultiplier: settings.overtime_multiplier,
+    contract, breakup, calendarDays: dates.length, workingDays: workingDates.length, lossOfPayDays, overtimeDays: attendance.filter((day) => day.approved_overtime_minutes > 0).map((day) => ({ minutes: day.approved_overtime_minutes, shiftHours: minutesOf(day) / 60 })),
+    shiftHours: fallbackMinutes / 60, overtimeMultiplier: settings.overtime_multiplier,
   });
   return {
     ok: true, employee_id: employeeId, month, contract_id: contract.id, contract_name: contract.contract_name, wage_type: 'monthly', structure_id: contract.salary_structure_id, amounts,

@@ -14,7 +14,7 @@ vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
   useCtcPreview: (body: unknown) => { state.previewBody = body; return { data: state.preview, isFetching: false }; },
 }));
 vi.mock('@/hooks/queries/payroll/useContracts', () => ({
-  fetchContractDefaults: vi.fn(async () => ({ department_id: null, job_position_id: null, job_role_id: null, shift_id: null, work_type_id: null, date_joining: null, is_full_time: state.fullTime })),
+  fetchContractDefaults: vi.fn(async () => ({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Account Executive', job_role: null, shift_id: null, work_type_id: null, date_joining: null, is_full_time: state.fullTime })),
   useContractMutations: () => ({
     create: { mutateAsync: state.create, isPending: false }, update: { mutateAsync: vi.fn(), isPending: false }, document: { mutateAsync: vi.fn(), isPending: false },
   }),
@@ -137,6 +137,20 @@ describe('Contract form: Monthly and Hourly', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
     await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Employer contributions/ })).not.toBeChecked());
+  });
+
+  it('the department, job position and role are read-only: shown from the employee after picking them, never typed', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    expect(screen.queryByRole('combobox', { name: /^Department/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /^Job Position/ })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Department')).toHaveTextContent('-');
+    await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
+    await userEvent.click(await screen.findByRole('option', { name: /Daniel Nguyen/ }));
+    await waitFor(() => expect(screen.getByLabelText('Department')).toHaveTextContent('Sales'));
+    expect(screen.getByLabelText('Job Position')).toHaveTextContent('Account Executive');
+    expect(screen.getByLabelText('Job Role')).toHaveTextContent('-');
+    expect(screen.queryByLabelText(/^Shift/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Work Type/)).not.toBeInTheDocument();
   });
 
   it('an hourly contract has no Employer contributions box', async () => {

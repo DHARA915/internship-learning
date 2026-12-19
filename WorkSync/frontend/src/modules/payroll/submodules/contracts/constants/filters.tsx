@@ -27,8 +27,6 @@ export function contractFilterSections(employeeLookups: ScopedLookups | undefine
           options: (filterValues) => opts(employeeLookups?.jobPositions.filter((jobPosition) => !filterValues.department_id || String(jobPosition.department_id) === filterValues.department_id)) },
         { key: 'job_role_id', label: 'Job Role', type: 'select',
           options: (filterValues) => opts(employeeLookups?.jobRoles.filter((jobRole) => !filterValues.job_position_id || String(jobRole.job_position_id) === filterValues.job_position_id)) },
-        { key: 'shift_id', label: 'Shift', type: 'select', options: opts(employeeLookups?.shifts) },
-        { key: 'work_type_id', label: 'Work Type', type: 'select', options: opts(employeeLookups?.workTypes) },
       ],
     },
     {

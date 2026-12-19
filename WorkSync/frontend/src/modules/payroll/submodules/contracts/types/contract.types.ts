@@ -20,8 +20,6 @@ export interface Contract {
   department_id: number | null;
   job_position_id: number | null;
   job_role_id: number | null;
-  shift_id: number | null;
-  work_type_id: number | null;
   contract_document: string | null;
   /** Monthly contracts: are the company's PF and gratuity counted in the CTC? (The rates are in the payroll settings.) */
   employer_contributions: boolean;
@@ -41,8 +39,6 @@ export interface ContractDetail extends Contract {
   department: string | null;
   job_position: string | null;
   job_role: string | null;
-  shift: string | null;
-  work_type: string | null;
 }
 
 /** One row of the Contracts list. */
@@ -69,7 +65,7 @@ export type ContractSortKey = 'contract_name' | 'employee' | 'contract_start_dat
 /** Filter values (all strings, as in the URL); contract_status is comma-separated. */
 export interface ContractFilters {
   employee_id?: string; wage_type?: string; contract_status?: string;
-  company_id?: string; department_id?: string; job_position_id?: string; job_role_id?: string; shift_id?: string; work_type_id?: string;
+  company_id?: string; department_id?: string; job_position_id?: string; job_role_id?: string;
   start_from?: string; start_to?: string; end_from?: string; end_to?: string; wage_min?: string; wage_max?: string;
 }
 
@@ -97,7 +93,8 @@ export type DocumentChange = { file: File } | { remove: true } | null;
 /** What picking an employee fills into a new contract (their work information). */
 export interface EmployeeContractDefaults {
   department_id: number | null; job_position_id: number | null; job_role_id: number | null;
-  shift_id: number | null; work_type_id: number | null; date_joining: string | null;
+  department: string | null; job_position: string | null; job_role: string | null;
+  date_joining: string | null;
   /** The employee's type is Full-Time: a new contract starts with employer contributions on. */
   is_full_time: boolean;
 }

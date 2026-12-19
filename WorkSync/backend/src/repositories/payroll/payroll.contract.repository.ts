@@ -3,7 +3,7 @@ import { db } from '../../config/database.js';
 import { applyEmployeeScope } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
-import type { ContractListItem, ContractRow, ContractSummary, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
+import type { ContractListItem, ContractPlacement, ContractRow, ContractSummary, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
 
 const MONEY = ['wage', 'hourly_wage', 'annual_basic', 'deduction_for_one_leave_amount'] as const;
 /** pg returns numeric as string → numbers for the API. */
@@ -39,7 +39,7 @@ function applyFilters(queryBuilder: Knex.QueryBuilder, filters: Partial<Contract
   const exactFilters: [keyof ContractListQuery, string][] = [
     ['employee_id', 'c.employee_id'], ['wage_type', 'c.wage_type'],
     ['department_id', 'c.department_id'], ['job_position_id', 'c.job_position_id'], ['job_role_id', 'c.job_role_id'],
-    ['shift_id', 'c.shift_id'], ['work_type_id', 'c.work_type_id'], ['company_id', 'w.company_id'],
+    ['company_id', 'w.company_id'],
   ];
   for (const [key, col] of exactFilters) if (filters[key] !== undefined) queryBuilder.where(col, filters[key] as never);
   if (filters.contract_status?.length) queryBuilder.whereIn('c.contract_status', filters.contract_status);
@@ -81,12 +81,10 @@ export const contractRepository = {
       .leftJoin('departments as d', 'd.id', 'c.department_id')
       .leftJoin('job_positions as jp', 'jp.id', 'c.job_position_id')
       .leftJoin('job_roles as jr', 'jr.id', 'c.job_role_id')
-      .leftJoin('shifts as s', 's.id', 'c.shift_id')
-      .leftJoin('work_types as wt', 'wt.id', 'c.work_type_id')
       .leftJoin('salary_structures as ss', 'ss.id', 'c.salary_structure_id')
       .select('c.*', 'ss.name as salary_structure', db.raw(`${EMPLOYEE_NAME} as employee_name`), 'e.badge_id as employee_badge_id', 'e.photo_url as employee_photo_url',
         'ejp.name as employee_job_position', 'ed.name as employee_department',
-        'd.name as department', 'jp.name as job_position', 'jr.name as job_role', 's.name as shift', 'wt.name as work_type')
+        'd.name as department', 'jp.name as job_position', 'jr.name as job_role')
       .where('c.id', id).first();
     return row && toNumbers(row);
   },
@@ -103,7 +101,9 @@ export const contractRepository = {
   /** What the employee's work information already says (the contract form starts from it). */
   async workDefaults(employeeId: number): Promise<EmployeeContractDefaults | undefined> {
     const row = await db('employee_work_info as w').leftJoin('employee_types as t', 't.id', 'w.employee_type_id')
-      .select('w.department_id', 'w.job_position_id', 'w.job_role_id', 'w.shift_id', 'w.work_type_id', 'w.date_joining', 't.name as employee_type').where({ 'w.employee_id': employeeId }).first();
+      .leftJoin('departments as d', 'd.id', 'w.department_id').leftJoin('job_positions as jp', 'jp.id', 'w.job_position_id').leftJoin('job_roles as jr', 'jr.id', 'w.job_role_id')
+      .select('w.department_id', 'w.job_position_id', 'w.job_role_id', 'd.name as department', 'jp.name as job_position', 'jr.name as job_role', 'w.date_joining', 't.name as employee_type')
+      .where({ 'w.employee_id': employeeId }).first();
     if (!row) return undefined;
     const { employee_type: employeeType, ...defaults } = row;
     return { ...defaults, is_full_time: /^full[\s-]?time$/i.test(String(employeeType ?? '').trim()) };
@@ -125,21 +125,12 @@ export const contractRepository = {
     return query;
   },
 
-  /** Does this job position belong to this department, and this role to this position? (The dropdowns follow each other; the server checks it too.) */
-  async placementProblem(departmentId: number, jobPositionId: number, jobRoleId: number | null): Promise<'position' | 'role' | null> {
-    const position = await db('job_positions').select('department_id').where({ id: jobPositionId }).first();
-    if (!position || position.department_id !== departmentId) return 'position';
-    if (jobRoleId === null) return null;
-    const role = await db('job_roles').select('job_position_id').where({ id: jobRoleId }).first();
-    return !role || role.job_position_id !== jobPositionId ? 'role' : null;
-  },
-
-  async create(input: ContractInput): Promise<number> {
+  async create(input: ContractInput & ContractPlacement): Promise<number> {
     const [row] = await db('employee_contracts').insert(input).returning('id');
     return row.id;
   },
 
-  async update(id: number, input: ContractInput): Promise<boolean> {
+  async update(id: number, input: ContractInput & Partial<ContractPlacement>): Promise<boolean> {
     return (await db('employee_contracts').where({ id }).update({ ...input, updated_at: db.fn.now() })) > 0;
   },
 

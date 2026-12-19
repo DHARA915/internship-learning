@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/payroll/payroll.contract.repository.js', () => ({
   contractRepository: {
     findById: vi.fn(), currentForEmployee: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), getDocument: vi.fn(), setDocument: vi.fn(),
-    joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), placementProblem: vi.fn(async () => null), workDefaults: vi.fn(),
+    joiningDate: vi.fn(async () => null), overlapping: vi.fn(async () => []), workDefaults: vi.fn(),
     list: vi.fn(), listIds: vi.fn(), exportRows: vi.fn(), setStatus: vi.fn(), employeeIds: vi.fn(async (ids: number[]) => ids.map(() => 1)),
   },
 }));
@@ -28,7 +28,7 @@ const MONTHLY_STRUCTURE = { id: 2, name: 'Standard', description: null, pay_type
 const CONTRACT = {
   contract_name: 'Daniel Nguyen — Standard', employee_id: 3, contract_status: 'active', contract_start_date: '2024-01-01',
   wage_type: 'monthly', pay_frequency: 'monthly', annual_basic: 156000, salary_structure_id: 2, daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'calendar_days',
-  department_id: 1, job_position_id: 2, shift_id: 3, work_type_id: 4,
+  department_id: 1, job_position_id: 2,
 };
 
 async function signedIn() {
@@ -40,6 +40,7 @@ async function signedIn() {
 describe('/api/contracts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    repo.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Rep', job_role: null, date_joining: '2024-01-01', is_full_time: true });
     users.findByLogin.mockResolvedValue(adminUser());
     users.findById.mockResolvedValue(adminUser());
     employees.exists.mockResolvedValue(true);
@@ -155,16 +156,18 @@ describe('/api/contracts', () => {
     expect(repo.exportRows).toHaveBeenCalledWith(expect.anything(), { scope: 'all', employeeId: null }, [1, 2]);
   });
 
-  it('rejects missing shift / work type, a wrong placement, a start before joining and an overlap', async () => {
+  it('rejects an employee with no department or job position, a start before joining and an overlap', async () => {
     const agent = await signedIn();
-    const missing = await agent.post('/api/contracts').send({ ...CONTRACT, shift_id: null, work_type_id: null });
-    expect(Object.keys(missing.body.errors)).toEqual(expect.arrayContaining(['shift_id', 'work_type_id']));
-    repo.placementProblem.mockResolvedValueOnce('position');
+    repo.workDefaults.mockResolvedValueOnce({ ...({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Rep', job_role: null, date_joining: '2024-01-01', is_full_time: true } as never as object), department_id: null } as never);
+    const missing = await agent.post('/api/contracts').send(CONTRACT);
+    expect(missing.status).toBe(422);
+    expect(missing.body.errors.employee_id).toMatch(/no department or job position/);
+    expect(repo.create).not.toHaveBeenCalled();
+
     repo.joiningDate.mockResolvedValueOnce('2025-01-01');
     repo.overlapping.mockResolvedValueOnce([{ id: 9, contract_name: 'Other', contract_start_date: '2024-01-01', contract_end_date: null } as never]);
     const res = await agent.post('/api/contracts').send(CONTRACT);
     expect(res.status).toBe(422);
-    expect(res.body.errors.job_position_id).toMatch(/department/);
     expect(res.body.errors.contract_start_date).toMatch(/before the month the employee joined/);
     expect(repo.create).not.toHaveBeenCalled();
   });
@@ -183,11 +186,26 @@ describe('/api/contracts', () => {
     expect((await agent.post('/api/contracts').send({ ...CONTRACT, annual_basic: 0 })).body.errors.annual_basic).toBeDefined();
   });
 
+  it('a contract has no shift or work type any more: they are the employee\'s, read day by day, so a sent one is ignored', async () => {
+    repo.create.mockReset().mockResolvedValue(5);
+    repo.overlapping.mockReset().mockResolvedValue([]);
+    repo.joiningDate.mockReset().mockResolvedValue(null);
+    const res = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_status: 'draft', shift_id: 3, work_type_id: 4 });
+    expect(res.status).toBe(201);
+    expect(repo.create.mock.calls.at(-1)?.[0]).not.toHaveProperty('shift_id');
+    expect(repo.create.mock.calls.at(-1)?.[0]).not.toHaveProperty('work_type_id');
+    // The department, job position and role are read from the employee, never taken from the request.
+    const typed = await (await signedIn()).post('/api/contracts').send({ ...CONTRACT, contract_status: 'draft', department_id: 9, job_position_id: 9 });
+    expect(typed.status).toBe(201);
+    expect(repo.create.mock.calls.at(-1)?.[0]).toMatchObject({ department_id: 1, job_position_id: 2, job_role_id: null });
+  });
+
   it('returns the work information that pre-fills a contract', async () => {
-    repo.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, shift_id: 3, work_type_id: 4, date_joining: '2024-01-01', is_full_time: true });
+    repo.workDefaults.mockResolvedValue({ department_id: 1, job_position_id: 2, job_role_id: null, department: 'Sales', job_position: 'Rep', job_role: null, date_joining: '2024-01-01', is_full_time: true });
     const res = await (await signedIn()).get('/api/contracts/employee-defaults?employee_id=3');
     expect(res.status).toBe(200);
-    expect(res.body.defaults.shift_id).toBe(3);
+    expect(res.body.defaults).toMatchObject({ department_id: 1, job_position_id: 2, department: 'Sales', job_position: 'Rep' });
+    expect(res.body.defaults.shift_id).toBeUndefined();
   });
 
   it('stores an hourly contract by its hourly wage, with no CTC or loss-of-pay settings, paid monthly', async () => {

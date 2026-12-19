@@ -23,7 +23,7 @@ const isLastOfMonth = (value: string) => new Date(`${value}T00:00:00Z`).getUTCDa
 const dateField = (what: string) => z.string({ error: `Enter the ${what}` }).regex(DATE, `Enter the ${what}`).refine(realDate, `Enter a real ${what}`);
 
 /**
- * Create / update contract body. A contract feeds payslips, so what a payslip needs is required (annual basic or hourly wage, dates, placement, shift, work type) and the
+ * Create / update contract body. A contract feeds payslips, so what a payslip needs is required (annual basic or hourly wage, dates); the department, job position and role are the employee's, stamped by the server and the
  * loss-of-pay settings are checked as a set: a setting that is switched off is not asked for and is stored as its neutral value.
  */
 export const contractSchema = z.object({
@@ -39,11 +39,6 @@ export const contractSchema = z.object({
   salary_structure_id: optId,
   // Monthly only: are the company's PF and gratuity counted in the CTC? (The rates are in the payroll settings; take-home never changes with it.)
   employer_contributions: z.boolean().default(false),
-  department_id: requiredId('department'),
-  job_position_id: requiredId('job position'),
-  job_role_id: optId,
-  shift_id: requiredId('shift'),
-  work_type_id: requiredId('work type'),
   deduct_leave_from_basic_pay: z.boolean().default(true),
   calculate_daily_leave_amount: z.boolean().default(true),
   deduction_for_one_leave_amount: z.preprocess((value) => toNull(value) ?? 0, amount('amount for one leave day')),
@@ -111,8 +106,6 @@ export const contractListQuery = z.object({
   department_id: id.optional(),
   job_position_id: id.optional(),
   job_role_id: id.optional(),
-  shift_id: id.optional(),
-  work_type_id: id.optional(),
   start_from: date.optional(),
   start_to: date.optional(),
   end_from: date.optional(),

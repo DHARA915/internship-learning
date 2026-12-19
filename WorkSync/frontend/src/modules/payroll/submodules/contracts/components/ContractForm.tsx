@@ -28,12 +28,11 @@ const named = (list?: { id: number; name: string }[]) => (list ?? []).map((optio
 const HELP = {
   contract: 'A name to identify this contract, e.g. "Daniel Nguyen — Standard".',
   annual: 'The basic salary for the whole year. Monthly basic = yearly ÷ 12. The salary structure adds its allowances (fixed, or a % of basic) and takes off its deductions; gross = basic + allowances.',
-  employee: 'Choosing an employee fills department, job position, role, shift, work type and start date from their work information. You can change them: the contract is what payroll uses.',
-  shift: 'Working hours per day come from this shift. They set the hourly rate used to pay overtime on the payslip.',
-  workType: 'How the employee works under this contract (office, remote…). Change it here if the contract differs from their current work type.',
+  employee: 'Choosing an employee fills department, job position, role and start date from their work information. The shift and work type are not on the contract: they belong to the employee (requests, rotations and the roster change them), and payroll reads the shift of each worked day.',
   start: 'A contract covers whole months, so it starts on the 1st of a month, not before the month the employee joined. Each month it covers gets one payslip once the month is over.',
   end: 'The last day of a month. Leave it empty for a contract that renews every month until you end it. It is also what the Employee profile shows as contract end date.',
   hourly: 'Pay for one hour, more than 0. An hourly payslip pays the hours worked on confirmed attendance days at this rate (up to the shift\'s hours a day, overtime on top), plus paid leave. Unworked hours are not paid.',
+  placement: 'The employee’s own work information, shown here for reference. Change it in the employee’s work information; a contract keeps the department, job position and role the employee had when it was made.',
   employerContributions: 'Count the company’s PF and gratuity (rates in Payroll → Configuration → Settings) in the CTC. It is on by default for a Full-Time employee; change it per contract. Take-home pay never changes with it.',
   structure: 'Says which allowances are added to the basic and which deductions are taken off. A Monthly contract needs a Monthly structure; an Hourly one may use an Hourly structure.',
   lop: 'Take unpaid leave and absent days off the pay on the payslip.',
@@ -71,28 +70,16 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   useEffect(() => { reset(detail ? defaults : applyDraft(defaults)); }, [defaults, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const wageType = watch('wage_type');
-  const dept = watch('department_id');
-  const pos = watch('job_position_id');
+  // The department, job position and role are the employee's: shown read-only from their work information, never typed on the contract.
+  const [workInfo, setWorkInfo] = useState<Pick<EmployeeContractDefaults, 'department' | 'job_position' | 'job_role'> | null>(null);
   const calcDaily = watch('calculate_daily_leave_amount');
   const deductLop = watch('deduct_leave_from_basic_pay');
-  const employeeId = watch('employee_id');
-  const shiftId = watch('shift_id');
-  const workTypeId = watch('work_type_id');
-  const [workInfo, setWorkInfo] = useState<EmployeeContractDefaults | null>(null);
-  // The employee's own work information: what a new contract is filled from, and what the mismatch note compares with.
-  useEffect(() => {
-    if (!employeeId) { setWorkInfo(null); return; }
-    let current = true;
-    fetchContractDefaults(Number(employeeId)).then((info) => { if (current) setWorkInfo(info); }, () => { if (current) setWorkInfo(null); });
-    return () => { current = false; };
-  }, [employeeId]);
   const pickEmployee = async (id: string, label: string) => {
     if (contractId || !id) return;
     try {
       const info = await fetchContractDefaults(Number(id));
       const set = (name: Path, value: string | number | null) => setValue(name, value === null ? '' : String(value), { shouldDirty: true });
-      set('department_id', info.department_id); set('job_position_id', info.job_position_id); set('job_role_id', info.job_role_id);
-      set('shift_id', info.shift_id); set('work_type_id', info.work_type_id);
+      setWorkInfo({ department: info.department, job_position: info.job_position, job_role: info.job_role });
       setValue('employer_contributions', info.is_full_time, { shouldDirty: true });
       if (info.date_joining) set('contract_start_date', firstOfMonth(info.date_joining));
       if (!form.getValues('contract_name')) set('contract_name', `${label} — ${(info.date_joining ?? form.getValues('contract_start_date')).slice(0, 4)}`);
@@ -111,21 +98,15 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
   const preview = useCtcPreview(previewBody);
   const options = useMemo(() => ({
     employees: named(lookups?.managers),
-    departments: named(lookups?.departments),
-    positions: named((lookups?.jobPositions ?? []).filter((part) => !dept || String(part.department_id) === dept)),
-    roles: named((lookups?.jobRoles ?? []).filter((row) => !pos || String(row.job_position_id) === pos)),
-    shifts: named(lookups?.shifts),
-    workTypes: named(lookups?.workTypes),
     // Active structures; the one this contract already has stays offered even if it was made inactive since.
     structures: [
       ...(structureChoices.data ?? []).filter((structure) => structure.pay_type === wageType && (structure.is_active || structure.id === detail?.salary_structure_id))
         .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (inactive)` })),
     ],
-  }), [lookups, dept, pos, structureChoices.data, detail?.salary_structure_id, wageType]);
+  }), [lookups, structureChoices.data, detail?.salary_structure_id, wageType]);
 
-  const differs = (chosen: string, own: number | null | undefined) => !!workInfo && !!chosen && own !== null && own !== undefined && Number(chosen) !== own;
-  const mismatch = differs(shiftId, workInfo?.shift_id) || differs(workTypeId, workInfo?.work_type_id)
-    ? 'This contract’s shift or work type differs from the employee’s current work information. Payroll uses the contract; update the employee too if it is a permanent change.' : '';
+  const placement = detail ? { department: detail.department, job_position: detail.job_position, job_role: detail.job_role } : (workInfo ?? { department: null, job_position: null, job_role: null });
+  const placementFields: [string, string | null][] = [['Department', placement.department], ['Job Position', placement.job_position], ['Job Role', placement.job_role]];
   const saving = create.isPending || update.isPending || document.isPending;
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
@@ -225,12 +206,11 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved 
               value={employerContributions} onChange={(value) => setValue('employer_contributions', !!value, { shouldDirty: true })} />
           )}
           {!hourly && <BreakupPanel className="sm:col-span-2" breakup={previewBody ? preview.data : undefined} loading={preview.isFetching} />}
-          {select('department_id', 'Department', options.departments, { required: true, clears: ['job_position_id', 'job_role_id'] })}
-          {select('job_position_id', 'Job Position', options.positions, { required: true, clears: ['job_role_id'] })}
-          {select('job_role_id', 'Job Role', options.roles)}
-          {select('shift_id', 'Shift', options.shifts, { required: true, help: HELP.shift })}
-          {select('work_type_id', 'Work Type', options.workTypes, { required: true, help: HELP.workType })}
-          {mismatch && <p role="note" className="text-xs text-muted-foreground sm:col-span-2">{mismatch}</p>}
+          {placementFields.map(([label, value]) => (
+            <FieldWrapper key={label} look="detail" id={`c-${label}`} label={label} help={label === 'Department' ? HELP.placement : undefined}>
+              <output aria-label={label} className={`flex h-9 items-center rounded-md border border-input bg-muted px-3 text-xs ${value ? 'text-primary' : 'text-muted-foreground'}`}>{value || '-'}</output>
+            </FieldWrapper>
+          ))}
           <FieldWrapper look="detail" id="c-document" label="Contract Document">
             <DocumentDrop id="c-document" current={detail?.contract_document ?? null} value={doc} onChange={setDoc} />
           </FieldWrapper>

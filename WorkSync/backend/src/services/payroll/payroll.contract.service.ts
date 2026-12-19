@@ -7,7 +7,7 @@ import { employeeRepository } from '../../repositories/employee/employee.employe
 import { salaryStructureRepository } from '../../repositories/payroll/payroll.salaryStructure.repository.js';
 import { toCsv } from '../../utils/csv.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
-import type { ContractListItem, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
+import type { ContractListItem, ContractPlacement, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -108,14 +108,16 @@ export const contractService = {
   async create(access: ResolvedAccess, input: ContractInput) {
     await guard(access, PERMISSION_KEYS.contract.create, [input.employee_id], true);
     await this.checkTerms(input);
-    return this.load(await contractRepository.create(input));
+    return this.load(await contractRepository.create({ ...input, ...await this.placementOf(input.employee_id) }));
   },
 
   /** Updates a contract, checking both its current and (if reassigned) its new employee; refuses to let someone change their own. */
   async update(access: ResolvedAccess, id: number, input: ContractInput) {
     await guard(access, PERMISSION_KEYS.contract.edit, [...await employeesOf([id]), input.employee_id], true);
     await this.checkTerms(input, id, (await this.load(id)).salary_structure_id ?? null);
-    if (!(await contractRepository.update(id, input))) throw AppError.notFound(NOT_FOUND);
+    // The placement is the employee's: it is read again only when the contract is given to another employee.
+    const placement = input.employee_id === (await this.load(id)).employee_id ? {} : await this.placementOf(input.employee_id);
+    if (!(await contractRepository.update(id, { ...input, ...placement }))) throw AppError.notFound(NOT_FOUND);
     return this.load(id);
   },
 
@@ -175,9 +177,6 @@ export const contractService = {
         if (clash) errors.contract_start_date ||= overlapMessage(clash);
       }
     }
-    const problem = await contractRepository.placementProblem(input.department_id, input.job_position_id, input.job_role_id);
-    if (problem === 'position') errors.job_position_id = "This job position doesn't belong to the chosen department";
-    if (problem === 'role') errors.job_role_id = "This job role doesn't belong to the chosen job position";
     try { await this.checkStructure(input, currentStructureId); } catch (error) {
       if (error instanceof AppError && error.errors) Object.assign(errors, error.errors); else throw error;
     }
@@ -186,6 +185,15 @@ export const contractService = {
       if (payProblem) errors.salary_structure_id = payProblem;
     }
     if (Object.keys(errors).length) throw AppError.unprocessable('Please correct the highlighted fields', errors);
+  },
+
+  /** The employee's own department, job position and role (a contract never has them typed in). The employee must have a department and a job position. */
+  async placementOf(employeeId: number): Promise<ContractPlacement> {
+    const work = await contractRepository.workDefaults(employeeId);
+    if (!work?.department_id || !work.job_position_id) {
+      throw AppError.unprocessable('Please correct the highlighted fields', { employee_id: "This employee has no department or job position yet. Set them in the employee's work information first, then make the contract." });
+    }
+    return { department_id: work.department_id, job_position_id: work.job_position_id, job_role_id: work.job_role_id };
   },
 
   /** A Monthly contract whose structure takes more than the gross pay would have negative take-home: it is refused with the numbers. */
