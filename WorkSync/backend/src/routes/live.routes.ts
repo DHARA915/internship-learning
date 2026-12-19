@@ -21,6 +21,7 @@ export const TOPIC_PERMISSION: Record<string, string | string[]> = {
     PERMISSION_KEYS.recruitmentConfig.view, PERMISSION_KEYS.skillZone.view, PERMISSION_KEYS.openJob.view, PERMISSION_KEYS.recruitment.view,
     PERMISSION_KEYS.candidate.view, PERMISSION_KEYS.recruitmentPipeline.view,
   ],
+  [LIVE_TOPICS.project]: PERMISSION_KEYS.project.view,
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */

@@ -19,11 +19,12 @@ import { leavePermissions } from './modules/leave.permissions.js';
 import { assetPermissions } from './modules/asset.permissions.js';
 import { payrollPermissions } from './modules/payroll.permissions.js';
 import { recruitmentPermissions } from './modules/recruitment.permissions.js';
+import { projectPermissions } from './modules/project.permissions.js';
 import { settingsPermissions } from './modules/settings.permissions.js';
 import { accessPermissions } from './modules/access.permissions.js';
 
 /** Every module, in sidebar order (the role editor shows them in this order). */
-const MODULE_DEFS = [employeePermissions, attendancePermissions, leavePermissions, assetPermissions, payrollPermissions, recruitmentPermissions, settingsPermissions, accessPermissions] as const satisfies readonly ModuleDef<object>[];
+const MODULE_DEFS = [employeePermissions, attendancePermissions, leavePermissions, assetPermissions, payrollPermissions, recruitmentPermissions, projectPermissions, settingsPermissions, accessPermissions] as const satisfies readonly ModuleDef<object>[];
 
 /** Module key and label, for the role editor. */
 export const MODULES = MODULE_DEFS.map((moduleDef) => ({ key: moduleDef.key, label: moduleDef.label }));
@@ -42,6 +43,7 @@ export const PERMISSION_KEYS = {
   ...assetPermissions.keys,
   ...payrollPermissions.keys,
   ...recruitmentPermissions.keys,
+  ...projectPermissions.keys,
   ...accessPermissions.keys,
 } as const;
 

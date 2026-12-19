@@ -1,0 +1,29 @@
+import { grant, moduleHelpers, type ModuleDef } from '../permission.types.js';
+
+const { features, feature, keysOf } = moduleHelpers('project');
+
+// Rows of the role editor, in sidebar order. Each submodule adds its own rows here as it is built.
+feature('Project', 'project', 'Projects (own = projects you are a member of; a manager also edits its members)', ['view', 'create', 'edit', 'delete']);
+
+/** Typed keys used by routes and services, e.g. PROJECT_KEYS.project.create → 'project.project.create'. */
+const PROJECT_KEYS = {
+  project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
+} as const;
+
+/**
+ * Project data belongs to its members, not the whole company, so an ordinary employee only sees projects they are a member of ("own": filtered by
+ * `project_members`). A reporting manager also opens and edits projects for their team (still "own": the projects they are a member of, as manager or not).
+ * HR executive and HR manager see and manage every project company-wide ("all"); HR manager and Admin also delete.
+ */
+export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
+  key: 'project',
+  label: 'Project',
+  features,
+  keys: PROJECT_KEYS,
+  defaultGrants: {
+    employee: grant('own', keysOf('project', ['view'])),
+    reporting_manager: grant('own', keysOf('project', ['view', 'create', 'edit'])),
+    hr_executive: grant('all', keysOf('project', ['view', 'create', 'edit'])),
+    hr_manager: grant('all', keysOf('project')),
+  },
+};

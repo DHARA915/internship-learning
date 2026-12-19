@@ -117,6 +117,12 @@ export const queryKeys = {
     pipelineRejectionReasons: () => [...queryKeys.recruitment.all, 'pipeline-rejection-reasons'] as const,
     pipelineBoard: (recruitmentId: number) => [...queryKeys.recruitment.all, 'pipeline-board', recruitmentId] as const,
   },
+  project: {
+    all: ['project'] as const,
+    projects: (params: object) => [...queryKeys.project.all, 'projects', params] as const,
+    project: (id: number) => [...queryKeys.project.all, 'project', id] as const,
+    projectUsage: (id: number) => [...queryKeys.project.all, 'project-usage', id] as const,
+  },
   assets: {
     all: ['assets'] as const,
     categories: (params: object) => [...queryKeys.assets.all, 'categories', params] as const,

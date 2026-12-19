@@ -1,0 +1,56 @@
+import type { Knex } from 'knex';
+import { today } from '../../utils/date.js';
+
+/** `base` (YYYY-MM-DD) plus/minus `days`, as YYYY-MM-DD. */
+function addDays(base: string, days: number): string {
+  const date = new Date(`${base}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The employee a demo account belongs to (same lookup the Recruitment demo uses), or undefined if that account was never seeded. */
+async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: number } | undefined> {
+  return knex('employees').whereRaw('lower(first_name) = ?', [name[0].toLowerCase()]).whereRaw('lower(last_name) = ?', [name[1].toLowerCase()]).first('id');
+}
+
+/**
+ * Project demo data (development only): three projects covering every status and both member roles — one ongoing with a manager and
+ * members, one on hold, one already completed — so the Projects list and the role scopes ("own" for the manager, HR seeing all) have
+ * something real to show. Written only while there are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
+ */
+export async function seed(knex: Knex): Promise<void> {
+  const already = await knex('projects').first('id');
+  if (already) return;
+
+  const admin = await knex('users').where({ username: 'admin' }).first('id');
+  const createdBy = admin?.id ?? null;
+  const manager = await employeeFor(knex, ['Daniel', 'Nguyen']); // the "manager" demo account: a reporting manager, for the "own" scope
+  const hrExecutive = await employeeFor(knex, ['Ahmed', 'Hassan']);
+  const employee = await employeeFor(knex, ['Hannah', 'Kim']);
+
+  const project = async (input: { title: string; description: string; status: string; startDate: string | null; endDate: string | null; managers: ({ id: number } | undefined)[]; members: ({ id: number } | undefined)[] }) => {
+    const [row] = await knex('projects').insert({
+      title: input.title, description: input.description, status: input.status, start_date: input.startDate, end_date: input.endDate, created_by: createdBy,
+    }).returning('id');
+    const id = row.id as number;
+    const rows = [
+      ...input.managers.filter((person) => person).map((person) => ({ project_id: id, employee_id: person!.id, role: 'manager' })),
+      ...input.members.filter((person) => person).map((person) => ({ project_id: id, employee_id: person!.id, role: 'member' })),
+    ];
+    if (rows.length) await knex('project_members').insert(rows);
+    return id;
+  };
+
+  await project({
+    title: 'Website Redesign', description: 'Refresh the public website: new design, faster pages, and a simpler careers page.', status: 'ongoing',
+    startDate: addDays(today(), -20), endDate: addDays(today(), 40), managers: [manager], members: [hrExecutive, employee],
+  });
+  await project({
+    title: 'Mobile App Launch', description: 'Ship the first version of the employee mobile app (clock-in, leave requests, payslips).', status: 'on_hold',
+    startDate: addDays(today(), -60), endDate: null, managers: [hrExecutive], members: [manager],
+  });
+  await project({
+    title: 'Q4 Marketing Campaign', description: 'Plan and run the quarter-end marketing push across every channel.', status: 'completed',
+    startDate: addDays(today(), -90), endDate: addDays(today(), -10), managers: [manager], members: [],
+  });
+}

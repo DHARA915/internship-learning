@@ -103,7 +103,13 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Offboarding', icon: LogOut },
   { label: 'Surveys', icon: ClipboardList },
   { label: 'Performance', icon: TrendingUp },
-  { label: 'Project', icon: Building2 },
+  {
+    label: 'Project',
+    icon: Building2,
+    children: [
+      { label: 'Projects', to: '/project/projects', permission: P.project.view },
+    ],
+  },
   { label: 'Tickets', icon: Headset },
   { label: 'Reports', icon: FileText },
 ];

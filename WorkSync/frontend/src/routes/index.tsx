@@ -7,6 +7,7 @@ import { leaveRoutes } from '@/modules/leave';
 import { assetRoutes } from '@/modules/assets';
 import { payrollRoutes } from '@/modules/payroll';
 import { recruitmentRoutes } from '@/modules/recruitment';
+import { projectRoutes } from '@/modules/project';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { GuestRoute } from './guards/GuestRoute';
 import { paths } from './paths';
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
           assetRoutes,
           payrollRoutes,
           recruitmentRoutes,
+          projectRoutes,
           settingsRoutes,
         ],
       },

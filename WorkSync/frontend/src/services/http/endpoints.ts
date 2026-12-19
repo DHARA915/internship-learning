@@ -162,6 +162,11 @@ export const endpoints = {
     opening: (id: number) => `/public/recruitment/openings/${id}`,
     apply: (id: number) => `/public/recruitment/openings/${id}/apply`,
   },
+  project: {
+    projects: '/project/projects',
+    project: (id: number) => `/project/projects/${id}`,
+    projectUsage: (id: number) => `/project/projects/${id}/usage`,
+  },
   assets: {
     categories: '/assets/categories',
     category: (id: number) => `/assets/categories/${id}`,

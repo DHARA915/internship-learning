@@ -1,0 +1,17 @@
+import { Navigate, type RouteObject } from 'react-router';
+import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
+
+/** Project module base route: /project/*. */
+export const projectRoutes: RouteObject = {
+  path: 'project',
+  handle: { crumb: 'Project', to: '/project/projects' },
+  children: [
+    { index: true, element: <Navigate to="projects" replace /> },
+    // Project → Projects: /project/projects
+    {
+      path: 'projects',
+      lazy: async () => ({ Component: (await import('./submodules/projects/pages/ProjectsPage')).default }),
+      handle: { crumb: 'Projects', to: '/project/projects', permission: P.project.view },
+    },
+  ],
+};
