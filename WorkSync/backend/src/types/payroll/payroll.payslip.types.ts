@@ -2,7 +2,7 @@ export const PAYSLIP_STATUSES = ['draft', 'confirmed', 'paid'] as const;
 export type PayslipStatus = (typeof PAYSLIP_STATUSES)[number];
 
 /** What the signed-in person may do with one payslip (permission, status and the HR ladder). */
-export interface PayslipCan { confirm: boolean; pay: boolean; make_draft: boolean; regenerate: boolean; delete: boolean; download: boolean }
+export interface PayslipCan { confirm: boolean; pay: boolean; make_draft: boolean; delete: boolean; download: boolean }
 
 export interface PayslipListItem {
   id: number; employee_id: number; employee_name: string; badge_id: string | null; employee_photo_url: string | null; department: string | null; job_position: string | null;
@@ -27,6 +27,12 @@ export interface PayslipDetail extends PayslipListRow {
 
 /** What generating (or previewing) one employee's payslip does: make a new one, make a draft again, or skip with the reason. */
 export type GenerateOutcome = 'create' | 'refresh' | 'skip';
+/** How the employee's month went, for the Generate preview (days inside the contract only; overtime in minutes). */
+export interface GenerateDays { present: number; absent: number; paid_leave: number; unpaid_leave: number; week_off: number; holiday: number; working: number; paid: number; overtime_minutes: number }
 export interface GeneratePreviewRow {
   employee_id: number; employee_name: string; badge_id: string | null; outcome: GenerateOutcome; reason: string | null; gross: number | null; net: number | null;
+  /** Null for an employee who is skipped before any calculation (already confirmed or paid) or whose month cannot be calculated. */
+  days: GenerateDays | null;
 }
+/** An employee who can be given a payslip for the chosen month: active, joined by then, with a contract that covers it. */
+export interface EligibleEmployee { id: number; name: string; badge_id: string | null }

@@ -127,7 +127,7 @@ export const endpoints = {
     payslips: '/payroll/payslips',
     payslip: (id: number) => `/payroll/payslips/${id}`,
     payslipPdf: (id: number) => `/payroll/payslips/${id}/pdf`,
-    payslipRegenerate: (id: number) => `/payroll/payslips/${id}/regenerate`,
+    payslipEligible: '/payroll/payslips/eligible',
     payslipAction: (action: 'preview' | 'generate' | 'confirm' | 'make-draft' | 'mark-paid' | 'bulk-delete') => `/payroll/payslips/${action}`,
     salaryStructures: '/payroll/salary-structures',
     salaryStructureOptions: '/payroll/salary-structures/options',

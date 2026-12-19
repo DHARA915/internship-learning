@@ -7,7 +7,7 @@ export type {
 export { payrollSettingService } from './submodules/configuration/services/payrollSetting.service';
 export type { PayrollSettings, PayrollSettingsBody } from './submodules/configuration/types/payrollSetting.types';
 export { payslipService } from './submodules/payslips/services/payslip.service';
-export type { BulkResult, GeneratePreviewRow, GenerateResult, Payslip, PayslipDetail, PayslipParams } from './submodules/payslips/types/payslip.types';
+export type { BulkResult, EligibleEmployee, GeneratePreviewRow, GenerateResult, Payslip, PayslipDetail, PayslipParams } from './submodules/payslips/types/payslip.types';
 export { salaryStructureService } from './submodules/configuration/services/salaryStructure.service';
 export type {
   CtcBreakup, CtcBreakupLine, CtcPreviewBody, PayType, SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureOption, SalaryStructureParams,

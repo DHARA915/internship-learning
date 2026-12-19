@@ -16,6 +16,8 @@ const CREDIT_ABSENT_SHARE = { absent: 1, half: 0.5, full: 0 } as const;
 
 export interface PayslipDays {
   calendar: number; working: number; not_employed: number; unpaid_leave: number; absent: number; loss_of_pay: number; paid: number; overtime_minutes: number;
+  /** How the days the employee was employed in this month were spent (a joiner's or leaver's month counts only the days inside the contract): working days, and of them present, absent, on paid and on unpaid leave; plus the weekly offs and holidays. Shown in the Generate preview. */
+  employed_working: number; present: number; paid_leave: number; week_off: number; holiday: number;
   /** Hourly contracts only (0 for monthly): the hours behind the pay and the hours not paid. */
   worked_minutes: number; paid_leave_minutes: number; expected_minutes: number; lost_minutes: number; short_minutes: number;
 }
@@ -119,6 +121,15 @@ export async function calculatePayslip(employeeId: number, month: string, today:
     return skip(employeeId, month, `${unconfirmed} attendance ${unconfirmed === 1 ? 'day is' : 'days are'} not confirmed yet. Confirm ${unconfirmed === 1 ? 'it' : 'them'} in Attendances first, so pay is not worked out from a guess.`);
   }
 
+  // How the employed days were spent. Present is what is left of the working days once leave and absence are taken out, so the four always add up to the working days.
+  const employedDates = dates.filter((date) => date >= employedFrom && date <= contractEnd);
+  const employedWorking = workingDates.filter((date) => date >= employedFrom && date <= contractEnd);
+  const weekOff = employedDates.filter((date) => isWeeklyOff(date, offs)).length;
+  const holidayDays = employedDates.filter((date) => !isWeeklyOff(date, offs) && companyHolidays.some((holiday) => isHolidayOn(date, holiday))).length;
+  const leaveShareOf = (payment: 'paid' | 'unpaid') => employedWorking.reduce((total, date) => total + Math.min(1, (leaveByDate.get(date) ?? []).filter((entry) => entry.payment === payment).reduce((sum, entry) => sum + (entry.part === 'full' ? 1 : 0.5), 0)), 0);
+  const paidLeaveDays = leaveShareOf('paid');
+  const spent = (absentDays: number) => ({ employed_working: employedWorking.length, present: Math.max(0, employedWorking.length - paidLeaveDays - unpaidLeave - absentDays), paid_leave: paidLeaveDays, week_off: weekOff, holiday: holidayDays });
+
   const overtimeOnly = (await attendanceOvertimeService.approvedMinutes(start, end, [employeeId])).get(employeeId) ?? 0;
   if (contract.wage_type === 'hourly') {
     const hours = hourlyHours({ workingDates, contract: { contract_start_date: employedFrom }, contractEnd, attendanceByDate, leaveByDate, dayMinutes: (date) => minutesOf(attendanceByDate.get(date)) });
@@ -132,6 +143,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
       ok: true, employee_id: employeeId, month, contract_id: contract.id, contract_name: contract.contract_name, wage_type: 'hourly', structure_id: contract.salary_structure_id,
       amounts: { ...amounts, paid_days: paidDays },
       days: {
+        ...spent(hours.absentDays),
         calendar: dates.length, working: workingDates.length, not_employed: notEmployed, unpaid_leave: unpaidLeave, absent: hours.absentDays, loss_of_pay: unpaidLeave + hours.absentDays, paid: paidDays, overtime_minutes: overtimeOnly,
         worked_minutes: hours.regular, paid_leave_minutes: hours.paidLeave, expected_minutes: hours.expected, lost_minutes: hours.lost, short_minutes: hours.short,
       },
@@ -151,7 +163,7 @@ export async function calculatePayslip(employeeId: number, month: string, today:
   });
   return {
     ok: true, employee_id: employeeId, month, contract_id: contract.id, contract_name: contract.contract_name, wage_type: 'monthly', structure_id: contract.salary_structure_id, amounts,
-    days: { calendar: dates.length, working: workingDates.length, not_employed: notEmployed, unpaid_leave: unpaidLeave, absent, loss_of_pay: lossOfPayDays, paid: amounts.paid_days, overtime_minutes: overtimeMinutes,
+    days: { ...spent(absent), calendar: dates.length, working: workingDates.length, not_employed: notEmployed, unpaid_leave: unpaidLeave, absent, loss_of_pay: lossOfPayDays, paid: amounts.paid_days, overtime_minutes: overtimeMinutes,
       worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, lost_minutes: 0, short_minutes: 0 },
   };
 }

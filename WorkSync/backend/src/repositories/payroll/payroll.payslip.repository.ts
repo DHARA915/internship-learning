@@ -38,6 +38,7 @@ function applyFilters(query: Knex.QueryBuilder, filters: Partial<PayslipListQuer
   if (filters.month) query.where('p.period_start', `${filters.month}-01`);
   if (filters.status?.length) query.whereIn('p.status', filters.status);
   if (filters.employee_id) query.where('p.employee_id', filters.employee_id);
+  if (filters.ids?.length) query.whereIn('p.id', filters.ids);
   if (filters.department_id) query.where('w.department_id', filters.department_id);
   return query;
 }
@@ -65,6 +66,21 @@ export const payslipRepository = {
   async linesOf(payslipId: number): Promise<PayslipLineRow[]> {
     const rows = await db('payslip_lines').where({ payslip_id: payslipId }).orderBy('sort_order').select('id', 'sort_order', 'kind', 'source', 'name', 'rule_text', 'amount');
     return rows.map((row) => ({ ...row, amount: Number(row.amount) }));
+  },
+
+  /**
+   * Who can be given a payslip for a month: active employees who had joined by its last day and have an active, expired or terminated contract that touches it
+   * (a Draft contract does not pay). The viewer's scope is applied; the HR ladder is applied by the service.
+   */
+  async eligible(month: string, ctx: ScopeCtx): Promise<{ id: number; name: string; badge_id: string | null }[]> {
+    const first = `${month}-01`;
+    const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    const query = db('employees as e').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id').where('e.is_active', true)
+      .andWhere((joined) => joined.whereNull('w.date_joining').orWhere('w.date_joining', '<=', last))
+      .whereExists(db('employee_contracts as c').whereRaw('c.employee_id = e.id').whereIn('c.contract_status', ['active', 'expired', 'terminated'])
+        .andWhere('c.contract_start_date', '<=', last).andWhere((open) => open.whereNull('c.contract_end_date').orWhere('c.contract_end_date', '>=', first)).select(db.raw('1')));
+    applyEmployeeScope(query, 'e.id', ctx);
+    return query.select('e.id', db.raw(`${EMPLOYEE_NAME} as name`), 'e.badge_id').orderBy('name');
   },
 
   /** The employee behind each payslip id (empty when none exist). */

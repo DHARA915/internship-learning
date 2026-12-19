@@ -276,6 +276,19 @@ describe('calculatePayslip: a contract from the 9th of December to the 12th of F
     expect(result.amounts).toMatchObject({ loss_of_pay: 547.83, net: 1552.17 });
   });
 
+  it('December: the days of the month the employee was here add up (present + absent + leave = working days; week offs and holidays only from the 9th)', async () => {
+    leaveRepo.holidaysForAll.mockResolvedValue([{ name: 'Christmas', start_date: '2026-12-25', end_date: '2026-12-25', is_recurring: false, company_id: null }]);
+    leave.daysBetween.mockResolvedValue([
+      { date: '2026-12-10', payment: 'paid', part: 'full' }, { date: '2026-12-11', payment: 'unpaid', part: 'full' },
+    ] as never);
+    // Present on the weekdays from the 9th except the two leave days and Christmas; the 14th has no attendance (absent).
+    source.attendanceDays.mockImplementation(async () => weekdaysOf('2026-12').filter((date) => date >= CONTRACT_FROM && !['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-25'].includes(date)).map((date) => present(date)));
+    const result = await payslip('2026-12');
+    // Weekdays 9-31 December: 17, less Christmas = 16 working days inside the contract.
+    expect(result.days).toMatchObject({ employed_working: 16, paid_leave: 1, unpaid_leave: 1, absent: 1, present: 13, week_off: 6, holiday: 1 });
+    expect(result.days.present + result.days.absent + result.days.paid_leave + result.days.unpaid_leave).toBe(result.days.employed_working);
+  });
+
   it('January: the whole month is inside the contract, so it is paid in full', async () => {
     const result = await payslip('2027-01');
     expect(result.days).toMatchObject({ working: 21, not_employed: 0, loss_of_pay: 0 });

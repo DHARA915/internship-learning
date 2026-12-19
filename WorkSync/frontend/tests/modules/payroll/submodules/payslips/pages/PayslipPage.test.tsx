@@ -7,12 +7,12 @@ import PayslipPage from '@/modules/payroll/submodules/payslips/pages/PayslipPage
 import type { PayslipDetail } from '@/modules/payroll';
 import { PAYSLIP } from '../components/PayslipDocument.test';
 
-const state = vi.hoisted(() => ({ detail: undefined as unknown, confirm: vi.fn(), makeDraft: vi.fn(), regenerate: vi.fn(), remove: vi.fn(), pdf: vi.fn(), isError: false }));
+const state = vi.hoisted(() => ({ detail: undefined as unknown, confirm: vi.fn(), makeDraft: vi.fn(), remove: vi.fn(), pdf: vi.fn(), isError: false }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
 vi.mock('@/hooks/queries/payroll/usePayslips', () => ({
   usePayslip: () => ({ data: state.isError ? undefined : state.detail, isPending: false, isError: state.isError, error: state.isError ? new Error('This payslip no longer exists. Reload the list to see the current ones.') : null }),
   usePayslipMutations: () => ({
-    confirm: { mutate: state.confirm, isPending: false }, makeDraft: { mutate: state.makeDraft, isPending: false }, regenerate: { mutate: state.regenerate, isPending: false },
+    confirm: { mutate: state.confirm, isPending: false }, makeDraft: { mutate: state.makeDraft, isPending: false },
     remove: { mutate: state.remove, isPending: false }, markPaid: { mutate: vi.fn(), isPending: false },
   }),
 }));
@@ -31,7 +31,7 @@ const settles = (result: unknown = { done: 1, skipped: [] }) => (_input: unknown
 
 beforeEach(() => {
   vi.clearAllMocks(); state.isError = false; state.pdf.mockResolvedValue(undefined);
-  for (const mutate of [state.confirm, state.makeDraft, state.regenerate, state.remove]) mutate.mockImplementation(settles());
+  for (const mutate of [state.confirm, state.makeDraft, state.remove]) mutate.mockImplementation(settles());
 });
 
 describe('Payslip page', () => {
@@ -43,16 +43,14 @@ describe('Payslip page', () => {
     for (const name of [/Confirm/, /Mark As Paid/, /Make Draft/, /Make Again/, /Delete/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
-  it('a draft offers Confirm, Make Again and Delete, each asking first', async () => {
-    state.detail = detail('draft', { confirm: true, regenerate: true, delete: true });
+  it('a draft offers Confirm and Delete, each asking first', async () => {
+    state.detail = detail('draft', { confirm: true, delete: true });
     render();
     await userEvent.click(screen.getByRole('button', { name: /Confirm/ }));
     expect(state.confirm).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Yes, Confirm' }));
     expect(state.confirm).toHaveBeenCalledWith([1], expect.anything());
-    await userEvent.click(screen.getByRole('button', { name: /Make Again/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Yes, Make Again' }));
-    expect(state.regenerate).toHaveBeenCalledWith(1, expect.anything());
+    expect(screen.queryByRole('button', { name: /Make Again/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Delete/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(state.remove).toHaveBeenCalledWith([1], expect.anything());

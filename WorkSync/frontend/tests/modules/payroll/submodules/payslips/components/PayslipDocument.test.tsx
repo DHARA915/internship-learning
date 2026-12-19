@@ -9,7 +9,7 @@ export const PAYSLIP: PayslipDetail = {
   calendar_days: 30, working_days: 21, not_employed_days: 0, unpaid_leave_days: 1, absent_days: 3, loss_of_pay_days: 4, paid_days: 26, overtime_minutes: 0, allowances: 2900, overtime_amount: 0,
   wage_type: 'monthly', lost_minutes: 0, worked_minutes: 0, paid_leave_minutes: 0, expected_minutes: 0, short_minutes: 0,
   generated_at: '2026-12-01T09:00:00Z', confirmed_at: null,
-  can: { confirm: false, pay: false, make_draft: false, regenerate: false, delete: false, download: true },
+  can: { confirm: false, pay: false, make_draft: false, delete: false, download: true },
   lines: [
     { id: 1, sort_order: 0, kind: 'earning', source: 'basic', name: 'Basic Pay', rule_text: 'Contract wage', amount: 6500 },
     { id: 2, sort_order: 1, kind: 'earning', source: 'component', name: 'House Rent Allowance', rule_text: '40% of basic', amount: 2600 },

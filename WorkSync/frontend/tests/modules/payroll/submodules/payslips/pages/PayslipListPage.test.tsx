@@ -23,7 +23,7 @@ vi.mock('@/modules/payroll/submodules/payslips/services/payslip.service', () => 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}><MemoryRouter>{reactElement}</MemoryRouter></QueryClientProvider>);
-const NONE = { confirm: false, pay: false, make_draft: false, regenerate: false, delete: false, download: true };
+const NONE = { confirm: false, pay: false, make_draft: false, delete: false, download: true };
 const row = (id: number, name: string, status: Payslip['status'], can: Partial<Payslip['can']> = {}): Payslip => ({
   id, employee_id: id, employee_name: name, badge_id: `EMP000${id}`, employee_photo_url: null, department: 'Sales', job_position: 'Rep', period_start: '2026-11-01', period_end: '2026-11-30',
   status, paid_on: status === 'paid' ? '2026-12-02' : null, basic: 6500, gross: 9400, deductions: 900, loss_of_pay_amount: 866.67, net: 7633.33, wage_type: 'monthly', loss_of_pay_days: 4, lost_minutes: 0, can: { ...NONE, ...can },

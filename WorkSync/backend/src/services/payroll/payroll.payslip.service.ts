@@ -3,12 +3,12 @@ import { monthRange } from '../../utils/leaveCalendar.js';
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { accessService } from '../access/access.service.js';
 import { payslipRepository as repo } from '../../repositories/payroll/payroll.payslip.repository.js';
-import { calculatePayslip } from './payroll.payslip.calculator.js';
+import { calculatePayslip, type PayslipDays } from './payroll.payslip.calculator.js';
 import { buildPayslipPdf } from './payroll.payslip.pdf.js';
 import { audit, payrollChanged } from './payroll.shared.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { Paged } from '../../types/employee/employee.employees.types.js';
-import type { GeneratePreviewRow, PayslipCan, PayslipDetail, PayslipListItem, PayslipListRow, PayslipStatus } from '../../types/payroll/payroll.payslip.types.js';
+import type { EligibleEmployee, GenerateDays, GeneratePreviewRow, PayslipCan, PayslipDetail, PayslipListItem, PayslipListRow, PayslipStatus } from '../../types/payroll/payroll.payslip.types.js';
 import type { GenerateInput, PayslipListQuery } from '../../validators/payroll/payroll.payslip.validator.js';
 import type { Actor } from '../shared/service.helpers.js';
 
@@ -17,13 +17,19 @@ const NOT_FOUND = 'This payslip no longer exists. Reload the list to see the cur
 const STATUS_LABEL: Record<PayslipStatus, string> = { draft: 'Draft', confirmed: 'Confirmed', paid: 'Paid' };
 const today = () => new Date().toISOString().slice(0, 10);
 
+/** The month of one employee as the preview shows it. */
+const daysOf = (result: { days: PayslipDays; amounts: { paid_days: number } }): GenerateDays => ({
+  present: result.days.present, absent: result.days.absent, paid_leave: result.days.paid_leave, unpaid_leave: result.days.unpaid_leave, week_off: result.days.week_off, holiday: result.days.holiday,
+  working: result.days.employed_working, paid: result.amounts.paid_days, overtime_minutes: result.days.overtime_minutes,
+});
+
 /** What the viewer may do with one payslip: the permission, its status and the HR ladder (nobody decides their own pay). */
 function canOf(access: ResolvedAccess, row: Pick<PayslipListItem, 'employee_id' | 'status'>): PayslipCan {
   const acts = accessService.mayActOn(access, row.employee_id);
   const approve = accessService.can(access, keys.approve) && acts;
   return {
     confirm: approve && row.status === 'draft', pay: approve && row.status === 'confirmed', make_draft: approve && row.status === 'confirmed',
-    regenerate: accessService.can(access, keys.create) && acts && row.status === 'draft', delete: accessService.can(access, keys.delete) && acts && row.status === 'draft',
+    delete: accessService.can(access, keys.delete) && acts && row.status === 'draft',
     download: accessService.can(access, keys.export),
   };
 }
@@ -57,6 +63,17 @@ export const payslipService = {
     return { ...(row as unknown as PayslipDetail), lines: await repo.linesOf(id), can: canOf(access, row) };
   },
 
+  /**
+   * The employees a payslip can be made for in a month: active, already joined, with an active, expired or terminated contract that covers some day of it, and
+   * somebody the viewer may act on. The Generate page offers only these, so a month never ends in "no contract" refusals.
+   */
+  async eligible(access: ResolvedAccess, month: string): Promise<EligibleEmployee[]> {
+    const ctx = accessService.require(access, keys.create);
+    const people = await repo.eligible(month, ctx);
+    const allowed = await accessService.actableIds(access, people.map((person) => person.id));
+    return people.filter((person) => allowed.has(person.id));
+  },
+
   /** What generating would do for each chosen employee, without saving anything. */
   async preview(access: ResolvedAccess, input: GenerateInput): Promise<GeneratePreviewRow[]> {
     await accessService.requireReach(access, keys.create, input.employee_ids);
@@ -71,15 +88,15 @@ export const payslipService = {
     const rows: GeneratePreviewRow[] = [];
     for (const employeeId of input.employee_ids) {
       const person = names.get(employeeId);
-      const base = { employee_id: employeeId, employee_name: person?.name ?? `#${employeeId}`, badge_id: person?.badge_id ?? null, gross: null, net: null };
+      const base = { employee_id: employeeId, employee_name: person?.name ?? `#${employeeId}`, badge_id: person?.badge_id ?? null, gross: null, net: null, days: null };
       const found = existing.get(employeeId);
       if (found && found.status !== 'draft') {
-        rows.push({ ...base, outcome: 'skip', reason: `Already ${STATUS_LABEL[found.status].toLowerCase()}. Make it a draft first if it must be made again.`, gross: null, net: null });
+        rows.push({ ...base, outcome: 'skip', reason: `Already ${STATUS_LABEL[found.status].toLowerCase()}. Make it a draft first if it must be made again.`, gross: null, net: null, days: null });
         continue;
       }
       const result = await calculatePayslip(employeeId, input.month);
       if (!result.ok) rows.push({ ...base, outcome: 'skip', reason: result.reason });
-      else { results.set(employeeId, result); rows.push({ ...base, outcome: found ? 'refresh' : 'create', reason: null, gross: result.amounts.gross, net: result.amounts.net }); }
+      else { results.set(employeeId, result); rows.push({ ...base, outcome: found ? 'refresh' : 'create', reason: null, gross: result.amounts.gross, net: result.amounts.net, days: daysOf(result) }); }
     }
     return { rows, results };
   },
@@ -92,6 +109,7 @@ export const payslipService = {
     const period = monthRange(input.month);
     const existing = new Map((await repo.existing(input.month, input.employee_ids)).map((row) => [row.employee_id, row]));
     let created = 0; let refreshed = 0;
+    const ids: number[] = [];
     const skipped: { employee_id: number; employee_name: string; reason: string }[] = [];
     for (const row of plan) {
       if (row.outcome === 'skip') { skipped.push({ employee_id: row.employee_id, employee_name: row.employee_name, reason: row.reason ?? '' }); continue; }
@@ -102,30 +120,14 @@ export const payslipService = {
       try {
         const id = await repo.save(result, meta, period, actor.userId, draftId);
         await audit(actor, 'payslip', draftId ? 'refresh' : 'create', id, { month: input.month, employee_id: row.employee_id, net: result.amounts.net });
+        ids.push(id);
         if (draftId) refreshed += 1; else created += 1;
       } catch {
         skipped.push({ employee_id: row.employee_id, employee_name: row.employee_name, reason: 'Someone changed this payslip while it was being made. Open the list and try again.' });
       }
     }
     if (created + refreshed) payrollChanged();
-    return { created, refreshed, skipped };
-  },
-
-  /** One draft made again from today's contract, attendance and leave. */
-  async regenerate(actor: Actor, id: number) {
-    const row = await repo.findById(id);
-    if (!row) throw AppError.notFound(NOT_FOUND);
-    await accessService.requireReach(actor.access, keys.create, [row.employee_id]);
-    await accessService.assertMayActOn(actor.access, [row.employee_id], 'make payslips for');
-    if (row.status !== 'draft') throw AppError.conflict(`This payslip is ${STATUS_LABEL[row.status].toLowerCase()}, so it can't be made again. Make it a draft first.`);
-    const month = row.period_start.slice(0, 7);
-    const result = await calculatePayslip(row.employee_id, month);
-    if (!result.ok) throw AppError.conflict(result.reason);
-    const meta = await repo.snapshotMeta(row.employee_id, result.contract_id, result.structure_id);
-    await repo.save(result, meta, monthRange(month), actor.userId, id);
-    await audit(actor, 'payslip', 'refresh', id, { month, employee_id: row.employee_id, net: result.amounts.net });
-    payrollChanged();
-    return this.get(actor.access, id);
+    return { created, refreshed, ids, skipped };
   },
 
   /** Draft → Confirmed. */

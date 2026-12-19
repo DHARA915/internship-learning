@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Banknote, Check, Download, RefreshCw, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Banknote, Check, Download, Trash2, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { usePayslip, usePayslipMutations } from '@/hooks/queries/payroll/usePayslips';
@@ -15,7 +15,7 @@ import { PayslipDocument } from '../components/PayslipDocument';
 import { payslipService } from '../services/payslip.service';
 import { monthLabel } from '../utils/payslipMonth';
 
-type Ask = 'confirm' | 'make-draft' | 'regenerate' | 'delete' | null;
+type Ask = 'confirm' | 'make-draft' | 'delete' | null;
 
 /** /payroll/payslip/:id — one payslip as a statement, with the actions its status and the viewer allow (the server's `can` flags). */
 export default function PayslipPage() {
@@ -45,14 +45,12 @@ export default function PayslipPage() {
   const run = () => {
     if (ask === 'confirm') mutations.confirm.mutate([payslip.id], { ...settle, onSuccess: (result) => { if (result.done) toast.success('Payslip confirmed. The employee can now see it.'); showSkipped(result.skipped); } });
     if (ask === 'make-draft') mutations.makeDraft.mutate([payslip.id], { ...settle, onSuccess: (result) => { if (result.done) toast.success('Payslip is a draft again.'); showSkipped(result.skipped); } });
-    if (ask === 'regenerate') mutations.regenerate.mutate(payslip.id, { ...settle, onSuccess: () => toast.success('Payslip made again from today\'s contract, attendance and leave.') });
     if (ask === 'delete') mutations.remove.mutate([payslip.id], { ...settle, onSuccess: (result) => { if (result.done) { toast.success('Payslip deleted.'); navigate(paths.payroll.payslips()); } showSkipped(result.skipped); } });
   };
-  const busy = mutations.confirm.isPending || mutations.makeDraft.isPending || mutations.regenerate.isPending || mutations.remove.isPending;
+  const busy = mutations.confirm.isPending || mutations.makeDraft.isPending || mutations.remove.isPending;
   const TEXT: Record<Exclude<Ask, null>, { message: string; label: string }> = {
     confirm: { message: `Are you sure you want to confirm ${who}? Once confirmed, the employee can see it.`, label: 'Yes, Confirm' },
     'make-draft': { message: `Are you sure you want to make ${who} a draft again? The employee will no longer see it until it is confirmed.`, label: 'Yes, Make Draft' },
-    regenerate: { message: `Make ${who} again? Its amounts are worked out again from today's contract, attendance and leave.`, label: 'Yes, Make Again' },
     delete: { message: `Are you sure you want to delete ${who}? This cannot be undone.`, label: 'Delete' },
   };
 
@@ -62,7 +60,6 @@ export default function PayslipPage() {
         <Button variant="outline" size="sm" onClick={() => navigate(paths.payroll.payslips())}><ArrowLeft className="size-3.5" /> Payslips</Button>
         <div className="flex flex-wrap items-center gap-2">
           {can.download && <Button variant="outline" size="sm" onClick={() => void payslipService.downloadPdf(payslip.id).catch(fail)}><Download className="size-3.5" /> Download PDF</Button>}
-          {can.regenerate && <Button variant="outline" size="sm" onClick={() => setAsk('regenerate')}><RefreshCw className="size-3.5" /> Make Again</Button>}
           {can.make_draft && <Button variant="outline" size="sm" onClick={() => setAsk('make-draft')}><Undo2 className="size-3.5" /> Make Draft</Button>}
           {can.delete && <Button variant="destructive" size="sm" onClick={() => setAsk('delete')}><Trash2 className="size-3.5" /> Delete</Button>}
           {can.confirm && <Button size="sm" onClick={() => setAsk('confirm')}><Check className="size-3.5" /> Confirm</Button>}

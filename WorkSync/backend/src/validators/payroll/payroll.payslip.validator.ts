@@ -8,6 +8,8 @@ export const payslipListQuery = z.object({
   status: z.string().optional().transform((value) => (value ? value.split(',').filter((entry) => (PAYSLIP_STATUSES as readonly string[]).includes(entry)) : [])),
   month: monthText.optional().catch(undefined),
   employee_id: z.coerce.number().int().positive().optional().catch(undefined),
+  /** Only these payslips (the ones a Generate run just made). */
+  ids: z.string().optional().transform((value) => (value ? value.split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0).slice(0, 500) : [])),
   department_id: z.coerce.number().int().positive().optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
@@ -15,6 +17,9 @@ export const payslipListQuery = z.object({
   order: z.enum(['asc', 'desc']).catch('desc').default('desc'),
 });
 export type PayslipListQuery = z.infer<typeof payslipListQuery>;
+
+/** Who can be given a payslip for a month. */
+export const eligibleQuery = z.object({ month: monthText });
 
 /** Preview and generate: a month and at least one employee (at most 500 at a time). The month must be finished: the calculator says so otherwise. */
 export const generateBody = z.object({

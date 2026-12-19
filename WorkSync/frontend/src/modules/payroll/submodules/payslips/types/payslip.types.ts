@@ -1,7 +1,7 @@
 export type PayslipStatus = 'draft' | 'confirmed' | 'paid';
 
 /** What the signed-in person may do with one payslip (the server decides from permission, status and the HR ladder). */
-export interface PayslipCan { confirm: boolean; pay: boolean; make_draft: boolean; regenerate: boolean; delete: boolean; download: boolean }
+export interface PayslipCan { confirm: boolean; pay: boolean; make_draft: boolean; delete: boolean; download: boolean }
 
 export interface Payslip {
   id: number; employee_id: number; employee_name: string; badge_id: string | null; employee_photo_url: string | null; department: string | null; job_position: string | null;
@@ -25,12 +25,19 @@ export interface PayslipDetail extends Payslip {
 }
 
 export interface PayslipPage { data: Payslip[]; total: number; page: number; per_page: number }
-export interface PayslipParams { search?: string; status?: string; month?: string; employee_id?: number; page?: number; per_page?: number; sort?: string; order?: 'asc' | 'desc' }
+export interface PayslipParams { search?: string; ids?: string; status?: string; month?: string; employee_id?: number; page?: number; per_page?: number; sort?: string; order?: 'asc' | 'desc' }
 
 export type GenerateOutcome = 'create' | 'refresh' | 'skip';
+/** How the employee's month went, counted over the days inside their contract (overtime in minutes). */
+export interface GenerateDays { present: number; absent: number; paid_leave: number; unpaid_leave: number; week_off: number; holiday: number; working: number; paid: number; overtime_minutes: number }
 export interface GeneratePreviewRow {
   employee_id: number; employee_name: string; badge_id: string | null; outcome: GenerateOutcome; reason: string | null; gross: number | null; net: number | null;
+  /** Null when the month could not be calculated (the reason says why) or the payslip is already confirmed or paid. */
+  days: GenerateDays | null;
 }
-export interface GenerateResult { created: number; refreshed: number; skipped: { employee_id: number; employee_name: string; reason: string }[] }
+/** Someone a payslip can be made for in the chosen month: active, joined by then, with a contract that covers it. */
+export interface EligibleEmployee { id: number; name: string; badge_id: string | null }
+/** `ids` are the payslips this run made or made again: the Generate page shows them as its result. */
+export interface GenerateResult { created: number; refreshed: number; ids: number[]; skipped: { employee_id: number; employee_name: string; reason: string }[] }
 /** What a status change or delete did: how many, and a line for each one left alone. */
 export interface BulkResult { done: number; skipped: string[] }
