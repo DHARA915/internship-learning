@@ -7,6 +7,8 @@ export const payrollRoutes: RouteObject = {
   handle: { crumb: 'Payroll', to: '/payroll/view-contract' },
   children: [
     { index: true, element: <Navigate to="view-contract" replace /> },
+    // Dashboard submodule: /payroll/dashboard (my pay; HR also the company's payroll)
+    { path: 'dashboard', lazy: async () => ({ Component: (await import('./submodules/dashboard/pages/PayrollDashboardPage')).default }), handle: { crumb: 'Dashboard', to: '/payroll/dashboard', permission: P.payrollDashboard.view } },
     // Contracts submodule: /payroll/view-contract (list; Create / Edit open the Contract window)
     { path: 'view-contract', lazy: async () => ({ Component: (await import('./submodules/contracts/pages/ContractListPage')).default }), handle: { crumb: 'Contracts', to: '/payroll/view-contract', permission: P.contract.view } },
     // Payslips submodule: /payroll/view-payslip (list), /payroll/generate-payslip (make a month's payslips) and /payroll/payslip/:id (one payslip)

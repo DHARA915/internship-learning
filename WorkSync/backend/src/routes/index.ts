@@ -44,6 +44,7 @@ import { attendanceDashboardRouter, attendanceDayRouter, attendanceRequestRouter
 import { contractRouter } from './payroll/payroll.contract.routes.js';
 import { salaryComponentRouter } from './payroll/payroll.salaryComponent.routes.js';
 import { payslipRouter } from './payroll/payroll.payslip.routes.js';
+import { payrollDashboardRouter } from './payroll/payroll.dashboard.routes.js';
 import { payrollSettingRouter } from './payroll/payroll.setting.routes.js';
 import { salaryStructureRouter } from './payroll/payroll.salaryStructure.routes.js';
 import { organizationRouter } from './settings/settings.organization.routes.js';
@@ -107,6 +108,7 @@ apiRouter.use('/contracts', session, contractRouter);
 apiRouter.use('/payroll/salary-components', session, salaryComponentRouter);
 apiRouter.use('/payroll/salary-structures', session, salaryStructureRouter);
 apiRouter.use('/payroll/settings', session, payrollSettingRouter);
+apiRouter.use('/payroll/dashboard', session, payrollDashboardRouter);
 apiRouter.use('/payroll/payslips', session, payslipRouter);
 apiRouter.use('/organization', session, organizationRouter);
 apiRouter.use('/configuration', session, configurationRouter);

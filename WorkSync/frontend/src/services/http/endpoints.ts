@@ -121,6 +121,7 @@ export const endpoints = {
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
   payroll: {
+    dashboard: '/payroll/dashboard',
     salaryComponents: '/payroll/salary-components',
     salaryComponent: (id: number) => `/payroll/salary-components/${id}`,
     settings: '/payroll/settings',

@@ -39,6 +39,14 @@ async function guard(access: ResolvedAccess, key: string, employeeIds: number[],
   if (write && !access.all && employeeIds.some((id) => accessService.isSelf(access, id))) {
     throw AppError.forbidden("You can't change your own contract");
   }
+  // The HR ladder: an HR executive looks after employees and managers, the HR manager also after HR executives, the Super Admin after everyone.
+  if (write) await accessService.assertMayActOn(access, employeeIds, 'change the contract of');
+}
+
+/** What the viewer may do with a contract: edit (not an ended one) and delete, each with its permission and the HR ladder. */
+function canOf(access: ResolvedAccess, row: { employee_id: number; contract_status: string }) {
+  const acts = accessService.mayActOn(access, row.employee_id);
+  return { edit: accessService.can(access, PERMISSION_KEYS.contract.edit) && acts && !isEnded(row.contract_status), delete: accessService.can(access, PERMISSION_KEYS.contract.delete) && acts };
 }
 
 /** Contract ids → their employees (404 when none exist). */
@@ -53,7 +61,8 @@ export const contractService = {
   /** Lists contracts within the viewer's scope, filtered and paged. */
   async list(access: ResolvedAccess, queryBuilder: ContractListQuery): Promise<Paged<ContractListItem>> {
     const { rows, total } = await contractRepository.list(queryBuilder, accessService.require(access, PERMISSION_KEYS.contract.view));
-    return { data: rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page };
+    await accessService.preloadRanks(rows.map((row) => row.employee_id));
+    return { data: rows.map((row) => ({ ...row, can: canOf(access, row) })), total, page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 
   /** The matching contract ids only, for bulk-selection UI. */
@@ -110,7 +119,8 @@ export const contractService = {
   async get(access: ResolvedAccess, id: number) {
     const row = await this.load(id);
     await guard(access, PERMISSION_KEYS.contract.view, [row.employee_id], false);
-    return row;
+    await accessService.preloadRanks([row.employee_id]);
+    return { ...row, can: canOf(access, row) };
   },
 
   /** The one active/current contract for an employee, for other modules (e.g. payroll runs) to read. */

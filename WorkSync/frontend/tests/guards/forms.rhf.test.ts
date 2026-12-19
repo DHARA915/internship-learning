@@ -11,6 +11,8 @@ const SINGLE_CONTROLS = new Set([
   'components/common/DeleteConfirmationDialog.tsx',
   'components/common/EmployeesField/EmployeePickerDialog.tsx', 'components/common/EmployeesField/EmployeesField.tsx', 'components/common/FilterDrawer/FilterDrawer.tsx',
   'components/common/Pagination.tsx', 'components/common/calendar/MonthPicker.tsx', 'components/common/dashboard/CustomizeDashboard.tsx',
+  // Payroll dashboard: the month picker only changes which finished month the numbers are for; it saves nothing.
+  'modules/payroll/submodules/dashboard/pages/PayrollDashboardPage.tsx',
   'modules/attendance/submodules/calendar/pages/AttendanceCalendarPage.tsx', 'modules/leave/submodules/calendar/pages/LeaveCalendarPage.tsx',
   'modules/recruitment/submodules/pipeline/pages/PipelinePage.tsx', 'modules/payroll/submodules/payslips/pages/GeneratePayslipPage.tsx',
   'modules/assets/submodules/assets/components/AssetItemsPanel.tsx',

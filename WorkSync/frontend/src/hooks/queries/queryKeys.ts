@@ -98,6 +98,7 @@ export const queryKeys = {
     settings: () => [...queryKeys.payroll.all, 'settings'] as const,
     payslips: (params: object) => [...queryKeys.payroll.all, 'payslips', params] as const,
     payslip: (id: number) => [...queryKeys.payroll.all, 'payslip', id] as const,
+    dashboard: (view: string, month: string) => [...queryKeys.payroll.all, 'dashboard', view, month] as const,
     eligible: (month: string) => [...queryKeys.payroll.all, 'eligible', month] as const,
     ctcPreview: (params: object) => [...queryKeys.payroll.all, 'ctc-preview', params] as const,
     salaryStructureOptions: () => [...queryKeys.payroll.all, 'salary-structure-options'] as const,

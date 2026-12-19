@@ -5,9 +5,9 @@ const grantsOf = (roleKey: string) => SYSTEM_ROLES.find((role) => role.key === r
 const componentGrants = (roleKey: string) => Object.entries(grantsOf(roleKey)).filter(([key]) => key.startsWith('payroll.salary_component.'));
 
 describe('payroll configuration permissions', () => {
-  it('has a role-editor row for salary structures and one for allowances and deductions, after Contracts', () => {
+  it('has a role-editor row for salary structures, allowances and deductions, payslips and the dashboard, after Contracts', () => {
     const features = FEATURES.filter((featureDef) => featureDef.module === 'payroll').map((featureDef) => featureDef.feature);
-    expect(features).toEqual(['contract', 'salary_structure', 'salary_component', 'payslip', 'payroll_setting']);
+    expect(features).toEqual(['contract', 'salary_structure', 'salary_component', 'payslip', 'dashboard', 'payroll_setting']);
   });
 
   it('the HR manager manages them, the HR executive only views, nobody else sees them', () => {

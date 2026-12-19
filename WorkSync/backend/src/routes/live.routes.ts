@@ -23,7 +23,7 @@ export const TOPIC_PERMISSION: Record<string, string | string[]> = {
   ],
   // Payroll screens: the lists and settings for HR, Payslips for everyone who may see their own.
   [LIVE_TOPICS.payroll]: [
-    PERMISSION_KEYS.contract.view, PERMISSION_KEYS.salaryComponent.view, PERMISSION_KEYS.salaryStructure.view, PERMISSION_KEYS.payrollSetting.view, PERMISSION_KEYS.payslip.view,
+    PERMISSION_KEYS.contract.view, PERMISSION_KEYS.salaryComponent.view, PERMISSION_KEYS.salaryStructure.view, PERMISSION_KEYS.payrollSetting.view, PERMISSION_KEYS.payslip.view, PERMISSION_KEYS.payrollDashboard.view,
   ],
 };
 

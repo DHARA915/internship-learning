@@ -32,7 +32,11 @@ export interface Contract {
 }
 
 /** Extra names on GET /api/contracts/:id (detail view). */
+/** What the viewer may do with a contract, decided by the server (permission, the HR ladder, not their own, not an ended one). */
+export interface ContractCan { edit: boolean; delete: boolean }
+
 export interface ContractDetail extends Contract {
+  can: ContractCan;
   employee_photo_url: string | null;
   employee_job_position: string | null;
   employee_department: string | null;
@@ -45,6 +49,7 @@ export interface ContractDetail extends Contract {
 
 /** One row of the Contracts list. */
 export interface ContractListItem {
+  can: ContractCan;
   id: number;
   contract_name: string;
   contract_status: ContractStatus;

@@ -20,6 +20,9 @@ export type ContractRow = ContractInput & ContractPlacement & {
   updated_at: string;
 };
 
+/** What the viewer may do with one contract (the permission, the HR ladder, not their own, and not an ended one): the UI shows only these. */
+export interface ContractCan { edit: boolean; delete: boolean }
+
 /** One row of the Contracts list. */
 export interface ContractListItem {
   id: number;
@@ -37,6 +40,7 @@ export interface ContractListItem {
   employee_name: string;
   employee_badge_id: string | null;
   employee_photo_url: string | null;
+  can: ContractCan;
 }
 
 /** Salary block on the employee form ("Salary (from the contract)"). */

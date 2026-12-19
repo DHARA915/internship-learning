@@ -56,9 +56,8 @@ export default function ContractListPage() {
   const list = useContracts(params);
   const { data: lookups } = useScopedLookups(P.contract.view);
   const mutations = useContractMutations();
-  const { can, isSelf, isSuperAdmin } = usePermission();
-  // Nobody changes their own contract (separation of duties), so own rows get no edit / delete.
-  const canChange = (key: string, contractListItem: { employee_id: number }) => can(key) && (isSuperAdmin || !isSelf(contractListItem.employee_id));
+  const { can } = usePermission();
+  // What each row offers comes from the server (`can`): the permission, the HR ladder, not your own contract, not an ended one.
   const canEdit = can(P.contract.edit);
   const canDelete = can(P.contract.delete);
   const canExport = can(P.contract.export);
@@ -139,10 +138,10 @@ export default function ContractListPage() {
 
   const rowActions = (canEdit || canDelete) ? (contractListItem: ContractListItem) => (
     <>
-      {canChange(P.contract.edit, contractListItem) && (isEnded(contractListItem.contract_status)
-        ? <RowActionSpacer />
-        : <RowActionButton label={`Edit ${contractListItem.contract_name}`} onClick={() => setFormTarget(contractListItem.id)}><SquarePen /></RowActionButton>)}
-      {canChange(P.contract.delete, contractListItem) && <RowActionButton tone="danger" label={`Delete ${contractListItem.contract_name}`} onClick={() => setConfirm({ ids: [contractListItem.id], name: contractListItem.contract_name })}><Trash2 /></RowActionButton>}
+      {canEdit && (contractListItem.can.edit
+        ? <RowActionButton label={`Edit ${contractListItem.contract_name}`} onClick={() => setFormTarget(contractListItem.id)}><SquarePen /></RowActionButton>
+        : <RowActionSpacer />)}
+      {contractListItem.can.delete && <RowActionButton tone="danger" label={`Delete ${contractListItem.contract_name}`} onClick={() => setConfirm({ ids: [contractListItem.id], name: contractListItem.contract_name })}><Trash2 /></RowActionButton>}
     </>
   ) : undefined;
   const selectable = canExport || canDelete;
@@ -191,8 +190,8 @@ export default function ContractListPage() {
           facts={viewedData && viewTab === 'terms' ? contractFacts(viewedData) : undefined}
           // While the next contract loads the previous one stays on screen (no flicker), but its buttons are off so nothing acts on the wrong contract.
           actions={viewedData && (viewed.isPlaceholderData ? [] : [
-            canEdit && canChange(P.contract.edit, viewedData) && !isEnded(viewedData.contract_status) && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
-            canDelete && canChange(P.contract.delete, viewedData) && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [viewedData.id], name: viewedData.contract_name }) },
+            viewedData.can.edit && { label: 'Edit', icon: <SquarePen className="size-3.5" />, variant: 'secondary', onClick: () => { setViewId(null); setFormTarget(viewedData.id); } },
+            viewedData.can.delete && { label: 'Delete', icon: <Trash2 className="size-3.5" />, variant: 'destructive', onClick: () => setConfirm({ ids: [viewedData.id], name: viewedData.contract_name }) },
           ])}>
           {viewed.isPending ? <PageLoader inline /> : viewed.isError ? <p className="p-6 text-center text-destructive">{(viewed.error as Error).message}</p>
             : viewedData && viewTab === 'components' && (!viewedData.salary_structure_id

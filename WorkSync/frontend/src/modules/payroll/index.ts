@@ -20,3 +20,5 @@ export type {
 } from './submodules/contracts/types/contract.types';
 export type { ContractFormValues } from './submodules/contracts/schemas/contract.schema';
 export { BreakupPanel } from './shared/BreakupPanel';
+export { payrollDashboardService } from './submodules/dashboard/services/dashboard.service';
+export type { PayrollDashboard, PayrollDashboardView } from './submodules/dashboard/types/dashboard.types';
