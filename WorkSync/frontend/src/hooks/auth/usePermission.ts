@@ -121,6 +121,12 @@ export const PERMISSIONS = {
   recruitment: { view: 'recruitment.recruitment.view', create: 'recruitment.recruitment.create', edit: 'recruitment.recruitment.edit', delete: 'recruitment.recruitment.delete', manage: 'recruitment.recruitment.manage' },
   skillZone: { view: 'recruitment.skill_zone.view', create: 'recruitment.skill_zone.create', edit: 'recruitment.skill_zone.edit', delete: 'recruitment.skill_zone.delete' },
   recruitmentConfig: { view: 'recruitment.recruitment_config.view', create: 'recruitment.recruitment_config.create', edit: 'recruitment.recruitment_config.edit', delete: 'recruitment.recruitment_config.delete' },
+  /** Project (mirrors the backend registry; a backend test checks every key exists). */
+  projectDashboard: { view: 'project.dashboard.view' },
+  project: { view: 'project.project.view', create: 'project.project.create', edit: 'project.project.edit', delete: 'project.project.delete' },
+  task: { view: 'project.task.view', create: 'project.task.create', edit: 'project.task.edit', delete: 'project.task.delete' },
+  milestone: { view: 'project.milestone.view', create: 'project.milestone.create', edit: 'project.milestone.edit', delete: 'project.milestone.delete' },
+  timesheet: { view: 'project.timesheet.view', create: 'project.timesheet.create', edit: 'project.timesheet.edit', delete: 'project.timesheet.delete' },
   /** Per page, e.g. PERMISSIONS.orgPage.departments.view */
   orgPage: ORG_PAGE,
   account: { view: 'access.account.view', create: 'access.account.create', edit: 'access.account.edit' },

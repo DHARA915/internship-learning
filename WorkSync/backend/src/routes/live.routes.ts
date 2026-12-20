@@ -25,6 +25,8 @@ export const TOPIC_PERMISSION: Record<string, string | string[]> = {
   [LIVE_TOPICS.payroll]: [
     PERMISSION_KEYS.contract.view, PERMISSION_KEYS.salaryComponent.view, PERMISSION_KEYS.salaryStructure.view, PERMISSION_KEYS.payrollSetting.view, PERMISSION_KEYS.payslip.view, PERMISSION_KEYS.payrollDashboard.view,
   ],
+  // Project screens: every role's grant includes project.view at minimum, so this alone covers every Project submodule's viewers.
+  [LIVE_TOPICS.project]: PERMISSION_KEYS.project.view,
 };
 
 /** GET /api/live?topics=a,b,c — one live-update stream for everything the open page follows. Topics the user may not view are left out. */

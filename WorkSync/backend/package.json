@@ -25,6 +25,7 @@
     "db:reset-payroll": "tsx src/database/scripts/resetPayroll.ts",
     "db:reset-payslips": "tsx src/database/scripts/resetPayslips.ts",
     "db:reset-recruitment": "tsx src/database/scripts/resetRecruitment.ts",
+    "db:reset-project": "tsx src/database/scripts/resetProject.ts",
     "db:make-seed": "tsx node_modules/knex/bin/cli.js --knexfile knexfile.ts seed:make -x ts",
     "storage:check": "tsx scripts/storage.ts check",
     "storage:migrate": "tsx scripts/storage.ts migrate"

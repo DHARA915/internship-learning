@@ -1,0 +1,32 @@
+export type TaskStatus = 'todo' | 'in_progress' | 'review' | 'done';
+export type TaskPriority = 'low' | 'medium' | 'high';
+
+/** Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. */
+export interface Task {
+  id: number;
+  project_id: number;
+  project_title: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  due_date: string | null;
+  subtask_count: number;
+  subtask_done_count: number;
+  created_at: string;
+}
+
+export interface TaskPage { data: Task[]; total: number; page: number; per_page: number }
+
+export interface TaskParams { search?: string; project_id?: number; status?: TaskStatus; priority?: TaskPriority; assignee_id?: number; page: number; per_page: number }
+
+export interface TaskCreateBody {
+  project_id: number; title: string; description: string | null; status: TaskStatus; priority: TaskPriority; assignee_id: number | null; due_date: string | null;
+}
+
+export type TaskUpdateBody = Omit<TaskCreateBody, 'project_id'>;
+
+/** Project → Tasks: one step of a task's own checklist. */
+export interface Subtask { id: number; task_id: number; title: string; is_done: boolean; created_at: string }

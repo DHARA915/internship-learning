@@ -1,0 +1,94 @@
+export const PROJECT_STATUSES = ['ongoing', 'on_hold', 'completed', 'cancelled'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const PROJECT_MEMBER_ROLES = ['manager', 'member'] as const;
+export type ProjectMemberRole = (typeof PROJECT_MEMBER_ROLES)[number];
+
+/** Project → Projects: a piece of work with its own dates, status and members. */
+export interface Project {
+  id: number;
+  title: string;
+  description: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: ProjectStatus;
+  manager_ids: number[];
+  member_ids: number[];
+  member_count: number;
+  created_at: string;
+}
+
+export const TASK_STATUSES = ['todo', 'in_progress', 'review', 'done'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export const TASK_PRIORITIES = ['low', 'medium', 'high'] as const;
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
+
+/** Project → Tasks: one piece of work inside a project, with a status (the Board's fixed columns), priority, a single assignee and an optional due date. */
+export interface Task {
+  id: number;
+  project_id: number;
+  project_title: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  assignee_id: number | null;
+  assignee_name: string | null;
+  due_date: string | null;
+  subtask_count: number;
+  subtask_done_count: number;
+  created_at: string;
+}
+
+/** Project → Tasks: one step of a task's own checklist. */
+export interface Subtask {
+  id: number;
+  task_id: number;
+  title: string;
+  is_done: boolean;
+  created_at: string;
+}
+
+export const MILESTONE_STATUSES = ['pending', 'achieved', 'missed'] as const;
+export type MilestoneStatus = (typeof MILESTONE_STATUSES)[number];
+
+/** Project → Milestones: a dated checkpoint inside a project. */
+export interface Milestone {
+  id: number;
+  project_id: number;
+  project_title: string;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  status: MilestoneStatus;
+  created_at: string;
+}
+
+/** Project → Timesheets: hours an employee logged against one of a project's tasks, on one date. */
+export interface Timesheet {
+  id: number;
+  task_id: number;
+  task_title: string;
+  project_id: number;
+  project_title: string;
+  employee_id: number;
+  employee_name: string;
+  date: string;
+  hours: number;
+  note: string | null;
+  created_at: string;
+}
+
+/** Project → Dashboard: active projects, tasks, hours logged, the task-status breakdown and the lists below. Company-wide, HR only. */
+export interface ProjectDashboard {
+  today: string;
+  projects: { active: number; total: number };
+  tasks: { total: number; done: number };
+  overdue_tasks: number;
+  hours_logged: { this_month: number; total: number };
+  task_status: { status: TaskStatus; count: number }[];
+  year: { year: number; hours_by_month: { month: number; hours: number }[] };
+  upcoming_milestones: { id: number; title: string; project_title: string; due_date: string }[];
+  overdue_task_list: { id: number; title: string; project_title: string; due_date: string }[];
+}

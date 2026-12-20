@@ -1,0 +1,104 @@
+import { useMemo, useState } from 'react';
+import { SquarePen, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { useDebounce } from '@/hooks/common/useDebounce';
+import { useListFilters } from '@/hooks/common/useListFilters';
+import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { useProjects } from '@/hooks/queries/project/useProjects';
+import { useTaskMutations, useTasks, useTaskUsage } from '@/hooks/queries/project/useTasks';
+import { queryKeys } from '@/hooks/queries/queryKeys';
+import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
+import { RowActionButton } from '@/components/common/DataTable';
+import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
+import { ListPage } from '@/components/common/ListPage';
+import { Pagination } from '@/components/common/Pagination';
+import { QuickFilters } from '@/components/common/QuickFilters';
+import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
+import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
+import { STATE_LOOK } from '@/components/common/stateColors';
+import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useListValue } from '@/hooks/store/useListValue';
+import { TASK_COLUMNS, TASK_PRIMARY_COLUMN, TASK_PROJECT_COLUMN, taskFilterSections } from '../constants/task.columns';
+import { TASK_QUICK_FILTERS, TASK_STATUS } from '../constants/task.status';
+import type { Task, TaskPriority, TaskStatus } from '../types/task.types';
+import { TaskFormDialog, type TaskFormTarget } from '../components/TaskFormDialog';
+import { SubtasksPanel } from '../components/SubtasksPanel';
+
+const TASKS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
+const COLUMNS = [TASK_PROJECT_COLUMN, ...TASK_COLUMNS];
+const LIST_KEY = 'project.tasks';
+
+/** Project → Tasks: every task the viewer may see across their projects (their own, or every one for HR), moved between the Board's fixed columns. */
+export default function TasksPage() {
+  useDocumentTitle('Tasks');
+  const { can } = usePermission();
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
+  const search = useDebounce(searchText.trim(), 300);
+  const list = useListFilters(LIST_KEY, search);
+  const { filters } = list;
+  const [form, setForm] = useState<TaskFormTarget>(null);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<Task | null>(null);
+  const mutations = useTaskMutations();
+  const usage = useTaskUsage(deleting?.id ?? null);
+
+  const tasks = useTasks({
+    search: search || undefined, project_id: filters.project_id ? Number(filters.project_id) : undefined,
+    status: (filters.status as TaskStatus) || undefined, priority: (filters.priority as TaskPriority) || undefined, page: list.page, per_page: list.perPage,
+  }, can(P.task.view));
+  const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
+  const sections = useMemo(() => taskFilterSections((projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }))), [projects.data]);
+  const chips = describeFilters(sections, filters);
+  const rows = tasks.data?.data ?? [];
+  const allowed = { create: can(P.task.create), edit: can(P.task.edit), delete: can(P.task.delete) };
+
+  const remove = () => {
+    if (!deleting) return;
+    mutations.remove.mutate(deleting.id, {
+      onSuccess: () => { toast.success(`"${deleting.title}" deleted.`); setDeleting(null); setViewing(null); },
+      onError: (error) => { toast.error(error.message); setDeleting(null); },
+    });
+  };
+
+  const viewed = rows.find((row) => row.id === viewing);
+  return (
+    <ListPage<Task>
+      live={TASKS_LIVE} columnsKey="project.tasks" title="Tasks" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
+      createLabel="Create Task" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      rows={rows} loading={tasks.isPending} error={tasks.isError ? (tasks.error as Error) : null} onRetry={() => void tasks.refetch()}
+      primaryColumn={TASK_PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(task) => STATE_LOOK[TASK_STATUS[task.status].state].edge}
+      emptyTitle="No tasks found" onRowClick={(task) => setViewing(task.id)}
+      quickFilters={<QuickFilters label="Status" items={TASK_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
+      actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
+      rowActions={allowed.edit || allowed.delete ? (task) => (
+        <>
+          {allowed.edit && <RowActionButton label={`Edit ${task.title}`} onClick={() => setForm({ mode: 'edit', task })}><SquarePen /></RowActionButton>}
+          {allowed.delete && <RowActionButton tone="danger" label={`Delete ${task.title}`} onClick={() => setDeleting(task)}><Trash2 /></RowActionButton>}
+        </>
+      ) : undefined}
+      pagination={(tasks.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={tasks.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
+    >
+      <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Tasks" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); }} />
+      {viewed && (
+        <RecordDetailDialog title={viewed.title} size="xl" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
+          heading={{ title: viewed.title, subtitle: viewed.project_title, look: 'record' }}
+          facts={[
+            ...factsFromColumns([TASK_PRIMARY_COLUMN, ...TASK_COLUMNS], viewed),
+            { label: 'Description', value: viewed.description, wide: true },
+          ]}
+          actions={[
+            allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
+            allowed.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
+          ]}>
+          <SubtasksPanel taskId={viewed.id} canEdit={allowed.edit} />
+        </RecordDetailDialog>
+      )}
+      <TaskFormDialog target={form} onClose={() => setForm(null)} />
+      <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.title ?? ''}
+        loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
+        blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
+    </ListPage>
+  );
+}

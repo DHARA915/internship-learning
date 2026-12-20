@@ -15,6 +15,7 @@ const SINGLE_CONTROLS = new Set([
   'modules/payroll/submodules/dashboard/pages/PayrollDashboardPage.tsx',
   'modules/attendance/submodules/calendar/pages/AttendanceCalendarPage.tsx', 'modules/leave/submodules/calendar/pages/LeaveCalendarPage.tsx',
   'modules/recruitment/submodules/pipeline/pages/PipelinePage.tsx', 'modules/payroll/submodules/payslips/pages/GeneratePayslipPage.tsx',
+  'modules/project/submodules/board/pages/BoardPage.tsx',
   'modules/assets/submodules/assets/components/AssetItemsPanel.tsx',
   'modules/employee/submodules/policies-discipline/components/faq/FaqTagFilter.tsx', 'modules/payroll/submodules/contracts/constants/columns.tsx',
   'modules/settings/submodules/roles/pages/RolesPage.tsx', 'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
@@ -24,6 +25,8 @@ const SINGLE_CONTROLS = new Set([
   'modules/payroll/submodules/configuration/components/SalaryComponentPicker.tsx',
   // Selection ticks (a table's row / Select All boxes, a chooser's Show column ticks): they pick rows or columns, they do not enter data to save.
   'components/common/ColumnChooser/ColumnChooser.tsx', 'components/common/DataTable/DataTable.tsx',
+  // A subtask's checkbox saves immediately on click (is_done toggled), like a row's own status edit elsewhere: no multi-field form to validate.
+  'modules/project/submodules/tasks/components/SubtasksPanel.tsx',
   'modules/employee/submodules/employees/components/EmployeeCardGrid.tsx', 'modules/employee/submodules/policies-discipline/components/faq/LoadFaqsDialog.tsx',
   'modules/employee/submodules/work-schedules/components/ShiftRosterTab.tsx',
   // The field components themselves.

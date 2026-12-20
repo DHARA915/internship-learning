@@ -99,7 +99,18 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Offboarding', icon: LogOut },
   { label: 'Surveys', icon: ClipboardList },
   { label: 'Performance', icon: TrendingUp },
-  { label: 'Project', icon: Building2 },
+  {
+    label: 'Project',
+    icon: Building2,
+    children: [
+      { label: 'Dashboard', to: '/project/dashboard', permission: P.projectDashboard.view },
+      { label: 'Projects', to: '/project/projects', permission: P.project.view },
+      { label: 'Tasks', to: '/project/tasks', permission: P.task.view },
+      { label: 'Board', to: '/project/board', permission: P.task.view },
+      { label: 'Milestones', to: '/project/milestones', permission: P.milestone.view },
+      { label: 'Timesheets', to: '/project/timesheets', permission: P.timesheet.view },
+    ],
+  },
   { label: 'Tickets', icon: Headset },
   { label: 'Reports', icon: FileText },
 ];
