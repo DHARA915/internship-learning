@@ -15,6 +15,7 @@ import { PageLoader } from '@/components/common/PageLoader';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useListValue } from '@/hooks/store/useListValue';
 import { TaskFormDialog, type TaskFormTarget } from '../../tasks/components/TaskFormDialog';
 import { SubtasksPanel } from '../../tasks/components/SubtasksPanel';
 import { TASK_COLUMNS, TASK_PRIMARY_COLUMN } from '../../tasks/constants/task.columns';
@@ -31,7 +32,7 @@ export default function BoardPage() {
   const { can } = usePermission();
   const canEdit = can(P.task.edit);
   const canDelete = can(P.task.delete);
-  const [projectId, setProjectId] = useState<number | null>(null);
+  const [projectId, setProjectId] = useListValue<number | null>('project.board', 'project', null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [form, setForm] = useState<TaskFormTarget>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
@@ -39,8 +40,8 @@ export default function BoardPage() {
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
   const rows = useMemo(() => projects.data?.data ?? [], [projects.data]);
   useEffect(() => {
-    if (projectId === null && rows.length > 0) setProjectId(rows[0]!.id);
-  }, [projectId, rows]);
+    if (rows.length > 0 && (projectId === null || !rows.some((project) => project.id === projectId))) setProjectId(rows[0]!.id);
+  }, [projectId, rows, setProjectId]);
   const projectOptions = rows.map((project) => ({ value: String(project.id), label: project.title }));
 
   const tasks = useTasks({ project_id: projectId ?? undefined, page: 1, per_page: 100 }, projectId !== null && can(P.task.view));
