@@ -14,11 +14,11 @@ async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: nu
 }
 
 /**
- * Project demo data (development only): three projects covering every status and both member roles — one ongoing with a manager and
- * members, one on hold, one already completed — with tasks of every status and priority (some with subtasks), milestones of every status,
- * and a few timesheet entries logged by more than one employee, so the Projects, Tasks, Board, Milestones and Timesheets lists and the
- * role scopes ("own" for the manager, HR seeing all) have something real to show. Written only while there are no projects at all;
- * `npm run db:reset-project` clears the demo and writes it again.
+ * Project demo data (development only): four projects covering every status and both member roles — one ongoing with a manager and
+ * members, one on hold, one already completed, one cancelled — with tasks of every status and priority (some with subtasks, one
+ * overdue), milestones of every status, and timesheet entries logged by more than one employee across two different months, so the
+ * Projects, Tasks, Board, Milestones, Timesheets and Dashboard pages and the role scopes ("own" for the manager, HR seeing all) have
+ * something real to show. Written only while there are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
  */
 export async function seed(knex: Knex): Promise<void> {
   const already = await knex('projects').first('id');
@@ -73,7 +73,11 @@ export async function seed(knex: Knex): Promise<void> {
   const staging = await task(website, { title: 'Set up the staging environment', status: 'review', priority: 'medium', assignee: manager, dueDate: addDays(today(), 3) });
   await task(website, { title: 'Write the launch announcement', status: 'done', priority: 'low', assignee: employee, dueDate: addDays(today(), -2) });
   await task(website, { title: 'Audit page load speed', status: 'todo', priority: 'low', dueDate: null });
-  // A few logged entries, by more than one employee, so "own" scope (mine only) and the HR company-wide view both have something real to show.
+  // Still open past its due date, so the Dashboard's Overdue Tasks card and the Tasks list both have a real example.
+  await task(website, { title: 'Fix broken images on the contact page', status: 'todo', priority: 'high', assignee: employee, dueDate: addDays(today(), -4) });
+  // A few logged entries, by more than one employee and across two different months, so "own" scope (mine only), the HR company-wide
+  // view and the Dashboard's "Hours logged by month" chart all have something real to show.
+  await timesheet(design, employee, addDays(today(), -34), 3, 'Early research and competitor review');
   await timesheet(design, employee, addDays(today(), -3), 4, 'Wireframes and the hero section');
   await timesheet(design, employee, addDays(today(), -2), 2.5, 'Review feedback from the design lead');
   await timesheet(careers, hrExecutive, addDays(today(), -1), 3, 'Listed the sections to keep');
@@ -95,4 +99,9 @@ export async function seed(knex: Knex): Promise<void> {
     startDate: addDays(today(), -90), endDate: addDays(today(), -10), managers: [manager], members: [],
   });
   await milestone(marketing, { title: 'Campaign wrap-up report', dueDate: addDays(today(), -10), status: 'achieved' });
+
+  await project({
+    title: 'Internal Tools Revamp', description: 'Replace the internal admin tools; shelved after the Mobile App Launch took priority.', status: 'cancelled',
+    startDate: addDays(today(), -70), endDate: addDays(today(), -30), managers: [hrExecutive], members: [],
+  });
 }
