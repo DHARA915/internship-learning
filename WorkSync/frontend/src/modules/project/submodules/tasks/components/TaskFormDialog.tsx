@@ -55,7 +55,7 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
   });
 
   return (
-    <DialogContent size="xl" title={editing ? 'Update Task' : 'Create Task'}
+    <DialogContent size="md" title={editing ? 'Update Task' : 'Create Task'}
       footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         {editing ? (

@@ -46,7 +46,7 @@ function Body({ target, onClose }: { target: NonNullable<MilestoneFormTarget>; o
   });
 
   return (
-    <DialogContent size="lg" title={editing ? 'Update Milestone' : 'Create Milestone'}
+    <DialogContent size="md" title={editing ? 'Update Milestone' : 'Create Milestone'}
       footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         {editing ? (

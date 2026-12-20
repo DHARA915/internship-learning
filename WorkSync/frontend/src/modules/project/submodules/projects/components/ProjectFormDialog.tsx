@@ -52,7 +52,7 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
   });
 
   return (
-    <DialogContent size="xl" title={editing ? 'Update Project' : 'Create Project'}
+    <DialogContent size="md" title={editing ? 'Update Project' : 'Create Project'}
       footer={(<><Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button><Button onClick={() => void submit()} disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button></>)}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Website Redesign" className="sm:col-span-2" />
