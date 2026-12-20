@@ -17,7 +17,8 @@ export interface Milestone {
 
 export interface MilestonePage { data: Milestone[]; total: number; page: number; per_page: number }
 
-export interface MilestoneParams { search?: string; project_id?: number; status?: MilestoneStatus; page: number; per_page: number }
+/** `view`: "My Milestones" (own, every project you belong to) or "Team Milestones" (team, only projects you manage). */
+export interface MilestoneParams { search?: string; project_id?: number; status?: MilestoneStatus; view?: 'own' | 'team'; page: number; per_page: number }
 
 export interface MilestoneCreateBody { project_id: number; title: string; description: string | null; due_date: string | null; status: MilestoneStatus }
 

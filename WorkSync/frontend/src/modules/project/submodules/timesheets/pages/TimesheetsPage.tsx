@@ -31,7 +31,7 @@ const TAB_LABEL: Record<TimesheetView, string> = { own: 'My Timesheets', team: '
 /** Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself; a manager's Team tab adds their project's, read only). */
 export default function TimesheetsPage() {
   useDocumentTitle('Timesheets');
-  const { can } = usePermission();
+  const { can, isSuperAdmin } = usePermission();
   const list = useListFilters(LIST_KEY);
   const { filters } = list;
   const [form, setForm] = useState<TimesheetFormTarget>(null);
@@ -40,8 +40,9 @@ export default function TimesheetsPage() {
   const mutations = useTimesheetMutations();
   const usage = useTimesheetUsage(deleting?.id ?? null);
 
-  // Anyone who may manage a project (a reporting manager or HR) gets a second "Team" tab: every entry logged in a project they manage, read only.
-  const views: TimesheetView[] = can(P.project.create) ? ['own', 'team'] : ['own'];
+  // Anyone who may manage a project (a reporting manager or HR) gets a second "Team" tab: every entry logged in a project they manage,
+  // read only. The Super Admin already sees everything in one place and gets no tab split.
+  const views: TimesheetView[] = !isSuperAdmin && can(P.project.create) ? ['own', 'team'] : ['own'];
   const [chosenView, setChosenView] = useListValue<TimesheetView>(LIST_KEY, 'tab', 'own');
   const view = views.includes(chosenView) ? chosenView : 'own';
 

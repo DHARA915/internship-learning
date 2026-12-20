@@ -17,14 +17,15 @@ function base() {
 
 /**
  * "own" tab: only tasks assigned to this employee, wherever the project (an assignee's own scope). "team" tab: every task of a project
- * they manage, whoever it is assigned to — for a project's own manager to triage and assign work. HR's "all" scope reaches every task
- * company-wide regardless of the tab.
+ * they manage assigned to someone else — not their own (already on the "own" tab) — for a project's own manager to triage and assign
+ * work. HR's "all" scope reaches every task company-wide regardless of the tab.
  */
 function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
   if (ctx.scope === 'all') return query;
   const employeeId = ctx.employeeId ?? -1;
   if (view === 'team') {
-    return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = t.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager'));
+    return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = t.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager'))
+      .where((condition) => condition.whereNot('t.assignee_id', employeeId).orWhereNull('t.assignee_id'));
   }
   return query.where('t.assignee_id', employeeId);
 }

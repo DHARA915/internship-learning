@@ -10,16 +10,21 @@ function base() {
   return db('milestones as m').join('projects as p', 'p.id', 'm.project_id').select(...COLUMNS);
 }
 
-/** "own": only milestones of projects the signed-in employee is a member of (manager or plain member). */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
+/**
+ * "own" tab: every milestone of a project the viewer belongs to, manager or plain member (nothing is hidden between members — everyone
+ * sees everyone's milestones). "team" tab: narrows that to only the projects the viewer manages, for a focused view of their own
+ * project(s) — a strict subset of "own", never wider. "all" scope (HR) is unfiltered regardless of the tab.
+ */
+function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team' = 'own') {
   if (ctx.scope !== 'own') return query;
   const employeeId = ctx.employeeId ?? -1;
-  return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = m.project_id').andWhere('pm.employee_id', employeeId));
+  const member = db('project_members as pm').whereRaw('pm.project_id = m.project_id').andWhere('pm.employee_id', employeeId);
+  return query.whereExists(view === 'team' ? member.clone().andWhere('pm.role', 'manager') : member);
 }
 
 export const milestoneRepository = {
   async list(ctx: ScopeCtx, filters: MilestoneQuery): Promise<{ rows: Milestone[]; total: number }> {
-    const query = applyScope(base(), ctx);
+    const query = applyScope(base(), ctx, filters.view);
     if (filters.search) query.whereILike('m.title', escapeLike(filters.search));
     if (filters.project_id) query.where('m.project_id', filters.project_id);
     if (filters.status) query.where('m.status', filters.status);
@@ -30,9 +35,10 @@ export const milestoneRepository = {
     return { rows: rows as unknown as Milestone[], total: Number(counted[0]?.count ?? 0) };
   },
 
+  /** Opening one milestone always allows the broader "own" (project-membership) reach, whichever tab it was found from. */
   async findById(id: number, ctx?: ScopeCtx): Promise<Milestone | undefined> {
     const query = base().where('m.id', id);
-    return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Milestone | undefined>;
+    return (ctx ? applyScope(query, ctx, 'own') : query).first() as unknown as Promise<Milestone | undefined>;
   },
 
   async create(input: { project_id: number; title: string; description: string | null; due_date: string | null; status: string }, userId: number): Promise<number> {

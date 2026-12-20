@@ -165,6 +165,13 @@ describe('Tasks: rules', () => {
     expect(res.body.errors.assignee_id).toMatch(/not a member of the project/);
   });
 
+  it('refuses to assign a task to its own creator', async () => {
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send({ ...FORM, assignee_id: 7 });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.assignee_id).toMatch(/not yourself/);
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
   it('creates a task with no assignee', async () => {
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send({ ...FORM, assignee_id: undefined });
     expect(res.status).toBe(201);
@@ -270,6 +277,19 @@ describe('Subtasks', () => {
     const res = await (await allScope(EDIT)).post('/api/project/tasks/9/subtasks').send({ title: 'Wireframe' });
     expect(res.status).toBe(404);
     expect(tasks.createSubtask).not.toHaveBeenCalled();
+  });
+
+  it('a plain project member (isManager false) may still toggle a subtask, but not add or remove one', async () => {
+    projects.isManager.mockResolvedValue(false);
+    const agent = await allScope(EDIT);
+    const toggled = await agent.put('/api/project/tasks/subtasks/1').send({ is_done: true });
+    expect(toggled.status).toBe(200);
+    expect(tasks.updateSubtask).toHaveBeenCalledWith(1, { is_done: true });
+
+    expect((await agent.post('/api/project/tasks/1/subtasks').send({ title: 'Wireframe' })).status).toBe(403);
+    expect(tasks.createSubtask).not.toHaveBeenCalled();
+    expect((await agent.delete('/api/project/tasks/subtasks/1')).status).toBe(403);
+    expect(tasks.removeSubtask).not.toHaveBeenCalled();
   });
 
   it('a subtask that no longer exists answers 404', async () => {

@@ -8,6 +8,7 @@ import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useProjects } from '@/hooks/queries/project/useProjects';
 import { useTaskMutations, useTasks, useTaskUsage } from '@/hooks/queries/project/useTasks';
 import { queryKeys } from '@/hooks/queries/queryKeys';
+import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -20,14 +21,13 @@ import { STATE_LOOK } from '@/components/common/stateColors';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useListValue } from '@/hooks/store/useListValue';
-import { TASK_COLUMNS, TASK_PRIMARY_COLUMN, TASK_PROJECT_COLUMN, taskFilterSections } from '../constants/task.columns';
+import { TASK_COLUMNS, TASK_PRIMARY_COLUMN, TASK_PROJECT_COLUMN, taskFilterSections, taskStatusColumn } from '../constants/task.columns';
 import { TASK_QUICK_FILTERS, TASK_STATUS } from '../constants/task.status';
 import type { Task, TaskPriority, TaskStatus } from '../types/task.types';
 import { TaskFormDialog, type TaskFormTarget } from '../components/TaskFormDialog';
 import { SubtasksPanel } from '../components/SubtasksPanel';
 
 const TASKS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
-const COLUMNS = [TASK_PROJECT_COLUMN, ...TASK_COLUMNS];
 const LIST_KEY = 'project.tasks';
 type TaskView = 'own' | 'team';
 const TAB_LABEL: Record<TaskView, string> = { own: 'My Tasks', team: 'Team Tasks' };
@@ -39,7 +39,7 @@ const TAB_LABEL: Record<TaskView, string> = { own: 'My Tasks', team: 'Team Tasks
  */
 export default function TasksPage() {
   useDocumentTitle('Tasks');
-  const { can } = usePermission();
+  const { can, isSuperAdmin } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(LIST_KEY, search);
@@ -47,11 +47,13 @@ export default function TasksPage() {
   const [form, setForm] = useState<TaskFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<Task | null>(null);
+  const [statusAsk, setStatusAsk] = useState<{ task: Task; status: TaskStatus } | null>(null);
   const mutations = useTaskMutations();
   const usage = useTaskUsage(deleting?.id ?? null);
 
-  // Only someone who may manage a project's tasks at all (a reporting manager or HR) gets the Team tab.
-  const views: TaskView[] = can(P.task.create) ? ['own', 'team'] : ['own'];
+  // Only someone who may manage a project's tasks at all (a reporting manager or HR) gets the Team tab; the Super Admin
+  // already sees and manages everything in one place and gets no tab split at all.
+  const views: TaskView[] = !isSuperAdmin && can(P.task.create) ? ['own', 'team'] : ['own'];
   const [chosenView, setChosenView] = useListValue<TaskView>(LIST_KEY, 'tab', 'own');
   const view = views.includes(chosenView) ? chosenView : 'own';
 
@@ -63,7 +65,7 @@ export default function TasksPage() {
   const sections = useMemo(() => taskFilterSections((projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }))), [projects.data]);
   const chips = describeFilters(sections, filters);
   const rows = tasks.data?.data ?? [];
-  const allowed = { create: can(P.task.create) && view === 'team', edit: can(P.task.edit), delete: can(P.task.delete) };
+  const allowed = { create: can(P.task.create) && (isSuperAdmin || view === 'team'), edit: can(P.task.edit), delete: can(P.task.delete) };
 
   const remove = () => {
     if (!deleting) return;
@@ -72,6 +74,18 @@ export default function TasksPage() {
       onError: (error) => { toast.error(error.message); setDeleting(null); },
     });
   };
+  const confirmStatus = () => {
+    if (!statusAsk) return;
+    const { task, status } = statusAsk;
+    mutations.moveStatus.mutate({ id: task.id, status }, {
+      onSuccess: () => { toast.success(`"${task.title}" moved to ${TASK_STATUS[status].label}.`); setStatusAsk(null); },
+      onError: (error) => { toast.error(error.message); setStatusAsk(null); },
+    });
+  };
+  const columns = useMemo(
+    () => [TASK_PROJECT_COLUMN, ...TASK_COLUMNS.filter((column) => column.key !== 'status'), taskStatusColumn((task, status) => setStatusAsk({ task, status }), () => allowed.edit)],
+    [allowed.edit],
+  );
 
   const viewed = rows.find((row) => row.id === viewing);
   return (
@@ -80,7 +94,7 @@ export default function TasksPage() {
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Create Task" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={tasks.isPending} error={tasks.isError ? (tasks.error as Error) : null} onRetry={() => void tasks.refetch()}
-      primaryColumn={TASK_PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(task) => STATE_LOOK[TASK_STATUS[task.status].state].edge}
+      primaryColumn={TASK_PRIMARY_COLUMN} columns={columns} rowAccent={(task) => STATE_LOOK[TASK_STATUS[task.status].state].edge}
       emptyTitle={view === 'team' ? 'No tasks in the projects you manage yet' : 'No tasks assigned to you yet'} onRowClick={(task) => setViewing(task.id)}
       tabs={views.length > 1 && (
         <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as TaskView)} className="mb-3">
@@ -111,13 +125,15 @@ export default function TasksPage() {
             allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
             allowed.delete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
           ]}>
-          <SubtasksPanel taskId={viewed.id} canEdit={allowed.edit} />
+          <SubtasksPanel taskId={viewed.id} canToggle={allowed.edit} canManage={allowed.edit && viewed.can.edit} />
         </RecordDetailDialog>
       )}
       <TaskFormDialog target={form} onClose={() => setForm(null)} />
       <DeleteConfirmationDialog open={!!deleting} recordLabel={usage.data?.record_label ?? deleting?.title ?? ''}
         loading={usage.isPending} busy={mutations.remove.isPending} blocked={usage.data?.blocked ?? []} related={usage.data?.related ?? []}
         blockedHint={usage.data?.blocked_hint} onConfirm={remove} onOpenChange={(open) => !open && setDeleting(null)} />
+      <ActionDialog open={!!statusAsk} busy={mutations.moveStatus.isPending} onConfirm={confirmStatus} onOpenChange={(open) => !open && setStatusAsk(null)}
+        message={statusAsk ? `Move "${statusAsk.task.title}" to ${TASK_STATUS[statusAsk.status].label}?` : ''} />
     </ListPage>
   );
 }

@@ -31,9 +31,15 @@ async function findSubtaskOr404(id: number) {
   return subtask;
 }
 
-/** The chosen assignee must be one of that project's own members (manager or plain), not just any employee company-wide. */
-async function checkAssignee(projectId: number, assigneeId: number | null) {
+/**
+ * The chosen assignee must be one of that project's own members (manager or plain), not just any employee company-wide, and never the
+ * actor themselves: a task is delegated to someone else, so its own manager cannot assign it to themselves.
+ */
+async function checkAssignee(projectId: number, assigneeId: number | null, actorEmployeeId: number | null) {
   if (assigneeId === null) return;
+  if (assigneeId === actorEmployeeId) {
+    throw invalid({ assignee_id: 'Assign this task to one of the project\'s members, not yourself.' });
+  }
   if (!(await projectRepository.employeesExist([assigneeId])).has(assigneeId)) {
     throw invalid({ assignee_id: 'This employee no longer exists or is inactive. Reload and choose again.' });
   }
@@ -73,7 +79,7 @@ export const taskService = {
     if (!(await projectRepository.exists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
     await assertCanCreateIn(actor.access, input.project_id, keys.create, 'a task');
     await assertIsManagerOf(actor.access, input.project_id, 'this project');
-    await checkAssignee(input.project_id, input.assignee_id);
+    await checkAssignee(input.project_id, input.assignee_id, actor.access.employeeId);
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'task', 'create', id, { title: input.title, project_id: input.project_id });
     projectChanged();
@@ -85,7 +91,7 @@ export const taskService = {
     const task = await findOr404(id, ctx);
     await assertIsManagerOf(actor.access, task.project_id, 'this task');
     const input = taskUpdateSchema.parse(body);
-    await checkAssignee(task.project_id, input.assignee_id);
+    await checkAssignee(task.project_id, input.assignee_id, actor.access.employeeId);
     await repo.update(id, input);
     await audit(actor, 'task', 'update', id, { title: input.title });
     projectChanged();
@@ -128,9 +134,11 @@ export const taskService = {
     return repo.listSubtasks(taskId);
   },
 
+  /** Adding or removing a subtask needs the task's own project manager; any project member reaching the task may still toggle one. */
   async addSubtask(actor: Actor, taskId: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
-    await findOr404(taskId, ctx);
+    const task = await findOr404(taskId, ctx);
+    await assertIsManagerOf(actor.access, task.project_id, 'this task');
     const input = subtaskCreateSchema.parse(body);
     const id = await repo.createSubtask(taskId, input.title);
     await audit(actor, 'subtask', 'create', id, { task_id: taskId });
@@ -139,8 +147,9 @@ export const taskService = {
   },
 
   async updateSubtask(actor: Actor, id: number, body: unknown) {
-    accessService.require(actor.access, keys.edit);
+    const ctx = accessService.require(actor.access, keys.edit);
     const subtask = await findSubtaskOr404(id);
+    await findOr404(subtask.task_id, ctx);
     const input = subtaskUpdateSchema.parse(body);
     await repo.updateSubtask(id, input);
     await audit(actor, 'subtask', 'update', id, { task_id: subtask.task_id });
@@ -149,8 +158,10 @@ export const taskService = {
   },
 
   async removeSubtask(actor: Actor, id: number) {
-    accessService.require(actor.access, keys.edit);
+    const ctx = accessService.require(actor.access, keys.edit);
     const subtask = await findSubtaskOr404(id);
+    const task = await findOr404(subtask.task_id, ctx);
+    await assertIsManagerOf(actor.access, task.project_id, 'this task');
     await repo.removeSubtask(id);
     await audit(actor, 'subtask', 'delete', id, { task_id: subtask.task_id });
     projectChanged();

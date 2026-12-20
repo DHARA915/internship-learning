@@ -6,9 +6,8 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { useDraftForm } from '@/hooks/common/useDraftForm';
-import { PERMISSIONS } from '@/hooks/auth/usePermission';
-import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useProject, useProjects } from '@/hooks/queries/project/useProjects';
+import { usePermission } from '@/hooks/auth/usePermission';
+import { useProject, useProjectMemberCandidates, useProjects } from '@/hooks/queries/project/useProjects';
 import { useTaskMutations } from '@/hooks/queries/project/useTasks';
 import { TASK_PRIORITY_OPTIONS } from '../constants/task.priority';
 import { TASK_STATUS_OPTIONS } from '../constants/task.status';
@@ -47,10 +46,14 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
   const chosenProjectId = useWatch({ control, name: 'project_id' });
   const projectId = editing ? editing.project_id : (chosenProjectId ? Number(chosenProjectId) : null);
   const project = useProject(projectId);
-  const employees = usePickerEmployees(editing ? PERMISSIONS.task.edit : PERMISSIONS.task.create);
-  // The assignee must be one of that project's own members (manager or plain) — never the whole company.
+  // Every active employee, the same company-wide source the Project form's Members field uses: the real restriction is projectMemberIds
+  // below, not the viewer's own create/edit scope (a reporting manager's own scope is "own", which would otherwise return just themselves).
+  const employees = useProjectMemberCandidates(true);
+  const { employeeId } = usePermission();
+  // The assignee must be one of that project's own members (manager or plain) — never the whole company — and never the project's own
+  // manager assigning the task to themselves: a task is delegated to someone else, not kept by its creator.
   const projectMemberIds = useMemo(() => new Set([...(project.data?.manager_ids ?? []), ...(project.data?.member_ids ?? [])]), [project.data]);
-  const employeeOptions = employees.filter((employee) => projectMemberIds.has(employee.id)).map((employee) => ({ value: String(employee.id), label: employee.name }));
+  const employeeOptions = employees.filter((employee) => projectMemberIds.has(employee.id) && employee.id !== employeeId).map((employee) => ({ value: String(employee.id), label: employee.name }));
 
   const submit = handleSubmit((values) => {
     const body = {

@@ -6,11 +6,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TasksPage from '@/modules/project/submodules/tasks/pages/TasksPage';
 import type { Task } from '@/modules/project/submodules/tasks/types/task.types';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Task[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown, subtasks: [] as unknown[] }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+const state = vi.hoisted(() => ({
+  grants: {} as Record<string, string>, isSuperAdmin: false, rows: [] as Task[], list: vi.fn(), remove: vi.fn(), moveStatus: vi.fn(), live: vi.fn(), usage: undefined as unknown, subtasks: [] as unknown[],
+}));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin }),
+}));
 vi.mock('@/hooks/queries/project/useTasks', () => ({
   useTasks: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
-  useTaskMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
+  useTaskMutations: () => ({
+    create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false },
+    moveStatus: { mutate: state.moveStatus, isPending: false },
+  }),
   useTaskUsage: () => ({ data: state.usage, isPending: false }),
   useSubtasks: () => ({ data: state.subtasks, isPending: false, isError: false, refetch: vi.fn() }),
   useSubtaskMutations: () => ({ add: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
@@ -33,6 +40,7 @@ const MANAGER = { 'project.task.view': 'all', 'project.task.edit': 'all', 'proje
 beforeEach(() => {
   vi.clearAllMocks();
   state.grants = { ...MANAGER };
+  state.isSuperAdmin = false;
   state.rows = [task(), task({ id: 2, title: 'Rebuild the careers page', status: 'in_progress', priority: 'high' })];
   state.subtasks = [];
   state.usage = { record_label: 'Design the homepage', blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: 0 }] };
@@ -71,6 +79,15 @@ describe('Tasks list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
   });
 
+  it('the Super Admin has no tab split and sees Create Task without needing one', () => {
+    state.grants = { ...MANAGER, 'project.task.create': 'all' };
+    state.isSuperAdmin = true;
+    render(<TasksPage />);
+    expect(screen.queryByRole('tab', { name: /Team Tasks/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Create Task/ })).toBeInTheDocument();
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+  });
+
   it('a viewer with only the view key has no Edit or Delete', () => {
     state.grants = { 'project.task.view': 'all', 'project.project.view': 'all' };
     render(<TasksPage />);
@@ -84,6 +101,24 @@ describe('Tasks list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'in_progress' }));
     await userEvent.click(screen.getByRole('button', { name: 'In Progress' }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
+  });
+
+  it('changing the status dropdown asks for confirmation before saving, without opening the row\'s detail window', async () => {
+    render(<TasksPage />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status of Design the homepage' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'In Progress' }));
+    expect(state.moveStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Design the homepage' })).not.toBeInTheDocument();
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Design the homepage');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'OK' }));
+    expect(state.moveStatus).toHaveBeenCalledWith({ id: 1, status: 'in_progress' }, expect.anything());
+  });
+
+  it('the status dropdown is disabled without the edit key', () => {
+    state.grants = { 'project.task.view': 'all', 'project.project.view': 'all' };
+    render(<TasksPage />);
+    expect(screen.getByRole('combobox', { name: 'Status of Design the homepage' })).toBeDisabled();
   });
 
   it('Delete names the task and deletes it once confirmed', async () => {

@@ -6,11 +6,12 @@ const optionalId = id.optional().catch(undefined);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 
-/** Milestones list: search, project/status filters and paging. */
+/** Milestones list: search, project/status filters and paging. `view`: "own" (every project you belong to) or "team" (only ones you manage). */
 export const milestoneQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   project_id: optionalId,
   status: z.enum(MILESTONE_STATUSES).optional().catch(undefined),
+  view: z.enum(['own', 'team']).catch('own').default('own'),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });

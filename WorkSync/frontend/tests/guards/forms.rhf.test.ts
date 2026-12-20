@@ -18,6 +18,8 @@ const SINGLE_CONTROLS = new Set([
   'modules/project/submodules/board/pages/BoardPage.tsx',
   'modules/assets/submodules/assets/components/AssetItemsPanel.tsx',
   'modules/employee/submodules/policies-discipline/components/faq/FaqTagFilter.tsx', 'modules/payroll/submodules/contracts/constants/columns.tsx',
+  // Tasks' inline Status dropdown: the same pattern as Contracts' status column, one flag changed and confirmed on its own, not a saved form.
+  'modules/project/submodules/tasks/constants/task.columns.tsx',
   'modules/settings/submodules/roles/pages/RolesPage.tsx', 'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
   // Filter / picker controls on a page of their own (not a saved form).
   'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',

@@ -6,8 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TimesheetsPage from '@/modules/project/submodules/timesheets/pages/TimesheetsPage';
 import type { Timesheet } from '@/modules/project/submodules/timesheets/types/timesheet.types';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Timesheet[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, isSuperAdmin: false, rows: [] as Timesheet[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin }),
+}));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('@/hooks/queries/project/useTimesheets', () => ({
   useTimesheets: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -33,6 +35,7 @@ const MANAGER = { 'project.timesheet.view': 'all', 'project.timesheet.edit': 'al
 beforeEach(() => {
   vi.clearAllMocks();
   state.grants = { ...MANAGER };
+  state.isSuperAdmin = false;
   state.rows = [timesheet(), timesheet({ id: 2, task_title: 'Rebuild the careers page', employee_name: 'Ahmed Hassan', hours: 2 })];
   state.usage = { record_label: 'Design the homepage — 2027-02-15', blocked: [], related: [] };
 });
@@ -81,5 +84,20 @@ describe('Timesheets list', () => {
     await userEvent.click(screen.getByText('Design the homepage'));
     const dialog = screen.getByRole('dialog', { name: 'Design the homepage' });
     expect(within(dialog).getByText('Hannah Kim')).toBeInTheDocument();
+  });
+
+  it('a project manager gets a Team tab, asking the server for "team" once chosen', async () => {
+    state.grants = { ...MANAGER, 'project.project.create': 'own' };
+    render(<TimesheetsPage />);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    await userEvent.click(screen.getByRole('tab', { name: /Team/ }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
+  });
+
+  it('the Super Admin has no tab split', () => {
+    state.grants = { ...MANAGER, 'project.project.create': 'all' };
+    state.isSuperAdmin = true;
+    render(<TimesheetsPage />);
+    expect(screen.queryByRole('tab', { name: /Team/ })).not.toBeInTheDocument();
   });
 });

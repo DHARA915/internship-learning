@@ -22,19 +22,19 @@ beforeEach(() => { vi.clearAllMocks(); state.rows = [subtask(), subtask({ id: 2,
 
 describe('Subtasks panel', () => {
   it('shows the checklist with its done count', () => {
-    render(<SubtasksPanel taskId={1} canEdit />);
+    render(<SubtasksPanel taskId={1} canToggle canManage />);
     expect(screen.getByText('Subtasks (1/2)')).toBeInTheDocument();
     expect(screen.getByText('Wireframe the layout')).toBeInTheDocument();
   });
 
   it('ticking a subtask toggles it done', async () => {
-    render(<SubtasksPanel taskId={1} canEdit />);
+    render(<SubtasksPanel taskId={1} canToggle canManage />);
     await userEvent.click(screen.getByRole('checkbox', { name: /Mark "Wireframe the layout" done/ }));
     expect(state.update).toHaveBeenCalledWith({ id: 1, body: { is_done: true } }, expect.anything());
   });
 
   it('Add Subtask opens the form and adds it', async () => {
-    render(<SubtasksPanel taskId={1} canEdit />);
+    render(<SubtasksPanel taskId={1} canToggle canManage />);
     await userEvent.click(screen.getByRole('button', { name: /Add Subtask/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Add Subtask' });
     await userEvent.type(screen.getByLabelText(/Title/), 'Review with the design lead');
@@ -44,15 +44,25 @@ describe('Subtasks panel', () => {
   });
 
   it('deletes a subtask once confirmed', async () => {
-    render(<SubtasksPanel taskId={1} canEdit />);
+    render(<SubtasksPanel taskId={1} canToggle canManage />);
     await userEvent.click(screen.getByRole('button', { name: 'Delete Wireframe the layout' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     expect(state.remove).toHaveBeenCalledWith(1, expect.anything());
   });
 
-  it('without canEdit, the checkboxes are read-only and there is no Add or Delete', () => {
-    render(<SubtasksPanel taskId={1} canEdit={false} />);
+  it('without canToggle or canManage, the checkboxes are read-only and there is no Add or Delete', () => {
+    render(<SubtasksPanel taskId={1} canToggle={false} canManage={false} />);
     for (const checkbox of screen.getAllByRole('checkbox')) expect(checkbox).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Add Subtask/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
+  });
+
+  it('the task\'s own assignee (canToggle, not canManage) ticks a step but cannot add or delete one', async () => {
+    render(<SubtasksPanel taskId={1} canToggle canManage={false} />);
+    const checkbox = screen.getByRole('checkbox', { name: /Mark "Wireframe the layout" done/ });
+    expect(checkbox).toBeEnabled();
+    await userEvent.click(checkbox);
+    expect(state.update).toHaveBeenCalledWith({ id: 1, body: { is_done: true } }, expect.anything());
     expect(screen.queryByRole('button', { name: /Add Subtask/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
   });

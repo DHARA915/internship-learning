@@ -7,9 +7,12 @@ import { ApiError } from '@/services/http/apiError';
 import { TaskFormDialog } from '@/modules/project/submodules/tasks/components/TaskFormDialog';
 import type { Task } from '@/modules/project';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), employeeId: null as number | null }));
 vi.mock('@/hooks/queries/project/useTasks', () => ({
   useTaskMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
+}));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ employeeId: state.employeeId }),
 }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: () => ({
@@ -25,8 +28,8 @@ vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProject: (id: number | null) => ({
     data: id === 9 ? { id: 9, manager_ids: [7], member_ids: [3] } : id === 12 ? { id: 12, manager_ids: [99], member_ids: [] } : undefined,
   }),
+  useProjectMemberCandidates: () => [{ id: 3, name: 'Priya Rao' }, { id: 7, name: 'Daniel Nguyen' }],
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 3, name: 'Priya Rao' }, { id: 7, name: 'Daniel Nguyen' }] }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
@@ -36,7 +39,7 @@ const TASK: Task = {
   assignee_id: 3, assignee_name: 'Priya Rao', due_date: '2027-03-01', subtask_count: 0, subtask_done_count: 0, created_at: '', can: { edit: true, delete: true },
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); state.employeeId = null; });
 
 describe('Create task', () => {
   it('shows what is missing under each field and sends nothing', async () => {
@@ -65,6 +68,16 @@ describe('Create task', () => {
     expect(state.create).toHaveBeenCalledWith({
       project_id: 9, title: 'Design the homepage', description: null, status: 'todo', priority: 'medium', assignee_id: null, due_date: null,
     }, expect.anything());
+  });
+
+  it('the project\'s own manager is never offered as their own task\'s assignee', async () => {
+    state.employeeId = 7;
+    render(<TaskFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Website Redesign' }));
+    await userEvent.click(screen.getByRole('combobox', { name: /Assignee/ }));
+    expect(await screen.findByRole('option', { name: 'Priya Rao' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Daniel Nguyen' })).not.toBeInTheDocument();
   });
 
   it('shows the server\'s message under its field and stays open', async () => {

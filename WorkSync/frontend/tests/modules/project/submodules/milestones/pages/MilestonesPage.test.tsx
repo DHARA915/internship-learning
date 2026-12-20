@@ -6,8 +6,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MilestonesPage from '@/modules/project/submodules/milestones/pages/MilestonesPage';
 import type { Milestone } from '@/modules/project/submodules/milestones/types/milestone.types';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Milestone[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, isSuperAdmin: false, rows: [] as Milestone[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin }),
+}));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('@/hooks/queries/project/useMilestones', () => ({
   useMilestones: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -29,6 +31,7 @@ const MANAGER = { 'project.milestone.view': 'all', 'project.milestone.edit': 'al
 beforeEach(() => {
   vi.clearAllMocks();
   state.grants = { ...MANAGER };
+  state.isSuperAdmin = false;
   state.rows = [milestone(), milestone({ id: 2, title: 'Beta release', status: 'achieved' })];
   state.usage = { record_label: 'Design approved', blocked: [], related: [] };
 });
@@ -85,5 +88,20 @@ describe('Milestones list', () => {
     await userEvent.click(screen.getByText('Design approved'));
     const dialog = screen.getByRole('dialog', { name: 'Design approved' });
     expect(within(dialog).getByText('Pending')).toBeInTheDocument();
+  });
+
+  it('a project manager gets a Team Milestones tab, asking the server for "team" once chosen', async () => {
+    state.grants = { ...MANAGER, 'project.project.create': 'own' };
+    render(<MilestonesPage />);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    await userEvent.click(screen.getByRole('tab', { name: /Team Milestones/ }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
+  });
+
+  it('the Super Admin has no tab split', () => {
+    state.grants = { ...MANAGER, 'project.project.create': 'all' };
+    state.isSuperAdmin = true;
+    render(<MilestonesPage />);
+    expect(screen.queryByRole('tab', { name: /Team Milestones/ })).not.toBeInTheDocument();
   });
 });

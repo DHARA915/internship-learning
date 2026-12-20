@@ -122,7 +122,7 @@ export default function BoardPage() {
               canEdit && viewed.can.edit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
               canDelete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
             ]}>
-            <SubtasksPanel taskId={viewed.id} canEdit={canEdit} />
+            <SubtasksPanel taskId={viewed.id} canToggle={canEdit} canManage={canEdit && viewed.can.edit} />
           </RecordDetailDialog>
         );
       })()}

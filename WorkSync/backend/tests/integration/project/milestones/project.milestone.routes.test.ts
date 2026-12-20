@@ -86,6 +86,13 @@ describe('Milestones: who may do what', () => {
     expect(milestones.findById).toHaveBeenLastCalledWith(1, { scope: 'own', employeeId: 7 });
   });
 
+  it('"My Milestones" (view=own, the default) and "Team Milestones" (view=team) both reach the list', async () => {
+    await (await ownScope(VIEW)).get('/api/project/milestones');
+    expect(milestones.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'own' }));
+    await (await ownScope(VIEW)).get('/api/project/milestones?view=team');
+    expect(milestones.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'team' }));
+  });
+
   it('with "own" scope, refuses to open a milestone in a project the actor is not a member of', async () => {
     projects.isMember.mockResolvedValue(false);
     const res = await (await ownScope(CREATE)).post('/api/project/milestones').send(FORM);

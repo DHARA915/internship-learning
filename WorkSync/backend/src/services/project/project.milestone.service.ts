@@ -38,9 +38,11 @@ function withCan(actor: Actor, milestone: Milestone): Milestone & { can: { edit:
 }
 
 /**
- * Project → Milestones: a dated checkpoint inside a project. "own" scope sees every milestone of a project they are a member of — this is
- * the one place a plain member also creates something of their own: anyone in the project may add a milestone, but only its own creator
- * may edit or delete it afterwards (never the project's manager, unless they made it themselves).
+ * Project → Milestones: a dated checkpoint inside a project. "My Milestones" (own tab) sees every milestone of a project they are a
+ * member of — this is the one place a plain member also creates something of their own: anyone in the project may add a milestone, but
+ * only its own creator may edit or delete it afterwards (never the project's manager, unless they made it themselves). A project manager
+ * also gets a "Team Milestones" tab, narrowed to only the projects they manage — every milestone there, whoever created it, view only
+ * unless they are its creator.
  */
 export const milestoneService = {
   async list(actor: Actor, query: MilestoneQuery) {
