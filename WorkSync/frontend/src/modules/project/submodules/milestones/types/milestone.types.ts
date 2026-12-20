@@ -9,7 +9,10 @@ export interface Milestone {
   description: string | null;
   due_date: string | null;
   status: MilestoneStatus;
+  created_by: number | null;
   created_at: string;
+  /** Edit/delete only for this milestone's own creator — even the project's manager just views another member's milestone. */
+  can: { edit: boolean; delete: boolean };
 }
 
 export interface MilestonePage { data: Milestone[]; total: number; page: number; per_page: number }

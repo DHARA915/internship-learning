@@ -18,7 +18,7 @@ vi.mock('../../../../src/repositories/project/project.task.repository.js', () =>
   },
 }));
 vi.mock('../../../../src/repositories/project/project.project.repository.js', () => ({
-  projectRepository: { isMember: vi.fn(), exists: vi.fn(), employeesExist: vi.fn() },
+  projectRepository: { isMember: vi.fn(), exists: vi.fn(), employeesExist: vi.fn(), isManager: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -59,6 +59,7 @@ beforeEach(() => {
   tasks.list.mockResolvedValue({ rows: [TASK], total: 1 });
   tasks.findById.mockResolvedValue(TASK);
   projects.isMember.mockResolvedValue(true);
+  projects.isManager.mockResolvedValue(true);
   projects.exists.mockResolvedValue(true);
   tasks.create.mockResolvedValue(1);
   tasks.usage.mockResolvedValue({ subtaskCount: 2 });
@@ -107,10 +108,11 @@ describe('Tasks: who may do what', () => {
     expect(tasks.create).not.toHaveBeenCalled();
   });
 
-  it('with "all" scope (HR), creates a task in any project without the membership check', async () => {
-    projects.isMember.mockResolvedValue(false);
+  it('with "all" scope (as a grant), the actor\'s own membership check does not apply — but being the project\'s manager is still required', async () => {
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
     expect(res.status).toBe(201);
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope(CREATE)).post('/api/project/tasks').send(FORM)).status).toBe(403);
   });
 
   it('reports what deleting a task would affect, for the delete-confirmation dialog', async () => {
@@ -149,6 +151,13 @@ describe('Tasks: rules', () => {
     expect(res.body.errors.assignee_id).toMatch(/no longer exists or is inactive/);
   });
 
+  it('refuses an assignee who is not a member of that project', async () => {
+    projects.isMember.mockImplementation(async (_projectId, employeeId) => employeeId !== 3);
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
+    expect(res.status).toBe(422);
+    expect(res.body.errors.assignee_id).toMatch(/not a member of the project/);
+  });
+
   it('creates a task with no assignee', async () => {
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send({ ...FORM, assignee_id: undefined });
     expect(res.status).toBe(201);
@@ -169,6 +178,31 @@ describe('Tasks: rules', () => {
     expect((await (await allScope()).get('/api/project/tasks/9')).status).toBe(404);
     expect((await (await allScope()).put('/api/project/tasks/9').send(EDIT_FORM)).status).toBe(404);
     expect((await (await allScope()).delete('/api/project/tasks/9')).status).toBe(404);
+  });
+});
+
+describe('Tasks: only the project\'s own manager fully creates, edits or deletes a task', () => {
+  it('a plain project member (isManager false) is refused create, full edit and delete', async () => {
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope(CREATE)).post('/api/project/tasks').send(FORM)).status).toBe(403);
+    expect((await (await allScope(EDIT)).put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(403);
+    expect((await (await allScope(DELETE)).delete('/api/project/tasks/1')).status).toBe(403);
+    expect((await (await allScope(DELETE)).get('/api/project/tasks/1/usage')).status).toBe(403);
+    expect(tasks.create).not.toHaveBeenCalled();
+    expect(tasks.update).not.toHaveBeenCalled();
+    expect(tasks.remove).not.toHaveBeenCalled();
+  });
+
+  it('that same plain member may still move the task\'s status', async () => {
+    projects.isManager.mockResolvedValue(false);
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
+    expect(res.status).toBe(200);
+    expect(tasks.updateStatus).toHaveBeenCalledWith(1, 'in_progress');
+  });
+
+  it('the Super Admin bypasses the manager check', async () => {
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope()).put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(200);
   });
 });
 

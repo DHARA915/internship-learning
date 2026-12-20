@@ -4,7 +4,7 @@ import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { Milestone } from '../../types/project/project.types.js';
 import type { MilestoneQuery } from '../../validators/project/project.milestone.validator.js';
 
-const COLUMNS = ['m.id', 'm.project_id', 'p.title as project_title', 'm.title', 'm.description', 'm.due_date', 'm.status', 'm.created_at'];
+const COLUMNS = ['m.id', 'm.project_id', 'p.title as project_title', 'm.title', 'm.description', 'm.due_date', 'm.status', 'm.created_by', 'm.created_at'];
 
 function base() {
   return db('milestones as m').join('projects as p', 'p.id', 'm.project_id').select(...COLUMNS);

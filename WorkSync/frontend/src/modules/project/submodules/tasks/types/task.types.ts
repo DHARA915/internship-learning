@@ -16,6 +16,8 @@ export interface Task {
   subtask_count: number;
   subtask_done_count: number;
   created_at: string;
+  /** Full edit/delete only for the task's own project manager; its status still moves for every project member. */
+  can: { edit: boolean; delete: boolean };
 }
 
 export interface TaskPage { data: Task[]; total: number; page: number; per_page: number }

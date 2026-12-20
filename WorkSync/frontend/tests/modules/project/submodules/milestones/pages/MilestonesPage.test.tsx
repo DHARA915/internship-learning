@@ -21,7 +21,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const milestone = (patch: object = {}): Milestone => ({
-  id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design approved', description: null, due_date: null, status: 'pending', created_at: '2027-02-01T09:00:00Z', ...patch,
+  id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design approved', description: null, due_date: null, status: 'pending',
+  created_by: 5, created_at: '2027-02-01T09:00:00Z', can: { edit: true, delete: true }, ...patch,
 });
 const MANAGER = { 'project.milestone.view': 'all', 'project.milestone.edit': 'all', 'project.milestone.delete': 'all', 'project.project.view': 'all' };
 

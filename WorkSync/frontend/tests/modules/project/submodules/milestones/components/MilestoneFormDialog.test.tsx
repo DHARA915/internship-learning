@@ -18,7 +18,10 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const onClose = vi.fn();
-const MILESTONE: Milestone = { id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design approved', description: 'Signed off by the design lead', due_date: '2027-03-01', status: 'pending', created_at: '' };
+const MILESTONE: Milestone = {
+  id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design approved', description: 'Signed off by the design lead', due_date: '2027-03-01',
+  status: 'pending', created_by: 5, created_at: '', can: { edit: true, delete: true },
+};
 
 beforeEach(() => vi.clearAllMocks());
 

@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -6,7 +8,7 @@ import { ControlledField, FormField, setServerErrors } from '@/components/common
 import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useProjects } from '@/hooks/queries/project/useProjects';
+import { useProject, useProjects } from '@/hooks/queries/project/useProjects';
 import { useTaskMutations } from '@/hooks/queries/project/useTasks';
 import { TASK_PRIORITY_OPTIONS } from '../constants/task.priority';
 import { TASK_STATUS_OPTIONS } from '../constants/task.status';
@@ -21,7 +23,7 @@ const valuesOf = (task: Task): TaskValues => ({
   assignee_id: task.assignee_id ? String(task.assignee_id) : '', due_date: task.due_date ?? '',
 });
 
-/** Opens or edits a task inside a project. The project is fixed once chosen: it cannot be changed afterwards. */
+/** Opens or edits a task inside a project. The project is fixed once chosen: it cannot be changed afterwards. Only shown to that project's own manager. */
 export function TaskFormDialog({ target, onClose }: { target: TaskFormTarget; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
@@ -39,10 +41,16 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
 
   const mutations = useTaskMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
+  // A task can only be created in a project this person manages: the dropdown offers only those.
   const projects = useProjects({ page: 1, per_page: 100 }, !editing);
-  const projectOptions = (projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }));
+  const projectOptions = (projects.data?.data ?? []).filter((project) => project.can.edit).map((project) => ({ value: String(project.id), label: project.title }));
+  const chosenProjectId = useWatch({ control, name: 'project_id' });
+  const projectId = editing ? editing.project_id : (chosenProjectId ? Number(chosenProjectId) : null);
+  const project = useProject(projectId);
   const employees = usePickerEmployees(editing ? PERMISSIONS.task.edit : PERMISSIONS.task.create);
-  const employeeOptions = employees.map((employee) => ({ value: String(employee.id), label: employee.name }));
+  // The assignee must be one of that project's own members (manager or plain) — never the whole company.
+  const projectMemberIds = useMemo(() => new Set([...(project.data?.manager_ids ?? []), ...(project.data?.member_ids ?? [])]), [project.data]);
+  const employeeOptions = employees.filter((employee) => projectMemberIds.has(employee.id)).map((employee) => ({ value: String(employee.id), label: employee.name }));
 
   const submit = handleSubmit((values) => {
     const body = {
@@ -62,12 +70,13 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
           <FormField name="project_readonly" type="text" label="Project" value={editing.project_title} disabled className="sm:col-span-2" helperText="A task's project cannot be changed." />
         ) : (
           <ControlledField control={control} name="project_id" type="select" label="Project" required options={projectOptions} className="sm:col-span-2"
-            placeholder={projects.isPending ? 'Loading projects…' : 'Select the project'} />
+            placeholder={projects.isPending ? 'Loading projects…' : 'Select the project (one you manage)'} />
         )}
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Design the homepage" className="sm:col-span-2" />
         <ControlledField control={control} name="status" type="select" label="Status" required options={TASK_STATUS_OPTIONS} />
         <ControlledField control={control} name="priority" type="select" label="Priority" required options={TASK_PRIORITY_OPTIONS} />
-        <ControlledField control={control} name="assignee_id" type="select" label="Assignee" options={employeeOptions} placeholder="Unassigned" />
+        <ControlledField control={control} name="assignee_id" type="select" label="Assignee" options={employeeOptions} placeholder="Unassigned"
+          helperText="Only that project's own members can be assigned." />
         <ControlledField control={control} name="due_date" type="date" label="Due Date" />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />

@@ -20,7 +20,7 @@ const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider cl
 const onClose = vi.fn();
 const TIMESHEET: Timesheet = {
   id: 1, task_id: 5, task_title: 'Design the homepage', project_id: 9, project_title: 'Website Redesign',
-  employee_id: 3, employee_name: 'Hannah Kim', date: '2027-02-15', hours: 4, note: 'Wireframes', created_at: '',
+  employee_id: 3, employee_name: 'Hannah Kim', date: '2027-02-15', hours: 4, note: 'Wireframes', created_at: '', can: { edit: true, delete: true },
 };
 
 beforeEach(() => vi.clearAllMocks());

@@ -4,7 +4,8 @@ import { accessService } from '../access/access.service.js';
 import { milestoneRepository as repo } from '../../repositories/project/project.milestone.repository.js';
 import { projectRepository } from '../../repositories/project/project.project.repository.js';
 import { milestoneCreateSchema, milestoneUpdateSchema, type MilestoneQuery } from '../../validators/project/project.milestone.validator.js';
-import type { ResolvedAccess, ScopeCtx } from '../../types/access/access.types.js';
+import type { ScopeCtx } from '../../types/access/access.types.js';
+import type { Milestone } from '../../types/project/project.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { assertCanCreateIn, audit, projectChanged } from './project.shared.js';
@@ -24,16 +25,33 @@ async function mustFind(id: number) {
   return milestone;
 }
 
-/** Project → Milestones: a dated checkpoint inside a project. "own" scope sees only the milestones of projects they are a member of. */
+/** Only the milestone's own creator may change or remove it — even the project's manager just views one a member created. */
+function assertIsCreator(actor: Actor, milestone: Milestone) {
+  if (actor.access.all) return;
+  if (milestone.created_by !== actor.userId) throw AppError.forbidden('Only the person who created this milestone can change or delete it.');
+}
+
+/** Row flags: edit/delete only for the milestone's own creator. */
+function withCan(actor: Actor, milestone: Milestone): Milestone & { can: { edit: boolean; delete: boolean } } {
+  const mine = actor.access.all || milestone.created_by === actor.userId;
+  return { ...milestone, can: { edit: mine, delete: mine } };
+}
+
+/**
+ * Project → Milestones: a dated checkpoint inside a project. "own" scope sees every milestone of a project they are a member of — this is
+ * the one place a plain member also creates something of their own: anyone in the project may add a milestone, but only its own creator
+ * may edit or delete it afterwards (never the project's manager, unless they made it themselves).
+ */
 export const milestoneService = {
-  async list(access: ResolvedAccess, query: MilestoneQuery) {
-    const ctx = accessService.require(access, keys.view);
+  async list(actor: Actor, query: MilestoneQuery) {
+    const ctx = accessService.require(actor.access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
-    return { data: rows, total, page: query.page, per_page: query.per_page };
+    return { data: rows.map((row) => withCan(actor, row)), total, page: query.page, per_page: query.per_page };
   },
 
-  async get(access: ResolvedAccess, id: number) {
-    return findOr404(id, accessService.require(access, keys.view));
+  async get(actor: Actor, id: number) {
+    const milestone = await findOr404(id, accessService.require(actor.access, keys.view));
+    return withCan(actor, milestone);
   },
 
   async create(actor: Actor, body: unknown) {
@@ -44,28 +62,31 @@ export const milestoneService = {
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'milestone', 'create', id, { title: input.title, project_id: input.project_id });
     projectChanged();
-    return mustFind(id);
+    return withCan(actor, await mustFind(id));
   },
 
   async update(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
-    await findOr404(id, ctx);
+    const milestone = await findOr404(id, ctx);
+    assertIsCreator(actor, milestone);
     const input = milestoneUpdateSchema.parse(body);
     await repo.update(id, input);
     await audit(actor, 'milestone', 'update', id, { title: input.title });
     projectChanged();
-    return mustFind(id);
+    return withCan(actor, await mustFind(id));
   },
 
-  async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
-    const ctx = accessService.require(access, keys.delete);
+  async usage(actor: Actor, id: number): Promise<DeleteUsage> {
+    const ctx = accessService.require(actor.access, keys.delete);
     const milestone = await findOr404(id, ctx);
+    assertIsCreator(actor, milestone);
     return { record_label: milestone.title, blocked: [], related: [] };
   },
 
   async remove(actor: Actor, id: number) {
     const ctx = accessService.require(actor.access, keys.delete);
     const milestone = await findOr404(id, ctx);
+    assertIsCreator(actor, milestone);
     await repo.remove(id);
     await audit(actor, 'milestone', 'delete', id, { title: milestone.title });
     projectChanged();

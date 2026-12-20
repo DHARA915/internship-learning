@@ -5,9 +5,10 @@ import { projectRepository as repo } from '../../repositories/project/project.pr
 import { projectSchema, type ProjectQuery } from '../../validators/project/project.project.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
+import type { Project } from '../../types/project/project.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { audit, projectChanged } from './project.shared.js';
+import { assertIsManagerOf, audit, isManagerOf, projectChanged } from './project.shared.js';
 
 const keys = PERMISSION_KEYS.project;
 
@@ -24,57 +25,70 @@ async function mustFind(id: number) {
   return project;
 }
 
-/** The chosen managers and members must still be active employees, and one person cannot be both. */
-async function checkPeople(managerIds: number[], memberIds: number[]) {
-  const ids = [...new Set([...managerIds, ...memberIds])];
-  if (!ids.length) return;
-  const found = await repo.employeesExist(ids);
-  const missing = ids.filter((id) => !found.has(id));
+/** The chosen members must still be active employees. */
+async function checkPeople(memberIds: number[]) {
+  if (!memberIds.length) return;
+  const found = await repo.employeesExist(memberIds);
+  const missing = memberIds.filter((id) => !found.has(id));
   if (missing.length) throw invalid({ member_ids: 'One of the chosen people no longer exists or is inactive. Reload and choose again.' });
 }
 
-/** Project → Projects: a piece of work with its own dates, status and members. "own" scope sees only the projects they are a member of. */
+/** Row flags the list and the details window use to show Edit/Delete only to the project's own manager (handled per project.shared.ts). */
+async function withCan(access: ResolvedAccess, project: Project): Promise<Project & { can: { edit: boolean; delete: boolean } }> {
+  const manager = await isManagerOf(access, project.id);
+  return { ...project, can: { edit: manager, delete: manager } };
+}
+
+/**
+ * Project → Projects: a piece of work with its own dates, status and the one manager who created it. "own" view sees the projects you are a
+ * member of; a reporting manager's "direct_reports" scope additionally reaches their team's projects (the "Team" tab, never editable). Only
+ * the project's own manager may edit or delete it, whatever their system role — see this module's shared `assertIsManagerOf`.
+ */
 export const projectService = {
   async list(access: ResolvedAccess, query: ProjectQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
-    return { data: rows, total, page: query.page, per_page: query.per_page };
+    const data = await Promise.all(rows.map((row) => withCan(access, row)));
+    return { data, total, page: query.page, per_page: query.per_page };
   },
 
   async get(access: ResolvedAccess, id: number) {
-    return findOr404(id, accessService.require(access, keys.view));
+    const project = await findOr404(id, accessService.require(access, keys.view));
+    return withCan(access, project);
   },
 
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
-    const input = projectSchema.parse(body);
-    await checkPeople(input.manager_ids, input.member_ids);
-    const { title, description, start_date, end_date, status, member_ids } = input;
-    // Whoever creates the project is on it: with "own" view scope they could otherwise create a project they can never see again.
     const employeeId = actor.access.employeeId;
-    const manager_ids = employeeId && ![...input.manager_ids, ...member_ids].includes(employeeId) ? [...input.manager_ids, employeeId] : input.manager_ids;
-    const id = await repo.create({ title, description, start_date, end_date, status }, manager_ids, member_ids, actor.userId);
+    if (!employeeId) throw AppError.forbidden('The Super Admin has no employee record, so there is nothing to make the project\'s manager.');
+    const input = projectSchema.parse(body);
+    const memberIds = input.member_ids.filter((id) => id !== employeeId);
+    await checkPeople(memberIds);
+    const { title, description, start_date, end_date, status } = input;
+    const id = await repo.create({ title, description, start_date, end_date, status }, employeeId, memberIds, actor.userId);
     await audit(actor, 'project', 'create', id, { title });
     projectChanged();
-    return mustFind(id);
+    return withCan(actor.access, await mustFind(id));
   },
 
   async update(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
-    await findOr404(id, ctx);
+    const project = await findOr404(id, ctx);
+    await assertIsManagerOf(actor.access, id, 'this project');
     const input = projectSchema.parse(body);
-    await checkPeople(input.manager_ids, input.member_ids);
-    const { title, description, start_date, end_date, status, manager_ids, member_ids } = input;
-    await repo.update(id, { title, description, start_date, end_date, status }, manager_ids, member_ids);
+    const memberIds = input.member_ids.filter((memberId) => !project.manager_ids.includes(memberId));
+    await checkPeople(memberIds);
+    const { title, description, start_date, end_date, status } = input;
+    await repo.update(id, { title, description, start_date, end_date, status }, memberIds);
     await audit(actor, 'project', 'update', id, { title });
     projectChanged();
-    // Not re-checked against `ctx`'s scope: the editor may have just removed themselves from the project's members.
-    return mustFind(id);
+    return withCan(actor.access, await mustFind(id));
   },
 
   async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
     const ctx = accessService.require(access, keys.delete);
     const project = await findOr404(id, ctx);
+    await assertIsManagerOf(access, id, 'this project');
     const usage = await repo.usage(id);
     return {
       record_label: project.title,
@@ -90,6 +104,7 @@ export const projectService = {
   async remove(actor: Actor, id: number) {
     const ctx = accessService.require(actor.access, keys.delete);
     const project = await findOr404(id, ctx);
+    await assertIsManagerOf(actor.access, id, 'this project');
     await repo.remove(id);
     await audit(actor, 'project', 'delete', id, { title: project.title });
     projectChanged();

@@ -12,15 +12,22 @@ function base() {
   return db('timesheets as t').join('tasks as tk', 'tk.id', 't.task_id').join('projects as p', 'p.id', 'tk.project_id').join('employees as e', 'e.id', 't.employee_id').select(...COLUMNS);
 }
 
-/** "own": only this employee's own logged entries, whatever project they are in — cross-project totals belong to the Dashboard. */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
-  if (ctx.scope !== 'own') return query;
-  return query.where('t.employee_id', ctx.employeeId ?? -1);
+/**
+ * "own" tab: only this employee's own logged entries, whatever project they are in. "team" tab: read-only oversight of every entry logged
+ * against a task in a project they manage, excluding their own entries (already on the "own" tab).
+ */
+function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
+  if (ctx.scope === 'all') return query;
+  const employeeId = ctx.employeeId ?? -1;
+  if (view === 'team') {
+    return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = tk.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager')).whereNot('t.employee_id', employeeId);
+  }
+  return query.where('t.employee_id', employeeId);
 }
 
 export const timesheetRepository = {
   async list(ctx: ScopeCtx, filters: TimesheetQuery): Promise<{ rows: Timesheet[]; total: number }> {
-    const query = applyScope(base(), ctx);
+    const query = applyScope(base(), ctx, filters.view);
     if (filters.project_id) query.where('tk.project_id', filters.project_id);
     if (filters.task_id) query.where('t.task_id', filters.task_id);
     const [counted, rows] = await Promise.all([
@@ -32,7 +39,15 @@ export const timesheetRepository = {
 
   async findById(id: number, ctx?: ScopeCtx): Promise<Timesheet | undefined> {
     const query = base().where('t.id', id);
-    return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Timesheet | undefined>;
+    if (!ctx) return query.first() as unknown as Promise<Timesheet | undefined>;
+    // Opening one entry (unlike the list's tabs) allows either reach: the viewer's own entries, or the ones in a project they manage.
+    if (ctx.scope === 'all') return query.first() as unknown as Promise<Timesheet | undefined>;
+    const employeeId = ctx.employeeId ?? -1;
+    query.where((condition) => {
+      condition.where('t.employee_id', employeeId)
+        .orWhereExists(db('project_members as pm').whereRaw('pm.project_id = tk.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager'));
+    });
+    return query.first() as unknown as Promise<Timesheet | undefined>;
   },
 
   async create(input: { task_id: number; date: string; hours: number; note: string | null }, employeeId: number, userId: number): Promise<number> {

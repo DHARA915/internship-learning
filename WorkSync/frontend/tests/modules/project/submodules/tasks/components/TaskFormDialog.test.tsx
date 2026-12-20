@@ -12,16 +12,28 @@ vi.mock('@/hooks/queries/project/useTasks', () => ({
   useTaskMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
 }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
-  useProjects: () => ({ data: { data: [{ id: 9, title: 'Website Redesign' }, { id: 12, title: 'Mobile App Launch' }], total: 2, page: 1, per_page: 100 }, isPending: false }),
+  useProjects: () => ({
+    data: {
+      data: [
+        { id: 9, title: 'Website Redesign', manager_ids: [7], member_ids: [3], can: { edit: true, delete: true } },
+        { id: 12, title: 'Mobile App Launch', manager_ids: [99], member_ids: [], can: { edit: false, delete: false } },
+      ],
+      total: 2, page: 1, per_page: 100,
+    },
+    isPending: false,
+  }),
+  useProject: (id: number | null) => ({
+    data: id === 9 ? { id: 9, manager_ids: [7], member_ids: [3] } : id === 12 ? { id: 12, manager_ids: [99], member_ids: [] } : undefined,
+  }),
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 3, name: 'Priya Rao' }] }));
+vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 3, name: 'Priya Rao' }, { id: 7, name: 'Daniel Nguyen' }] }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const onClose = vi.fn();
 const TASK: Task = {
   id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design the homepage', description: 'New layout', status: 'todo', priority: 'medium',
-  assignee_id: 3, assignee_name: 'Priya Rao', due_date: '2027-03-01', subtask_count: 0, subtask_done_count: 0, created_at: '',
+  assignee_id: 3, assignee_name: 'Priya Rao', due_date: '2027-03-01', subtask_count: 0, subtask_done_count: 0, created_at: '', can: { edit: true, delete: true },
 };
 
 beforeEach(() => vi.clearAllMocks());
@@ -35,11 +47,20 @@ describe('Create task', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('offers the projects and sends the exact payload', async () => {
+  it('only offers projects this person manages', async () => {
+    render(<TaskFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
+    expect(await screen.findByRole('option', { name: 'Website Redesign' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Mobile App Launch' })).not.toBeInTheDocument();
+  });
+
+  it('offers only that project\'s own members as assignee, and sends the exact payload', async () => {
     render(<TaskFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText(/Title/), 'Design the homepage');
     await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'Website Redesign' }));
+    await userEvent.click(screen.getByRole('combobox', { name: /Assignee/ }));
+    expect(await screen.findByRole('option', { name: 'Priya Rao' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
       project_id: 9, title: 'Design the homepage', description: null, status: 'todo', priority: 'medium', assignee_id: null, due_date: null,

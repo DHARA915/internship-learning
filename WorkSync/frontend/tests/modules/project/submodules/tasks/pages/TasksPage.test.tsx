@@ -25,7 +25,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const task = (patch: object = {}): Task => ({
   id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design the homepage', description: null, status: 'todo', priority: 'medium',
-  assignee_id: null, assignee_name: null, due_date: null, subtask_count: 0, subtask_done_count: 0, created_at: '2027-02-01T09:00:00Z', ...patch,
+  assignee_id: null, assignee_name: null, due_date: null, subtask_count: 0, subtask_done_count: 0, created_at: '2027-02-01T09:00:00Z',
+  can: { edit: true, delete: true }, ...patch,
 });
 const MANAGER = { 'project.task.view': 'all', 'project.task.edit': 'all', 'project.task.delete': 'all', 'project.project.view': 'all' };
 

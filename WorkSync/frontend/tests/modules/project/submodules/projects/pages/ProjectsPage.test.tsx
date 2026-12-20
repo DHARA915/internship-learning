@@ -7,7 +7,10 @@ import ProjectsPage from '@/modules/project/submodules/projects/pages/ProjectsPa
 import type { Project } from '@/modules/project/submodules/projects/types/project.types';
 
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Project[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null }),
+}));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
   useProjectMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
@@ -19,7 +22,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const project = (patch: object = {}): Project => ({
-  id: 1, title: 'Website Redesign', description: null, start_date: null, end_date: null, status: 'ongoing', manager_ids: [], member_ids: [], member_count: 0, created_at: '2027-01-16T09:00:00Z', ...patch,
+  id: 1, title: 'Website Redesign', description: null, start_date: null, end_date: null, status: 'ongoing', manager_ids: [], member_ids: [], member_count: 0, created_at: '2027-01-16T09:00:00Z',
+  can: { edit: true, delete: true }, ...patch,
 });
 const MANAGER = { 'project.project.view': 'all', 'project.project.edit': 'all', 'project.project.delete': 'all' };
 

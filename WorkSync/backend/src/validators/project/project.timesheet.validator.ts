@@ -9,6 +9,7 @@ const hours = z.coerce.number({ error: 'Enter the hours' }).positive('Enter a nu
 export const timesheetQuerySchema = z.object({
   project_id: optionalId,
   task_id: optionalId,
+  view: z.enum(['own', 'team']).catch('own').default('own'),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });

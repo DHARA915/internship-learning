@@ -15,7 +15,9 @@ import { ListPage } from '@/components/common/ListPage';
 import { Pagination } from '@/components/common/Pagination';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
+import { useListValue } from '@/hooks/store/useListValue';
 import { TIMESHEET_COLUMNS, TIMESHEET_PRIMARY_COLUMN, TIMESHEET_PROJECT_COLUMN, timesheetFilterSections } from '../constants/timesheet.columns';
 import type { Timesheet } from '../types/timesheet.types';
 import { TimesheetFormDialog, type TimesheetFormTarget } from '../components/TimesheetFormDialog';
@@ -23,8 +25,10 @@ import { TimesheetFormDialog, type TimesheetFormTarget } from '../components/Tim
 const TIMESHEETS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
 const COLUMNS = [TIMESHEET_PROJECT_COLUMN, ...TIMESHEET_COLUMNS];
 const LIST_KEY = 'project.timesheets';
+type TimesheetView = 'own' | 'team';
+const TAB_LABEL: Record<TimesheetView, string> = { own: 'My Timesheets', team: 'Team' };
 
-/** Project → Timesheets: hours logged against tasks (own scope = the entries you logged yourself; HR sees everyone's). */
+/** Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself; a manager's Team tab adds their project's, read only). */
 export default function TimesheetsPage() {
   useDocumentTitle('Timesheets');
   const { can } = usePermission();
@@ -36,9 +40,14 @@ export default function TimesheetsPage() {
   const mutations = useTimesheetMutations();
   const usage = useTimesheetUsage(deleting?.id ?? null);
 
+  // Anyone who may manage a project (a reporting manager or HR) gets a second "Team" tab: every entry logged in a project they manage, read only.
+  const views: TimesheetView[] = can(P.project.create) ? ['own', 'team'] : ['own'];
+  const [chosenView, setChosenView] = useListValue<TimesheetView>(LIST_KEY, 'tab', 'own');
+  const view = views.includes(chosenView) ? chosenView : 'own';
+
   const timesheets = useTimesheets({
     project_id: filters.project_id ? Number(filters.project_id) : undefined, task_id: filters.task_id ? Number(filters.task_id) : undefined,
-    page: list.page, per_page: list.perPage,
+    view, page: list.page, per_page: list.perPage,
   }, can(P.timesheet.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
   const tasks = useTasks({ page: 1, per_page: 100 }, can(P.task.view));
@@ -64,17 +73,24 @@ export default function TimesheetsPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Timesheet>
-      live={TIMESHEETS_LIVE} columnsKey="project.timesheets" title="Timesheets" onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={TIMESHEETS_LIVE} columnsKey={`project.timesheets.${view}`} title="Timesheets" onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => list.setFilters({})}
-      createLabel="Log Time" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      createLabel="Log Time" onCreate={allowed.create && view === 'own' ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={timesheets.isPending} error={timesheets.isError ? (timesheets.error as Error) : null} onRetry={() => void timesheets.refetch()}
       primaryColumn={TIMESHEET_PRIMARY_COLUMN} columns={COLUMNS}
-      emptyTitle="No timesheet entries found" onRowClick={(timesheet) => setViewing(timesheet.id)}
+      emptyTitle={view === 'team' ? 'No hours logged in your projects yet' : 'No timesheet entries found'} onRowClick={(timesheet) => setViewing(timesheet.id)}
+      tabs={views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as TimesheetView)} className="mb-3">
+          <TabsList look="sub" aria-label="Timesheets view">
+            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (timesheet) => (
         <>
-          {allowed.edit && <RowActionButton label={`Edit entry for ${timesheet.task_title}`} onClick={() => setForm({ mode: 'edit', timesheet })}><SquarePen /></RowActionButton>}
-          {allowed.delete && <RowActionButton tone="danger" label={`Delete entry for ${timesheet.task_title}`} onClick={() => setDeleting(timesheet)}><Trash2 /></RowActionButton>}
+          {allowed.edit && timesheet.can.edit && <RowActionButton label={`Edit entry for ${timesheet.task_title}`} onClick={() => setForm({ mode: 'edit', timesheet })}><SquarePen /></RowActionButton>}
+          {allowed.delete && timesheet.can.delete && <RowActionButton tone="danger" label={`Delete entry for ${timesheet.task_title}`} onClick={() => setDeleting(timesheet)}><Trash2 /></RowActionButton>}
         </>
       ) : undefined}
       pagination={(timesheets.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={timesheets.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
@@ -88,8 +104,8 @@ export default function TimesheetsPage() {
             { label: 'Note', value: viewed.note, wide: true },
           ]}
           actions={[
-            allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', timesheet: viewed }); } },
-            allowed.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
+            allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', timesheet: viewed }); } },
+            allowed.delete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
           ]} />
       )}
       <TimesheetFormDialog target={form} onClose={() => setForm(null)} />

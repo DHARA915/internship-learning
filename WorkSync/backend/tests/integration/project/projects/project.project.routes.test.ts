@@ -11,7 +11,7 @@ vi.mock('../../../../src/repositories/auth/auth.user.repository.js', async () =>
 vi.mock('../../../../src/repositories/access/access.repository.js', async () => (await import('../../../helpers/mocks.js')).accessRepositoryMock());
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/project/project.project.repository.js', () => ({
-  projectRepository: { list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn() },
+  projectRepository: { list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(), isManager: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -24,7 +24,7 @@ const CREATE = 'project.project.create';
 const EDIT = 'project.project.edit';
 const DELETE = 'project.project.delete';
 
-async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
+async function signedIn(scope: 'all' | 'own' | 'direct_reports', ...keys: string[]) {
   const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
@@ -38,11 +38,12 @@ async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
 const allScope = (...keys: string[]) => signedIn('all', ...keys);
 const ownScope = (...keys: string[]) => signedIn('own', ...keys);
 
+// The signed-in person (employee_id 7) is this project's manager by default — most "rules" tests are about *being* the manager.
 const PROJECT = {
   id: 1, title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01',
-  status: 'ongoing' as const, manager_ids: [3], member_ids: [8], member_count: 2, created_at: '2027-01-15T09:00:00Z',
+  status: 'ongoing' as const, manager_ids: [7], member_ids: [8], member_count: 2, created_at: '2027-01-15T09:00:00Z',
 };
-const FORM = { title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01', status: 'ongoing', manager_ids: [3], member_ids: [8] };
+const FORM = { title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01', status: 'ongoing', member_ids: [8] };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,7 +51,8 @@ beforeEach(() => {
   projects.findById.mockResolvedValue(PROJECT);
   projects.create.mockResolvedValue(1);
   projects.usage.mockResolvedValue({ memberCount: 2, taskCount: 0, milestoneCount: 0 });
-  projects.employeesExist.mockResolvedValue(new Set([3, 7, 8]));
+  projects.employeesExist.mockResolvedValue(new Set([7, 8]));
+  projects.isManager.mockResolvedValue(true);
 });
 
 describe('Projects: who may do what', () => {
@@ -100,57 +102,68 @@ describe('Projects: who may do what', () => {
   });
 });
 
+describe('Projects: only the project\'s own manager edits or deletes it', () => {
+  it('holding the edit/delete key is not enough: a plain member (isManager false) is refused', async () => {
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope(EDIT)).put('/api/project/projects/1').send(FORM)).status).toBe(403);
+    expect((await (await allScope(DELETE)).delete('/api/project/projects/1')).status).toBe(403);
+    expect((await (await allScope(DELETE)).get('/api/project/projects/1/usage')).status).toBe(403);
+    expect(projects.update).not.toHaveBeenCalled();
+    expect(projects.remove).not.toHaveBeenCalled();
+  });
+
+  it('the Super Admin bypasses the manager check', async () => {
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope()).put('/api/project/projects/1').send(FORM)).status).toBe(200);
+  });
+});
+
 describe('Projects: rules', () => {
-  it('creates a project and tells open screens to reload', async () => {
+  it('creates a project and tells open screens to reload; the creator becomes its one manager, the manager field is never sent', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
     const res = await (await allScope(CREATE)).post('/api/project/projects').send(FORM);
     expect(res.status).toBe(201);
-    expect(projects.create).toHaveBeenCalledWith(
-      expect.objectContaining({ title: FORM.title }), expect.arrayContaining([3]), [8], 5,
-    );
+    expect(projects.create).toHaveBeenCalledWith(expect.objectContaining({ title: FORM.title }), 7, [8], 5);
     expect(publish).toHaveBeenCalledWith('project');
   });
 
-  it('adds the creator as a manager when "own" scope would otherwise let them create a project they can never see again', async () => {
-    const res = await (await ownScope(CREATE)).post('/api/project/projects').send({ ...FORM, manager_ids: [3], member_ids: [8] });
-    expect(res.status).toBe(201);
-    expect(projects.create).toHaveBeenCalledWith(expect.anything(), [3, 7], [8], 5);
+  it('the Super Admin (no employee record) cannot create a project — there is nobody to make its manager', async () => {
+    const user = adminUser({ id: 9, username: 'root', employee_id: null });
+    users.findByLogin.mockResolvedValue(user);
+    users.findById.mockResolvedValue(user);
+    access.expand.mockResolvedValue({ roles: [{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true }], grants: [], fields: [] });
+    const agent = request.agent(createApp());
+    await agent.post('/api/auth/login').send({ username: 'root', password: 'admin' });
+    const res = await agent.post('/api/project/projects').send(FORM);
+    expect(res.status).toBe(403);
+    expect(projects.create).not.toHaveBeenCalled();
   });
 
-  it('does not duplicate the creator when they are already a manager or member', async () => {
-    await (await ownScope(CREATE)).post('/api/project/projects').send({ ...FORM, manager_ids: [7], member_ids: [] });
-    expect(projects.create).toHaveBeenCalledWith(expect.anything(), [7], [], 5);
-    projects.create.mockClear();
-    await (await ownScope(CREATE)).post('/api/project/projects').send({ ...FORM, manager_ids: [], member_ids: [7] });
-    expect(projects.create).toHaveBeenCalledWith(expect.anything(), [], [7], 5);
+  it('drops the creator\'s own id from the member list sent (they are already the manager, never both)', async () => {
+    await (await allScope(CREATE)).post('/api/project/projects').send({ ...FORM, member_ids: [7, 8] });
+    expect(projects.create).toHaveBeenCalledWith(expect.anything(), 7, [8], 5);
   });
 
   it('refuses an end date before the start date', async () => {
-    const res = await (await allScope()).post('/api/project/projects').send({ ...FORM, start_date: '2027-05-01', end_date: '2027-04-01' });
+    const res = await (await allScope(CREATE)).post('/api/project/projects').send({ ...FORM, start_date: '2027-05-01', end_date: '2027-04-01' });
     expect(res.status).toBe(422);
     expect(res.body.errors.end_date).toMatch(/before the start date/);
     expect(projects.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a person listed as both a manager and a member', async () => {
-    const res = await (await allScope()).post('/api/project/projects').send({ ...FORM, manager_ids: [3], member_ids: [3] });
-    expect(res.status).toBe(422);
-    expect(res.body.errors.member_ids).toMatch(/either a manager or a member/);
-  });
-
-  it('refuses a manager or member who no longer exists or is inactive', async () => {
-    projects.employeesExist.mockResolvedValue(new Set([3]));
-    const res = await (await allScope()).post('/api/project/projects').send(FORM);
+  it('refuses a member who no longer exists or is inactive', async () => {
+    projects.employeesExist.mockResolvedValue(new Set([7]));
+    const res = await (await allScope(CREATE)).post('/api/project/projects').send(FORM);
     expect(res.status).toBe(422);
     expect(res.body.errors.member_ids).toMatch(/no longer exists or is inactive/);
     expect(projects.create).not.toHaveBeenCalled();
   });
 
-  it('updates a project and tells open screens to reload', async () => {
+  it('updates a project and tells open screens to reload; the manager\'s own id is never resent as a member', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
     const res = await (await allScope(EDIT)).put('/api/project/projects/1').send(FORM);
     expect(res.status).toBe(200);
-    expect(projects.update).toHaveBeenCalledWith(1, expect.objectContaining({ title: FORM.title }), [3], [8]);
+    expect(projects.update).toHaveBeenCalledWith(1, expect.objectContaining({ title: FORM.title }), [8]);
     expect(publish).toHaveBeenCalledWith('project');
   });
 
@@ -165,7 +178,7 @@ describe('Projects: rules', () => {
 
   it('a project that no longer exists answers 404 on get and update', async () => {
     projects.findById.mockResolvedValue(undefined);
-    expect((await (await allScope()).get('/api/project/projects/9')).status).toBe(404);
-    expect((await (await allScope()).put('/api/project/projects/9').send(FORM)).status).toBe(404);
+    expect((await (await allScope(VIEW)).get('/api/project/projects/9')).status).toBe(404);
+    expect((await (await allScope(EDIT)).put('/api/project/projects/9').send(FORM)).status).toBe(404);
   });
 });

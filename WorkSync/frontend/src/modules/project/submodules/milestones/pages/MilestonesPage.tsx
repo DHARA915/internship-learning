@@ -73,8 +73,8 @@ export default function MilestonesPage() {
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (milestone) => (
         <>
-          {allowed.edit && <RowActionButton label={`Edit ${milestone.title}`} onClick={() => setForm({ mode: 'edit', milestone })}><SquarePen /></RowActionButton>}
-          {allowed.delete && <RowActionButton tone="danger" label={`Delete ${milestone.title}`} onClick={() => setDeleting(milestone)}><Trash2 /></RowActionButton>}
+          {allowed.edit && milestone.can.edit && <RowActionButton label={`Edit ${milestone.title}`} onClick={() => setForm({ mode: 'edit', milestone })}><SquarePen /></RowActionButton>}
+          {allowed.delete && milestone.can.delete && <RowActionButton tone="danger" label={`Delete ${milestone.title}`} onClick={() => setDeleting(milestone)}><Trash2 /></RowActionButton>}
         </>
       ) : undefined}
       pagination={(milestones.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={milestones.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
@@ -88,8 +88,8 @@ export default function MilestonesPage() {
             { label: 'Description', value: viewed.description, wide: true },
           ]}
           actions={[
-            allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', milestone: viewed }); } },
-            allowed.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
+            allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', milestone: viewed }); } },
+            allowed.delete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
           ]} />
       )}
       <MilestoneFormDialog target={form} onClose={() => setForm(null)} />

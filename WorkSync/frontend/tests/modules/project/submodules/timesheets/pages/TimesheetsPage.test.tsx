@@ -25,7 +25,8 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const timesheet = (patch: object = {}): Timesheet => ({
   id: 1, task_id: 5, task_title: 'Design the homepage', project_id: 9, project_title: 'Website Redesign',
-  employee_id: 3, employee_name: 'Hannah Kim', date: '2027-02-15', hours: 4, note: null, created_at: '2027-02-15T09:00:00Z', ...patch,
+  employee_id: 3, employee_name: 'Hannah Kim', date: '2027-02-15', hours: 4, note: null, created_at: '2027-02-15T09:00:00Z',
+  can: { edit: true, delete: true }, ...patch,
 });
 const MANAGER = { 'project.timesheet.view': 'all', 'project.timesheet.edit': 'all', 'project.timesheet.delete': 'all', 'project.project.view': 'all', 'project.task.view': 'all' };
 

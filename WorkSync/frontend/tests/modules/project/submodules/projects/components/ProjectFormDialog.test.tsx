@@ -11,14 +11,15 @@ const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjectMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
+vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 3, name: 'Daniel Nguyen' }, { id: 8, name: 'Hannah Kim' }] }));
+vi.mock('@/hooks/queries/auth/useCurrentUser', () => ({ useCurrentUser: () => ({ data: { user: { fullName: 'Olivia Bennett' } } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
 const onClose = vi.fn();
 const PROJECT: Project = {
   id: 1, title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01',
-  status: 'ongoing', manager_ids: [3], member_ids: [8], member_count: 2, created_at: '',
+  status: 'ongoing', manager_ids: [3], member_ids: [8], member_count: 2, created_at: '', can: { edit: true, delete: true },
 };
 
 beforeEach(() => vi.clearAllMocks());
@@ -36,7 +37,7 @@ describe('Create project', () => {
     await userEvent.type(screen.getByLabelText(/Title/), 'Website Redesign');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({
-      title: 'Website Redesign', description: null, start_date: null, end_date: null, status: 'ongoing', manager_ids: [], member_ids: [],
+      title: 'Website Redesign', description: null, start_date: null, end_date: null, status: 'ongoing', member_ids: [],
     }, expect.anything());
   });
 
@@ -59,22 +60,26 @@ describe('Create project', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('offers Managers and Members pickers', () => {
+  it('shows the creator as the project\'s manager, read only, and offers a Members picker', () => {
     render(<ProjectFormDialog target={{ mode: 'create' }} onClose={onClose} />);
-    expect(screen.getByText('Managers')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Manager/)).toHaveValue('Olivia Bennett');
+    expect(screen.getByLabelText(/Manager/)).toBeDisabled();
     expect(screen.getByText('Members')).toBeInTheDocument();
+    expect(screen.queryByText('Managers')).not.toBeInTheDocument();
   });
 });
 
 describe('Edit project', () => {
-  it('opens filled in and sends the full payload', async () => {
+  it('opens filled in, shows the fixed manager, and sends the full payload without it', async () => {
     render(<ProjectFormDialog target={{ mode: 'edit', project: PROJECT }} onClose={onClose} />);
     expect(screen.getByLabelText(/Title/)).toHaveValue('Website Redesign');
     expect(screen.getByLabelText(/Description/)).toHaveValue('Refresh the site');
+    expect(screen.getByLabelText(/Manager/)).toHaveValue('Daniel Nguyen');
+    expect(screen.getByLabelText(/Manager/)).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01', status: 'ongoing', manager_ids: [3], member_ids: [8] },
+      body: { title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01', status: 'ongoing', member_ids: [8] },
     }, expect.anything());
   });
 });

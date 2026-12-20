@@ -4,9 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { ControlledField, setServerErrors } from '@/components/common/form-field';
+import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
 import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
 import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useProjectMutations } from '@/hooks/queries/project/useProjects';
 import { PROJECT_STATUS_OPTIONS } from '../constants/project.status';
@@ -15,13 +16,16 @@ import type { Project } from '../types/project.types';
 
 export type ProjectFormTarget = { mode: 'create' } | { mode: 'edit'; project: Project } | null;
 
-const empty = (): ProjectValues => ({ title: '', description: '', start_date: '', end_date: '', status: 'ongoing', manager_ids: [], member_ids: [] });
+const empty = (): ProjectValues => ({ title: '', description: '', start_date: '', end_date: '', status: 'ongoing', member_ids: [] });
 const valuesOf = (project: Project): ProjectValues => ({
   title: project.title, description: project.description ?? '', start_date: project.start_date ?? '', end_date: project.end_date ?? '', status: project.status,
-  manager_ids: project.manager_ids.map(String), member_ids: project.member_ids.map(String),
+  member_ids: project.member_ids.map(String),
 });
 
-/** Opens or edits a project: its dates, status, and who is on it (managers edit the project and its members; plain members just see it). */
+/**
+ * Opens or edits a project: its dates, status and members. The manager is never a field here — whoever creates a project becomes its one
+ * manager, fixed forever (shown read-only), and only that manager may edit the project at all; members are chosen from the whole company.
+ */
 export function ProjectFormDialog({ target, onClose }: { target: ProjectFormTarget; onClose: () => void }) {
   return (
     <Dialog open={!!target} onOpenChange={(open) => !open && onClose()}>
@@ -40,11 +44,13 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
   const mutations = useProjectMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
   const employees = usePickerEmployees(editing ? PERMISSIONS.project.edit : PERMISSIONS.project.create);
+  const me = useCurrentUser();
+  const managerName = editing ? (employees.find((employee) => employee.id === editing.manager_ids[0])?.name ?? 'Its manager') : (me.data?.user.fullName ?? 'You');
 
   const submit = handleSubmit((values) => {
     const body = {
       title: values.title.trim(), description: values.description.trim() || null, start_date: values.start_date || null, end_date: values.end_date || null,
-      status: values.status as Project['status'], manager_ids: values.manager_ids.map(Number), member_ids: values.member_ids.map(Number),
+      status: values.status as Project['status'], member_ids: values.member_ids.map(Number),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
     if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: () => { toast.success(`"${body.title}" updated.`); onClose(); }, onError: fail });
@@ -57,13 +63,10 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
       <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }} className="grid gap-4 sm:grid-cols-2">
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Website Redesign" className="sm:col-span-2" />
         <ControlledField control={control} name="status" type="select" label="Status" required options={PROJECT_STATUS_OPTIONS} />
-        <div />
+        <FormField name="manager_readonly" type="text" label="Manager" value={managerName} disabled
+          helperText={editing ? "A project's manager is fixed and cannot be changed." : 'You become this project\'s manager.'} />
         <ControlledField control={control} name="start_date" type="date" label="Start Date" />
         <ControlledField control={control} name="end_date" type="date" label="End Date" />
-        <Controller control={control} name="manager_ids" render={({ field, fieldState }) => (
-          <EmployeesField id="project-managers" label="Managers" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
-            helperText="They can edit this project and its members." />
-        )} />
         <Controller control={control} name="member_ids" render={({ field, fieldState }) => (
           <EmployeesField id="project-members" label="Members" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
             helperText="They can see this project." />

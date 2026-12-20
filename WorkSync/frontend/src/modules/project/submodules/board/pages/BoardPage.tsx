@@ -108,8 +108,8 @@ export default function BoardPage() {
             ]}
             actions={[
               next && { label: `Move to ${TASK_STATUS[next].label}`, disabled: !canEdit || mutations.moveStatus.isPending, onClick: () => moveTo(viewed, next) },
-              canEdit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
-              canDelete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
+              canEdit && viewed.can.edit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
+              canDelete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
             ]}>
             <SubtasksPanel taskId={viewed.id} canEdit={canEdit} />
           </RecordDetailDialog>

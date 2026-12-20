@@ -5,6 +5,7 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
+import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
 import { useProjectMutations, useProjects, useProjectUsage } from '@/hooks/queries/project/useProjects';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
@@ -16,6 +17,7 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useListValue } from '@/hooks/store/useListValue';
 import { PROJECT_COLUMNS, PROJECT_PRIMARY_COLUMN, projectFilterSections } from '../constants/project.columns';
@@ -25,11 +27,13 @@ import { ProjectFormDialog, type ProjectFormTarget } from '../components/Project
 
 const PROJECTS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
 const LIST_KEY = 'project.projects';
+type ProjectView = 'own' | 'team';
+const TAB_LABEL: Record<ProjectView, string> = { own: 'My Projects', team: 'Team' };
 
-/** Project → Projects: every project the viewer may see (their own, or every one for HR), with its dates, status and members. */
+/** Project → Projects: every project the viewer may see (their own, their team's as a reporting manager, or every one for HR). */
 export default function ProjectsPage() {
   useDocumentTitle('Projects');
-  const { can } = usePermission();
+  const { can, scopeOf } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(LIST_KEY, search);
@@ -39,11 +43,19 @@ export default function ProjectsPage() {
   const [deleting, setDeleting] = useState<Project | null>(null);
   const mutations = useProjectMutations();
   const usage = useProjectUsage(deleting?.id ?? null);
+  const employees = usePickerEmployees(can(P.project.view) ? P.project.view : undefined);
 
-  const projects = useProjects({ search: search || undefined, status: (filters.status as ProjectStatus) || undefined, page: list.page, per_page: list.perPage }, can(P.project.view));
+  // A reporting manager's scope reaches their team's projects too ("direct_reports"): a second "Team" tab, read only.
+  const scope = scopeOf(P.project.view);
+  const views: ProjectView[] = scope === 'direct_reports' ? ['own', 'team'] : ['own'];
+  const [chosenView, setChosenView] = useListValue<ProjectView>(LIST_KEY, 'tab', 'own');
+  const view = views.includes(chosenView) ? chosenView : 'own';
+
+  const projects = useProjects({ search: search || undefined, status: (filters.status as ProjectStatus) || undefined, view, page: list.page, per_page: list.perPage }, can(P.project.view));
   const chips = describeFilters(projectFilterSections, filters);
   const rows = projects.data?.data ?? [];
   const allowed = { create: can(P.project.create), edit: can(P.project.edit), delete: can(P.project.delete) };
+  const managerName = (project: Project) => employees.find((employee) => employee.id === project.manager_ids[0])?.name ?? 'Unknown';
 
   const remove = () => {
     if (!deleting) return;
@@ -56,18 +68,25 @@ export default function ProjectsPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Project>
-      live={PROJECTS_LIVE} columnsKey="project.projects" title="Projects" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={PROJECTS_LIVE} columnsKey={`project.projects.${view}`} title="Projects" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
-      createLabel="Create Project" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
+      createLabel="Create Project" onCreate={allowed.create && view === 'own' ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={projects.isPending} error={projects.isError ? (projects.error as Error) : null} onRetry={() => void projects.refetch()}
       primaryColumn={PROJECT_PRIMARY_COLUMN} columns={PROJECT_COLUMNS} rowAccent={(project) => STATE_LOOK[PROJECT_STATUS[project.status].state].edge}
-      emptyTitle="No projects found" onRowClick={(project) => setViewing(project.id)}
+      emptyTitle={view === 'team' ? 'Nobody on your team is on a project yet' : 'No projects found'} onRowClick={(project) => setViewing(project.id)}
+      tabs={views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as ProjectView)} className="mb-3">
+          <TabsList look="sub" aria-label="Projects view">
+            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
       quickFilters={<QuickFilters label="Status" items={PROJECT_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (project) => (
         <>
-          {allowed.edit && <RowActionButton label={`Edit ${project.title}`} onClick={() => setForm({ mode: 'edit', project })}><SquarePen /></RowActionButton>}
-          {allowed.delete && <RowActionButton tone="danger" label={`Delete ${project.title}`} onClick={() => setDeleting(project)}><Trash2 /></RowActionButton>}
+          {allowed.edit && project.can.edit && <RowActionButton label={`Edit ${project.title}`} onClick={() => setForm({ mode: 'edit', project })}><SquarePen /></RowActionButton>}
+          {allowed.delete && project.can.delete && <RowActionButton tone="danger" label={`Delete ${project.title}`} onClick={() => setDeleting(project)}><Trash2 /></RowActionButton>}
         </>
       ) : undefined}
       pagination={(projects.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={projects.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
@@ -77,12 +96,12 @@ export default function ProjectsPage() {
         <RecordDetailDialog title={viewed.title} size="xl" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={[
             ...factsFromColumns([PROJECT_PRIMARY_COLUMN, ...PROJECT_COLUMNS], viewed),
-            { label: 'Managers', value: viewed.manager_ids.length ? String(viewed.manager_ids.length) : 'No managers assigned' },
+            { label: 'Manager', value: managerName(viewed) },
             { label: 'Description', value: viewed.description, wide: true },
           ]}
           actions={[
-            allowed.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', project: viewed }); } },
-            allowed.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
+            allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', project: viewed }); } },
+            allowed.delete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
           ]} />
       )}
       <ProjectFormDialog target={form} onClose={() => setForm(null)} />

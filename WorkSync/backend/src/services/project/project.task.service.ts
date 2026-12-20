@@ -7,7 +7,8 @@ import { subtaskCreateSchema, subtaskUpdateSchema, taskCreateSchema, taskStatusS
 import type { ResolvedAccess, ScopeCtx } from '../../types/access/access.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
-import { assertCanCreateIn, audit, projectChanged } from './project.shared.js';
+import { assertCanCreateIn, assertIsManagerOf, audit, isManagerOf, projectChanged } from './project.shared.js';
+import type { Task } from '../../types/project/project.types.js';
 
 const keys = PERMISSION_KEYS.task;
 
@@ -30,24 +31,39 @@ async function findSubtaskOr404(id: number) {
   return subtask;
 }
 
-/** The chosen assignee must still be an active employee. */
-async function checkAssignee(assigneeId: number | null) {
+/** The chosen assignee must be one of that project's own members (manager or plain), not just any employee company-wide. */
+async function checkAssignee(projectId: number, assigneeId: number | null) {
   if (assigneeId === null) return;
   if (!(await projectRepository.employeesExist([assigneeId])).has(assigneeId)) {
     throw invalid({ assignee_id: 'This employee no longer exists or is inactive. Reload and choose again.' });
   }
+  if (!(await projectRepository.isMember(projectId, assigneeId))) {
+    throw invalid({ assignee_id: 'This person is not a member of the project, so the task cannot be assigned to them.' });
+  }
 }
 
-/** Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. "own" scope sees only the tasks of projects they are a member of. */
+/** Row flags: full edit/delete only for the task's own project manager; every project member may still move its status. */
+async function withCan(access: ResolvedAccess, task: Task): Promise<Task & { can: { edit: boolean; delete: boolean } }> {
+  const manager = await isManagerOf(access, task.project_id);
+  return { ...task, can: { edit: manager, delete: manager } };
+}
+
+/**
+ * Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. "own" scope sees every task of a project
+ * they are a member of; only that project's own manager fully creates, edits or deletes a task — any member may still move its status
+ * (the Board's drag, or "Move to ...") through the separate `updateStatus`, which needs no manager check.
+ */
 export const taskService = {
   async list(access: ResolvedAccess, query: TaskQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);
-    return { data: rows, total, page: query.page, per_page: query.per_page };
+    const data = await Promise.all(rows.map((row) => withCan(access, row)));
+    return { data, total, page: query.page, per_page: query.per_page };
   },
 
   async get(access: ResolvedAccess, id: number) {
-    return findOr404(id, accessService.require(access, keys.view));
+    const task = await findOr404(id, accessService.require(access, keys.view));
+    return withCan(access, task);
   },
 
   async create(actor: Actor, body: unknown) {
@@ -55,25 +71,27 @@ export const taskService = {
     const input = taskCreateSchema.parse(body);
     if (!(await projectRepository.exists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
     await assertCanCreateIn(actor.access, input.project_id, keys.create, 'a task');
-    await checkAssignee(input.assignee_id);
+    await assertIsManagerOf(actor.access, input.project_id, 'this project');
+    await checkAssignee(input.project_id, input.assignee_id);
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'task', 'create', id, { title: input.title, project_id: input.project_id });
     projectChanged();
-    return mustFind(id);
+    return withCan(actor.access, await mustFind(id));
   },
 
   async update(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
-    await findOr404(id, ctx);
+    const task = await findOr404(id, ctx);
+    await assertIsManagerOf(actor.access, task.project_id, 'this task');
     const input = taskUpdateSchema.parse(body);
-    await checkAssignee(input.assignee_id);
+    await checkAssignee(task.project_id, input.assignee_id);
     await repo.update(id, input);
     await audit(actor, 'task', 'update', id, { title: input.title });
     projectChanged();
-    return mustFind(id);
+    return withCan(actor.access, await mustFind(id));
   },
 
-  /** The Board drags a task to another column: only its status changes, nothing else the task holds is touched or resent. */
+  /** The Board drags a task to another column: only its status changes, nothing else the task holds is touched or resent. Open to any project member, not just the manager. */
   async updateStatus(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     await findOr404(id, ctx);
@@ -81,12 +99,13 @@ export const taskService = {
     await repo.updateStatus(id, input.status);
     await audit(actor, 'task', 'move', id, { status: input.status });
     projectChanged();
-    return mustFind(id);
+    return withCan(actor.access, await mustFind(id));
   },
 
   async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
     const ctx = accessService.require(access, keys.delete);
     const task = await findOr404(id, ctx);
+    await assertIsManagerOf(access, task.project_id, 'this task');
     const usage = await repo.usage(id);
     return { record_label: task.title, blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: usage.subtaskCount }] };
   },
@@ -94,6 +113,7 @@ export const taskService = {
   async remove(actor: Actor, id: number) {
     const ctx = accessService.require(actor.access, keys.delete);
     const task = await findOr404(id, ctx);
+    await assertIsManagerOf(actor.access, task.project_id, 'this task');
     await repo.remove(id);
     await audit(actor, 'task', 'delete', id, { title: task.title });
     projectChanged();

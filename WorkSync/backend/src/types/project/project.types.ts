@@ -16,6 +16,8 @@ export interface Project {
   member_ids: number[];
   member_count: number;
   created_at: string;
+  /** Edit/delete only for the project's own manager, whatever their system role. */
+  can?: { edit: boolean; delete: boolean };
 }
 
 export const TASK_STATUSES = ['todo', 'in_progress', 'review', 'done'] as const;
@@ -39,6 +41,8 @@ export interface Task {
   subtask_count: number;
   subtask_done_count: number;
   created_at: string;
+  /** Full edit/delete only for the task's own project manager; status still moves for every project member. */
+  can?: { edit: boolean; delete: boolean };
 }
 
 /** Project → Tasks: one step of a task's own checklist. */
@@ -62,7 +66,10 @@ export interface Milestone {
   description: string | null;
   due_date: string | null;
   status: MilestoneStatus;
+  created_by: number | null;
   created_at: string;
+  /** Edit/delete only for this milestone's own creator — even the project's manager just views another member's milestone. */
+  can?: { edit: boolean; delete: boolean };
 }
 
 /** Project → Timesheets: hours an employee logged against one of a project's tasks, on one date. */
@@ -78,6 +85,8 @@ export interface Timesheet {
   hours: number;
   note: string | null;
   created_at: string;
+  /** Edit/delete only for the entry's own employee — a project manager's wider view of their team's hours is read-only. */
+  can?: { edit: boolean; delete: boolean };
 }
 
 /** Project → Dashboard: active projects, tasks, hours logged, the task-status breakdown and the lists below. Company-wide, HR only. */

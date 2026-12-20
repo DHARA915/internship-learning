@@ -43,7 +43,7 @@ async function signedIn(scope: 'all' | 'own', ...keys: string[]) {
 const allScope = (...keys: string[]) => signedIn('all', ...keys);
 const ownScope = (...keys: string[]) => signedIn('own', ...keys);
 
-const MILESTONE = { id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design approved', description: null, due_date: '2027-03-01', status: 'pending' as const, created_at: '2027-02-01T09:00:00Z' };
+const MILESTONE = { id: 1, project_id: 9, project_title: 'Website Redesign', title: 'Design approved', description: null, due_date: '2027-03-01', status: 'pending' as const, created_by: 5, created_at: '2027-02-01T09:00:00Z' };
 const FORM = { project_id: 9, title: 'Design approved', description: null, due_date: '2027-03-01', status: 'pending' };
 const EDIT_FORM = { title: 'Design approved', description: null, due_date: '2027-03-01', status: 'pending' };
 

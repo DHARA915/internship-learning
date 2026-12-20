@@ -16,16 +16,24 @@ function base() {
   return db('projects as p').select(...COLUMNS);
 }
 
-/** "own": only projects the signed-in employee is a member of (manager or plain member). */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
-  if (ctx.scope !== 'own') return query;
+/**
+ * "own" tab: only projects the signed-in employee is a member of (manager or plain member). "team" tab (a reporting manager's "direct_reports"
+ * scope): projects where one of their direct reports is a member instead — their own projects stay on the "own" tab, never duplicated here.
+ */
+function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
   const employeeId = ctx.employeeId ?? -1;
+  if (view === 'team' && ctx.scope !== 'own') {
+    return query.whereExists(
+      db('project_members as pm').whereRaw('pm.project_id = p.id').whereIn('pm.employee_id', db('employee_work_info').select('employee_id').where('reporting_manager_id', employeeId)),
+    ).whereNotExists(db('project_members as pm2').whereRaw('pm2.project_id = p.id').andWhere('pm2.employee_id', employeeId));
+  }
+  if (ctx.scope === 'all') return query;
   return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
 }
 
 export const projectRepository = {
   async list(ctx: ScopeCtx, filters: ProjectQuery): Promise<{ rows: Project[]; total: number }> {
-    const query = applyScope(base(), ctx);
+    const query = applyScope(base(), ctx, filters.view);
     if (filters.search) query.whereILike('p.title', escapeLike(filters.search));
     if (filters.status) query.where('p.status', filters.status);
     const [counted, rows] = await Promise.all([
@@ -37,22 +45,35 @@ export const projectRepository = {
 
   async findById(id: number, ctx?: ScopeCtx): Promise<Project | undefined> {
     const query = base().where('p.id', id);
-    return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Project | undefined>;
+    if (!ctx) return query.first() as unknown as Promise<Project | undefined>;
+    // Opening one project (unlike the list's tabs) allows either reach: the viewer's own projects, or (with "direct_reports" scope) their team's.
+    const employeeId = ctx.employeeId ?? -1;
+    if (ctx.scope === 'all') return query.first() as unknown as Promise<Project | undefined>;
+    query.where((condition) => {
+      condition.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
+      if (ctx.scope === 'direct_reports') {
+        condition.orWhereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').whereIn('pm.employee_id', db('employee_work_info').select('employee_id').where('reporting_manager_id', employeeId)));
+      }
+    });
+    return query.first() as unknown as Promise<Project | undefined>;
   },
 
-  async create(input: { title: string; description: string | null; start_date: string | null; end_date: string | null; status: string }, managerIds: number[], memberIds: number[], userId: number): Promise<number> {
+  /** The creator is the project's one manager, fixed forever — never sent by the client, never editable afterwards. */
+  async create(input: { title: string; description: string | null; start_date: string | null; end_date: string | null; status: string }, managerId: number, memberIds: number[], userId: number): Promise<number> {
     return db.transaction(async (trx) => {
       const [created] = await trx('projects').insert({ ...input, created_by: userId }).returning('id');
       const id = created.id as number;
-      await setMembers(trx, id, managerIds, memberIds);
+      await trx('project_members').insert({ project_id: id, employee_id: managerId, role: 'manager' });
+      await setMembers(trx, id, memberIds);
       return id;
     });
   },
 
-  async update(id: number, input: { title: string; description: string | null; start_date: string | null; end_date: string | null; status: string }, managerIds: number[], memberIds: number[]): Promise<void> {
+  /** Replaces only the plain members: the manager row is never touched here (there is no path to change it). */
+  async update(id: number, input: { title: string; description: string | null; start_date: string | null; end_date: string | null; status: string }, memberIds: number[]): Promise<void> {
     await db.transaction(async (trx) => {
       await trx('projects').where({ id }).update({ ...input, updated_at: trx.fn.now() });
-      await setMembers(trx, id, managerIds, memberIds);
+      await setMembers(trx, id, memberIds);
     });
   },
 
@@ -83,11 +104,20 @@ export const projectRepository = {
   async isMember(projectId: number, employeeId: number): Promise<boolean> {
     return !!(await db('project_members').where({ project_id: projectId, employee_id: employeeId }).first('id'));
   },
+
+  /** Whether this employee is specifically the project's manager (not just a plain member) — the project itself, and its tasks, can only be fully edited or deleted by this person. */
+  async isManager(projectId: number, employeeId: number): Promise<boolean> {
+    return !!(await db('project_members').where({ project_id: projectId, employee_id: employeeId, role: 'manager' }).first('id'));
+  },
+
+  /** Every project id this employee manages — used to widen a manager's view into their project's tasks, milestones and timesheets. */
+  async managedProjectIds(employeeId: number): Promise<number[]> {
+    return (await db('project_members').where({ employee_id: employeeId, role: 'manager' }).pluck('project_id')) as number[];
+  },
 };
 
-/** Replaces a project's members (managers and plain members) in one go: delete-all-then-insert, inside the caller's transaction. */
-async function setMembers(trx: Knex.Transaction, projectId: number, managerIds: number[], memberIds: number[]): Promise<void> {
-  await trx('project_members').where({ project_id: projectId }).delete();
-  const rows = [...managerIds.map((employee_id) => ({ project_id: projectId, employee_id, role: 'manager' })), ...memberIds.map((employee_id) => ({ project_id: projectId, employee_id, role: 'member' }))];
-  if (rows.length) await trx('project_members').insert(rows);
+/** Replaces a project's plain members in one go (never its manager row): delete-all-then-insert, inside the caller's transaction. */
+async function setMembers(trx: Knex.Transaction, projectId: number, memberIds: number[]): Promise<void> {
+  await trx('project_members').where({ project_id: projectId, role: 'member' }).delete();
+  if (memberIds.length) await trx('project_members').insert(memberIds.map((employee_id) => ({ project_id: projectId, employee_id, role: 'member' })));
 }

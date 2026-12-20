@@ -3,11 +3,11 @@ import { grant, moduleHelpers, type ModuleDef } from '../permission.types.js';
 const { features, feature, keysOf } = moduleHelpers('project');
 
 // Rows of the role editor, in sidebar order. Each submodule adds its own rows here as it is built.
-feature('Dashboard', 'dashboard', 'Project Dashboard (active projects, tasks, hours logged, upcoming milestones)', ['view']);
-feature('Project', 'project', 'Projects (own = projects you are a member of; a manager also edits its members)', ['view', 'create', 'edit', 'delete']);
+feature('Dashboard', 'dashboard', 'Project Dashboard (company-wide; HR only, same as before)', ['view']);
+feature('Project', 'project', 'Projects (own = projects you are a member of; only its manager edits or deletes it)', ['view', 'create', 'edit', 'delete']);
 feature('Tasks', 'task', 'Tasks and Subtasks (own = tasks in the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
 feature('Milestones', 'milestone', 'Milestones (own = milestones of the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
-feature('Timesheets', 'timesheet', 'Timesheets (own = your own logged hours; HR sees and manages everyone\'s)', ['view', 'create', 'edit', 'delete']);
+feature('Timesheets', 'timesheet', 'Timesheets (own = your own logged hours, plus a manager also views their project\'s)', ['view', 'create', 'edit', 'delete']);
 
 /** Typed keys used by routes and services, e.g. PROJECT_KEYS.project.create → 'project.project.create'. */
 const PROJECT_KEYS = {
@@ -19,21 +19,37 @@ const PROJECT_KEYS = {
 } as const;
 
 /**
- * Project data belongs to its members, not the whole company, so an ordinary employee only sees projects they are a member of ("own": filtered by
- * `project_members`). A reporting manager also opens and edits projects for their team (still "own": the projects they are a member of, as manager or not).
- * HR executive and HR manager see and manage every project company-wide ("all"); HR manager and Admin also delete.
+ * This module is handled mainly by a project's own manager and the plain members on it — the permission grants below are deliberately the
+ * same shape for every role (reporting manager and HR alike); what sets a role apart is whether it may create a project at all and whether
+ * its view reaches beyond its own projects. Who may do what INSIDE a project it already reaches is decided in the service layer by the
+ * person's row in `project_members` (`role`: 'manager' or 'member'), not by their system role — see `project.shared.ts`'s `assertIsManager`.
  *
- * Tasks (and their subtasks, which take the same key) are day-to-day work, not administration: every member of a project — plain employee included —
- * may create and edit its tasks, add subtasks and tick them off. Deleting a task is a bigger step, left to a reporting manager or above.
- * Milestones follow the Project tier instead: planning checkpoints for a project, not day-to-day work, so a plain employee only views them.
+ * Projects: creating one is reserved for a reporting manager, an HR executive or an HR manager — never a plain employee. Whoever creates a
+ * project becomes its one manager, fixed forever (the form never offers to add a co-manager or hand it to someone else); members are chosen
+ * from the whole company and stay freely editable by the manager. Every grant below is "own" (a project you are a member of, manager or
+ * plain member), because the service layer narrows "edit/delete" further to the manager's own row: a plain member — including an HR
+ * executive or manager who was only added as a member — can never edit or delete the project record, only view it. HR's view still reaches
+ * "all" company-wide; its create/edit/delete rights are deliberately the same "own" shape as everyone else's, so HR must be a project's
+ * member to act on it, same as a reporting manager — the one place in the whole app HR has no blanket administrative override.
  *
- * Timesheets: "own" always means "the entries I logged myself" (scoped by `employee_id`, not project membership) — an employee and a reporting
- * manager see and manage only their own logged hours, whatever project they are in; cross-project totals belong to the Dashboard, not this list.
- * HR holds "all" scope for company-wide correction and oversight.
+ * Tasks: day-to-day work. The project's manager creates, fully edits and deletes its tasks, and only assigns them to that project's own
+ * members (never the whole company); the assignee list is built from `project_members`, checked again on save. Any project member — plain
+ * employee included — may change a task's status (the Board's drag, or "Move to ...") through the dedicated `PUT /tasks/:id/status`
+ * endpoint, which is why "edit" stays granted at "own" to an employee too: the service only requires the stricter "I am this project's
+ * manager" rule for the full edit/delete routes, never for the status-only one. An employee holds no "create"/"delete" grant at all.
  *
- * Dashboard: company-wide operational overview for HR only (no "own" grant, so there is no view toggle, same as the Recruitment dashboard) —
- * every number on it (active projects, tasks, overdue tasks, hours logged) is already visible per-project on the other pages; the Dashboard
- * just totals them for HR, not a second personal view of data an employee or manager already sees in Projects/Tasks/Milestones/Timesheets.
+ * Milestones: the one place a plain member also creates something of their own. Any project member may add their own milestone; everyone
+ * in the project views every milestone (nothing here is hidden between members); but only the milestone's own creator may edit or delete
+ * it — the project's manager sees a member's milestone like everyone else, view only, never editing or removing it for them.
+ *
+ * Timesheets: "own" still means "the entries I logged myself" first — full CRUD, scoped by `employee_id`, in any project. On top of that,
+ * the project's manager additionally VIEWS (never edits or deletes) every entry logged against a task in a project they manage, for
+ * oversight of their team's hours; that widened view comes from the same "own" grant (the repository's own query decides it, the way
+ * `assertCanCreateIn` already works elsewhere in this module), not a new scope.
+ *
+ * Dashboard: deliberately UNCHANGED by this redesign — still HR only, company-wide, no own/team split. The service has no scope
+ * filtering at all, so granting this key to employee/reporting_manager would leak every project's company-wide numbers to them;
+ * an own/team/all Dashboard rework (one per role, like Leave/Assets) is a separate, not-yet-built piece of work.
  */
 export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   key: 'project',
@@ -41,9 +57,21 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   features,
   keys: PROJECT_KEYS,
   defaultGrants: {
-    employee: grant('own', [...keysOf('project', ['view']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view']), ...keysOf('timesheet')]),
-    reporting_manager: grant('own', [...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
-    hr_executive: grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view', 'create', 'edit']), ...keysOf('task', ['view', 'create', 'edit']), ...keysOf('milestone', ['view', 'create', 'edit']), ...keysOf('timesheet', ['view', 'create', 'edit'])]),
-    hr_manager: grant('all', [...keysOf('dashboard'), ...keysOf('project'), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
+    employee: grant('own', [
+      ...keysOf('project', ['view']), ...keysOf('task', ['view', 'edit']),
+      ...keysOf('milestone'), ...keysOf('timesheet'),
+    ]),
+    reporting_manager: {
+      ...grant('direct_reports', [...keysOf('project', ['view'])]),
+      ...grant('own', [...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
+    },
+    hr_executive: {
+      ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),
+      ...grant('own', [...keysOf('project', ['create', 'edit']), ...keysOf('task', ['create', 'edit']), ...keysOf('milestone', ['create', 'edit']), ...keysOf('timesheet', ['create', 'edit'])]),
+    },
+    hr_manager: {
+      ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),
+      ...grant('own', [...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task', ['create', 'edit', 'delete']), ...keysOf('milestone', ['create', 'edit', 'delete']), ...keysOf('timesheet', ['create', 'edit', 'delete'])]),
+    },
   },
 };

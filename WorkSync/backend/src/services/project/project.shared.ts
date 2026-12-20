@@ -24,3 +24,23 @@ export async function assertCanCreateIn(access: ResolvedAccess, projectId: numbe
     throw AppError.forbidden(`You are not a member of that project, so you cannot add ${noun} to it.`);
   }
 }
+
+/**
+ * This module is handled mainly by a project's own manager: editing or deleting the project itself, and fully editing or deleting its
+ * tasks (not just moving a task's status), is reserved for the one person who is that project's manager — never a plain member, whatever
+ * their system role, and the Super Admin excepted. `noun` names what is being changed, e.g. "this project" or "this task".
+ */
+export async function assertIsManagerOf(access: ResolvedAccess, projectId: number, noun: string): Promise<void> {
+  if (access.all) return;
+  const employeeId = access.employeeId;
+  if (!employeeId || !(await projectRepository.isManager(projectId, employeeId))) {
+    throw AppError.forbidden(`Only ${noun}'s manager can do that.`);
+  }
+}
+
+/** Whether this employee may only view (never edit or delete) a record whose per-row rights depend on being its project's manager. */
+export async function isManagerOf(access: ResolvedAccess, projectId: number): Promise<boolean> {
+  if (access.all) return true;
+  const employeeId = access.employeeId;
+  return !!employeeId && projectRepository.isManager(projectId, employeeId);
+}
