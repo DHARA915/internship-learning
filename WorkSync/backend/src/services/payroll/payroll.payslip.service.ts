@@ -56,8 +56,8 @@ export const payslipService = {
   async get(access: ResolvedAccess, id: number): Promise<PayslipDetail> {
     const ctx = accessService.require(access, keys.view);
     const row = await repo.findById(id);
-    // A person who only sees their own pay never sees a draft: it does not exist for them yet.
-    if (!row || (ctx.scope === 'own' && row.status === 'draft')) throw AppError.notFound(NOT_FOUND);
+    // Nobody sees their own draft (employee, manager or HR): it does not exist for them until it is confirmed.
+    if (!row || (row.status === 'draft' && (ctx.scope === 'own' || row.employee_id === access.employeeId))) throw AppError.notFound(NOT_FOUND);
     await accessService.requireReach(access, keys.view, [row.employee_id]);
     await accessService.preloadRanks([row.employee_id]);
     return { ...(row as unknown as PayslipDetail), lines: await repo.linesOf(id), can: canOf(access, row) };

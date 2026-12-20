@@ -116,6 +116,17 @@ describe('/api/contracts', () => {
     }), { scope: 'all', employeeId: null });
   });
 
+  it('HR can ask for My Contracts (view=own) and for everyone else\'s (view=team); anything else is ignored', async () => {
+    repo.list.mockResolvedValue({ rows: [], total: 0 });
+    const agent = await signedIn();
+    await agent.get('/api/contracts?view=own');
+    expect(repo.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }), expect.anything());
+    await agent.get('/api/contracts?view=team');
+    expect(repo.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }), expect.anything());
+    await agent.get('/api/contracts?view=all');
+    expect(repo.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ view: expect.anything() }), expect.anything());
+  });
+
   it('rejects bad filter values', async () => {
     const agent = await signedIn();
     expect((await agent.get('/api/contracts?contract_status=draft,nope')).status).toBe(422);

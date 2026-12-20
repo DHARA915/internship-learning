@@ -93,6 +93,26 @@ describe('/api/payroll/payslips', () => {
     expect((await agent.get(`${URL}/1`)).status).toBe(200);
   });
 
+  it('HR can ask for My Payslips (view=own) and for everyone else\'s (view=team); anything else is ignored', async () => {
+    const agent = await signedIn('all', key('view'));
+    await agent.get(`${URL}?view=own`);
+    expect(repo.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }), expect.objectContaining({ scope: 'all' }));
+    await agent.get(`${URL}?view=team`);
+    expect(repo.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }), expect.objectContaining({ scope: 'all' }));
+    await agent.get(`${URL}?view=everyone`);
+    expect(repo.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ view: expect.anything() }), expect.anything());
+  });
+
+  it('HR never reads their own draft (it is not theirs until it is confirmed) but opens other people\'s', async () => {
+    const agent = await signedIn('all', key('view'));
+    repo.findById.mockResolvedValue({ ...ROW, employee_id: 7, status: 'draft' });
+    expect((await agent.get(`${URL}/1`)).status).toBe(404);
+    repo.findById.mockResolvedValue({ ...ROW, employee_id: 3, status: 'draft' });
+    expect((await agent.get(`${URL}/1`)).status).toBe(200);
+    repo.findById.mockResolvedValue({ ...ROW, employee_id: 7, status: 'paid', paid_on: '2026-12-02' });
+    expect((await agent.get(`${URL}/1`)).status).toBe(200);
+  });
+
   it('an employee cannot open someone else\'s payslip', async () => {
     inScope.mockResolvedValue(false);
     repo.findById.mockResolvedValue({ ...ROW, employee_id: 3, status: 'paid', paid_on: '2026-12-02' });

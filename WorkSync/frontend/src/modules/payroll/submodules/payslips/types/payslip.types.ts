@@ -25,7 +25,7 @@ export interface PayslipDetail extends Payslip {
 }
 
 export interface PayslipPage { data: Payslip[]; total: number; page: number; per_page: number }
-export interface PayslipParams { search?: string; ids?: string; status?: string; month?: string; employee_id?: number; page?: number; per_page?: number; sort?: string; order?: 'asc' | 'desc' }
+export interface PayslipParams { view?: 'own' | 'team'; search?: string; ids?: string; status?: string; month?: string; employee_id?: number; page?: number; per_page?: number; sort?: string; order?: 'asc' | 'desc' }
 
 export type GenerateOutcome = 'create' | 'refresh' | 'skip';
 /** How the employee's month went, counted over the days inside their contract (overtime in minutes). */

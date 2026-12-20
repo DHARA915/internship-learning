@@ -26,8 +26,11 @@ import { PAYSLIP_COLUMNS, PAYSLIP_PRIMARY_COLUMN, payslipFilterSections } from '
 import { payslipService } from '../services/payslip.service';
 import type { BulkResult, Payslip } from '../types/payslip.types';
 import { useListValue } from '@/hooks/store/useListValue';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const LIST_KEY = 'payroll.payslips';
+type PayslipView = 'own' | 'team';
+const VIEW_LABEL: Record<PayslipView, string> = { team: 'All Payslips', own: 'My Payslips' };
 
 type Confirm = { kind: 'confirm' | 'delete'; rows: Payslip[] } | null;
 const PAYROLL_LIVE = { topic: LIVE_TOPICS.payroll, queryKey: queryKeys.payroll.all } as const;
@@ -38,22 +41,30 @@ const PAYROLL_LIVE = { topic: LIVE_TOPICS.payroll, queryKey: queryKeys.payroll.a
  */
 export default function PayslipListPage() {
   const navigate = useNavigate();
-  const { can } = usePermission();
-  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
+  const { can, scopeOf, employeeId } = usePermission();
+  // HR (a scope that reaches other people) is also an employee: All Payslips (everyone else's) and My Payslips (their own, confirmed and paid only, nothing to change).
+  const scope = scopeOf(P.payslip.view);
+  const views: PayslipView[] = employeeId !== null && scope !== null && scope !== 'own' ? ['team', 'own'] : [];
+  const [chosenView, setChosenView] = useListValue<PayslipView>(LIST_KEY, 'tab', 'team');
+  const view: PayslipView | undefined = views.length ? (views.includes(chosenView) ? chosenView : views[0]) : undefined;
+  const listKey = view ? `${LIST_KEY}.${view}` : LIST_KEY;
+  // Your own pay (an employee's list, or My Payslips) never has a draft: nobody sees a payslip of theirs before it is confirmed.
+  const ownPay = scope === 'own' || view === 'own';
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(LIST_KEY, search);
+  const list = useListFilters(listKey, search);
   const { filters } = list;
-  const [sort, setSort] = useListValue<{ key: string; order: 'asc' | 'desc' }>(LIST_KEY, 'sort', { key: 'period_start', order: 'desc' });
+  const [sort, setSort] = useListValue<{ key: string; order: 'asc' | 'desc' }>(listKey, 'sort', { key: 'period_start', order: 'desc' });
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [paying, setPaying] = useState<number[] | null>(null);
   const mutations = usePayslipMutations();
 
   const payslips = usePayslips({
     search: search || undefined, status: filters.status || undefined, month: filters.month || undefined, employee_id: filters.employee_id ? Number(filters.employee_id) : undefined,
-    page: list.page, per_page: list.perPage, sort: sort.key, order: sort.order,
+    view, page: list.page, per_page: list.perPage, sort: sort.key, order: sort.order,
   }, can(P.payslip.view));
   const { data: lookups } = useScopedLookups(can(P.payslip.create) ? P.payslip.create : undefined);
-  const sections = payslipFilterSections(lookups?.employees);
+  const sections = payslipFilterSections(ownPay ? [] : lookups?.employees);
   const chips = describeFilters(sections, filters);
   const rows = payslips.data?.data ?? [];
   const selection = useRowSelection(rows, (row) => row.can.confirm || row.can.pay || row.can.delete);
@@ -86,13 +97,13 @@ export default function PayslipListPage() {
       live={PAYROLL_LIVE} columnsKey="payroll.payslips" hiddenColumns={['period', 'department', 'loss_of_pay', 'wage_type']}
       title="Payslips" searchText={searchText} onSearch={(text) => { setSearchText(text); selection.clear(); }} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={list.removeFilter} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
-      createLabel="Generate" onCreate={can(P.payslip.create) ? () => navigate(paths.payroll.generatePayslips()) : undefined}
+      createLabel="Generate" onCreate={can(P.payslip.create) && view !== 'own' ? () => navigate(paths.payroll.generatePayslips()) : undefined}
       rows={rows} loading={payslips.isPending} error={payslips.isError ? (payslips.error as Error) : null} onRetry={() => void payslips.refetch()}
       primaryColumn={PAYSLIP_PRIMARY_COLUMN} columns={PAYSLIP_COLUMNS} rowAccent={(row) => PAYSLIP_STATUS[row.status].edge}
       sort={sort} onSort={(key) => setSort((previous) => ({ key, order: previous.key === key && previous.order === 'asc' ? 'desc' : 'asc' }))}
-      emptyTitle={can(P.payslip.create) ? 'No payslips found. Use Generate to make the payslips of a finished month.' : 'No payslips yet. They appear here once HR has confirmed them.'}
+      emptyTitle={ownPay ? 'No payslips yet. They appear here once HR has confirmed them.' : can(P.payslip.create) ? 'No payslips found. Use Generate to make the payslips of a finished month.' : 'No payslips yet. They appear here once HR has confirmed them.'}
       onRowClick={(row) => navigate(paths.payroll.payslip(row.id))}
-      quickFilters={<QuickFilters label="Status" items={PAYSLIP_STATUS_CHIPS} values={filters} onToggle={(key, value) => { list.toggleFilter(key, value); selection.clear(); }} />}
+      quickFilters={<QuickFilters label="Status" items={ownPay ? PAYSLIP_STATUS_CHIPS.filter((chip) => chip.value !== 'draft') : PAYSLIP_STATUS_CHIPS} values={filters} onToggle={(key, value) => { list.toggleFilter(key, value); selection.clear(); }} />}
       selectionBar={canDecide && (
         <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
           {slots.confirm && <Button size="sm" className="h-[34px]" onClick={() => setConfirm({ kind: 'confirm', rows: selection.pickedRows })}>Confirm Selected</Button>}
@@ -110,6 +121,13 @@ export default function PayslipListPage() {
           {slots.delete && (row.can.delete ? <RowActionButton tone="danger" label={`Delete ${row.employee_name}'s payslip`} onClick={() => setConfirm({ kind: 'delete', rows: [row] })}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
         </>
       ) : undefined}
+      tabs={views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => { setChosenView(tabValue as PayslipView); selection.clear(); }} className="mb-3">
+          <TabsList look="sub" aria-label="Payslips view">
+            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{VIEW_LABEL[tabView]}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
       pagination={(payslips.data?.total ?? 0) > 0 && <Pagination page={list.page} perPage={list.perPage} total={payslips.data?.total ?? 0} onPage={list.setPage} onPerPage={list.setPerPage} />}
     >
       <FilterDrawer open={list.filterOpen} onOpenChange={list.setFilterOpen} title="Filter Payslips" sections={sections} values={filters} onApply={(values) => { list.setFilters(values); list.setFilterOpen(false); selection.clear(); }} />

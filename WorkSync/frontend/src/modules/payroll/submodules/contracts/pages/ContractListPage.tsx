@@ -16,6 +16,7 @@ import { fetchContractIds, useContract, useContractMutations, useContracts } fro
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
@@ -35,41 +36,50 @@ import { contractFacts, contractHeading } from '../constants/contract.detail';
 import type { ContractFilters, ContractListItem, ContractSortKey, ContractStatus } from '../types/contract.types';
 
 type Confirm = { ids: number[]; name?: string } | null;
+type ContractView = 'own' | 'team';
+const VIEW_LABEL: Record<ContractView, string> = { team: 'All Contracts', own: 'My Contract' };
 type Saved = { filters: ContractFilters; search: string };
 
 /** /payroll/view-contract — Horilla "Contracts": search, filter drawer, status legend, inline status, create / edit / view / delete, export. */
 export default function ContractListPage() {
   // Search, filters, page, sort, selection and columns are kept in the Redux `lists` slice (see useListValue), so they are still there after a contract is opened and closed.
-  const [searchText, setSearchText] = useListValue<string>(CONTRACT_LIST_KEY, 'search', '');
+  const { can, scopeOf, employeeId } = usePermission();
+  // HR (a scope that reaches other people) is also an employee: All Contracts (everyone else's) and My Contract (their own: view only, nothing to change).
+  const scope = scopeOf(P.contract.view);
+  const views: ContractView[] = employeeId !== null && scope !== null && scope !== 'own' ? ['team', 'own'] : [];
+  const [chosenView, setChosenView] = useListValue<ContractView>(CONTRACT_LIST_KEY, 'tab', 'team');
+  const view: ContractView | undefined = views.length ? (views.includes(chosenView) ? chosenView : views[0]) : undefined;
+  const mine = view === 'own';
+  const listKey = view ? `${CONTRACT_LIST_KEY}.${view}` : CONTRACT_LIST_KEY;
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [filters, setFilters] = useListValue<ContractFilters>(CONTRACT_LIST_KEY, 'filters', DEFAULT_CONTRACT_FILTERS);
-  const [page, setPage] = useListValue<number>(CONTRACT_LIST_KEY, 'page', 1);
-  const [perPage, setPerPage] = useListValue<number>(CONTRACT_LIST_KEY, 'perPage', DEFAULT_PAGE_SIZE);
-  const [sort, setSort] = useListValue<ContractSortKey>(CONTRACT_LIST_KEY, 'sort', 'contract_start_date');
-  const [order, setOrder] = useListValue<'asc' | 'desc'>(CONTRACT_LIST_KEY, 'order', 'desc');
+  const [filters, setFilters] = useListValue<ContractFilters>(listKey, 'filters', mine ? {} : DEFAULT_CONTRACT_FILTERS);
+  const [page, setPage] = useListValue<number>(listKey, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(listKey, 'perPage', DEFAULT_PAGE_SIZE);
+  const [sort, setSort] = useListValue<ContractSortKey>(listKey, 'sort', 'contract_start_date');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(listKey, 'order', 'desc');
   const [selectedIds, setSelectedIds] = useListValue<number[]>(CONTRACT_LIST_KEY, 'selected', []);
   const [visibleColumns, setVisibleColumns] = useListValue<string[]>(CONTRACT_LIST_KEY, 'visibleColumns', DEFAULT_CONTRACT_COLUMNS);
   const [columnOrder, setColumnOrder] = useListValue<string[]>(CONTRACT_LIST_KEY, 'columnOrder', []);
   useFirstPageOnChange(setPage, JSON.stringify([filters, search, perPage]));
-  useOnListChange(JSON.stringify([filters, search]), () => setSelectedIds([])); // a new search or filter starts a new selection
+  useOnListChange(JSON.stringify([filters, search, view]), () => setSelectedIds([])); // a new search or filter starts a new selection
   const toggleSort = (key: ContractSortKey) => { setOrder(sort === key && order === 'asc' ? 'desc' : 'asc'); setSort(key); };
   useEffect(() => {
     // A saved filter ("Save") replaces the default Draft + Active view when the page opens.
     const saved = storage.get<Saved | null>(STORAGE_KEYS.contractSavedFilter, null);
     const untouched = !searchText && JSON.stringify(filters) === JSON.stringify(DEFAULT_CONTRACT_FILTERS);
-    if (saved && untouched) { setFilters(saved.filters); if (saved.search) setSearchText(saved.search); }
+    if (saved && untouched && view !== 'own') { setFilters(saved.filters); if (saved.search) setSearchText(saved.search); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const params = useMemo(() => ({ page, per_page: perPage, sort, order, search: search || undefined, ...filters }),
-    [page, perPage, sort, order, search, filters]);
+  const params = useMemo(() => ({ page, per_page: perPage, sort, order, search: search || undefined, ...filters, view }),
+    [page, perPage, sort, order, search, filters, view]);
   const list = useContracts(params);
   const { data: lookups } = useScopedLookups(P.contract.view);
   const mutations = useContractMutations();
-  const { can } = usePermission();
-  // What each row offers comes from the server (`can`): the permission, the HR ladder, not your own contract, not an ended one.
-  const canEdit = can(P.contract.edit);
-  const canDelete = can(P.contract.delete);
-  const canExport = can(P.contract.export);
+  // What each row offers comes from the server (`can`): the permission, the HR ladder, not your own contract, not an ended one. My Contract offers nothing to change.
+  const canEdit = can(P.contract.edit) && !mine;
+  const canDelete = can(P.contract.delete) && !mine;
+  const canExport = can(P.contract.export) && !mine;
   const [filterOpen, setFilterOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [formTarget, setFormTarget] = useState<number | 'new' | null>(null);
@@ -176,7 +186,7 @@ export default function ContractListPage() {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      createLabel="Create" onCreate={can(P.contract.create) ? () => setFormTarget('new') : undefined}
+      createLabel="Create" onCreate={can(P.contract.create) && !mine ? () => setFormTarget('new') : undefined}
       quickFilters={<QuickFilters label="Status" items={statusChips} values={{ contract_status: filters.contract_status }} onToggle={toggleStatus} />}
       selectionBar={selectable && <SelectionBar total={total} selected={selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => setSelectedIds([])} />}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
@@ -187,6 +197,13 @@ export default function ContractListPage() {
       rowActions={rowActions} actionsWidth={rowActions ? 110 : 56}
       actionsHeader={<ColumnChooser columns={columns} visible={visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
         onChange={(values) => setVisibleColumns(values)} onReorder={(values) => setColumnOrder(values)} onReset={() => { setVisibleColumns(DEFAULT_CONTRACT_COLUMNS); setColumnOrder([]); }} />}
+      tabs={views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as ContractView)} className="mb-3">
+          <TabsList look="sub" aria-label="Contracts view">
+            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{VIEW_LABEL[tabView]}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
       pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Contracts" sections={sections} values={filterValues} onApply={applyFilters} />

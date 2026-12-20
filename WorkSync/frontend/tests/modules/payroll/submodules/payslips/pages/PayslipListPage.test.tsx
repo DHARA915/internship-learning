@@ -8,10 +8,10 @@ import PayslipListPage from '@/modules/payroll/submodules/payslips/pages/Payslip
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import type { Payslip } from '@/modules/payroll';
 
-const state = vi.hoisted(() => ({ grants: new Set<string>(), rows: [] as unknown[], navigate: vi.fn(), params: vi.fn(), confirm: vi.fn(), remove: vi.fn(), pdf: vi.fn() }));
+const state = vi.hoisted(() => ({ scope: 'all' as 'own' | 'all', employeeId: null as number | null, grants: new Set<string>(), rows: [] as unknown[], navigate: vi.fn(), params: vi.fn(), confirm: vi.fn(), remove: vi.fn(), pdf: vi.fn() }));
 vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useNavigate: () => state.navigate }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: () => undefined }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => state.grants.has(key) }) }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => state.grants.has(key), scopeOf: () => state.scope, employeeId: state.employeeId }) }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: () => ({ data: { employees: [{ id: 3, name: 'Mia Chen' }, { id: 4, name: 'Leo Park' }] } }) }));
 vi.mock('@/hooks/queries/payroll/usePayslips', () => ({
   usePayslips: (params: unknown) => { state.params(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, error: null, refetch: vi.fn() }; },
@@ -31,12 +31,13 @@ const row = (id: number, name: string, status: Payslip['status'], can: Partial<P
 
 const settles = (_input: unknown, options: { onSettled?: () => void }) => options.onSettled?.();
 beforeEach(() => {
-  vi.clearAllMocks(); state.grants = new Set([P.payslip.view]); state.rows = [];
+  vi.clearAllMocks(); state.grants = new Set([P.payslip.view]); state.rows = []; state.scope = 'all'; state.employeeId = null;
   state.confirm.mockImplementation(settles); state.remove.mockImplementation(settles); state.pdf.mockResolvedValue(undefined);
 });
 
 describe('Payslips list', () => {
   it('an employee sees their payslips and can download them, with no Generate and no selection boxes', async () => {
+    state.scope = 'own'; state.employeeId = 3;
     state.rows = [row(3, 'Mia Chen', 'paid')];
     render(<PayslipListPage />);
     expect(screen.getByText('Mia Chen (EMP0003)')).toBeInTheDocument();
@@ -83,5 +84,39 @@ describe('Payslips list', () => {
     expect(state.params).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'draft' }));
     await userEvent.click(screen.getByRole('button', { name: /Draft/ }));
     expect(state.params).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
+  });
+
+  it('an employee never gets a Draft chip: they only see confirmed and paid payslips, and there are no tabs', () => {
+    state.scope = 'own'; state.employeeId = 3;
+    state.rows = [row(3, 'Mia Chen', 'paid')];
+    render(<PayslipListPage />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Draft' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmed' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paid' })).toBeInTheDocument();
+  });
+
+  it('HR gets All Payslips and My Payslips tabs: My Payslips asks the server for view=own, has no Generate and no Draft chip', async () => {
+    state.scope = 'all'; state.employeeId = 7;
+    state.grants = new Set([P.payslip.view, P.payslip.create]);
+    state.rows = [row(3, 'Mia Chen', 'draft')];
+    render(<PayslipListPage />);
+    expect(screen.getByRole('tab', { name: 'All Payslips' })).toHaveAttribute('aria-selected', 'true');
+    expect(state.params).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
+    expect(screen.getByRole('button', { name: 'Generate' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Draft' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'My Payslips' }));
+    expect(state.params).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    expect(screen.queryByRole('button', { name: 'Generate' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Draft' })).not.toBeInTheDocument();
+  });
+
+  it('the Super Admin (no employee record) has one list and no tabs', () => {
+    state.scope = 'all'; state.employeeId = null;
+    state.rows = [row(3, 'Mia Chen', 'draft')];
+    render(<PayslipListPage />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(state.params).toHaveBeenLastCalledWith(expect.not.objectContaining({ view: expect.anything() }));
   });
 });

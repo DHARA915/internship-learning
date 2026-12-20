@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
-import { applyEmployeeScope } from '../access/access.scope.js';
+import { applyEmployeeScope, applyOwnOrTeam } from '../access/access.scope.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { ContractInput, ContractListQuery } from '../../validators/payroll/payroll.contract.validator.js';
 import type { ContractListItem, ContractPlacement, ContractRow, ContractSummary, EmployeeContractDefaults } from '../../types/payroll/payroll.contract.types.js';
@@ -31,7 +31,7 @@ function baseQuery() {
 
 /** Access scope, search + filters; every value is a bound parameter. */
 function applyFilters(queryBuilder: Knex.QueryBuilder, filters: Partial<ContractListQuery>, ctx: ScopeCtx) {
-  applyEmployeeScope(queryBuilder, 'c.employee_id', ctx);
+  if (filters.view) applyOwnOrTeam(queryBuilder, filters.view, ctx); else applyEmployeeScope(queryBuilder, 'c.employee_id', ctx);
   if (filters.search) {
     const like = `%${escapeLike(filters.search)}%`;
     queryBuilder.where((condition) => condition.where('c.contract_name', 'ilike', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhere('e.badge_id', 'ilike', like));

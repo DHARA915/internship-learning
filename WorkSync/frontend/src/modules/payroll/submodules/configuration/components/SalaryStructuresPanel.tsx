@@ -20,7 +20,7 @@ import { StructureComponentsList } from './StructureComponentsList';
 import type { SalaryStructure } from '../types/salaryStructure.types';
 import { useListValue } from '@/hooks/store/useListValue';
 
-const LIST_KEY = 'payroll.configuration.structures';
+const LIST_KEY = 'payroll.configuration.salary-structures';
 
 const STATUS_CHIPS: QuickFilter[] = [
   { key: 'active', value: 'true', label: 'Active', dot: 'bg-success' },

@@ -11,6 +11,8 @@ export const payslipListQuery = z.object({
   /** Only these payslips (the ones a Generate run just made). */
   ids: z.string().optional().transform((value) => (value ? value.split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0).slice(0, 500) : [])),
   department_id: z.coerce.number().int().positive().optional().catch(undefined),
+  /** `own` = my own payslips (confirmed and paid only), `team` = everyone else's I may see; left out, the permission's scope decides alone. */
+  view: z.enum(['own', 'team']).optional().catch(undefined),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
   sort: z.enum(['employee', 'period_start', 'gross', 'net', 'status']).catch('period_start').default('period_start'),

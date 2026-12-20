@@ -94,6 +94,8 @@ export const contractListQuery = z.object({
   sort: z.enum(['contract_name', 'employee', 'contract_start_date', 'contract_end_date', 'wage', 'contract_status']).default('contract_start_date'),
   order: z.enum(['asc', 'desc']).default('desc'),
   search: z.string().trim().max(100).optional(),
+  /** `own` = my own contracts, `team` = everyone else's I may see; left out, the permission's scope decides alone. */
+  view: z.enum(['own', 'team']).optional().catch(undefined),
   employee_id: id.optional(),
   wage_type: z.enum(WAGE_TYPES).optional(),
   contract_status: csvOf(CONTRACT_STATUSES).optional(),

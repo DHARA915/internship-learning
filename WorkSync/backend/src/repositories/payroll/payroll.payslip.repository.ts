@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { db } from '../../config/database.js';
-import { applyEmployeeScope } from '../access/access.scope.js';
+import { applyEmployeeScope, applyOwnOrTeam } from '../access/access.scope.js';
 import { escapeLike } from '../../utils/sqlText.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { PayslipLineRow, PayslipListItem, PayslipStatus } from '../../types/payroll/payroll.payslip.types.js';
@@ -27,10 +27,13 @@ const LIST_COLUMNS = [
 
 const baseQuery = () => db('payslips as p').join('employees as e', 'e.id', 'p.employee_id').leftJoin('employee_work_info as w', 'w.employee_id', 'e.id');
 
-/** Scope, then the filters. A person who can only see their own payslips (scope own) never sees a draft: it is not theirs to read until it is confirmed. */
+/**
+ * Scope, then the filters. Your own payslips (scope own, or the My Payslips view) never include a draft: it is not yours to read until it is confirmed.
+ * The People view (`team`) is everyone else's, never your own; without a view the permission's scope decides alone.
+ */
 function applyFilters(query: Knex.QueryBuilder, filters: Partial<PayslipListQuery>, ctx: ScopeCtx) {
-  applyEmployeeScope(query, 'p.employee_id', ctx);
-  if (ctx.scope === 'own') query.whereIn('p.status', ['confirmed', 'paid']);
+  if (filters.view) applyOwnOrTeam(query, filters.view, ctx); else applyEmployeeScope(query, 'p.employee_id', ctx);
+  if (ctx.scope === 'own' || filters.view === 'own') query.whereIn('p.status', ['confirmed', 'paid']);
   if (filters.search) {
     const like = `%${escapeLike(filters.search)}%`;
     query.where((condition) => condition.whereILike('p.employee_name', like).orWhereILike('p.badge_id', like));

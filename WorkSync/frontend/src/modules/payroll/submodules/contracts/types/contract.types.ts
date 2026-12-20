@@ -77,6 +77,7 @@ export interface ContractFilters {
 }
 
 export interface ContractListParams extends ContractFilters {
+  view?: 'own' | 'team';
   page: number; per_page: number; sort: ContractSortKey; order: 'asc' | 'desc'; search?: string;
 }
 
