@@ -1,11 +1,24 @@
+import { useMemo } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { projectService } from '@/modules/project';
 import type { ProjectBody, ProjectParams } from '@/modules/project';
+import type { PickerEmployee } from '@/components/common/EmployeesField';
+import { toPickerEmployees } from '../employee/usePickerEmployees';
 import { queryKeys } from '../queryKeys';
 
 /** The projects, paged and filtered (the server narrows the list to the viewer's own projects unless they hold company-wide access). */
 export const useProjects = (params: ProjectParams, enabled = true) =>
   useQuery({ queryKey: queryKeys.project.projects(params), queryFn: () => projectService.list(params), placeholderData: keepPreviousData, enabled });
+
+/**
+ * Who the Create/Edit Project form's Members field offers: every active employee company-wide. Unlike `usePickerEmployees`, this is never
+ * narrowed to the viewer's own "own"/"direct_reports" scope — a project's roster is chosen freely from the whole company, not an HR-ladder
+ * relationship (see `projectService.memberCandidates`).
+ */
+export const useProjectMemberCandidates = (enabled: boolean): PickerEmployee[] => {
+  const { data } = useQuery({ queryKey: queryKeys.project.memberCandidates(), queryFn: () => projectService.memberCandidates(), staleTime: 60_000, enabled });
+  return useMemo(() => toPickerEmployees(data?.employees ?? []), [data]);
+};
 
 export const useProject = (id: number | null) =>
   useQuery({ queryKey: queryKeys.project.project(id ?? 0), queryFn: () => projectService.get(id!), enabled: id !== null });

@@ -8,6 +8,7 @@ import { projectQuerySchema } from '../../validators/project/project.project.val
 /** /api/project/projects: the service checks the same keys again (and the viewer's scope) and validates the body. */
 export const projectRouter = Router();
 projectRouter.get('/', authorize(keys.project.view), validateQuery(projectQuerySchema), projectController.list);
+projectRouter.get('/member-candidates', authorize(keys.project.view), projectController.memberCandidates);
 projectRouter.post('/', authorize(keys.project.create), projectController.create);
 projectRouter.get('/:id', authorize(keys.project.view), projectController.get);
 projectRouter.put('/:id', authorize(keys.project.edit), projectController.update);

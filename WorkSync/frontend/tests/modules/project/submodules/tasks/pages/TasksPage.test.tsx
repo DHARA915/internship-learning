@@ -51,13 +51,24 @@ describe('Tasks list', () => {
     expect(state.live).toHaveBeenCalledWith('project', ['project'], true);
   });
 
-  it('has Create Task only with the create permission', () => {
+  it('has Create Task only on the Team Tasks tab, and only with the create permission', async () => {
     const { unmount } = render(<TasksPage />);
+    expect(screen.queryByRole('tab', { name: /Team Tasks/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Create Task/ })).not.toBeInTheDocument();
     unmount();
-    state.grants = { ...MANAGER, 'project.task.create': 'all' };
+    state.grants = { ...MANAGER, 'project.task.create': 'own' };
     render(<TasksPage />);
+    expect(screen.queryByRole('button', { name: /Create Task/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /Team Tasks/ }));
     expect(screen.getByRole('button', { name: /Create Task/ })).toBeInTheDocument();
+  });
+
+  it('asks the server for "own" by default, and "team" once the Team Tasks tab is chosen', async () => {
+    state.grants = { ...MANAGER, 'project.task.create': 'own' };
+    render(<TasksPage />);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+    await userEvent.click(screen.getByRole('tab', { name: /Team Tasks/ }));
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
   });
 
   it('a viewer with only the view key has no Edit or Delete', () => {

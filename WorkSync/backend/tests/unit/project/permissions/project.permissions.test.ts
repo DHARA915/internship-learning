@@ -12,8 +12,9 @@ describe('project permissions', () => {
     expect(features).toEqual(['dashboard', 'project', 'task', 'milestone', 'timesheet']);
   });
 
-  it('an employee views their own projects, moves task status but never creates or deletes one, and creates their own milestones and timesheets (no Dashboard access: that stays HR-only, company-wide, unchanged)', () => {
+  it('an employee views their own projects, moves task status but never creates or deletes one, creates their own milestones and timesheets, and sees their own Dashboard numbers', () => {
     expect(Object.fromEntries(projectGrants('employee'))).toEqual({
+      'project.dashboard.view': 'own',
       'project.project.view': 'own',
       'project.task.view': 'own', 'project.task.edit': 'own',
       'project.milestone.view': 'own', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',
@@ -24,6 +25,7 @@ describe('project permissions', () => {
   it('a reporting manager reaches their team\'s projects too (direct_reports), but creates/edits/deletes only their own — who actually may is decided per project in the service layer', () => {
     const managed = Object.fromEntries(projectGrants('reporting_manager'));
     expect(managed).toEqual({
+      'project.dashboard.view': 'own',
       'project.project.view': 'direct_reports', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
       'project.task.view': 'own', 'project.task.create': 'own', 'project.task.edit': 'own', 'project.task.delete': 'own',
       'project.milestone.view': 'own', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',

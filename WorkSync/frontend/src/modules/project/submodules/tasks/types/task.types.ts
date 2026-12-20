@@ -22,7 +22,10 @@ export interface Task {
 
 export interface TaskPage { data: Task[]; total: number; page: number; per_page: number }
 
-export interface TaskParams { search?: string; project_id?: number; status?: TaskStatus; priority?: TaskPriority; assignee_id?: number; page: number; per_page: number }
+/** `view`: "My Tasks" (own, assigned to the viewer) or "Team Tasks" (team, every task of a project the viewer manages). */
+export interface TaskParams {
+  search?: string; project_id?: number; status?: TaskStatus; priority?: TaskPriority; assignee_id?: number; view?: 'own' | 'team'; page: number; per_page: number;
+}
 
 export interface TaskCreateBody {
   project_id: number; title: string; description: string | null; status: TaskStatus; priority: TaskPriority; assignee_id: number | null; due_date: string | null;

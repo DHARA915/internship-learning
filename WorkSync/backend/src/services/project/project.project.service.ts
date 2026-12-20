@@ -1,6 +1,7 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
 import { accessService } from '../access/access.service.js';
+import { lookupRepository } from '../../repositories/employee/employee.lookup.repository.js';
 import { projectRepository as repo } from '../../repositories/project/project.project.repository.js';
 import { projectSchema, type ProjectQuery } from '../../validators/project/project.project.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
@@ -45,6 +46,16 @@ async function withCan(access: ResolvedAccess, project: Project): Promise<Projec
  * the project's own manager may edit or delete it, whatever their system role — see this module's shared `assertIsManagerOf`.
  */
 export const projectService = {
+  /**
+   * Every active employee company-wide: who the Members field offers when creating or editing a project (a project's roster is not an
+   * HR-ladder relationship, it is chosen freely from the whole company — see project.permissions.ts), and who the Projects list resolves
+   * a project's manager/member ids against for its detail view, for anyone who can see a project at all.
+   */
+  async memberCandidates(access: ResolvedAccess) {
+    accessService.require(access, keys.view);
+    return (await lookupRepository.peopleInScope({ scope: 'all', employeeId: null })).employees;
+  },
+
   async list(access: ResolvedAccess, query: ProjectQuery) {
     const ctx = accessService.require(access, keys.view);
     const { rows, total } = await repo.list(ctx, query);

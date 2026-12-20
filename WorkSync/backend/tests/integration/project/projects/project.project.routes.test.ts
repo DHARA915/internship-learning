@@ -4,6 +4,7 @@ import { createApp } from '../../../../src/app.js';
 import { userRepository } from '../../../../src/repositories/auth/auth.user.repository.js';
 import { accessRepository } from '../../../../src/repositories/access/access.repository.js';
 import { projectRepository } from '../../../../src/repositories/project/project.project.repository.js';
+import { lookupRepository } from '../../../../src/repositories/employee/employee.lookup.repository.js';
 import { liveEvents } from '../../../../src/utils/liveEvents.js';
 import { adminUser } from '../../../fixtures/users.js';
 
@@ -13,10 +14,12 @@ vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () =
 vi.mock('../../../../src/repositories/project/project.project.repository.js', () => ({
   projectRepository: { list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), usage: vi.fn(), employeesExist: vi.fn(), isManager: vi.fn() },
 }));
+vi.mock('../../../../src/repositories/employee/employee.lookup.repository.js', () => ({ lookupRepository: { peopleInScope: vi.fn() } }));
 
 const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const projects = vi.mocked(projectRepository);
+const lookups = vi.mocked(lookupRepository);
 
 const ROLE = { id: 4, key: 'custom', name: 'Custom', grants_all: false };
 const VIEW = 'project.project.view';
@@ -53,6 +56,11 @@ beforeEach(() => {
   projects.usage.mockResolvedValue({ memberCount: 2, taskCount: 0, milestoneCount: 0 });
   projects.employeesExist.mockResolvedValue(new Set([7, 8]));
   projects.isManager.mockResolvedValue(true);
+  const person = (id: number, name: string) => ({
+    id, name, department_id: null, shift_id: null, company_id: null, job_position_id: null, job_role_id: null, work_type_id: null, employee_type_id: null,
+    full_name: name, badge_id: null, photo_url: null, date_joining: null,
+  });
+  lookups.peopleInScope.mockResolvedValue({ employees: [person(7, 'Daniel Nguyen'), person(8, 'Mia Chen')], managers: [] });
 });
 
 describe('Projects: who may do what', () => {
@@ -99,6 +107,23 @@ describe('Projects: who may do what', () => {
     expect((await (await allScope(VIEW)).get('/api/project/projects/1/usage')).status).toBe(403);
     projects.findById.mockResolvedValue(undefined);
     expect((await (await allScope(DELETE)).get('/api/project/projects/9/usage')).status).toBe(404);
+  });
+});
+
+describe('Projects: the Members field offers every active employee, whatever the viewer\'s own "own"/"direct_reports" scope reaches', () => {
+  it('a reporting manager (create at "own" scope) still gets the whole company, not just themselves', async () => {
+    const res = await (await ownScope(CREATE, VIEW)).get('/api/project/projects/member-candidates');
+    expect(res.status).toBe(200);
+    expect(res.body.employees).toMatchObject([{ id: 7, name: 'Daniel Nguyen' }, { id: 8, name: 'Mia Chen' }]);
+    expect(lookups.peopleInScope).toHaveBeenCalledWith({ scope: 'all', employeeId: null });
+  });
+
+  it('a plain viewer (view only, never creates or edits) can still resolve names for the detail window', async () => {
+    expect((await (await allScope(VIEW)).get('/api/project/projects/member-candidates')).status).toBe(200);
+  });
+
+  it('refuses someone with neither key', async () => {
+    expect((await request.agent(createApp()).get('/api/project/projects/member-candidates')).status).toBe(401);
   });
 });
 

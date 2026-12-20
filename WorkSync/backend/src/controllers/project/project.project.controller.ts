@@ -8,6 +8,7 @@ import { actor, idParam } from '../shared/request.helpers.js';
 /** HTTP layer for Project → Projects. */
 export const projectController = {
   async list(req: Request, res: Response) { res.json(await projectService.list(await loadAccess(req), res.locals.query as ProjectQuery)); },
+  async memberCandidates(req: Request, res: Response) { res.json({ employees: await projectService.memberCandidates(await loadAccess(req)) }); },
   async get(req: Request, res: Response) { res.json(await projectService.get(await loadAccess(req), idParam(req, 'Project'))); },
   async create(req: Request, res: Response) { res.status(HTTP_STATUS.CREATED).json(await projectService.create(await actor(req), req.body)); },
   async update(req: Request, res: Response) { res.json(await projectService.update(await actor(req), idParam(req, 'Project'), req.body)); },

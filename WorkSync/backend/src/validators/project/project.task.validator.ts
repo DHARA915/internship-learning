@@ -6,13 +6,14 @@ const optionalId = id.optional().catch(undefined);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 
-/** Tasks list: search, project/status/priority/assignee filters and paging. */
+/** Tasks list: search, project/status/priority/assignee filters and paging. `view`: "own" (assigned to me) or "team" (every task of a project I manage). */
 export const taskQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   project_id: optionalId,
   status: z.enum(TASK_STATUSES).optional().catch(undefined),
   priority: z.enum(TASK_PRIORITIES).optional().catch(undefined),
   assignee_id: optionalId,
+  view: z.enum(['own', 'team']).catch('own').default('own'),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });

@@ -10,6 +10,7 @@ const NOT_A_LIST_OF_RECORDS = new Set([
   'modules/settings/components/SettingsLayout.tsx', // the Settings menu's own search box: not a list of records
   'modules/settings/submodules/roles/components/RoleEditor.tsx', // narrows the permission matrix of the role being edited
   'modules/recruitment/submodules/pipeline/components/PipelineColumn.tsx', // a search inside one card column of the board, gone with the card list
+  'modules/project/submodules/board/components/BoardColumn.tsx', // a search inside one card column of the Board, gone with the card list
 ]);
 const SOURCES = import.meta.glob<string>('../../src/modules/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 const relative = (file: string) => file.replace('../../src/', '');

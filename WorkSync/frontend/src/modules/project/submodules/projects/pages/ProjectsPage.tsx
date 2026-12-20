@@ -5,8 +5,7 @@ import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useProjectMutations, useProjects, useProjectUsage } from '@/hooks/queries/project/useProjects';
+import { useProjectMemberCandidates, useProjectMutations, useProjects, useProjectUsage } from '@/hooks/queries/project/useProjects';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton } from '@/components/common/DataTable';
@@ -43,7 +42,7 @@ export default function ProjectsPage() {
   const [deleting, setDeleting] = useState<Project | null>(null);
   const mutations = useProjectMutations();
   const usage = useProjectUsage(deleting?.id ?? null);
-  const employees = usePickerEmployees(can(P.project.view) ? P.project.view : undefined);
+  const employees = useProjectMemberCandidates(can(P.project.view));
 
   // A reporting manager's scope reaches their team's projects too ("direct_reports"): a second "Team" tab, read only.
   const scope = scopeOf(P.project.view);
@@ -56,6 +55,7 @@ export default function ProjectsPage() {
   const rows = projects.data?.data ?? [];
   const allowed = { create: can(P.project.create), edit: can(P.project.edit), delete: can(P.project.delete) };
   const managerName = (project: Project) => employees.find((employee) => employee.id === project.manager_ids[0])?.name ?? 'Unknown';
+  const memberNames = (project: Project) => project.member_ids.map((id) => employees.find((employee) => employee.id === id)?.name ?? `#${id}`).join(', ');
 
   const remove = () => {
     if (!deleting) return;
@@ -97,6 +97,7 @@ export default function ProjectsPage() {
           facts={[
             ...factsFromColumns([PROJECT_PRIMARY_COLUMN, ...PROJECT_COLUMNS], viewed),
             { label: 'Manager', value: managerName(viewed) },
+            { label: 'Members', value: viewed.member_ids.length ? memberNames(viewed) : 'None yet', wide: true },
             { label: 'Description', value: viewed.description, wide: true },
           ]}
           actions={[

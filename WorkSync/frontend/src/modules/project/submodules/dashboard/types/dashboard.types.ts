@@ -3,8 +3,10 @@ import type { TaskStatus } from '../../tasks/types/task.types';
 export interface UpcomingMilestone { id: number; title: string; project_title: string; due_date: string }
 export interface OverdueTask { id: number; title: string; project_title: string; due_date: string }
 
-/** Project → Dashboard: active projects, tasks, hours logged and the lists below. Company-wide (HR only). */
+/** Project → Dashboard: active projects, tasks, hours logged and the lists below, scoped by `view`. */
 export interface ProjectDashboard {
+  /** "own" (the viewer's own work), "team" (every project they manage) or "all" (HR, company-wide — the tab is ignored). */
+  view: 'own' | 'team' | 'all';
   today: string;
   projects: { active: number; total: number };
   tasks: { total: number; done: number };

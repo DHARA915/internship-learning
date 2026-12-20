@@ -100,6 +100,13 @@ describe('Tasks: who may do what', () => {
     expect(tasks.findById).toHaveBeenLastCalledWith(1, { scope: 'own', employeeId: 7 });
   });
 
+  it('"My Tasks" (view=own, the default) and "Team Tasks" (view=team) both reach the list, same scope either way', async () => {
+    await (await ownScope(VIEW)).get('/api/project/tasks');
+    expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'own' }));
+    await (await ownScope(VIEW)).get('/api/project/tasks?view=team');
+    expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'team' }));
+  });
+
   it('with "own" scope, refuses to open a task in a project the actor is not a member of', async () => {
     projects.isMember.mockResolvedValue(false);
     const res = await (await ownScope(CREATE)).post('/api/project/tasks').send(FORM);

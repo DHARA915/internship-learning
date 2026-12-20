@@ -3,7 +3,7 @@ import { grant, moduleHelpers, type ModuleDef } from '../permission.types.js';
 const { features, feature, keysOf } = moduleHelpers('project');
 
 // Rows of the role editor, in sidebar order. Each submodule adds its own rows here as it is built.
-feature('Dashboard', 'dashboard', 'Project Dashboard (company-wide; HR only, same as before)', ['view']);
+feature('Dashboard', 'dashboard', 'Project Dashboard (own = your work; a project manager also gets a Team tab; HR sees everyone)', ['view']);
 feature('Project', 'project', 'Projects (own = projects you are a member of; only its manager edits or deletes it)', ['view', 'create', 'edit', 'delete']);
 feature('Tasks', 'task', 'Tasks and Subtasks (own = tasks in the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
 feature('Milestones', 'milestone', 'Milestones (own = milestones of the projects you are a member of)', ['view', 'create', 'edit', 'delete']);
@@ -47,9 +47,11 @@ const PROJECT_KEYS = {
  * oversight of their team's hours; that widened view comes from the same "own" grant (the repository's own query decides it, the way
  * `assertCanCreateIn` already works elsewhere in this module), not a new scope.
  *
- * Dashboard: deliberately UNCHANGED by this redesign — still HR only, company-wide, no own/team split. The service has no scope
- * filtering at all, so granting this key to employee/reporting_manager would leak every project's company-wide numbers to them;
- * an own/team/all Dashboard rework (one per role, like Leave/Assets) is a separate, not-yet-built piece of work.
+ * Dashboard: "own" means the same thing it does everywhere else — assignee-scoped tasks, hours I logged myself, projects I am a member of;
+ * a "Team" tab (gated on holding project.create, like the Task and Timesheet tabs) adds up every project a reporting manager actually
+ * manages. This is deliberately "own" scope for the reporting manager, not "direct_reports": the Team tab is about projects a person
+ * manages, a `project_members` fact, never the HR reporting line — see `project.dashboard.service.ts`. HR keeps "all", company-wide,
+ * unaffected by either tab.
  */
 export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   key: 'project',
@@ -58,12 +60,12 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   keys: PROJECT_KEYS,
   defaultGrants: {
     employee: grant('own', [
-      ...keysOf('project', ['view']), ...keysOf('task', ['view', 'edit']),
+      ...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view', 'edit']),
       ...keysOf('milestone'), ...keysOf('timesheet'),
     ]),
     reporting_manager: {
       ...grant('direct_reports', [...keysOf('project', ['view'])]),
-      ...grant('own', [...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
+      ...grant('own', [...keysOf('dashboard'), ...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task'), ...keysOf('milestone'), ...keysOf('timesheet')]),
     },
     hr_executive: {
       ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),

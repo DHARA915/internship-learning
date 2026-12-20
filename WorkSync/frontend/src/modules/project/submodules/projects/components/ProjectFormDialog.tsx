@@ -6,10 +6,8 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
 import { EmployeesField } from '@/components/common/EmployeesField';
-import { PERMISSIONS } from '@/hooks/auth/usePermission';
 import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
-import { usePickerEmployees } from '@/hooks/queries/employee/usePickerEmployees';
-import { useProjectMutations } from '@/hooks/queries/project/useProjects';
+import { useProjectMemberCandidates, useProjectMutations } from '@/hooks/queries/project/useProjects';
 import { PROJECT_STATUS_OPTIONS } from '../constants/project.status';
 import { projectSchema, type ProjectValues } from '../schemas/project.schema';
 import type { Project } from '../types/project.types';
@@ -43,7 +41,7 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
 
   const mutations = useProjectMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
-  const employees = usePickerEmployees(editing ? PERMISSIONS.project.edit : PERMISSIONS.project.create);
+  const employees = useProjectMemberCandidates(true);
   const me = useCurrentUser();
   const managerName = editing ? (employees.find((employee) => employee.id === editing.manager_ids[0])?.name ?? 'Its manager') : (me.data?.user.fullName ?? 'You');
 

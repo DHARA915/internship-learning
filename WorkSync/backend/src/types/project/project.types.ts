@@ -89,8 +89,10 @@ export interface Timesheet {
   can?: { edit: boolean; delete: boolean };
 }
 
-/** Project → Dashboard: active projects, tasks, hours logged, the task-status breakdown and the lists below. Company-wide, HR only. */
+/** Project → Dashboard: active projects, tasks, hours logged, the task-status breakdown and the lists below, scoped by `view`. */
 export interface ProjectDashboard {
+  /** "own" (the viewer's own work), "team" (every project they manage) or "all" (HR, company-wide — the tab is ignored). */
+  view: 'own' | 'team' | 'all';
   today: string;
   projects: { active: number; total: number };
   tasks: { total: number; done: number };

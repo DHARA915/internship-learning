@@ -10,8 +10,8 @@ import type { Project } from '@/modules/project';
 const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjectMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
+  useProjectMemberCandidates: () => [{ id: 3, name: 'Daniel Nguyen' }, { id: 8, name: 'Hannah Kim' }],
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [{ id: 3, name: 'Daniel Nguyen' }, { id: 8, name: 'Hannah Kim' }] }));
 vi.mock('@/hooks/queries/auth/useCurrentUser', () => ({ useCurrentUser: () => ({ data: { user: { fullName: 'Olivia Bennett' } } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

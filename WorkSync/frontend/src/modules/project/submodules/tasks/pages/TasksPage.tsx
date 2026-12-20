@@ -17,6 +17,7 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useListValue } from '@/hooks/store/useListValue';
 import { TASK_COLUMNS, TASK_PRIMARY_COLUMN, TASK_PROJECT_COLUMN, taskFilterSections } from '../constants/task.columns';
@@ -28,8 +29,14 @@ import { SubtasksPanel } from '../components/SubtasksPanel';
 const TASKS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
 const COLUMNS = [TASK_PROJECT_COLUMN, ...TASK_COLUMNS];
 const LIST_KEY = 'project.tasks';
+type TaskView = 'own' | 'team';
+const TAB_LABEL: Record<TaskView, string> = { own: 'My Tasks', team: 'Team Tasks' };
 
-/** Project → Tasks: every task the viewer may see across their projects (their own, or every one for HR), moved between the Board's fixed columns. */
+/**
+ * Project → Tasks: "My Tasks" is assignee-scoped (only tasks assigned to the viewer, wherever the project); a project's own manager (or
+ * HR) also gets a "Team Tasks" tab, every task of the projects they manage, whoever it is assigned to — where Create Task lives, since
+ * creating needs that same manager relationship.
+ */
 export default function TasksPage() {
   useDocumentTitle('Tasks');
   const { can } = usePermission();
@@ -43,15 +50,20 @@ export default function TasksPage() {
   const mutations = useTaskMutations();
   const usage = useTaskUsage(deleting?.id ?? null);
 
+  // Only someone who may manage a project's tasks at all (a reporting manager or HR) gets the Team tab.
+  const views: TaskView[] = can(P.task.create) ? ['own', 'team'] : ['own'];
+  const [chosenView, setChosenView] = useListValue<TaskView>(LIST_KEY, 'tab', 'own');
+  const view = views.includes(chosenView) ? chosenView : 'own';
+
   const tasks = useTasks({
     search: search || undefined, project_id: filters.project_id ? Number(filters.project_id) : undefined,
-    status: (filters.status as TaskStatus) || undefined, priority: (filters.priority as TaskPriority) || undefined, page: list.page, per_page: list.perPage,
+    status: (filters.status as TaskStatus) || undefined, priority: (filters.priority as TaskPriority) || undefined, view, page: list.page, per_page: list.perPage,
   }, can(P.task.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
   const sections = useMemo(() => taskFilterSections((projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }))), [projects.data]);
   const chips = describeFilters(sections, filters);
   const rows = tasks.data?.data ?? [];
-  const allowed = { create: can(P.task.create), edit: can(P.task.edit), delete: can(P.task.delete) };
+  const allowed = { create: can(P.task.create) && view === 'team', edit: can(P.task.edit), delete: can(P.task.delete) };
 
   const remove = () => {
     if (!deleting) return;
@@ -64,12 +76,19 @@ export default function TasksPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Task>
-      live={TASKS_LIVE} columnsKey="project.tasks" title="Tasks" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={TASKS_LIVE} columnsKey={`project.tasks.${view}`} title="Tasks" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Create Task" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={tasks.isPending} error={tasks.isError ? (tasks.error as Error) : null} onRetry={() => void tasks.refetch()}
       primaryColumn={TASK_PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(task) => STATE_LOOK[TASK_STATUS[task.status].state].edge}
-      emptyTitle="No tasks found" onRowClick={(task) => setViewing(task.id)}
+      emptyTitle={view === 'team' ? 'No tasks in the projects you manage yet' : 'No tasks assigned to you yet'} onRowClick={(task) => setViewing(task.id)}
+      tabs={views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as TaskView)} className="mb-3">
+          <TabsList look="sub" aria-label="Tasks view">
+            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      )}
       quickFilters={<QuickFilters label="Status" items={TASK_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (task) => (

@@ -146,7 +146,9 @@ export const queryKeys = {
     timesheets: (params: object) => [...queryKeys.project.all, 'timesheets', params] as const,
     timesheet: (id: number) => [...queryKeys.project.all, 'timesheet', id] as const,
     timesheetUsage: (id: number) => [...queryKeys.project.all, 'timesheet-usage', id] as const,
-    dashboard: () => [...queryKeys.project.all, 'dashboard'] as const,
+    dashboard: (view: 'own' | 'team') => [...queryKeys.project.all, 'dashboard', view] as const,
+    /** Every active employee, for the Members picker when creating or editing a project (company-wide, not scoped). */
+    memberCandidates: () => [...queryKeys.project.all, 'member-candidates'] as const,
   },
   assets: {
     all: ['assets'] as const,

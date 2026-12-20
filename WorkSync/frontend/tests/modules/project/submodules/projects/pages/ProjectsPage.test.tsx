@@ -15,8 +15,8 @@ vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
   useProjectMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: state.remove, isPending: false } }),
   useProjectUsage: () => ({ data: state.usage, isPending: false }),
+  useProjectMemberCandidates: () => [],
 }));
-vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -85,5 +85,13 @@ describe('Projects list', () => {
     await userEvent.click(screen.getByText('Website Redesign'));
     const dialog = screen.getByRole('dialog', { name: 'Website Redesign' });
     expect(within(dialog).getByText('Ongoing')).toBeInTheDocument();
+  });
+
+  it('shows the project\'s members in the details window', async () => {
+    state.rows = [project({ member_ids: [3, 8] })];
+    render(<ProjectsPage />);
+    await userEvent.click(screen.getByText('Website Redesign'));
+    const dialog = screen.getByRole('dialog', { name: 'Website Redesign' });
+    expect(within(dialog).getByText('#3, #8')).toBeInTheDocument();
   });
 });

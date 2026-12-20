@@ -14,6 +14,7 @@ import { FormField } from '@/components/common/form-field';
 import { PageLoader } from '@/components/common/PageLoader';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
+import { Badge } from '@/components/ui/badge';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useListValue } from '@/hooks/store/useListValue';
 import { TaskFormDialog, type TaskFormTarget } from '../../tasks/components/TaskFormDialog';
@@ -43,8 +44,11 @@ export default function BoardPage() {
     if (rows.length > 0 && (projectId === null || !rows.some((project) => project.id === projectId))) setProjectId(rows[0]!.id);
   }, [projectId, rows, setProjectId]);
   const projectOptions = rows.map((project) => ({ value: String(project.id), label: project.title }));
+  const selectedProject = rows.find((project) => project.id === projectId);
+  // The project's own manager sees every task on the board; a plain member sees only what is assigned to them.
+  const boardView = selectedProject?.can.edit ? 'team' : 'own';
 
-  const tasks = useTasks({ project_id: projectId ?? undefined, page: 1, per_page: 100 }, projectId !== null && can(P.task.view));
+  const tasks = useTasks({ project_id: projectId ?? undefined, view: boardView, page: 1, per_page: 100 }, projectId !== null && can(P.task.view));
   const mutations = useTaskMutations();
   const usage = useTaskUsage(deleting?.id ?? null);
   const taskRows = tasks.data?.data ?? [];
@@ -80,9 +84,16 @@ export default function BoardPage() {
       {!projects.isPending && rows.length === 0 && <EmptyState title="No project to show a board for yet." />}
       {rows.length > 0 && (
         <>
-          <div className="mb-4 max-w-sm">
-            <FormField type="select" name="project" id="board-project" label="Project" value={projectId ? String(projectId) : ''}
-              options={projectOptions} clearable={false} onChange={(value) => setProjectId(value ? Number(value) : null)} />
+          <div className="mb-4 flex flex-wrap items-end gap-2">
+            <div className="max-w-sm flex-1">
+              <FormField type="select" name="project" id="board-project" label="Project" value={projectId ? String(projectId) : ''}
+                options={projectOptions} clearable={false} onChange={(value) => setProjectId(value ? Number(value) : null)} />
+            </div>
+            {selectedProject && (
+              <Badge tone={boardView === 'team' ? 'primary' : 'neutral'} className="mb-[9px]">
+                {boardView === 'team' ? 'You manage this project' : 'Your tasks only'}
+              </Badge>
+            )}
           </div>
           {tasks.isPending ? <PageLoader inline /> : (
             <DndContext sensors={sensors} onDragEnd={onDragEnd}>

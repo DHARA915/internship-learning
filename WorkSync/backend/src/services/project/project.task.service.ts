@@ -49,9 +49,10 @@ async function withCan(access: ResolvedAccess, task: Task): Promise<Task & { can
 }
 
 /**
- * Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. "own" scope sees every task of a project
- * they are a member of; only that project's own manager fully creates, edits or deletes a task — any member may still move its status
- * (the Board's drag, or "Move to ...") through the separate `updateStatus`, which needs no manager check.
+ * Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. "My Tasks" (own) is assignee-scoped: a
+ * plain member only ever reaches tasks assigned to them, anywhere — they view it and move its status (the Board's drag, or "Move to ...")
+ * through the separate `updateStatus`, never the full edit/delete. "Team Tasks" (team) is a project's own manager's view: every task of a
+ * project they manage, whoever it is assigned to — only they fully create, edit or delete a task (see `assertIsManagerOf`).
  */
 export const taskService = {
   async list(access: ResolvedAccess, query: TaskQuery) {

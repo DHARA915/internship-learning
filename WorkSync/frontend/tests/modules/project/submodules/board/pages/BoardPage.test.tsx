@@ -7,7 +7,7 @@ import BoardPage from '@/modules/project/submodules/board/pages/BoardPage';
 import type { Task } from '@/modules/project/submodules/tasks/types/task.types';
 
 const state = vi.hoisted(() => ({
-  grants: {} as Record<string, string>, projects: [] as unknown[], tasks: [] as Task[], taskProjectId: null as number | null,
+  grants: {} as Record<string, string>, projects: [] as unknown[], tasks: [] as Task[], taskProjectId: null as number | null, taskView: null as string | null,
   moveStatus: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown,
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
@@ -16,8 +16,9 @@ vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: () => ({ data: { data: state.projects, total: state.projects.length, page: 1, per_page: 100 }, isPending: false }),
 }));
 vi.mock('@/hooks/queries/project/useTasks', () => ({
-  useTasks: (params: { project_id?: number }) => {
+  useTasks: (params: { project_id?: number; view?: string }) => {
     state.taskProjectId = params.project_id ?? null;
+    state.taskView = params.view ?? null;
     return { data: { data: state.tasks, total: state.tasks.length, page: 1, per_page: 100 }, isPending: false, isError: false, refetch: vi.fn() };
   },
   useTaskMutations: () => ({ create: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, moveStatus: { mutate: state.moveStatus, isPending: false }, remove: { mutate: state.remove, isPending: false } }),
@@ -39,7 +40,7 @@ const MANAGER = { 'project.task.view': 'all', 'project.task.edit': 'all', 'proje
 beforeEach(() => {
   vi.clearAllMocks();
   state.grants = { ...MANAGER };
-  state.projects = [{ id: 9, title: 'Website Redesign' }, { id: 12, title: 'Mobile App Launch' }];
+  state.projects = [{ id: 9, title: 'Website Redesign', can: { edit: true, delete: true } }, { id: 12, title: 'Mobile App Launch', can: { edit: true, delete: true } }];
   state.tasks = [task(), task({ id: 2, title: 'Rebuild the careers page', status: 'in_progress' }), task({ id: 3, title: 'Write the launch announcement', status: 'done' })];
   state.usage = { record_label: 'Design the homepage', blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: 0 }] };
 });
@@ -63,6 +64,26 @@ describe('BoardPage', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
     await userEvent.click(await screen.findByRole('option', { name: 'Mobile App Launch' }));
     expect(state.taskProjectId).toBe(12);
+  });
+
+  it('asks for the "team" view and shows "You manage this project" when the viewer manages the selected project', () => {
+    render(<BoardPage />);
+    expect(state.taskView).toBe('team');
+    expect(screen.getByText('You manage this project')).toBeInTheDocument();
+  });
+
+  it('asks for the "own" view and shows "Your tasks only" for a project the viewer only belongs to', () => {
+    state.projects = [{ id: 9, title: 'Website Redesign', can: { edit: false, delete: false } }];
+    render(<BoardPage />);
+    expect(state.taskView).toBe('own');
+    expect(screen.getByText('Your tasks only')).toBeInTheDocument();
+  });
+
+  it('searches a column\'s own tasks by title', async () => {
+    render(<BoardPage />);
+    const todoSearch = screen.getAllByPlaceholderText(/^Search/)[0]!;
+    await userEvent.type(todoSearch, 'homepage');
+    expect(screen.getByText('Design the homepage')).toBeInTheDocument();
   });
 
   it('shows an empty state when there is no project to show a board for', () => {

@@ -182,6 +182,7 @@ export const endpoints = {
   },
   project: {
     projects: '/project/projects',
+    projectMemberCandidates: '/project/projects/member-candidates',
     project: (id: number) => `/project/projects/${id}`,
     projectUsage: (id: number) => `/project/projects/${id}/usage`,
     tasks: '/project/tasks',

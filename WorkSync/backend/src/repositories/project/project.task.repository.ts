@@ -15,16 +15,23 @@ function base() {
   return db('tasks as t').join('projects as p', 'p.id', 't.project_id').leftJoin('employees as e', 'e.id', 't.assignee_id').select(...COLUMNS);
 }
 
-/** "own": only tasks of projects the signed-in employee is a member of (manager or plain member). */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
-  if (ctx.scope !== 'own') return query;
+/**
+ * "own" tab: only tasks assigned to this employee, wherever the project (an assignee's own scope). "team" tab: every task of a project
+ * they manage, whoever it is assigned to — for a project's own manager to triage and assign work. HR's "all" scope reaches every task
+ * company-wide regardless of the tab.
+ */
+function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
+  if (ctx.scope === 'all') return query;
   const employeeId = ctx.employeeId ?? -1;
-  return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = t.project_id').andWhere('pm.employee_id', employeeId));
+  if (view === 'team') {
+    return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = t.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager'));
+  }
+  return query.where('t.assignee_id', employeeId);
 }
 
 export const taskRepository = {
   async list(ctx: ScopeCtx, filters: TaskQuery): Promise<{ rows: Task[]; total: number }> {
-    const query = applyScope(base(), ctx);
+    const query = applyScope(base(), ctx, filters.view);
     if (filters.search) query.whereILike('t.title', escapeLike(filters.search));
     if (filters.project_id) query.where('t.project_id', filters.project_id);
     if (filters.status) query.where('t.status', filters.status);
@@ -39,7 +46,15 @@ export const taskRepository = {
 
   async findById(id: number, ctx?: ScopeCtx): Promise<Task | undefined> {
     const query = base().where('t.id', id);
-    return (ctx ? applyScope(query, ctx) : query).first() as unknown as Promise<Task | undefined>;
+    if (!ctx) return query.first() as unknown as Promise<Task | undefined>;
+    // Opening one task (unlike the list's tabs) allows either reach: assigned to the viewer, or in a project they manage.
+    if (ctx.scope === 'all') return query.first() as unknown as Promise<Task | undefined>;
+    const employeeId = ctx.employeeId ?? -1;
+    query.where((condition) => {
+      condition.where('t.assignee_id', employeeId)
+        .orWhereExists(db('project_members as pm').whereRaw('pm.project_id = t.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager'));
+    });
+    return query.first() as unknown as Promise<Task | undefined>;
   },
 
   async create(input: { project_id: number; title: string; description: string | null; status: string; priority: string; assignee_id: number | null; due_date: string | null }, userId: number): Promise<number> {

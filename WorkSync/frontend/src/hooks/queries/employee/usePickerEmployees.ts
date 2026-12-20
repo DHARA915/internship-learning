@@ -1,6 +1,16 @@
 import { useMemo } from 'react';
 import type { PickerEmployee } from '@/components/common/EmployeesField';
+import type { ScopedEmployee } from '@/modules/employee';
 import { useScopedLookups } from './useEmployees';
+
+/** What a picker needs from each employee, whatever list they came from (scoped or company-wide). */
+export function toPickerEmployees(employees: ScopedEmployee[]): PickerEmployee[] {
+  return employees.map((employee) => ({
+    id: employee.id, name: employee.full_name ?? employee.name, badge_id: employee.badge_id ?? null, photo_url: employee.photo_url ?? null, date_joining: employee.date_joining ?? null,
+    department_id: employee.department_id, job_position_id: employee.job_position_id, company_id: employee.company_id, work_type_id: employee.work_type_id,
+    shift_id: employee.shift_id, employee_type_id: employee.employee_type_id, job_role_id: employee.job_role_id,
+  }));
+}
 
 /**
  * The employees a form may offer in its employee picker (`EmployeesField`): everyone the viewer's scope for `permission` reaches, with the work info
@@ -8,11 +18,7 @@ import { useScopedLookups } from './useEmployees';
  */
 export function usePickerEmployees(permission: string | undefined): PickerEmployee[] {
   const { data } = useScopedLookups(permission);
-  return useMemo(() => (data?.employees ?? []).map((employee) => ({
-    id: employee.id, name: employee.full_name ?? employee.name, badge_id: employee.badge_id ?? null, photo_url: employee.photo_url ?? null, date_joining: employee.date_joining ?? null,
-    department_id: employee.department_id, job_position_id: employee.job_position_id, company_id: employee.company_id, work_type_id: employee.work_type_id,
-    shift_id: employee.shift_id, employee_type_id: employee.employee_type_id, job_role_id: employee.job_role_id,
-  })), [data]);
+  return useMemo(() => toPickerEmployees(data?.employees ?? []), [data]);
 }
 
 /** Someone a form's own options list offers (it already limited who may be chosen). */

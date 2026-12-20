@@ -1,34 +1,51 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AlertTriangle, Building2, CheckSquare, Clock } from 'lucide-react';
+import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useProjectDashboard } from '@/hooks/queries/project/useProjectDashboard';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChartCard, chartColor, DashboardHeader, DonutChart, ListCard, SeriesChart, StatCard } from '@/components/common/dashboard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { formatDate } from '@/utils/date';
 import { TASK_STATUS } from '../../tasks/constants/task.status';
 import { OverdueTasksList, UpcomingMilestonesList } from '../components/DashboardRows';
 
+type View = 'own' | 'team';
+const TAB_LABEL: Record<View, string> = { own: 'My Dashboard', team: 'Team Dashboard' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** /project/dashboard: active projects, tasks, overdue work and hours logged, company-wide. HR only. */
+/**
+ * /project/dashboard: own work (tasks assigned to the viewer, hours they logged, their own projects and milestones); a project manager
+ * also gets a Team Dashboard tab, every project they manage; HR sees the whole company, with no tab (the server ignores it for them).
+ */
 export default function ProjectDashboardPage() {
   useLiveRefresh(LIVE_TOPICS.project, queryKeys.project.all);
   useDocumentTitle('Project Dashboard');
-  const { data, isPending, isError, error, refetch } = useProjectDashboard();
+  const { can, scopeOf } = usePermission();
+  const views: View[] = scopeOf(P.projectDashboard.view) === 'own' && can(P.project.create) ? ['own', 'team'] : ['own'];
+  const [chosen, setChosen] = useState<View>('own');
+  const view = views.includes(chosen) ? chosen : 'own';
+  const { data, isPending, isError, error, refetch } = useProjectDashboard(view);
 
   const byMonth = useMemo(() => MONTHS.map((month, index) => ({ month, hours: data?.year.hours_by_month.find((entry) => entry.month === index + 1)?.hours ?? 0 })), [data]);
   const taskStatus = useMemo(() => (data?.task_status ?? []).map((entry) => ({ name: TASK_STATUS[entry.status].label, value: entry.count })), [data]);
 
   if (isError) return <EmptyState title={(error as Error).message}><Button variant="link" onClick={() => void refetch()}>Retry</Button></EmptyState>;
   if (isPending || !data) return <div className="h-64 animate-pulse rounded-xl bg-muted" aria-busy="true" />;
+  const scope = data.view === 'all' ? 'Across every project' : data.view === 'team' ? 'Across the projects you manage' : 'Your own work';
 
   return (
     <div>
       <DashboardHeader title="Project Dashboard" subtitle={`Today ${formatDate(data.today)}`} />
+      {views.length > 1 && (
+        <Tabs value={view} onValueChange={(tabValue) => setChosen(tabValue as View)} className="mb-4">
+          <TabsList look="sub" aria-label="Dashboard view">{views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}</TabsList>
+        </Tabs>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Active Projects" value={data.projects.active} icon={Building2} tone="blue" hint={`${data.projects.total} total`} to="/project/projects" />
@@ -39,11 +56,11 @@ export default function ProjectDashboardPage() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <ChartCard title="Hours logged by month" subtitle={`Every timesheet entry · ${data.year.year}`}>
+          <ChartCard title="Hours logged by month" subtitle={`${scope} · ${data.year.year}`}>
             <SeriesChart data={byMonth} xKey="month" type="bar" series={[{ key: 'hours', label: 'Hours', color: chartColor(1) }]} emptyText="No hours logged this year" />
           </ChartCard>
         </div>
-        <ChartCard title="Tasks by status" subtitle="Across every project">
+        <ChartCard title="Tasks by status" subtitle={scope}>
           <DonutChart data={taskStatus} totalLabel="Tasks" emptyText="No tasks yet" />
         </ChartCard>
       </div>
