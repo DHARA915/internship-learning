@@ -95,7 +95,8 @@ export default function ProjectsPage() {
       {viewed && (
         <RecordDetailDialog title={viewed.title} size="xl" onClose={() => setViewing(null)} nav={detailNav(rows, viewed, setViewing)}
           facts={[
-            ...factsFromColumns([PROJECT_PRIMARY_COLUMN, ...PROJECT_COLUMNS], viewed),
+            // The table's own "Members" column is just the count; the detail window shows the names instead, not both.
+            ...factsFromColumns([PROJECT_PRIMARY_COLUMN, ...PROJECT_COLUMNS.filter((column) => column.key !== 'member_count')], viewed),
             { label: 'Manager', value: managerName(viewed) },
             { label: 'Members', value: viewed.member_ids.length ? memberNames(viewed) : 'None yet', wide: true },
             { label: 'Description', value: viewed.description, wide: true },
