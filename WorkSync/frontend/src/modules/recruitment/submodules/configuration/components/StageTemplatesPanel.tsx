@@ -14,6 +14,9 @@ import { STAGE_TYPE_LABEL } from '../constants/stageTypes';
 import { stageTemplateList } from '../constants/configLists';
 import { StageTemplateFormDialog } from './StageTemplateFormDialog';
 import type { StageTemplate } from '../types/recruitmentConfig.types';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'recruitment.stage-templates';
 
 const ORDER_COLUMN: DataTableColumn<StageTemplate> = { key: 'sequence', header: 'Order', width: 90, text: (stage) => String(stage.sequence) };
 const TYPE_COLUMN: DataTableColumn<StageTemplate> = { key: 'stage_type', header: 'Type', width: 140, text: (stage) => STAGE_TYPE_LABEL[stage.stage_type] };
@@ -21,7 +24,7 @@ const TYPE_COLUMN: DataTableColumn<StageTemplate> = { key: 'stage_type', header:
 /** Recruitment → Configuration → Stage Templates: the standard stages a new recruitment starts from, in order (drag a row to reorder, as in a recruitment's own Pipeline Stages). */
 export function StageTemplatesPanel({ can }: { can: { create: boolean; edit: boolean; delete: boolean } }) {
   useLiveRefresh(LIVE_TOPICS.recruitment, queryKeys.recruitment.all);
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
   const list = useRecruitmentList(stageTemplateList, { search: search || undefined });
   const rows = list.data ?? [];

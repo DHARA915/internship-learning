@@ -11,6 +11,7 @@ import { statusToggleColumn } from '@/components/common/statusToggleColumn';
 import { formatDate } from '@/utils/date';
 import { NameFormDialog } from './NameFormDialog';
 import type { NameBody, NameParams, NameRow } from './lookup.types';
+import { useListValue } from '@/hooks/store/useListValue';
 
 interface NameListPanelProps {
   list: RecruitmentList<NameRow, NameBody, NameParams>;
@@ -36,9 +37,10 @@ const statusLabel = (row: NameRow) => (row.is_active ? 'Active' : 'Inactive');
  * An inactive one is no longer offered for new records; the candidates that already have it keep it.
  */
 export function NameListPanel({ list, can, title, noun, plural, description, withDescription, columnsKey, embedded }: NameListPanelProps) {
-  const [searchText, setSearchText] = useState('');
+  const listKey = `recruitment.${columnsKey}`;
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(listKey, 'order', 'asc');
   const rows = useRecruitmentList(list, { search: search || undefined, order });
   const { update, remove } = useRecruitmentListMutations(list);
   const [target, setTarget] = useState<'new' | NameRow | null>(null);
@@ -66,6 +68,7 @@ export function NameListPanel({ list, can, title, noun, plural, description, wit
   };
 
   const records = useRecordList<NameRow>({
+    listKey: listKey,
     rows: rows.data ?? [], loading: rows.isPending, error: rows.isError ? (rows.error as Error) : null, search, order, noun, plural, description, heading: embedded ? title : undefined,
     can, onEdit: setTarget, onDelete, deleting: remove.isPending, chooseColumns: true,
     details: { title: (row) => row.name, fields: (row) => [...(withDescription ? [['Description', row.description ?? '-'] as [string, string]] : []), ['Status', statusLabel(row)], ['Created', formatDate(row.created_at)]] },

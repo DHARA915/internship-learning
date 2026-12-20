@@ -22,6 +22,9 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { DisciplinaryFormDialog, type DisciplinaryFormTarget } from './DisciplinaryFormDialog';
 import { inDepartment } from '@/utils/people';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'employee.policies-discipline.disciplinary';
 
 const disciplinaryActionPermissions = PERMISSIONS.disciplinaryAction;
 type Row = DisciplinaryAction;
@@ -75,11 +78,11 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const { data: lookups } = useScopedLookups(disciplinaryActionPermissions.view);
 
   // List: search, filters, sort.
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useListValue<FilterValues>(LIST_KEY, 'filters', {});
   const [filterOpen, setFilterOpen] = useState(false);
-  const [sort, setSort] = useState<{ key: DisciplinarySortKey; order: SortOrder }>({ key: 'created', order: 'desc' });
+  const [sort, setSort] = useListValue<{ key: DisciplinarySortKey; order: SortOrder }>(LIST_KEY, 'sort', { key: 'created', order: 'desc' });
   const params: DisciplinaryListParams = { ...filters, search: search || undefined, sort: sort.key, order: sort.order };
   const list = useDisciplinaryActions(params);
   const rows = useMemo(() => list.data ?? [], [list.data]);

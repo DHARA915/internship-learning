@@ -32,6 +32,8 @@ import { attendanceRequestDetail } from '../constants/request.detail';
 import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from '../types/request.types';
 import { Badge } from '@/components/ui/badge';
 import { plural } from '@/utils/plural';
+import { useListValue } from '@/hooks/store/useListValue';
+import { useFirstPageOnChange } from '@/hooks/common/useListFilters';
 
 const VIEW_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
 const TAB_LABEL: Record<RequestTab, string> = { attendance: 'Attendance Requests', overtime: 'Overtime Requests' };
@@ -55,22 +57,28 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const embedded = profileOf !== undefined;
   const pinned = embedded && !isSelf(profileOf) ? profileOf : undefined;
   const [searchParams] = useSearchParams();
-  const [chosenTab, setChosenTab] = useState<RequestTab>(searchParams.get('kind') === 'overtime' ? 'overtime' : 'attendance');
+  const listKey = embedded ? `attendance.attendance-requests.profile.${profileOf}` : 'attendance.attendance-requests';
+  const [chosenTab, setChosenTab] = useListValue<RequestTab>(listKey, 'kindTab', 'attendance');
   const tab = chosenTab;
   const mayOwn = pinned === undefined && can(P.attendanceRequest.view) && employeeId !== null;
   const reachesOthers = ![null, 'own'].includes(scopeOf(P.attendanceRequest.view));
   const mayDecide = (requestTab: RequestTab) => can(P.attendanceRequest.approve) && reachesOthers && (requestTab === 'attendance' || can(P.attendance.approveOvertime));
   const mayTeam = pinned !== undefined ? reaches(P.attendanceRequest.view, pinned) : mayDecide(tab);
   const views: RequestView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
-  const [chosenView, setChosenView] = useState<RequestView>(searchParams.get('view') === 'team' && mayTeam ? 'team' : (views[0] ?? 'own'));
+  const [chosenView, setChosenView] = useListValue<RequestView>(listKey, 'tab', views[0] ?? 'own');
+  // A dashboard link (?kind=overtime, ?view=team) is a request to see exactly that, so it replaces what the list had kept.
+  useEffect(() => {
+    if (searchParams.get('kind') === 'overtime') setChosenTab('overtime');
+    if (searchParams.get('view') === 'team' && mayTeam) setChosenView('team');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const view: RequestView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const team = view === 'team';
 
-  const [filters, setFilters] = useState<RequestFilters>({});
-  const [searchText, setSearchText] = useState('');
+  const [filters, setFilters] = useListValue<RequestFilters>(listKey, 'filters', {});
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = useListValue<number>(listKey, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(listKey, 'perPage', DEFAULT_PAGE_SIZE);
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<RequestFormTarget>(null);
   const [dayForm, setDayForm] = useState<DayRequestTarget>(null);
@@ -79,7 +87,7 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
   const [viewing, setViewing] = useState<number | null>(null);
 
   const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), kind: filters.kind || TAB_KINDS[tab], name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, tab, search, view, page, perPage]);
-  useEffect(() => setPage(1), [filters, search, perPage, view, tab]);
+  useFirstPageOnChange(setPage, JSON.stringify([filters, search, perPage, view, tab]));
   const list = useAttendanceRequests(params, views.length > 0);
   const waitingAttendance = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.attendance, status: 'requested', ...(pinned !== undefined && { employee_id: String(pinned) }), page: 1, per_page: 1 }, mayDecide('attendance') && (pinned === undefined || mayTeam));
   const waitingOvertime = useAttendanceRequests({ view: 'team', kind: TAB_KINDS.overtime, status: 'requested', ...(pinned !== undefined && { employee_id: String(pinned) }), page: 1, per_page: 1 }, mayDecide('overtime') && (pinned === undefined || mayTeam));

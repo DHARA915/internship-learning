@@ -18,6 +18,7 @@ import { STATE_LOOK } from '@/components/common/stateColors';
 import { leaveMarkLabel } from '../../../shared/leaveMark';
 import { CalendarDayDialog } from '../components/CalendarDayDialog';
 import type { CalendarDay, CalendarView } from '../types/calendar.types';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const TAB_LABEL: Record<CalendarView, string> = { own: 'My Calendar', team: 'Team Calendar' };
 
@@ -34,12 +35,13 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   const mayOwn = pinned === undefined && employeeId !== null;
   const mayTeam = pinned !== undefined ? reaches(P.attendanceCalendar.view, pinned) : ![null, 'own'].includes(scopeOf(P.attendanceCalendar.view));
   const views: CalendarView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
-  const [chosenView, setChosenView] = useState<CalendarView>(views[0] ?? 'own');
+  const listKey = embedded ? `attendance.calendar.profile.${profileOf}` : 'attendance.calendar';
+  const [chosenView, setChosenView] = useListValue<CalendarView>(listKey, 'tab', views[0] ?? 'own');
   const view: CalendarView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const { calendar, month, goTo, onDatesSet } = useMonthCalendar();
-  const [chosenEmployee, setEmployee] = useState('');
+  const [chosenEmployee, setEmployee] = useListValue<string>(listKey, 'employee', '');
   const employee = pinned !== undefined ? String(pinned) : chosenEmployee;
-  const [department, setDepartment] = useState('');
+  const [department, setDepartment] = useListValue<string>(listKey, 'department', '');
   // Employee and Department narrow the same list, so only one can be chosen at a time.
   const chooseEmployee = (value: string) => { setEmployee(value); if (value) setDepartment(''); };
   const chooseDepartment = (value: string) => { setDepartment(value); if (value) setEmployee(''); };

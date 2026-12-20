@@ -22,15 +22,18 @@ import { AssetReturnDialog, type AssetReturnTarget } from './AssetReturnDialog';
 import { DetailLine, PhotoLink, RequestExtra } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'assets.request-allocation.my-assets';
 
 type Removal = { row: MyAsset; what: 'request' | 'return' } | null;
 
 /** Request and Allocation → My Assets: what the signed-in employee asked for and was given. Change or withdraw while waiting; Return a confirmed asset; change or withdraw the return until HR decides. */
 export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [form, setForm] = useState<AssetRequestTarget>(null);
   const [returning, setReturning] = useState<AssetReturnTarget>(null);

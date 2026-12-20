@@ -18,6 +18,7 @@ import { salaryComponentService } from '../services/salaryComponent.service';
 import { SALARY_COMPONENT_COLUMNS, SALARY_COMPONENT_PRIMARY_COLUMN } from '../constants/salaryComponent.columns';
 import { SalaryComponentFormDialog, type SalaryComponentFormTarget } from './SalaryComponentFormDialog';
 import type { SalaryComponent, SalaryComponentKind } from '../types/salaryComponent.types';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const PLURAL: Record<SalaryComponentKind, string> = { allowance: 'allowances', deduction: 'deductions' };
 
@@ -32,9 +33,10 @@ const STATUS_CHIPS: QuickFilter[] = [
  */
 export function SalaryComponentsPanel({ kind, tabs }: { kind: SalaryComponentKind; tabs: ReactNode }) {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const listKey = `payroll.configuration.${kind}`;
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [active, setActive] = useState<string | undefined>();
+  const [active, setActive] = useListValue<string | undefined>(listKey, 'active', undefined);
   const [form, setForm] = useState<SalaryComponentFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<SalaryComponent | null>(null);

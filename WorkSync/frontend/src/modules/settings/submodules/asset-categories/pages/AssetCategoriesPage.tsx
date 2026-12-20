@@ -10,6 +10,9 @@ import { ListPage } from '@/components/common/ListPage';
 import { useRecordList } from '@/components/common/record-list';
 import { formatDate } from '@/utils/date';
 import { AssetCategoryFormDialog, type AssetCategory } from '@/modules/assets';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'settings.asset-categories';
 
 const NAME_COLUMN: DataTableColumn<AssetCategory> = { key: 'name', header: 'Category', sortKey: 'name', width: 240, text: (category) => category.name };
 const COLUMNS: DataTableColumn<AssetCategory>[] = [
@@ -26,9 +29,9 @@ export default function AssetCategoriesPage() {
   const { can } = usePermission();
   const allowed = { create: can(P.assetCategory.create), edit: can(P.assetCategory.edit), delete: can(P.assetCategory.delete) };
 
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(LIST_KEY, 'order', 'asc');
   const list = useAssetCategories({ search: search || undefined, order });
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const { remove } = useAssetCategoryMutations();
@@ -44,6 +47,7 @@ export default function AssetCategoriesPage() {
   };
 
   const records = useRecordList<AssetCategory>({
+    listKey: LIST_KEY,
     rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: 'category', plural: 'categories',
     description: 'The kinds of asset (Laptop, Mobile Phone, Furniture...). Choose one when you create an asset.',
     can: allowed, onEdit: setTarget, onDelete, deleting: remove.isPending, chooseColumns: true,

@@ -16,6 +16,9 @@ import { EditRolesDialog } from '../components/EditRolesDialog';
 import { TemporaryPasswordDialog } from '../components/TemporaryPasswordDialog';
 import type { Account, AccountStatus, TemporaryPassword } from '../types/account.types';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'settings.users';
 
 /** The status chips above the list (the same words as the account's status). */
 const STATUS_CHIPS: QuickFilter[] = [
@@ -37,11 +40,11 @@ const CONFIRM_TEXT: Record<NonNullable<Confirm>['kind'], { label: string; messag
 export default function UserListPage() {
   const { can } = usePermission();
   const { data: session } = useCurrentUser();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [status, setStatus] = useState<AccountStatus | ''>('');
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(20);
+  const [status, setStatus] = useListValue<AccountStatus | ''>(LIST_KEY, 'status', '');
+  const [page, setPage] = useListValue<number>(LIST_KEY, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(LIST_KEY, 'perPage', 20);
   const list = useAccounts({ search: search || undefined, status: status || undefined, page, per_page: perPage });
   const canEdit = can(P.account.edit);
   const { data: roles = [] } = useAssignableRoles(canEdit);

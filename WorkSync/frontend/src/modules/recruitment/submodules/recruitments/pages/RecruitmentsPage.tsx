@@ -23,6 +23,9 @@ import { RecruitmentFormDialog, type RecruitmentFormTarget } from '../components
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { recruitmentDetail } from '../constants/recruitment.detail';
 import { RecruitmentStagesPanel } from '../components/RecruitmentStagesPanel';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'recruitment.recruitments';
 
 const RECRUITMENTS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 const COLUMNS = [RECRUITMENT_JOB_COLUMN, ...RECRUITMENT_COLUMNS];
@@ -35,9 +38,9 @@ const COLUMNS = [RECRUITMENT_JOB_COLUMN, ...RECRUITMENT_COLUMNS];
 export default function RecruitmentsPage() {
   useDocumentTitle('Recruitments');
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [form, setForm] = useState<RecruitmentFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

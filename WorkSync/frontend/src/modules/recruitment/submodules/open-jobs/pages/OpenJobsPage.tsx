@@ -23,6 +23,9 @@ import { OpenJobFormDialog, type OpenJobFormTarget } from '../components/OpenJob
 import { OPEN_JOB_COLUMNS, OPEN_JOB_PRIMARY_COLUMN, openJobFilterSections } from '../constants/openJob.columns';
 import { OPEN_JOB_QUICK_FILTERS, OPEN_JOB_STATUS } from '../constants/openJob.status';
 import type { OpenJob, OpenJobStatus } from '../types/openJob.types';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'recruitment.open-jobs';
 
 const OPEN_JOBS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 
@@ -36,9 +39,9 @@ const HIDDEN_COLUMNS = ['experience', 'salary'];
 export default function OpenJobsPage() {
   useDocumentTitle('Open Jobs');
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [form, setForm] = useState<OpenJobFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

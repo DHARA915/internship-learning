@@ -18,6 +18,7 @@ import { DepartmentFormDialog } from '../components/DepartmentFormDialog';
 import { JobPositionFormDialog } from '../components/JobPositionFormDialog';
 import { JobRoleFormDialog } from '../components/JobRoleFormDialog';
 import type { Company, Department, JobPosition, JobRole, OrgRow, OrgType } from '../types/organization.types';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const TYPES: OrgType[] = ['companies', 'departments', 'job-positions', 'job-roles'];
 
@@ -36,9 +37,10 @@ function OrgList({ type }: { type: OrgType }) {
   const allowed = { create: can(keys.create), edit: can(keys.edit), delete: can(keys.delete) };
   const plural = cfg.title.toLowerCase();
 
-  const [searchText, setSearchText] = useState('');
+  const listKey = `settings.organization.${type}`;
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(listKey, 'order', 'asc');
   const list = useOrganizationList(type, { search: search || undefined, order });
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const { remove } = useOrganizationMutations(type);
@@ -60,6 +62,7 @@ function OrgList({ type }: { type: OrgType }) {
   );
 
   const records = useRecordList<OrgRow>({
+    listKey: listKey,
     rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: cfg.noun, plural, description: cfg.description,
     can: allowed, onEdit: setTarget, onDelete, deleting: remove.isPending, grouped: !!cfg.groupBy,
     deleteUsage: (type === 'departments' || type === 'job-positions') ? (ids) => organizationService.usage(type, ids) : undefined,

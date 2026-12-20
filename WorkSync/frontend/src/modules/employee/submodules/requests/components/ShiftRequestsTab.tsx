@@ -35,6 +35,7 @@ import { ShiftRequestComments } from './ShiftRequestComments';
 import { personLabel } from './personLabel';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn as sharedStatusColumn, tillText } from './requestColumns';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const shiftRequestPermissions = PERMISSIONS.shiftRequest;
 type Row = ShiftRequest;
@@ -94,6 +95,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   // On someone else's profile the list is that employee's. On your own profile it works exactly like the page: your requests and, for approvers, the team's.
   const own = profileOf !== undefined && isSelf(profileOf);
   const pinned = own ? undefined : profileOf;
+  const listKey = `employee.requests.shift.${kind}${profileOf !== undefined ? `.profile.${profileOf}` : ''}`;
   // Sub tabs for employees: My Requests (manage their own, never approve / reject them), Received Requests (swaps
   // asking them: accept or decline) and, for approvers, Team Requests (decide the others'). Admin (no employee) sees one list.
   const views: ShiftRequestView[] = employeeId === null || pinned !== undefined ? [] : [
@@ -102,7 +104,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
     ...(can(shiftRequestPermissions.approve) ? ['team' as const] : []),
   ];
   const split = views.length > 0;
-  const [chosenView, setView] = useState<ShiftRequestView>('mine');
+  const [chosenView, setView] = useListValue<ShiftRequestView>(listKey, 'tab', 'mine');
   const view = split ? chosenView : undefined;
   const team = view === 'team';
   /** Team Requests: only actions whose scope reaches other employees; Received Requests: only accept / decline. */
@@ -115,7 +117,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
   const { data: lookups } = useScopedLookups(shiftRequestPermissions.view);
   const mutations = useShiftRequestMutations();
 
-  const list = useRequestList<ShiftRequestSortKey>('created');
+  const list = useRequestList<ShiftRequestSortKey>(listKey, 'created');
   const myShift = useMyShift(profileOf === undefined && employeeId !== null);
   const params: ShiftRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && !split && { employee_id: String(pinned) }), tab: kind, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useShiftRequests(params);

@@ -20,6 +20,7 @@ import { PolicyCard } from './PolicyCard';
 import { PolicyFormDialog } from './PolicyFormDialog';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { PolicyBody } from './PolicyBody';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const policyPermissions = PERMISSIONS.policy;
 
@@ -32,7 +33,7 @@ export function PoliciesTab({ tab }: { tab: PolicyTabConfig }) {
   const allowed = { create: can(policyPermissions.create), edit: can(policyPermissions.edit), publish: can(policyPermissions.publish), delete: can(policyPermissions.delete) };
   const manage = Object.values(allowed).some(Boolean);
 
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useListValue<string>('employee.policies-discipline.policies', 'search', '');
   const query = useDebounce(search.trim(), 300);
   const { data: policies = [], isLoading, error, refetch } = usePolicies({ search: query || undefined });
   // New, edited, published or deleted policies show up at once for everyone who has this page open.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Network } from 'lucide-react';
 import { useOrgChart } from '@/hooks/queries/employee/useOrgChart';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -8,13 +8,14 @@ import { PageLoader } from '@/components/common/PageLoader';
 import { EmptyState } from '@/components/common/EmptyState';
 import { buildOrgTree, findOrgPath } from '../services/orgChart.service';
 import { OrgChartCanvas } from '../components/OrgChartCanvas';
+import { useListValue } from '@/hooks/store/useListValue';
 
 /** Horilla Organization Chart: pick a reporting manager, see who reports to them (and further down), search a person. */
 export default function OrgChartPage() {
   useDocumentTitle('Organization Chart');
   const { data, isLoading, error } = useOrgChart();
-  const [picked, setPicked] = useState('');
-  const [searchText, setSearchText] = useState('');
+  const [picked, setPicked] = useListValue<string>('employee.org-chart', 'picked', '');
+  const [searchText, setSearchText] = useListValue<string>('employee.org-chart', 'search', '');
   const query = useDebounce(searchText, 300);
 
   // Start at the top of the company: a manager who reports to nobody (falls back to the first manager).

@@ -3,6 +3,9 @@ import { render as rtlRender, screen, waitFor, within } from '@testing-library/r
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
+import { configureStore } from '@reduxjs/toolkit';
+import { Provider } from 'react-redux';
+import { rootReducer } from '@/store/rootReducer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LeaveTypesPage from '@/modules/leave/submodules/leave-types/pages/LeaveTypesPage';
 import HolidaysPage from '@/modules/leave/submodules/holidays/pages/HolidaysPage';
@@ -258,5 +261,18 @@ describe('Company Leaves', () => {
     state.grants = new Set(['leave.company_leave.view']);
     show(<CompanyLeavesPage />);
     expect(screen.getAllByText('Every Sunday').length).toBeGreaterThan(0);
+  });
+});
+
+describe('a list keeps its search when the person leaves the page and comes back', () => {
+  it('Holidays: the search text typed before opening another page is still in the box afterwards', async () => {
+    state.grants = new Set(['leave.holiday.view']);
+    const store = configureStore({ reducer: rootReducer });
+    const open = () => rtlRender(<Provider store={store}><QueryClientProvider client={new QueryClient()}><MemoryRouter><HolidaysPage /></MemoryRouter></QueryClientProvider></Provider>);
+    const first = open();
+    await userEvent.type(screen.getByRole('searchbox'), 'labour');
+    first.unmount();
+    open();
+    expect(screen.getByRole('searchbox')).toHaveValue('labour');
   });
 });

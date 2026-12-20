@@ -12,13 +12,16 @@ import { HISTORY_CHIPS, HISTORY_COLUMNS, HISTORY_PRIMARY_COLUMN, historyFilterSe
 import type { AssetHistoryRow } from '../types/assetHistory.types';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'assets.history';
 
 
 /** Assets → Asset History: who held which unit and when, newest first. Read-only; HR executive, HR manager and Admin. */
 export default function AssetHistoryPage() {
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [viewing, setViewing] = useState<number | null>(null);
   const history = useAssetHistory({

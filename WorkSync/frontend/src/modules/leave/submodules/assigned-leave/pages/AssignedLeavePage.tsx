@@ -27,7 +27,7 @@ const COLUMNS = [BALANCE_TYPE_COLUMN, ...BALANCE_COLUMNS];
  */
 export default function AssignedLeavePage() {
   const { can } = usePermission();
-  const state = useBalanceListState(undefined);
+  const state = useBalanceListState('leave.assigned-leave', undefined);
   const [form, setForm] = useState<AssignLeaveTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<LeaveBalance | null>(null);

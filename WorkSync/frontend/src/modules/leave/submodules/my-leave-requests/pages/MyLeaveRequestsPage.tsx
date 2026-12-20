@@ -23,6 +23,8 @@ import { ApplyLeaveDialog, type ApplyLeaveTarget } from '../components/ApplyLeav
 import { MY_REQUEST_COLUMNS, MY_REQUEST_PRIMARY_COLUMN, myRequestFilterSections } from '../constants/myRequest.columns';
 import { STATE_LOOK } from '@/components/common/stateColors';
 
+const LIST_KEY = 'leave.my-leave-requests';
+
 const STATUS_FILTER = { key: 'status', label: 'Status', type: 'select' as const, options: Object.entries(LEAVE_STATUS).map(([value, status]) => ({ value, label: status.label })) };
 
 /**
@@ -31,7 +33,7 @@ const STATUS_FILTER = { key: 'status', label: 'Status', type: 'select' as const,
  */
 export default function MyLeaveRequestsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   const { can, employeeId } = usePermission();
-  const list = useListFilters();
+  const list = useListFilters(LIST_KEY);
   const [form, setForm] = useState<ApplyLeaveTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [cancelling, setCancelling] = useState<LeaveRequest | null>(null);

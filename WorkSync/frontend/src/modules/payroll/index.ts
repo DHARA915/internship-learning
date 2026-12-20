@@ -12,6 +12,7 @@ export { salaryStructureService } from './submodules/configuration/services/sala
 export type {
   CtcBreakup, CtcBreakupLine, CtcPreviewBody, PayType, SalaryStructure, SalaryStructureBody, SalaryStructureDetail, SalaryStructureLine, SalaryStructureOption, SalaryStructureParams,
 } from './submodules/configuration/types/salaryStructure.types';
+export { CONTRACT_LIST_KEY, DEFAULT_CONTRACT_FILTERS, DEFAULT_CONTRACT_COLUMNS } from './submodules/contracts/constants/columns';
 export { isEnded as isContractEnded } from './submodules/contracts/constants/contract.status';
 export { ContractFormDialog } from './submodules/contracts/components/ContractFormDialog';
 export { contractService } from './submodules/contracts/services/contract.service';

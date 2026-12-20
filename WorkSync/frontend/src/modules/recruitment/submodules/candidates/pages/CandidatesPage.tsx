@@ -29,6 +29,9 @@ import { CandidateSkillZonePanel } from '../components/CandidateSkillZonePanel';
 import { CANDIDATE_COLUMNS, CANDIDATE_PRIMARY_COLUMN, candidateFilterSections } from '../constants/candidate.columns';
 import { APPLIED_VIA_QUICK_FILTERS, CANDIDATE_QUICK_FILTERS, CANDIDATE_STATUS } from '../constants/candidate.status';
 import type { Candidate, CandidateAppliedVia, CandidateStatus } from '../types/candidate.types';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'recruitment.candidates';
 
 const SUMMARY_KEYS = ['recruitment', 'stage', 'source', 'applied_via', 'applied_on'];
 const PERSONAL_KEYS = ['email', 'phone', 'gender', 'dob', 'portfolio', 'address', 'referred_by'];
@@ -51,9 +54,9 @@ function readOnlyNote(candidate: Candidate, mayEditAny: boolean): string | null 
 export default function CandidatesPage() {
   useDocumentTitle('Candidates');
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [form, setForm] = useState<CandidateFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

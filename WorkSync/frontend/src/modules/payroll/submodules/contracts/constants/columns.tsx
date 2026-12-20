@@ -1,12 +1,17 @@
 import type { DataTableColumn } from '@/components/common/DataTable';
 import type { ComboboxOption } from '@/components/ui/combobox';
 import { FormField } from '@/components/common/form-field';
-import type { ContractListItem, ContractStatus } from '../types/contract.types';
+import type { ContractFilters, ContractListItem, ContractStatus } from '../types/contract.types';
 import { CONTRACT_STATUS_OPTIONS, WAGE_TYPE_OPTIONS } from './contract.options';
 import { formatWage, statusChoices } from './contract.status';
 
 const label = (list: readonly ComboboxOption[], value: string | null) => list.find((comboboxOption) => comboboxOption.value === value)?.label ?? value;
 const employee = (contractListItem: ContractListItem) => `${contractListItem.employee_name}${contractListItem.employee_badge_id ? ` (${contractListItem.employee_badge_id})` : ''}`;
+
+/** The Contracts list's key in the Redux `lists` slice, the view it opens on (Horilla shows Draft + Active) and the columns shown until a person chooses others (saved per user). */
+export const CONTRACT_LIST_KEY = 'payroll.contracts';
+export const DEFAULT_CONTRACT_FILTERS: ContractFilters = { contract_status: 'draft,active' };
+export const DEFAULT_CONTRACT_COLUMNS = ['employee', 'contract_start_date', 'contract_end_date', 'wage_type', 'wage', 'salary_structure', 'contract_status'];
 
 export const CONTRACT_PRIMARY_COLUMN: DataTableColumn<ContractListItem> = {
   key: 'contract_name', header: 'Contract', sortKey: 'contract_name', width: 240,

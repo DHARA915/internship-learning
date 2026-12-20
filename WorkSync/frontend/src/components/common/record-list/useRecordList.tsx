@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useListValue } from '@/hooks/store/useListValue';
+import { useFirstPageOnChange } from '@/hooks/common/useListFilters';
 import { SquarePen, Trash2 } from 'lucide-react';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
@@ -23,6 +25,8 @@ export interface RecordDetails<T> {
 }
 
 interface UseRecordListOptions<T extends NamedRow> {
+  /** The list's name in the Redux `lists` slice (the same key its search and order use), so the page and page size are still there when the person comes back. */
+  listKey: string;
   /** Every row of the list (the hook cuts the pages itself). */
   rows: T[];
   loading: boolean;
@@ -73,13 +77,13 @@ export function useRecordList<T extends NamedRow>(options: UseRecordListOptions<
   const [viewing, setViewing] = useState<T | null>(null);
 
   // The rows are all loaded already, so the pages are cut here. A grouped list is never cut, and the footer only shows once the list is longer than the smallest page size.
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState<number>(PAGE_SIZES[0]);
+  const [page, setPage] = useListValue<number>(options.listKey, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(options.listKey, 'perPage', PAGE_SIZES[0]);
   const paged = !options.grouped;
   const lastPage = Math.max(1, Math.ceil(rows.length / perPage));
   const currentPage = Math.min(page, lastPage);
   const visibleRows = useMemo(() => (paged ? rows.slice((currentPage - 1) * perPage, currentPage * perPage) : rows), [paged, rows, currentPage, perPage]);
-  useEffect(() => setPage(1), [search, order]);
+  useFirstPageOnChange(setPage, `${search}|${order}`);
 
   const openConfirm = (ids: number[], label: string) => {
     setConfirm({ ids, label });

@@ -18,7 +18,7 @@ interface HarnessProps {
   details?: RecordDetails<Position>;
 }
 function Harness({ rows = ROWS, search = '', noun = 'Job Position', plural, grouped, bulkSelect, can, onEdit = vi.fn(), onDelete = vi.fn(async () => undefined), deleteUsage, details }: HarnessProps) {
-  const records = useRecordList<Position>({ rows, loading: false, search, order: 'asc', noun, plural, description: 'Positions per department.', can, onEdit, onDelete, deleting: false, deleteUsage, details, grouped, bulkSelect });
+  const records = useRecordList<Position>({ listKey: 'test.positions', rows, loading: false, search, order: 'asc', noun, plural, description: 'Positions per department.', can, onEdit, onDelete, deleting: false, deleteUsage, details, grouped, bulkSelect });
   return (
     <ListPage<Position> title="Job Positions" {...records.listProps} loading={false} onCreate={can.create ? vi.fn() : undefined}
       primaryColumn={{ key: 'name', header: 'Job Position', sortKey: 'name' }} columns={[]} groupBy={grouped ? (row) => ({ key: row.dept, label: row.dept }) : undefined}>

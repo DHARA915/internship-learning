@@ -18,6 +18,9 @@ import { SALARY_STRUCTURE_COLUMNS, SALARY_STRUCTURE_PRIMARY_COLUMN } from '../co
 import { SalaryStructureFormDialog, type SalaryStructureFormTarget } from './SalaryStructureFormDialog';
 import { StructureComponentsList } from './StructureComponentsList';
 import type { SalaryStructure } from '../types/salaryStructure.types';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'payroll.configuration.structures';
 
 const STATUS_CHIPS: QuickFilter[] = [
   { key: 'active', value: 'true', label: 'Active', dot: 'bg-success' },
@@ -43,9 +46,9 @@ function StructureDetails({ id }: { id: number }) {
  */
 export function SalaryStructuresPanel({ tabs }: { tabs: ReactNode }) {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [active, setActive] = useState<string | undefined>();
+  const [active, setActive] = useListValue<string | undefined>(LIST_KEY, 'active', undefined);
   const [form, setForm] = useState<SalaryStructureFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<SalaryStructure | null>(null);

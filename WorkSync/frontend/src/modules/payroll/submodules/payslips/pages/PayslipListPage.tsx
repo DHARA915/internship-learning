@@ -25,6 +25,9 @@ import { PAYSLIP_STATUS, PAYSLIP_STATUS_CHIPS } from '../constants/payslip.statu
 import { PAYSLIP_COLUMNS, PAYSLIP_PRIMARY_COLUMN, payslipFilterSections } from '../constants/payslip.columns';
 import { payslipService } from '../services/payslip.service';
 import type { BulkResult, Payslip } from '../types/payslip.types';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'payroll.payslips';
 
 type Confirm = { kind: 'confirm' | 'delete'; rows: Payslip[] } | null;
 const PAYROLL_LIVE = { topic: LIVE_TOPICS.payroll, queryKey: queryKeys.payroll.all } as const;
@@ -36,11 +39,11 @@ const PAYROLL_LIVE = { topic: LIVE_TOPICS.payroll, queryKey: queryKeys.payroll.a
 export default function PayslipListPage() {
   const navigate = useNavigate();
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
-  const [sort, setSort] = useState<{ key: string; order: 'asc' | 'desc' }>({ key: 'period_start', order: 'desc' });
+  const [sort, setSort] = useListValue<{ key: string; order: 'asc' | 'desc' }>(LIST_KEY, 'sort', { key: 'period_start', order: 'desc' });
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [paying, setPaying] = useState<number[] | null>(null);
   const mutations = usePayslipMutations();

@@ -12,6 +12,7 @@ import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
 import { ITEM_STATUS } from '../constants/asset.status';
 import type { AssetItem } from '../types/asset.types';
 import { AssetItemFormDialog } from './AssetItemFormDialog';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const ITEM_CHIPS: QuickFilter[] = Object.entries(ITEM_STATUS).map(([value, itemStatus]) => ({ key: 'status', value, label: itemStatus.label, dot: STATE_LOOK[itemStatus.state].dot, text: STATE_LOOK[itemStatus.state].text }));
 const SERIAL_COLUMN: DataTableColumn<AssetItem> = { key: 'serial_no', header: 'Serial Number', width: 220, text: (item) => item.serial_no };
@@ -24,9 +25,10 @@ interface Props { assetId: number; can: { create: boolean; edit: boolean; delete
 
 /** The items (units) of one asset, with a serial search and status chips. Duplicate adds the next serial of the series; edit and delete follow the asset permissions, and the server explains when an item is with an employee. */
 export function AssetItemsPanel({ assetId, can }: Props) {
-  const [searchText, setSearchText] = useState('');
+  const listKey = `assets.assets.items.${assetId}`;
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useListValue<string>(listKey, 'status', '');
   const items = useAssetItems(assetId, useMemo(() => ({ search: search || undefined, status: status || undefined }), [search, status]));
   const { duplicateItem, removeItem } = useAssetMutations();
   const [editing, setEditing] = useState<AssetItem | null>(null);

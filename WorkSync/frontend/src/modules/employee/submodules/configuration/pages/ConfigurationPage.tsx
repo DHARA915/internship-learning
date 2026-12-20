@@ -22,6 +22,7 @@ import { EmployeeTypeFormDialog } from '../components/EmployeeTypeFormDialog';
 import { EmployeeTagFormDialog } from '../components/EmployeeTagFormDialog';
 import { AdditionalInfoFieldFormDialog } from '../components/AdditionalInfoFieldFormDialog';
 import { DisciplinaryActionTypeFormDialog } from '../components/DisciplinaryActionTypeFormDialog';
+import { useListValue } from '@/hooks/store/useListValue';
 
 /** Employee → Configuration: Horilla's 9 tabs, each a list HR can manage (the tab is kept in ?tab=). Each tab has its own permission. */
 export default function ConfigurationPage() {
@@ -37,9 +38,10 @@ function ConfigTab({ type }: { type: ConfigType }) {
   const keys = P.configTab[type];
   const allowed = { create: can(keys.create), edit: can(keys.edit), delete: can(keys.delete) };
 
-  const [searchText, setSearchText] = useState('');
+  const listKey = `employee.configuration.${type}`;
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(listKey, 'order', 'asc');
   const list = useConfigurationList(type, { search: search || undefined, order });
   const rows = useMemo(() => (list.data ?? []) as AnyConfigRow[], [list.data]);
   const { remove } = useConfigurationMutations(type);
@@ -58,6 +60,7 @@ function ConfigTab({ type }: { type: ConfigType }) {
   );
 
   const records = useRecordList<AnyConfigRow>({
+    listKey: listKey,
     rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: cfg.noun, heading: cfg.title, description: cfg.description,
     can: allowed, onEdit: setTarget, onDelete, deleting: remove.isPending, details: cfg.details, grouped: !!cfg.groupBy, chooseColumns: !!cfg.chooseColumns,
   });

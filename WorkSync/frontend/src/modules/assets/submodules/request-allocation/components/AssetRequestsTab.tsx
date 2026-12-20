@@ -19,13 +19,16 @@ import { ApproveRequestDialog } from './ApproveRequestDialog';
 import { PhotoLink, RequestExtra } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'assets.request-allocation.requests';
 
 
 /** Request and Allocation → Asset Requests: everyone's requests. HR manager and Admin give a unit (asset, then serial number) or reject with a reason; HR executive only looks. */
 export function AssetRequestsTab({ tabs }: { tabs: ReactNode }) {
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [approving, setApproving] = useState<AssetRequest | null>(null);
   const [rejecting, setRejecting] = useState<AssetRequest | null>(null);

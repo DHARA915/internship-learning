@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NameListPanel } from '../../../shared/NameListPanel';
 import { StageTemplatesPanel } from '../components/StageTemplatesPanel';
 import { rejectionReasonList, sourceList } from '../constants/configLists';
+import { useListValue } from '@/hooks/store/useListValue';
 
 type ConfigTab = 'sources' | 'reasons' | 'stages';
 const TABS: { value: ConfigTab; label: string }[] = [
@@ -18,7 +18,7 @@ export default function ConfigurationPage() {
   useDocumentTitle('Recruitment Configuration');
   const { can } = usePermission();
   const allowed = { create: can(P.recruitmentConfig.create), edit: can(P.recruitmentConfig.edit), delete: can(P.recruitmentConfig.delete) };
-  const [tab, setTab] = useState<ConfigTab>('sources');
+  const [tab, setTab] = useListValue<ConfigTab>('recruitment.configuration', 'tab', 'sources');
 
   return (
     <div className="grid gap-3">

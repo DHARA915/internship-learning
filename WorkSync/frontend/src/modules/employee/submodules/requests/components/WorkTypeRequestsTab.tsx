@@ -34,6 +34,7 @@ import { WorkTypeRequestComments } from './WorkTypeRequestComments';
 import { PersonCell, StatusCell } from './requestCells';
 import { commentColumn, historyText, requestActionsWidth, statusColumn, tillText } from './requestColumns';
 import { personLabel } from './personLabel';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const workTypeRequestPermissions = PERMISSIONS.workTypeRequest;
 type Row = WorkTypeRequest;
@@ -70,10 +71,11 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   // On someone else's profile the list is that employee's. On your own profile it works exactly like the page: your requests and, for approvers, the team's.
   const own = profileOf !== undefined && isSelf(profileOf);
   const pinned = own ? undefined : profileOf;
+  const listKey = `employee.requests.work-type${profileOf !== undefined ? `.profile.${profileOf}` : ''}`;
   // Approvers linked to an employee: My Requests (manage their own, never decide them) and Team Requests (decide the others').
   const views: WorkTypeRequestView[] = employeeId !== null && pinned === undefined && can(workTypeRequestPermissions.approve) ? ['mine', 'team'] : [];
   const split = views.length > 0;
-  const [chosenView, setView] = useState<WorkTypeRequestView>('mine');
+  const [chosenView, setView] = useListValue<WorkTypeRequestView>(listKey, 'tab', 'mine');
   const view = split ? chosenView : undefined;
   const team = view === 'team';
   /** Team Requests: only actions whose scope reaches other employees. */
@@ -86,7 +88,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
   const { data: lookups } = useScopedLookups(workTypeRequestPermissions.view);
   const mutations = useWorkTypeRequestMutations();
 
-  const list = useRequestList<WorkTypeRequestSortKey>('created');
+  const list = useRequestList<WorkTypeRequestSortKey>(listKey, 'created');
   const myWorkType = useMyWorkType(profileOf === undefined && employeeId !== null);
   const params: WorkTypeRequestListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useWorkTypeRequests(params);

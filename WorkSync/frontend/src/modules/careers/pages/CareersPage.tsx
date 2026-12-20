@@ -18,6 +18,9 @@ import { useCareerOpenings, useCareersLive } from '../hooks/useCareerOpenings';
 import type { CareerOpening, EmploymentType } from '../types/careers.types';
 import { CareerApplyDialog } from '../components/CareerApplyDialog';
 import { CareerDetailDrawer } from '../components/CareerDetailDrawer';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'careers';
 
 /** `experience_min`/`max` as "1–4 years", "2+ years" or "Fresher", for a card that may have either, both or neither. */
 function experienceLabel(opening: CareerOpening): string | null {
@@ -35,10 +38,10 @@ function experienceLabel(opening: CareerOpening): string | null {
  */
 export default function CareersPage() {
   useDocumentTitle('Careers');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useListValue<string>(LIST_KEY, 'search', '');
   const [applying, setApplying] = useState<CareerOpening | null>(null);
   const [viewing, setViewing] = useState<CareerOpening | null>(null);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const openings = useCareerOpenings({
     search: search.trim() || undefined, page: 1, per_page: 50,

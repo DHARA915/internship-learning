@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Archive, ArchiveRestore, EllipsisVertical, Settings, SquarePen, Trash2 } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { usePageCrumb } from '@/hooks/common/usePageCrumb';
-import { useAppSelector } from '@/hooks/store/useAppStore';
+import { useListValue } from '@/hooks/store/useListValue';
 import { useProfileTabs } from '@/hooks/store/useProfileTabs';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { useEmployee, useEmployeeMutations } from '@/hooks/queries/employee/useEmployees';
@@ -32,7 +32,8 @@ import { LeaveTab } from '../components/profile/LeaveTab';
 import { ATTENDANCE_TAB_PERMISSIONS } from '../constants/attendanceTab';
 import { LEAVE_TAB_PERMISSIONS } from '../constants/leaveTab';
 import { WORK_TYPE_SHIFT_PERMISSIONS } from '../constants/workTypeShift';
-import type { EmployeeDetail } from '../types/employee.types';
+import { DEFAULT_EMPLOYEE_SORT, EMPLOYEE_LIST_KEY } from '../constants/columns';
+import type { EmployeeDetail, EmployeeFilters, EmployeeSortKey } from '../types/employee.types';
 
 type Confirm = 'delete' | 'archive' | null;
 
@@ -63,8 +64,11 @@ export default function EmployeeProfilePage() {
   const [confirm, setConfirm] = useState<Confirm>(null);
 
   // ‹ › follow the list page's filters and sort.
-  const list = useAppSelector((state) => state.employeeList);
-  const listParams = useMemo(() => ({ sort: list.sort, order: list.order, search: list.search || undefined, ...list.filters }), [list.sort, list.order, list.search, list.filters]);
+  const [listSort] = useListValue<EmployeeSortKey>(EMPLOYEE_LIST_KEY, 'sort', DEFAULT_EMPLOYEE_SORT);
+  const [listOrder] = useListValue<'asc' | 'desc'>(EMPLOYEE_LIST_KEY, 'order', 'asc');
+  const [listSearch] = useListValue<string>(EMPLOYEE_LIST_KEY, 'search', '');
+  const [listFilters] = useListValue<EmployeeFilters>(EMPLOYEE_LIST_KEY, 'filters', {});
+  const listParams = useMemo(() => ({ sort: listSort, order: listOrder, search: listSearch || undefined, ...listFilters }), [listSort, listOrder, listSearch, listFilters]);
   const { data: ids } = useEmployeeNeighbours(listParams);
   const position = ids?.indexOf(id) ?? -1;
   const prevId = position > 0 ? ids![position - 1] : undefined;

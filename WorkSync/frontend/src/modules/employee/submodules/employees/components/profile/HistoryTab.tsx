@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ArrowRight, History } from 'lucide-react';
 import { formatDate, formatDateTime } from '@/utils/date';
 import { useDebounce } from '@/hooks/common/useDebounce';
@@ -9,6 +9,7 @@ import { PageLoader } from '@/components/common/PageLoader';
 import type { HistoryEntry, HistoryParams, HistorySort } from '../../types/profile.types';
 import { initials } from '@/utils/avatar';
 import { Badge } from '@/components/ui/badge';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const MODELS = ['Personal Information', 'Work Information', 'Bank Information'];
 const MODEL_OPTIONS = MODELS.map((currentModel) => ({ value: currentModel, label: currentModel }));
@@ -35,11 +36,12 @@ const Value = ({ v: value, next }: { v: string | null; next?: boolean }) => (
 
 /** History tab: every saved change to the employee, filterable by section and date, newest first. */
 export function HistoryTab({ employeeId, name }: { employeeId: number; name: string }) {
-  const [model, setModel] = useState('');
-  const [from, setFrom] = useState('');
-  const [until, setTo] = useState('');
-  const [sort, setSort] = useState<HistorySort>('newest');
-  const [searchText, setSearchText] = useState('');
+  const listKey = `employee.profile.history.${employeeId}`;
+  const [model, setModel] = useListValue<string>(listKey, 'model', '');
+  const [from, setFrom] = useListValue<string>(listKey, 'from', '');
+  const [until, setTo] = useListValue<string>(listKey, 'until', '');
+  const [sort, setSort] = useListValue<HistorySort>(listKey, 'sort', 'newest');
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const params: HistoryParams = { model: model || undefined, from: from || undefined, to: until || undefined, sort, search: search || undefined };
   const { data, isPending, isError, error } = useEmployeeHistory(employeeId, params);

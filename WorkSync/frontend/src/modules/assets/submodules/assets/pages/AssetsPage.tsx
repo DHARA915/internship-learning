@@ -24,6 +24,9 @@ import { ASSET_QUICK_FILTERS, ASSET_STATUS } from '../constants/asset.status';
 import type { Asset } from '../types/asset.types';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'assets.assets';
 
 /** Shown on request through the column chooser; the rest fit one screen. */
 const HIDDEN_COLUMNS = ['purchase_date', 'cost'];
@@ -34,9 +37,9 @@ const HIDDEN_COLUMNS = ['purchase_date', 'cost'];
  */
 export default function AssetsPage() {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [form, setForm] = useState<AssetFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

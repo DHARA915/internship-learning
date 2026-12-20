@@ -20,6 +20,9 @@ import type { RosterCell, RosterRow, RosterSource, ShiftRosterParams } from '../
 import { WorkScheduleToolbar } from './WorkScheduleToolbar';
 import { RosterEditDialog, type RosterEditTarget } from './RosterEditDialog';
 import { Badge } from '@/components/ui/badge';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'employee.work-schedules.roster';
 
 const shiftRosterPermissions = PERMISSIONS.shiftRoster;
 
@@ -53,12 +56,12 @@ function CellBody({ cell }: { cell: RosterCell }) {
 export function ShiftRosterTab() {
   const { can, employeeId: employeeId } = usePermission();
   const { data: lookups } = useScopedLookups(shiftRosterPermissions.view);
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useListValue<FilterValues>(LIST_KEY, 'filters', {});
   const [filterOpen, setFilterOpen] = useState(false);
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState<number>(PAGE_SIZES[0] ?? 20);
+  const [page, setPage] = useListValue<number>(LIST_KEY, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(LIST_KEY, 'perPage', PAGE_SIZES[0] ?? 20);
   const [editing, setEditing] = useState<RosterEditTarget | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
 

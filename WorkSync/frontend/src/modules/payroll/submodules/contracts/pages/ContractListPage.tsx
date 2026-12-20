@@ -6,12 +6,13 @@ import { PageLoader } from '@/components/common/PageLoader';
 import { useCtcPreview, useSalaryStructure } from '@/hooks/queries/payroll/useSalaryStructures';
 import { StructureComponentsList } from '../../configuration/components/StructureComponentsList';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
-import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
+import { useListValue } from '@/hooks/store/useListValue';
+import { useFirstPageOnChange, useOnListChange } from '@/hooks/common/useListFilters';
+import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { fetchContractIds, useContract, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
-import { contractListActions as A, DEFAULT_CONTRACT_FILTERS } from '@/store/slices/payroll/contractList.slice';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,7 @@ import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { CONTRACT_PRIMARY_COLUMN, contractColumns } from '../constants/columns';
+import { CONTRACT_LIST_KEY, CONTRACT_PRIMARY_COLUMN, DEFAULT_CONTRACT_COLUMNS, DEFAULT_CONTRACT_FILTERS, contractColumns } from '../constants/columns';
 import { contractFilterSections } from '../constants/filters';
 import { STATUS_ORDER, STATUS_STYLE, isEnded, statusChangeMessage } from '../constants/contract.status';
 import { contractService } from '../services/contract.service';
@@ -38,21 +39,29 @@ type Saved = { filters: ContractFilters; search: string };
 
 /** /payroll/view-contract — Horilla "Contracts": search, filter drawer, status legend, inline status, create / edit / view / delete, export. */
 export default function ContractListPage() {
-  const dispatch = useAppDispatch();
-  const contractListState = useAppSelector((state) => state.contractList);
-  const [searchText, setSearchText] = useState(contractListState.search);
+  // Search, filters, page, sort, selection and columns are kept in the Redux `lists` slice (see useListValue), so they are still there after a contract is opened and closed.
+  const [searchText, setSearchText] = useListValue<string>(CONTRACT_LIST_KEY, 'search', '');
   const search = useDebounce(searchText, 300);
-  useEffect(() => { if (search !== contractListState.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setSearch = useCallback((value: string) => { setSearchText(value); dispatch(A.setSearch(value)); }, [dispatch]);
+  const [filters, setFilters] = useListValue<ContractFilters>(CONTRACT_LIST_KEY, 'filters', DEFAULT_CONTRACT_FILTERS);
+  const [page, setPage] = useListValue<number>(CONTRACT_LIST_KEY, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(CONTRACT_LIST_KEY, 'perPage', DEFAULT_PAGE_SIZE);
+  const [sort, setSort] = useListValue<ContractSortKey>(CONTRACT_LIST_KEY, 'sort', 'contract_start_date');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(CONTRACT_LIST_KEY, 'order', 'desc');
+  const [selectedIds, setSelectedIds] = useListValue<number[]>(CONTRACT_LIST_KEY, 'selected', []);
+  const [visibleColumns, setVisibleColumns] = useListValue<string[]>(CONTRACT_LIST_KEY, 'visibleColumns', DEFAULT_CONTRACT_COLUMNS);
+  const [columnOrder, setColumnOrder] = useListValue<string[]>(CONTRACT_LIST_KEY, 'columnOrder', []);
+  useFirstPageOnChange(setPage, JSON.stringify([filters, search, perPage]));
+  useOnListChange(JSON.stringify([filters, search]), () => setSelectedIds([])); // a new search or filter starts a new selection
+  const toggleSort = (key: ContractSortKey) => { setOrder(sort === key && order === 'asc' ? 'desc' : 'asc'); setSort(key); };
   useEffect(() => {
     // A saved filter ("Save") replaces the default Draft + Active view when the page opens.
     const saved = storage.get<Saved | null>(STORAGE_KEYS.contractSavedFilter, null);
-    const untouched = !contractListState.search && JSON.stringify(contractListState.filters) === JSON.stringify(DEFAULT_CONTRACT_FILTERS);
-    if (saved && untouched) { dispatch(A.setFilters(saved.filters)); if (saved.search) setSearch(saved.search); }
+    const untouched = !searchText && JSON.stringify(filters) === JSON.stringify(DEFAULT_CONTRACT_FILTERS);
+    if (saved && untouched) { setFilters(saved.filters); if (saved.search) setSearchText(saved.search); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const params = useMemo(() => ({ page: contractListState.page, per_page: contractListState.perPage, sort: contractListState.sort, order: contractListState.order, search: contractListState.search || undefined, ...contractListState.filters }),
-    [contractListState.page, contractListState.perPage, contractListState.sort, contractListState.order, contractListState.search, contractListState.filters]);
+  const params = useMemo(() => ({ page, per_page: perPage, sort, order, search: search || undefined, ...filters }),
+    [page, perPage, sort, order, search, filters]);
   const list = useContracts(params);
   const { data: lookups } = useScopedLookups(P.contract.view);
   const mutations = useContractMutations();
@@ -77,26 +86,26 @@ export default function ContractListPage() {
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const selected = useMemo(() => new Set(contractListState.selectedIds), [contractListState.selectedIds]);
+  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const sections = useMemo(() => contractFilterSections(lookups), [lookups]);
-  const filterValues: FilterValues = useMemo(() => ({ ...contractListState.filters, search: contractListState.search || undefined }), [contractListState.filters, contractListState.search]);
+  const filterValues: FilterValues = useMemo(() => ({ ...filters, search: searchText || undefined }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
   const applyFilters = (currentFilterValues: FilterValues) => {
     const { search: name = '', ...rest } = currentFilterValues;
-    dispatch(A.setFilters(rest as ContractFilters));
-    setSearch(name);
+    setFilters(rest as ContractFilters);
+    setSearchText(name);
     setFilterOpen(false);
   };
-  const removeFilter = (key: string) => (key === 'search' ? setSearch('') : dispatch(A.removeFilter(key as keyof ContractFilters)));
+  const removeFilter = (key: string) => (key === 'search' ? setSearchText('') : setFilters((previous) => Object.fromEntries(Object.entries(previous).filter(([filterKey]) => filterKey !== key)) as ContractFilters));
   const clearAll = () => { applyFilters({}); storage.remove(STORAGE_KEYS.contractSavedFilter); };
   const saveFilter = () => {
-    storage.set(STORAGE_KEYS.contractSavedFilter, { filters: contractListState.filters, search: contractListState.search } satisfies Saved);
+    storage.set(STORAGE_KEYS.contractSavedFilter, { filters, search: searchText } satisfies Saved);
     toast.success('Filter saved. It will be applied next time you open Contracts.');
   };
   // The chips are quick filters: one status at a time (the Filter drawer can still combine several, and then no chip is active).
   const statusChips: QuickFilter[] = STATUS_ORDER.map((contractStatus) => ({ key: 'contract_status', value: contractStatus, label: STATUS_STYLE[contractStatus].label, dot: STATUS_STYLE[contractStatus].dot }));
-  const toggleStatus = (_key: string, value: string) => dispatch(A.setFilters({ ...contractListState.filters, contract_status: contractListState.filters.contract_status === value ? undefined : value }));
+  const toggleStatus = (_key: string, value: string) => setFilters({ ...filters, contract_status: filters.contract_status === value ? undefined : value });
 
   // A status change is asked first: it decides whether the contract counts for pay, and an ended one can never be changed again.
   const [statusAsk, setStatusAsk] = useState<{ item: ContractListItem; status: ContractStatus } | null>(null);
@@ -109,17 +118,17 @@ export default function ContractListPage() {
       onError: (error) => { setStatusAsk(null); toast.error(error.message); },
     });
   };
-  const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), contractListState.columnOrder), [canEdit, changeStatus, contractListState.columnOrder]);
-  const shownColumns = columns.filter((column) => contractListState.visibleColumns.includes(column.key));
+  const columns = useMemo(() => orderColumns(contractColumns(canEdit ? changeStatus : undefined), columnOrder), [canEdit, changeStatus, columnOrder]);
+  const shownColumns = columns.filter((column) => visibleColumns.includes(column.key));
 
-  const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
+  const onToggle = useCallback((id: number) => setSelectedIds((previous) => (previous.includes(id) ? previous.filter((selectedId) => selectedId !== id) : [...previous, id])), [setSelectedIds]);
   const onTogglePage = () => {
     const ids = rows.map((row) => row.id);
     const all = ids.every((id) => selected.has(id));
-    dispatch(A.setSelected(all ? contractListState.selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...contractListState.selectedIds, ...ids])]));
+    setSelectedIds(all ? selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...selectedIds, ...ids])]);
   };
   const selectAll = async () => {
-    try { dispatch(A.setSelected(await fetchContractIds(params))); } catch (error) { toast.error((error as Error).message); }
+    try { setSelectedIds(await fetchContractIds(params)); } catch (error) { toast.error((error as Error).message); }
   };
 
   const runDelete = () => {
@@ -128,7 +137,7 @@ export default function ContractListPage() {
     mutations.remove.mutate(ids, {
       onSuccess: (count) => {
         toast.success(count > 1 ? `${count} contracts deleted successfully.` : 'Contract deleted successfully.');
-        dispatch(A.setSelected(contractListState.selectedIds.filter((id) => !ids.includes(id))));
+        setSelectedIds(selectedIds.filter((id) => !ids.includes(id)));
         if (viewId && ids.includes(viewId)) setViewId(null);
         setConfirm(null);
       },
@@ -154,13 +163,13 @@ export default function ContractListPage() {
           <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
           <DropdownMenuContent>
             {canExport && (
-              <DropdownMenuItem onSelect={() => contractService.exportCsv(params, contractListState.selectedIds)}>
-                <Download className="size-4" /> {contractListState.selectedIds.length ? `Export (${contractListState.selectedIds.length})` : 'Export'}
+              <DropdownMenuItem onSelect={() => contractService.exportCsv(params, selectedIds)}>
+                <Download className="size-4" /> {selectedIds.length ? `Export (${selectedIds.length})` : 'Export'}
               </DropdownMenuItem>
             )}
             {canExport && canDelete && <DropdownMenuSeparator />}
             {canDelete && (
-              <DropdownMenuItem tone="danger" disabled={!contractListState.selectedIds.length} onSelect={() => setConfirm({ ids: contractListState.selectedIds })}>
+              <DropdownMenuItem tone="danger" disabled={!selectedIds.length} onSelect={() => setConfirm({ ids: selectedIds })}>
                 <Trash2 className="size-4" /> Delete
               </DropdownMenuItem>
             )}
@@ -168,17 +177,17 @@ export default function ContractListPage() {
         </DropdownMenu>
       )}
       createLabel="Create" onCreate={can(P.contract.create) ? () => setFormTarget('new') : undefined}
-      quickFilters={<QuickFilters label="Status" items={statusChips} values={{ contract_status: contractListState.filters.contract_status }} onToggle={toggleStatus} />}
-      selectionBar={selectable && <SelectionBar total={total} selected={contractListState.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
+      quickFilters={<QuickFilters label="Status" items={statusChips} values={{ contract_status: filters.contract_status }} onToggle={toggleStatus} />}
+      selectionBar={selectable && <SelectionBar total={total} selected={selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => setSelectedIds([])} />}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={CONTRACT_PRIMARY_COLUMN} columns={shownColumns} emptyTitle="No contracts found"
-      sort={{ key: contractListState.sort, order: contractListState.order }} onSort={(value) => dispatch(A.toggleSort(value as ContractSortKey))}
+      sort={{ key: sort, order: order }} onSort={(value) => toggleSort(value as ContractSortKey)}
       selection={selectable ? { selected, onToggle, onTogglePage, label: (contractListItem) => contractListItem.contract_name } : undefined}
       rowAccent={(contractListItem) => STATUS_STYLE[contractListItem.contract_status]?.edge} onRowClick={(contractListItem) => setViewId(contractListItem.id)}
       rowActions={rowActions} actionsWidth={rowActions ? 110 : 56}
-      actionsHeader={<ColumnChooser columns={columns} visible={contractListState.visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
-        onChange={(values) => dispatch(A.setVisibleColumns(values))} onReorder={(values) => dispatch(A.setColumnOrder(values))} onReset={() => dispatch(A.resetColumns())} />}
-      pagination={total > 0 && <Pagination page={contractListState.page} perPage={contractListState.perPage} total={total} onPage={(page) => dispatch(A.setPage(page))} onPerPage={(perPage) => dispatch(A.setPerPage(perPage))} />}
+      actionsHeader={<ColumnChooser columns={columns} visible={visibleColumns} locked={CONTRACT_PRIMARY_COLUMN}
+        onChange={(values) => setVisibleColumns(values)} onReorder={(values) => setColumnOrder(values)} onReset={() => { setVisibleColumns(DEFAULT_CONTRACT_COLUMNS); setColumnOrder([]); }} />}
+      pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Contracts" sections={sections} values={filterValues} onApply={applyFilters} />
       <ContractFormDialog target={formTarget} onClose={() => setFormTarget(null)} />

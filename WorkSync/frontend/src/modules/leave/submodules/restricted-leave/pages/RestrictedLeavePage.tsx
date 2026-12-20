@@ -14,13 +14,16 @@ import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import type { RestrictedPeriod } from '../types/restrictedPeriod.types';
 import { RESTRICTED_PERIOD_COLUMNS, RESTRICTED_PERIOD_PRIMARY_COLUMN, restrictedPeriodFilterSections } from '../constants/restrictedPeriod.columns';
 import { RestrictedPeriodFormDialog, type RestrictedPeriodFormTarget } from '../components/RestrictedPeriodFormDialog';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'leave.restricted-leave';
 
 /** Leave → Restricted Leave: dates when leave cannot be taken, for everyone or for chosen departments and job positions. Everyone reads them; HR maintains them. */
 export default function RestrictedLeavePage() {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useListValue<FilterValues>(LIST_KEY, 'filters', {});
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<RestrictedPeriodFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useListValue } from '@/hooks/store/useListValue';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { queryKeys } from '@/hooks/queries/queryKeys';
@@ -35,13 +36,14 @@ export default function LeaveBalancePage({ employeeId: profileOf }: { employeeId
   const views: BalanceView[] = pinned !== undefined
     ? (reaches(P.leaveBalance.view, pinned) ? ['team'] : [])
     : [...(can(P.leaveBalance.view) && employeeId !== null ? ['own' as const] : []), ...(!embedded && scope !== null && scope !== 'own' ? ['team' as const] : [])];
-  const [chosenView, setChosenView] = useState<BalanceView>('own');
+  const listKey = embedded ? `leave.leave-balance.profile.${profileOf}` : 'leave.leave-balance';
+  const [chosenView, setChosenView] = useListValue<BalanceView>(listKey, 'tab', 'own');
   const view: BalanceView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const team = view === 'team';
   // A list of people (the Team Balance tab) names the employee in each row; one employee's balances (my own, or a profile's) do not.
   const peopleList = team && pinned === undefined;
 
-  const state = useBalanceListState(view, view);
+  const state = useBalanceListState(`${listKey}.${view}`, view, view);
   const [viewing, setViewing] = useState<number | null>(null);
   const list = useLeaveBalances({ ...state.params, employee_id: pinned }, views.length > 0);
   const leaveTypes = useLeaveTypes({}, can(P.leaveType.view));

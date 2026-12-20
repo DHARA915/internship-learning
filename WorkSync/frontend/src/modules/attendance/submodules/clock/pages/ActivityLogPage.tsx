@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { queryKeys } from '@/hooks/queries/queryKeys';
@@ -15,28 +15,30 @@ import { lookupsForView } from '@/utils/people';
 import { activityFilterSections } from '../constants/activity.filters';
 import type { ActivityFilters, ActivityRow, ActivityView } from '../types/clock.types';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+import { useFirstPageOnChange } from '@/hooks/common/useListFilters';
 
 /** /attendance/check-in-check-out: Horilla "Check-in / Check-out Log". One row per session; you see your own, your team's or everyone's by your permission. */
 export default function ActivityLogPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
-  const [filters, setFilters] = useState<ActivityFilters>({});
-  const [searchText, setSearchText] = useState('');
-  const search = useDebounce(searchText, 300);
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(DEFAULT_PAGE_SIZE);
-  const [filterOpen, setFilterOpen] = useState(false);
-
   // Managers and HR (their scope reaches other people) get two tabs: My Log and Team Log. Employees see only their own
   // log and Super Admin (no employee record) one list with everyone, so neither gets tabs.
   const { scopeOf, employeeId, reaches, isSelf } = usePermission();
   // Inside an employee's profile: on your own profile it works exactly like this page; on someone else's it lists only that employee's log.
   const embedded = profileOf !== undefined;
   const pinned = embedded && !isSelf(profileOf) ? profileOf : undefined;
+  const listKey = embedded ? `attendance.activity-log.profile.${profileOf}` : 'attendance.activity-log';
+  const [filters, setFilters] = useListValue<ActivityFilters>(listKey, 'filters', {});
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
+  const search = useDebounce(searchText, 300);
+  const [page, setPage] = useListValue<number>(listKey, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(listKey, 'perPage', DEFAULT_PAGE_SIZE);
+  const [filterOpen, setFilterOpen] = useState(false);
   const reachesOthers = pinned === undefined && employeeId !== null && !['own', null].includes(scopeOf('attendance.activity.view'));
-  const [chosenView, setChosenView] = useState<ActivityView>('own');
+  const [chosenView, setChosenView] = useListValue<ActivityView>(listKey, 'tab', 'own');
   const view = pinned !== undefined ? (reaches('attendance.activity.view', pinned) ? 'team' : undefined) : reachesOthers ? chosenView : undefined;
 
   const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, search, view, page, perPage]);
-  useEffect(() => setPage(1), [filters, search, perPage, view]);
+  useFirstPageOnChange(setPage, JSON.stringify([filters, search, perPage, view]));
   const list = useActivities(params, pinned === undefined || view === 'team');
   const { data: lookups } = useScopedLookups('attendance.activity.view');
 

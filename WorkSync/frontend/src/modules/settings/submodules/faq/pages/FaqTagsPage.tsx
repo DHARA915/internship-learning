@@ -7,6 +7,9 @@ import type { DataTableColumn } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { useRecordList } from '@/components/common/record-list';
 import { FaqTagFormDialog, faqService, type FaqTag } from '@/modules/employee';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'settings.faq-tags';
 
 const TITLE_COLUMN: DataTableColumn<FaqTag> = { key: 'name', header: 'Title', sortKey: 'name', width: 260, text: (faqTag) => faqTag.name };
 const COLUMNS: DataTableColumn<FaqTag>[] = [{
@@ -23,9 +26,9 @@ export default function FaqTagsPage() {
   const { can } = usePermission();
   const allowed = { create: can(P.faq.create), edit: can(P.faq.edit), delete: can(P.faq.delete) };
 
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(LIST_KEY, 'order', 'asc');
   const list = useFaqTagList({ search: search || undefined, order });
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const { removeTag } = useFaqMutations();
@@ -41,6 +44,7 @@ export default function FaqTagsPage() {
   };
 
   const records = useRecordList<FaqTag>({
+    listKey: LIST_KEY,
     rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: 'Tag', plural: 'tags', description: 'Create tags for classifying FAQs.',
     can: allowed, onEdit: setTarget, onDelete, deleting: removeTag.isPending, bulkSelect: false, deleteUsage: ([id]) => faqService.tagUsage(id!),
   });

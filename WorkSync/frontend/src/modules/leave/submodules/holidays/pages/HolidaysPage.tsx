@@ -15,13 +15,16 @@ import { HolidayAudience } from '../components/HolidayAudience';
 import type { Holiday } from '../types/holiday.types';
 import { HOLIDAY_COLUMNS, HOLIDAY_PRIMARY_COLUMN, holidayFilterSections } from '../constants/holiday.columns';
 import { HolidayFormDialog, type HolidayFormTarget } from '../components/HolidayFormDialog';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'leave.holidays';
 
 /** Leave → Holidays: the public holidays. Everyone reads them; HR maintains them. A recurring holiday repeats every year on the same dates. */
 export default function HolidaysPage() {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useListValue<FilterValues>(LIST_KEY, 'filters', {});
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<HolidayFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

@@ -32,6 +32,8 @@ import { useRequestDecision } from '../../requests/hooks/useRequestDecision';
 import { OpenRequestDialog } from '../../requests/components/OpenRequestDialog';
 import { DayRequestDialog, type DayRequestTarget } from '../../requests/components/DayRequestDialog';
 import type { AttendanceDay, AttendanceFilters, AttendanceView } from '../types/attendance.types';
+import { useListValue } from '@/hooks/store/useListValue';
+import { useFirstPageOnChange } from '@/hooks/common/useListFilters';
 
 /** The icons of a day row, left to right (each one a column of its own, so all rows line up). */
 const ROW_SLOTS = ['ask', 'askReject', 'overtime', 'overtimeReject', 'overtimeDelete', 'remove'] as const;
@@ -56,16 +58,23 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
   // The dashboard's "Pending Days" card opens the team's list already filtered to the days still Pending.
   const fromDashboard = searchParams.get('pending') === '1';
   const views: AttendanceView[] = [...(mayOwn ? ['own' as const] : []), ...(mayTeam ? ['team' as const] : [])];
-  const [chosenView, setChosenView] = useState<AttendanceView>(fromDashboard && mayTeam ? 'team' : (views[0] ?? 'own'));
+  const listKey = embedded ? `attendance.attendances.profile.${profileOf}` : 'attendance.attendances';
+  const [chosenView, setChosenView] = useListValue<AttendanceView>(listKey, 'tab', views[0] ?? 'own');
   const view: AttendanceView = views.includes(chosenView) ? chosenView : (views[0] ?? 'own');
   const showTabs = views.length > 1;
   const title = showTabs || view === 'team' ? 'Attendances' : 'My Attendances';
 
-  const [filters, setFilters] = useState<AttendanceFilters>(fromDashboard && mayTeam ? { is_validated: 'false' } : {});
-  const [searchText, setSearchText] = useState('');
+  const [filters, setFilters] = useListValue<AttendanceFilters>(listKey, 'filters', {});
+  // The dashboard's link is a request to see exactly those days, so it replaces what the list had kept.
+  useEffect(() => {
+    if (!fromDashboard || !mayTeam) return;
+    setChosenView('team');
+    setFilters({ is_validated: 'false' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = useListValue<number>(listKey, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(listKey, 'perPage', DEFAULT_PAGE_SIZE);
   const [filterOpen, setFilterOpen] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
   const viewedDay = useAttendanceDay(viewing ?? undefined);
@@ -83,7 +92,7 @@ export default function AttendancesPage({ employeeId: profileOf }: { employeeId?
   // "Request Waiting" is only for those who decide requests (Approve / Reject are on the row); "OT Approved" is for everyone.
   const mayDecide = view === 'team' && (can(P.attendanceRequest.approve) || can(P.attendance.approveOvertime));
   const params = useMemo(() => ({ ...filters, ...(pinned !== undefined && { employee_id: String(pinned) }), name_or_badge: search || filters.name_or_badge || undefined, view, page, per_page: perPage }), [filters, pinned, search, view, page, perPage]);
-  useEffect(() => setPage(1), [filters, search, perPage, view]);
+  useFirstPageOnChange(setPage, JSON.stringify([filters, search, perPage, view]));
   const list = useAttendances(params, views.length > 0);
   const { data: lookups } = useScopedLookups(view === 'own' ? P.myAttendance.view : P.attendance.view);
   const mutations = useAttendanceMutations();

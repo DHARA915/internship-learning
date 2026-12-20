@@ -11,6 +11,9 @@ import { useRecordList } from '@/components/common/record-list';
 import { formatDate } from '@/utils/date';
 import { AssetBatchFormDialog } from '../components/AssetBatchFormDialog';
 import type { AssetBatch } from '../types/assetBatch.types';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'assets.asset-batches';
 
 type BatchRow = AssetBatch & { name: string };
 const NUMBER_COLUMN: DataTableColumn<BatchRow> = { key: 'batch_number', header: 'Batch Number', sortKey: 'name', width: 200, text: (batch) => batch.batch_number };
@@ -29,9 +32,9 @@ export default function AssetBatchesPage() {
   const { can } = usePermission();
   const allowed = { create: can(P.assetBatch.create), edit: can(P.assetBatch.edit), delete: can(P.assetBatch.delete) };
 
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim());
-  const [order, setOrder] = useState<'asc' | 'desc'>('asc');
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(LIST_KEY, 'order', 'asc');
   const list = useAssetBatches({ search: search || undefined, order });
   // The shared settings list names its rows by `name`; a batch is named by its number.
   const rows = useMemo<BatchRow[]>(() => (list.data ?? []).map((batch) => ({ ...batch, name: batch.batch_number })), [list.data]);
@@ -48,6 +51,7 @@ export default function AssetBatchesPage() {
   };
 
   const records = useRecordList<BatchRow>({
+    listKey: LIST_KEY,
     rows, loading: list.isPending, error: list.isError ? (list.error as Error) : null, search, order, noun: 'batch', plural: 'batches',
     description: 'Purchase lots that assets are grouped under. Choose a batch when you create an asset.',
     can: allowed, onEdit: (row) => setTarget(row), onDelete, deleting: remove.isPending, chooseColumns: true,

@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, Settings, SquarePen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { useAppDispatch, useAppSelector } from '@/hooks/store/useAppStore';
+import { useListValue } from '@/hooks/store/useListValue';
+import { useFirstPageOnChange, useOnListChange } from '@/hooks/common/useListFilters';
+import { DEFAULT_PAGE_SIZE } from '@/constants/app';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { fetchEmployeeIds, useScopedLookups, useEmployeeMutations, useEmployees, useEmployeeUsage } from '@/hooks/queries/employee/useEmployees';
-import { employeeListActions as A } from '@/store/slices/employee/employeeList.slice';
 import { paths } from '@/routes/paths';
 import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { storage } from '@/services/storage';
@@ -22,7 +23,7 @@ import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
 import { FilterDrawer, describeFilters, type FilterValues } from '@/components/common/FilterDrawer';
-import { EMPLOYEE_COLUMNS, EMPLOYEE_PRIMARY_COLUMN } from '../constants/columns';
+import { DEFAULT_EMPLOYEE_COLUMNS, DEFAULT_EMPLOYEE_SORT, EMPLOYEE_COLUMNS, EMPLOYEE_LIST_KEY, EMPLOYEE_PRIMARY_COLUMN } from '../constants/columns';
 import { employeeFilterSections } from '../constants/filters';
 import { employeeService } from '../services/employee.service';
 import { EmployeeCardGrid } from '../components/EmployeeCardGrid';
@@ -31,27 +32,37 @@ import { STATE_LOOK } from '@/components/common/stateColors';
 
 type Confirm = { kind: 'delete' | 'archive' | 'unarchive'; ids: number[]; name?: string } | null;
 type Saved = { filters: EmployeeFilters; search: string };
+type EmployeeViewMode = 'list' | 'card';
 
 export default function EmployeeListPage() {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
-  const employeeListState = useAppSelector((state) => state.employeeList);
-  const [searchText, setSearchText] = useState(employeeListState.search);
+  // Search, filters, page, sort, view, selection and columns are kept in the Redux `lists` slice (see useListValue), so they are still there after a profile is opened and closed.
+  const [searchText, setSearchText] = useListValue<string>(EMPLOYEE_LIST_KEY, 'search', '');
   const search = useDebounce(searchText, 300);
-  useEffect(() => { if (search !== employeeListState.search) dispatch(A.setSearch(search)); }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [filters, setFilters] = useListValue<EmployeeFilters>(EMPLOYEE_LIST_KEY, 'filters', {});
+  const [page, setPage] = useListValue<number>(EMPLOYEE_LIST_KEY, 'page', 1);
+  const [perPage, setPerPage] = useListValue<number>(EMPLOYEE_LIST_KEY, 'perPage', DEFAULT_PAGE_SIZE);
+  const [sort, setSort] = useListValue<EmployeeSortKey>(EMPLOYEE_LIST_KEY, 'sort', DEFAULT_EMPLOYEE_SORT);
+  const [order, setOrder] = useListValue<'asc' | 'desc'>(EMPLOYEE_LIST_KEY, 'order', 'asc');
+  const [viewMode, setViewMode] = useListValue<EmployeeViewMode>(EMPLOYEE_LIST_KEY, 'viewMode', 'list');
+  const [selectedIds, setSelectedIds] = useListValue<number[]>(EMPLOYEE_LIST_KEY, 'selected', []);
+  const [visibleColumns, setVisibleColumns] = useListValue<string[]>(EMPLOYEE_LIST_KEY, 'visibleColumns', DEFAULT_EMPLOYEE_COLUMNS);
+  const [columnOrder, setColumnOrder] = useListValue<string[]>(EMPLOYEE_LIST_KEY, 'columnOrder', []);
+  useFirstPageOnChange(setPage, JSON.stringify([filters, search, perPage]));
+  useOnListChange(JSON.stringify([filters, search]), () => setSelectedIds([])); // a new search or filter starts a new selection
+  const toggleSort = (key: EmployeeSortKey) => { setOrder(sort === key && order === 'asc' ? 'desc' : 'asc'); setSort(key); };
 
-  const setSearch = useCallback((value: string) => { setSearchText(value); dispatch(A.setSearch(value)); }, [dispatch]);
   useEffect(() => {
     // Saved filter ("Save" button) is applied when the page opens with no filters set.
     const saved = storage.get<Saved | null>(STORAGE_KEYS.employeeSavedFilter, null);
-    if (saved && !employeeListState.search && Object.keys(employeeListState.filters).length === 0) {
-      dispatch(A.setFilters(saved.filters));
-      if (saved.search) setSearch(saved.search);
+    if (saved && !searchText && Object.keys(filters).length === 0) {
+      setFilters(saved.filters);
+      if (saved.search) setSearchText(saved.search);
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const params = useMemo(() => ({ page: employeeListState.page, per_page: employeeListState.perPage, sort: employeeListState.sort, order: employeeListState.order, search: employeeListState.search || undefined, ...employeeListState.filters }),
-    [employeeListState.page, employeeListState.perPage, employeeListState.sort, employeeListState.order, employeeListState.search, employeeListState.filters]);
+  const params = useMemo(() => ({ page, per_page: perPage, sort, order, search: search || undefined, ...filters }),
+    [page, perPage, sort, order, search, filters]);
   const list = useEmployees(params);
   const { data: lookups } = useScopedLookups(P.employee.view);
   const mutations = useEmployeeMutations();
@@ -61,31 +72,31 @@ export default function EmployeeListPage() {
 
   const rows = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const selected = useMemo(() => new Set(employeeListState.selectedIds), [employeeListState.selectedIds]);
-  const orderedColumns = useMemo(() => orderColumns(EMPLOYEE_COLUMNS, employeeListState.columnOrder), [employeeListState.columnOrder]);
-  const columns = orderedColumns.filter((orderedColumn) => employeeListState.visibleColumns.includes(orderedColumn.key));
+  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const orderedColumns = useMemo(() => orderColumns(EMPLOYEE_COLUMNS, columnOrder), [columnOrder]);
+  const columns = orderedColumns.filter((orderedColumn) => visibleColumns.includes(orderedColumn.key));
 
   // Filter drawer + chips share one config; 'search' is the Name or Badge ID field.
   const sections = useMemo(() => employeeFilterSections(lookups), [lookups]);
-  const filterValues: FilterValues = useMemo(() => ({ ...employeeListState.filters, search: employeeListState.search || undefined }), [employeeListState.filters, employeeListState.search]);
+  const filterValues: FilterValues = useMemo(() => ({ ...filters, search: searchText || undefined }), [filters, searchText]);
   const chips = describeFilters(sections, filterValues);
   const applyFilters = (currentFilterValues: FilterValues) => {
     const { search: name = '', ...rest } = currentFilterValues;
-    dispatch(A.setFilters(rest as EmployeeFilters));
-    setSearch(name);
+    setFilters(rest as EmployeeFilters);
+    setSearchText(name);
     setFilterOpen(false);
   };
-  const removeFilter = (key: string) => (key === 'search' ? setSearch('') : dispatch(A.removeFilter(key as keyof EmployeeFilters)));
+  const removeFilter = (key: string) => (key === 'search' ? setSearchText('') : setFilters((previous) => Object.fromEntries(Object.entries(previous).filter(([filterKey]) => filterKey !== key)) as EmployeeFilters));
   const clearAll = () => { applyFilters({}); storage.remove(STORAGE_KEYS.employeeSavedFilter); };
   const saveFilter = () => {
-    storage.set(STORAGE_KEYS.employeeSavedFilter, { filters: employeeListState.filters, search: employeeListState.search } satisfies Saved);
+    storage.set(STORAGE_KEYS.employeeSavedFilter, { filters, search: searchText } satisfies Saved);
     toast.success('Filter saved. It will be applied next time you open Employees.');
   };
-  const status = employeeListState.filters.is_active;
+  const status = filters.is_active;
   const setStatus = (value: 'true' | 'false') => {
-    const next = { ...employeeListState.filters };
+    const next = { ...filters };
     if (next.is_active === value) delete next.is_active; else next.is_active = value;
-    dispatch(A.setFilters(next));
+    setFilters(next);
   };
 
   const { can } = usePermission();
@@ -101,14 +112,14 @@ export default function EmployeeListPage() {
     onToggleActive: canArchive ? (employeeListItem) => setConfirm({ kind: employeeListItem.is_active ? 'archive' : 'unarchive', ids: [employeeListItem.id], name: employeeListItem.full_name }) : undefined,
     onDelete: canDelete ? (employeeListItem) => setConfirm({ kind: 'delete', ids: [employeeListItem.id], name: employeeListItem.full_name }) : undefined,
   }), [navigate, canEdit, canExport, canArchive, canDelete]);
-  const onToggle = useCallback((id: number) => dispatch(A.toggleSelected(id)), [dispatch]);
+  const onToggle = useCallback((id: number) => setSelectedIds((previous) => (previous.includes(id) ? previous.filter((selectedId) => selectedId !== id) : [...previous, id])), [setSelectedIds]);
   const onTogglePage = () => {
     const ids = rows.map((row) => row.id);
     const all = ids.every((id) => selected.has(id));
-    dispatch(A.setSelected(all ? employeeListState.selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...employeeListState.selectedIds, ...ids])]));
+    setSelectedIds(all ? selectedIds.filter((id) => !ids.includes(id)) : [...new Set([...selectedIds, ...ids])]);
   };
   const selectAll = async () => {
-    try { dispatch(A.setSelected(await fetchEmployeeIds({ ...params, page: undefined, per_page: undefined }))); }
+    try { setSelectedIds(await fetchEmployeeIds({ ...params, page: undefined, per_page: undefined })); }
     catch (error) { toast.error((error as Error).message); }
   };
 
@@ -129,7 +140,7 @@ export default function EmployeeListPage() {
   const runConfirm = () => {
     if (!confirm) return;
     const { kind, ids } = confirm;
-    const done = (msg: string) => () => { toast.success(msg); setConfirm(null); dispatch(A.setSelected(employeeListState.selectedIds.filter((id) => !ids.includes(id)))); };
+    const done = (msg: string) => () => { toast.success(msg); setConfirm(null); setSelectedIds(selectedIds.filter((id) => !ids.includes(id))); };
     const fail = (error: Error) => { toast.error(error.message); setConfirm(null); };
     if (kind === 'delete') mutations.remove.mutate(ids, { onSuccess: done(ids.length > 1 ? `${ids.length} employees deleted successfully.` : 'Employee deleted successfully.'), onError: fail });
     else mutations.setActive.mutate({ ids, isActive: kind === 'unarchive' }, {
@@ -145,10 +156,10 @@ export default function EmployeeListPage() {
       toolbarStart={(
         <div className="flex gap-1" role="group" aria-label="View mode">
           {(['list', 'card'] as const).map((mode) => (
-            <Button variant="bare" key={mode} type="button" aria-label={mode === 'list' ? 'List view' : 'Card view'} aria-pressed={employeeListState.viewMode === mode}
-              onClick={() => dispatch(A.setViewMode(mode))}
+            <Button variant="bare" key={mode} type="button" aria-label={mode === 'list' ? 'List view' : 'Card view'} aria-pressed={viewMode === mode}
+              onClick={() => setViewMode(mode)}
               className={cn('grid h-[38px] w-[50px] place-items-center rounded-md border bg-secondary transition-colors',
-                employeeListState.viewMode === mode ? 'border-primary text-primary dark:bg-accent' : 'border-primary-line text-foreground hover:border-primary')}>
+                viewMode === mode ? 'border-primary text-primary dark:bg-accent' : 'border-primary-line text-foreground hover:border-primary')}>
               {mode === 'list' ? <List className="size-[18px]" /> : <LayoutGrid className="size-4" />}
             </Button>
           ))}
@@ -159,29 +170,29 @@ export default function EmployeeListPage() {
           <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
           <DropdownMenuContent>
             {canExport && (
-              <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, employeeListState.selectedIds)}>
-                <Download className="size-4" /> {employeeListState.selectedIds.length ? `Export (${employeeListState.selectedIds.length})` : 'Export'}
+              <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, selectedIds)}>
+                <Download className="size-4" /> {selectedIds.length ? `Export (${selectedIds.length})` : 'Export'}
               </DropdownMenuItem>
             )}
             {canExport && (canArchive || canDelete) && <DropdownMenuSeparator />}
-            {canArchive && <DropdownMenuItem disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: employeeListState.selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>}
-            {canArchive && <DropdownMenuItem disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: employeeListState.selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>}
-            {canDelete && <DropdownMenuItem tone="danger" disabled={!employeeListState.selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: employeeListState.selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>}
+            {canArchive && <DropdownMenuItem disabled={!selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>}
+            {canArchive && <DropdownMenuItem disabled={!selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>}
+            {canDelete && <DropdownMenuItem tone="danger" disabled={!selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
       createLabel="Create" onCreate={can(P.employee.create) ? () => navigate(paths.employee.create()) : undefined}
       quickFilters={<QuickFilters label="Status" items={statusChips} values={{ is_active: status }} onToggle={(_key, value) => setStatus(value as 'true' | 'false')} />}
-      selectionBar={selectable && <SelectionBar total={total} selected={employeeListState.selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => dispatch(A.setSelected([]))} />}
+      selectionBar={selectable && <SelectionBar total={total} selected={selectedIds.length} onSelectAll={() => void selectAll()} onClear={() => setSelectedIds([])} />}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
-      cards={employeeListState.viewMode === 'card' && rows.length ? <EmployeeCardGrid rows={rows} selected={selected} onToggle={selectable ? onToggle : undefined} {...handlers} /> : undefined}
+      cards={viewMode === 'card' && rows.length ? <EmployeeCardGrid rows={rows} selected={selected} onToggle={selectable ? onToggle : undefined} {...handlers} /> : undefined}
       primaryColumn={EMPLOYEE_PRIMARY_COLUMN} columns={columns} emptyTitle="No employees found"
-      sort={{ key: employeeListState.sort, order: employeeListState.order }} onSort={(value) => dispatch(A.toggleSort(value as EmployeeSortKey))}
+      sort={{ key: sort, order: order }} onSort={(value) => toggleSort(value as EmployeeSortKey)}
       selection={selectable ? { selected, onToggle, onTogglePage, label: (employeeListItem) => employeeListItem.full_name } : undefined}
       onRowClick={handlers.onOpen} rowAccent={(employeeListItem) => STATE_LOOK[employeeListItem.is_active ? 'confirmed' : 'none'].edge} rowActions={rowActions} actionsWidth={36 * (1 + [canExport, canArchive, canEdit, canDelete].filter(Boolean).length) + 5}
-      actionsHeader={<ColumnChooser columns={orderedColumns} visible={employeeListState.visibleColumns} locked={EMPLOYEE_PRIMARY_COLUMN}
-        onChange={(values) => dispatch(A.setVisibleColumns(values))} onReorder={(values) => dispatch(A.setColumnOrder(values))} onReset={() => dispatch(A.resetColumns())} />}
-      pagination={total > 0 && <Pagination page={employeeListState.page} perPage={employeeListState.perPage} total={total} onPage={(page) => dispatch(A.setPage(page))} onPerPage={(perPage) => dispatch(A.setPerPage(perPage))} />}
+      actionsHeader={<ColumnChooser columns={orderedColumns} visible={visibleColumns} locked={EMPLOYEE_PRIMARY_COLUMN}
+        onChange={(values) => setVisibleColumns(values)} onReorder={(values) => setColumnOrder(values)} onReset={() => { setVisibleColumns(DEFAULT_EMPLOYEE_COLUMNS); setColumnOrder([]); }} />}
+      pagination={total > 0 && <Pagination page={page} perPage={perPage} total={total} onPage={setPage} onPerPage={setPerPage} />}
     >
       <FilterDrawer open={filterOpen} onOpenChange={setFilterOpen} title="Filter Employees" sections={sections} values={filterValues} onApply={applyFilters} />
 

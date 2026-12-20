@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { DashboardHeader } from '@/components/common/dashboard';
 import { PipelineBoard } from '../components/PipelineBoard';
 import { usePipelineRecruitments } from '../hooks/usePipeline';
+import { useListValue } from '@/hooks/store/useListValue';
 
 /**
  * /recruitment/pipeline: drag a candidate between a recruitment's stages. "own" is a stage manager (works only the stages they manage) or a recruitment
@@ -19,13 +20,14 @@ export default function PipelinePage() {
   useDocumentTitle('Recruitment Pipeline');
   useLiveRefresh(LIVE_TOPICS.recruitment, queryKeys.recruitment.all);
   const { can, scopeOf } = usePermission();
-  const [recruitmentId, setRecruitmentId] = useState<number | null>(null);
+  const [recruitmentId, setRecruitmentId] = useListValue<number | null>('recruitment.pipeline', 'recruitment', null);
   const recruitments = usePipelineRecruitments();
   const rows = useMemo(() => recruitments.data ?? [], [recruitments.data]);
 
   useEffect(() => {
-    if (recruitmentId === null && rows.length > 0) setRecruitmentId(rows[0]!.id);
-  }, [recruitmentId, rows]);
+    // The recruitment the person had open is kept; when it is gone from the list (closed meanwhile) the first one is chosen.
+    if (rows.length > 0 && (recruitmentId === null || !rows.some((recruitment) => recruitment.id === recruitmentId))) setRecruitmentId(rows[0]!.id);
+  }, [recruitmentId, rows, setRecruitmentId]);
 
   const options = rows.map((recruitment) => ({ value: String(recruitment.id), label: `${recruitment.title} (${recruitment.open_job_title})` }));
 

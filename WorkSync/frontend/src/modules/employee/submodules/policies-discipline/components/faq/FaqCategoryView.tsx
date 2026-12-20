@@ -12,6 +12,7 @@ import { TOOLBAR_SEARCH_CLASS } from '../../constants/policiesDiscipline.tabs';
 import { TabPanel } from '../TabPanel';
 import { FaqManagedList } from './FaqManagedList';
 import { FaqTagFilter } from './FaqTagFilter';
+import { useListValue } from '@/hooks/store/useListValue';
 
 /**
  * Horilla "View FAQs": Back, then search and tag filter within this category, shown as removable chips, and Create.
@@ -19,8 +20,8 @@ import { FaqTagFilter } from './FaqTagFilter';
  */
 export function FaqCategoryView({ categoryId, onBack }: { categoryId: number; onBack: () => void }) {
   const { can } = usePermission();
-  const [search, setSearch] = useState('');
-  const [tagIds, setTagIds] = useState<number[]>([]);
+  const [search, setSearch] = useListValue<string>(`employee.policies-discipline.faq.${categoryId}`, 'search', '');
+  const [tagIds, setTagIds] = useListValue<number[]>(`employee.policies-discipline.faq.${categoryId}`, 'tags', []);
   const [creating, setCreating] = useState(false);
   const query = useDebounce(search.trim(), 300);
   const { data: category, error: categoryError } = useFaqCategory(categoryId);

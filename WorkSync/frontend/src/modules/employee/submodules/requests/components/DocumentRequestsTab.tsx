@@ -51,7 +51,7 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
   const { data: lookups } = useScopedLookups(documentRequestPermissions.view);
   const mutations = useDocumentRequestMutations();
 
-  const list = useRequestList<'created'>('created');
+  const list = useRequestList<'created'>('employee.requests.documents', 'created');
   const { status, request_ids: requestIds, ...work } = list.serverFilters;
   const params: DocumentRequestListParams = { ...work, ...statusParams(status), request_ids: requestIds || undefined };
   const query = useDocumentRequests(params);

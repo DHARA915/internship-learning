@@ -22,6 +22,7 @@ import { GROUP_BY, rotationFilterSections } from '../constants/rotationAssign.fi
 import type { RotationAssign, RotationAssignListParams, RotationAssignStatus, RotationAssignView, RotationKind, RotationSortKey } from '../types/rotationAssign.types';
 import { WorkScheduleMenu } from './WorkScheduleToolbar';
 import { RotationAssignFormDialog, type RotationFormTarget } from './RotationAssignFormDialog';
+import { useListValue } from '@/hooks/store/useListValue';
 
 type Row = RotationAssign;
 type Confirm = { kind: 'archive' | 'unarchive' | 'delete'; ids: number[]; message: string } | null;
@@ -57,10 +58,11 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
   const { can, employeeId, reaches, isSelf, isSuperAdmin } = usePermission();
   // On someone else's profile the list is that employee's. On your own profile it works like the page: Assign (the team) and My (yours).
   const pinned = profileOf !== undefined && isSelf(profileOf) ? undefined : profileOf;
+  const listKey = `employee.work-schedules.${kind}${profileOf !== undefined ? `.profile.${profileOf}` : ''}`;
   // Anyone who can assign gets two tabs: Assign (the team, never themselves) and My (their own, read only; set by someone above them).
   const canManage = can(rotationConfig.perms.create) || can(rotationConfig.perms.edit) || can(rotationConfig.perms.delete);
   const views: RotationAssignView[] = employeeId === null || pinned !== undefined || !canManage ? [] : ['team', 'mine'];
-  const [chosenView, setView] = useState<RotationAssignView>('team');
+  const [chosenView, setView] = useListValue<RotationAssignView>(listKey, 'tab', 'team');
   const view = views.length ? chosenView : undefined;
   const mineOnly = view === 'mine';
   // Inside a profile: not for your own profile (you can't assign yourself), and only within your reach of that employee.
@@ -72,7 +74,7 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
   const { data: options } = useRotationOptions(kind, true);
   const mutations = useRotationAssignMutations(kind);
 
-  const list = useRequestList<RotationSortKey>('created');
+  const list = useRequestList<RotationSortKey>(listKey, 'created');
   const params: RotationAssignListParams = { ...list.serverFilters, ...(pinned !== undefined && { employee_id: String(pinned) }), status: list.filters.status as RotationAssignStatus | undefined, view, search: list.search || undefined, sort: list.sort.key, order: list.sort.order };
   const query = useRotationAssigns(kind, params);
   const rows = useMemo(() => query.data ?? [], [query.data]);

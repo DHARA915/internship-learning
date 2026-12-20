@@ -1,5 +1,6 @@
 // Public API of the employee module — import from '@/modules/employee' only.
 export { employeeRoutes } from './employee.routes';
+export { EMPLOYEE_LIST_KEY, DEFAULT_EMPLOYEE_SORT, DEFAULT_EMPLOYEE_COLUMNS } from './submodules/employees/constants/columns';
 export { employeeService } from './submodules/employees/services/employee.service';
 export { CreateLookupDialog, type LookupTarget } from './submodules/employees/components/CreateLookupDialog';
 export { PROFILE_TABS, LOCKED_PROFILE_TAB } from './submodules/employees/constants/profileTabs';

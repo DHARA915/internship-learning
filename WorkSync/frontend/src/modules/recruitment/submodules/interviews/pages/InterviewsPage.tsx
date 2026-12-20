@@ -25,6 +25,8 @@ import { InterviewFeedbackDialog } from '../components/InterviewFeedbackDialog';
 import { InterviewFormDialog, type InterviewFormTarget } from '../components/InterviewFormDialog';
 import type { Interview, InterviewStatus } from '../types/interview.types';
 
+const LIST_KEY = 'recruitment.interviews';
+
 const INTERVIEWS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.recruitment.all } as const;
 
 /**
@@ -34,7 +36,7 @@ const INTERVIEWS_LIVE = { topic: LIVE_TOPICS.recruitment, queryKey: queryKeys.re
 export default function InterviewsPage() {
   useDocumentTitle('Interviews');
   const { can } = usePermission();
-  const list = useListFilters();
+  const list = useListFilters(LIST_KEY);
   const { filters } = list;
   const [form, setForm] = useState<InterviewFormTarget>(null);
   const [feedback, setFeedback] = useState<Interview | null>(null);

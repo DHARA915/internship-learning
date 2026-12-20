@@ -17,6 +17,9 @@ import type { LeaveType, LeaveTypeParams } from '../types/leaveType.types';
 import { LEAVE_TYPE_COLUMNS, LEAVE_TYPE_FILTER_SECTIONS, LEAVE_TYPE_PRIMARY_COLUMN } from '../constants/leaveType.columns';
 import { LeaveTypeFormDialog, type LeaveTypeFormTarget } from '../components/LeaveTypeFormDialog';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'leave.leave-types';
 
 /**
  * Leave → Leave Types: what employees can take and the rules around it. HR Manager maintains them; everyone can read them. A type that should no
@@ -24,9 +27,9 @@ import { STATE_LOOK } from '@/components/common/stateColors';
  */
 export default function LeaveTypesPage() {
   const { can } = usePermission();
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText, 300);
-  const [filters, setFilters] = useState<FilterValues>({});
+  const [filters, setFilters] = useListValue<FilterValues>(LIST_KEY, 'filters', {});
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<LeaveTypeFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);

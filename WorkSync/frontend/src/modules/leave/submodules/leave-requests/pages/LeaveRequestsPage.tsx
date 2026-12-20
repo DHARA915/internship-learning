@@ -18,6 +18,7 @@ import { ListPage } from '@/components/common/ListPage';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { useListFilters } from '@/hooks/common/useListFilters';
+import { useListValue } from '@/hooks/store/useListValue';
 import { formatDays, LEAVE_LIVE } from '../../../shared/leave.format';
 import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatus';
 import { STATE_LOOK } from '@/components/common/stateColors';
@@ -39,8 +40,9 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
   const { can } = usePermission();
   // Inside an employee's profile the list is that employee's requests (all statuses); on its own it opens on the waiting ones.
   const embedded = profileOf !== undefined;
-  const [searchText, setSearchText] = useState('');
-  const list = useListFilters(searchText, embedded ? {} : { status: 'requested' });
+  const listKey = embedded ? `leave.leave-requests.profile.${profileOf}` : 'leave.leave-requests';
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
+  const list = useListFilters(listKey, searchText, embedded ? {} : { status: 'requested' });
   const [viewing, setViewing] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [rejecting, setRejecting] = useState<number[] | null>(null);

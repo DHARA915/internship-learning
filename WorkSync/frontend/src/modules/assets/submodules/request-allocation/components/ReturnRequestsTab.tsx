@@ -18,13 +18,16 @@ import type { AssetReturn } from '../types/requestAllocation.types';
 import { DetailLine, PhotoLink } from './DecisionExtra';
 import { ASSETS_LIVE } from '../../../shared/assets.live';
 import { STATE_LOOK } from '@/components/common/stateColors';
+import { useListValue } from '@/hooks/store/useListValue';
+
+const LIST_KEY = 'assets.request-allocation.returns';
 
 
 /** Request and Allocation → Return Requests: the assets employees give back. A row opens its details, where HR manager and Admin accept or reject; HR executive only looks. */
 export function ReturnRequestsTab({ tabs }: { tabs: ReactNode }) {
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(search);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [accepting, setAccepting] = useState<AssetReturn | null>(null);
   const [rejecting, setRejecting] = useState<AssetReturn | null>(null);

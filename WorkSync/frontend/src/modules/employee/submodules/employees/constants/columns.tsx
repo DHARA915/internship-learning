@@ -6,6 +6,12 @@ import type { EmployeeListItem } from '../types/employee.types';
 
 const nameWithBadge = (employeeListItem: EmployeeListItem) => `${employeeListItem.full_name}${employeeListItem.badge_id ? ` (${employeeListItem.badge_id})` : ''}`;
 
+/** The Employees list's key in the Redux `lists` slice, its default sort and the columns shown until a person chooses others (their choice is saved per user). */
+export const EMPLOYEE_LIST_KEY = 'employee.employees';
+export const DEFAULT_EMPLOYEE_SORT = 'badge_id';
+export const DEFAULT_EMPLOYEE_COLUMNS = ['email', 'phone', 'badge_id', 'job_position', 'department', 'shift', 'work_type',
+  'employee_type', 'job_role', 'reporting_manager', 'company', 'date_joining'];
+
 /** Pinned first column: avatar + "Name (Badge ID)"; archived employees are struck through. */
 export const EMPLOYEE_PRIMARY_COLUMN: DataTableColumn<EmployeeListItem> = {
   key: 'employee', header: 'Employee', sortKey: 'full_name', width: 200, text: nameWithBadge,

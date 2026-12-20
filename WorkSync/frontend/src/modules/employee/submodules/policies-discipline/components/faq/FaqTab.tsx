@@ -20,6 +20,7 @@ import { FaqCategoryCard } from './FaqCategoryCard';
 import { FaqCategoryFormDialog } from './FaqCategoryFormDialog';
 import { FaqCategoryView } from './FaqCategoryView';
 import { FaqManagedList } from './FaqManagedList';
+import { useListValue } from '@/hooks/store/useListValue';
 
 const faqPermissions = PERMISSIONS.faq;
 
@@ -41,7 +42,7 @@ export function FaqTab({ tab }: { tab: PolicyTabConfig }) {
 
 function FaqCategories({ tab, onOpen }: { tab: PolicyTabConfig; onOpen: (id: number) => void }) {
   const { can } = usePermission();
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useListValue<string>('employee.policies-discipline.faq', 'search', '');
   const query = useDebounce(search.trim(), 300);
   const categories = useFaqCategories();
   const results = useFaqs({ search: query }, !!query);
