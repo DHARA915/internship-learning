@@ -81,7 +81,8 @@ describe('Leave Requests page', () => {
     state.rows = [request(), request({ id: 6, employee: { id: 10, name: 'Sam Lee', badge_id: 'EMP0010', photo_url: null } })];
     show(<LeaveRequestsPage />);
     await userEvent.click(screen.getByRole('button', { name: 'Select (2)' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Approve Selected' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Approve Selected' }));
     await userEvent.click(screen.getByRole('button', { name: 'Yes, Approve' }));
     expect(state.bulk).toHaveBeenCalledWith({ decision: 'approve', ids: [5, 6] }, expect.anything());
   });

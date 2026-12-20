@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CircleX, CloudUpload, Eye, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, CircleX, CloudUpload, Eye, RotateCcw, SquareCheck, SquareX, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar } from '@/components/ui/avatar';
 import { ActionDialog } from '@/components/common/ActionDialog';
@@ -20,7 +20,7 @@ import { DOCUMENT_STATUS_ORDER, DOCUMENT_STATUS_STYLE, documentStatus, documentS
 import { documentRequestFilterSections } from '../constants/documentRequest.filters';
 import type { DocumentRequest, DocumentRequestItem, DocumentRequestListParams } from '../types/documentRequest.types';
 import { useRequestList } from '../hooks/useRequestList';
-import { RequestBulkMenu } from './RequestBulkMenu';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { StatusCell } from './requestCells';
 import { QuickFilters } from '@/components/common/QuickFilters';
 import { statusQuickFilters } from '../constants/statusChips';
@@ -158,20 +158,24 @@ export function DocumentRequestsTab({ tab }: { tab: RequestTabConfig }) {
     <ListPage<Row>
       title={tab.title} embedded
       searchText={list.searchText} onSearch={list.setSearchText} searchPlaceholder="Search request or employee" onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
-      toolbar={<RequestBulkMenu bulk={{
-        selectedCount: picked.length,
-        labels: { approve: 'Bulk Approve Requests', reject: 'Bulk Reject Requests', delete: 'Bulk Delete Requests' },
-        onApprove: allowed.approve ? () => (picked.length ? setConfirm({
-          message: `Approve ${plural(picked.length, 'selected document')}?`, label: 'Approve',
-          run: () => mutations.bulkApprove.mutateAsync(picked.map((documentRequestItem) => documentRequestItem.id)).then(bulkDone('approved')),
-        }) : needSelection()) : undefined,
-        onReject: allowed.approve ? () => (picked.length ? setRejecting(picked) : needSelection()) : undefined,
-        onDelete: allowed.delete ? () => {
-          const documentRequestItems = picked.filter((documentRequestItem) => documentRequestItem.can.delete);
-          if (!documentRequestItems.length) return needSelection();
-          setConfirm({ message: `Delete ${plural(documentRequestItems.length, 'selected document')}?`, label: 'Delete', run: () => mutations.removeItems.mutateAsync(documentRequestItems.map((documentRequestItem) => documentRequestItem.id)).then((result) => { clear(); return `${plural(result, 'document')} deleted.`; }) });
-        } : undefined,
-      }} />}
+      toolbar={<BulkActionsMenu actions={[
+        allowed.approve && {
+          label: 'Bulk Approve Requests', icon: <SquareCheck className="size-4" />, disabled: !picked.length,
+          onSelect: () => (picked.length ? setConfirm({
+            message: `Approve ${plural(picked.length, 'selected document')}?`, label: 'Approve',
+            run: () => mutations.bulkApprove.mutateAsync(picked.map((documentRequestItem) => documentRequestItem.id)).then(bulkDone('approved')),
+          }) : needSelection()),
+        },
+        allowed.approve && { label: 'Bulk Reject Requests', icon: <SquareX className="size-4" />, tone: 'danger', disabled: !picked.length, onSelect: () => (picked.length ? setRejecting(picked) : needSelection()) },
+        allowed.delete && {
+          label: 'Bulk Delete Requests', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !picked.length,
+          onSelect: () => {
+            const documentRequestItems = picked.filter((documentRequestItem) => documentRequestItem.can.delete);
+            if (!documentRequestItems.length) return needSelection();
+            setConfirm({ message: `Delete ${plural(documentRequestItems.length, 'selected document')}?`, label: 'Delete', run: () => mutations.removeItems.mutateAsync(documentRequestItems.map((documentRequestItem) => documentRequestItem.id)).then((result) => { clear(); return `${plural(result, 'document')} deleted.`; }) });
+          },
+        },
+      ]} />}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       tabs={<p className="mx-1 mt-1 mb-2 text-xs text-text-soft">{tab.description}</p>}
       quickFilters={<QuickFilters label="Status" items={STATUS_CHIPS} values={{ status: list.filters.status }} onToggle={(_key, value) => list.toggleStatus(value)} />}

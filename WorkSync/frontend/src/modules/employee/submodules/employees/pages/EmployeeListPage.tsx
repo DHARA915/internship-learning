@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, Settings, SquarePen, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Download, Eye, LayoutGrid, List, SquarePen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useListValue } from '@/hooks/store/useListValue';
 import { useFirstPageOnChange, useOnListChange } from '@/hooks/common/useListFilters';
@@ -15,9 +15,9 @@ import { STORAGE_KEYS } from '@/constants/storageKeys';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
 import { SelectionBar } from '@/components/common/SelectionBar';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { RowActionButton } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
@@ -166,20 +166,12 @@ export default function EmployeeListPage() {
         </div>
       )}
       toolbar={selectable && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {canExport && (
-              <DropdownMenuItem onSelect={() => employeeService.exportCsv(params, selectedIds)}>
-                <Download className="size-4" /> {selectedIds.length ? `Export (${selectedIds.length})` : 'Export'}
-              </DropdownMenuItem>
-            )}
-            {canExport && (canArchive || canDelete) && <DropdownMenuSeparator />}
-            {canArchive && <DropdownMenuItem disabled={!selectedIds.length} onSelect={() => setConfirm({ kind: 'archive', ids: selectedIds })}><Archive className="size-4" /> Bulk Archive</DropdownMenuItem>}
-            {canArchive && <DropdownMenuItem disabled={!selectedIds.length} onSelect={() => setConfirm({ kind: 'unarchive', ids: selectedIds })}><ArchiveRestore className="size-4" /> Bulk Un-Archive</DropdownMenuItem>}
-            {canDelete && <DropdownMenuItem tone="danger" disabled={!selectedIds.length} onSelect={() => setConfirm({ kind: 'delete', ids: selectedIds })}><Trash2 className="size-4" /> Bulk Delete</DropdownMenuItem>}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <BulkActionsMenu actions={[
+          canExport && { label: selectedIds.length ? `Export (${selectedIds.length})` : 'Export', icon: <Download className="size-4" />, onSelect: () => employeeService.exportCsv(params, selectedIds) },
+          canArchive && { label: 'Bulk Archive', icon: <Archive className="size-4" />, disabled: !selectedIds.length, onSelect: () => setConfirm({ kind: 'archive', ids: selectedIds }) },
+          canArchive && { label: 'Bulk Un-Archive', icon: <ArchiveRestore className="size-4" />, disabled: !selectedIds.length, onSelect: () => setConfirm({ kind: 'unarchive', ids: selectedIds }) },
+          canDelete && { label: 'Bulk Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !selectedIds.length, onSelect: () => setConfirm({ kind: 'delete', ids: selectedIds }) },
+        ]} />
       )}
       createLabel="Create" onCreate={can(P.employee.create) ? () => navigate(paths.employee.create()) : undefined}
       quickFilters={<QuickFilters label="Status" items={statusChips} values={{ is_active: status }} onToggle={(_key, value) => setStatus(value as 'true' | 'false')} />}

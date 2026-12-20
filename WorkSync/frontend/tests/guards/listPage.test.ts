@@ -40,4 +40,15 @@ describe('lists use ListPage and QuickFilters', () => {
     const offenders = pageFiles().filter((file) => /aria-label="Filter by status"|StatusLegend/.test(codeOf(file))).map(relative);
     expect(offenders).toEqual([]);
   });
+
+  it('bulk actions live in the Actions menu after Filter (BulkActionsMenu in the `toolbar` slot); the selection bar only counts and clears', () => {
+    const offenders = pageFiles().filter((file) => /<\/SelectionBar>/.test(codeOf(file))).map(relative);
+    expect(offenders).toEqual([]);
+  });
+
+  it('no page writes its own Actions dropdown: every list uses BulkActionsMenu', () => {
+    const ALLOWED = new Set(['modules/employee/submodules/policies-discipline/components/faq/FaqTab.tsx']); // "Load FAQs": loads sample FAQs, not an action on ticked rows
+    const offenders = pageFiles().filter((file) => /<Settings className="size-4" \/> Actions/.test(codeOf(file)) && !ALLOWED.has(relative(file))).map(relative);
+    expect(offenders).toEqual([]);
+  });
 });

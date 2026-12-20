@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Pencil } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/common/form-field';
@@ -99,7 +99,7 @@ export function ShiftRosterTab() {
     <section aria-label="Shift Roster" className="overflow-hidden rounded-md border border-border">
       <WorkScheduleToolbar title="Roster Planner" search={searchText} onSearch={(value) => { setSearchText(value); setPage(1); }} filterCount={chips.length}
         onFilter={() => setFilterOpen(true)}
-        actions={{ selectedCount: picked.length, onExport: can(shiftRosterPermissions.export) ? () => shiftRosterService.exportCsv({ ...params, ids: picked.length ? picked.join(',') : undefined }) : undefined }} />
+        actions={[can(shiftRosterPermissions.export) && { label: picked.length ? `Export (${picked.length})` : 'Export', icon: <Download className="size-4" />, onSelect: () => shiftRosterService.exportCsv({ ...params, ids: picked.length ? picked.join(',') : undefined }) }]} />
       <div className="p-2 sm:px-2.5">
         <div className="mx-1 mt-1 mb-3 flex flex-wrap items-center justify-between gap-2">
           <SelectionBar total={rowIds.length} selected={picked.length} onSelectAll={toggleAll} onClear={() => setSelected(new Set())} />

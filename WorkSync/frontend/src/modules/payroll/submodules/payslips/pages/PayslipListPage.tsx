@@ -12,7 +12,6 @@ import { queryKeys } from '@/hooks/queries/queryKeys';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { paths } from '@/routes/paths';
 import { plural } from '@/utils/plural';
-import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { FilterDrawer, describeFilters } from '@/components/common/FilterDrawer';
@@ -27,6 +26,7 @@ import { payslipService } from '../services/payslip.service';
 import type { BulkResult, Payslip } from '../types/payslip.types';
 import { useListValue } from '@/hooks/store/useListValue';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 
 const LIST_KEY = 'payroll.payslips';
 type PayslipView = 'own' | 'team';
@@ -104,13 +104,14 @@ export default function PayslipListPage() {
       emptyTitle={ownPay ? 'No payslips yet. They appear here once HR has confirmed them.' : can(P.payslip.create) ? 'No payslips found. Use Generate to make the payslips of a finished month.' : 'No payslips yet. They appear here once HR has confirmed them.'}
       onRowClick={(row) => navigate(paths.payroll.payslip(row.id))}
       quickFilters={<QuickFilters label="Status" items={ownPay ? PAYSLIP_STATUS_CHIPS.filter((chip) => chip.value !== 'draft') : PAYSLIP_STATUS_CHIPS} values={filters} onToggle={(key, value) => { list.toggleFilter(key, value); selection.clear(); }} />}
-      selectionBar={canDecide && (
-        <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-          {slots.confirm && <Button size="sm" className="h-[34px]" onClick={() => setConfirm({ kind: 'confirm', rows: selection.pickedRows })}>Confirm Selected</Button>}
-          {slots.pay && <Button size="sm" variant="secondary" className="h-[34px]" onClick={() => setPaying(selection.picked)}>Mark Paid Selected</Button>}
-          {slots.delete && <Button size="sm" variant="destructive" className="h-[34px]" onClick={() => setConfirm({ kind: 'delete', rows: selection.pickedRows })}>Delete Selected</Button>}
-        </SelectionBar>
+      toolbar={canDecide && (
+        <BulkActionsMenu actions={[
+          slots.confirm && { label: 'Confirm Selected', icon: <Check className="size-4" />, disabled: !selection.picked.length, onSelect: () => setConfirm({ kind: 'confirm', rows: selection.pickedRows }) },
+          slots.pay && { label: 'Mark Paid Selected', icon: <Banknote className="size-4" />, disabled: !selection.picked.length, onSelect: () => setPaying(selection.picked) },
+          slots.delete && { label: 'Delete Selected', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !selection.picked.length, onSelect: () => setConfirm({ kind: 'delete', rows: selection.pickedRows }) },
+        ]} />
       )}
+      selectionBar={canDecide && <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear} />}
       selection={canDecide ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee_name } : undefined}
       actionsWidth={20 + Object.values(slots).filter(Boolean).length * 32}
       rowActions={Object.values(slots).some(Boolean) ? (row) => (

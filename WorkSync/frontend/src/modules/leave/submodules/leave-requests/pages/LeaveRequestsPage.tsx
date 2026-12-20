@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Ban, Check, X } from 'lucide-react';
+import { Ban, Check, SquareCheck, SquareX, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useLeaveTypes } from '@/hooks/queries/leave/useLeaveConfiguration';
 import { useLeaveApprovalMutations, useLeaveApprovals } from '@/hooks/queries/leave/useLeaveApprovals';
-import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { Pagination } from '@/components/common/Pagination';
@@ -18,6 +17,7 @@ import { ListPage } from '@/components/common/ListPage';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { useListFilters } from '@/hooks/common/useListFilters';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { useListValue } from '@/hooks/store/useListValue';
 import { formatDays, LEAVE_LIVE } from '../../../shared/leave.format';
 import { LEAVE_STATUS, LEAVE_STATUS_CHIPS } from '../../my-leave-requests/constants/leaveStatus';
@@ -100,12 +100,13 @@ export default function LeaveRequestsPage({ employeeId: profileOf }: { employeeI
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={APPROVAL_PRIMARY_COLUMN} columns={APPROVAL_COLUMNS} rowAccent={(row) => STATE_LOOK[LEAVE_STATUS[row.status].state].edge} emptyTitle={filters.status === 'requested' ? 'No leave requests are waiting for a decision' : 'No leave requests found'} onRowClick={(row) => setViewing(row.id)}
       quickFilters={<QuickFilters label="Status" items={LEAVE_STATUS_CHIPS} values={filters} onToggle={(key, value) => { list.toggleFilter(key, value); selection.clear(); }} />}
-      selectionBar={slots.approve && (
-        <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-          <Button size="sm" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => askApprove(selection.pickedRows)}>Approve Selected</Button>
-          <Button size="sm" variant="destructive" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => setRejecting(selection.picked)}>Reject Selected</Button>
-        </SelectionBar>
+      toolbar={slots.approve && (
+        <BulkActionsMenu actions={[
+          { label: 'Approve Selected', icon: <SquareCheck className="size-4" />, disabled: !selection.picked.length || mutations.bulk.isPending, onSelect: () => askApprove(selection.pickedRows) },
+          { label: 'Reject Selected', icon: <SquareX className="size-4" />, tone: 'danger', disabled: !selection.picked.length || mutations.bulk.isPending, onSelect: () => setRejecting(selection.picked) },
+        ]} />
       )}
+      selectionBar={slots.approve && <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear} />}
       selection={slots.approve ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row) => row.employee.name } : undefined}
       actionsWidth={20 + Object.values(slots).filter(Boolean).length * 32}
       rowActions={Object.values(slots).some(Boolean) ? (row) => (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Download, Settings, SquarePen, Trash2 } from 'lucide-react';
+import { Download, SquarePen, Trash2 } from 'lucide-react';
 import { BreakupPanel } from '../../../shared/BreakupPanel';
 import { PageLoader } from '@/components/common/PageLoader';
 import { useCtcPreview, useSalaryStructure } from '@/hooks/queries/payroll/useSalaryStructures';
@@ -15,12 +15,11 @@ import { usePermission, PERMISSIONS as P } from '@/hooks/auth/usePermission';
 import { fetchContractIds, useContract, useContractMutations, useContracts } from '@/hooks/queries/payroll/useContracts';
 import { storage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants/storageKeys';
-import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ActionDialog } from '@/components/common/ActionDialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
 import { SelectionBar } from '@/components/common/SelectionBar';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
@@ -169,22 +168,10 @@ export default function ContractListPage() {
     <ListPage<ContractListItem>
       title="Contracts" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll} onSaveFilter={saveFilter}
       toolbar={selectable && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {canExport && (
-              <DropdownMenuItem onSelect={() => contractService.exportCsv(params, selectedIds)}>
-                <Download className="size-4" /> {selectedIds.length ? `Export (${selectedIds.length})` : 'Export'}
-              </DropdownMenuItem>
-            )}
-            {canExport && canDelete && <DropdownMenuSeparator />}
-            {canDelete && (
-              <DropdownMenuItem tone="danger" disabled={!selectedIds.length} onSelect={() => setConfirm({ ids: selectedIds })}>
-                <Trash2 className="size-4" /> Delete
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <BulkActionsMenu actions={[
+          canExport && { label: selectedIds.length ? `Export (${selectedIds.length})` : 'Export', icon: <Download className="size-4" />, onSelect: () => contractService.exportCsv(params, selectedIds) },
+          canDelete && { label: 'Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !selectedIds.length, onSelect: () => setConfirm({ ids: selectedIds }) },
+        ]} />
       )}
       createLabel="Create" onCreate={can(P.contract.create) && !mine ? () => setFormTarget('new') : undefined}
       quickFilters={<QuickFilters label="Status" items={statusChips} values={{ contract_status: filters.contract_status }} onToggle={toggleStatus} />}

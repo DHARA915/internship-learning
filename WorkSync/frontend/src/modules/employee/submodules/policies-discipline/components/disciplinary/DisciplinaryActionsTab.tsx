@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Copy, Paperclip, SquarePen, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
 import { RowActionButton, type DataTableColumn, type SortOrder } from '@/components/common/DataTable';
@@ -23,6 +22,7 @@ import { detailNav } from '@/components/common/recordDetail';
 import { DisciplinaryFormDialog, type DisciplinaryFormTarget } from './DisciplinaryFormDialog';
 import { inDepartment } from '@/utils/people';
 import { useListValue } from '@/hooks/store/useListValue';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 
 const LIST_KEY = 'employee.policies-discipline.disciplinary';
 
@@ -155,14 +155,13 @@ export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
       searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={(key) => setFilters(({ [key]: _, ...rest }) => rest)} onClearFilters={() => setFilters({})}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       summary={<p className="mx-1 mb-2 text-xs text-text-soft">Record and track disciplinary incidents for employees.</p>}
-      selectionBar={allowed.delete && sel.ids.length > 0 && (
-        <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear}>
-          <Button variant="destructive" size="sm" className="h-[34px] px-4"
-            onClick={() => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? 'the selected disciplinary action' : `these ${sel.picked.length} disciplinary actions` })}>
-            <Trash2 className="size-3.5" /> Delete
-          </Button>
-        </SelectionBar>
+      toolbar={allowed.delete && sel.ids.length > 0 && (
+        <BulkActionsMenu actions={[{
+          label: 'Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !sel.picked.length,
+          onSelect: () => setConfirm({ ids: sel.picked, label: sel.picked.length === 1 ? 'the selected disciplinary action' : `these ${sel.picked.length} disciplinary actions` }),
+        }]} />
       )}
+      selectionBar={allowed.delete && sel.ids.length > 0 && <SelectionBar total={sel.ids.length} selected={sel.picked.length} onSelectAll={sel.toggleAll} onClear={sel.clear} />}
       rows={rows} loading={list.isLoading} error={list.error} onRetry={() => void list.refetch()}
       primaryColumn={primaryColumn} columns={allColumns} sort={sort} onSort={toggleSort}
       selection={allowed.delete ? { selected: sel.selected, onToggle: sel.toggle, onTogglePage: sel.toggleAll, label: (disciplinaryAction) => disciplinaryAction.action_name } : undefined}

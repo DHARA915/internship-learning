@@ -1,17 +1,8 @@
 import type { ReactNode } from 'react';
-import { Archive, ArchiveRestore, Download, Filter as FilterIcon, Settings, SquarePlus, Trash2 } from 'lucide-react';
+import { Filter as FilterIcon, SquarePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { BulkActionsMenu, type BulkAction } from '@/components/common/BulkActionsMenu';
 import { FormField } from '@/components/common/form-field';
-
-/** Actions menu entries; each one shows only when its handler is given. */
-export interface WorkScheduleActions {
-  selectedCount: number;
-  onExport?: () => void;
-  onArchive?: () => void;
-  onUnarchive?: () => void;
-  onDelete?: () => void;
-}
 
 interface Props {
   title: string;
@@ -21,29 +12,9 @@ interface Props {
   onSearch?: (value: string) => void;
   filterCount: number;
   onFilter: () => void;
-  actions: WorkScheduleActions;
+  /** The Actions menu entries (a `false` is an action the person may not use). */
+  actions: (BulkAction | false)[];
   onCreate?: () => void;
-}
-
-/** The Actions menu of a work schedule list (export, archive, un-archive, delete): nothing shows while no action is allowed. */
-export function WorkScheduleMenu({ actions }: { actions: WorkScheduleActions }) {
-  if (!(actions.onExport || actions.onArchive || actions.onUnarchive || actions.onDelete)) return null;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline"><Settings className="size-4" /> Actions</Button></DropdownMenuTrigger>
-      <DropdownMenuContent>
-        {actions.onExport && <DropdownMenuItem onSelect={actions.onExport}><Download className="size-4" /> Export</DropdownMenuItem>}
-        {actions.onArchive && <DropdownMenuItem onSelect={actions.onArchive}><Archive className="size-4" /> Archive</DropdownMenuItem>}
-        {actions.onUnarchive && <DropdownMenuItem onSelect={actions.onUnarchive}><ArchiveRestore className="size-4" /> Un-Archive</DropdownMenuItem>}
-        {actions.onDelete && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem tone="danger" onSelect={actions.onDelete}><Trash2 className="size-4" /> Delete</DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }
 
 /** Horilla Work Schedules list header: title, Search, Filter (with the applied count), Actions and Create. */
@@ -57,7 +28,7 @@ export function WorkScheduleToolbar({ title, titleExtra, search, onSearch, filte
           <FilterIcon className="size-4" /> Filter
           {filterCount > 0 && <span className="grid size-[18px] place-items-center rounded-full bg-primary text-[11px] font-semibold text-white">{filterCount}</span>}
         </Button>
-        <WorkScheduleMenu actions={actions} />
+        <BulkActionsMenu actions={actions} />
         {onCreate && <Button onClick={onCreate}><SquarePlus className="size-4" /> Create</Button>}
       </div>
     </div>

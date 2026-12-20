@@ -52,7 +52,8 @@ describe('useRecordList on ListPage', () => {
   it('uses the given plural for bulk delete', async () => {
     render(<Harness noun="Company" plural="companies" can={all} />);
     await userEvent.click(screen.getByRole('button', { name: 'Select (2)' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Are you sure you want to delete these 2 companies? This cannot be undone.');
   });
 

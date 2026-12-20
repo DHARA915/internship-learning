@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Eye, SquarePen, Trash2, X } from 'lucide-react';
+import { Check, Eye, SquareCheck, SquarePen, SquareX, Trash2, X } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { DEFAULT_PAGE_SIZE } from '@/constants/app';
@@ -10,7 +10,6 @@ import { useRowSelection } from '@/hooks/common/useRowSelection';
 import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { useAttendanceRequestMutations, useAttendanceRequests } from '@/hooks/queries/attendance/useAttendanceRequests';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
-import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { Tabs, TabCount, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Pagination } from '@/components/common/Pagination';
@@ -33,6 +32,7 @@ import type { AttendanceRequest, RequestFilters, RequestTab, RequestView } from 
 import { Badge } from '@/components/ui/badge';
 import { plural } from '@/utils/plural';
 import { useListValue } from '@/hooks/store/useListValue';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { useFirstPageOnChange } from '@/hooks/common/useListFilters';
 
 const VIEW_LABEL: Record<RequestView, string> = { own: 'My Requests', team: 'Requests to Decide' };
@@ -192,12 +192,13 @@ export default function AttendanceRequestsPage({ employeeId: profileOf }: { empl
         </Tabs>
       ) : undefined}
       quickFilters={<QuickFilters label="Status" items={statusChips} values={filters as Record<string, string | undefined>} onToggle={(_key, value) => toggleStatus(value)} />}
-      selectionBar={team && (
-        <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-          <Button size="sm" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => askApprove(selection.picked)}>Approve Selected</Button>
-          <Button size="sm" variant="destructive" className="h-[34px]" disabled={mutations.bulk.isPending} onClick={() => setRejecting(selection.picked)}>Reject Selected</Button>
-        </SelectionBar>
+      toolbar={team && (
+        <BulkActionsMenu actions={[
+          { label: 'Approve Selected', icon: <SquareCheck className="size-4" />, disabled: !selection.picked.length || mutations.bulk.isPending, onSelect: () => askApprove(selection.picked) },
+          { label: 'Reject Selected', icon: <SquareX className="size-4" />, tone: 'danger', disabled: !selection.picked.length || mutations.bulk.isPending, onSelect: () => setRejecting(selection.picked) },
+        ]} />
       )}
+      selectionBar={team && <SelectionBar total={selection.ids.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear} />}
       rows={rows} loading={list.isPending} error={list.isError ? (list.error as Error) : null} onRetry={() => void list.refetch()}
       primaryColumn={REQUEST_PRIMARY_COLUMN} columns={requestColumns(tab)} rowAccent={(row) => STATE_LOOK[statusLook(row.status, row.kind).state].edge}
       rowActions={actions} actionsWidth={actionsWidth} onRowClick={(row) => setViewing(row.id)}

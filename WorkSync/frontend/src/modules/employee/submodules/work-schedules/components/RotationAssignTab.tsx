@@ -20,7 +20,7 @@ import { personLabel } from '../../requests/components/personLabel';
 import { BASED_ON_LABEL, ROTATION_CONFIG } from '../constants/rotationAssign.config';
 import { GROUP_BY, rotationFilterSections } from '../constants/rotationAssign.filters';
 import type { RotationAssign, RotationAssignListParams, RotationAssignStatus, RotationAssignView, RotationKind, RotationSortKey } from '../types/rotationAssign.types';
-import { WorkScheduleMenu } from './WorkScheduleToolbar';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { RotationAssignFormDialog, type RotationFormTarget } from './RotationAssignFormDialog';
 import { useListValue } from '@/hooks/store/useListValue';
 
@@ -145,12 +145,11 @@ export function RotationAssignTab({ kind, employeeId: profileOf }: { kind: Rotat
     <ListPage<Row>
       title={rotationConfig.title} embedded columnsKey={rotationConfig.columnsKey}
       searchText={list.searchText} onSearch={list.setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
-      toolbar={<WorkScheduleMenu actions={{
-        selectedCount: sel.picked.length,
-        onArchive: allowed.edit ? () => bulk('archive') : undefined,
-        onUnarchive: allowed.edit ? () => bulk('unarchive') : undefined,
-        onDelete: allowed.delete ? () => bulk('delete') : undefined,
-      }} />}
+      toolbar={<BulkActionsMenu actions={[
+        allowed.edit && { label: 'Archive', icon: <Archive className="size-4" />, disabled: !sel.picked.length, onSelect: () => bulk('archive') },
+        allowed.edit && { label: 'Un-Archive', icon: <ArchiveRestore className="size-4" />, disabled: !sel.picked.length, onSelect: () => bulk('unarchive') },
+        allowed.delete && { label: 'Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !sel.picked.length, onSelect: () => bulk('delete') },
+      ]} />}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       tabs={(
         <>

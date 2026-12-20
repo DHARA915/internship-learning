@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { BriefcaseBusiness } from 'lucide-react';
+import { BriefcaseBusiness, Download, SquareCheck, SquareX, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmationDialog';
@@ -26,7 +26,7 @@ import { useRequestConfirm } from '../hooks/useRequestConfirm';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { requestDetailParts } from '../constants/requestDetail';
-import { RequestBulkMenu } from './RequestBulkMenu';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { RequestViewTabs } from './RequestViewTabs';
 import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
 import { WorkTypeRequestFormDialog, type WorkTypeRequestFormTarget } from './WorkTypeRequestFormDialog';
@@ -136,13 +136,12 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
     <ListPage<Row>
       title={tab.title} embedded columnsKey={PREFERENCE_KEYS.workTypeRequestColumns} hiddenColumns={HIDDEN_BY_DEFAULT}
       searchText={list.searchText} onSearch={list.setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
-      toolbar={<RequestBulkMenu bulk={{
-        selectedCount: sel.picked.length,
-        onExport: allowed.export ? () => workTypeRequestService.exportCsv(params, sel.picked) : undefined,
-        onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
-        onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
-        onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (workTypeRequest) => workTypeRequest.can.delete) : undefined,
-      }} />}
+      toolbar={<BulkActionsMenu actions={[
+        allowed.export && { label: sel.picked.length ? `Export (${sel.picked.length})` : 'Export', icon: <Download className="size-4" />, onSelect: () => workTypeRequestService.exportCsv(params, sel.picked) },
+        allowed.approve && { label: 'Approve Requests', icon: <SquareCheck className="size-4" />, disabled: !sel.picked.length, onSelect: () => confirm.bulkDecide('approve', sel.picked) },
+        allowed.approve && { label: 'Reject Requests', icon: <SquareX className="size-4" />, tone: 'danger', disabled: !sel.picked.length, onSelect: () => confirm.bulkDecide('reject', sel.picked) },
+        allowed.delete && { label: 'Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !sel.picked.length, onSelect: () => confirm.bulkDelete(sel.pickedRows, (workTypeRequest) => workTypeRequest.can.delete) },
+      ]} />}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       summary={profileOf === undefined && myWorkType.data ? <div className="mb-3">profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined</div> : undefined}
       tabs={(

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Clock, UserCheck, UserX } from 'lucide-react';
+import { Clock, Download, SquareCheck, SquareX, Trash2, UserCheck, UserX } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/components/ui/badge';
 import { ActionDialog } from '@/components/common/ActionDialog';
@@ -27,7 +27,7 @@ import { useRequestConfirm } from '../hooks/useRequestConfirm';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav } from '@/components/common/recordDetail';
 import { requestDetailParts } from '../constants/requestDetail';
-import { RequestBulkMenu } from './RequestBulkMenu';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { RequestViewTabs } from './RequestViewTabs';
 import { RequestRowActions, type RequestRowHandlers } from './RequestRowActions';
 import { ShiftRequestFormDialog, type ShiftRequestFormTarget } from './ShiftRequestFormDialog';
@@ -198,13 +198,12 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
     <ListPage<Row>
       title={tab.title} embedded columnsKey={kind === 'allocations' ? PREFERENCE_KEYS.shiftAllocationColumns : PREFERENCE_KEYS.shiftRequestColumns} hiddenColumns={HIDDEN_BY_DEFAULT[kind]}
       searchText={list.searchText} onSearch={list.setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips} onRemoveFilter={list.removeFilter} onClearFilters={() => list.setFilters({})}
-      toolbar={<RequestBulkMenu bulk={{
-        selectedCount: sel.picked.length,
-        onExport: allowed.export ? () => shiftRequestService.exportCsv(params, sel.picked) : undefined,
-        onApprove: allowed.approve ? () => confirm.bulkDecide('approve', sel.picked) : undefined,
-        onReject: allowed.approve ? () => confirm.bulkDecide('reject', sel.picked) : undefined,
-        onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (shiftRequest) => shiftRequest.can.delete) : undefined,
-      }} />}
+      toolbar={<BulkActionsMenu actions={[
+        allowed.export && { label: sel.picked.length ? `Export (${sel.picked.length})` : 'Export', icon: <Download className="size-4" />, onSelect: () => shiftRequestService.exportCsv(params, sel.picked) },
+        allowed.approve && { label: 'Approve Requests', icon: <SquareCheck className="size-4" />, disabled: !sel.picked.length, onSelect: () => confirm.bulkDecide('approve', sel.picked) },
+        allowed.approve && { label: 'Reject Requests', icon: <SquareX className="size-4" />, tone: 'danger', disabled: !sel.picked.length, onSelect: () => confirm.bulkDecide('reject', sel.picked) },
+        allowed.delete && { label: 'Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !sel.picked.length, onSelect: () => confirm.bulkDelete(sel.pickedRows, (shiftRequest) => shiftRequest.can.delete) },
+      ]} />}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       summary={profileOf === undefined && myShift.data ? <div className="mb-3">profileOf === undefined && myShift.data ? <Badge tone="primary" className="py-1" title={myShift.data.till ? 'A temporary shift change is running' : 'Your current shift'}><Clock className="size-3.5" /> {currentValueText('Your shift', myShift.data.shift_name, myShift.data.till, myShift.data.back_to)}</Badge> : undefined</div> : undefined}
       tabs={(

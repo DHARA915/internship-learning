@@ -10,7 +10,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { SelectionBar } from '@/components/common/SelectionBar';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { DeleteConfirmationDialog, type DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
-import { Button } from '@/components/ui/button';
+import { BulkActionsMenu } from '@/components/common/BulkActionsMenu';
 import { PAGE_SIZES } from '@/constants/app';
 
 /** A list row that has a name (the settings and configuration lists). */
@@ -110,12 +110,14 @@ export function useRecordList<T extends NamedRow>(options: UseRecordListOptions<
   const actionIcons = (can.edit ? 1 : 0) + (can.delete ? 1 : 0);
 
   const selectionBar = selectable && rows.length > 0 ? (
-    <SelectionBar total={rows.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear}>
-      <Button variant="destructive" size="sm" className="h-[34px] px-4"
-        onClick={() => openConfirm(selection.picked, selection.picked.length === 1 ? `the selected ${noun.toLowerCase()}` : `these ${selection.picked.length} ${plural}`)}>
-        <Trash2 className="size-3.5" /> Delete
-      </Button>
-    </SelectionBar>
+    <SelectionBar total={rows.length} selected={selection.picked.length} onSelectAll={selection.toggleAll} onClear={selection.clear} />
+  ) : undefined;
+  // The bulk delete is in the Actions menu after Filter, like every other list.
+  const toolbar = selectable && rows.length > 0 ? (
+    <BulkActionsMenu actions={[{
+      label: 'Delete', icon: <Trash2 className="size-4" />, tone: 'danger', disabled: !selection.picked.length,
+      onSelect: () => openConfirm(selection.picked, selection.picked.length === 1 ? `the selected ${noun.toLowerCase()}` : `these ${selection.picked.length} ${plural}`),
+    }]} />
   ) : undefined;
 
   const pagination = paged && !loading && !error && rows.length > PAGE_SIZES[0]
@@ -155,6 +157,7 @@ export function useRecordList<T extends NamedRow>(options: UseRecordListOptions<
       onRowClick: details ? setViewing : undefined,
       selection: selectable ? { selected: selection.selected, onToggle: selection.toggle, onTogglePage: selection.toggleAll, label: (row: T) => row.name } : undefined,
       selectionBar,
+      toolbar,
       pagination,
       summary: options.heading || options.description ? (
         <div className="mb-3">

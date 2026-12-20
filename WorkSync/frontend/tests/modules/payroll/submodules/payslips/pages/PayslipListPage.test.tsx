@@ -119,4 +119,22 @@ describe('Payslips list', () => {
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(state.params).toHaveBeenLastCalledWith(expect.not.objectContaining({ view: expect.anything() }));
   });
+
+  it('the bulk actions are in the Actions menu after Filter, not in the selection bar, and wait until rows are selected', async () => {
+    state.grants = new Set([P.payslip.view, P.payslip.approve, P.payslip.delete]);
+    state.rows = [row(3, 'Mia Chen', 'draft', { confirm: true, delete: true }), row(4, 'Leo Park', 'draft', { confirm: true, delete: true })];
+    render(<PayslipListPage />);
+    expect(screen.queryByRole('button', { name: 'Confirm Selected' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Confirm Selected' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Select (2)' }));
+    expect(screen.getByText('selected')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm Selected' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Confirm Selected' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, Confirm' }));
+    expect(state.confirm).toHaveBeenCalledWith([3, 4], expect.anything());
+  });
 });
