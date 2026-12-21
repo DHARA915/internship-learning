@@ -12,8 +12,8 @@ export const useProjects = (params: ProjectParams, enabled = true) =>
 
 /**
  * Who the Create/Edit Project form's Members field offers: every active employee company-wide. Unlike `usePickerEmployees`, this is never
- * narrowed to the viewer's own "own"/"direct_reports" scope — a project's roster is chosen freely from the whole company, not an HR-ladder
- * relationship (see `projectService.memberCandidates`).
+ * narrowed to the viewer's own scope — a project's roster is chosen freely from the whole company, not an HR-ladder relationship (see
+ * `projectService.memberCandidates`).
  */
 export const useProjectMemberCandidates = (enabled: boolean): PickerEmployee[] => {
   const { data } = useQuery({ queryKey: queryKeys.project.memberCandidates(), queryFn: () => projectService.memberCandidates(), staleTime: 60_000, enabled });

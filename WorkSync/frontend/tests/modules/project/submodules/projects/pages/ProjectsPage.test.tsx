@@ -9,7 +9,7 @@ import type { Project } from '@/modules/project/submodules/projects/types/projec
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as Project[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null }),
+  usePermission: () => ({ can: (key: string) => key in state.grants }),
 }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -44,6 +44,12 @@ describe('Projects list', () => {
   it('follows the project live topic', () => {
     render(<ProjectsPage />);
     expect(state.live).toHaveBeenCalledWith('project', ['project'], true);
+  });
+
+  it('has one list for everyone — no "Team" tab, whatever the viewer\'s rights', () => {
+    render(<ProjectsPage />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByText('Team')).not.toBeInTheDocument();
   });
 
   it('has Create Project only with the create permission', () => {

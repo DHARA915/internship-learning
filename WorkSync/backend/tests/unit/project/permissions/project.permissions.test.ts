@@ -12,34 +12,34 @@ describe('project permissions', () => {
     expect(features).toEqual(['dashboard', 'project', 'task', 'milestone', 'timesheet']);
   });
 
-  it('an employee views their own projects, moves task status but never creates or deletes one, creates their own milestones and timesheets, and sees their own Dashboard numbers', () => {
+  it('an employee views their own projects, moves task status but never creates or deletes one, only ever views a milestone, and sees their own Dashboard numbers', () => {
     expect(Object.fromEntries(projectGrants('employee'))).toEqual({
       'project.dashboard.view': 'own',
       'project.project.view': 'own',
       'project.task.view': 'own', 'project.task.edit': 'own',
-      'project.milestone.view': 'own', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',
+      'project.milestone.view': 'own',
       'project.timesheet.view': 'own', 'project.timesheet.create': 'own', 'project.timesheet.edit': 'own', 'project.timesheet.delete': 'own',
     });
   });
 
-  it('a reporting manager reaches their team\'s projects too (direct_reports), but creates/edits/deletes only their own — who actually may is decided per project in the service layer', () => {
+  it('a reporting manager has one list, same as a plain member — no "Team" tab; who actually may edit/delete is decided per project in the service layer', () => {
     const managed = Object.fromEntries(projectGrants('reporting_manager'));
     expect(managed).toEqual({
       'project.dashboard.view': 'own',
-      'project.project.view': 'direct_reports', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
+      'project.project.view': 'own', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
       'project.task.view': 'own', 'project.task.create': 'own', 'project.task.edit': 'own', 'project.task.delete': 'own',
       'project.milestone.view': 'own', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',
       'project.timesheet.view': 'own', 'project.timesheet.create': 'own', 'project.timesheet.edit': 'own', 'project.timesheet.delete': 'own',
     });
   });
 
-  it('an HR executive views everything company-wide, but create/edit follow the same "own" (project-membership) rule as everyone else — they delete their own managed project and its tasks, but never a milestone or timesheet', () => {
+  it('an HR executive views everything company-wide, but create/edit follow the same "own" (project-membership) rule as everyone else — they delete their own managed project, its tasks and its milestones, but never a timesheet', () => {
     const executive = Object.fromEntries(projectGrants('hr_executive'));
     expect(executive).toEqual({
       'project.dashboard.view': 'all',
       'project.project.view': 'all', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
       'project.task.view': 'all', 'project.task.create': 'own', 'project.task.edit': 'own', 'project.task.delete': 'own',
-      'project.milestone.view': 'all', 'project.milestone.create': 'own', 'project.milestone.edit': 'own',
+      'project.milestone.view': 'all', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',
       'project.timesheet.view': 'all', 'project.timesheet.create': 'own', 'project.timesheet.edit': 'own',
     });
   });

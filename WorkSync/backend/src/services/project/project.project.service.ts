@@ -42,8 +42,8 @@ async function withCan(access: ResolvedAccess, project: Project): Promise<Projec
 
 /**
  * Project → Projects: a piece of work with its own dates, status and the one manager who created it. "own" view sees the projects you are a
- * member of; a reporting manager's "direct_reports" scope additionally reaches their team's projects (the "Team" tab, never editable). Only
- * the project's own manager may edit or delete it, whatever their system role — see this module's shared `assertIsManagerOf`.
+ * member of — one list, no second "Team" tab for a reporting manager: a plain member only ever views a project, its own manager creates and
+ * manages it, whatever their system role — see this module's shared `assertIsManagerOf`.
  */
 export const projectService = {
   /**

@@ -10,9 +10,9 @@ import type { Project } from '@/modules/project';
 const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjectMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
-  useProjectMemberCandidates: () => [{ id: 3, name: 'Daniel Nguyen' }, { id: 8, name: 'Hannah Kim' }],
+  useProjectMemberCandidates: () => [{ id: 3, name: 'Daniel Nguyen' }, { id: 7, name: 'Olivia Bennett' }, { id: 8, name: 'Hannah Kim' }],
 }));
-vi.mock('@/hooks/queries/auth/useCurrentUser', () => ({ useCurrentUser: () => ({ data: { user: { fullName: 'Olivia Bennett' } } }) }));
+vi.mock('@/hooks/queries/auth/useCurrentUser', () => ({ useCurrentUser: () => ({ data: { user: { fullName: 'Olivia Bennett', employeeId: 7 } } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const render = (reactElement: ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient()}>{reactElement}</QueryClientProvider>);
@@ -67,6 +67,14 @@ describe('Create project', () => {
     expect(screen.getByText('Members')).toBeInTheDocument();
     expect(screen.queryByText('Managers')).not.toBeInTheDocument();
   });
+
+  it('never offers the creator themselves as a Member — they are already this project\'s manager', async () => {
+    render(<ProjectFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    expect(await screen.findByText('Daniel Nguyen')).toBeInTheDocument();
+    expect(screen.getByText('Hannah Kim')).toBeInTheDocument();
+    expect(screen.queryByText('Olivia Bennett')).not.toBeInTheDocument();
+  });
 });
 
 describe('Edit project', () => {
@@ -81,5 +89,12 @@ describe('Edit project', () => {
       id: 1,
       body: { title: 'Website Redesign', description: 'Refresh the site', start_date: '2027-02-01', end_date: '2027-04-01', status: 'ongoing', member_ids: [8] },
     }, expect.anything());
+  });
+
+  it('never offers the project\'s own fixed manager as a Member, whoever is editing', async () => {
+    render(<ProjectFormDialog target={{ mode: 'edit', project: PROJECT }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    expect(await screen.findByLabelText('Select Hannah Kim')).toBeInTheDocument();
+    expect(screen.queryByText('Daniel Nguyen')).not.toBeInTheDocument();
   });
 });

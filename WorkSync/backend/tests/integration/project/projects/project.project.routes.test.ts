@@ -110,7 +110,7 @@ describe('Projects: who may do what', () => {
   });
 });
 
-describe('Projects: the Members field offers every active employee, whatever the viewer\'s own "own"/"direct_reports" scope reaches', () => {
+describe('Projects: the Members field offers every active employee, whatever the viewer\'s own "own" scope reaches', () => {
   it('a reporting manager (create at "own" scope) still gets the whole company, not just themselves', async () => {
     const res = await (await ownScope(CREATE, VIEW)).get('/api/project/projects/member-candidates');
     expect(res.status).toBe(200);

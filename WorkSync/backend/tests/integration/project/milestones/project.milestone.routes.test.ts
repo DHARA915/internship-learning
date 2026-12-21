@@ -15,7 +15,7 @@ vi.mock('../../../../src/repositories/project/project.milestone.repository.js', 
   milestoneRepository: { list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/project/project.project.repository.js', () => ({
-  projectRepository: { isMember: vi.fn(), exists: vi.fn() },
+  projectRepository: { isMember: vi.fn(), exists: vi.fn(), isManager: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -54,6 +54,7 @@ beforeEach(() => {
   milestones.create.mockResolvedValue(1);
   projects.isMember.mockResolvedValue(true);
   projects.exists.mockResolvedValue(true);
+  projects.isManager.mockResolvedValue(true);
 });
 
 describe('Milestones: who may do what', () => {
@@ -101,9 +102,11 @@ describe('Milestones: who may do what', () => {
     expect(milestones.create).not.toHaveBeenCalled();
   });
 
-  it('with "all" scope (HR), creates a milestone in any project without the membership check', async () => {
+  it('with "all" scope (HR), creates a milestone in any project without the membership check — but being the project\'s manager is still required', async () => {
     projects.isMember.mockResolvedValue(false);
     expect((await (await allScope(CREATE)).post('/api/project/milestones').send(FORM)).status).toBe(201);
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope(CREATE)).post('/api/project/milestones').send(FORM)).status).toBe(403);
   });
 
   it('reports what deleting a milestone would affect (nothing else references it), for the delete-confirmation dialog', async () => {
@@ -116,6 +119,24 @@ describe('Milestones: who may do what', () => {
     expect((await (await allScope(VIEW)).get('/api/project/milestones/1/usage')).status).toBe(403);
     milestones.findById.mockResolvedValue(undefined);
     expect((await (await allScope(DELETE)).get('/api/project/milestones/9/usage')).status).toBe(404);
+  });
+});
+
+describe('Milestones: only the project\'s own manager creates, edits or deletes one', () => {
+  it('a plain project member (isManager false) is refused create, edit and delete — holding the key is not enough', async () => {
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope(CREATE)).post('/api/project/milestones').send(FORM)).status).toBe(403);
+    expect((await (await allScope(EDIT)).put('/api/project/milestones/1').send(EDIT_FORM)).status).toBe(403);
+    expect((await (await allScope(DELETE)).delete('/api/project/milestones/1')).status).toBe(403);
+    expect((await (await allScope(DELETE)).get('/api/project/milestones/1/usage')).status).toBe(403);
+    expect(milestones.create).not.toHaveBeenCalled();
+    expect(milestones.update).not.toHaveBeenCalled();
+    expect(milestones.remove).not.toHaveBeenCalled();
+  });
+
+  it('the Super Admin bypasses the manager check', async () => {
+    projects.isManager.mockResolvedValue(false);
+    expect((await (await allScope()).put('/api/project/milestones/1').send(EDIT_FORM)).status).toBe(200);
   });
 });
 

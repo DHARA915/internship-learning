@@ -16,24 +16,16 @@ function base() {
   return db('projects as p').select(...COLUMNS);
 }
 
-/**
- * "own" tab: only projects the signed-in employee is a member of (manager or plain member). "team" tab (a reporting manager's "direct_reports"
- * scope): projects where one of their direct reports is a member instead — their own projects stay on the "own" tab, never duplicated here.
- */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
-  const employeeId = ctx.employeeId ?? -1;
-  if (view === 'team' && ctx.scope !== 'own') {
-    return query.whereExists(
-      db('project_members as pm').whereRaw('pm.project_id = p.id').whereIn('pm.employee_id', db('employee_work_info').select('employee_id').where('reporting_manager_id', employeeId)),
-    ).whereNotExists(db('project_members as pm2').whereRaw('pm2.project_id = p.id').andWhere('pm2.employee_id', employeeId));
-  }
+/** Every project the signed-in employee is a member of (manager or plain member) — no second "Team" tab, "all" scope (HR) reaches every project. */
+function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
   if (ctx.scope === 'all') return query;
+  const employeeId = ctx.employeeId ?? -1;
   return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
 }
 
 export const projectRepository = {
   async list(ctx: ScopeCtx, filters: ProjectQuery): Promise<{ rows: Project[]; total: number }> {
-    const query = applyScope(base(), ctx, filters.view);
+    const query = applyScope(base(), ctx);
     if (filters.search) query.whereILike('p.title', escapeLike(filters.search));
     if (filters.status) query.where('p.status', filters.status);
     const [counted, rows] = await Promise.all([
@@ -46,15 +38,9 @@ export const projectRepository = {
   async findById(id: number, ctx?: ScopeCtx): Promise<Project | undefined> {
     const query = base().where('p.id', id);
     if (!ctx) return query.first() as unknown as Promise<Project | undefined>;
-    // Opening one project (unlike the list's tabs) allows either reach: the viewer's own projects, or (with "direct_reports" scope) their team's.
-    const employeeId = ctx.employeeId ?? -1;
     if (ctx.scope === 'all') return query.first() as unknown as Promise<Project | undefined>;
-    query.where((condition) => {
-      condition.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
-      if (ctx.scope === 'direct_reports') {
-        condition.orWhereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').whereIn('pm.employee_id', db('employee_work_info').select('employee_id').where('reporting_manager_id', employeeId)));
-      }
-    });
+    const employeeId = ctx.employeeId ?? -1;
+    query.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
     return query.first() as unknown as Promise<Project | undefined>;
   },
 

@@ -16,7 +16,6 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useListValue } from '@/hooks/store/useListValue';
 import { PROJECT_COLUMNS, PROJECT_PRIMARY_COLUMN, projectFilterSections } from '../constants/project.columns';
@@ -26,13 +25,11 @@ import { ProjectFormDialog, type ProjectFormTarget } from '../components/Project
 
 const PROJECTS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
 const LIST_KEY = 'project.projects';
-type ProjectView = 'own' | 'team';
-const TAB_LABEL: Record<ProjectView, string> = { own: 'My Projects', team: 'Team' };
 
-/** Project → Projects: every project the viewer may see (their own, their team's as a reporting manager, or every one for HR). */
+/** Project → Projects: one list for everyone, no "Team" tab — a plain member only views a project, its own manager creates and manages it. */
 export default function ProjectsPage() {
   useDocumentTitle('Projects');
-  const { can, scopeOf } = usePermission();
+  const { can } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(LIST_KEY, search);
@@ -44,13 +41,7 @@ export default function ProjectsPage() {
   const usage = useProjectUsage(deleting?.id ?? null);
   const employees = useProjectMemberCandidates(can(P.project.view));
 
-  // A reporting manager's scope reaches their team's projects too ("direct_reports"): a second "Team" tab, read only.
-  const scope = scopeOf(P.project.view);
-  const views: ProjectView[] = scope === 'direct_reports' ? ['own', 'team'] : ['own'];
-  const [chosenView, setChosenView] = useListValue<ProjectView>(LIST_KEY, 'tab', 'own');
-  const view = views.includes(chosenView) ? chosenView : 'own';
-
-  const projects = useProjects({ search: search || undefined, status: (filters.status as ProjectStatus) || undefined, view, page: list.page, per_page: list.perPage }, can(P.project.view));
+  const projects = useProjects({ search: search || undefined, status: (filters.status as ProjectStatus) || undefined, page: list.page, per_page: list.perPage }, can(P.project.view));
   const chips = describeFilters(projectFilterSections, filters);
   const rows = projects.data?.data ?? [];
   const allowed = { create: can(P.project.create), edit: can(P.project.edit), delete: can(P.project.delete) };
@@ -68,19 +59,12 @@ export default function ProjectsPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Project>
-      live={PROJECTS_LIVE} columnsKey={`project.projects.${view}`} title="Projects" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={PROJECTS_LIVE} columnsKey="project.projects" title="Projects" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
-      createLabel="Create Project" onCreate={allowed.create && view === 'own' ? () => setForm({ mode: 'create' }) : undefined}
+      createLabel="Create Project" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={projects.isPending} error={projects.isError ? (projects.error as Error) : null} onRetry={() => void projects.refetch()}
       primaryColumn={PROJECT_PRIMARY_COLUMN} columns={PROJECT_COLUMNS} rowAccent={(project) => STATE_LOOK[PROJECT_STATUS[project.status].state].edge}
-      emptyTitle={view === 'team' ? 'Nobody on your team is on a project yet' : 'No projects found'} onRowClick={(project) => setViewing(project.id)}
-      tabs={views.length > 1 && (
-        <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as ProjectView)} className="mb-3">
-          <TabsList look="sub" aria-label="Projects view">
-            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
-      )}
+      emptyTitle="No projects found" onRowClick={(project) => setViewing(project.id)}
       quickFilters={<QuickFilters label="Status" items={PROJECT_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (project) => (

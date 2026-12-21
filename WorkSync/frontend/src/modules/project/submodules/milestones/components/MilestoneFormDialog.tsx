@@ -35,8 +35,9 @@ function Body({ target, onClose }: { target: NonNullable<MilestoneFormTarget>; o
 
   const mutations = useMilestoneMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
+  // A milestone can only be created in a project this person manages: the dropdown offers only those.
   const projects = useProjects({ page: 1, per_page: 100 }, !editing);
-  const projectOptions = (projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }));
+  const projectOptions = (projects.data?.data ?? []).filter((project) => project.can.edit).map((project) => ({ value: String(project.id), label: project.title }));
 
   const submit = handleSubmit((values) => {
     const body = { title: values.title.trim(), description: values.description.trim() || null, due_date: values.due_date || null, status: values.status as Milestone['status'] };
@@ -53,7 +54,7 @@ function Body({ target, onClose }: { target: NonNullable<MilestoneFormTarget>; o
           <FormField name="project_readonly" type="text" label="Project" value={editing.project_title} disabled className="sm:col-span-2" helperText="A milestone's project cannot be changed." />
         ) : (
           <ControlledField control={control} name="project_id" type="select" label="Project" required options={projectOptions} className="sm:col-span-2"
-            placeholder={projects.isPending ? 'Loading projects…' : 'Select the project'} />
+            placeholder={projects.isPending ? 'Loading projects…' : 'Select the project (one you manage)'} />
         )}
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Beta release" className="sm:col-span-2" />
         <ControlledField control={control} name="due_date" type="date" label="Due Date" />

@@ -5,11 +5,10 @@ const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 const employeeIds = z.array(z.number().int().positive()).max(50, 'Use at most 50 people');
 
-/** Projects list: search, status filter, paging, and (for a reporting manager) which tab — their own projects, or their team's. */
+/** Projects list: search, status filter, paging — one list for everyone, no "Team" tab. */
 export const projectQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(PROJECT_STATUSES).optional().catch(undefined),
-  view: z.enum(['own', 'team']).catch('own').default('own'),
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });

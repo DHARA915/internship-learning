@@ -12,7 +12,16 @@ vi.mock('@/hooks/queries/project/useMilestones', () => ({
   useMilestoneMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
 }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
-  useProjects: () => ({ data: { data: [{ id: 9, title: 'Website Redesign' }, { id: 12, title: 'Mobile App Launch' }], total: 2, page: 1, per_page: 100 }, isPending: false }),
+  useProjects: () => ({
+    data: {
+      data: [
+        { id: 9, title: 'Website Redesign', can: { edit: true, delete: true } },
+        { id: 12, title: 'Mobile App Launch', can: { edit: false, delete: false } },
+      ],
+      total: 2, page: 1, per_page: 100,
+    },
+    isPending: false,
+  }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -34,11 +43,13 @@ describe('Create milestone', () => {
     expect(state.create).not.toHaveBeenCalled();
   });
 
-  it('offers the projects and sends the exact payload', async () => {
+  it('offers only the projects the viewer manages, and sends the exact payload', async () => {
     render(<MilestoneFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await userEvent.type(screen.getByLabelText(/Title/), 'Beta release');
     await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Website Redesign' }));
+    expect(await screen.findByRole('option', { name: 'Website Redesign' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Mobile App Launch' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Website Redesign' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.create).toHaveBeenCalledWith({ project_id: 9, title: 'Beta release', description: null, due_date: null, status: 'pending' }, expect.anything());
   });

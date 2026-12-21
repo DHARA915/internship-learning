@@ -44,6 +44,9 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
   const employees = useProjectMemberCandidates(true);
   const me = useCurrentUser();
   const managerName = editing ? (employees.find((employee) => employee.id === editing.manager_ids[0])?.name ?? 'Its manager') : (me.data?.user.fullName ?? 'You');
+  // The project's manager is never also a plain member: on create, that is the viewer themselves; on edit, the project's fixed manager.
+  const managerIds = new Set(editing ? editing.manager_ids : (me.data?.user.employeeId ? [me.data.user.employeeId] : []));
+  const memberOptions = employees.filter((employee) => !managerIds.has(employee.id));
 
   const submit = handleSubmit((values) => {
     const body = {
@@ -66,8 +69,8 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
         <ControlledField control={control} name="start_date" type="date" label="Start Date" />
         <ControlledField control={control} name="end_date" type="date" label="End Date" />
         <Controller control={control} name="member_ids" render={({ field, fieldState }) => (
-          <EmployeesField id="project-members" label="Members" className="sm:col-span-2" employees={employees} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
-            helperText="They can see this project." />
+          <EmployeesField id="project-members" label="Members" className="sm:col-span-2" employees={memberOptions} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
+            helperText="They can see this project. The project's own manager is never also listed as a plain member." />
         )} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />
