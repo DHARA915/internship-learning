@@ -126,7 +126,13 @@ export const taskService = {
     const task = await findOr404(id, ctx);
     await assertIsManagerOf(access, task.project_id, 'this task');
     const usage = await repo.usage(id);
-    return { record_label: task.title, blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: usage.subtaskCount }] };
+    return {
+      record_label: task.title, blocked: [],
+      related: [
+        { key: 'subtasks', label: 'Subtasks', count: usage.subtaskCount },
+        { key: 'timesheets', label: 'Timesheet entries', count: usage.timesheetCount },
+      ],
+    };
   },
 
   async remove(actor: Actor, id: number) {

@@ -33,12 +33,12 @@ describe('project permissions', () => {
     });
   });
 
-  it('an HR executive views everything company-wide, but create/edit follow the same "own" (project-membership) rule as everyone else — they do delete their own managed project, but never a task, milestone or timesheet', () => {
+  it('an HR executive views everything company-wide, but create/edit follow the same "own" (project-membership) rule as everyone else — they delete their own managed project and its tasks, but never a milestone or timesheet', () => {
     const executive = Object.fromEntries(projectGrants('hr_executive'));
     expect(executive).toEqual({
       'project.dashboard.view': 'all',
       'project.project.view': 'all', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
-      'project.task.view': 'all', 'project.task.create': 'own', 'project.task.edit': 'own',
+      'project.task.view': 'all', 'project.task.create': 'own', 'project.task.edit': 'own', 'project.task.delete': 'own',
       'project.milestone.view': 'all', 'project.milestone.create': 'own', 'project.milestone.edit': 'own',
       'project.timesheet.view': 'all', 'project.timesheet.create': 'own', 'project.timesheet.edit': 'own',
     });

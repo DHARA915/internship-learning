@@ -36,10 +36,13 @@ const PROJECT_KEYS = {
  * delete at "all" for company-wide housekeeping, an HR executive does not.
  *
  * Tasks: day-to-day work. The project's manager creates, fully edits and deletes its tasks, and only assigns them to that project's own
- * members (never the whole company); the assignee list is built from `project_members`, checked again on save. Any project member — plain
- * employee included — may change a task's status (the Board's drag, or "Move to ...") through the dedicated `PUT /tasks/:id/status`
- * endpoint, which is why "edit" stays granted at "own" to an employee too: the service only requires the stricter "I am this project's
- * manager" rule for the full edit/delete routes, never for the status-only one. An employee holds no "create"/"delete" grant at all.
+ * members (never the whole company); the assignee list is built from `project_members`, checked again on save. Deleting a task is "own"
+ * for every role that may create one (reporting manager, HR executive, HR manager alike), the same shape as Project's own delete grant;
+ * HR manager additionally holds it at "all". Deleting cascades its subtasks and any timesheet entries logged against it (database
+ * `ON DELETE CASCADE`), both named in the usage-count confirmation. Any project member — plain employee included — may change a task's
+ * status (the Board's drag, or "Move to ...") through the dedicated `PUT /tasks/:id/status` endpoint, which is why "edit" stays granted at
+ * "own" to an employee too: the service only requires the stricter "I am this project's manager" rule for the full edit/delete routes,
+ * never for the status-only one. An employee holds no "create"/"delete" grant at all.
  *
  * Milestones: the one place a plain member also creates something of their own. Any project member may add their own milestone; everyone
  * in the project views every milestone (nothing here is hidden between members); but only the milestone's own creator may edit or delete
@@ -72,7 +75,7 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
     },
     hr_executive: {
       ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),
-      ...grant('own', [...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task', ['create', 'edit']), ...keysOf('milestone', ['create', 'edit']), ...keysOf('timesheet', ['create', 'edit'])]),
+      ...grant('own', [...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task', ['create', 'edit', 'delete']), ...keysOf('milestone', ['create', 'edit']), ...keysOf('timesheet', ['create', 'edit'])]),
     },
     hr_manager: {
       ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),

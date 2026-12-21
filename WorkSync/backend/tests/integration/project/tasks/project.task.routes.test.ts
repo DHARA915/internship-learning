@@ -62,7 +62,7 @@ beforeEach(() => {
   projects.isManager.mockResolvedValue(true);
   projects.exists.mockResolvedValue(true);
   tasks.create.mockResolvedValue(1);
-  tasks.usage.mockResolvedValue({ subtaskCount: 2 });
+  tasks.usage.mockResolvedValue({ subtaskCount: 2, timesheetCount: 3 });
   tasks.incompleteSubtaskCount.mockResolvedValue(0);
   projects.employeesExist.mockResolvedValue(new Set([3]));
   tasks.listSubtasks.mockResolvedValue([SUBTASK]);
@@ -133,10 +133,13 @@ describe('Tasks: who may do what', () => {
     expect((await (await allScope(CREATE)).post('/api/project/tasks').send(FORM)).status).toBe(403);
   });
 
-  it('reports what deleting a task would affect, for the delete-confirmation dialog', async () => {
+  it('reports what deleting a task would affect (its subtasks and logged timesheet entries, both cascade-deleted), for the delete-confirmation dialog', async () => {
     const res = await (await allScope(DELETE)).get('/api/project/tasks/1/usage');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ record_label: 'Design the homepage', blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: 2 }] });
+    expect(res.body).toMatchObject({
+      record_label: 'Design the homepage', blocked: [],
+      related: [{ key: 'subtasks', label: 'Subtasks', count: 2 }, { key: 'timesheets', label: 'Timesheet entries', count: 3 }],
+    });
   });
 
   it('refuses the usage check without the delete key, and 404s for a task that no longer exists', async () => {

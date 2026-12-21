@@ -86,10 +86,13 @@ export const taskRepository = {
     await db('tasks').where({ id }).delete();
   },
 
-  /** What deleting this task would affect: its subtasks (removed with it) — a task has nothing else referencing it yet. */
-  async usage(id: number): Promise<{ subtaskCount: number }> {
-    const row = await db('subtasks').where({ task_id: id }).count<{ count: string }[]>('id as count').first();
-    return { subtaskCount: Number(row?.count ?? 0) };
+  /** What deleting this task would affect: its subtasks and any timesheet entries logged against it, both removed with it (database `ON DELETE CASCADE`). */
+  async usage(id: number): Promise<{ subtaskCount: number; timesheetCount: number }> {
+    const [subtaskRow, timesheetRow] = await Promise.all([
+      db('subtasks').where({ task_id: id }).count<{ count: string }[]>('id as count').first(),
+      db('timesheets').where({ task_id: id }).count<{ count: string }[]>('id as count').first(),
+    ]);
+    return { subtaskCount: Number(subtaskRow?.count ?? 0), timesheetCount: Number(timesheetRow?.count ?? 0) };
   },
 
   // --- Subtasks ---
