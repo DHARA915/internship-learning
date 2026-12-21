@@ -1,7 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import {
-  LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Rocket, LogOut, ClipboardList, TrendingUp, Building2, Monitor, Headset, FileText,
-} from 'lucide-react';
+import { LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Building2, Monitor } from 'lucide-react';
 import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
 import { POLICIES_DISCIPLINE_PERMISSION, REQUESTS_PERMISSION, WORK_SCHEDULES_PERMISSION } from '@/modules/employee';
 
@@ -95,10 +93,6 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Configuration', to: '/recruitment/configuration', permission: P.recruitmentConfig.view },
     ],
   },
-  { label: 'Onboarding', icon: Rocket },
-  { label: 'Offboarding', icon: LogOut },
-  { label: 'Surveys', icon: ClipboardList },
-  { label: 'Performance', icon: TrendingUp },
   {
     label: 'Project',
     icon: Building2,
@@ -111,8 +105,6 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Timesheets', to: '/project/timesheets', permission: P.timesheet.view },
     ],
   },
-  { label: 'Tickets', icon: Headset },
-  { label: 'Reports', icon: FileText },
 ];
 
 /** The navigation the user may see: submodules they lack permission for are dropped, and so are emptied modules. */
