@@ -206,7 +206,7 @@ export function ShiftRequestsTab({ tab, kind, employeeId: profileOf }: { tab: Re
         onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (shiftRequest) => shiftRequest.can.delete) : undefined,
       }} />}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
-      summary={profileOf === undefined && myShift.data ? <div className="mb-3">profileOf === undefined && myShift.data ? <Badge tone="primary" className="py-1" title={myShift.data.till ? 'A temporary shift change is running' : 'Your current shift'}><Clock className="size-3.5" /> {currentValueText('Your shift', myShift.data.shift_name, myShift.data.till, myShift.data.back_to)}</Badge> : undefined</div> : undefined}
+      summary={profileOf === undefined && myShift.data ? <div className="mb-3"><Badge tone="primary" className="py-1" title={myShift.data.till ? 'A temporary shift change is running' : 'Your current shift'}><Clock className="size-3.5" /> {currentValueText('Your shift', myShift.data.shift_name, myShift.data.till, myShift.data.back_to)}</Badge></div> : undefined}
       tabs={(
         <>
           <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(shiftRequestView) => { setView(shiftRequestView); sel.clear(); }} />
