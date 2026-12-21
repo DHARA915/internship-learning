@@ -62,6 +62,7 @@ export const queryKeys = {
     options: (kind: string) => [...queryKeys.rotationAssigns.all, kind, 'options'] as const,
   },
   employeeDashboard: { all: ['employee-dashboard'] as const },
+  mainDashboard: { all: ['main-dashboard'] as const },
   shiftRoster: {
     all: ['shift-roster'] as const,
     list: (params: object) => [...queryKeys.shiftRoster.all, 'list', params] as const,

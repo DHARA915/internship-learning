@@ -16,13 +16,13 @@ vi.mock('../../../../src/services/payroll/payroll.dashboard.service.js', () => m
 vi.mock('../../../../src/services/recruitment/recruitment.dashboard.service.js', () => mocks.recruitment);
 vi.mock('../../../../src/services/project/project.dashboard.service.js', () => mocks.project);
 
-const { moduleCards } = await import('../../../../src/services/employee/employee.dashboard.modules.js');
+const { moduleCards } = await import('../../../../src/services/dashboard/main.dashboard.modules.js');
 
 const access = (grants: Record<string, string>): ResolvedAccess => ({ employeeId: 9, all: false, roles: [], grants: grants as never, fields: { personal: 'hidden', sensitive: 'hidden' } });
 
 beforeEach(() => vi.clearAllMocks());
 
-describe('Employee Dashboard: cross-module headline cards', () => {
+describe('Main Dashboard: cross-module headline cards', () => {
   it('only one card per module the viewer actually holds the dashboard permission for', async () => {
     mocks.leave.leaveDashboardService.get.mockResolvedValue({ view: 'own', balances: [{ available_days: 4 }] });
     mocks.project.projectDashboardService.get.mockResolvedValue({ view: 'own', tasks: { total: 2 }, overdue_tasks: 0 });

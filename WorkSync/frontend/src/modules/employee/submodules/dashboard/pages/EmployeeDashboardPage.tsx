@@ -16,7 +16,6 @@ import type { DashboardView } from '../types/dashboard.types';
 import { CARD_STYLE, SCOPE_NOTE, TITLE, WIDE, WIDGETS } from '../constants/dashboard.widgets';
 import { DashboardChart } from '../components/DashboardChart';
 import { DashboardSide } from '../components/DashboardSide';
-import { ModuleSummary } from '../components/ModuleSummary';
 import { MyRotations } from '../components/MyRotations';
 import { MyWeek } from '../components/MyWeek';
 
@@ -56,7 +55,6 @@ export default function EmployeeDashboardPage() {
     <div>
       <DashboardHeader title={TITLE[view]} subtitle={[today, SCOPE_NOTE[view]].filter(Boolean).join(' · ')}
         action={<CustomizeDashboard widgets={widgets} layout={layout} onChange={(next) => saveLayouts((all) => ({ ...all, [view]: next }))} />} />
-      <ModuleSummary modules={data.modules} />
       {!!data.cards.length && (
         <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {data.cards.map((card) => <StatCard key={card.key} label={card.label} value={card.value} hint={card.hint} to={card.to} icon={CARD_STYLE[card.key]?.icon ?? FileText} tone={CARD_STYLE[card.key]?.tone} />)}

@@ -5,7 +5,6 @@ import { accessService } from '../access/access.service.js';
 import { employeeDashboardRepository as repo } from '../../repositories/employee/employee.dashboard.repository.js';
 import { shiftRosterService } from './employee.shiftRoster.service.js';
 import { rotationAssignService } from './employee.rotationAssign.service.js';
-import { moduleCards } from './employee.dashboard.modules.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 
 /** Which dashboard a person gets: the scope of their dashboard permission decides. */
@@ -42,8 +41,6 @@ export const employeeDashboardService = {
     const pending = await repo.pending(ctx, access.employeeId);
     const mine = view === 'personal';
     const can = (key: string) => accessService.can(access, key);
-    // A headline card per other module the viewer may open, reusing each module's own Dashboard numbers.
-    const modules = await moduleCards(access, view);
 
     // Request cards: only those the viewer may open; wording follows the view.
     const cards = [
@@ -69,7 +66,7 @@ export const employeeDashboardService = {
       ]);
       const row = week?.rows.find((currentRow) => currentRow.employee.id === access.employeeId) ?? week?.rows[0];
       return {
-        view, date, cards, modules, expiring_documents: expiringDocuments,
+        view, date, cards, expiring_documents: expiringDocuments,
         me: {
           week: row ? row.cells.map((cell) => ({ date: cell.date, shift_name: cell.shift_name, off: cell.off, source: cell.source, start_time: cell.start_time, end_time: cell.end_time })) : [],
           shift_rotation: shiftRot.find((rotationAssign) => rotationAssign.employee.id === access.employeeId) ?? null,
@@ -132,7 +129,7 @@ export const employeeDashboardService = {
     };
 
     return {
-      view, date, cards, modules,
+      view, date, cards,
       total_employees: headcount,
       charts: {
         work_types: topSlices(workTypes), shifts: topSlices(shifts), departments: topSlices(departments), per_manager: perManager,

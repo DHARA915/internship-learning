@@ -1,16 +1,16 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { ModuleSummary } from '@/modules/employee/submodules/dashboard/components/ModuleSummary';
-import type { ModuleCard } from '@/modules/employee/submodules/dashboard/types/dashboard.types';
+import { ModuleCards } from '@/modules/dashboard/components/ModuleCards';
+import type { ModuleCard } from '@/modules/dashboard/types/mainDashboard.types';
 
 const card = (patch: Partial<ModuleCard> = {}): ModuleCard => ({ key: 'leave', label: 'Leave Balance', value: '7', hint: 'days available', to: '/leave/dashboard', ...patch });
-const renderWith = (modules: ModuleCard[]) => render(<MemoryRouter><ModuleSummary modules={modules} /></MemoryRouter>);
+const renderWith = (modules: ModuleCard[]) => render(<MemoryRouter><ModuleCards modules={modules} /></MemoryRouter>);
 
-describe('ModuleSummary', () => {
-  it('renders nothing when no other module reaches the viewer', () => {
-    const { container } = renderWith([]);
-    expect(container).toBeEmptyDOMElement();
+describe('ModuleCards', () => {
+  it('shows an empty state when no module reaches the viewer', () => {
+    renderWith([]);
+    expect(screen.getByText('No modules to show yet')).toBeInTheDocument();
   });
 
   it('shows a card per module, each linking to that module\'s own Dashboard', () => {

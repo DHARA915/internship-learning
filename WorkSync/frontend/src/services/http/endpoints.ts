@@ -120,6 +120,7 @@ export const endpoints = {
   rotatingShiftAssigns: rotationEndpoints('/rotating-shift-assigns'),
   rotatingWorkTypeAssigns: rotationEndpoints('/rotating-work-type-assigns'),
   employeeDashboard: '/employee-dashboard',
+  mainDashboard: '/main-dashboard',
   payroll: {
     dashboard: '/payroll/dashboard',
     salaryComponents: '/payroll/salary-components',

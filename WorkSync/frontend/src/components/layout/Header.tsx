@@ -1,6 +1,6 @@
 import { visibleSettings } from '@/modules/settings';
 import { Link, useMatches, useNavigate } from 'react-router';
-import { Bell, ChevronDown, ChevronRight, CircleHelp, KeyRound, Menu, Moon, Settings, ShieldCheck, Sun, LogOut, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, KeyRound, Menu, Moon, Settings, ShieldCheck, Sun, LogOut, Users } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { APP_NAME } from '@/constants/app';
 import { useTheme } from '@/hooks/common/useTheme';
@@ -67,26 +67,12 @@ export function Header() {
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <AttendanceClock />
-        <Button variant="bare" type="button" className={cn(chip, 'hidden lg:grid')} onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
+        <Button variant="bare" type="button" className={chip} onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" fill="currentColor" />}
         </Button>
         {settingsTo && (
-          <Link to={settingsTo} className={cn(chip, 'hidden lg:grid')} aria-label="Settings" title="Settings"><Settings className="size-4" /></Link>
+          <Link to={settingsTo} className={chip} aria-label="Settings" title="Settings"><Settings className="size-4" /></Link>
         )}
-        <Button variant="bare" type="button" className={cn(chip, 'hidden lg:grid')} aria-label="Help"><CircleHelp className="size-4" /></Button>
-        <Button variant="bare" type="button" className={cn(chip, 'hidden lg:grid')} aria-label="Notifications"><Bell className="size-4" fill="currentColor" /></Button>
-        {/* Tablet and phone: screen mode, settings, help and notifications are one bell menu, so the bar stays tidy. */}
-        <DropdownMenu>
-          <DropdownMenuTrigger className={cn(chip, 'lg:hidden')} aria-label="Notifications and options"><Bell className="size-4" fill="currentColor" /></DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuItem disabled><Bell className="size-4" /> No new notifications</DropdownMenuItem>
-            <DropdownMenuItem onSelect={toggle}>
-              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            </DropdownMenuItem>
-            {settingsTo && <DropdownMenuItem onSelect={() => navigate(settingsTo)}><Settings className="size-4" /> Settings</DropdownMenuItem>}
-            <DropdownMenuItem><CircleHelp className="size-4" /> Help</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger className="ml-1 flex items-center sm:ml-3 gap-3 rounded-md text-left outline-none" aria-label="Account menu">
             <Avatar size="md" status="online" alt={user?.fullName} />
