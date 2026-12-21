@@ -29,7 +29,8 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('@/components/layout/AppLayout')).default }),
         children: [
           { index: true, element: <Navigate to={paths.employee.list()} replace /> },
-          { path: 'dashboard', handle: { crumb: 'Dashboard' }, lazy: async () => ({ Component: (await import('@/components/common/ComingSoonPage')).default }) },
+          // The main Dashboard (Horilla): company, team or personal view, decided by the dashboard permission's scope — every role reaches it.
+          { path: 'dashboard', handle: { crumb: 'Dashboard' }, lazy: async () => ({ Component: (await import('@/modules/employee/submodules/dashboard/pages/EmployeeDashboardPage')).default }) },
           employeeRoutes,
           attendanceRoutes,
           leaveRoutes,

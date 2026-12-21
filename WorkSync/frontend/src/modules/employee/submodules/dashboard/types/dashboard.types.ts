@@ -5,6 +5,8 @@ import type { RosterSource } from '../../work-schedules/types/shiftRoster.types'
 export type DashboardView = 'company' | 'team' | 'personal';
 
 export interface DashboardCard { key: string; label: string; value: number; hint: string; to: string }
+/** One headline number from another module's own Dashboard (Attendance, Leave, Assets, Payroll, Recruitment, Project). */
+export interface ModuleCard { key: string; label: string; value: string; hint: string; to: string }
 export interface Slice { name: string; value: number }
 export interface DashboardPerson { id: number; name: string; photo_url: string | null; job_position: string | null; department: string | null; date_joining: string }
 export interface ExpiringDocument { id: number; title: string; employee_id: number; employee_name: string; photo_url: string | null; expiry_date: string; days_left: number }
@@ -27,6 +29,8 @@ export interface EmployeeDashboard {
   view: DashboardView;
   date: string;
   cards: DashboardCard[];
+  /** One headline card per other module the viewer may open (Attendance, Leave, Assets, Payroll, Recruitment, Project). */
+  modules: ModuleCard[];
   expiring_documents: { total: number; rows: ExpiringDocument[] };
   /** Company and team views. */
   total_employees?: number;

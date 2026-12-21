@@ -144,7 +144,7 @@ export function WorkTypeRequestsTab({ tab, employeeId: profileOf }: { tab: Reque
         onDelete: allowed.delete ? () => confirm.bulkDelete(sel.pickedRows, (workTypeRequest) => workTypeRequest.can.delete) : undefined,
       }} />}
       createLabel="Create" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
-      summary={profileOf === undefined && myWorkType.data ? <div className="mb-3">profileOf === undefined && myWorkType.data ? <Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge> : undefined</div> : undefined}
+      summary={profileOf === undefined && myWorkType.data ? <div className="mb-3"><Badge tone="primary" className="py-1" title={myWorkType.data.till ? 'A temporary work type change is running' : 'Your current work type'}><BriefcaseBusiness className="size-3.5" /> {currentValueText('Your work type', myWorkType.data.work_type_name, myWorkType.data.till, myWorkType.data.back_to)}</Badge></div> : undefined}
       tabs={(
         <>
           <RequestViewTabs label={tab.title} views={views} value={chosenView} labels={VIEW_LABEL} onChange={(workTypeRequestView) => { setView(workTypeRequestView); sel.clear(); }} />

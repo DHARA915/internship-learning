@@ -29,12 +29,6 @@ export const employeeRoutes: RouteObject = {
       lazy: async () => ({ Component: (await import('./submodules/employees/pages/EmployeeFormPage')).default }),
       handle: { crumb: 'Edit Employee', permission: P.employee.edit },
     },
-    // Employee → Dashboard (Horilla "employee/dashboard").
-    {
-      path: 'dashboard',
-      handle: { crumb: 'Dashboard', permission: P.dashboard.view },
-      lazy: async () => ({ Component: (await import('./submodules/dashboard/pages/EmployeeDashboardPage')).default }),
-    },
     // Organization Chart submodule: /employee/organisation-chart
     { path: 'organisation-chart', handle: { crumb: 'Organization Chart', permission: P.orgChart.view }, lazy: async () => ({ Component: (await import('./submodules/org-chart/pages/OrgChartPage')).default }) },
     // Employee → Requests (Horilla "requests"); the tab is ?tab=shift-request etc.

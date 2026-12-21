@@ -24,5 +24,5 @@ export const WIDGETS: Record<DashboardView, DashboardWidget[]> = {
   personal: [{ key: 'my_week', label: 'My Week' }, { key: 'my_rotations', label: 'My Rotations' }],
 };
 
-export const TITLE: Record<DashboardView, string> = { company: 'Employee Dashboard', team: 'Team Dashboard', personal: 'My Dashboard' };
+export const TITLE: Record<DashboardView, string> = { company: 'Dashboard', team: 'Team Dashboard', personal: 'My Dashboard' };
 export const SCOPE_NOTE: Record<DashboardView, string> = { company: '', team: 'Your team: you and the people who report to you.', personal: 'Your own requests, schedule and documents.' };
