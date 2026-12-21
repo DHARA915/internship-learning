@@ -101,3 +101,13 @@ describe('Projects list', () => {
     expect(within(dialog).getByText('#3, #8')).toBeInTheDocument();
   });
 });
+
+describe('Projects list: embedded in an Employee profile', () => {
+  it('asks the server for that one employee\'s projects, and shows no Create, Edit or Delete even with full rights', () => {
+    render(<ProjectsPage employeeId={9} />);
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: 9 }));
+    expect(screen.getByText('Website Redesign')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Create Project/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).not.toBeInTheDocument();
+  });
+});

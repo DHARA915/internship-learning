@@ -20,15 +20,13 @@ import { paths } from '@/routes/paths';
 import { DEFAULT_PROFILE_TAB, type ProfileTab } from '../constants/profileTabs';
 import { ProfileHeader } from '../components/profile/ProfileHeader';
 import { AboutTab } from '../components/profile/AboutTab';
-import { NotesTab } from '../components/profile/NotesTab';
 import { DocumentsTab } from '../components/profile/DocumentsTab';
-import { HistoryTab } from '../components/profile/HistoryTab';
-import { GroupsPermissionsTab } from '../components/profile/GroupsPermissionsTab';
-import { BonusPointsTab } from '../components/profile/BonusPointsTab';
-import { StaticTab } from '../components/profile/StaticTab';
 import { WorkTypeShiftTab } from '../components/profile/WorkTypeShiftTab';
 import { AttendanceTab } from '../components/profile/AttendanceTab';
 import { LeaveTab } from '../components/profile/LeaveTab';
+import { ProjectsTab } from '../components/profile/ProjectsTab';
+import { TimesheetTab } from '../components/profile/TimesheetTab';
+import { AssetsTab } from '../components/profile/AssetsTab';
 import { ATTENDANCE_TAB_PERMISSIONS } from '../constants/attendanceTab';
 import { LEAVE_TAB_PERMISSIONS } from '../constants/leaveTab';
 import { WORK_TYPE_SHIFT_PERMISSIONS } from '../constants/workTypeShift';
@@ -37,19 +35,17 @@ import type { EmployeeDetail, EmployeeFilters, EmployeeSortKey } from '../types/
 
 type Confirm = 'delete' | 'archive' | null;
 
-function TabBody({ tab, detail, name }: { tab: ProfileTab; detail: EmployeeDetail; name: string }) {
+function TabBody({ tab, detail }: { tab: ProfileTab; detail: EmployeeDetail }) {
   const id = detail.employee.id;
   switch (tab.live) {
     case 'about': return <AboutTab detail={detail} />;
-    case 'groups-permissions': return <GroupsPermissionsTab detail={detail} />;
     case 'work-type-shift': return <WorkTypeShiftTab employeeId={id} />;
     case 'attendance': return <AttendanceTab employeeId={id} />;
     case 'leave': return <LeaveTab employeeId={id} />;
-    case 'note': return <NotesTab employeeId={id} name={name} />;
     case 'documents': return <DocumentsTab employeeId={id} />;
-    case 'history': return <HistoryTab employeeId={id} name={name} />;
-    case 'bonus-points': return <BonusPointsTab />;
-    default: return <StaticTab key={tab.id} cfg={tab.static ?? {}} />;
+    case 'projects': return <ProjectsTab employeeId={id} />;
+    case 'timesheet': return <TimesheetTab employeeId={id} />;
+    case 'assets': return <AssetsTab employeeId={id} />;
   }
 }
 
@@ -80,11 +76,19 @@ export default function EmployeeProfilePage() {
 
   // ⋮ chooser: shown tabs + order. A hidden (or unknown) ?tab= falls back to About.
   const { tabs: allTabs, chooser } = useProfileTabs();
-  const { reaches, isSelf } = usePermission();
-  // Notes / Documents tabs need their own view permission.
-  // Work Type & Shift opens when any of its lists (requests, swaps, rotations) may be viewed for this employee; Attendance and Leave likewise.
-  const tabNeeds: Record<string, string[]> = { note: [PERMISSIONS.note.view], documents: [PERMISSIONS.document.view], 'work-type-shift': WORK_TYPE_SHIFT_PERMISSIONS, attendance: ATTENDANCE_TAB_PERMISSIONS, leave: LEAVE_TAB_PERMISSIONS };
-  const tabs = allTabs.filter((allTab) => !allTab.live || !tabNeeds[allTab.live] || tabNeeds[allTab.live]!.some((tabNeed) => reaches(tabNeed, id)));
+  const { can, reaches, isSelf } = usePermission();
+  // Documents tab needs its own view permission. Work Type & Shift opens when any of its lists (requests, swaps, rotations) may be
+  // viewed for this employee; Attendance and Leave likewise. Projects has no gate: it is read-only informational, shown on every
+  // profile for every role. Timesheet only ever shows on your own profile. Assets follows the Asset module's own reach: HR (any scope)
+  // or your own "My Assets" — a reporting manager has neither for someone else, so they never get this tab.
+  const tabNeeds: Record<string, string[]> = { documents: [PERMISSIONS.document.view], 'work-type-shift': WORK_TYPE_SHIFT_PERMISSIONS, attendance: ATTENDANCE_TAB_PERMISSIONS, leave: LEAVE_TAB_PERMISSIONS };
+  const canSeeAssets = reaches(PERMISSIONS.asset.view, id) || (isSelf(id) && can(PERMISSIONS.myAsset.view));
+  const tabs = allTabs.filter((allTab) => {
+    if (allTab.live === 'timesheet') return isSelf(id) && can(PERMISSIONS.timesheet.view);
+    if (allTab.live === 'assets') return canSeeAssets;
+    if (allTab.live === 'projects') return true;
+    return !tabNeeds[allTab.live] || tabNeeds[allTab.live]!.some((tabNeed) => reaches(tabNeed, id));
+  });
   const tabId = tabs.some((tab) => tab.id === search.get('tab')) ? search.get('tab')! : DEFAULT_PROFILE_TAB;
   usePrefetchEmployees([prevId, nextId], tabId);
   const selectTab = (text: string) => setSearch(text === DEFAULT_PROFILE_TAB ? {} : { tab: text }, { replace: true });
@@ -139,7 +143,7 @@ export default function EmployeeProfilePage() {
         </div>
         {tabs.map((tab) => (
           <TabsContent key={tab.id} value={tab.id} className="rounded-xl bg-card p-5 shadow-card">
-            <TabBody tab={tab} detail={data} name={name!} />
+            <TabBody tab={tab} detail={data} />
           </TabsContent>
         ))}
       </Tabs>

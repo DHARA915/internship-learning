@@ -25,17 +25,22 @@ import { TimesheetFormDialog, type TimesheetFormTarget } from '../components/Tim
 
 const TIMESHEETS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
 const COLUMNS = [TIMESHEET_PROJECT_COLUMN, ...TIMESHEET_COLUMNS];
-const LIST_KEY = 'project.timesheets';
 type TimesheetView = 'own' | 'team';
 const TAB_LABEL: Record<TimesheetView, string> = { own: 'My Timesheets', team: 'Team' };
 
-/** Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself; a manager's Team tab adds their project's, read only). */
-export default function TimesheetsPage() {
+/**
+ * Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself; a manager's Team tab adds their
+ * project's, read only). Inside an employee's own profile (`employeeId` given — the Timesheet tab only ever shows there, never on
+ * someone else's profile) it works exactly like this page's own "My Timesheets": no tab split, full Log Time / Edit / Delete.
+ */
+export default function TimesheetsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   useDocumentTitle('Timesheets');
+  const embedded = profileOf !== undefined;
+  const listKey = embedded ? `project.timesheets.profile.${profileOf}` : 'project.timesheets';
   const { can, isSuperAdmin } = usePermission();
-  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(LIST_KEY, search);
+  const list = useListFilters(listKey, search);
   const { filters } = list;
   const [form, setForm] = useState<TimesheetFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -44,9 +49,9 @@ export default function TimesheetsPage() {
   const usage = useTimesheetUsage(deleting?.id ?? null);
 
   // Anyone who may manage a project (a reporting manager or HR) gets a second "Team" tab: every entry logged in a project they manage,
-  // read only. The Super Admin already sees everything in one place and gets no tab split.
-  const views: TimesheetView[] = !isSuperAdmin && can(P.project.create) ? ['own', 'team'] : ['own'];
-  const [chosenView, setChosenView] = useListValue<TimesheetView>(LIST_KEY, 'tab', 'own');
+  // read only. The Super Admin already sees everything in one place, and the profile's own Timesheet tab is always just "own".
+  const views: TimesheetView[] = embedded ? ['own'] : (!isSuperAdmin && can(P.project.create) ? ['own', 'team'] : ['own']);
+  const [chosenView, setChosenView] = useListValue<TimesheetView>(listKey, 'tab', 'own');
   const view = views.includes(chosenView) ? chosenView : 'own';
 
   const timesheets = useTimesheets({
@@ -77,7 +82,7 @@ export default function TimesheetsPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Timesheet>
-      live={TIMESHEETS_LIVE} columnsKey={`project.timesheets.${view}`} title="Timesheets" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={TIMESHEETS_LIVE} columnsKey={`${listKey}.${view}`} title="Timesheets" embedded={embedded} searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Log Time" onCreate={allowed.create && view === 'own' ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={timesheets.isPending} error={timesheets.isError ? (timesheets.error as Error) : null} onRetry={() => void timesheets.refetch()}

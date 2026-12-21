@@ -5,7 +5,7 @@ export { employeeService } from './submodules/employees/services/employee.servic
 export { CreateLookupDialog, type LookupTarget } from './submodules/employees/components/CreateLookupDialog';
 export { PROFILE_TABS, LOCKED_PROFILE_TAB } from './submodules/employees/constants/profileTabs';
 export { profileService } from './submodules/employees/services/profile.service';
-export type { EmployeeNote, EmployeeDocument, HistoryEntry, HistoryParams, HistorySort, FieldChange } from './submodules/employees/types/profile.types';
+export type { EmployeeDocument } from './submodules/employees/types/profile.types';
 export type {
   EmployeeDetail, EmployeeFilters, PhotoChange, EmployeeListItem, EmployeeListParams, EmployeeLookups, ScopedLookups, ScopedEmployee, PersonOption, ScopedPeople, EmployeePage, EmployeeSortKey, LookupType,
 } from './submodules/employees/types/employee.types';

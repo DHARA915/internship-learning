@@ -22,7 +22,7 @@ const SINGLE_CONTROLS = new Set([
   'modules/project/submodules/tasks/constants/task.columns.tsx',
   'modules/settings/submodules/roles/pages/RolesPage.tsx', 'modules/settings/submodules/users/components/RolePicker.tsx', 'modules/settings/submodules/users/pages/UserListPage.tsx',
   // Filter / picker controls on a page of their own (not a saved form).
-  'modules/employee/submodules/employees/components/profile/HistoryTab.tsx', 'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
+  'modules/employee/submodules/org-chart/pages/OrgChartPage.tsx',
   // A checklist control inside the Salary Structure form (the form's own useForm holds its value through a Controller).
   'modules/payroll/submodules/configuration/components/SalaryComponentPicker.tsx',
   // Selection ticks (a table's row / Select All boxes, a chooser's Show column ticks): they pick rows or columns, they do not enter data to save.

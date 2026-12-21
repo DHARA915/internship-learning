@@ -51,4 +51,10 @@ describe('Asset History', () => {
     expect(res.status).toBe(200);
     expect(history.list).toHaveBeenCalledWith(expect.objectContaining({ status: undefined, condition: undefined }));
   });
+
+  it('an employee_id reaches the list, for the Employee profile\'s Assets tab', async () => {
+    const res = await (await signedIn('asset.asset_history.view')).get('/api/assets/history?employee_id=9');
+    expect(res.status).toBe(200);
+    expect(history.list).toHaveBeenCalledWith(expect.objectContaining({ employee_id: 9 }));
+  });
 });

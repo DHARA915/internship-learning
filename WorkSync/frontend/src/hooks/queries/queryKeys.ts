@@ -11,9 +11,7 @@ export const queryKeys = {
     ids: (params: object) => [...queryKeys.employees.all, 'ids', params] as const,
     detail: (id: number) => [...queryKeys.employees.all, 'detail', id] as const,
     usage: (ids: number[]) => [...queryKeys.employees.all, 'usage', ids] as const,
-    notes: (id: number) => [...queryKeys.employees.all, 'notes', id] as const,
     documents: (id: number) => [...queryKeys.employees.all, 'documents', id] as const,
-    history: (id: number, params: object) => [...queryKeys.employees.all, 'history', id, params] as const,
     lookups: () => ['lookups', 'employee'] as const,
     /** Employees / managers the signed-in user may see for one permission. */
     people: (permission: string) => ['lookups', 'people', permission] as const,

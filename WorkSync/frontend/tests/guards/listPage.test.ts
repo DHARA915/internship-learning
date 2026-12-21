@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
  */
 const RAW_TABLES = new Set([
   'modules/employee/submodules/work-schedules/components/ShiftRosterTab.tsx', // the roster planner: employees by days, not a list of records
-  'modules/employee/submodules/employees/components/profile/StaticTab.tsx', // a placeholder profile tab with fixed headings and no rows yet
   'modules/settings/submodules/roles/components/RoleEditor.tsx', // the permission matrix of a role (features by actions)
 ]);
 const SOURCES = import.meta.glob<string>('../../src/**/*.tsx', { query: '?raw', import: 'default', eager: true });

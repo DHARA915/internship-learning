@@ -28,8 +28,12 @@ const LIST_KEY = 'assets.request-allocation.my-assets';
 
 type Removal = { row: MyAsset; what: 'request' | 'return' } | null;
 
-/** Request and Allocation → My Assets: what the signed-in employee asked for and was given. Change or withdraw while waiting; Return a confirmed asset; change or withdraw the return until HR decides. */
-export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
+/**
+ * Request and Allocation → My Assets: what the signed-in employee asked for and was given. Change or withdraw while waiting; Return a
+ * confirmed asset; change or withdraw the return until HR decides. `embedded` is the Employee profile's own "Assets" tab (always the
+ * viewer's own profile — this tab never shows on someone else's): no title, no surrounding tab switcher.
+ */
+export function MyAssetsTab({ tabs, embedded = false }: { tabs: ReactNode; embedded?: boolean }) {
   const { can } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
@@ -59,7 +63,7 @@ export function MyAssetsTab({ tabs }: { tabs: ReactNode }) {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<MyAsset>
-      live={ASSETS_LIVE} columnsKey="assets.my-assets" title="Request and Allocation" tabs={tabs} searchText={searchText} onSearch={setSearchText}
+      live={ASSETS_LIVE} columnsKey="assets.my-assets" title="Request and Allocation" embedded={embedded} tabs={embedded ? undefined : tabs} searchText={searchText} onSearch={setSearchText}
       createLabel="Request" onCreate={can(P.myAsset.create) ? () => setForm({ mode: 'ask' }) : undefined}
       rows={rows} loading={requests.isPending} error={requests.isError ? (requests.error as Error) : null} onRetry={() => void requests.refetch()}
       primaryColumn={MY_ASSET_PRIMARY_COLUMN} columns={MY_ASSET_COLUMNS} rowAccent={(row) => STATE_LOOK[MY_ASSET_STATUS[row.status].state].edge} emptyTitle="You have not asked for any asset" onRowClick={(row) => setViewing(row.id)}

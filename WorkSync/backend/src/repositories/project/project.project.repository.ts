@@ -23,9 +23,14 @@ function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
   return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
 }
 
+/** Every project a specific employee belongs to (manager or plain) — the Employee profile's "Projects" tab, read-only for whoever is asking. */
+function byEmployee(query: ReturnType<typeof base>, employeeId: number) {
+  return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = p.id').andWhere('pm.employee_id', employeeId));
+}
+
 export const projectRepository = {
   async list(ctx: ScopeCtx, filters: ProjectQuery): Promise<{ rows: Project[]; total: number }> {
-    const query = applyScope(base(), ctx);
+    const query = filters.employee_id ? byEmployee(base(), filters.employee_id) : applyScope(base(), ctx);
     if (filters.search) query.whereILike('p.title', escapeLike(filters.search));
     if (filters.status) query.where('p.status', filters.status);
     const [counted, rows] = await Promise.all([

@@ -14,7 +14,6 @@ const NOT_DRAFTED = new Map<string, string>([
   ['modules/assets/submodules/assets/components/AssetItemFormDialog.tsx', 'edits an existing unit (serial, status); never creates'],
   ['modules/assets/submodules/request-allocation/components/ApproveRequestDialog.tsx', 'a decision on an existing request, not a record being created'],
   ['modules/employee/submodules/employees/components/profile/DocumentsTab.tsx', 'upload dialog: the only thing worth keeping is the file, which is never stored'],
-  ['modules/employee/submodules/employees/components/profile/NotesTab.tsx', 'an inline note box on a profile, not a dialog that closes'],
   ['modules/employee/submodules/work-schedules/components/RosterEditDialog.tsx', 'edits a day of an existing roster; never creates'],
   ['modules/employee/submodules/requests/components/DocumentUploadDialog.tsx', 'uploads a file to an existing request; the file is never stored'],
   ['modules/employee/submodules/requests/components/RequestComments.tsx', 'an inline reply box under a request, not a dialog that closes'],

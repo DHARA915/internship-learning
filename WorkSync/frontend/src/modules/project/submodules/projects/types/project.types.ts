@@ -18,7 +18,7 @@ export interface Project {
 
 export interface ProjectPage { data: Project[]; total: number; page: number; per_page: number }
 
-export interface ProjectParams { search?: string; status?: ProjectStatus; page: number; per_page: number }
+export interface ProjectParams { search?: string; status?: ProjectStatus; employee_id?: number; page: number; per_page: number }
 
 /** The manager is never part of this body: whoever creates a project becomes its one manager, fixed forever. */
 export interface ProjectBody {

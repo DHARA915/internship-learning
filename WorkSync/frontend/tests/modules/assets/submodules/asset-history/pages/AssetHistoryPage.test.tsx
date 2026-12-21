@@ -49,4 +49,9 @@ describe('Assets → Asset History', () => {
     await userEvent.click(screen.getByText('MBP-01'));
     expect(screen.getByRole('dialog')).toHaveTextContent('Minor Damage');
   });
+
+  it('embedded in an Employee profile, asks the server for that one employee\'s history', () => {
+    render(<AssetHistoryPage employeeId={9} />);
+    expect(state.params).toHaveBeenLastCalledWith(expect.objectContaining({ employee_id: 9 }));
+  });
 });

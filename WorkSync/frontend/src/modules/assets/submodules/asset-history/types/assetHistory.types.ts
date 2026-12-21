@@ -6,4 +6,4 @@ export interface AssetHistoryRow {
   assigned_at: string; returned_at: string | null; return_condition: ReturnCondition | null;
 }
 export interface AssetHistoryPage { data: AssetHistoryRow[]; total: number; page: number; per_page: number }
-export interface AssetHistoryParams { status?: string; condition?: string; assigned_from?: string; assigned_to?: string; search?: string; page: number; per_page: number }
+export interface AssetHistoryParams { status?: string; condition?: string; assigned_from?: string; assigned_to?: string; employee_id?: number; search?: string; page: number; per_page: number }

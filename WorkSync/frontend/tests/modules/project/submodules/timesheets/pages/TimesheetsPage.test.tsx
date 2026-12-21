@@ -101,3 +101,19 @@ describe('Timesheets list', () => {
     expect(screen.queryByRole('tab', { name: /Team/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Timesheets list: embedded in an Employee profile', () => {
+  it('has no tab split even for a project manager — it is always just "own"', () => {
+    state.grants = { ...MANAGER, 'project.project.create': 'own' };
+    render(<TimesheetsPage employeeId={9} />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
+  });
+
+  it('still logs, edits and deletes time, like the module\'s own "My Timesheets"', () => {
+    state.grants = { ...MANAGER, 'project.timesheet.create': 'all' };
+    render(<TimesheetsPage employeeId={9} />);
+    expect(screen.getByRole('button', { name: /Log Time/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Edit/ })[0]).toBeInTheDocument();
+  });
+});

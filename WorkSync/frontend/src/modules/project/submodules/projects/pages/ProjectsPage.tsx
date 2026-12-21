@@ -24,15 +24,20 @@ import type { Project, ProjectStatus } from '../types/project.types';
 import { ProjectFormDialog, type ProjectFormTarget } from '../components/ProjectFormDialog';
 
 const PROJECTS_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
-const LIST_KEY = 'project.projects';
 
-/** Project → Projects: one list for everyone, no "Team" tab — a plain member only views a project, its own manager creates and manages it. */
-export default function ProjectsPage() {
+/**
+ * Project → Projects: one list for everyone, no "Team" tab — a plain member only views a project, its own manager creates and manages
+ * it. Inside an employee's profile (`employeeId` given) it shows that one employee's projects, read-only for every role: no Create,
+ * Edit or Delete, whatever the viewer's own Project permissions are — the Projects tab is informational, not a place to manage them.
+ */
+export default function ProjectsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   useDocumentTitle('Projects');
+  const embedded = profileOf !== undefined;
+  const listKey = embedded ? `project.projects.profile.${profileOf}` : 'project.projects';
   const { can } = usePermission();
-  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
+  const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
-  const list = useListFilters(LIST_KEY, search);
+  const list = useListFilters(listKey, search);
   const { filters } = list;
   const [form, setForm] = useState<ProjectFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -41,10 +46,12 @@ export default function ProjectsPage() {
   const usage = useProjectUsage(deleting?.id ?? null);
   const employees = useProjectMemberCandidates(can(P.project.view));
 
-  const projects = useProjects({ search: search || undefined, status: (filters.status as ProjectStatus) || undefined, page: list.page, per_page: list.perPage }, can(P.project.view));
+  const projects = useProjects({
+    search: search || undefined, status: (filters.status as ProjectStatus) || undefined, employee_id: profileOf, page: list.page, per_page: list.perPage,
+  }, can(P.project.view));
   const chips = describeFilters(projectFilterSections, filters);
   const rows = projects.data?.data ?? [];
-  const allowed = { create: can(P.project.create), edit: can(P.project.edit), delete: can(P.project.delete) };
+  const allowed = embedded ? { create: false, edit: false, delete: false } : { create: can(P.project.create), edit: can(P.project.edit), delete: can(P.project.delete) };
   const managerName = (project: Project) => employees.find((employee) => employee.id === project.manager_ids[0])?.name ?? 'Unknown';
   const memberNames = (project: Project) => project.member_ids.map((id) => employees.find((employee) => employee.id === id)?.name ?? `#${id}`).join(', ');
 
@@ -59,7 +66,7 @@ export default function ProjectsPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Project>
-      live={PROJECTS_LIVE} columnsKey="project.projects" title="Projects" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={PROJECTS_LIVE} columnsKey={listKey} title="Projects" embedded={embedded} searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Create Project" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={projects.isPending} error={projects.isError ? (projects.error as Error) : null} onRetry={() => void projects.refetch()}

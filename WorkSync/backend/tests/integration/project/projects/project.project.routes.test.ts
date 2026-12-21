@@ -94,6 +94,11 @@ describe('Projects: who may do what', () => {
     expect(projects.findById).toHaveBeenLastCalledWith(1, { scope: 'own', employeeId: 7 });
   });
 
+  it('an employee_id reaches the list, for the Employee profile\'s Projects tab — any role holding the view key can ask for it', async () => {
+    await (await ownScope(VIEW)).get('/api/project/projects?employee_id=12');
+    expect(projects.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ employee_id: 12 }));
+  });
+
   it('reports what deleting a project would affect, for the delete-confirmation dialog', async () => {
     const res = await (await allScope(DELETE)).get('/api/project/projects/1/usage');
     expect(res.status).toBe(200);

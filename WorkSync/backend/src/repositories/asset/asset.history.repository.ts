@@ -20,6 +20,7 @@ export const assetHistoryRepository = {
     if (filters.condition) query.where('rt.return_condition', filters.condition);
     if (filters.assigned_from) query.where('al.assigned_at', '>=', filters.assigned_from);
     if (filters.assigned_to) query.where('al.assigned_at', '<=', filters.assigned_to);
+    if (filters.employee_id) query.where('al.employee_id', filters.employee_id);
     if (filters.search) {
       const like = escapeLike(filters.search);
       query.where((builder) => builder.whereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]).orWhereILike('e.badge_id', like).orWhereILike('a.name', like).orWhereILike('i.serial_no', like));

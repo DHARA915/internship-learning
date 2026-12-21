@@ -15,12 +15,13 @@ async function employeeFor(knex: Knex, name: [string, string]): Promise<{ id: nu
 
 /**
  * Project demo data (development only): ten projects covering every status (ongoing, on hold, completed, cancelled) and both member
- * roles, around 45 tasks of every status and priority (several with subtasks, over 20 of them left overdue — Daniel Nguyen, Dhruv Patel
- * and Hannah Kim each have a real spread across several projects, to check their own tabs and the Dashboard's Overdue Tasks card), around
- * 30 milestones of every status (Daniel's five managed projects each get a couple more, for the Dashboard's Upcoming Milestones card and
- * the Team Milestones tab), and around 40 timesheet entries logged by many different employees across several months — enough real
- * volume to test pagination, filters, every role's scope and the Dashboard's monthly chart, not just confirm a screen renders. Written
- * only while there are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
+ * roles, around 59 tasks of every status and priority (several with subtasks, over 30 of them left overdue — Daniel Nguyen, Hannah Kim
+ * and especially Dhruv Patel (about 19 tasks across the four projects he belongs to) each have a real spread across several projects, to
+ * check their own tabs and the Dashboard's Overdue Tasks card), around 29 milestones of every status (Daniel's five managed projects
+ * each get a couple more, for the Dashboard's Upcoming Milestones card and the Team Milestones tab), and around 61 timesheet entries
+ * logged by many different employees across several months (Dhruv Patel alone logging about 28 of them) — enough real volume to test
+ * pagination, filters, every role's scope and the Dashboard's monthly chart, not just confirm a screen renders. Written only while there
+ * are no projects at all; `npm run db:reset-project` clears the demo and writes it again.
  */
 export async function seed(knex: Knex): Promise<void> {
   const already = await knex('projects').first('id');
@@ -95,6 +96,10 @@ export async function seed(knex: Knex): Promise<void> {
   const translateCareers = await task(website, { title: 'Translate careers page copy', status: 'todo', priority: 'low', assignee: dhruv, dueDate: addDays(today(), -11) });
   const heroSpacing = await task(website, { title: 'Polish mobile hero spacing', status: 'todo', priority: 'low', assignee: employee, dueDate: addDays(today(), -1) });
   await task(website, { title: 'Fix broken anchor links', status: 'in_progress', priority: 'medium', assignee: employee, dueDate: addDays(today(), -10) });
+  // More tasks and timesheets for Dhruv Patel, across every project he belongs to.
+  const imageCompression = await task(website, { title: 'Optimize image compression pipeline', status: 'in_progress', priority: 'medium', assignee: dhruv, dueDate: addDays(today(), -4) });
+  const lighthouseCi = await task(website, { title: 'Set up Lighthouse CI checks', status: 'todo', priority: 'low', assignee: dhruv, dueDate: addDays(today(), 15) });
+  const metaTags = await task(website, { title: 'Fix duplicate meta tags', status: 'review', priority: 'medium', assignee: dhruv, dueDate: addDays(today(), -2) });
   // Logged entries by more than one employee and across several months, so "own" scope, the HR company-wide view and the Dashboard's chart all have volume.
   await timesheet(design, employee, addDays(today(), -34), 3, 'Early research and competitor review');
   await timesheet(design, employee, addDays(today(), -3), 4, 'Wireframes and the hero section');
@@ -108,6 +113,12 @@ export async function seed(knex: Knex): Promise<void> {
   await timesheet(translateCareers, dhruv, addDays(today(), -60), 2, 'First pass on French translation');
   await timesheet(heroSpacing, employee, addDays(today(), -1), 1.5, 'Adjusted spacing tokens');
   await timesheet(design, employee, addDays(today(), -55), 2, 'Early moodboard review');
+  await timesheet(imageCompression, dhruv, addDays(today(), -3), 3, 'Tuned JPEG/WebP compression settings');
+  await timesheet(imageCompression, dhruv, addDays(today(), -45), 2, 'Benchmarked compression libraries');
+  await timesheet(lighthouseCi, dhruv, addDays(today(), -10), 2.5, 'Wired up Lighthouse CI in the pipeline');
+  await timesheet(lighthouseCi, dhruv, addDays(today(), -70), 1.5, 'Evaluated CI options');
+  await timesheet(metaTags, dhruv, addDays(today(), -2), 1, 'Found duplicate og:title tags');
+  await timesheet(metaTags, dhruv, addDays(today(), -20), 2, 'Audited meta tags across templates');
   await milestone(website, { title: 'Design approved', dueDate: addDays(today(), -15), status: 'achieved' });
   await milestone(website, { title: 'Beta release', dueDate: addDays(today(), 20), status: 'pending' });
   await milestone(website, { title: 'Content freeze', dueDate: addDays(today(), -5), status: 'missed' });
@@ -157,6 +168,10 @@ export async function seed(knex: Knex): Promise<void> {
   const ticketPagination = await task(portal, { title: 'Fix pagination on tickets tab', status: 'todo', priority: 'medium', assignee: dhruv, dueDate: addDays(today(), -2) });
   await task(portal, { title: 'Add empty states to dashboard', status: 'todo', priority: 'medium', assignee: employee, dueDate: addDays(today(), -5) });
   const a11yPass = await task(portal, { title: 'Accessibility pass on invoices tab', status: 'review', priority: 'high', assignee: employee, dueDate: addDays(today(), -9) });
+  // More tasks and timesheets for Dhruv Patel.
+  const darkMode = await task(portal, { title: 'Add dark mode toggle', status: 'todo', priority: 'low', assignee: dhruv, dueDate: addDays(today(), 20) });
+  const apiTests = await task(portal, { title: 'Write API integration tests', status: 'in_progress', priority: 'high', assignee: dhruv, dueDate: addDays(today(), -5) });
+  const timezoneBug = await task(portal, { title: 'Fix timezone display bug', status: 'todo', priority: 'medium', assignee: dhruv, dueDate: addDays(today(), -1) });
   await timesheet(portalDashboard, employee, addDays(today(), -5), 4, 'Invoices tab layout and data binding');
   await timesheet(portalDashboard, sofia, addDays(today(), -4), 3, 'Styled the support tickets tab');
   await timesheet(portalDashboard, employee, addDays(today(), -40), 2, 'Initial dashboard wireframe');
@@ -166,6 +181,12 @@ export async function seed(knex: Knex): Promise<void> {
   await timesheet(csvExport, dhruv, addDays(today(), -5), 4, 'Built the CSV export endpoint');
   await timesheet(ticketPagination, dhruv, addDays(today(), -1), 2, 'Found the off-by-one in page size');
   await timesheet(a11yPass, employee, addDays(today(), -8), 4, 'Ran axe audits and fixed contrast issues');
+  await timesheet(darkMode, dhruv, addDays(today(), -6), 3, 'Built the dark mode toggle component');
+  await timesheet(darkMode, dhruv, addDays(today(), -55), 2, 'Drafted the dark palette');
+  await timesheet(apiTests, dhruv, addDays(today(), -4), 4, 'Wrote integration tests for the invoices endpoint');
+  await timesheet(apiTests, dhruv, addDays(today(), -35), 3, 'Set up the test harness');
+  await timesheet(timezoneBug, dhruv, addDays(today(), -1), 2, 'Reproduced the timezone offset bug');
+  await timesheet(timezoneBug, dhruv, addDays(today(), -25), 1.5, 'Investigated server vs. client timezones');
   await milestone(portal, { title: 'Dashboard launch', dueDate: addDays(today(), 35), status: 'pending' });
   await milestone(portal, { title: 'Payment integration complete', dueDate: addDays(today(), -3), status: 'achieved' });
   await milestone(portal, { title: 'User acceptance testing', dueDate: addDays(today(), 50), status: 'pending' });
@@ -201,6 +222,16 @@ export async function seed(knex: Knex): Promise<void> {
   const nightlyLoad = await task(warehouse, { title: 'Validate nightly load job', status: 'todo', priority: 'high', assignee: employee, dueDate: addDays(today(), -3) });
   await timesheet(indexTables, dhruv, addDays(today(), -7), 6, 'Added covering indexes to the fact tables');
   await timesheet(nightlyLoad, employee, addDays(today(), -2), 3, "Checked yesterday's load logs");
+  // More tasks and timesheets for Dhruv Patel.
+  const dataQuality = await task(warehouse, { title: 'Add data quality checks', status: 'in_progress', priority: 'high', assignee: dhruv, dueDate: addDays(today(), 10) });
+  const aggQueries = await task(warehouse, { title: 'Optimize slow aggregation queries', status: 'todo', priority: 'medium', assignee: dhruv, dueDate: addDays(today(), -6) });
+  const accessLogging = await task(warehouse, { title: 'Set up warehouse access logging', status: 'review', priority: 'low', assignee: dhruv, dueDate: addDays(today(), -2) });
+  await timesheet(dataQuality, dhruv, addDays(today(), -5), 5, 'Added null and range checks to the load job');
+  await timesheet(dataQuality, dhruv, addDays(today(), -65), 3, 'Scoped the data quality rules');
+  await timesheet(aggQueries, dhruv, addDays(today(), -4), 4.5, 'Rewrote the monthly rollup query');
+  await timesheet(aggQueries, dhruv, addDays(today(), -50), 2, 'Profiled the slow queries');
+  await timesheet(accessLogging, dhruv, addDays(today(), -2), 2, 'Added query audit logging');
+  await timesheet(accessLogging, dhruv, addDays(today(), -30), 1.5, 'Reviewed access logging requirements');
   await milestone(warehouse, { title: 'Schema finalized', dueDate: addDays(today(), -28), status: 'achieved' });
   await milestone(warehouse, { title: 'Pipeline live', dueDate: addDays(today(), 30), status: 'pending' });
   await milestone(warehouse, { title: 'Data governance policy approved', dueDate: addDays(today(), 55), status: 'pending' });
@@ -237,6 +268,14 @@ export async function seed(knex: Knex): Promise<void> {
   await timesheet(integrateHr, manager, addDays(today(), -50), 2, 'Initial scoping call with HR team');
   await timesheet(vendorContract, manager, addDays(today(), -1), 3, 'Reviewed contract redlines');
   await timesheet(localize, dhruv, addDays(today(), -30), 3.5, 'Set up the i18n strings file');
+  // More tasks and timesheets for Dhruv Patel.
+  const leaderboard = await task(wellness, { title: 'Add wellness challenge leaderboard', status: 'todo', priority: 'medium', assignee: dhruv, dueDate: addDays(today(), 18) });
+  const notifTiming = await task(wellness, { title: 'Fix notification timing bug', status: 'in_progress', priority: 'high', assignee: dhruv, dueDate: addDays(today(), -4) });
+  const translateListing = await task(wellness, { title: 'Translate app store listing', status: 'todo', priority: 'low', assignee: dhruv, dueDate: addDays(today(), -8) });
+  await timesheet(leaderboard, dhruv, addDays(today(), -7), 3, 'Built the leaderboard ranking logic');
+  await timesheet(leaderboard, dhruv, addDays(today(), -42), 2, 'Designed the leaderboard schema');
+  await timesheet(notifTiming, dhruv, addDays(today(), -3), 2, 'Fixed the reminder scheduling bug');
+  await timesheet(translateListing, dhruv, addDays(today(), -15), 2.5, 'Translated the App Store listing copy');
   await milestone(wellness, { title: 'MVP launch', dueDate: addDays(today(), 60), status: 'pending' });
   await milestone(wellness, { title: 'User testing complete', dueDate: addDays(today(), -4), status: 'missed' });
   await milestone(wellness, { title: 'Wellness challenge pilot', dueDate: addDays(today(), 25), status: 'pending' });

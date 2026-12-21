@@ -1,14 +1,20 @@
 import { z } from 'zod';
 import { PROJECT_STATUSES } from '../../types/project/project.types.js';
 
+const optionalId = z.coerce.number().int().positive().optional().catch(undefined);
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters`).nullish().transform((text) => text || null);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 const employeeIds = z.array(z.number().int().positive()).max(50, 'Use at most 50 people');
 
-/** Projects list: search, status filter, paging — one list for everyone, no "Team" tab. */
+/**
+ * Projects list: search, status filter, paging — one list for everyone, no "Team" tab. `employee_id` is the Employee profile's
+ * "Projects" tab: every project that one specific employee belongs to, read-only, whoever is asking — it replaces the viewer's own
+ * scope narrowing rather than adding to it (see `projectRepository.list`).
+ */
 export const projectQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   status: z.enum(PROJECT_STATUSES).optional().catch(undefined),
+  employee_id: optionalId,
   page: z.coerce.number().int().min(1).catch(1).default(1),
   per_page: z.coerce.number().int().min(1).max(100).catch(20).default(20),
 });
