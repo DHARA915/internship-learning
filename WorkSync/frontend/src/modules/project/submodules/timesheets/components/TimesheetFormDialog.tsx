@@ -11,7 +11,8 @@ import type { Timesheet } from '../types/timesheet.types';
 
 export type TimesheetFormTarget = { mode: 'create' } | { mode: 'edit'; timesheet: Timesheet } | null;
 
-const empty = (): TimesheetValues => ({ task_id: '', date: '', hours: '', note: '' });
+const today = () => new Date().toISOString().slice(0, 10);
+const empty = (): TimesheetValues => ({ task_id: '', date: today(), hours: '', note: '' });
 const valuesOf = (timesheet: Timesheet): TimesheetValues => ({
   task_id: String(timesheet.task_id), date: timesheet.date, hours: String(timesheet.hours), note: timesheet.note ?? '',
 });

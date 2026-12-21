@@ -1,5 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
+import { pastDateProblem } from '../../utils/dateRules.js';
 import { accessService } from '../access/access.service.js';
 import { milestoneRepository as repo } from '../../repositories/project/project.milestone.repository.js';
 import { projectRepository } from '../../repositories/project/project.project.repository.js';
@@ -52,6 +53,8 @@ export const milestoneService = {
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = milestoneCreateSchema.parse(body);
+    const dueDateProblem = pastDateProblem('due date', input.due_date);
+    if (dueDateProblem) throw invalid({ due_date: dueDateProblem });
     if (!(await projectRepository.exists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
     await assertCanCreateIn(actor.access, input.project_id, keys.create, 'a milestone');
     await assertIsManagerOf(actor.access, input.project_id, 'this project');
@@ -66,6 +69,8 @@ export const milestoneService = {
     const milestone = await findOr404(id, ctx);
     await assertIsManagerOf(actor.access, milestone.project_id, 'this milestone');
     const input = milestoneUpdateSchema.parse(body);
+    const dueDateProblem = pastDateProblem('due date', input.due_date, milestone.due_date);
+    if (dueDateProblem) throw invalid({ due_date: dueDateProblem });
     await repo.update(id, input);
     await audit(actor, 'milestone', 'update', id, { title: input.title });
     projectChanged();

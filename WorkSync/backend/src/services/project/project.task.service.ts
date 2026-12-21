@@ -1,5 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
+import { pastDateProblem } from '../../utils/dateRules.js';
 import { accessService } from '../access/access.service.js';
 import { taskRepository as repo } from '../../repositories/project/project.task.repository.js';
 import { projectRepository } from '../../repositories/project/project.project.repository.js';
@@ -76,6 +77,8 @@ export const taskService = {
   async create(actor: Actor, body: unknown) {
     accessService.require(actor.access, keys.create);
     const input = taskCreateSchema.parse(body);
+    const dueDateProblem = pastDateProblem('due date', input.due_date);
+    if (dueDateProblem) throw invalid({ due_date: dueDateProblem });
     if (!(await projectRepository.exists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
     await assertCanCreateIn(actor.access, input.project_id, keys.create, 'a task');
     await assertIsManagerOf(actor.access, input.project_id, 'this project');
@@ -91,6 +94,8 @@ export const taskService = {
     const task = await findOr404(id, ctx);
     await assertIsManagerOf(actor.access, task.project_id, 'this task');
     const input = taskUpdateSchema.parse(body);
+    const dueDateProblem = pastDateProblem('due date', input.due_date, task.due_date);
+    if (dueDateProblem) throw invalid({ due_date: dueDateProblem });
     await checkAssignee(task.project_id, input.assignee_id, actor.access.employeeId);
     await repo.update(id, input);
     await audit(actor, 'task', 'update', id, { title: input.title });

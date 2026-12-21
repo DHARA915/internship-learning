@@ -212,6 +212,30 @@ describe('Tasks: rules', () => {
   });
 });
 
+describe('Tasks: due date must be today or later', () => {
+  it('refuses to create a task with a past due date', async () => {
+    const res = await (await allScope(CREATE)).post('/api/project/tasks').send({ ...FORM, due_date: '2020-01-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.due_date).toMatch(/in the past/);
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change a task\'s due date to a new past date', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, due_date: '2020-01-01' });
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1').send({ ...EDIT_FORM, due_date: '2020-06-15' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.due_date).toMatch(/in the past/);
+    expect(tasks.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves an already-overdue task\'s due date alone when it is not being changed, so editing its other fields still works', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, due_date: '2020-01-01' });
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1').send({ ...EDIT_FORM, due_date: '2020-01-01' });
+    expect(res.status).toBe(200);
+    expect(tasks.update).toHaveBeenCalledWith(1, expect.objectContaining({ due_date: '2020-01-01' }));
+  });
+});
+
 describe('Tasks: only the project\'s own manager fully creates, edits or deletes a task', () => {
   it('a plain project member (isManager false) is refused create, full edit and delete', async () => {
     projects.isManager.mockResolvedValue(false);

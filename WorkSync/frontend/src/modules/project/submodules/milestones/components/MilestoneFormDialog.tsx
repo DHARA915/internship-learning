@@ -12,6 +12,7 @@ import type { Milestone } from '../types/milestone.types';
 
 export type MilestoneFormTarget = { mode: 'create' } | { mode: 'edit'; milestone: Milestone } | null;
 
+const today = () => new Date().toISOString().slice(0, 10);
 const empty = (): MilestoneValues => ({ project_id: '', title: '', description: '', due_date: '', status: 'pending' });
 const valuesOf = (milestone: Milestone): MilestoneValues => ({
   project_id: String(milestone.project_id), title: milestone.title, description: milestone.description ?? '', due_date: milestone.due_date ?? '', status: milestone.status,
@@ -30,7 +31,7 @@ function Body({ target, onClose }: { target: NonNullable<MilestoneFormTarget>; o
   const editing = target.mode === 'edit' ? target.milestone : null;
   const { control, handleSubmit, setError, clearDraft } = useDraftForm<MilestoneValues>({
     defaultValues: editing ? valuesOf(editing) : empty(),
-    resolver: zodResolver(milestoneSchema(!editing)),
+    resolver: zodResolver(milestoneSchema(!editing, editing?.due_date)),
   }, { key: editing ? null : 'create-milestone' });
 
   const mutations = useMilestoneMutations();
@@ -57,7 +58,7 @@ function Body({ target, onClose }: { target: NonNullable<MilestoneFormTarget>; o
             placeholder={projects.isPending ? 'Loading projects…' : 'Select the project (one you manage)'} />
         )}
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Beta release" className="sm:col-span-2" />
-        <ControlledField control={control} name="due_date" type="date" label="Due Date" />
+        <ControlledField control={control} name="due_date" type="date" label="Due Date" min={today()} />
         <ControlledField control={control} name="status" type="select" label="Status" required options={MILESTONE_STATUS_OPTIONS} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />

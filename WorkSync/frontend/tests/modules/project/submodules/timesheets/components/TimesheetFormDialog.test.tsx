@@ -26,11 +26,12 @@ const TIMESHEET: Timesheet = {
 beforeEach(() => vi.clearAllMocks());
 
 describe('Log time', () => {
-  it('shows what is missing under each field and sends nothing', async () => {
+  it('defaults the date to today, and shows what is missing under the other fields', async () => {
+    const today = new Date().toISOString().slice(0, 10);
     render(<TimesheetFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    expect(screen.getByLabelText(/Date/)).toHaveValue(today);
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Choose the task this time was spent on')).toBeInTheDocument();
-    expect(await screen.findByText('Choose a date')).toBeInTheDocument();
     expect(await screen.findByText('Enter the hours')).toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
   });
@@ -39,6 +40,7 @@ describe('Log time', () => {
     render(<TimesheetFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await userEvent.click(screen.getByRole('combobox', { name: /Task/ }));
     await userEvent.click(await screen.findByRole('option', { name: /Design the homepage/ }));
+    await userEvent.clear(screen.getByLabelText(/Date/));
     await userEvent.type(screen.getByLabelText(/Date/), '2027-02-20');
     await userEvent.type(screen.getByLabelText(/Hours/), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -58,6 +60,7 @@ describe('Log time', () => {
     render(<TimesheetFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await userEvent.click(screen.getByRole('combobox', { name: /Task/ }));
     await userEvent.click(await screen.findByRole('option', { name: /Design the homepage/ }));
+    await userEvent.clear(screen.getByLabelText(/Date/));
     await userEvent.type(screen.getByLabelText(/Date/), '2027-02-20');
     await userEvent.type(screen.getByLabelText(/Hours/), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));

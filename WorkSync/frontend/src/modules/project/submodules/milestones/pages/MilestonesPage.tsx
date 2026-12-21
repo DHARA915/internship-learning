@@ -17,7 +17,6 @@ import { QuickFilters } from '@/components/common/QuickFilters';
 import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK } from '@/components/common/stateColors';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
 import { useListValue } from '@/hooks/store/useListValue';
 import { MILESTONE_COLUMNS, MILESTONE_PRIMARY_COLUMN, MILESTONE_PROJECT_COLUMN, milestoneFilterSections } from '../constants/milestone.columns';
@@ -28,17 +27,11 @@ import { MilestoneFormDialog, type MilestoneFormTarget } from '../components/Mil
 const MILESTONES_LIVE = { topic: LIVE_TOPICS.project, queryKey: queryKeys.project.all } as const;
 const COLUMNS = [MILESTONE_PROJECT_COLUMN, ...MILESTONE_COLUMNS];
 const LIST_KEY = 'project.milestones';
-type MilestoneView = 'own' | 'team';
-const TAB_LABEL: Record<MilestoneView, string> = { own: 'My Milestones', team: 'Team Milestones' };
 
-/**
- * Project → Milestones: "My Milestones" is every milestone of a project the viewer belongs to (nothing is hidden between members); a
- * project's own manager (or HR) also gets a "Team Milestones" tab, narrowed to only the projects they manage. The Super Admin sees
- * everything in one place and gets no tab split.
- */
+/** Project → Milestones: one list for everyone, no "Team" tab — every milestone of a project you belong to, manager or plain member alike; only that project's own manager creates, edits or deletes one. */
 export default function MilestonesPage() {
   useDocumentTitle('Milestones');
-  const { can, isSuperAdmin } = usePermission();
+  const { can } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(LIST_KEY, search);
@@ -49,14 +42,9 @@ export default function MilestonesPage() {
   const mutations = useMilestoneMutations();
   const usage = useMilestoneUsage(deleting?.id ?? null);
 
-  // Only someone who may manage a project at all (a reporting manager or HR) gets the Team tab; the Super Admin gets no tab split.
-  const views: MilestoneView[] = !isSuperAdmin && can(P.project.create) ? ['own', 'team'] : ['own'];
-  const [chosenView, setChosenView] = useListValue<MilestoneView>(LIST_KEY, 'tab', 'own');
-  const view = views.includes(chosenView) ? chosenView : 'own';
-
   const milestones = useMilestones({
     search: search || undefined, project_id: filters.project_id ? Number(filters.project_id) : undefined,
-    status: (filters.status as MilestoneStatus) || undefined, view, page: list.page, per_page: list.perPage,
+    status: (filters.status as MilestoneStatus) || undefined, page: list.page, per_page: list.perPage,
   }, can(P.milestone.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
   const sections = useMemo(() => milestoneFilterSections((projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }))), [projects.data]);
@@ -75,19 +63,12 @@ export default function MilestonesPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Milestone>
-      live={MILESTONES_LIVE} columnsKey={`project.milestones.${view}`} title="Milestones" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      live={MILESTONES_LIVE} columnsKey="project.milestones" title="Milestones" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
       onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Create Milestone" onCreate={allowed.create ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={milestones.isPending} error={milestones.isError ? (milestones.error as Error) : null} onRetry={() => void milestones.refetch()}
       primaryColumn={MILESTONE_PRIMARY_COLUMN} columns={COLUMNS} rowAccent={(milestone) => STATE_LOOK[MILESTONE_STATUS[milestone.status].state].edge}
-      emptyTitle={view === 'team' ? 'No milestones in the projects you manage yet' : 'No milestones found'} onRowClick={(milestone) => setViewing(milestone.id)}
-      tabs={views.length > 1 && (
-        <Tabs value={view} onValueChange={(tabValue) => setChosenView(tabValue as MilestoneView)} className="mb-3">
-          <TabsList look="sub" aria-label="Milestones view">
-            {views.map((tabView) => <TabsTrigger key={tabView} value={tabView} look="sub">{TAB_LABEL[tabView]}</TabsTrigger>)}
-          </TabsList>
-        </Tabs>
-      )}
+      emptyTitle="No milestones found" onRowClick={(milestone) => setViewing(milestone.id)}
       quickFilters={<QuickFilters label="Status" items={MILESTONE_QUICK_FILTERS} values={filters} onToggle={list.toggleFilter} />}
       actionsWidth={20 + (Number(allowed.edit) + Number(allowed.delete)) * 32}
       rowActions={allowed.edit || allowed.delete ? (milestone) => (

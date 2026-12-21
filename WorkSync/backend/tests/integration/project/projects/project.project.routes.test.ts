@@ -207,3 +207,29 @@ describe('Projects: rules', () => {
     expect((await (await allScope(EDIT)).put('/api/project/projects/9').send(FORM)).status).toBe(404);
   });
 });
+
+describe('Projects: start and end date must be today or later', () => {
+  it('refuses to create a project with a past start or end date', async () => {
+    const res = await (await allScope(CREATE)).post('/api/project/projects').send({ ...FORM, start_date: '2020-01-01', end_date: '2020-02-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.start_date).toMatch(/in the past/);
+    expect(res.body.errors.end_date).toMatch(/in the past/);
+    expect(projects.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change a project\'s start or end date to a new past date', async () => {
+    projects.findById.mockResolvedValue({ ...PROJECT, start_date: '2020-01-01', end_date: '2020-02-01' });
+    const res = await (await allScope(EDIT)).put('/api/project/projects/1').send({ ...FORM, start_date: '2020-03-01', end_date: '2020-04-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.start_date).toMatch(/in the past/);
+    expect(res.body.errors.end_date).toMatch(/in the past/);
+    expect(projects.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves an already-past start and end date alone when neither is being changed', async () => {
+    projects.findById.mockResolvedValue({ ...PROJECT, start_date: '2020-01-01', end_date: '2020-02-01' });
+    const res = await (await allScope(EDIT)).put('/api/project/projects/1').send({ ...FORM, start_date: '2020-01-01', end_date: '2020-02-01' });
+    expect(res.status).toBe(200);
+    expect(projects.update).toHaveBeenCalledWith(1, expect.objectContaining({ start_date: '2020-01-01', end_date: '2020-02-01' }), [8]);
+  });
+});

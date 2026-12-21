@@ -16,6 +16,7 @@ import type { Task } from '../types/task.types';
 
 export type TaskFormTarget = { mode: 'create' } | { mode: 'edit'; task: Task } | null;
 
+const today = () => new Date().toISOString().slice(0, 10);
 const empty = (): TaskValues => ({ project_id: '', title: '', description: '', status: 'todo', priority: 'medium', assignee_id: '', due_date: '' });
 const valuesOf = (task: Task): TaskValues => ({
   project_id: String(task.project_id), title: task.title, description: task.description ?? '', status: task.status, priority: task.priority,
@@ -35,7 +36,7 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
   const editing = target.mode === 'edit' ? target.task : null;
   const { control, handleSubmit, setError, clearDraft } = useDraftForm<TaskValues>({
     defaultValues: editing ? valuesOf(editing) : empty(),
-    resolver: zodResolver(taskSchema(!editing)),
+    resolver: zodResolver(taskSchema(!editing, editing?.due_date)),
   }, { key: editing ? null : 'create-task' });
 
   const mutations = useTaskMutations();
@@ -83,7 +84,7 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
         <ControlledField control={control} name="priority" type="select" label="Priority" required options={TASK_PRIORITY_OPTIONS} />
         <ControlledField control={control} name="assignee_id" type="select" label="Assignee" options={employeeOptions} placeholder="Unassigned"
           helperText="Only that project's own members can be assigned." />
-        <ControlledField control={control} name="due_date" type="date" label="Due Date" />
+        <ControlledField control={control} name="due_date" type="date" label="Due Date" min={today()} />
         <ControlledField control={control} name="description" type="textarea" label="Description" rows={3} maxLength={5000} className="sm:col-span-2" />
         <Button variant="bare" type="submit" className="hidden" />
       </form>

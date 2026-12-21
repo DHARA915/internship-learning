@@ -18,7 +18,9 @@ export interface Timesheet {
 export interface TimesheetPage { data: Timesheet[]; total: number; page: number; per_page: number }
 
 /** `view`: "own" (the entries you logged yourself) or, for a project's manager, "team" (every entry logged in a project they manage). */
-export interface TimesheetParams { search?: string; project_id?: number; task_id?: number; view?: 'own' | 'team'; page: number; per_page: number }
+export interface TimesheetParams {
+  search?: string; project_id?: number; task_id?: number; date_from?: string; date_to?: string; view?: 'own' | 'team'; page: number; per_page: number;
+}
 
 export interface TimesheetCreateBody { task_id: number; date: string; hours: number; note: string | null }
 

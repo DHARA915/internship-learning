@@ -96,6 +96,11 @@ describe('Timesheets: who may do what', () => {
     expect(timesheets.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ search: 'priya' }));
   });
 
+  it('a date range reaches the list, for filtering timesheet entries date-wise', async () => {
+    await (await allScope(VIEW)).get('/api/project/timesheets?date_from=2027-02-01&date_to=2027-02-28');
+    expect(timesheets.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ date_from: '2027-02-01', date_to: '2027-02-28' }));
+  });
+
   it('the Super Admin (no employee record) cannot log time: there is nothing to log it against', async () => {
     const res = await (await noEmployee(CREATE)).post('/api/project/timesheets').send(FORM);
     expect(res.status).toBe(403);

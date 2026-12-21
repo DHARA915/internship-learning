@@ -23,6 +23,7 @@ export const timesheetFilterSections = (projects: Option[], tasks: Option[]): Fi
     fields: [
       { key: 'project_id', label: 'Project', type: 'select', options: projects },
       { key: 'task_id', label: 'Task', type: 'select', options: tasks },
+      { key: 'date_from', label: 'Date', type: 'dateRange', toKey: 'date_to' },
     ],
   },
 ];

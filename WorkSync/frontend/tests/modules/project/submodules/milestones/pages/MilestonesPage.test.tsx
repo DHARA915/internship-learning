@@ -90,18 +90,10 @@ describe('Milestones list', () => {
     expect(within(dialog).getByText('Pending')).toBeInTheDocument();
   });
 
-  it('a project manager gets a Team Milestones tab, asking the server for "team" once chosen', async () => {
+  it('has no tab split, for a project manager or anyone else', () => {
     state.grants = { ...MANAGER, 'project.project.create': 'own' };
     render(<MilestonesPage />);
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
-    await userEvent.click(screen.getByRole('tab', { name: /Team Milestones/ }));
-    expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
-  });
-
-  it('the Super Admin has no tab split', () => {
-    state.grants = { ...MANAGER, 'project.project.create': 'all' };
-    state.isSuperAdmin = true;
-    render(<MilestonesPage />);
-    expect(screen.queryByRole('tab', { name: /Team Milestones/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Milestones/ })).not.toBeInTheDocument();
+    expect(state.list).toHaveBeenLastCalledWith(expect.not.objectContaining({ view: expect.anything() }));
   });
 });

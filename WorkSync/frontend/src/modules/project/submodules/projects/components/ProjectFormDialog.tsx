@@ -14,6 +14,7 @@ import type { Project } from '../types/project.types';
 
 export type ProjectFormTarget = { mode: 'create' } | { mode: 'edit'; project: Project } | null;
 
+const today = () => new Date().toISOString().slice(0, 10);
 const empty = (): ProjectValues => ({ title: '', description: '', start_date: '', end_date: '', status: 'ongoing', member_ids: [] });
 const valuesOf = (project: Project): ProjectValues => ({
   title: project.title, description: project.description ?? '', start_date: project.start_date ?? '', end_date: project.end_date ?? '', status: project.status,
@@ -36,7 +37,7 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
   const editing = target.mode === 'edit' ? target.project : null;
   const { control, handleSubmit, setError, clearDraft } = useDraftForm<ProjectValues>({
     defaultValues: editing ? valuesOf(editing) : empty(),
-    resolver: zodResolver(projectSchema),
+    resolver: zodResolver(projectSchema(editing ?? undefined)),
   }, { key: editing ? null : 'create-project' });
 
   const mutations = useProjectMutations();
@@ -66,8 +67,8 @@ function Body({ target, onClose }: { target: NonNullable<ProjectFormTarget>; onC
         <ControlledField control={control} name="status" type="select" label="Status" required options={PROJECT_STATUS_OPTIONS} />
         <FormField name="manager_readonly" type="text" label="Manager" value={managerName} disabled
           helperText={editing ? "A project's manager is fixed and cannot be changed." : 'You become this project\'s manager.'} />
-        <ControlledField control={control} name="start_date" type="date" label="Start Date" />
-        <ControlledField control={control} name="end_date" type="date" label="End Date" />
+        <ControlledField control={control} name="start_date" type="date" label="Start Date" min={today()} />
+        <ControlledField control={control} name="end_date" type="date" label="End Date" min={today()} />
         <Controller control={control} name="member_ids" render={({ field, fieldState }) => (
           <EmployeesField id="project-members" label="Members" className="sm:col-span-2" employees={memberOptions} value={field.value} error={fieldState.error?.message} onChange={field.onChange}
             helperText="They can see this project. The project's own manager is never also listed as a plain member." />

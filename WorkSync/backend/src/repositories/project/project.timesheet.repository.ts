@@ -35,6 +35,8 @@ export const timesheetRepository = {
     }
     if (filters.project_id) query.where('tk.project_id', filters.project_id);
     if (filters.task_id) query.where('t.task_id', filters.task_id);
+    if (filters.date_from) query.where('t.date', '>=', filters.date_from);
+    if (filters.date_to) query.where('t.date', '<=', filters.date_to);
     const [counted, rows] = await Promise.all([
       db.count<{ count: string }[]>('* as count').from(query.clone().clearSelect().select('t.id').as('found')),
       query.clone().orderBy('t.date', 'desc').orderBy('t.id', 'desc').limit(filters.per_page).offset((filters.page - 1) * filters.per_page),

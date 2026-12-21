@@ -1,5 +1,6 @@
 import { PERMISSION_KEYS } from '../../permissions/index.js';
 import { AppError } from '../../utils/AppError.js';
+import { pastDateProblem } from '../../utils/dateRules.js';
 import { accessService } from '../access/access.service.js';
 import { lookupRepository } from '../../repositories/employee/employee.lookup.repository.js';
 import { projectRepository as repo } from '../../repositories/project/project.project.repository.js';
@@ -24,6 +25,16 @@ async function mustFind(id: number) {
   const project = await repo.findById(id);
   if (!project) throw AppError.notFound('This project no longer exists.');
   return project;
+}
+
+/** Start and end date, each only checked against the past when it is being newly set or changed (see `pastDateProblem`). */
+function dateProblems(input: { start_date: string | null; end_date: string | null }, previous?: { start_date: string | null; end_date: string | null }) {
+  const errors: Record<string, string> = {};
+  const start = pastDateProblem('start date', input.start_date, previous?.start_date);
+  const end = pastDateProblem('end date', input.end_date, previous?.end_date);
+  if (start) errors.start_date = start;
+  if (end) errors.end_date = end;
+  return errors;
 }
 
 /** The chosen members must still be active employees. */
@@ -73,6 +84,8 @@ export const projectService = {
     const employeeId = actor.access.employeeId;
     if (!employeeId) throw AppError.forbidden('The Super Admin has no employee record, so there is nothing to make the project\'s manager.');
     const input = projectSchema.parse(body);
+    const dateErrors = dateProblems(input);
+    if (Object.keys(dateErrors).length) throw invalid(dateErrors);
     const memberIds = input.member_ids.filter((id) => id !== employeeId);
     await checkPeople(memberIds);
     const { title, description, start_date, end_date, status } = input;
@@ -87,6 +100,8 @@ export const projectService = {
     const project = await findOr404(id, ctx);
     await assertIsManagerOf(actor.access, id, 'this project');
     const input = projectSchema.parse(body);
+    const dateErrors = dateProblems(input, project);
+    if (Object.keys(dateErrors).length) throw invalid(dateErrors);
     const memberIds = input.member_ids.filter((memberId) => !project.manager_ids.includes(memberId));
     await checkPeople(memberIds);
     const { title, description, start_date, end_date, status } = input;

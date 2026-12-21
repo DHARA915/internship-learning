@@ -172,3 +172,27 @@ describe('Milestones: rules', () => {
     expect((await (await allScope()).delete('/api/project/milestones/9')).status).toBe(404);
   });
 });
+
+describe('Milestones: due date must be today or later', () => {
+  it('refuses to create a milestone with a past due date', async () => {
+    const res = await (await allScope(CREATE)).post('/api/project/milestones').send({ ...FORM, due_date: '2020-01-01' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.due_date).toMatch(/in the past/);
+    expect(milestones.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to change a milestone\'s due date to a new past date', async () => {
+    milestones.findById.mockResolvedValue({ ...MILESTONE, due_date: '2020-01-01' });
+    const res = await (await allScope(EDIT)).put('/api/project/milestones/1').send({ ...EDIT_FORM, due_date: '2020-06-15' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.due_date).toMatch(/in the past/);
+    expect(milestones.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves an already-overdue milestone\'s due date alone when it is not being changed', async () => {
+    milestones.findById.mockResolvedValue({ ...MILESTONE, due_date: '2020-01-01' });
+    const res = await (await allScope(EDIT)).put('/api/project/milestones/1').send({ ...EDIT_FORM, due_date: '2020-01-01' });
+    expect(res.status).toBe(200);
+    expect(milestones.update).toHaveBeenCalledWith(1, expect.objectContaining({ due_date: '2020-01-01' }));
+  });
+});

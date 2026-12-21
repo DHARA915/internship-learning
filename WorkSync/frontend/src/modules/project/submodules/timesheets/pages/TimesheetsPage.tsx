@@ -51,7 +51,7 @@ export default function TimesheetsPage() {
 
   const timesheets = useTimesheets({
     search: search || undefined, project_id: filters.project_id ? Number(filters.project_id) : undefined, task_id: filters.task_id ? Number(filters.task_id) : undefined,
-    view, page: list.page, per_page: list.perPage,
+    date_from: filters.date_from || undefined, date_to: filters.date_to || undefined, view, page: list.page, per_page: list.perPage,
   }, can(P.timesheet.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
   const tasks = useTasks({ page: 1, per_page: 100 }, can(P.task.view));
