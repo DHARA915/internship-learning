@@ -56,9 +56,9 @@ export default function PayslipPage() {
 
   return (
     <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <Button variant="outline" size="sm" onClick={() => navigate(paths.payroll.payslips())}><ArrowLeft className="size-3.5" /> Payslips</Button>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {can.download && <Button variant="outline" size="sm" onClick={() => void payslipService.downloadPdf(payslip.id).catch(fail)}><Download className="size-3.5" /> Download PDF</Button>}
           {can.make_draft && <Button variant="outline" size="sm" onClick={() => setAsk('make-draft')}><Undo2 className="size-3.5" /> Make Draft</Button>}
           {can.delete && <Button variant="destructive" size="sm" onClick={() => setAsk('delete')}><Trash2 className="size-3.5" /> Delete</Button>}
