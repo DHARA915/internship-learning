@@ -98,11 +98,23 @@ export const taskService = {
     return withCan(actor.access, await mustFind(id));
   },
 
-  /** The Board drags a task to another column: only its status changes, nothing else the task holds is touched or resent. Open to any project member, not just the manager. */
+  /**
+   * The Board drags a task to another column, or the table's own status dropdown: only its status changes, nothing else the task holds is
+   * touched or resent. Standard practice: the task's own manager edits its fields, but moving its status is the assignee's job — so this is
+   * open only to the task's own assignee (an unassigned task, reachable only on the Team tab, falls to its project's manager instead), the
+   * Super Admin always excepted. Moving to Done is refused while any of the task's subtasks is still unchecked.
+   */
   async updateStatus(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
-    await findOr404(id, ctx);
+    const task = await findOr404(id, ctx);
+    const employeeId = actor.access.employeeId;
+    const isAssignee = task.assignee_id !== null && task.assignee_id === employeeId;
+    const canMove = actor.access.all || isAssignee || (task.assignee_id === null && (await isManagerOf(actor.access, task.project_id)));
+    if (!canMove) throw AppError.forbidden('Only this task\'s own assignee can change its status.');
     const input = taskStatusSchema.parse(body);
+    if (input.status === 'done' && (await repo.incompleteSubtaskCount(id)) > 0) {
+      throw invalid({ status: 'Finish every subtask before moving this task to Done.' });
+    }
     await repo.updateStatus(id, input.status);
     await audit(actor, 'task', 'move', id, { status: input.status });
     projectChanged();
@@ -146,11 +158,22 @@ export const taskService = {
     return repo.listSubtasks(taskId);
   },
 
+  /**
+   * Ticking a step done or not is the task's own assignee's job (an unassigned task falls to its project's manager instead), the Super
+   * Admin always excepted; renaming a step is a structural change, reserved for the task's own manager like adding or removing one.
+   */
   async updateSubtask(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     const subtask = await findSubtaskOr404(id);
-    await findOr404(subtask.task_id, ctx);
+    const task = await findOr404(subtask.task_id, ctx);
     const input = subtaskUpdateSchema.parse(body);
+    const employeeId = actor.access.employeeId;
+    if (input.is_done !== undefined) {
+      const isAssignee = task.assignee_id !== null && task.assignee_id === employeeId;
+      const canToggle = actor.access.all || isAssignee || (task.assignee_id === null && (await isManagerOf(actor.access, task.project_id)));
+      if (!canToggle) throw AppError.forbidden('Only this task\'s own assignee can check or uncheck its subtasks.');
+    }
+    if (input.title !== undefined) await assertIsManagerOf(actor.access, task.project_id, 'this task');
     await repo.updateSubtask(id, input);
     await audit(actor, 'subtask', 'update', id, { task_id: subtask.task_id });
     projectChanged();

@@ -30,9 +30,12 @@ const COLUMNS = Object.keys(TASK_STATUS) as TaskStatus[];
 export default function BoardPage() {
   useDocumentTitle('Board');
   useLiveRefresh(LIVE_TOPICS.project, queryKeys.project.all);
-  const { can } = usePermission();
+  const { can, isSuperAdmin, employeeId } = usePermission();
   const canEdit = can(P.task.edit);
   const canDelete = can(P.task.delete);
+  // Standard practice: the task's own manager edits its fields, but moving its status (dragging it, or "Move to ...") is its own
+  // assignee's job (an unassigned task falls to its manager instead) — on top of holding the edit key at all.
+  const canMoveStatus = (task: Task) => canEdit && (isSuperAdmin || (task.assignee_id ? task.assignee_id === employeeId : task.can.edit));
   const [projectId, setProjectId] = useListValue<number | null>('project.board', 'project', null);
   const [viewing, setViewing] = useState<number | null>(null);
   const [form, setForm] = useState<TaskFormTarget>(null);
@@ -57,6 +60,10 @@ export default function BoardPage() {
 
   const moveTo = (task: Task, status: TaskStatus) => {
     if (status === task.status) return;
+    if (status === 'done' && task.subtask_count > task.subtask_done_count) {
+      toast.error(`Finish every subtask of "${task.title}" before moving it to Done.`);
+      return;
+    }
     mutations.moveStatus.mutate({ id: task.id, status }, {
       onSuccess: () => toast.success(`"${task.title}" moved to ${TASK_STATUS[status].label}.`),
       onError: (error) => toast.error(error.message),
@@ -64,9 +71,9 @@ export default function BoardPage() {
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || !canEdit) return;
+    if (!over) return;
     const task = taskRows.find((row) => String(row.id) === String(active.id));
-    if (!task) return;
+    if (!task || !canMoveStatus(task)) return;
     moveTo(task, over.id as TaskStatus);
   };
 
@@ -100,7 +107,7 @@ export default function BoardPage() {
               <div className="flex h-[calc(100vh-260px)] gap-3 overflow-x-auto pb-2">
                 {COLUMNS.map((status) => (
                   <BoardColumn key={status} status={status} label={TASK_STATUS[status].label} state={TASK_STATUS[status].state}
-                    tasks={taskRows.filter((task) => task.status === status)} draggable={canEdit} droppable={canEdit} onCardClick={(task) => setViewing(task.id)} />
+                    tasks={taskRows.filter((task) => task.status === status)} draggable={canMoveStatus} droppable={canEdit} onCardClick={(task) => setViewing(task.id)} />
                 ))}
               </div>
             </DndContext>
@@ -118,11 +125,11 @@ export default function BoardPage() {
               { label: 'Description', value: viewed.description, wide: true },
             ]}
             actions={[
-              next && { label: `Move to ${TASK_STATUS[next].label}`, disabled: !canEdit || mutations.moveStatus.isPending, onClick: () => moveTo(viewed, next) },
+              next && { label: `Move to ${TASK_STATUS[next].label}`, disabled: !canMoveStatus(viewed) || mutations.moveStatus.isPending, onClick: () => moveTo(viewed, next) },
               canEdit && viewed.can.edit && { label: 'Edit', variant: 'outline', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
               canDelete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
             ]}>
-            <SubtasksPanel taskId={viewed.id} canToggle={canEdit} canManage={canEdit && viewed.can.edit} />
+            <SubtasksPanel taskId={viewed.id} canToggle={canMoveStatus(viewed)} canManage={canEdit && viewed.can.edit} />
           </RecordDetailDialog>
         );
       })()}

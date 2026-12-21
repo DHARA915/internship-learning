@@ -12,13 +12,13 @@ import { SubtaskFormDialog } from './SubtaskFormDialog';
 
 interface Props {
   taskId: number;
-  /** Any project member — the task's assignee included — may tick a step done or not. */
+  /** Only the task's own assignee ticks a step done or not (an unassigned task falls to its project's manager instead). */
   canToggle: boolean;
   /** Only the task's own project manager adds or removes a subtask. */
   canManage: boolean;
 }
 
-/** A task's own checklist: any project member ticks a step done, only the project's manager adds or removes one. */
+/** A task's own checklist: only its own assignee ticks a step done, only the project's manager adds or removes one. */
 export function SubtasksPanel({ taskId, canToggle, canManage }: Props) {
   const subtasks = useSubtasks(taskId);
   const { update, remove } = useSubtaskMutations(taskId);

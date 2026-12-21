@@ -16,7 +16,7 @@ export interface Task {
   subtask_count: number;
   subtask_done_count: number;
   created_at: string;
-  /** Full edit/delete only for the task's own project manager; its status still moves for every project member. */
+  /** Full edit/delete only for the task's own project manager; moving its status (or ticking its subtasks) is its own assignee's job instead. */
   can: { edit: boolean; delete: boolean };
 }
 
@@ -31,7 +31,8 @@ export interface TaskCreateBody {
   project_id: number; title: string; description: string | null; status: TaskStatus; priority: TaskPriority; assignee_id: number | null; due_date: string | null;
 }
 
-export type TaskUpdateBody = Omit<TaskCreateBody, 'project_id'>;
+/** Editing never touches status: moving it is a separate call, the assignee's job, not the manager editing the task's fields. */
+export type TaskUpdateBody = Omit<TaskCreateBody, 'project_id' | 'status'>;
 
 /** Project → Tasks: one step of a task's own checklist. */
 export interface Subtask { id: number; task_id: number; title: string; is_done: boolean; created_at: string }

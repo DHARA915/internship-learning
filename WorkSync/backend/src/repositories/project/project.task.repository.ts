@@ -1,5 +1,5 @@
 import { db } from '../../config/database.js';
-import { escapeLike } from '../../utils/sqlText.js';
+import { EMPLOYEE_NAME, escapeLike } from '../../utils/sqlText.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { Subtask, Task } from '../../types/project/project.types.js';
 import type { TaskQuery } from '../../validators/project/project.task.validator.js';
@@ -33,7 +33,10 @@ function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' |
 export const taskRepository = {
   async list(ctx: ScopeCtx, filters: TaskQuery): Promise<{ rows: Task[]; total: number }> {
     const query = applyScope(base(), ctx, filters.view);
-    if (filters.search) query.whereILike('t.title', escapeLike(filters.search));
+    if (filters.search) {
+      const like = escapeLike(filters.search);
+      query.where((condition) => condition.whereILike('t.title', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]));
+    }
     if (filters.project_id) query.where('t.project_id', filters.project_id);
     if (filters.status) query.where('t.status', filters.status);
     if (filters.priority) query.where('t.priority', filters.priority);
@@ -63,13 +66,20 @@ export const taskRepository = {
     return created.id as number;
   },
 
-  async update(id: number, input: { title: string; description: string | null; status: string; priority: string; assignee_id: number | null; due_date: string | null }): Promise<void> {
+  /** The task's own manager edits its fields — never the status, which is the assignee's job through `updateStatus` below. */
+  async update(id: number, input: { title: string; description: string | null; priority: string; assignee_id: number | null; due_date: string | null }): Promise<void> {
     await db('tasks').where({ id }).update({ ...input, updated_at: db.fn.now() });
   },
 
   /** The Board drags a task to another column: only its status changes. */
   async updateStatus(id: number, status: string): Promise<void> {
     await db('tasks').where({ id }).update({ status, updated_at: db.fn.now() });
+  },
+
+  /** How many of this task's subtasks are still unchecked — moving a task to Done is refused while this is above 0. */
+  async incompleteSubtaskCount(taskId: number): Promise<number> {
+    const row = await db('subtasks').where({ task_id: taskId, is_done: false }).count<{ count: string }[]>('id as count').first();
+    return Number(row?.count ?? 0);
   },
 
   async remove(id: number): Promise<void> {

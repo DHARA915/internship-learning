@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
+import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useProjects } from '@/hooks/queries/project/useProjects';
@@ -32,7 +33,9 @@ const TAB_LABEL: Record<TimesheetView, string> = { own: 'My Timesheets', team: '
 export default function TimesheetsPage() {
   useDocumentTitle('Timesheets');
   const { can, isSuperAdmin } = usePermission();
-  const list = useListFilters(LIST_KEY);
+  const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
+  const search = useDebounce(searchText.trim(), 300);
+  const list = useListFilters(LIST_KEY, search);
   const { filters } = list;
   const [form, setForm] = useState<TimesheetFormTarget>(null);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -47,7 +50,7 @@ export default function TimesheetsPage() {
   const view = views.includes(chosenView) ? chosenView : 'own';
 
   const timesheets = useTimesheets({
-    project_id: filters.project_id ? Number(filters.project_id) : undefined, task_id: filters.task_id ? Number(filters.task_id) : undefined,
+    search: search || undefined, project_id: filters.project_id ? Number(filters.project_id) : undefined, task_id: filters.task_id ? Number(filters.task_id) : undefined,
     view, page: list.page, per_page: list.perPage,
   }, can(P.timesheet.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
@@ -74,8 +77,8 @@ export default function TimesheetsPage() {
   const viewed = rows.find((row) => row.id === viewing);
   return (
     <ListPage<Timesheet>
-      live={TIMESHEETS_LIVE} columnsKey={`project.timesheets.${view}`} title="Timesheets" onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
-      onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => list.setFilters({})}
+      live={TIMESHEETS_LIVE} columnsKey={`project.timesheets.${view}`} title="Timesheets" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => list.setFilterOpen(true)} filters={chips}
+      onRemoveFilter={(key) => list.removeFilter(key)} onClearFilters={() => { list.setFilters({}); setSearchText(''); }}
       createLabel="Log Time" onCreate={allowed.create && view === 'own' ? () => setForm({ mode: 'create' }) : undefined}
       rows={rows} loading={timesheets.isPending} error={timesheets.isError ? (timesheets.error as Error) : null} onRetry={() => void timesheets.refetch()}
       primaryColumn={TIMESHEET_PRIMARY_COLUMN} columns={COLUMNS}

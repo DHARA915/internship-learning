@@ -93,15 +93,17 @@ describe('Create task', () => {
 });
 
 describe('Edit task', () => {
-  it('opens filled in, shows the project read-only, and sends the full payload', async () => {
+  it('opens filled in, shows the project read-only, never offers a Status field, and sends the full payload', async () => {
     render(<TaskFormDialog target={{ mode: 'edit', task: TASK }} onClose={onClose} />);
     expect(screen.getByLabelText(/Title/)).toHaveValue('Design the homepage');
     expect(screen.getByLabelText(/Project/)).toHaveValue('Website Redesign');
     expect(screen.getByLabelText(/Project/)).toBeDisabled();
+    // Standard practice: the manager edits the task's fields here, but moving its status is the assignee's job, done elsewhere.
+    expect(screen.queryByLabelText(/Status/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { title: 'Design the homepage', description: 'New layout', status: 'todo', priority: 'medium', assignee_id: 3, due_date: '2027-03-01' },
+      body: { title: 'Design the homepage', description: 'New layout', priority: 'medium', assignee_id: 3, due_date: '2027-03-01' },
     }, expect.anything());
   });
 

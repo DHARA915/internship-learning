@@ -6,7 +6,7 @@ import { STATE_TONE, type StateName } from '@/components/common/stateColors';
 import type { Task, TaskStatus } from '../../tasks/types/task.types';
 import { BoardCard } from './BoardCard';
 
-interface Props { status: TaskStatus; label: string; state: StateName; tasks: Task[]; droppable: boolean; draggable: boolean; onCardClick: (task: Task) => void }
+interface Props { status: TaskStatus; label: string; state: StateName; tasks: Task[]; droppable: boolean; draggable: (task: Task) => boolean; onCardClick: (task: Task) => void }
 
 /** One of the Board's 4 fixed columns: its status name, a drop target for moving a task in, and its own search (by title or assignee). */
 export function BoardColumn({ status, label, state, tasks, droppable, draggable, onCardClick }: Props) {
@@ -24,7 +24,7 @@ export function BoardColumn({ status, label, state, tasks, droppable, draggable,
         <FormField type="search" name="search" value={search} onChange={setSearch} placeholder={`Search ${label}…`} inputClassName="h-7 w-full sm:w-full" />
       </div>
       <div ref={setNodeRef} className={`flex min-h-[120px] flex-1 flex-col gap-2 overflow-y-auto p-2 transition-colors ${isOver && droppable ? 'bg-primary/5' : ''}`}>
-        {shown.map((task) => <BoardCard key={task.id} task={task} draggable={draggable} onClick={() => onCardClick(task)} />)}
+        {shown.map((task) => <BoardCard key={task.id} task={task} draggable={draggable(task)} onClick={() => onCardClick(task)} />)}
         {shown.length === 0 && <p className="px-2 py-4 text-center text-xs text-text-soft">{needle ? 'No matching tasks' : 'No tasks'}</p>}
       </div>
     </div>

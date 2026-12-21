@@ -30,7 +30,10 @@ const PROJECT_KEYS = {
  * plain member), because the service layer narrows "edit/delete" further to the manager's own row: a plain member — including an HR
  * executive or manager who was only added as a member — can never edit or delete the project record, only view it. HR's view still reaches
  * "all" company-wide; its create/edit/delete rights are deliberately the same "own" shape as everyone else's, so HR must be a project's
- * member to act on it, same as a reporting manager — the one place in the whole app HR has no blanket administrative override.
+ * member to act on it, same as a reporting manager — the one place in the whole app HR has no blanket administrative override. Delete is
+ * "own" for every role that may create a project (reporting manager, HR executive, HR manager alike): a project's own manager, whoever they
+ * are, deletes it (cascading its members, tasks and milestones, behind the usual usage-count confirmation); HR manager additionally holds
+ * delete at "all" for company-wide housekeeping, an HR executive does not.
  *
  * Tasks: day-to-day work. The project's manager creates, fully edits and deletes its tasks, and only assigns them to that project's own
  * members (never the whole company); the assignee list is built from `project_members`, checked again on save. Any project member — plain
@@ -69,7 +72,7 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
     },
     hr_executive: {
       ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),
-      ...grant('own', [...keysOf('project', ['create', 'edit']), ...keysOf('task', ['create', 'edit']), ...keysOf('milestone', ['create', 'edit']), ...keysOf('timesheet', ['create', 'edit'])]),
+      ...grant('own', [...keysOf('project', ['create', 'edit', 'delete']), ...keysOf('task', ['create', 'edit']), ...keysOf('milestone', ['create', 'edit']), ...keysOf('timesheet', ['create', 'edit'])]),
     },
     hr_manager: {
       ...grant('all', [...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view']), ...keysOf('milestone', ['view']), ...keysOf('timesheet', ['view'])]),

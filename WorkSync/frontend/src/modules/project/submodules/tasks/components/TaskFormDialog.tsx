@@ -56,13 +56,15 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
   const employeeOptions = employees.filter((employee) => projectMemberIds.has(employee.id) && employee.id !== employeeId).map((employee) => ({ value: String(employee.id), label: employee.name }));
 
   const submit = handleSubmit((values) => {
-    const body = {
-      title: values.title.trim(), description: values.description.trim() || null, status: values.status as Task['status'], priority: values.priority as Task['priority'],
+    const base = {
+      title: values.title.trim(), description: values.description.trim() || null, priority: values.priority as Task['priority'],
       assignee_id: values.assignee_id ? Number(values.assignee_id) : null, due_date: values.due_date || null,
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };
-    if (editing) mutations.update.mutate({ id: editing.id, body }, { onSuccess: () => { toast.success(`"${body.title}" updated.`); onClose(); }, onError: fail });
-    else mutations.create.mutate({ ...body, project_id: Number(values.project_id) }, { onSuccess: () => { toast.success(`"${body.title}" created.`); clearDraft(); onClose(); }, onError: fail });
+    // Editing never sends a status: the task's own manager edits its fields, but moving its status is the assignee's job (the table's
+    // status dropdown, the Board, or "Move to ..."), never this form.
+    if (editing) mutations.update.mutate({ id: editing.id, body: base }, { onSuccess: () => { toast.success(`"${base.title}" updated.`); onClose(); }, onError: fail });
+    else mutations.create.mutate({ ...base, status: values.status as Task['status'], project_id: Number(values.project_id) }, { onSuccess: () => { toast.success(`"${base.title}" created.`); clearDraft(); onClose(); }, onError: fail });
   });
 
   return (
@@ -76,7 +78,8 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
             placeholder={projects.isPending ? 'Loading projects…' : 'Select the project (one you manage)'} />
         )}
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Design the homepage" className="sm:col-span-2" />
-        <ControlledField control={control} name="status" type="select" label="Status" required options={TASK_STATUS_OPTIONS} />
+        {/* Status is set only at creation (todo by default); editing never touches it — moving it afterwards is the assignee's job. */}
+        {!editing && <ControlledField control={control} name="status" type="select" label="Status" required options={TASK_STATUS_OPTIONS} />}
         <ControlledField control={control} name="priority" type="select" label="Priority" required options={TASK_PRIORITY_OPTIONS} />
         <ControlledField control={control} name="assignee_id" type="select" label="Assignee" options={employeeOptions} placeholder="Unassigned"
           helperText="Only that project's own members can be assigned." />

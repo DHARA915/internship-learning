@@ -7,10 +7,12 @@ import BoardPage from '@/modules/project/submodules/board/pages/BoardPage';
 import type { Task } from '@/modules/project/submodules/tasks/types/task.types';
 
 const state = vi.hoisted(() => ({
-  grants: {} as Record<string, string>, projects: [] as unknown[], tasks: [] as Task[], taskProjectId: null as number | null, taskView: null as string | null,
+  grants: {} as Record<string, string>, isSuperAdmin: false, employeeId: 7 as number | null, projects: [] as unknown[], tasks: [] as Task[], taskProjectId: null as number | null, taskView: null as string | null,
   moveStatus: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown,
 }));
-vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin, employeeId: state.employeeId }),
+}));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: () => ({ data: { data: state.projects, total: state.projects.length, page: 1, per_page: 100 }, isPending: false }),
@@ -40,6 +42,8 @@ const MANAGER = { 'project.task.view': 'all', 'project.task.edit': 'all', 'proje
 beforeEach(() => {
   vi.clearAllMocks();
   state.grants = { ...MANAGER };
+  state.isSuperAdmin = false;
+  state.employeeId = 7;
   state.projects = [{ id: 9, title: 'Website Redesign', can: { edit: true, delete: true } }, { id: 12, title: 'Mobile App Launch', can: { edit: true, delete: true } }];
   state.tasks = [task(), task({ id: 2, title: 'Rebuild the careers page', status: 'in_progress' }), task({ id: 3, title: 'Write the launch announcement', status: 'done' })];
   state.usage = { record_label: 'Design the homepage', blocked: [], related: [{ key: 'subtasks', label: 'Subtasks', count: 0 }] };
@@ -102,6 +106,26 @@ describe('BoardPage', () => {
   it('with the edit key, cards can be dragged', () => {
     render(<BoardPage />);
     expect(document.querySelectorAll('[aria-roledescription="draggable"]').length).toBeGreaterThan(0);
+  });
+
+  it('only the task\'s own assignee can drag its card — not the project\'s manager', () => {
+    // The project's manager (employee 7) manages this project but is assigned none of its tasks.
+    state.tasks = [task({ assignee_id: 3 }), task({ id: 2, title: 'My own task', assignee_id: 7, status: 'in_progress' })];
+    render(<BoardPage />);
+    const ownCard = screen.getByText('My own task').closest('[aria-roledescription="draggable"]');
+    const othersCard = screen.getByText('Design the homepage').closest('[aria-roledescription="draggable"]');
+    expect(ownCard).not.toBeNull();
+    expect(othersCard).toBeNull();
+  });
+
+  it('moving a task to Done is refused client-side while a subtask is still unchecked', async () => {
+    const { toast } = await import('sonner');
+    state.tasks = [task({ assignee_id: 7, status: 'review', subtask_count: 2, subtask_done_count: 1 })];
+    render(<BoardPage />);
+    await userEvent.click(screen.getByText('Design the homepage'));
+    await userEvent.click(screen.getByRole('button', { name: 'Move to Done' }));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/subtask/i));
+    expect(state.moveStatus).not.toHaveBeenCalled();
   });
 
   it('clicking a card opens its details with a "Move to" action for the next column', async () => {

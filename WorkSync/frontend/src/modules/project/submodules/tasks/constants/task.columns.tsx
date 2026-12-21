@@ -28,9 +28,10 @@ export const TASK_COLUMNS: DataTableColumn<Task>[] = [
 ];
 
 /**
- * The Status column as a changeable dropdown (asks for confirmation before saving — the page wires the confirm step): any project
- * member reaching a task may move its status this way, whatever their own edit/delete rights on the rest of it. The plain Badge in
- * `TASK_COLUMNS` above is used wherever the status is only shown, not changed (the Board's detail facts).
+ * The Status column as a changeable dropdown (asks for confirmation before saving — the page wires the confirm step): standard practice
+ * is the task's own manager edits its fields, but moving its status is its own assignee's job, so `canChange` is a per-task predicate
+ * (an unassigned task falls to its manager instead), not a blanket page-level flag. The plain Badge in `TASK_COLUMNS` above is used
+ * wherever the status is only shown, not changed (the Board's detail facts).
  */
 export function taskStatusColumn(onStatus: (task: Task, status: TaskStatus) => void, canChange: (task: Task) => boolean): DataTableColumn<Task> {
   return {
@@ -49,14 +50,19 @@ export function taskStatusColumn(onStatus: (task: Task, status: TaskStatus) => v
 /** The standalone Tasks page's own Project column, naming which project the task belongs to (redundant inside a project's own panel, so that one leaves it out). */
 export const TASK_PROJECT_COLUMN: DataTableColumn<Task> = { key: 'project_title', header: 'Project', width: 200, text: (task) => task.project_title };
 
-/** The Filter drawer of the standalone Tasks list; the project list comes from the server. */
-export const taskFilterSections = (projects: Option[]): FilterSection[] => [
+/**
+ * The Filter drawer of the standalone Tasks list; the project list comes from the server. On the Team Tasks tab, `assignees` (the
+ * members of the projects the viewer manages) adds an Assignee field too — there is no point offering it on My Tasks, where every row
+ * is already the viewer's own.
+ */
+export const taskFilterSections = (projects: Option[], assignees?: Option[]): FilterSection[] => [
   {
     title: 'Task', icon: <ClipboardList className="size-4" />, defaultOpen: true,
     fields: [
       { key: 'status', label: 'Status', type: 'select', options: TASK_STATUS_OPTIONS },
       { key: 'priority', label: 'Priority', type: 'select', options: TASK_PRIORITY_OPTIONS },
       { key: 'project_id', label: 'Project', type: 'select', options: projects },
+      ...(assignees ? [{ key: 'assignee_id', label: 'Assignee', type: 'select' as const, options: assignees }] : []),
     ],
   },
 ];

@@ -7,10 +7,10 @@ import TasksPage from '@/modules/project/submodules/tasks/pages/TasksPage';
 import type { Task } from '@/modules/project/submodules/tasks/types/task.types';
 
 const state = vi.hoisted(() => ({
-  grants: {} as Record<string, string>, isSuperAdmin: false, rows: [] as Task[], list: vi.fn(), remove: vi.fn(), moveStatus: vi.fn(), live: vi.fn(), usage: undefined as unknown, subtasks: [] as unknown[],
+  grants: {} as Record<string, string>, isSuperAdmin: false, employeeId: 7 as number | null, rows: [] as Task[], list: vi.fn(), remove: vi.fn(), moveStatus: vi.fn(), live: vi.fn(), usage: undefined as unknown, subtasks: [] as unknown[],
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin }),
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin, employeeId: state.employeeId }),
 }));
 vi.mock('@/hooks/queries/project/useTasks', () => ({
   useTasks: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -23,7 +23,8 @@ vi.mock('@/hooks/queries/project/useTasks', () => ({
   useSubtaskMutations: () => ({ add: { mutate: vi.fn(), isPending: false }, update: { mutate: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
-  useProjects: () => ({ data: { data: [{ id: 9, title: 'Website Redesign' }], total: 1, page: 1, per_page: 100 } }),
+  useProjects: () => ({ data: { data: [{ id: 9, title: 'Website Redesign', manager_ids: [7], member_ids: [3], can: { edit: true, delete: true } }], total: 1, page: 1, per_page: 100 } }),
+  useProjectMemberCandidates: () => [{ id: 3, name: 'Priya Rao' }, { id: 7, name: 'Daniel Nguyen' }],
 }));
 vi.mock('@/hooks/queries/employee/usePickerEmployees', () => ({ usePickerEmployees: () => [] }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
@@ -79,6 +80,22 @@ describe('Tasks list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
   });
 
+  it('the Filter drawer has no Assignee field on My Tasks', async () => {
+    render(<TasksPage />);
+    await userEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(screen.queryByRole('combobox', { name: 'Assignee' })).not.toBeInTheDocument();
+  });
+
+  it('the Filter drawer\'s Assignee field, on Team Tasks, offers only the managed project\'s members', async () => {
+    state.grants = { ...MANAGER, 'project.task.create': 'own' };
+    render(<TasksPage />);
+    await userEvent.click(screen.getByRole('tab', { name: /Team Tasks/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Assignee' }));
+    expect(await screen.findByRole('option', { name: 'Priya Rao' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Daniel Nguyen' })).toBeInTheDocument();
+  });
+
   it('the Super Admin has no tab split and sees Create Task without needing one', () => {
     state.grants = { ...MANAGER, 'project.task.create': 'all' };
     state.isSuperAdmin = true;
@@ -119,6 +136,32 @@ describe('Tasks list', () => {
     state.grants = { 'project.task.view': 'all', 'project.project.view': 'all' };
     render(<TasksPage />);
     expect(screen.getByRole('combobox', { name: 'Status of Design the homepage' })).toBeDisabled();
+  });
+
+  it('only the task\'s own assignee may change its status — not the project\'s manager', () => {
+    state.rows = [task({ assignee_id: 3 })];
+    state.employeeId = 7; // the signed-in manager, not the assignee
+    render(<TasksPage />);
+    expect(screen.getByRole('combobox', { name: 'Status of Design the homepage' })).toBeDisabled();
+  });
+
+  it('the task\'s own assignee may change its status, even without being the project\'s manager', () => {
+    state.rows = [task({ assignee_id: 7 })];
+    state.employeeId = 7;
+    render(<TasksPage />);
+    expect(screen.getByRole('combobox', { name: 'Status of Design the homepage' })).toBeEnabled();
+  });
+
+  it('moving a task to Done is refused client-side while a subtask is still unchecked', async () => {
+    const { toast } = await import('sonner');
+    state.rows = [task({ assignee_id: 7, subtask_count: 2, subtask_done_count: 1 })];
+    state.employeeId = 7;
+    render(<TasksPage />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status of Design the homepage' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Done' }));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/subtask/i));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(state.moveStatus).not.toHaveBeenCalled();
   });
 
   it('Delete names the task and deletes it once confirmed', async () => {

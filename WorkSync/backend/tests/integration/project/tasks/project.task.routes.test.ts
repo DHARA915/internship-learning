@@ -13,7 +13,7 @@ vi.mock('../../../../src/repositories/access/access.repository.js', async () => 
 vi.mock('../../../../src/repositories/audit/audit.log.repository.js', async () => (await import('../../../helpers/mocks.js')).auditRepositoryMock());
 vi.mock('../../../../src/repositories/project/project.task.repository.js', () => ({
   taskRepository: {
-    list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), updateStatus: vi.fn(), remove: vi.fn(), usage: vi.fn(),
+    list: vi.fn(), findById: vi.fn(), create: vi.fn(), update: vi.fn(), updateStatus: vi.fn(), remove: vi.fn(), usage: vi.fn(), incompleteSubtaskCount: vi.fn(),
     listSubtasks: vi.fn(), findSubtaskById: vi.fn(), createSubtask: vi.fn(), updateSubtask: vi.fn(), removeSubtask: vi.fn(),
   },
 }));
@@ -63,6 +63,7 @@ beforeEach(() => {
   projects.exists.mockResolvedValue(true);
   tasks.create.mockResolvedValue(1);
   tasks.usage.mockResolvedValue({ subtaskCount: 2 });
+  tasks.incompleteSubtaskCount.mockResolvedValue(0);
   projects.employeesExist.mockResolvedValue(new Set([3]));
   tasks.listSubtasks.mockResolvedValue([SUBTASK]);
   tasks.findSubtaskById.mockResolvedValue(SUBTASK);
@@ -105,6 +106,16 @@ describe('Tasks: who may do what', () => {
     expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'own' }));
     await (await ownScope(VIEW)).get('/api/project/tasks?view=team');
     expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'team' }));
+  });
+
+  it('a search reaches the list — the repository matches it against the title or the assignee\'s name', async () => {
+    await (await allScope(VIEW)).get('/api/project/tasks?search=homepage');
+    expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ search: 'homepage' }));
+  });
+
+  it('an assignee filter reaches the list, for Team Tasks\' "members of this project" filter', async () => {
+    await (await allScope(VIEW)).get('/api/project/tasks?assignee_id=3');
+    expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ assignee_id: 3 }));
   });
 
   it('with "own" scope, refuses to open a task in a project the actor is not a member of', async () => {
@@ -178,12 +189,15 @@ describe('Tasks: rules', () => {
     expect(tasks.create).toHaveBeenCalledWith(expect.objectContaining({ assignee_id: null }), 5);
   });
 
-  it('updates a task and tells open screens to reload; the project cannot be changed', async () => {
+  it('updates a task\'s fields and tells open screens to reload; the project and the status cannot be changed this way', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
+    // Standard practice: the manager edits the task's fields; moving its status is the assignee's job, so a status sent here is ignored.
     const res = await (await allScope(EDIT)).put('/api/project/tasks/1').send({ ...EDIT_FORM, status: 'in_progress' });
     expect(res.status).toBe(200);
-    expect(tasks.update).toHaveBeenCalledWith(1, expect.objectContaining({ status: 'in_progress' }));
+    expect(tasks.update).toHaveBeenCalledWith(1, expect.objectContaining({ title: EDIT_FORM.title }));
     expect(tasks.update.mock.calls[0]![1]).not.toHaveProperty('project_id');
+    expect(tasks.update.mock.calls[0]![1]).not.toHaveProperty('status');
+    expect(tasks.updateStatus).not.toHaveBeenCalled();
     expect(publish).toHaveBeenCalledWith('project');
   });
 
@@ -207,11 +221,20 @@ describe('Tasks: only the project\'s own manager fully creates, edits or deletes
     expect(tasks.remove).not.toHaveBeenCalled();
   });
 
-  it('that same plain member may still move the task\'s status', async () => {
+  it('that task\'s own assignee may still move its status, even without being the project\'s manager', async () => {
     projects.isManager.mockResolvedValue(false);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
     const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
     expect(res.status).toBe(200);
     expect(tasks.updateStatus).toHaveBeenCalledWith(1, 'in_progress');
+  });
+
+  it('refuses to move a task\'s status for someone who is neither its assignee nor its manager', async () => {
+    projects.isManager.mockResolvedValue(false);
+    // TASK.assignee_id is 3, the signed-in actor is employee 7.
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
+    expect(res.status).toBe(403);
+    expect(tasks.updateStatus).not.toHaveBeenCalled();
   });
 
   it('the Super Admin bypasses the manager check', async () => {
@@ -223,6 +246,7 @@ describe('Tasks: only the project\'s own manager fully creates, edits or deletes
 describe('Tasks: the Board moves a task between its fixed columns', () => {
   it('moves a task to another status and tells open screens to reload, touching nothing else the task holds', async () => {
     const publish = vi.spyOn(liveEvents, 'publish');
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
     const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
     expect(res.status).toBe(200);
     expect(tasks.updateStatus).toHaveBeenCalledWith(1, 'in_progress');
@@ -235,7 +259,15 @@ describe('Tasks: the Board moves a task between its fixed columns', () => {
     expect(tasks.updateStatus).not.toHaveBeenCalled();
   });
 
+  it('an unassigned task falls to its own manager, since nobody else could ever move it', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: null });
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
+    expect(res.status).toBe(200);
+    expect(tasks.updateStatus).toHaveBeenCalledWith(1, 'in_progress');
+  });
+
   it('refuses a status outside the fixed columns', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
     const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'blocked' });
     expect(res.status).toBe(422);
     expect(tasks.updateStatus).not.toHaveBeenCalled();
@@ -247,8 +279,27 @@ describe('Tasks: the Board moves a task between its fixed columns', () => {
   });
 });
 
+describe('Tasks: moving to Done needs every subtask checked', () => {
+  it('refuses to move to Done while a subtask is still unchecked', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
+    tasks.incompleteSubtaskCount.mockResolvedValue(1);
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'done' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.status).toMatch(/subtask/i);
+    expect(tasks.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('moves to Done once every subtask is checked (or there are none)', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
+    tasks.incompleteSubtaskCount.mockResolvedValue(0);
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'done' });
+    expect(res.status).toBe(200);
+    expect(tasks.updateStatus).toHaveBeenCalledWith(1, 'done');
+  });
+});
+
 describe('Subtasks', () => {
-  it('lists, adds, toggles and removes subtasks behind the task keys, returning the fresh list each time', async () => {
+  it('lists, adds and removes subtasks behind the task keys (the project\'s manager), returning the fresh list each time', async () => {
     expect((await (await allScope(VIEW)).get('/api/project/tasks/1/subtasks')).status).toBe(200);
 
     const added = await (await allScope(EDIT)).post('/api/project/tasks/1/subtasks').send({ title: 'Wireframe' });
@@ -256,13 +307,28 @@ describe('Subtasks', () => {
     expect(tasks.createSubtask).toHaveBeenCalledWith(1, 'Wireframe');
     expect(added.body).toEqual([SUBTASK]);
 
-    const toggled = await (await allScope(EDIT)).put('/api/project/tasks/subtasks/1').send({ is_done: true });
-    expect(toggled.status).toBe(200);
-    expect(tasks.updateSubtask).toHaveBeenCalledWith(1, { is_done: true });
-
     const removed = await (await allScope(EDIT)).delete('/api/project/tasks/subtasks/1');
     expect(removed.status).toBe(200);
     expect(tasks.removeSubtask).toHaveBeenCalledWith(1);
+  });
+
+  it('only the task\'s own assignee toggles a subtask done or not — its manager cannot', async () => {
+    // TASK.assignee_id is 3, the signed-in actor is employee 7 (the project's manager, isManager stays true by default).
+    const refused = await (await allScope(EDIT)).put('/api/project/tasks/subtasks/1').send({ is_done: true });
+    expect(refused.status).toBe(403);
+    expect(tasks.updateSubtask).not.toHaveBeenCalled();
+
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
+    const toggled = await (await allScope(EDIT)).put('/api/project/tasks/subtasks/1').send({ is_done: true });
+    expect(toggled.status).toBe(200);
+    expect(tasks.updateSubtask).toHaveBeenCalledWith(1, { is_done: true });
+  });
+
+  it('an unassigned task\'s subtasks fall to its own manager, since nobody else could ever toggle them', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: null });
+    const res = await (await allScope(EDIT)).put('/api/project/tasks/subtasks/1').send({ is_done: true });
+    expect(res.status).toBe(200);
+    expect(tasks.updateSubtask).toHaveBeenCalledWith(1, { is_done: true });
   });
 
   it('needs the task\'s edit key to add, toggle or remove a subtask', async () => {
@@ -279,8 +345,9 @@ describe('Subtasks', () => {
     expect(tasks.createSubtask).not.toHaveBeenCalled();
   });
 
-  it('a plain project member (isManager false) may still toggle a subtask, but not add or remove one', async () => {
+  it('the task\'s own assignee (not its manager) may toggle a subtask, but not add or remove one', async () => {
     projects.isManager.mockResolvedValue(false);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
     const agent = await allScope(EDIT);
     const toggled = await agent.put('/api/project/tasks/subtasks/1').send({ is_done: true });
     expect(toggled.status).toBe(200);

@@ -31,8 +31,8 @@ export const taskCreateSchema = z.object({
 });
 export type TaskCreateInput = z.infer<typeof taskCreateSchema>;
 
-/** Editing: everything but the project. */
-export const taskUpdateSchema = taskCreateSchema.omit({ project_id: true });
+/** Editing: everything but the project and the status — the task's own manager edits its fields; moving its status is the assignee's job, through the dedicated status endpoint below. */
+export const taskUpdateSchema = taskCreateSchema.omit({ project_id: true, status: true });
 export type TaskUpdateInput = z.infer<typeof taskUpdateSchema>;
 
 /** Moving a task on the Board: only its status changes. */

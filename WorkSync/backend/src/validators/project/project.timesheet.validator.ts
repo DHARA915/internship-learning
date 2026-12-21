@@ -5,8 +5,9 @@ const optionalId = id.optional().catch(undefined);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date');
 const hours = z.coerce.number({ error: 'Enter the hours' }).positive('Enter a number greater than 0').max(24, 'Use at most 24 hours a day');
 
-/** Timesheets list: search, project/task filters and paging. */
+/** Timesheets list: search (task title or employee name), project/task filters and paging. */
 export const timesheetQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
   project_id: optionalId,
   task_id: optionalId,
   view: z.enum(['own', 'team']).catch('own').default('own'),

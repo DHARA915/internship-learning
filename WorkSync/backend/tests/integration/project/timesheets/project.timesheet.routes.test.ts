@@ -91,6 +91,11 @@ describe('Timesheets: who may do what', () => {
     expect(timesheets.findById).toHaveBeenLastCalledWith(1, { scope: 'own', employeeId: 7 });
   });
 
+  it('a search reaches the list — the repository matches it against the task\'s title or the employee\'s name', async () => {
+    await (await allScope(VIEW)).get('/api/project/timesheets?search=priya');
+    expect(timesheets.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ search: 'priya' }));
+  });
+
   it('the Super Admin (no employee record) cannot log time: there is nothing to log it against', async () => {
     const res = await (await noEmployee(CREATE)).post('/api/project/timesheets').send(FORM);
     expect(res.status).toBe(403);

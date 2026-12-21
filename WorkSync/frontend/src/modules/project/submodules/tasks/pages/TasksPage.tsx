@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { SquarePen, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useListFilters } from '@/hooks/common/useListFilters';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
-import { useProjects } from '@/hooks/queries/project/useProjects';
+import { useProjectMemberCandidates, useProjects } from '@/hooks/queries/project/useProjects';
 import { useTaskMutations, useTasks, useTaskUsage } from '@/hooks/queries/project/useTasks';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { ActionDialog } from '@/components/common/ActionDialog';
@@ -39,7 +39,7 @@ const TAB_LABEL: Record<TaskView, string> = { own: 'My Tasks', team: 'Team Tasks
  */
 export default function TasksPage() {
   useDocumentTitle('Tasks');
-  const { can, isSuperAdmin } = usePermission();
+  const { can, isSuperAdmin, employeeId } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(LIST_KEY, search);
@@ -59,13 +59,34 @@ export default function TasksPage() {
 
   const tasks = useTasks({
     search: search || undefined, project_id: filters.project_id ? Number(filters.project_id) : undefined,
-    status: (filters.status as TaskStatus) || undefined, priority: (filters.priority as TaskPriority) || undefined, view, page: list.page, per_page: list.perPage,
+    status: (filters.status as TaskStatus) || undefined, priority: (filters.priority as TaskPriority) || undefined,
+    assignee_id: view === 'team' && filters.assignee_id ? Number(filters.assignee_id) : undefined, view, page: list.page, per_page: list.perPage,
   }, can(P.task.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
-  const sections = useMemo(() => taskFilterSections((projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title }))), [projects.data]);
+  // On Team Tasks, the Assignee filter offers only the members of the projects the viewer manages — not the whole company.
+  const memberCandidates = useProjectMemberCandidates(view === 'team');
+  const managedMemberIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const project of projects.data?.data ?? []) if (project.can.edit) { for (const memberId of project.manager_ids) ids.add(memberId); for (const memberId of project.member_ids) ids.add(memberId); }
+    return ids;
+  }, [projects.data]);
+  const assigneeOptions = useMemo(
+    () => (view === 'team' ? memberCandidates.filter((employee) => managedMemberIds.has(employee.id)).map((employee) => ({ value: String(employee.id), label: employee.name })) : undefined),
+    [view, memberCandidates, managedMemberIds],
+  );
+  const sections = useMemo(
+    () => taskFilterSections((projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title })), assigneeOptions),
+    [projects.data, assigneeOptions],
+  );
   const chips = describeFilters(sections, filters);
   const rows = tasks.data?.data ?? [];
   const allowed = { create: can(P.task.create) && (isSuperAdmin || view === 'team'), edit: can(P.task.edit), delete: can(P.task.delete) };
+  // Standard practice: the task's own manager edits its fields, but moving its status is its own assignee's job (an unassigned task
+  // falls to its manager instead, since nobody else could ever move it) — on top of holding the edit key at all.
+  const canMoveStatus = useCallback(
+    (task: Task) => allowed.edit && (isSuperAdmin || (task.assignee_id ? task.assignee_id === employeeId : task.can.edit)),
+    [allowed.edit, isSuperAdmin, employeeId],
+  );
 
   const remove = () => {
     if (!deleting) return;
@@ -73,6 +94,13 @@ export default function TasksPage() {
       onSuccess: () => { toast.success(`"${deleting.title}" deleted.`); setDeleting(null); setViewing(null); },
       onError: (error) => { toast.error(error.message); setDeleting(null); },
     });
+  };
+  const askStatus = (task: Task, status: TaskStatus) => {
+    if (status === 'done' && task.subtask_count > task.subtask_done_count) {
+      toast.error(`Finish every subtask of "${task.title}" before moving it to Done.`);
+      return;
+    }
+    setStatusAsk({ task, status });
   };
   const confirmStatus = () => {
     if (!statusAsk) return;
@@ -83,8 +111,8 @@ export default function TasksPage() {
     });
   };
   const columns = useMemo(
-    () => [TASK_PROJECT_COLUMN, ...TASK_COLUMNS.filter((column) => column.key !== 'status'), taskStatusColumn((task, status) => setStatusAsk({ task, status }), () => allowed.edit)],
-    [allowed.edit],
+    () => [TASK_PROJECT_COLUMN, ...TASK_COLUMNS.filter((column) => column.key !== 'status'), taskStatusColumn(askStatus, canMoveStatus)],
+    [canMoveStatus],
   );
 
   const viewed = rows.find((row) => row.id === viewing);
@@ -125,7 +153,7 @@ export default function TasksPage() {
             allowed.edit && viewed.can.edit && { label: 'Edit', onClick: () => { setViewing(null); setForm({ mode: 'edit', task: viewed }); } },
             allowed.delete && viewed.can.delete && { label: 'Delete', variant: 'destructive', onClick: () => setDeleting(viewed) },
           ]}>
-          <SubtasksPanel taskId={viewed.id} canToggle={allowed.edit} canManage={allowed.edit && viewed.can.edit} />
+          <SubtasksPanel taskId={viewed.id} canToggle={canMoveStatus(viewed)} canManage={allowed.edit && viewed.can.edit} />
         </RecordDetailDialog>
       )}
       <TaskFormDialog target={form} onClose={() => setForm(null)} />

@@ -1,4 +1,5 @@
 import { db } from '../../config/database.js';
+import { EMPLOYEE_NAME, escapeLike } from '../../utils/sqlText.js';
 import type { ScopeCtx } from '../../types/access/access.types.js';
 import type { Timesheet } from '../../types/project/project.types.js';
 import type { TimesheetQuery } from '../../validators/project/project.timesheet.validator.js';
@@ -28,6 +29,10 @@ function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' |
 export const timesheetRepository = {
   async list(ctx: ScopeCtx, filters: TimesheetQuery): Promise<{ rows: Timesheet[]; total: number }> {
     const query = applyScope(base(), ctx, filters.view);
+    if (filters.search) {
+      const like = escapeLike(filters.search);
+      query.where((condition) => condition.whereILike('tk.title', like).orWhereRaw(`${EMPLOYEE_NAME} ilike ?`, [like]));
+    }
     if (filters.project_id) query.where('tk.project_id', filters.project_id);
     if (filters.task_id) query.where('t.task_id', filters.task_id);
     const [counted, rows] = await Promise.all([
