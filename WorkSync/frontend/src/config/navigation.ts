@@ -36,8 +36,8 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Dashboard', to: '/attendance/dashboard', permission: P.attendanceDashboard.view },
       { label: 'Attendances', to: '/attendance/attendances', permission: [P.myAttendance.view, P.attendance.view] },
       { label: 'Attendance Requests', to: '/attendance/attendance-requests', permission: P.attendanceRequest.view },
-      { label: 'Calendar', to: '/attendance/calendar', permission: P.attendanceCalendar.view },
       { label: 'Check-in / Check-out', to: '/attendance/check-in-check-out', permission: P.attendanceActivity.view },
+      { label: 'Calendar', to: '/attendance/calendar', permission: P.attendanceCalendar.view },
     ],
   },
   {
