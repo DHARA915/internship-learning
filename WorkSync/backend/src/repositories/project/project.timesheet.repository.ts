@@ -14,11 +14,13 @@ function base() {
 }
 
 /**
- * "own" tab: only this employee's own logged entries, whatever project they are in. "team" tab: read-only oversight of every entry logged
- * against a task in a project they manage, excluding their own entries (already on the "own" tab).
+ * "own" tab: only this employee's own logged entries, whatever project they are in. That holds for HR too (scope "all"): their "My Timesheets"
+ * is the hours they logged themselves, not the company's. "team" tab: read-only oversight of every entry logged against a task in a project
+ * they manage, excluding their own entries (already on the "own" tab); a scope-"all" viewer sees everything there.
+ * A login with no employee record (the Super Admin) has no entries of its own, so it keeps seeing every entry in its single view.
  */
 function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
-  if (ctx.scope === 'all') return query;
+  if (ctx.scope === 'all' && (view === 'team' || ctx.employeeId === null)) return query;
   const employeeId = ctx.employeeId ?? -1;
   if (view === 'team') {
     return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = tk.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager')).whereNot('t.employee_id', employeeId);
