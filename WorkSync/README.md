@@ -40,7 +40,6 @@ WorkSync/
 │   │   ├── services/http/    # axios client, ApiError, endpoints
 │   │   ├── lib/              # cn(), queryClient
 │   │   ├── utils/            # pure functions (date, string, url …)
-│   │   ├── helpers/          # app-aware helpers (filters, table, form errors …)
 │   │   ├── constants/  config/  types/  styles/  assets/
 │   └── tests/                # setup/, unit/
 │
@@ -56,11 +55,11 @@ WorkSync/
 │   │   ├── database/         # migrations/, seeders/
 │   │   ├── types/            # shared TS types (user, auth, express augmentation)
 │   │   ├── utils/            # AppError, cookie options …
-│   │   ├── constants/  docs/
+│   │   ├── constants/
 │   │   ├── app.ts            # builds the Express app (used by tests)
 │   │   └── server.ts         # starts the server + graceful shutdown
 │   ├── tests/                # unit/, integration/, fixtures/, helpers/
-│   ├── logs/  scripts/
+│   ├── scripts/              # storage check / migrate
 │   └── knexfile.ts
 │
 └── docker-compose.yml        # optional local PostgreSQL

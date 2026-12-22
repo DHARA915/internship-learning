@@ -15,9 +15,7 @@ coverage/
 **/uploads/*
 !**/uploads/.gitkeep
 
-# Logs (keep the folder)
-logs/*
-!logs/.gitkeep
+# Logs
 *.log
 
 # OS / editor
