@@ -52,9 +52,10 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
   const employees = useProjectMemberCandidates(true);
   const { employeeId } = usePermission();
   // The assignee must be one of that project's own members (manager or plain) — never the whole company — and never the project's own
-  // manager assigning the task to themselves: a task is delegated to someone else, not kept by its creator.
+  // manager assigning the task to themselves: a task is delegated to someone else, not kept by its creator. (An assignee editing the task they
+  // already hold keeps themselves in the list.)
   const projectMemberIds = useMemo(() => new Set([...(project.data?.manager_ids ?? []), ...(project.data?.member_ids ?? [])]), [project.data]);
-  const employeeOptions = employees.filter((employee) => projectMemberIds.has(employee.id) && employee.id !== employeeId).map((employee) => ({ value: String(employee.id), label: employee.name }));
+  const employeeOptions = employees.filter((employee) => projectMemberIds.has(employee.id) && (employee.id !== employeeId || employee.id === editing?.assignee_id)).map((employee) => ({ value: String(employee.id), label: employee.name }));
 
   const submit = handleSubmit((values) => {
     const base = {

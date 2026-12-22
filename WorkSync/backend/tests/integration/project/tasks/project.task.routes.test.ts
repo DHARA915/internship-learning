@@ -248,6 +248,34 @@ describe('Tasks: only the project\'s own manager fully creates, edits or deletes
     expect(tasks.remove).not.toHaveBeenCalled();
   });
 
+  it('a manager-type assignee (holds the create key) edits and deletes the task assigned to them, even without managing its project', async () => {
+    projects.isManager.mockResolvedValue(false);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
+    projects.employeesExist.mockResolvedValue(new Set([7]));
+    const agent = await ownScope(VIEW, CREATE, EDIT, DELETE);
+    const row = (await agent.get('/api/project/tasks/1')).body;
+    expect(row.can).toEqual({ edit: true, delete: true });
+    // Keeping the task with themselves is not "assigning it to yourself".
+    expect((await agent.put('/api/project/tasks/1').send({ ...EDIT_FORM, assignee_id: 7 })).status).toBe(200);
+    expect((await agent.get('/api/project/tasks/1/usage')).status).toBe(200);
+    expect((await agent.delete('/api/project/tasks/1')).status).toBe(200);
+    expect(tasks.update).toHaveBeenCalled();
+    expect(tasks.remove).toHaveBeenCalledWith(1);
+  });
+
+  it('an assignee without the create key (a plain employee) and a manager-type viewer of someone else\'s task still cannot fully edit or delete', async () => {
+    projects.isManager.mockResolvedValue(false);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
+    const employee = await ownScope(VIEW, EDIT);
+    expect((await employee.get('/api/project/tasks/1')).body.can).toEqual({ edit: false, delete: false });
+    expect((await employee.put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(403);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 3 });
+    const manager = await ownScope(VIEW, CREATE, EDIT, DELETE);
+    expect((await manager.delete('/api/project/tasks/1')).status).toBe(403);
+    expect(tasks.update).not.toHaveBeenCalled();
+    expect(tasks.remove).not.toHaveBeenCalled();
+  });
+
   it('that task\'s own assignee may still move its status, even without being the project\'s manager', async () => {
     projects.isManager.mockResolvedValue(false);
     tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
