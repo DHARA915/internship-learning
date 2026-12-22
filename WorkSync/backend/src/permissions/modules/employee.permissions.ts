@@ -34,7 +34,6 @@ feature('Work Schedules', 'shift_roster', 'Shift Roster', ['view', 'edit', 'expo
 feature('Policies & Discipline', 'policy', 'Policies', ['view', 'create', 'edit', 'publish', 'delete']);
 feature('Policies & Discipline', 'faq', 'FAQ (and Settings → FAQ Tags)', CRUD);
 feature('Policies & Discipline', 'disciplinary_action', 'Disciplinary Actions', ['view', 'create', 'edit', 'delete', 'login_block']);
-feature('Policies & Discipline', 'penalty', 'Penalty', CRUD);
 for (const [featureKey, label] of Object.values(CONFIG_FEATURES)) feature('Configuration', featureKey, label, CRUD);
 
 /** Typed keys used by routes and services, e.g. EMPLOYEE_KEYS.shiftRequest.approve → 'employee.shift_request.approve'. */
@@ -93,7 +92,7 @@ export const employeePermissions: ModuleDef<typeof EMPLOYEE_KEYS> = {
         ...keysOf('work_type_request', ['view', 'create', 'edit', 'delete']),
         ...keysOf('document_request', ['view', 'upload']),
         ...keysOf('rotating_shift', ['view']), ...keysOf('rotating_work_type', ['view']), ...keysOf('shift_roster', ['view']),
-        ...keysOf('disciplinary_action', ['view']), ...keysOf('penalty', ['view']),
+        ...keysOf('disciplinary_action', ['view']),
       ]),
       ...grant('all', [EMPLOYEE_KEYS.orgChart.view, EMPLOYEE_KEYS.policy.view, EMPLOYEE_KEYS.faq.view]),
     },
@@ -104,7 +103,7 @@ export const employeePermissions: ModuleDef<typeof EMPLOYEE_KEYS> = {
       ...keysOf('shift_allocation', ['view', 'approve']),
       ...keysOf('work_type_request', ['view', 'approve']),
       ...keysOf('rotating_shift'), ...keysOf('rotating_work_type'), ...keysOf('shift_roster', ['view', 'edit']),
-      ...keysOf('disciplinary_action'), ...keysOf('penalty', ['view']),
+      ...keysOf('disciplinary_action'),
     ]),
     // HR staff: creates and edits employees, handles requests, documents and schedules; sees Configuration.
     hr_executive: grant('all', [
@@ -118,7 +117,7 @@ export const employeePermissions: ModuleDef<typeof EMPLOYEE_KEYS> = {
       ...keysOf('rotating_work_type', ['view', 'create', 'edit']),
       ...keysOf('shift_roster', ['view', 'edit', 'export']),
       ...keysOf('policy', ['view', 'create', 'edit']), ...keysOf('faq'),
-      ...keysOf('disciplinary_action'), ...keysOf('penalty', ['view', 'create']),
+      ...keysOf('disciplinary_action'),
       ...CONFIGURATION.flatMap((featureKey) => keysOf(featureKey, ['view'])),
     ]),
     // Head of HR: everything in the module, including deletes and Configuration.
@@ -126,7 +125,7 @@ export const employeePermissions: ModuleDef<typeof EMPLOYEE_KEYS> = {
       ...keysOf('employee'), ...keysOf('note'), ...keysOf('document'),
       ...keysOf('shift_request'), ...keysOf('shift_allocation'), ...keysOf('work_type_request'),
       ...keysOf('document_request', ['view', 'create', 'edit', 'delete', 'approve']), ...keysOf('rotating_shift'), ...keysOf('rotating_work_type'),
-      ...keysOf('shift_roster'), ...keysOf('policy'), ...keysOf('disciplinary_action'), ...keysOf('penalty'),
+      ...keysOf('shift_roster'), ...keysOf('policy'), ...keysOf('disciplinary_action'),
       ...CONFIGURATION.flatMap((featureKey) => keysOf(featureKey)),
     ]),
   },

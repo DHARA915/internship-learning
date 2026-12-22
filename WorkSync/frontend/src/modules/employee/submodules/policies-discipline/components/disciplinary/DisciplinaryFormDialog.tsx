@@ -36,7 +36,7 @@ interface Props { target: DisciplinaryFormTarget; onClose: () => void }
 
 /**
  * Horilla "Take An Action" / "Duplicate" / "Edit Action": Employees (with the Filter picker), Action (with Create Action),
- * Description, Unit in + Days or Hours for a suspension, Start date and one Attachment.
+ * Description, Unit in + Days or Hours for a suspension, Date and one Attachment.
  */
 export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const { can } = usePermission();
@@ -141,7 +141,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
               {suspension && values.unit_in === 'days' && <ControlledField control={control} name="days" type="number" id="da-days" label="Days" required min={1} step={1} />}
               {suspension && values.unit_in === 'hours' && <ControlledField control={control} name="hours" type="text" id="da-hours" label="Hours" required maxLength={6} placeholder="00:00" />}
 
-              <ControlledField control={control} name="start_date" type="date" id="da-start" label="Start date" required />
+              <ControlledField control={control} name="start_date" type="date" id="da-start" label="Date" required />
 
               <Controller control={control} name="attachment" render={({ field, fieldState }) => (
                 <FieldWrapper id="da-attachment" label="Attachment" error={fieldState.error?.message}>

@@ -1,6 +1,6 @@
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
 
-export type PolicyTab = 'policies' | 'faq' | 'disciplinary-actions' | 'penalty';
+export type PolicyTab = 'policies' | 'faq' | 'disciplinary-actions';
 
 export interface PolicyTabConfig {
   value: PolicyTab;
@@ -15,12 +15,11 @@ export interface PolicyTabConfig {
 /** Search box of the tab toolbars: Horilla's smaller 240×34 (the colours come from SearchInput). */
 export const TOOLBAR_SEARCH_CLASS = 'h-[34px] sm:w-[240px]';
 
-/** Horilla Employee → Policies & Discipline, in Horilla's order. Each tab is built one at a time. */
+/** Horilla Employee → Policies & Discipline, in Horilla's order. */
 export const POLICY_TABS: PolicyTabConfig[] = [
   { value: 'policies', label: 'Policies', title: 'Policies', permission: P.policy.view },
   { value: 'faq', label: 'FAQ', title: 'FAQ Categories', permission: P.faq.view },
   { value: 'disciplinary-actions', label: 'Disciplinary Actions', title: 'Disciplinary Actions', permission: P.disciplinaryAction.view },
-  { value: 'penalty', label: 'Penalty', title: 'Penalties', permission: P.penalty.view },
 ];
 
 /** Any of the tabs opens the page. */

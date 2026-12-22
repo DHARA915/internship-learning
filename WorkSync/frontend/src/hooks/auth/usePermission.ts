@@ -101,7 +101,6 @@ export const PERMISSIONS = {
   attendanceRequest: {
     view: 'attendance.request.view', create: 'attendance.request.create', edit: 'attendance.request.edit', delete: 'attendance.request.delete', approve: 'attendance.request.approve',
   },
-  penalty: { view: 'employee.penalty.view', create: 'employee.penalty.create', edit: 'employee.penalty.edit', delete: 'employee.penalty.delete' },
   contract: {
     view: 'payroll.contract.view', create: 'payroll.contract.create', edit: 'payroll.contract.edit',
     delete: 'payroll.contract.delete', export: 'payroll.contract.export',

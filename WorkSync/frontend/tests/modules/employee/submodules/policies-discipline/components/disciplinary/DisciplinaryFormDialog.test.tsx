@@ -53,6 +53,15 @@ describe('Disciplinary action form', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('the day of the action is called Date, and it is required', async () => {
+    render(<DisciplinaryFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    expect(screen.queryByLabelText(/Start date/i)).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText(/^Date/));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Date is required')).toBeInTheDocument();
+    expect(state.save).not.toHaveBeenCalled();
+  });
+
   it('a suspension asks for its length: whole days from 1, or hours as HH:MM above 00:00', async () => {
     render(<DisciplinaryFormDialog target={{ mode: 'create' }} onClose={onClose} />);
     await fill('Suspension');

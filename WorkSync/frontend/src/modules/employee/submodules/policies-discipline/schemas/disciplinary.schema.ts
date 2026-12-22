@@ -3,14 +3,14 @@ import { z } from 'zod';
 export const DESCRIPTION_MAX = 255;
 
 /**
- * Horilla "Take An Action": Employees, Action, Description, Start date and, for a suspension, its length in whole days or in hours (HH:MM).
+ * Horilla "Take An Action": Employees, Action, Description, Date and, for a suspension, its length in whole days or in hours (HH:MM).
  * One attachment (a new file, or the saved one kept) rides along with the form.
  */
 export const disciplinarySchema = (suspension: boolean) => z.object({
   employee_ids: z.array(z.string()).min(1, 'Choose at least one employee'),
   action_type_id: z.string().min(1, 'Action is required'),
   description: z.string().trim().min(1, 'Description is required'),
-  start_date: z.string().min(1, 'Start date is required'),
+  start_date: z.string().min(1, 'Date is required'),
   unit_in: z.enum(['days', 'hours']),
   days: z.string(),
   hours: z.string(),
