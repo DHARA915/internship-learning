@@ -255,6 +255,19 @@ describe('Tasks: only the project\'s own manager fully creates, edits or deletes
     expect(tasks.remove).not.toHaveBeenCalled();
   });
 
+  it('a plain employee cannot edit the task assigned to them, nor a manager delete a task in a project they do not manage', async () => {
+    projects.isManager.mockResolvedValue(false);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
+    const employee = await ownScope(VIEW, EDIT);
+    expect((await employee.get('/api/project/tasks/1')).body.can).toEqual({ edit: false, delete: false });
+    expect((await employee.put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(403);
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 3 });
+    const manager = await ownScope(VIEW, CREATE, EDIT, DELETE);
+    expect((await manager.delete('/api/project/tasks/1')).status).toBe(403);
+    expect(tasks.update).not.toHaveBeenCalled();
+    expect(tasks.remove).not.toHaveBeenCalled();
+  });
+
   it('that task\'s own assignee may still move its status, even without being the project\'s manager', async () => {
     projects.isManager.mockResolvedValue(false);
     tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 });
