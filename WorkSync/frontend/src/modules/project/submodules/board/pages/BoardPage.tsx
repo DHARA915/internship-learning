@@ -30,7 +30,7 @@ const COLUMNS = Object.keys(TASK_STATUS) as TaskStatus[];
 export default function BoardPage() {
   useDocumentTitle('Board');
   useLiveRefresh(LIVE_TOPICS.project, queryKeys.project.all);
-  const { can, isSuperAdmin, employeeId } = usePermission();
+  const { can, scopeOf, isSuperAdmin, employeeId } = usePermission();
   const canEdit = can(P.task.edit);
   const canDelete = can(P.task.delete);
   // Standard practice: the task's own manager edits its fields, but moving its status (dragging it, or "Move to ...") is its own
@@ -48,8 +48,9 @@ export default function BoardPage() {
   }, [projectId, rows, setProjectId]);
   const projectOptions = rows.map((project) => ({ value: String(project.id), label: project.title }));
   const selectedProject = rows.find((project) => project.id === projectId);
-  // The project's own manager sees every task on the board; a plain member sees only what is assigned to them.
-  const boardView = selectedProject?.can.edit ? 'team' : 'own';
+  // The project's own manager (and HR, who may view everything) sees every task on the board; a plain member sees only what is assigned to them.
+  const managesProject = !!selectedProject?.can.edit;
+  const boardView = managesProject || scopeOf(P.task.view) === 'all' ? 'team' : 'own';
 
   const tasks = useTasks({ project_id: projectId ?? undefined, view: boardView, page: 1, per_page: 100 }, projectId !== null && can(P.task.view));
   const mutations = useTaskMutations();
@@ -97,8 +98,8 @@ export default function BoardPage() {
                 options={projectOptions} clearable={false} onChange={(value) => setProjectId(value ? Number(value) : null)} />
             </div>
             {selectedProject && (
-              <Badge tone={boardView === 'team' ? 'primary' : 'neutral'} className="mb-[9px]">
-                {boardView === 'team' ? 'You manage this project' : 'Your tasks only'}
+              <Badge tone={managesProject ? 'primary' : 'neutral'} className="mb-[9px]">
+                {managesProject ? 'You manage this project' : 'Your tasks only'}
               </Badge>
             )}
           </div>

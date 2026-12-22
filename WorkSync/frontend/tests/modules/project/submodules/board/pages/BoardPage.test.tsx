@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   moveStatus: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown,
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin, employeeId: state.employeeId }),
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, isSuperAdmin: state.isSuperAdmin, employeeId: state.employeeId }),
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('@/hooks/queries/project/useProjects', () => ({
@@ -78,9 +78,17 @@ describe('BoardPage', () => {
 
   it('asks for the "own" view and shows "Your tasks only" for a project the viewer only belongs to', () => {
     state.projects = [{ id: 9, title: 'Website Redesign', can: { edit: false, delete: false } }];
+    state.grants = { ...state.grants, 'project.task.view': 'own' };
     render(<BoardPage />);
     expect(state.taskView).toBe('own');
     expect(screen.getByText('Your tasks only')).toBeInTheDocument();
+  });
+
+  it('HR, who may view every task, still sees the whole board of a project they do not manage', () => {
+    state.projects = [{ id: 9, title: 'Website Redesign', can: { edit: false, delete: false } }];
+    state.grants = { ...state.grants, 'project.task.view': 'all' };
+    render(<BoardPage />);
+    expect(state.taskView).toBe('team');
   });
 
   it('searches a column\'s own tasks by title', async () => {

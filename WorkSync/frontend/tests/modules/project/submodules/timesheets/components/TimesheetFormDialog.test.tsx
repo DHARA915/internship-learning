@@ -7,12 +7,13 @@ import { ApiError } from '@/services/http/apiError';
 import { TimesheetFormDialog } from '@/modules/project/submodules/timesheets/components/TimesheetFormDialog';
 import type { Timesheet } from '@/modules/project';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn() }));
+const state = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), asked: vi.fn(), tasks: [] as object[] }));
+vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ employeeId: 3 }) }));
 vi.mock('@/hooks/queries/project/useTimesheets', () => ({
   useTimesheetMutations: () => ({ create: { mutate: state.create, isPending: false }, update: { mutate: state.update, isPending: false } }),
 }));
 vi.mock('@/hooks/queries/project/useTasks', () => ({
-  useTasks: () => ({ data: { data: [{ id: 5, title: 'Design the homepage', project_title: 'Website Redesign' }], total: 1, page: 1, per_page: 100 }, isPending: false }),
+  useTasks: (params: unknown) => { state.asked(params); return { data: { data: state.tasks, total: state.tasks.length, page: 1, per_page: 100 }, isPending: false }; },
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -23,7 +24,7 @@ const TIMESHEET: Timesheet = {
   employee_id: 3, employee_name: 'Hannah Kim', date: '2027-02-15', hours: 4, note: 'Wireframes', created_at: '', can: { edit: true, delete: true },
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); state.tasks = [{ id: 5, title: 'Design the homepage', project_title: 'Website Redesign' }]; });
 
 describe('Log time', () => {
   it('defaults the date to today, and shows what is missing under the other fields', async () => {
@@ -34,6 +35,13 @@ describe('Log time', () => {
     expect(await screen.findByText('Choose the task this time was spent on')).toBeInTheDocument();
     expect(await screen.findByText('Enter the hours')).toBeInTheDocument();
     expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('asks only for the viewer\'s own tasks, and says so when there are none', () => {
+    state.tasks = [];
+    render(<TimesheetFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    expect(state.asked).toHaveBeenLastCalledWith(expect.objectContaining({ assignee_id: 3 }));
+    expect(screen.getByPlaceholderText('No task is assigned to you yet')).toBeInTheDocument();
   });
 
   it('offers the tasks and sends the exact payload', async () => {

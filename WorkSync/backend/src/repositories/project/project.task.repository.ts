@@ -18,10 +18,11 @@ function base() {
 /**
  * "own" tab: only tasks assigned to this employee, wherever the project (an assignee's own scope). "team" tab: every task of a project
  * they manage assigned to someone else — not their own (already on the "own" tab) — for a project's own manager to triage and assign
- * work. HR's "all" scope reaches every task company-wide regardless of the tab.
+ * work. With "all" scope (HR) the "team" tab is every task in the company; a viewer with no employee record has no tasks of their own, so
+ * they get every task on either tab.
  */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
-  if (ctx.scope === 'all') return query;
+export function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
+  if (ctx.scope === 'all' && (view === 'team' || ctx.employeeId === null)) return query;
   const employeeId = ctx.employeeId ?? -1;
   if (view === 'team') {
     return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = t.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager'))

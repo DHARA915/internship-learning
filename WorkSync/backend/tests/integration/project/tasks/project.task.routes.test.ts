@@ -108,6 +108,13 @@ describe('Tasks: who may do what', () => {
     expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'team' }));
   });
 
+  it('HR asks for one tab at a time; the Super Admin\'s single list is always everything', async () => {
+    await (await allScope(VIEW)).get('/api/project/tasks?view=own');
+    expect(tasks.list).toHaveBeenLastCalledWith({ scope: 'all', employeeId: 7 }, expect.objectContaining({ view: 'own' }));
+    await (await allScope()).get('/api/project/tasks?view=own');
+    expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'team' }));
+  });
+
   it('a search reaches the list — the repository matches it against the title or the assignee\'s name', async () => {
     await (await allScope(VIEW)).get('/api/project/tasks?search=homepage');
     expect(tasks.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ search: 'homepage' }));
@@ -262,6 +269,29 @@ describe('Tasks: only the project\'s own manager fully creates, edits or deletes
     const res = await (await allScope(EDIT)).put('/api/project/tasks/1/status').send({ status: 'in_progress' });
     expect(res.status).toBe(403);
     expect(tasks.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it('a manager never edits, deletes or restructures a task assigned to themselves, but still moves it and ticks its steps', async () => {
+    tasks.findById.mockResolvedValue({ ...TASK, assignee_id: 7 }); // the signed-in actor, who also manages the project
+    const agent = await ownScope(VIEW, EDIT, DELETE);
+    expect((await agent.get('/api/project/tasks/1')).body.can).toEqual({ edit: false, delete: false });
+    const edited = await agent.put('/api/project/tasks/1').send(EDIT_FORM);
+    expect(edited.status).toBe(403);
+    expect(edited.body.message).toMatch(/assigned to you/);
+    expect((await agent.delete('/api/project/tasks/1')).status).toBe(403);
+    expect((await agent.get('/api/project/tasks/1/usage')).status).toBe(403);
+    expect((await agent.post('/api/project/tasks/1/subtasks').send({ title: 'New step' })).status).toBe(403);
+    expect((await agent.delete('/api/project/tasks/subtasks/1')).status).toBe(403);
+    for (const write of [tasks.update, tasks.remove, tasks.createSubtask, tasks.removeSubtask]) expect(write).not.toHaveBeenCalled();
+    expect((await agent.put('/api/project/tasks/1/status').send({ status: 'in_progress' })).status).toBe(200);
+    expect((await agent.put('/api/project/tasks/subtasks/1').send({ is_done: true })).status).toBe(200);
+  });
+
+  it('the same manager still edits and deletes the tasks of others in that project', async () => {
+    const agent = await ownScope(VIEW, EDIT, DELETE);
+    expect((await agent.get('/api/project/tasks/1')).body.can).toEqual({ edit: true, delete: true });
+    expect((await agent.put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(200);
+    expect((await agent.delete('/api/project/tasks/1')).status).toBe(200);
   });
 
   it('the Super Admin bypasses the manager check', async () => {

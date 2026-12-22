@@ -29,15 +29,15 @@ type TimesheetView = 'own' | 'team';
 const TAB_LABEL: Record<TimesheetView, string> = { own: 'My Timesheets', team: 'Team' };
 
 /**
- * Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself; a manager's Team tab adds their
- * project's, read only). Inside an employee's own profile (`employeeId` given — the Timesheet tab only ever shows there, never on
+ * Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself, for HR too; a manager's Team tab adds
+ * their project's and HR's the whole company's, read only). Inside an employee's own profile (`employeeId` given — the Timesheet tab only ever shows there, never on
  * someone else's profile) it works exactly like this page's own "My Timesheets": no tab split, full Log Time / Edit / Delete.
  */
 export default function TimesheetsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
   useDocumentTitle('Timesheets');
   const embedded = profileOf !== undefined;
   const listKey = embedded ? `project.timesheets.profile.${profileOf}` : 'project.timesheets';
-  const { can, isSuperAdmin } = usePermission();
+  const { can, scopeOf, isSuperAdmin } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(listKey, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(listKey, search);
@@ -48,9 +48,8 @@ export default function TimesheetsPage({ employeeId: profileOf }: { employeeId?:
   const mutations = useTimesheetMutations();
   const usage = useTimesheetUsage(deleting?.id ?? null);
 
-  // Anyone who may manage a project (a reporting manager or HR) gets a second "Team" tab: every entry logged in a project they manage,
-  // read only. The Super Admin already sees everything in one place, and the profile's own Timesheet tab is always just "own".
-  const views: TimesheetView[] = embedded ? ['own'] : (!isSuperAdmin && can(P.project.create) ? ['own', 'team'] : ['own']);
+  // Anyone who may manage a project (a reporting manager or HR), or may view everyone's hours, gets a second "Team" tab, read only. The Super Admin already sees everything in one place, and the profile's own Timesheet tab is always just "own".
+  const views: TimesheetView[] = embedded ? ['own'] : (!isSuperAdmin && (can(P.project.create) || scopeOf(P.timesheet.view) === 'all') ? ['own', 'team'] : ['own']);
   const [chosenView, setChosenView] = useListValue<TimesheetView>(listKey, 'tab', 'own');
   const view = views.includes(chosenView) ? chosenView : 'own';
 
@@ -59,7 +58,8 @@ export default function TimesheetsPage({ employeeId: profileOf }: { employeeId?:
     date_from: filters.date_from || undefined, date_to: filters.date_to || undefined, view, page: list.page, per_page: list.perPage,
   }, can(P.timesheet.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
-  const tasks = useTasks({ page: 1, per_page: 100 }, can(P.task.view));
+  // The Filter's Task list: HR may filter by any task, everyone else by their own.
+  const tasks = useTasks({ view: scopeOf(P.task.view) === 'all' ? 'team' : 'own', page: 1, per_page: 100 }, can(P.task.view));
   const sections = useMemo(
     () => timesheetFilterSections(
       (projects.data?.data ?? []).map((project) => ({ value: String(project.id), label: project.title })),

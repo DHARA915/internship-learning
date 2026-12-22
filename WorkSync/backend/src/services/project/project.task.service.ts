@@ -49,22 +49,35 @@ async function checkAssignee(projectId: number, assigneeId: number | null, actor
   }
 }
 
-/** Row flags: full edit/delete only for the task's own project manager; every project member may still move its status. */
+/** A task is delegated work: the person it is assigned to does it, and never edits or deletes it, not even when they manage its project. */
+const isAssignedTo = (access: ResolvedAccess, task: Task) => !access.all && task.assignee_id !== null && task.assignee_id === access.employeeId;
+
+/** Changing what a task is (its fields, its steps, deleting it): its project's manager, unless the task is assigned to them. */
+async function assertCanManage(access: ResolvedAccess, task: Task): Promise<void> {
+  if (isAssignedTo(access, task)) {
+    throw AppError.forbidden('This task is assigned to you, so you can\'t edit or delete it. You can change its status and tick its subtasks; ask an admin if the task itself needs changing.');
+  }
+  await assertIsManagerOf(access, task.project_id, 'this task');
+}
+
+/** Row flags: full edit/delete only for the task's own project manager, never for its assignee, who only moves its status. */
 async function withCan(access: ResolvedAccess, task: Task): Promise<Task & { can: { edit: boolean; delete: boolean } }> {
-  const manager = await isManagerOf(access, task.project_id);
-  return { ...task, can: { edit: manager, delete: manager } };
+  const manages = !isAssignedTo(access, task) && (await isManagerOf(access, task.project_id));
+  return { ...task, can: { edit: manages, delete: manages } };
 }
 
 /**
- * Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. "My Tasks" (own) is assignee-scoped: a
- * plain member only ever reaches tasks assigned to them, anywhere — they view it and move its status (the Board's drag, or "Move to ...")
+ * Project → Tasks: one piece of work inside a project, moved between the Board's fixed columns. "My Tasks" (own) is assignee-scoped for every
+ * role, HR included: a plain member only ever reaches tasks assigned to them, anywhere — they view it and move its status (the Board's drag, or "Move to ...")
  * through the separate `updateStatus`, never the full edit/delete. "Team Tasks" (team) is a project's own manager's view: every task of a
- * project they manage, whoever it is assigned to — only they fully create, edit or delete a task (see `assertIsManagerOf`).
+ * project they manage, whoever it is assigned to — only they fully create, edit or delete a task (see `assertCanManage`: not the ones
+ * assigned to themselves).
  */
 export const taskService = {
   async list(access: ResolvedAccess, query: TaskQuery) {
     const ctx = accessService.require(access, keys.view);
-    const { rows, total } = await repo.list(ctx, query);
+    // The Super Admin has one list with no tabs: everything.
+    const { rows, total } = await repo.list(ctx, access.all ? { ...query, view: 'team' } : query);
     const data = await Promise.all(rows.map((row) => withCan(access, row)));
     return { data, total, page: query.page, per_page: query.per_page };
   },
@@ -92,7 +105,7 @@ export const taskService = {
   async update(actor: Actor, id: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     const task = await findOr404(id, ctx);
-    await assertIsManagerOf(actor.access, task.project_id, 'this task');
+    await assertCanManage(actor.access, task);
     const input = taskUpdateSchema.parse(body);
     const dueDateProblem = pastDateProblem('due date', input.due_date, task.due_date);
     if (dueDateProblem) throw invalid({ due_date: dueDateProblem });
@@ -129,7 +142,7 @@ export const taskService = {
   async usage(access: ResolvedAccess, id: number): Promise<DeleteUsage> {
     const ctx = accessService.require(access, keys.delete);
     const task = await findOr404(id, ctx);
-    await assertIsManagerOf(access, task.project_id, 'this task');
+    await assertCanManage(access, task);
     const usage = await repo.usage(id);
     return {
       record_label: task.title, blocked: [],
@@ -143,7 +156,7 @@ export const taskService = {
   async remove(actor: Actor, id: number) {
     const ctx = accessService.require(actor.access, keys.delete);
     const task = await findOr404(id, ctx);
-    await assertIsManagerOf(actor.access, task.project_id, 'this task');
+    await assertCanManage(actor.access, task);
     await repo.remove(id);
     await audit(actor, 'task', 'delete', id, { title: task.title });
     projectChanged();
@@ -157,11 +170,11 @@ export const taskService = {
     return repo.listSubtasks(taskId);
   },
 
-  /** Adding or removing a subtask needs the task's own project manager; any project member reaching the task may still toggle one. */
+  /** Adding or removing a subtask is changing the task, so it follows the same rule; its assignee only ticks them. */
   async addSubtask(actor: Actor, taskId: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
     const task = await findOr404(taskId, ctx);
-    await assertIsManagerOf(actor.access, task.project_id, 'this task');
+    await assertCanManage(actor.access, task);
     const input = subtaskCreateSchema.parse(body);
     const id = await repo.createSubtask(taskId, input.title);
     await audit(actor, 'subtask', 'create', id, { task_id: taskId });
@@ -184,7 +197,7 @@ export const taskService = {
       const canToggle = actor.access.all || isAssignee || (task.assignee_id === null && (await isManagerOf(actor.access, task.project_id)));
       if (!canToggle) throw AppError.forbidden('Only this task\'s own assignee can check or uncheck its subtasks.');
     }
-    if (input.title !== undefined) await assertIsManagerOf(actor.access, task.project_id, 'this task');
+    if (input.title !== undefined) await assertCanManage(actor.access, task);
     await repo.updateSubtask(id, input);
     await audit(actor, 'subtask', 'update', id, { task_id: subtask.task_id });
     projectChanged();
@@ -195,7 +208,7 @@ export const taskService = {
     const ctx = accessService.require(actor.access, keys.edit);
     const subtask = await findSubtaskOr404(id);
     const task = await findOr404(subtask.task_id, ctx);
-    await assertIsManagerOf(actor.access, task.project_id, 'this task');
+    await assertCanManage(actor.access, task);
     await repo.removeSubtask(id);
     await audit(actor, 'subtask', 'delete', id, { task_id: subtask.task_id });
     projectChanged();

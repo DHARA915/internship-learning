@@ -8,7 +8,7 @@ import type { Timesheet } from '@/modules/project/submodules/timesheets/types/ti
 
 const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, isSuperAdmin: false, rows: [] as Timesheet[], list: vi.fn(), remove: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin }),
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, isSuperAdmin: state.isSuperAdmin }),
 }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
 vi.mock('@/hooks/queries/project/useTimesheets', () => ({
@@ -92,6 +92,16 @@ describe('Timesheets list', () => {
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'own' }));
     await userEvent.click(screen.getByRole('tab', { name: /Team/ }));
     expect(state.list).toHaveBeenLastCalledWith(expect.objectContaining({ view: 'team' }));
+  });
+
+  it('whoever may view everyone\'s hours keeps the Team tab, even without managing projects; "own" alone has no tabs', () => {
+    state.grants = { ...MANAGER };
+    const { unmount } = render(<TimesheetsPage />);
+    expect(screen.getByRole('tab', { name: /Team/ })).toBeInTheDocument();
+    unmount();
+    state.grants = { ...MANAGER, 'project.timesheet.view': 'own' };
+    render(<TimesheetsPage />);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
   it('the Super Admin has no tab split', () => {

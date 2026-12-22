@@ -34,12 +34,12 @@ const TAB_LABEL: Record<TaskView, string> = { own: 'My Tasks', team: 'Team Tasks
 
 /**
  * Project → Tasks: "My Tasks" is assignee-scoped (only tasks assigned to the viewer, wherever the project); a project's own manager (or
- * HR) also gets a "Team Tasks" tab, every task of the projects they manage, whoever it is assigned to — where Create Task lives, since
- * creating needs that same manager relationship.
+ * HR) also gets a "Team Tasks" tab, every task of the projects they manage (HR: every task in the company), whoever it is assigned to —
+ * where Create Task lives, since creating needs that same manager relationship. Nobody edits or deletes a task assigned to themselves.
  */
 export default function TasksPage() {
   useDocumentTitle('Tasks');
-  const { can, isSuperAdmin, employeeId } = usePermission();
+  const { can, scopeOf, isSuperAdmin, employeeId } = usePermission();
   const [searchText, setSearchText] = useListValue<string>(LIST_KEY, 'search', '');
   const search = useDebounce(searchText.trim(), 300);
   const list = useListFilters(LIST_KEY, search);
@@ -51,9 +51,9 @@ export default function TasksPage() {
   const mutations = useTaskMutations();
   const usage = useTaskUsage(deleting?.id ?? null);
 
-  // Only someone who may manage a project's tasks at all (a reporting manager or HR) gets the Team tab; the Super Admin
+  // Only someone who may manage a project's tasks at all (a reporting manager or HR), or view everyone's, gets the Team tab; the Super Admin
   // already sees and manages everything in one place and gets no tab split at all.
-  const views: TaskView[] = !isSuperAdmin && can(P.task.create) ? ['own', 'team'] : ['own'];
+  const views: TaskView[] = !isSuperAdmin && (can(P.task.create) || scopeOf(P.task.view) === 'all') ? ['own', 'team'] : ['own'];
   const [chosenView, setChosenView] = useListValue<TaskView>(LIST_KEY, 'tab', 'own');
   const view = views.includes(chosenView) ? chosenView : 'own';
 

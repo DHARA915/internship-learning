@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FormField, setServerErrors } from '@/components/common/form-field';
+import { usePermission } from '@/hooks/auth/usePermission';
 import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { useTasks } from '@/hooks/queries/project/useTasks';
 import { useTimesheetMutations } from '@/hooks/queries/project/useTimesheets';
@@ -35,7 +36,9 @@ function Body({ target, onClose }: { target: NonNullable<TimesheetFormTarget>; o
 
   const mutations = useTimesheetMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
-  const tasks = useTasks({ page: 1, per_page: 100 }, !editing);
+  // Only the viewer's own tasks, whatever their role: nobody logs time on someone else's task.
+  const { employeeId } = usePermission();
+  const tasks = useTasks({ assignee_id: employeeId ?? undefined, page: 1, per_page: 100 }, !editing);
   const taskOptions = (tasks.data?.data ?? []).map((task) => ({ value: String(task.id), label: `${task.project_title} — ${task.title}` }));
 
   const submit = handleSubmit((values) => {
@@ -54,7 +57,7 @@ function Body({ target, onClose }: { target: NonNullable<TimesheetFormTarget>; o
             helperText="A timesheet entry's task cannot be changed." />
         ) : (
           <ControlledField control={control} name="task_id" type="select" label="Task" required options={taskOptions} className="sm:col-span-2"
-            placeholder={tasks.isPending ? 'Loading tasks…' : 'Select the task this time was spent on'} />
+            placeholder={tasks.isPending ? 'Loading tasks…' : taskOptions.length ? 'Select the task this time was spent on' : 'No task is assigned to you yet'} />
         )}
         <ControlledField control={control} name="date" type="date" label="Date" required />
         <ControlledField control={control} name="hours" type="number" label="Hours" required min={0.5} max={24} step={0.5} placeholder="e.g. 4" />

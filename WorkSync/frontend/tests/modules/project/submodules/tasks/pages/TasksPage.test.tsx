@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   grants: {} as Record<string, string>, isSuperAdmin: false, employeeId: 7 as number | null, rows: [] as Task[], list: vi.fn(), remove: vi.fn(), moveStatus: vi.fn(), live: vi.fn(), usage: undefined as unknown, subtasks: [] as unknown[],
 }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, isSuperAdmin: state.isSuperAdmin, employeeId: state.employeeId }),
+  ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null, isSuperAdmin: state.isSuperAdmin, employeeId: state.employeeId }),
 }));
 vi.mock('@/hooks/queries/project/useTasks', () => ({
   useTasks: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -61,6 +61,7 @@ describe('Tasks list', () => {
   });
 
   it('has Create Task only on the Team Tasks tab, and only with the create permission', async () => {
+    state.grants = { ...MANAGER, 'project.task.view': 'own' };
     const { unmount } = render(<TasksPage />);
     expect(screen.queryByRole('tab', { name: /Team Tasks/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Create Task/ })).not.toBeInTheDocument();
@@ -70,6 +71,12 @@ describe('Tasks list', () => {
     expect(screen.queryByRole('button', { name: /Create Task/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: /Team Tasks/ }));
     expect(screen.getByRole('button', { name: /Create Task/ })).toBeInTheDocument();
+  });
+
+  it('whoever may view every task has the Team Tasks tab, but no Create Task without that permission', async () => {
+    render(<TasksPage />); // view "all", no create
+    await userEvent.click(screen.getByRole('tab', { name: /Team Tasks/ }));
+    expect(screen.queryByRole('button', { name: /Create Task/ })).not.toBeInTheDocument();
   });
 
   it('asks the server for "own" by default, and "team" once the Team Tasks tab is chosen', async () => {
@@ -110,6 +117,16 @@ describe('Tasks list', () => {
     render(<TasksPage />);
     expect(screen.getByText('Design the homepage')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).not.toBeInTheDocument();
+  });
+
+  it('My Tasks: a task assigned to the viewer has no Edit or Delete, in the row or its window, only its status', async () => {
+    state.rows = [task({ assignee_id: 7, assignee_name: 'Daniel Nguyen', can: { edit: false, delete: false } })]; // what the server answers, even to the project's manager
+    render(<TasksPage />);
+    expect(screen.queryByRole('button', { name: /^(Edit|Delete)/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Status/ })).toBeEnabled();
+    await userEvent.click(screen.getByText('Design the homepage'));
+    const dialog = screen.getByRole('dialog', { name: 'Design the homepage' });
+    expect(within(dialog).queryByRole('button', { name: /^(Edit|Delete|Add Subtask)/ })).not.toBeInTheDocument();
   });
 
   it('the status quick filters ask the server, and a second click clears them', async () => {

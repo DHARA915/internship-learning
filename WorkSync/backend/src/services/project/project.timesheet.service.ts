@@ -39,13 +39,14 @@ function withCan(actor: Actor, timesheet: Timesheet): Timesheet & { can: { edit:
 
 /**
  * Project → Timesheets: hours an employee logged against a task. "own" tab always means the entries they logged themselves, in any
- * project. A project's manager additionally gets a "Team" tab: every entry logged in a project they manage, read only — they correct
- * or remove only their own entries, never a team member's.
+ * project, whatever their role (HR included). A project's manager additionally gets a "Team" tab: every entry logged in a project they
+ * manage (HR: the whole company), read only — they correct or remove only their own entries, never a team member's.
  */
 export const timesheetService = {
   async list(actor: Actor, query: TimesheetQuery) {
     const ctx = accessService.require(actor.access, keys.view);
-    const { rows, total } = await repo.list(ctx, query);
+    // The Super Admin has one list with no tabs: everything.
+    const { rows, total } = await repo.list(ctx, actor.access.all ? { ...query, view: 'team' } : query);
     return { data: rows.map((row) => withCan(actor, row)), total, page: query.page, per_page: query.per_page };
   },
 

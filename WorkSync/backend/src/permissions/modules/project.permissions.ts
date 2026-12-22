@@ -38,7 +38,8 @@ const PROJECT_KEYS = {
  * confirmation); HR manager additionally holds delete at "all" for company-wide housekeeping, an HR executive does not.
  *
  * Tasks: day-to-day work. The project's manager creates, fully edits and deletes its tasks, and only assigns them to that project's own
- * members (never the whole company); the assignee list is built from `project_members`, checked again on save. Deleting a task is "own"
+ * members (never the whole company); the assignee list is built from `project_members`, checked again on save. A task assigned to the
+ * manager themselves is the exception: its assignee never edits or deletes it, only moves its status. Deleting a task is "own"
  * for every role that may create one (reporting manager, HR executive, HR manager alike), the same shape as Project's own delete grant;
  * HR manager additionally holds it at "all". Deleting cascades its subtasks and any timesheet entries logged against it (database
  * `ON DELETE CASCADE`), both named in the usage-count confirmation. Any project member — plain employee included — may change a task's
@@ -51,7 +52,8 @@ const PROJECT_KEYS = {
  * create a project (reporting manager, HR executive, HR manager alike), the same shape as Project's and Task's own delete grants; HR
  * manager additionally holds it at "all".
  *
- * Timesheets: "own" still means "the entries I logged myself" first — full CRUD, scoped by `employee_id`, in any project. On top of that,
+ * Timesheets: "own" still means "the entries I logged myself" first — full CRUD, scoped by `employee_id`, in any project, and My Timesheets
+ * shows only those to every role: HR's "all" view widens the Team tab (the whole company, read only), never their own. On top of that,
  * the project's manager additionally VIEWS (never edits or deletes) every entry logged against a task in a project they manage, for
  * oversight of their team's hours; that widened view comes from the same "own" grant (the repository's own query decides it, the way
  * `assertCanCreateIn` already works elsewhere in this module), not a new scope.

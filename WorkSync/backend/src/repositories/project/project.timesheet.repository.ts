@@ -15,10 +15,11 @@ function base() {
 
 /**
  * "own" tab: only this employee's own logged entries, whatever project they are in. "team" tab: read-only oversight of every entry logged
- * against a task in a project they manage, excluding their own entries (already on the "own" tab).
+ * against a task in a project they manage, excluding their own entries (already on the "own" tab). With "all" scope (HR) the "team" tab is
+ * every entry in the company; a viewer with no employee record has nothing of their own, so they get every entry on either tab.
  */
-function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
-  if (ctx.scope === 'all') return query;
+export function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {
+  if (ctx.scope === 'all' && (view === 'team' || ctx.employeeId === null)) return query;
   const employeeId = ctx.employeeId ?? -1;
   if (view === 'team') {
     return query.whereExists(db('project_members as pm').whereRaw('pm.project_id = tk.project_id').andWhere('pm.employee_id', employeeId).andWhere('pm.role', 'manager')).whereNot('t.employee_id', employeeId);

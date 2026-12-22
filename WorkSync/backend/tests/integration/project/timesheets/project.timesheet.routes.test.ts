@@ -91,6 +91,16 @@ describe('Timesheets: who may do what', () => {
     expect(timesheets.findById).toHaveBeenLastCalledWith(1, { scope: 'own', employeeId: 7 });
   });
 
+  it('HR asks for one tab at a time: "own" and "team" both reach the list as asked; the Super Admin\'s single list is always everything', async () => {
+    const agent = await allScope(VIEW);
+    await agent.get('/api/project/timesheets?view=own');
+    expect(timesheets.list).toHaveBeenLastCalledWith({ scope: 'all', employeeId: 7 }, expect.objectContaining({ view: 'own' }));
+    await agent.get('/api/project/timesheets?view=team');
+    expect(timesheets.list).toHaveBeenLastCalledWith({ scope: 'all', employeeId: 7 }, expect.objectContaining({ view: 'team' }));
+    await (await noEmployee()).get('/api/project/timesheets?view=own');
+    expect(timesheets.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ view: 'team' }));
+  });
+
   it('a search reaches the list — the repository matches it against the task\'s title or the employee\'s name', async () => {
     await (await allScope(VIEW)).get('/api/project/timesheets?search=priya');
     expect(timesheets.list).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ search: 'priya' }));
