@@ -48,7 +48,7 @@ export default function BoardPage() {
   }, [projectId, rows, setProjectId]);
   const projectOptions = rows.map((project) => ({ value: String(project.id), label: project.title }));
   const selectedProject = rows.find((project) => project.id === projectId);
-  // The project's own manager (and HR, who may view everything) sees every task on the board; a plain member sees only what is assigned to them.
+  // The project's own manager (and whoever may view everything) sees every task on the board; a plain member sees only what is assigned to them.
   const managesProject = !!selectedProject?.can.edit;
   const boardView = managesProject || scopeOf(P.task.view) === 'all' ? 'team' : 'own';
 

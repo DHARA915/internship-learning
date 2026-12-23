@@ -40,7 +40,7 @@ function withCan(actor: Actor, timesheet: Timesheet): Timesheet & { can: { edit:
 /**
  * Project → Timesheets: hours an employee logged against a task. "own" tab always means the entries they logged themselves, in any
  * project, whatever their role (HR included). A project's manager additionally gets a "Team" tab: every entry logged in a project they
- * manage (HR: the whole company), read only — they correct or remove only their own entries, never a team member's.
+ * manage, read only — they correct or remove only their own entries, never a team member's.
  */
 export const timesheetService = {
   async list(actor: Actor, query: TimesheetQuery) {

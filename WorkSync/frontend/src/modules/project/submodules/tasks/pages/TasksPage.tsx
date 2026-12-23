@@ -34,7 +34,7 @@ const TAB_LABEL: Record<TaskView, string> = { own: 'My Tasks', team: 'Team Tasks
 
 /**
  * Project → Tasks: "My Tasks" is assignee-scoped (only tasks assigned to the viewer, wherever the project); a project's own manager (or
- * HR) also gets a "Team Tasks" tab, every task of the projects they manage (HR: every task in the company), whoever it is assigned to —
+ * HR who manages one) also gets a "Team Tasks" tab, every task of the projects they manage, whoever it is assigned to —
  * where Create Task lives, since creating needs that same manager relationship. Nobody edits or deletes a task assigned to themselves.
  */
 export default function TasksPage() {

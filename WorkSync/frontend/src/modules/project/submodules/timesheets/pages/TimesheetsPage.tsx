@@ -30,7 +30,7 @@ const TAB_LABEL: Record<TimesheetView, string> = { own: 'My Timesheets', team: '
 
 /**
  * Project → Timesheets: hours logged against tasks (own tab = the entries you logged yourself, for HR too; a manager's Team tab adds
- * their project's and HR's the whole company's, read only). Inside an employee's own profile (`employeeId` given — the Timesheet tab only ever shows there, never on
+ * their projects', read only). Inside an employee's own profile (`employeeId` given — the Timesheet tab only ever shows there, never on
  * someone else's profile) it works exactly like this page's own "My Timesheets": no tab split, full Log Time / Edit / Delete.
  */
 export default function TimesheetsPage({ employeeId: profileOf }: { employeeId?: number } = {}) {
@@ -58,7 +58,7 @@ export default function TimesheetsPage({ employeeId: profileOf }: { employeeId?:
     date_from: filters.date_from || undefined, date_to: filters.date_to || undefined, view, page: list.page, per_page: list.perPage,
   }, can(P.timesheet.view));
   const projects = useProjects({ page: 1, per_page: 100 }, can(P.project.view));
-  // The Filter's Task list: HR may filter by any task, everyone else by their own.
+  // The Filter's Task list: whoever sees every task may filter by any, everyone else by their own.
   const tasks = useTasks({ view: scopeOf(P.task.view) === 'all' ? 'team' : 'own', page: 1, per_page: 100 }, can(P.task.view));
   const sections = useMemo(
     () => timesheetFilterSections(

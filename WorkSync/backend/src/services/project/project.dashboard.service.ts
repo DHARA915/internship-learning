@@ -10,7 +10,7 @@ const keys = PERMISSION_KEYS;
 
 /**
  * Project → Dashboard: "own" is the viewer's own work (tasks assigned to them, hours they logged, the projects and milestones they belong
- * to); a project manager (or HR) also gets a "team" view — every project they manage, whoever did the work. HR's "all" scope always sees
+ * to); a project manager (or HR) also gets a "team" view — every project they manage, whoever did the work. An "all" scope (the Super Admin) always sees
  * the company, whatever the tab says. The "team" tab is gated on `project.create` (a project-manager fact), never the dashboard key's own
  * scope, since that scope is "own" for a reporting manager too — see this module's own permissions file.
  */

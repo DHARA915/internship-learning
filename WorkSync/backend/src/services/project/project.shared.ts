@@ -15,7 +15,7 @@ export const projectChanged = () => liveEvents.publish(LIVE_TOPICS.project);
 
 /**
  * Shared by every submodule that creates something inside a project (a task, a milestone, ...): with "own" scope, it can only be added to a
- * project the actor is themselves a member of; "all" scope (HR) may add to any project. `createKey` is that submodule's own create permission.
+ * project the actor is themselves a member of; "all" scope may add to any project. `createKey` is that submodule's own create permission.
  */
 export async function assertCanCreateIn(access: ResolvedAccess, projectId: number, createKey: string, noun: string): Promise<void> {
   if (accessService.scopeOf(access, createKey) === 'all') return;

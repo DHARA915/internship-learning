@@ -15,7 +15,7 @@ function base() {
 
 /**
  * "own" tab: only this employee's own logged entries, whatever project they are in. "team" tab: read-only oversight of every entry logged
- * against a task in a project they manage, excluding their own entries (already on the "own" tab). With "all" scope (HR) the "team" tab is
+ * against a task in a project they manage, excluding their own entries (already on the "own" tab). With "all" scope the "team" tab is
  * every entry in the company; a viewer with no employee record has nothing of their own, so they get every entry on either tab.
  */
 export function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {

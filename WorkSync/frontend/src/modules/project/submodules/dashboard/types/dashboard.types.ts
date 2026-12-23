@@ -5,7 +5,7 @@ export interface OverdueTask { id: number; title: string; project_title: string;
 
 /** Project → Dashboard: active projects, tasks, hours logged and the lists below, scoped by `view`. */
 export interface ProjectDashboard {
-  /** "own" (the viewer's own work), "team" (every project they manage) or "all" (HR, company-wide — the tab is ignored). */
+  /** "own" (the viewer's own work), "team" (every project they manage) or "all" (the Super Admin, company-wide — the tab is ignored). */
   view: 'own' | 'team' | 'all';
   today: string;
   projects: { active: number; total: number };

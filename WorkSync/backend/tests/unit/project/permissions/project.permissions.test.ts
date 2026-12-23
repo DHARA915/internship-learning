@@ -33,25 +33,13 @@ describe('project permissions', () => {
     });
   });
 
-  it('an HR executive views everything company-wide, but create/edit follow the same "own" (project-membership) rule as everyone else — they delete their own managed project, its tasks and its milestones, but never a timesheet', () => {
-    const executive = Object.fromEntries(projectGrants('hr_executive'));
-    expect(executive).toEqual({
-      'project.dashboard.view': 'all',
-      'project.project.view': 'all', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
-      'project.task.view': 'all', 'project.task.create': 'own', 'project.task.edit': 'own', 'project.task.delete': 'own',
-      'project.milestone.view': 'all', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',
-      'project.timesheet.view': 'all', 'project.timesheet.create': 'own', 'project.timesheet.edit': 'own',
-    });
+  it.each(['hr_executive', 'hr_manager'])('%s holds exactly what a reporting manager does: their own projects, nothing company-wide', (role) => {
+    const granted = Object.fromEntries(projectGrants(role));
+    expect(granted).toEqual(Object.fromEntries(projectGrants('reporting_manager')));
+    expect(new Set(Object.values(granted))).toEqual(new Set(['own']));
   });
 
-  it('an HR manager also deletes, but — the one place in the app HR has no blanket override — only within "own" (project-membership) scope, never "all"', () => {
-    const manager = Object.fromEntries(projectGrants('hr_manager'));
-    expect(manager).toEqual({
-      'project.dashboard.view': 'all',
-      'project.project.view': 'all', 'project.project.create': 'own', 'project.project.edit': 'own', 'project.project.delete': 'own',
-      'project.task.view': 'all', 'project.task.create': 'own', 'project.task.edit': 'own', 'project.task.delete': 'own',
-      'project.milestone.view': 'all', 'project.milestone.create': 'own', 'project.milestone.edit': 'own', 'project.milestone.delete': 'own',
-      'project.timesheet.view': 'all', 'project.timesheet.create': 'own', 'project.timesheet.edit': 'own', 'project.timesheet.delete': 'own',
-    });
+  it('no role sees every project: that is the Super Admin\'s alone (a role built on another gets the wider of the two, so none of them may)', () => {
+    for (const role of SYSTEM_ROLES.filter((systemRole) => !systemRole.grantsAll)) expect(projectGrants(role.key).filter(([, scope]) => scope !== 'own')).toEqual([]);
   });
 });

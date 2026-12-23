@@ -20,7 +20,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /**
  * /project/dashboard: own work (tasks assigned to the viewer, hours they logged, their own projects and milestones); a project manager
- * also gets a Team Dashboard tab, every project they manage; HR sees the whole company, with no tab (the server ignores it for them).
+ * also gets a Team Dashboard tab, every project they manage; the Super Admin sees the whole company, with no tab (the server ignores it).
  */
 export default function ProjectDashboardPage() {
   useLiveRefresh(LIVE_TOPICS.project, queryKeys.project.all);

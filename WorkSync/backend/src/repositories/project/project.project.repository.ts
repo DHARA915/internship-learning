@@ -16,7 +16,7 @@ function base() {
   return db('projects as p').select(...COLUMNS);
 }
 
-/** Every project the signed-in employee is a member of (manager or plain member) — no second "Team" tab, "all" scope (HR) reaches every project. */
+/** Every project the signed-in employee is a member of (manager or plain member) — no second "Team" tab, "all" scope (the Super Admin) reaches every project. */
 function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
   if (ctx.scope === 'all') return query;
   const employeeId = ctx.employeeId ?? -1;

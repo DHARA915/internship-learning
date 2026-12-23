@@ -40,7 +40,7 @@ function hoursScope(query: Knex.QueryBuilder, view: DashboardView, ctx: ScopeCtx
 /**
  * Project → Dashboard: the numbers behind the cards, charts and lists. "own" is the viewer's own work (tasks assigned to them, hours they
  * logged, projects/milestones they belong to); "team" is a project manager's view (every project they manage, whoever did the work); an
- * "all" scope viewer (HR) always sees the company, whatever the view says.
+ * "all" scope viewer (the Super Admin) always sees the company, whatever the view says.
  */
 export const projectDashboardRepository = {
   async projectCounts(view: DashboardView, ctx: ScopeCtx): Promise<ProjectDashboard['projects']> {

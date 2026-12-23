@@ -18,7 +18,7 @@ function base() {
 /**
  * "own" tab: only tasks assigned to this employee, wherever the project (an assignee's own scope). "team" tab: every task of a project
  * they manage assigned to someone else — not their own (already on the "own" tab) — for a project's own manager to triage and assign
- * work. With "all" scope (HR) the "team" tab is every task in the company; a viewer with no employee record has no tasks of their own, so
+ * work. With "all" scope the "team" tab is every task in the company; a viewer with no employee record has no tasks of their own, so
  * they get every task on either tab.
  */
 export function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team') {

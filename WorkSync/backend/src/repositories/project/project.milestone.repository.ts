@@ -13,7 +13,7 @@ function base() {
 /**
  * "own" tab: every milestone of a project the viewer belongs to, manager or plain member (nothing is hidden between members — everyone
  * sees everyone's milestones). "team" tab: narrows that to only the projects the viewer manages, for a focused view of their own
- * project(s) — a strict subset of "own", never wider. "all" scope (HR) is unfiltered regardless of the tab.
+ * project(s) — a strict subset of "own", never wider. "all" scope (the Super Admin) is unfiltered regardless of the tab.
  */
 function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx, view: 'own' | 'team' = 'own') {
   if (ctx.scope !== 'own') return query;
