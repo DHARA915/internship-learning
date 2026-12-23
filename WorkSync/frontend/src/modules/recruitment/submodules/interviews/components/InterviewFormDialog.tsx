@@ -13,7 +13,7 @@ import { useCandidateFilterOptions, useCandidates } from '@/hooks/queries/recrui
 import { useInterviewAvailability, useInterviewMutations } from '@/hooks/queries/recruitment/useInterviews';
 import { INTERVIEW_MODE_OPTIONS } from '../constants/interview.status';
 import { interviewSchema, type InterviewValues } from '../schemas/interview.schema';
-import { formatDateTime } from '@/utils/date';
+import { formatDateTime, toLocalDateTime, toMoment } from '@/utils/date';
 import type { Interview, InterviewBusy } from '../types/interview.types';
 
 /** `create` with a candidate: the candidate is fixed (opened from their details). `create` without one: pick any active candidate in the dropdown. */
@@ -23,8 +23,8 @@ const empty = (candidateId: number | undefined): InterviewValues => ({
   recruitment_id: '', candidate_id: candidateId ? String(candidateId) : '', scheduled_date: '', scheduled_time: '', ends_time: '', mode: '', location: '', panelist_ids: [],
 });
 const valuesOf = (interview: Interview): InterviewValues => {
-  const [date = '', time = ''] = interview.scheduled_at.slice(0, 16).split('T');
-  const endTime = interview.ends_at.slice(11, 16);
+  const [date = '', time = ''] = toLocalDateTime(interview.scheduled_at).split('T');
+  const [, endTime = ''] = toLocalDateTime(interview.ends_at).split('T');
   return {
     recruitment_id: '', candidate_id: String(interview.candidate_id), scheduled_date: date, scheduled_time: time, ends_time: endTime, mode: interview.mode, location: interview.location ?? '',
     panelist_ids: interview.panelist_ids.map(String),
@@ -43,7 +43,7 @@ export function InterviewFormDialog({ target, onClose }: { target: InterviewForm
 function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; onClose: () => void }) {
   const editing = target.mode === 'edit' ? target.interview : null;
   const fixedCandidate = target.mode === 'edit' ? { id: target.interview.candidate_id, name: target.interview.candidate_name } : target.candidate;
-  const resolver = useMemo(() => zodResolver(interviewSchema(editing ? editing.scheduled_at.slice(0, 16) : null)), [editing]);
+  const resolver = useMemo(() => zodResolver(interviewSchema(editing ? toLocalDateTime(editing.scheduled_at) : null)), [editing]);
   const { control, handleSubmit, setError, setValue, clearDraft } = useDraftForm<InterviewValues>({ resolver, defaultValues: editing ? valuesOf(editing) : empty(fixedCandidate?.id) },
     { key: editing ? null : `interview:${fixedCandidate?.id ?? 'any'}` });
   // Scheduling from the Interviews page: pick the recruitment first and the candidate list narrows to its candidates (the candidate can still be picked without it).
@@ -60,7 +60,7 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
   const [chosenDate, startTime, endTime, chosenPanel, chosenCandidate] = useWatch({ control, name: ['scheduled_date', 'scheduled_time', 'ends_time', 'panelist_ids', 'candidate_id'] });
   const timeChosen = !!chosenDate && !!startTime && !!endTime && endTime > startTime;
   const availability = useInterviewAvailability({
-    scheduled_at: `${chosenDate}T${startTime}`, ends_at: `${chosenDate}T${endTime}`, panelist_ids: chosenPanel.join(','),
+    scheduled_at: toMoment(`${chosenDate}T${startTime}`), ends_at: toMoment(`${chosenDate}T${endTime}`), panelist_ids: chosenPanel.join(','),
     candidate_id: chosenCandidate ? Number(chosenCandidate) : undefined, exclude_id: editing?.id,
   }, timeChosen && (chosenPanel.length > 0 || !!chosenCandidate));
   const busyNow: InterviewBusy[] = timeChosen ? availability.data?.busy ?? [] : [];
@@ -73,7 +73,7 @@ function Body({ target, onClose }: { target: NonNullable<InterviewFormTarget>; o
 
   const submit = handleSubmit((values) => {
     const body = {
-      scheduled_at: `${values.scheduled_date}T${values.scheduled_time}`, ends_at: `${values.scheduled_date}T${values.ends_time}`, mode: values.mode as Interview['mode'], location: values.location.trim() || null,
+      scheduled_at: toMoment(`${values.scheduled_date}T${values.scheduled_time}`), ends_at: toMoment(`${values.scheduled_date}T${values.ends_time}`), mode: values.mode as Interview['mode'], location: values.location.trim() || null,
       panelist_ids: values.panelist_ids.map(Number),
     };
     const fail = (error: Error) => { setServerErrors(error, setError); toast.error(error.message); };

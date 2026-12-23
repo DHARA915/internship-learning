@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/services/http/apiError';
 import { InterviewFormDialog } from '@/modules/recruitment/submodules/interviews/components/InterviewFormDialog';
 import type { Interview } from '@/modules/recruitment';
@@ -177,7 +177,48 @@ describe('Reschedule Interview', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(state.update).toHaveBeenCalledWith({
       id: 1,
-      body: { scheduled_at: `${FUTURE_DATE}T10:00`, ends_at: `${FUTURE_DATE}T11:00`, mode: 'video', location: 'https://meet', panelist_ids: [7, 8] },
+      body: { scheduled_at: new Date(`${FUTURE_DATE}T10:00`).toISOString(), ends_at: new Date(`${FUTURE_DATE}T11:00`).toISOString(), mode: 'video', location: 'https://meet', panelist_ids: [7, 8] },
     }, expect.anything());
+  });
+});
+
+describe('Interview times in the viewer\'s time zone', () => {
+  // The server answers in UTC; a person in India (UTC+5:30) scheduled this for 09:15 to 10:15 on the 24th.
+  const SAVED = { ...INTERVIEW, scheduled_at: '2030-12-24T03:45:00.000Z', ends_at: '2030-12-24T04:45:00.000Z' };
+  beforeEach(() => { vi.stubEnv('TZ', 'Asia/Kolkata'); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('reopens with the time that was scheduled, not the UTC one', () => {
+    render(<InterviewFormDialog target={{ mode: 'edit', interview: SAVED }} onClose={onClose} />);
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('2030-12-24');
+    expect(screen.getByLabelText(/^Start Time/)).toHaveValue('09:15');
+    expect(screen.getByLabelText(/^End Time/)).toHaveValue('10:15');
+  });
+
+  it('shows the local day when it differs from the UTC one', () => {
+    render(<InterviewFormDialog target={{ mode: 'edit', interview: { ...SAVED, scheduled_at: '2030-12-23T19:30:00.000Z', ends_at: '2030-12-23T20:30:00.000Z' } }} onClose={onClose} />);
+    expect(screen.getByLabelText(/^Date/)).toHaveValue('2030-12-24');
+    expect(screen.getByLabelText(/^Start Time/)).toHaveValue('01:00');
+  });
+
+  it('saving without a change keeps the same moment', async () => {
+    render(<InterviewFormDialog target={{ mode: 'edit', interview: SAVED }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(state.update).toHaveBeenCalledWith({ id: 1, body: expect.objectContaining({ scheduled_at: SAVED.scheduled_at, ends_at: SAVED.ends_at }) }, expect.anything());
+  });
+
+  it('a new interview, and the check for who is busy, send the moment that was picked', async () => {
+    render(<InterviewFormDialog target={CREATE_TARGET} onClose={onClose} />);
+    await userEvent.type(screen.getByLabelText(/^Date/), '2030-12-24');
+    await userEvent.type(screen.getByLabelText(/^Start Time/), '09:15');
+    await userEvent.type(screen.getByLabelText(/^End Time/), '10:15');
+    await userEvent.click(screen.getByRole('combobox', { name: /Mode/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Video' }));
+    await userEvent.click(screen.getByRole('combobox', { name: /Interview Panel/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Daniel Nguyen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const moment = { scheduled_at: '2030-12-24T03:45:00.000Z', ends_at: '2030-12-24T04:45:00.000Z' };
+    expect(state.availability).toHaveBeenLastCalledWith(expect.objectContaining(moment), true);
+    expect(state.create).toHaveBeenCalledWith(expect.objectContaining(moment), expect.anything());
   });
 });

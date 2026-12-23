@@ -1,13 +1,9 @@
 import { z } from 'zod';
-
-const nowLocal = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-};
+import { toLocalDateTime } from '@/utils/date';
 
 /**
  * Scheduling / rescheduling an interview. Date and time are kept as two fields (as elsewhere, e.g. attendance sessions) and joined into `scheduled_at` on
- * submit. A newly chosen time can never be in the past; a time already on the interview (`originalScheduledAt`) is left alone until someone picks a different one.
+ * submit. A newly chosen time can never be in the past; a time already on the interview (`originalScheduledAt`, local time) is left alone until someone picks a different one.
  */
 export const interviewSchema = (originalScheduledAt: string | null = null) => z.object({
   recruitment_id: z.string(),
@@ -24,7 +20,7 @@ export const interviewSchema = (originalScheduledAt: string | null = null) => z.
   }
   if (value.scheduled_date && value.scheduled_time) {
     const chosen = `${value.scheduled_date}T${value.scheduled_time}`;
-    if (chosen !== originalScheduledAt && chosen < nowLocal()) {
+    if (chosen !== originalScheduledAt && chosen < toLocalDateTime(new Date())) {
       context.addIssue({ code: 'custom', path: ['scheduled_time'], message: 'Choose a date and time that has not already passed.' });
     }
   }

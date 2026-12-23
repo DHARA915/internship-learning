@@ -18,6 +18,19 @@ export function formatDateTime(value: string | null | undefined): string {
   return `${MONTHS[date.getMonth()]}. ${date.getDate()}, ${date.getFullYear()}, ${time}`;
 }
 
+/** A saved moment as `YYYY-MM-DDTHH:MM` in the viewer's time zone: what a form's date and time inputs show, the same time `formatDateTime` prints. */
+export function toLocalDateTime(value: string | Date): string {
+  const date = new Date(value);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** The moment a `YYYY-MM-DDTHH:MM` typed by the viewer means, as sent to the server (UTC), so it is saved right whatever time zone the server runs in. */
+export function toMoment(localDateTime: string): string {
+  const date = new Date(localDateTime);
+  return Number.isNaN(date.getTime()) ? localDateTime : date.toISOString();
+}
+
 /** "5 minutes ago", "3 hours ago", "2 days ago"; falls back to `formatDate` past 30 days. */
 export function formatTimeAgo(value: string | null | undefined): string {
   if (!value) return '';
