@@ -1,6 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordDetailDialog, type DetailAction } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 
@@ -98,5 +100,126 @@ describe('factsFromColumns', () => {
       undefined,
     ], row);
     expect(facts).toEqual([{ label: 'Name', value: 'Casual' }, { label: 'Days', value: '6 days' }, { label: 'Custom', value: 'cell value' }]);
+  });
+});
+
+describe('RecordDetailDialog: stepping with ‹ › without a flicker', () => {
+  /** What the server still has to answer, by key: `answer('record 2')` lets that one arrive. */
+  const waiting = new Map<string, { resolve: () => void; reject: (error: Error) => void }>();
+  const ask = (key: string) => new Promise<string>((resolve, reject) => { waiting.set(key, { resolve: () => resolve(`${key} loaded`), reject }); });
+  const answer = async (key: string) => { await waitFor(() => expect(waiting.has(key)).toBe(true)); await act(async () => { waiting.get(key)!.resolve(); }); };
+  const pressed = vi.fn();
+
+  /** A list inside the window, asked for on its own (subtasks, stages, a leave history ...). */
+  function Inner({ id }: { id: number }) {
+    const inner = useQuery({ queryKey: ['inner', id], queryFn: () => ask(`inner ${id}`) });
+    return <p>{inner.isPending ? 'Loading inner' : inner.data}</p>;
+  }
+  /** A page whose window loads the open record itself, and a list that is only asked for once the record is there. */
+  function Page() {
+    const [id, setId] = useState<number | null>(1);
+    const record = useQuery({ queryKey: ['record', id], queryFn: () => ask(`record ${id}`), enabled: id !== null, retry: false });
+    if (id === null) return <p>Closed</p>;
+    return (
+      <RecordDetailDialog title={`Record ${id}`} onClose={() => setId(null)} nav={{ ids: [1, 2, 3], current: id, onNavigate: setId }} actions={[{ label: 'Edit', onClick: () => pressed(id) }]}>
+        {record.isPending ? <p>Loading record</p> : record.isError ? <p role="alert">{record.error.message}</p> : <><p>{record.data}</p><Inner id={id} /></>}
+      </RecordDetailDialog>
+    );
+  }
+  const openFirst = async () => {
+    render(<QueryClientProvider client={new QueryClient()}><Page /></QueryClientProvider>);
+    await answer('record 1');
+    await answer('inner 1');
+    await screen.findByText('inner 1 loaded');
+  };
+  const next = () => userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  /** The record on screen (the one being loaded beside it is hidden). */
+  const onScreen = () => screen.getByRole('dialog').querySelector('[aria-busy="true"]') as HTMLElement | null;
+
+  beforeEach(() => { waiting.clear(); pressed.mockClear(); });
+
+  it('keeps the previous record, title and buttons included, until the next one and the list inside it have arrived', async () => {
+    await openFirst();
+    await next();
+    expect(screen.getByRole('dialog', { name: 'Record 1' })).toBeInTheDocument();
+    expect(onScreen()).toHaveTextContent('record 1 loaded');
+    await answer('record 2');
+    expect(await screen.findByText('Loading inner')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Record 1' })).toBeInTheDocument();
+    expect(onScreen()).toHaveTextContent('inner 1 loaded');
+    await answer('inner 2');
+    expect(await screen.findByRole('dialog', { name: 'Record 2' })).toHaveTextContent('record 2 loadedinner 2 loaded');
+    expect(onScreen()).toBeNull();
+    expect(screen.queryByText('record 1 loaded')).not.toBeInTheDocument();
+  });
+
+  it('the kept record cannot be acted on, and the buttons belong to the new one once it is shown', async () => {
+    await openFirst();
+    await next();
+    expect(screen.getByRole('button', { name: 'Edit' }).closest('[inert]')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(pressed).not.toHaveBeenCalled();
+    await answer('record 2');
+    await answer('inner 2');
+    await screen.findByRole('dialog', { name: 'Record 2' });
+    expect(screen.getByRole('button', { name: 'Edit' }).closest('[inert]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(pressed).toHaveBeenCalledWith(2);
+  });
+
+  it('stepping on before the next one arrived goes straight to the last one asked for', async () => {
+    await openFirst();
+    await next();
+    await next();
+    expect(screen.getByRole('dialog', { name: 'Record 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await answer('record 3');
+    await answer('inner 3');
+    expect(await screen.findByRole('dialog', { name: 'Record 3' })).toHaveTextContent('inner 3 loaded');
+  });
+
+  it('stepping back before the next one arrived simply stays on the record', async () => {
+    await openFirst();
+    await next();
+    await userEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(screen.getByRole('dialog', { name: 'Record 1' })).toHaveTextContent('inner 1 loaded');
+    expect(onScreen()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(pressed).toHaveBeenCalledWith(1);
+  });
+
+  it('a window with nothing to load goes straight to the next record', async () => {
+    function Plain() {
+      const [id, setId] = useState(1);
+      return <RecordDetailDialog title={`Record ${id}`} onClose={vi.fn()} nav={{ ids: [1, 2], current: id, onNavigate: setId }} actions={[{ label: 'Edit', onClick: () => pressed(id) }]} />;
+    }
+    render(<Plain />);
+    await next();
+    expect(screen.getByRole('dialog', { name: 'Record 2' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(pressed).toHaveBeenCalledWith(2);
+  });
+
+  it('a record already loaded is shown at once', async () => {
+    await openFirst();
+    await next();
+    await answer('record 2');
+    await answer('inner 2');
+    await screen.findByRole('dialog', { name: 'Record 2' });
+    await userEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(await screen.findByRole('dialog', { name: 'Record 1' })).toHaveTextContent('inner 1 loaded');
+  });
+
+  it('shows the error when the next record cannot be loaded, and can still be closed while waiting', async () => {
+    await openFirst();
+    await next();
+    await waitFor(() => expect(waiting.has('record 2')).toBe(true));
+    await act(async () => { waiting.get('record 2')!.reject(new Error('This record no longer exists.')); });
+    await screen.findByRole('dialog', { name: 'Record 2' });
+    expect(screen.getByRole('alert')).toHaveTextContent('This record no longer exists.');
+    await next();
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByText('Closed')).toBeInTheDocument();
   });
 });

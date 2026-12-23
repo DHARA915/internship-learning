@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Avatar } from '@/components/ui/avatar';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useKeepUntilLoaded } from '@/hooks/common/useKeepUntilLoaded';
 
 /** One fact of the window: a label and its value. `wide` spans both columns where the layout has two. */
 export interface DetailFact { label: string; value: ReactNode; wide?: boolean; /** Replaces the value's default classes (a value that needs a different look). */ valueClassName?: string }
@@ -50,6 +51,8 @@ const FACTS: Record<FactsLayout, { list: string; empty?: string }> = {
   inlineFixed: { list: 'mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2' },
   table: { list: 'mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2', empty: '—' },
 };
+/** The previous record, kept on screen while the next one loads, does nothing when clicked (`inert` says so to the browser, this to the code). */
+const ignoreClick = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); };
 const isEmpty = (value: ReactNode) => value === null || value === undefined || value === '';
 
 export interface RecordDetailDialogProps {
@@ -74,8 +77,12 @@ export interface RecordDetailDialogProps {
 /**
  * The details window of a list row, the same for every module: a title with ‹ › to move through the list, a heading (who or what), the facts, any extra
  * content, and the action buttons in the footer. A page passes data; it never writes its own window. Show it only while a row is open (render it conditionally).
+ *
+ * ‹ › never flicker, whatever the window holds: the record on screen stays, out of reach of clicks, while the next one loads unseen beside it, and gives way once
+ * everything in the next one (its own data, a list inside it) has arrived. A page has nothing to do for it.
  */
 export function RecordDetailDialog({ title, size, onClose, nav, heading, intro, facts, layout = 'stacked', actions, actionsLayout = 'footer', children }: RecordDetailDialogProps) {
+  const { kept, keep } = useKeepUntilLoaded<{ title: string; body: ReactNode; footer: ReactNode }>(nav?.current);
   const shown = (actions ?? []).filter((action): action is DetailAction => !!action);
   const spaced = layout === 'stacked' || layout === 'stackedFour';
   const fill = actionsLayout === 'grid' || actionsLayout === 'row';
@@ -84,8 +91,13 @@ export function RecordDetailDialog({ title, size, onClose, nav, heading, intro, 
   const position = nav ? nav.ids.indexOf(nav.current) : -1;
   const previousId = nav && position > 0 ? nav.ids[position - 1] : undefined;
   const nextId = nav && position >= 0 ? nav.ids[position + 1] : undefined;
+  const stepTo = (target: number | undefined) => {
+    if (!nav || target === undefined) return;
+    keep(nav.current, { title, body, footer });
+    nav.onNavigate(target);
+  };
   const step = (target: number | undefined, text: string, icon: ReactNode) => (
-    <Button size="iconSm" aria-label={text} disabled={target === undefined} onClick={() => target !== undefined && nav?.onNavigate(target)} className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
+    <Button size="iconSm" aria-label={text} disabled={target === undefined} onClick={() => stepTo(target)} className="rounded-full hover:bg-primary-hover disabled:opacity-40">{icon}</Button>
   );
 
   const buttons = shown.map((action, index) => (
@@ -152,11 +164,16 @@ export function RecordDetailDialog({ title, size, onClose, nav, heading, intro, 
       {children}
     </>
   );
+  const body = spaced ? <div className="space-y-5">{content}</div> : content;
+  const footer = actions ? (actionsLayout === 'footer' ? <>{buttons}</> : <div className={actionsLayout === 'grid' ? 'grid w-full grid-cols-2 gap-2 sm:flex' : 'flex w-full gap-2'}>{buttons}</div>) : undefined;
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size={size} title={title} headerActions={nav && <>{step(previousId, 'Previous', <ChevronLeft className="size-4" />)}{step(nextId, 'Next', <ChevronRight className="size-4" />)}</>}
-        footer={actions ? (actionsLayout === 'footer' ? <>{buttons}</> : <div className={actionsLayout === 'grid' ? 'grid w-full grid-cols-2 gap-2 sm:flex' : 'flex w-full gap-2'}>{buttons}</div>) : undefined}>
-        {spaced ? <div className="space-y-5">{content}</div> : content}
+      <DialogContent size={size} title={kept ? kept.view.title : title} headerActions={nav && <>{step(previousId, 'Previous', <ChevronLeft className="size-4" />)}{step(nextId, 'Next', <ChevronRight className="size-4" />)}</>}
+        footer={kept ? kept.view.footer && <div inert onClickCapture={ignoreClick} className="contents">{kept.view.footer}</div> : footer}>
+        {kept && <div key={kept.id} inert onClickCapture={ignoreClick} aria-busy="true" className="contents">{kept.view.body}</div>}
+        {/* The next record is laid out while it waits, so its lists already know their size when it is shown. */}
+        <div key={nav?.current ?? 'record'} inert={!!kept} aria-hidden={kept ? true : undefined} className={kept ? 'invisible absolute inset-x-0 h-0 overflow-hidden' : 'contents'}>{body}</div>
       </DialogContent>
     </Dialog>
   );

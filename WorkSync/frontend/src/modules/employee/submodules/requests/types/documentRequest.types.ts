@@ -75,3 +75,8 @@ export interface DocumentUploadInput { file: File | null; issue_date: string; ex
 export interface DocumentRequestOptions {
   employees: { id: number; name: string; badge_id: string | null; photo_url: string | null; department: string | null; job_position: string | null }[];
 }
+
+/** The kinds of file the details window shows inline; any other type only downloads. */
+export type DocumentPreviewKind = 'pdf' | 'text' | 'image';
+/** A previewed file's content: `text` for a text file, `file` for a PDF or an image. */
+export interface DocumentFileContent { text?: string; file?: Blob }

@@ -79,6 +79,8 @@ export const queryKeys = {
     all: ['document-requests'] as const,
     list: (params: object) => [...queryKeys.documentRequests.all, 'list', params] as const,
     options: () => [...queryKeys.documentRequests.all, 'options'] as const,
+    // Not under `all`: a file never changes under its address (a new upload gets a new one), so a refreshed list has no reason to load it again.
+    file: (url: string) => ['document-file', url] as const,
   },
   faq: {
     all: ['faq'] as const,

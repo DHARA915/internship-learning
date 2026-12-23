@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { documentRequestService, type DocumentRequestInput, type DocumentRequestListParams, type DocumentUploadInput } from '@/modules/employee';
+import { documentRequestService, type DocumentPreviewKind, type DocumentRequestInput, type DocumentRequestListParams, type DocumentUploadInput } from '@/modules/employee';
 import { ApiError } from '@/services/http/apiError';
 import { queryKeys } from '../queryKeys';
 
@@ -9,6 +9,13 @@ export const useDocumentRequests = (params: DocumentRequestListParams, enabled =
 /** Employees that can be asked for a document; fetched only while the form is open. */
 export const useDocumentRequestOptions = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.documentRequests.options(), queryFn: documentRequestService.options, enabled, staleTime: 60_000 });
+
+/** The content of an uploaded file, for its preview in the details window. Kept only while it is on screen. */
+export const useDocumentFile = (url: string | null, kind: DocumentPreviewKind | null) =>
+  useQuery({
+    queryKey: queryKeys.documentRequests.file(url ?? ''), queryFn: () => documentRequestService.fileContent(url!, kind!), enabled: url !== null && kind !== null,
+    staleTime: Infinity, gcTime: 0, retry: false,
+  });
 
 export function useDocumentRequestMutations() {
   const queryClient = useQueryClient();

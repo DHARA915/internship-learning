@@ -2,7 +2,7 @@ import { httpClient } from '@/services/http/httpClient';
 import { endpoints } from '@/services/http/endpoints';
 import { toQueryString } from '@/utils/url';
 import type {
-  DocumentRequest, DocumentRequestInput, DocumentRequestItem, DocumentRequestListParams, DocumentRequestOptions, DocumentUploadInput,
+  DocumentFileContent, DocumentPreviewKind, DocumentRequest, DocumentRequestInput, DocumentRequestItem, DocumentRequestListParams, DocumentRequestOptions, DocumentUploadInput,
 } from '../types/documentRequest.types';
 import type { DeleteUsage } from '@/components/common/DeleteConfirmationDialog';
 
@@ -32,6 +32,14 @@ export const documentRequestService = {
     form.append('version', String(input.version));
     if (input.file) form.append('file', input.file);
     return (await httpClient.put<DocumentRequestItem>(documentRequestsEndpoints.item(id), form, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
+  },
+  /** An uploaded file's own content, for its preview: the first part of a text file, or the file itself. */
+  fileContent: async (url: string, kind: DocumentPreviewKind): Promise<DocumentFileContent> => {
+    const response = await fetch(url, { credentials: 'include' });
+    if (!response.ok) throw new Error(String(response.status));
+    const blob = await response.blob();
+    if (kind === 'text') return { text: (await blob.text()).slice(0, 20000) };
+    return { file: kind === 'pdf' ? new Blob([blob], { type: 'application/pdf' }) : blob };
   },
   removeFile: async (id: number, version: number) => (await httpClient.delete<DocumentRequestItem>(`${documentRequestsEndpoints.itemFile(id)}?version=${version}`)).data,
   approve: async (id: number, version: number) => (await httpClient.post<DocumentRequestItem>(documentRequestsEndpoints.itemAction(id, 'approve'), { version })).data,
