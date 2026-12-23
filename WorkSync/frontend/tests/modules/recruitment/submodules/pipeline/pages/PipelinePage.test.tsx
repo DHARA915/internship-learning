@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, recruitm
 const BOARD = vi.hoisted(() => {
   const stage = (id: number, name: string, stage_type: string) => ({ id, recruitment_id: 9, name, stage_type, sequence: id, manager_ids: [] as number[] });
   const stages = [stage(1, 'Applied', 'initial'), stage(2, 'Screening', 'test')];
-  return { recruitment: { id: 9, title: 'Backend Engineer' }, stages, all_stages: stages, candidates: [{ id: 1, name: 'Nina Patel', email: 'nina@example.com', open_job_title: 'Backend Engineer', stage_id: 1, status: 'applied', recruitment_id: 9 }] };
+  return { recruitment: { id: 9, title: 'Backend Engineer' }, stages, all_stages: stages, candidates: [{ id: 1, name: 'Nina Patel', email: 'nina@example.com', open_job_title: 'Backend Engineer', stage_id: 1, status: 'applied', recruitment_id: 9, can: { edit: false, move_next: false, reject: false, withdraw: false }, reject_stage_id: null }] };
 });
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null }) }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
@@ -19,7 +19,7 @@ vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
     state.boardRecruitmentId = recruitmentId;
     return state.showCards ? { data: BOARD, isPending: false, isError: false } : { data: undefined, isPending: true, isError: false };
   },
-  usePipelineMutations: () => ({ moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false } }),
+  usePipelineMutations: () => ({ moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false }, rejectCandidate: { mutate: vi.fn(), isPending: false } }),
   usePipelineRejectionReasons: () => ({ data: [], isPending: false }),
 }));
 

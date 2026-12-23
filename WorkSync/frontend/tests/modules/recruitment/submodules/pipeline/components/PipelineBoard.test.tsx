@@ -1,4 +1,4 @@
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render as rtlRender, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
@@ -6,12 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PipelineBoard } from '@/modules/recruitment/submodules/pipeline/components/PipelineBoard';
 
 const state = vi.hoisted(() => ({
-  board: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false },
+  board: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false }, rejectCandidate: { mutate: vi.fn(), isPending: false },
   removeStage: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), stageUsage: undefined as unknown,
 }));
 vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
   usePipelineBoard: () => ({ data: state.board, isPending: state.isPending, isError: state.isError, error: new Error('Could not load the board.'), refetch: state.refetch }),
-  usePipelineMutations: () => ({ moveCandidate: state.moveCandidate, withdrawCandidate: state.withdrawCandidate }),
+  usePipelineMutations: () => ({ moveCandidate: state.moveCandidate, withdrawCandidate: state.withdrawCandidate, rejectCandidate: state.rejectCandidate }),
   usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
@@ -191,17 +191,57 @@ describe('PipelineBoard: a stage manager (own scope) hands candidates on and rej
     expect(await screen.findByRole('button', { name: 'Move to Screening' })).toBeEnabled();
   });
 
-  it('offers Reject when the pipeline has a Cancelled stage, which asks for a reason', async () => {
-    state.board = { ...(state.board as object), stages: [ALL_STAGES[0]], all_stages: WITH_CANCELLED, candidates: [candidate()] };
+  const MAY_REJECT = { can: { edit: false, move_next: false, reject: true, withdraw: true } };
+  const chooseReason = async (dialog: HTMLElement) => {
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Rejection Reason/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Not a fit' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
+  };
+
+  it('with a Cancelled stage, Reject asks for a reason and moves them into that stage', async () => {
+    state.board = { ...(state.board as object), stages: [ALL_STAGES[0]], all_stages: WITH_CANCELLED, candidates: [candidate({ ...MAY_REJECT, reject_stage_id: 4 })] };
     render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     await userEvent.click(screen.getByText('Nina Patel'));
     await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
-    expect(await screen.findByRole('dialog', { name: 'Reject Nina Patel?' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Reject Nina Patel?' });
+    expect(dialog).toHaveTextContent('moves them to the Cancelled stage');
+    await chooseReason(dialog);
+    expect(state.moveCandidate.mutate).toHaveBeenCalledWith({ candidateId: 1, body: { stage_id: 4, from_stage_id: 1, rejection_reason_id: 1 } }, expect.anything());
+    expect(state.rejectCandidate.mutate).not.toHaveBeenCalled();
   });
 
-  it('has no Reject when the pipeline has no Cancelled stage, or the viewer may not decide', async () => {
+  it('with no Cancelled stage, every stage still offers Reject from the card menu, and it rejects them where they are', async () => {
+    state.board = { ...(state.board as object), candidates: [candidate(MAY_REJECT), candidate({ ...MAY_REJECT, id: 2, name: 'Raj Shah', stage_id: 2, stage_name: 'Screening', status: 'in_progress' })] };
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Nina Patel' }));
+    expect(await screen.findByRole('menuitem', { name: 'Reject' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Raj Shah' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Reject' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reject Raj Shah?' });
+    expect(dialog).toHaveTextContent('takes them off the Pipeline board');
+    await chooseReason(dialog);
+    expect(state.rejectCandidate.mutate).toHaveBeenCalledWith({ candidateId: 2, body: { from_stage_id: 2, rejection_reason_id: 1 } }, expect.anything());
+    expect(state.moveCandidate.mutate).not.toHaveBeenCalled();
+  });
+
+  it('nothing is sent until a reason is chosen', async () => {
+    state.board = { ...(state.board as object), candidates: [candidate(MAY_REJECT)] };
     render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
     await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Reject Nina Patel?' })).getByRole('button', { name: 'Reject' }));
+    expect(await screen.findByText('Choose why this candidate is being rejected')).toBeInTheDocument();
+    expect(state.rejectCandidate.mutate).not.toHaveBeenCalled();
+  });
+
+  it('has no Reject, in the details window or the card menu, when the server says the viewer may not decide', async () => {
+    render(<PipelineBoard recruitmentId={9} canEdit canApprove canManageStages={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Nina Patel' }));
+    expect(await screen.findByRole('menuitem', { name: 'View details' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Reject' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'View details' }));
+    expect(await screen.findByRole('dialog', { name: 'Nina Patel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
   });
 

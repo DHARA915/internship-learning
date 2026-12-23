@@ -125,7 +125,7 @@ export interface Candidate {
 /** A candidate as the API returns it: `can.edit` says whether the signed-in person may change the details (not the stage, notes or skill zones). */
 /** The stage a candidate would go to with "Move to next step" (null when there is none, or the candidate's process is finished). */
 export interface NextStage { id: number; name: string; stage_type: string }
-/** `can.reject` / `can.withdraw`: the viewer works this candidate's stage (or its recruitment) and may close the candidacy; `reject_stage_id` is the "Cancelled" stage a rejection moves them into. */
+/** `can.reject` / `can.withdraw`: the viewer works this candidate's stage (or its recruitment) and may close the candidacy; `reject_stage_id` is the "Cancelled" stage a rejection moves them into (null when the pipeline has none: they are rejected in the stage they are in). */
 export type CandidateView = Candidate & { can: { edit: boolean; move_next: boolean; reject: boolean; withdraw: boolean }; next_stage: NextStage | null; reject_stage_id: number | null };
 
 /** Recruitment → Candidates: a note HR kept on a candidate. */

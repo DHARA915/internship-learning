@@ -5,7 +5,7 @@ import { recruitmentRepository } from '../../repositories/recruitment/recruitmen
 import { candidateRepository } from '../../repositories/recruitment/recruitment.candidate.repository.js';
 import { rejectionReasonRepository } from '../../repositories/recruitment/recruitment.config.repository.js';
 import { pipelineRepository as repo } from '../../repositories/recruitment/recruitment.pipeline.repository.js';
-import { moveCandidateSchema } from '../../validators/recruitment/recruitment.pipeline.validator.js';
+import { moveCandidateSchema, rejectCandidateSchema } from '../../validators/recruitment/recruitment.pipeline.validator.js';
 import type { RecruitmentStage } from '../../types/recruitment/recruitment.types.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
@@ -35,6 +35,19 @@ async function stageOr404(id: number): Promise<RecruitmentStage> {
 async function throwAlreadyMoved(currentStageId: number): Promise<never> {
   const stage = await recruitmentRepository.findStageById(currentStageId);
   throw AppError.conflict(`This candidate was already moved to "${stage?.name ?? 'another stage'}" by someone else. Reload to see where they are now.`);
+}
+
+const isActive = (candidate: { status: string }) => candidate.status === 'applied' || candidate.status === 'in_progress';
+/** What closed a candidacy, for "already ... by someone else"; a candidate who is still active was only moved. */
+const closedAs = (status: string) => (status === 'applied' || status === 'in_progress' ? 'moved' : status);
+
+/** A rejection always says why, with a reason that still exists (the database refuses a rejected candidate without one). */
+async function rejectionReasonOf(rejectionReasonId: number | undefined): Promise<number> {
+  if (!rejectionReasonId) throw invalid({ rejection_reason_id: 'Choose why this candidate is being rejected.' });
+  if (!(await rejectionReasonRepository.findById(rejectionReasonId))) {
+    throw invalid({ rejection_reason_id: 'This rejection reason no longer exists. Choose another one.' });
+  }
+  return rejectionReasonId;
 }
 
 /** Recruitment → Pipeline board: a recruitment's stages as columns and its candidates as cards, moved by dragging between them. "own" (a stage manager) sees and moves only within the stages they manage. */
@@ -96,10 +109,38 @@ export const pipelineService = {
   },
 
   /**
+   * Rejects a candidate with a reason, from any stage that is not already final. A pipeline with a "Cancelled" stage moves them there, exactly like dropping them on
+   * it. One without (the standard stage templates have none) marks them Rejected in the stage they are in: they leave the board and stay in the Candidates list
+   * under Rejected. Who may is the same as for withdrawing.
+   */
+  async rejectCandidate(actor: Actor, candidateId: number, body: unknown) {
+    const ctx = accessService.require(actor.access, keys.edit);
+    const input = rejectCandidateSchema.parse(body);
+    const candidate = await repo.candidateForMove(candidateId);
+    if (!candidate) throw AppError.notFound('This candidate no longer exists. Reload to see the current ones.');
+    const cancelled = (await recruitmentRepository.listStages(candidate.recruitment_id)).find((stage) => stage.stage_type === 'cancelled');
+    if (cancelled) return pipelineService.moveCandidate(actor, candidateId, { ...input, stage_id: cancelled.id });
+    if (input.from_stage_id && input.from_stage_id !== candidate.stage_id) await throwAlreadyMoved(candidate.stage_id);
+    if (!isActive(candidate)) throw AppError.conflict(`This candidate is already ${candidate.status}, so they can't be rejected.`);
+    const [currentStage, recruitment] = await Promise.all([stageOr404(candidate.stage_id), findOr404(candidate.recruitment_id)]);
+    if (ctx.scope === 'own' && !works(currentStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage this candidate's stage, so you can't reject them.");
+    if (ctx.scope !== 'own') accessService.require(actor.access, keys.approve);
+    if (!mayClose(actor.access, ctx.employeeId, recruitment, currentStage)) throw AppError.forbidden("You can't reject this candidate.");
+    const rejectionReasonId = await rejectionReasonOf(input.rejection_reason_id);
+    const result = await repo.rejectCandidate(candidateId, rejectionReasonId, { stage_id: candidate.stage_id, status: candidate.status });
+    if (!result.rejected) throw AppError.conflict(`This candidate was already ${closedAs(result.status)} by someone else. Reload to see where they are now.`);
+    await audit(actor, 'candidate', 'reject', candidateId, { stage_id: candidate.stage_id, rejection_reason_id: rejectionReasonId });
+    recruitmentChanged();
+    const done = await candidateRepository.findById(candidateId);
+    return done && withCan(actor.access, actor.userId)(done);
+  },
+
+  /**
    * Moves a candidate to another stage. With "all" scope (HR) moving into "Hired" or "Cancelled" is a hiring decision that needs the separate `approve` permission.
    * With "own" scope the person must work the candidate's current stage (stage manager) or its recruitment (recruitment manager): they may then hand the candidate
    * on to the NEXT stage only (one stage at a time, never skipping), reject them (into "Cancelled"), and hire only into a stage they work. "Cancelled" always needs a rejection reason (the database enforces it too).
-   * A candidate already in a Hired or Cancelled stage is done: nobody moves them out again (edit their status instead).
+   * A candidate already in a Hired or Cancelled stage is done: nobody moves them out again (edit their status instead). So is one rejected or withdrawn in an
+   * ordinary stage: a board left open from before cannot move them on.
    */
   async moveCandidate(actor: Actor, candidateId: number, body: unknown) {
     const ctx = accessService.require(actor.access, keys.edit);
@@ -113,6 +154,7 @@ export const pipelineService = {
     if (currentStage.stage_type === 'hired' || currentStage.stage_type === 'cancelled') {
       throw AppError.conflict('This candidate\'s hiring process is already finished. Edit their status instead of moving them.');
     }
+    if (!isActive(candidate)) throw AppError.conflict(`This candidate was already ${candidate.status}, so they can't be moved. Reload the board to see the current candidates.`);
     if (ctx.scope === 'own') {
       if (!works(currentStage, recruitment, ctx.employeeId)) throw AppError.forbidden("You don't manage this candidate's stage, so you can't move them.");
       // A stage manager hands a candidate on one stage at a time (the next one, never skipping) or rejects them; moving anywhere else is HR's.
@@ -126,15 +168,10 @@ export const pipelineService = {
     }
     const terminal = nextStage.stage_type === 'hired' || nextStage.stage_type === 'cancelled';
     if (terminal && ctx.scope !== 'own') accessService.require(actor.access, keys.approve);
-    if (nextStage.stage_type === 'cancelled') {
-      if (!input.rejection_reason_id) throw invalid({ rejection_reason_id: 'Choose why this candidate is being rejected.' });
-      if (!(await rejectionReasonRepository.findById(input.rejection_reason_id))) {
-        throw invalid({ rejection_reason_id: 'This rejection reason no longer exists. Choose another one.' });
-      }
-    }
+    const rejectionReasonId = nextStage.stage_type === 'cancelled' ? await rejectionReasonOf(input.rejection_reason_id) : null;
     const result = await repo.moveCandidate(candidateId, nextStage.id, actor.userId, { stage_id: candidate.stage_id, status: candidate.status }, {
       ...(nextStage.stage_type === 'hired' ? { status: 'hired', hired_at: new Date() } : {}),
-      ...(nextStage.stage_type === 'cancelled' ? { status: 'rejected', rejection_reason_id: input.rejection_reason_id! } : {}),
+      ...(rejectionReasonId ? { status: 'rejected', rejection_reason_id: rejectionReasonId } : {}),
       ...(!terminal && candidate.status === 'applied' ? { status: 'in_progress' } : {}),
     });
     if (!result.moved) await throwAlreadyMoved(result.stage_id);

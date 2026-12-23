@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidatesPage from '@/modules/recruitment/submodules/candidates/pages/CandidatesPage';
 
-const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), move: vi.fn(), withdraw: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
+const state = vi.hoisted(() => ({ grants: {} as Record<string, string>, rows: [] as unknown[], list: vi.fn(), remove: vi.fn(), move: vi.fn(), withdraw: vi.fn(), reject: vi.fn(), live: vi.fn(), usage: undefined as unknown }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidates: (params: unknown) => { state.list(params); return { data: { data: state.rows, total: state.rows.length, page: 1, per_page: 20 }, isPending: false, isError: false, refetch: vi.fn() }; },
@@ -18,7 +18,7 @@ vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidateNoteMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
   useCandidateSkillZoneMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
 }));
-vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({ usePipelineMutations: () => ({ moveCandidate: { mutate: state.move, isPending: false }, withdrawCandidate: { mutate: state.withdraw, isPending: false } }),
+vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({ usePipelineMutations: () => ({ moveCandidate: { mutate: state.move, isPending: false }, withdrawCandidate: { mutate: state.withdraw, isPending: false }, rejectCandidate: { mutate: state.reject, isPending: false } }),
   usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({
@@ -236,6 +236,19 @@ describe('Candidates: close a candidacy (reject or withdraw)', () => {
     expect(state.withdraw).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: 'Withdraw' }));
     expect(state.withdraw).toHaveBeenCalledWith(1, expect.anything());
+  });
+
+  it('offers Reject on a candidate whose pipeline has no Cancelled stage too, rejecting them where they are', async () => {
+    state.rows = [candidate({ can: { edit: false, move_next: false, reject: true, withdraw: true }, reject_stage_id: null })];
+    render(<CandidatesPage />);
+    await userEvent.click(screen.getByText('Nina Patel'));
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Reject Nina Patel?' });
+    await userEvent.click(within(dialog).getByRole('combobox', { name: /Rejection Reason/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Not a fit' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }));
+    expect(state.reject).toHaveBeenCalledWith({ candidateId: 1, body: { from_stage_id: 2, rejection_reason_id: 1 } }, expect.anything());
+    expect(state.move).not.toHaveBeenCalled();
   });
 
   it('Reject opens the reject window with the reasons (the same one as the pipeline board)', async () => {

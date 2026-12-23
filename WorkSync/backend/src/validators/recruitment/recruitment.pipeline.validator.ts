@@ -10,3 +10,6 @@ export const moveCandidateSchema = z.object({
   from_stage_id: id.optional(),
 });
 export type MoveCandidateInput = z.infer<typeof moveCandidateSchema>;
+
+/** Rejecting a candidate from whatever stage they are in: only the reason, the server knows whether the pipeline has a "Cancelled" stage to move them into. */
+export const rejectCandidateSchema = moveCandidateSchema.omit({ stage_id: true });

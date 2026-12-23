@@ -42,7 +42,7 @@ export interface Candidate {
   /** Whether the signed-in person may change the details (the server decides: only a candidate they added by hand). The stage, notes and skill zones are not covered. */
   /** The stage "Move to next step" sends them to (the next one by order, never Cancelled); null when finished or on the last stage. */
   next_stage: { id: number; name: string; stage_type: string } | null;
-  /** `reject` / `withdraw`: the viewer works this candidate's stage (or recruitment) and may close the candidacy; `reject_stage_id` is the Cancelled stage a rejection moves them to. */
+  /** `reject` / `withdraw`: the viewer works this candidate's stage (or recruitment) and may close the candidacy; `reject_stage_id` is the Cancelled stage a rejection moves them to (null when the pipeline has none: they are rejected where they are). */
   can: { edit: boolean; move_next: boolean; reject: boolean; withdraw: boolean };
   reject_stage_id: number | null;
 }

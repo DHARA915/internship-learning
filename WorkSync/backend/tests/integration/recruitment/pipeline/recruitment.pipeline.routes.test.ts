@@ -26,7 +26,7 @@ vi.mock('../../../../src/repositories/recruitment/recruitment.config.repository.
   stageTemplateRepository: { list: vi.fn(), findById: vi.fn(), findBySequence: vi.fn(), nextSequence: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }));
 vi.mock('../../../../src/repositories/recruitment/recruitment.pipeline.repository.js', () => ({
-  pipelineRepository: { recruitmentsForViewer: vi.fn(), candidateForMove: vi.fn(), moveCandidate: vi.fn(), withdrawCandidate: vi.fn() },
+  pipelineRepository: { recruitmentsForViewer: vi.fn(), candidateForMove: vi.fn(), moveCandidate: vi.fn(), withdrawCandidate: vi.fn(), rejectCandidate: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -74,6 +74,7 @@ beforeEach(() => {
   pipeline.candidateForMove.mockResolvedValue(CANDIDATE as never);
   pipeline.moveCandidate.mockResolvedValue({ moved: true });
   pipeline.withdrawCandidate.mockResolvedValue({ withdrawn: true });
+  pipeline.rejectCandidate.mockResolvedValue({ rejected: true });
   rejectionReasons.findById.mockResolvedValue({ id: 1, name: 'Not a fit' } as never);
 });
 
@@ -191,6 +192,14 @@ describe('Pipeline: moving a candidate', () => {
     const res = await (await allScope(EDIT)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2 });
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/already finished/);
+  });
+
+  it.each(['rejected', 'withdrawn'])('refuses moving a candidate already %s in an ordinary stage (a board left open from before)', async (status) => {
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, status } as never);
+    const res = await (await allScope(EDIT, APPROVE)).put('/api/recruitment/pipeline/candidates/1/stage').send({ stage_id: 2, from_stage_id: 1 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(new RegExp(`already ${status}`));
+    expect(pipeline.moveCandidate).not.toHaveBeenCalled();
   });
 
   it('moving into "Hired" needs the approve key, not just edit', async () => {
@@ -329,7 +338,84 @@ describe('Pipeline: withdrawing a candidate', () => {
   });
 });
 
+describe('Pipeline: rejecting a candidate from any stage', () => {
+  const url = '/api/recruitment/pipeline/candidates/1/reject';
+  const WITHOUT_CANCELLED = [STAGE_APPLIED, STAGE_SCREEN, STAGE_HIRED];
+  beforeEach(() => { recruitments.listStages.mockResolvedValue(WITHOUT_CANCELLED as never); });
+
+  it.each([[1, 'applied'], [2, 'in_progress']])('with no Cancelled stage, rejects them in the stage they are in (stage %i) and tells open screens to reload', async (stageId, status) => {
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, stage_id: stageId, status } as never);
+    const publish = vi.spyOn(liveEvents, 'publish');
+    const res = await (await allScope(EDIT, APPROVE)).put(url).send({ rejection_reason_id: 1, from_stage_id: stageId });
+    expect(res.status).toBe(200);
+    expect(pipeline.rejectCandidate).toHaveBeenCalledWith(1, 1, { stage_id: stageId, status });
+    expect(pipeline.moveCandidate).not.toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledWith('recruitment');
+  });
+
+  it('with a Cancelled stage, moves them into it as dropping them there does', async () => {
+    recruitments.listStages.mockResolvedValue([...WITHOUT_CANCELLED, STAGE_CANCELLED] as never);
+    const res = await (await allScope(EDIT, APPROVE)).put(url).send({ rejection_reason_id: 1 });
+    expect(res.status).toBe(200);
+    expect(pipeline.moveCandidate).toHaveBeenCalledWith(1, 4, 5, { stage_id: 1, status: 'applied' }, { status: 'rejected', rejection_reason_id: 1 });
+    expect(pipeline.rejectCandidate).not.toHaveBeenCalled();
+  });
+
+  it('needs a reason that still exists', async () => {
+    const missing = await (await allScope(EDIT, APPROVE)).put(url).send({});
+    expect(missing.status).toBe(422);
+    expect(missing.body.errors.rejection_reason_id).toMatch(/Choose why/);
+    rejectionReasons.findById.mockResolvedValue(undefined);
+    const gone = await (await allScope(EDIT, APPROVE)).put(url).send({ rejection_reason_id: 1 });
+    expect(gone.status).toBe(422);
+    expect(gone.body.errors.rejection_reason_id).toMatch(/no longer exists/);
+    expect(pipeline.rejectCandidate).not.toHaveBeenCalled();
+  });
+
+  it('the stage\'s manager may, without the approve key; someone who manages neither the stage nor the recruitment may not', async () => {
+    expect((await (await ownScope(EDIT)).put(url).send({ rejection_reason_id: 1 })).status).toBe(200);
+    pipeline.rejectCandidate.mockClear();
+    recruitments.findStageById.mockResolvedValue({ ...STAGE_APPLIED, manager_ids: [99] } as never);
+    const res = await (await ownScope(EDIT)).put(url).send({ rejection_reason_id: 1 });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/don't manage this candidate's stage/);
+    expect(pipeline.rejectCandidate).not.toHaveBeenCalled();
+  });
+
+  it('company-wide scope (HR) needs the approve key, and a viewer is refused', async () => {
+    expect((await (await allScope(EDIT)).put(url).send({ rejection_reason_id: 1 })).status).toBe(403);
+    expect((await (await allScope(VIEW)).put(url).send({ rejection_reason_id: 1 })).status).toBe(403);
+    expect(pipeline.rejectCandidate).not.toHaveBeenCalled();
+  });
+
+  it.each(['hired', 'rejected', 'withdrawn'])('refuses a candidate who is already %s', async (status) => {
+    pipeline.candidateForMove.mockResolvedValue({ ...CANDIDATE, status } as never);
+    const res = await (await allScope(EDIT, APPROVE)).put(url).send({ rejection_reason_id: 1 });
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(new RegExp(`already ${status}`));
+  });
+
+  it('says so when someone else moved or closed the candidate first', async () => {
+    const stale = await (await allScope(EDIT, APPROVE)).put(url).send({ rejection_reason_id: 1, from_stage_id: 2 });
+    expect(stale.status).toBe(409);
+    expect(stale.body.message).toMatch(/already moved to "Applied" by someone else/);
+    pipeline.rejectCandidate.mockResolvedValue({ rejected: false, status: 'withdrawn' });
+    const raced = await (await allScope(EDIT, APPROVE)).put(url).send({ rejection_reason_id: 1 });
+    expect(raced.status).toBe(409);
+    expect(raced.body.message).toMatch(/already withdrawn by someone else/);
+  });
+});
+
 describe('Pipeline: board cards say who may reject or withdraw them', () => {
+  it('offers Reject in every stage before the end when the pipeline has no Cancelled stage, with no stage to move them into', async () => {
+    recruitments.listStages.mockResolvedValue([STAGE_APPLIED, STAGE_SCREEN, STAGE_HIRED] as never);
+    candidates.forBoard.mockResolvedValue([1, 2, 3].map((stageId) => (
+      { id: stageId, name: `Candidate ${stageId}`, stage_id: stageId, status: stageId === 3 ? 'hired' : 'in_progress', recruitment_id: 9, applied_via: 'manual', created_by: 5 })) as never);
+    const res = await (await allScope(VIEW, EDIT, APPROVE)).get('/api/recruitment/pipeline/9');
+    expect(res.body.candidates.map((candidate: { can: { reject: boolean } }) => candidate.can.reject)).toEqual([true, true, false]);
+    expect(res.body.candidates[0].reject_stage_id).toBeNull();
+  });
+
   it('a stage manager gets Reject and Withdraw on a candidate in their stage, with the Cancelled stage to reject into', async () => {
     candidates.forBoard.mockResolvedValue([{ id: 1, name: 'Nina', stage_id: 1, status: 'applied', recruitment_id: 9, applied_via: 'manual', created_by: 5 }] as never);
     const res = await (await ownScope(VIEW, EDIT)).get('/api/recruitment/pipeline/9');

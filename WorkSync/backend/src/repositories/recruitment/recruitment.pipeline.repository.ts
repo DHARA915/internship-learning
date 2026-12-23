@@ -33,6 +33,20 @@ export const pipelineRepository = {
     });
   },
 
+  /**
+   * Rejects a candidate in the stage they are in, for a pipeline with no "Cancelled" stage to move them into. The row is locked first and compared with what the
+   * caller validated against: if someone moved or closed the candidate in between, nothing changes.
+   */
+  async rejectCandidate(candidateId: number, rejectionReasonId: number, expected: { stage_id: number; status: string }): Promise<{ rejected: true } | { rejected: false; status: string }> {
+    return db.transaction(async (trx) => {
+      const locked = await trx('candidates').where({ id: candidateId }).forUpdate().first('stage_id', 'status');
+      if (!locked) return { rejected: false as const, status: 'withdrawn' };
+      if (locked.stage_id !== expected.stage_id || locked.status !== expected.status) return { rejected: false as const, status: locked.status as string };
+      await trx('candidates').where({ id: candidateId }).update({ status: 'rejected', rejection_reason_id: rejectionReasonId, updated_at: trx.fn.now() });
+      return { rejected: true as const };
+    });
+  },
+
   async candidateForMove(id: number): Promise<MoveableCandidate | undefined> {
     return db('candidates').where({ id }).first('id', 'recruitment_id', 'stage_id', 'status');
   },

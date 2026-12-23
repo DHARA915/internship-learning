@@ -174,6 +174,7 @@ export const endpoints = {
     pipelineRejectionReasons: '/recruitment/pipeline/rejection-reasons',
     pipelineBoard: (recruitmentId: number) => `/recruitment/pipeline/${recruitmentId}`,
     pipelineMove: (candidateId: number) => `/recruitment/pipeline/candidates/${candidateId}/stage`,
+    pipelineReject: (candidateId: number) => `/recruitment/pipeline/candidates/${candidateId}/reject`,
     pipelineWithdraw: (candidateId: number) => `/recruitment/pipeline/candidates/${candidateId}/withdraw`,
   },
   careers: {

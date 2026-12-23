@@ -13,6 +13,8 @@ export const pipelineController = {
   async board(req: Request, res: Response) { res.json(await pipelineService.board(await loadAccess(req), idParam(req, 'Recruitment', 'recruitmentId'), req.user!.id)); },
   /** Marks a candidate's application as withdrawn. */
   async withdrawCandidate(req: Request, res: Response) { res.json(await pipelineService.withdrawCandidate(await actor(req), idParam(req, 'Candidate'))); },
+  /** Rejects a candidate with a reason, from whatever stage they are in. */
+  async rejectCandidate(req: Request, res: Response) { res.json(await pipelineService.rejectCandidate(await actor(req), idParam(req, 'Candidate'), req.body)); },
   /** Moves a candidate to another stage. */
   async moveCandidate(req: Request, res: Response) { res.json(await pipelineService.moveCandidate(await actor(req), idParam(req, 'Candidate'), req.body)); },
 };

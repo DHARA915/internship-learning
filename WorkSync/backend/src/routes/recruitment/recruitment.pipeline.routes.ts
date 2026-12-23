@@ -10,4 +10,5 @@ pipelineRouter.get('/', authorize(keys.recruitmentPipeline.view), pipelineContro
 pipelineRouter.get('/rejection-reasons', authorize(keys.recruitmentPipeline.edit), pipelineController.rejectionReasons);
 pipelineRouter.get('/:recruitmentId', authorize(keys.recruitmentPipeline.view), pipelineController.board);
 pipelineRouter.put('/candidates/:id/withdraw', authorize(keys.recruitmentPipeline.edit), pipelineController.withdrawCandidate);
+pipelineRouter.put('/candidates/:id/reject', authorize(keys.recruitmentPipeline.edit), pipelineController.rejectCandidate);
 pipelineRouter.put('/candidates/:id/stage', authorize(keys.recruitmentPipeline.edit), pipelineController.moveCandidate);

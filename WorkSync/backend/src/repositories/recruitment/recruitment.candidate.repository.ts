@@ -28,7 +28,8 @@ function base() {
 /**
  * "own" scope: candidates currently in a stage the viewer manages, or anywhere in a recruitment the viewer manages (a recruitment manager works every stage of it).
  * A candidate the viewer's stage rejected stays in their Rejected list too: rejecting moves them into the "Cancelled" stage, which the stage manager does not manage,
- * so they are found by the stage they were rejected from (the one before "Cancelled" in their stage history).
+ * so they are found by the stage they were rejected from (the one before "Cancelled" in their stage history). Rejected in a pipeline without a "Cancelled" stage,
+ * they are still in the stage that rejected them, and the first condition finds them.
  */
 function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
   if (ctx.scope !== 'own') return query;
@@ -36,7 +37,7 @@ function applyScope(query: ReturnType<typeof base>, ctx: ScopeCtx) {
   return query.where((builder) => builder
     .whereExists(db('stage_managers as sm').whereRaw('sm.stage_id = c.stage_id').andWhere('sm.employee_id', employeeId))
     .orWhereExists(db('recruitment_managers as rm').whereRaw('rm.recruitment_id = c.recruitment_id').andWhere('rm.employee_id', employeeId))
-    .orWhere((rejected) => rejected.where('c.status', 'rejected').whereExists(db('stage_managers as sm').andWhere('sm.employee_id', employeeId).whereRaw(
+    .orWhere((rejected) => rejected.where('c.status', 'rejected').where('s.stage_type', 'cancelled').whereExists(db('stage_managers as sm').andWhere('sm.employee_id', employeeId).whereRaw(
       `sm.stage_id = (select h.stage_id from candidate_stage_history h where h.candidate_id = c.id and h.stage_id <> c.stage_id order by h.moved_at desc, h.id desc limit 1)`))));
 }
 

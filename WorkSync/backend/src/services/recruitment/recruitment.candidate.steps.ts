@@ -39,12 +39,15 @@ export function mayClose(access: ResolvedAccess, employeeId: number | null, recr
   return accessService.can(access, pipeline.approve);
 }
 
-/** What closing the candidacy offers this viewer for an active candidate: Reject (when the pipeline has a "Cancelled" stage to move them into) and Withdraw. */
+/**
+ * What closing the candidacy offers this viewer for an active candidate, whatever stage they are in: Reject and Withdraw. `reject_stage_id` is the pipeline's "Cancelled"
+ * stage a rejection moves them into; null when it has none, and then they are rejected where they are.
+ */
 export function closeActions(access: ResolvedAccess, employeeId: number | null, recruitment: Pick<Recruitment, 'manager_ids'>, stages: RecruitmentStage[], candidate: Pick<CandidateView, 'stage_id' | 'status'>) {
   const current = stages.find((stage) => stage.id === candidate.stage_id);
   const allowed = (candidate.status === 'applied' || candidate.status === 'in_progress') && mayClose(access, employeeId, recruitment, current);
   const cancelled = stages.find((stage) => stage.stage_type === 'cancelled');
-  return { reject: allowed && !!cancelled, withdraw: allowed, reject_stage_id: allowed && cancelled ? cancelled.id : null };
+  return { reject: allowed, withdraw: allowed, reject_stage_id: allowed && cancelled ? cancelled.id : null };
 }
 
 /** Adds each candidate's next stage and whether the viewer may move them there; one stage lookup per distinct recruitment on the page. */

@@ -9,12 +9,12 @@ import type { RecruitmentStage } from '../../recruitments/types/recruitment.type
 import { PipelineCard } from './PipelineCard';
 
 interface Props {
-  stage: RecruitmentStage; candidates: Candidate[]; droppable: boolean; draggable: boolean; onCardClick: (candidate: Candidate) => void;
+  stage: RecruitmentStage; candidates: Candidate[]; droppable: boolean; draggable: boolean; onCardClick: (candidate: Candidate) => void; onRejectCard: (candidate: Candidate) => void;
   canManageStages: boolean; onEditStage: () => void; onDeleteStage: () => void;
 }
 
 /** One stage column of the board: its candidates (searchable by name), and a drop target for moving one in (while the viewer may move candidates at all). */
-export function PipelineColumn({ stage, candidates, droppable, draggable, onCardClick, canManageStages, onEditStage, onDeleteStage }: Props) {
+export function PipelineColumn({ stage, candidates, droppable, draggable, onCardClick, onRejectCard, canManageStages, onEditStage, onDeleteStage }: Props) {
   const { setNodeRef, isOver } = useDroppable({ id: String(stage.id), disabled: !droppable });
   const [search, setSearch] = useState('');
   const shown = search.trim() ? candidates.filter((candidate) => candidate.name.toLowerCase().includes(search.trim().toLowerCase())) : candidates;
@@ -33,7 +33,7 @@ export function PipelineColumn({ stage, candidates, droppable, draggable, onCard
         <FormField type="search" name="search" value={search} onChange={setSearch} placeholder={`Search ${stage.name}…`} inputClassName="h-7 w-full sm:w-full" />
       </div>
       <div ref={setNodeRef} className={`flex min-h-[120px] flex-1 flex-col gap-2 overflow-y-auto p-2 transition-colors ${isOver && droppable ? 'bg-primary/5' : ''}`}>
-        {shown.map((candidate) => <PipelineCard key={candidate.id} candidate={candidate} draggable={draggable} onClick={() => onCardClick(candidate)} />)}
+        {shown.map((candidate) => <PipelineCard key={candidate.id} candidate={candidate} draggable={draggable} onClick={() => onCardClick(candidate)} onReject={() => onRejectCard(candidate)} />)}
         {shown.length === 0 && <p className="px-2 py-4 text-center text-xs text-text-soft">{search.trim() ? 'No matching candidates' : 'No candidates'}</p>}
       </div>
     </div>

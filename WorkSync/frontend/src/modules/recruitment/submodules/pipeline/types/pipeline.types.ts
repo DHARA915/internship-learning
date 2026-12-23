@@ -14,5 +14,8 @@ export interface PipelineBoard {
 /** `from_stage_id` is the stage the person saw the candidate in: if someone moved them meanwhile the server answers 409 instead of overwriting that move. */
 export interface MoveCandidateBody { stage_id: number; rejection_reason_id?: number; from_stage_id?: number }
 
+/** Rejecting a candidate in the stage they are in (a pipeline with no "Cancelled" stage). */
+export interface RejectCandidateBody { rejection_reason_id: number; from_stage_id: number }
+
 /** One entry of the Pipeline board's recruitment picker. */
 export interface PipelineRecruitment { id: number; title: string; open_job_title: string }

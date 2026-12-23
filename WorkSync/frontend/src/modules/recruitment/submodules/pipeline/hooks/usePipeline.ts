@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/hooks/queries/queryKeys';
 import { pipelineService } from '../services/pipeline.service';
-import type { MoveCandidateBody } from '../types/pipeline.types';
+import type { MoveCandidateBody, RejectCandidateBody } from '../types/pipeline.types';
 
 /** Open recruitments the viewer has a board for (the picker above the board). */
 export const usePipelineRecruitments = () =>
@@ -21,6 +21,7 @@ export function usePipelineMutations() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.recruitment.all });
   return {
     withdrawCandidate: useMutation({ mutationFn: (candidateId: number) => pipelineService.withdrawCandidate(candidateId), onSuccess: refresh }),
+    rejectCandidate: useMutation({ mutationFn: (input: { candidateId: number; body: RejectCandidateBody }) => pipelineService.rejectCandidate(input.candidateId, input.body), onSuccess: refresh }),
     moveCandidate: useMutation({ mutationFn: (input: { candidateId: number; body: MoveCandidateBody }) => pipelineService.moveCandidate(input.candidateId, input.body), onSuccess: refresh }),
   };
 }
