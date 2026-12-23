@@ -9,6 +9,7 @@ import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { usePermission } from '@/hooks/auth/usePermission';
 import { useProject, useProjectMemberCandidates, useProjects } from '@/hooks/queries/project/useProjects';
 import { useTaskMutations } from '@/hooks/queries/project/useTasks';
+import { isProjectOpen } from '../../projects/constants/project.status';
 import { TASK_PRIORITY_OPTIONS } from '../constants/task.priority';
 import { TASK_STATUS_OPTIONS } from '../constants/task.status';
 import { taskSchema, type TaskValues } from '../schemas/task.schema';
@@ -41,9 +42,9 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
 
   const mutations = useTaskMutations();
   const busy = mutations.create.isPending || mutations.update.isPending;
-  // A task can only be created in a project this person manages: the dropdown offers only those.
+  // A task can only be created in a project this person manages and that is not finished: the dropdown offers only those.
   const projects = useProjects({ page: 1, per_page: 100 }, !editing);
-  const projectOptions = (projects.data?.data ?? []).filter((project) => project.can.edit).map((project) => ({ value: String(project.id), label: project.title }));
+  const projectOptions = (projects.data?.data ?? []).filter((project) => project.can.edit && isProjectOpen(project)).map((project) => ({ value: String(project.id), label: project.title }));
   const chosenProjectId = useWatch({ control, name: 'project_id' });
   const projectId = editing ? editing.project_id : (chosenProjectId ? Number(chosenProjectId) : null);
   const project = useProject(projectId);
@@ -76,7 +77,7 @@ function Body({ target, onClose }: { target: NonNullable<TaskFormTarget>; onClos
           <FormField name="project_readonly" type="text" label="Project" value={editing.project_title} disabled className="sm:col-span-2" helperText="A task's project cannot be changed." />
         ) : (
           <ControlledField control={control} name="project_id" type="select" label="Project" required options={projectOptions} className="sm:col-span-2"
-            placeholder={projects.isPending ? 'Loading projects…' : 'Select the project (one you manage)'} />
+            placeholder={projects.isPending ? 'Loading projects…' : 'Select the project (one you manage)'} helperText="Completed and cancelled projects are not listed." />
         )}
         <ControlledField control={control} name="title" type="text" label="Title" required maxLength={150} placeholder="Design the homepage" className="sm:col-span-2" />
         {/* Status is set only at creation (todo by default); editing never touches it — moving it afterwards is the assignee's job. */}

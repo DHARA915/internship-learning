@@ -18,10 +18,13 @@ vi.mock('@/hooks/queries/project/useProjects', () => ({
   useProjects: () => ({
     data: {
       data: [
-        { id: 9, title: 'Website Redesign', manager_ids: [7], member_ids: [3], can: { edit: true, delete: true } },
-        { id: 12, title: 'Mobile App Launch', manager_ids: [99], member_ids: [], can: { edit: false, delete: false } },
+        { id: 9, title: 'Website Redesign', status: 'ongoing', manager_ids: [7], member_ids: [3], can: { edit: true, delete: true } },
+        { id: 12, title: 'Mobile App Launch', status: 'ongoing', manager_ids: [99], member_ids: [], can: { edit: false, delete: false } },
+        { id: 13, title: 'Office Move', status: 'on_hold', manager_ids: [7], member_ids: [], can: { edit: true, delete: true } },
+        { id: 14, title: 'Old Intranet', status: 'completed', manager_ids: [7], member_ids: [], can: { edit: true, delete: true } },
+        { id: 15, title: 'Legacy CRM', status: 'cancelled', manager_ids: [7], member_ids: [], can: { edit: true, delete: true } },
       ],
-      total: 2, page: 1, per_page: 100,
+      total: 5, page: 1, per_page: 100,
     },
     isPending: false,
   }),
@@ -55,6 +58,14 @@ describe('Create task', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
     expect(await screen.findByRole('option', { name: 'Website Redesign' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Mobile App Launch' })).not.toBeInTheDocument();
+  });
+
+  it('does not offer a completed or cancelled project; one on hold still takes tasks', async () => {
+    render(<TaskFormDialog target={{ mode: 'create' }} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Project/ }));
+    expect(await screen.findByRole('option', { name: 'Office Move' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Old Intranet' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Legacy CRM' })).not.toBeInTheDocument();
   });
 
   it('offers only that project\'s own members as assignee, and sends the exact payload', async () => {

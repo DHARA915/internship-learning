@@ -91,6 +91,11 @@ export const projectRepository = {
     return !!(await db('projects').where({ id }).first('id'));
   },
 
+  /** The project's status, or undefined when it no longer exists. */
+  async statusOf(id: number): Promise<string | undefined> {
+    return ((await db('projects').where({ id }).first('status')) as { status: string } | undefined)?.status;
+  },
+
   /** Whether this employee is a member (manager or plain) of this project — checked before letting an "own" scope actor add something (a task, a milestone) to it. */
   async isMember(projectId: number, employeeId: number): Promise<boolean> {
     return !!(await db('project_members').where({ project_id: projectId, employee_id: employeeId }).first('id'));

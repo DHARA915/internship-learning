@@ -1,4 +1,6 @@
 export const PROJECT_STATUSES = ['ongoing', 'on_hold', 'completed', 'cancelled'] as const;
+/** A finished project takes no new tasks. */
+export const FINISHED_PROJECT_STATUSES: readonly string[] = ['completed', 'cancelled'];
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export const PROJECT_MEMBER_ROLES = ['manager', 'member'] as const;

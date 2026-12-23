@@ -16,3 +16,6 @@ export const PROJECT_STATUS_OPTIONS = (Object.keys(PROJECT_STATUS) as ProjectSta
 export const PROJECT_QUICK_FILTERS: QuickFilter[] = (Object.keys(PROJECT_STATUS) as ProjectStatus[]).map((status) => ({
   key: 'status', value: status, label: PROJECT_STATUS[status].label, dot: STATE_LOOK[PROJECT_STATUS[status].state].dot, text: STATE_LOOK[PROJECT_STATUS[status].state].text,
 }));
+
+/** Whether work can still be added to a project: a Completed or Cancelled one is finished. */
+export const isProjectOpen = (project: { status: ProjectStatus }) => project.status !== 'completed' && project.status !== 'cancelled';

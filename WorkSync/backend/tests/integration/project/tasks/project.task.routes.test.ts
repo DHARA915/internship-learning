@@ -18,7 +18,7 @@ vi.mock('../../../../src/repositories/project/project.task.repository.js', () =>
   },
 }));
 vi.mock('../../../../src/repositories/project/project.project.repository.js', () => ({
-  projectRepository: { isMember: vi.fn(), exists: vi.fn(), employeesExist: vi.fn(), isManager: vi.fn() },
+  projectRepository: { isMember: vi.fn(), statusOf: vi.fn(), employeesExist: vi.fn(), isManager: vi.fn() },
 }));
 
 const users = vi.mocked(userRepository);
@@ -60,7 +60,7 @@ beforeEach(() => {
   tasks.findById.mockResolvedValue(TASK);
   projects.isMember.mockResolvedValue(true);
   projects.isManager.mockResolvedValue(true);
-  projects.exists.mockResolvedValue(true);
+  projects.statusOf.mockResolvedValue('ongoing');
   tasks.create.mockResolvedValue(1);
   tasks.usage.mockResolvedValue({ subtaskCount: 2, timesheetCount: 3 });
   tasks.incompleteSubtaskCount.mockResolvedValue(0);
@@ -166,10 +166,27 @@ describe('Tasks: rules', () => {
   });
 
   it('refuses a project that no longer exists', async () => {
-    projects.exists.mockResolvedValue(false);
+    projects.statusOf.mockResolvedValue(undefined);
     const res = await (await allScope(CREATE)).post('/api/project/tasks').send(FORM);
     expect(res.status).toBe(422);
     expect(res.body.errors.project_id).toMatch(/no longer exists/);
+  });
+
+  it.each(['completed', 'cancelled'])('refuses a new task in a %s project, for its manager and the Super Admin alike, and says what to do instead', async (status) => {
+    projects.statusOf.mockResolvedValue(status);
+    for (const agent of [await ownScope(CREATE), await allScope()]) {
+      const res = await agent.post('/api/project/tasks').send(FORM);
+      expect(res.status).toBe(422);
+      expect(res.body.errors.project_id).toBe(`This project is ${status}, so no new task can be added to it. Choose another project, or change its status to Ongoing first.`);
+    }
+    expect(tasks.create).not.toHaveBeenCalled();
+  });
+
+  it('a project on hold still takes new tasks, and an existing task of a finished project can still be edited', async () => {
+    projects.statusOf.mockResolvedValue('on_hold');
+    expect((await (await ownScope(CREATE)).post('/api/project/tasks').send(FORM)).status).toBe(201);
+    projects.statusOf.mockResolvedValue('completed');
+    expect((await (await ownScope(EDIT)).put('/api/project/tasks/1').send(EDIT_FORM)).status).toBe(200);
   });
 
   it('refuses an assignee who no longer exists or is inactive', async () => {

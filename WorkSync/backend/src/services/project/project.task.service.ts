@@ -9,7 +9,7 @@ import type { ResolvedAccess, ScopeCtx } from '../../types/access/access.types.j
 import type { DeleteUsage } from '../../types/common.types.js';
 import { invalid, type Actor } from '../shared/service.helpers.js';
 import { assertCanCreateIn, assertIsManagerOf, audit, isManagerOf, projectChanged } from './project.shared.js';
-import type { Task } from '../../types/project/project.types.js';
+import { FINISHED_PROJECT_STATUSES, type Task } from '../../types/project/project.types.js';
 
 const keys = PERMISSION_KEYS.task;
 
@@ -92,9 +92,13 @@ export const taskService = {
     const input = taskCreateSchema.parse(body);
     const dueDateProblem = pastDateProblem('due date', input.due_date);
     if (dueDateProblem) throw invalid({ due_date: dueDateProblem });
-    if (!(await projectRepository.exists(input.project_id))) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
+    const projectStatus = await projectRepository.statusOf(input.project_id);
+    if (!projectStatus) throw invalid({ project_id: 'This project no longer exists. Choose another one.' });
     await assertCanCreateIn(actor.access, input.project_id, keys.create, 'a task');
     await assertIsManagerOf(actor.access, input.project_id, 'this project');
+    if (FINISHED_PROJECT_STATUSES.includes(projectStatus)) {
+      throw invalid({ project_id: `This project is ${projectStatus}, so no new task can be added to it. Choose another project, or change its status to Ongoing first.` });
+    }
     await checkAssignee(input.project_id, input.assignee_id, actor.access.employeeId);
     const id = await repo.create(input, actor.userId);
     await audit(actor, 'task', 'create', id, { title: input.title, project_id: input.project_id });
