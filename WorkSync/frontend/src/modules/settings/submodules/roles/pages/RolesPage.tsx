@@ -43,9 +43,9 @@ export default function RolesPage() {
           <div className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-border pb-5">
             <FormField type="select" name="role" label="Role" className="w-full sm:w-72" clearable={false} value={selected ? String(selected.id) : ''}
               options={roles.map((role) => ({ value: String(role.id), label: role.name }))} onChange={(value) => value && setSelectedId(Number(value))} />
-            {selected && (
+            {selected && !selected.auto_rule && (
               <p className="flex items-center gap-1 pb-2 text-xs text-muted-foreground">
-                {selected.auto_rule ? 'Given automatically' : <><Users className="size-3" /> {selected.user_count} active {selected.user_count === 1 ? 'login' : 'logins'}</>}
+                <Users className="size-3" /> {selected.user_count} active {selected.user_count === 1 ? 'login' : 'logins'}
               </p>
             )}
           </div>

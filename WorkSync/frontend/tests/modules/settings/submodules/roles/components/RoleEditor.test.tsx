@@ -72,8 +72,17 @@ describe('Role editor', () => {
 
   it('a role the viewer cannot edit is read only, with no Save', () => {
     show({ edit_block: 'Only the Super Admin can change this role.' });
-    expect(screen.getByLabelText(/Role name/)).toBeDisabled();
+    expect(screen.getByLabelText('Description')).toBeDisabled();
+    expect(screen.queryByLabelText(/Role name/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
+  });
+
+  it('a built-in role has no name field (the dropdown names it), and saving keeps its name', async () => {
+    show({ is_system: true, name: 'Employee' });
+    expect(screen.queryByLabelText(/Role name/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Description'), '.');
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    expect(state.update.mock.calls[0]?.[0].input).toMatchObject({ name: 'Employee', description: 'Hires people.' });
   });
 });
 

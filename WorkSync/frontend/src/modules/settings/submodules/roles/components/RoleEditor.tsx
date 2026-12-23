@@ -51,6 +51,8 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
   // After a save the role comes back from the server: it becomes the new starting point, and anything still being edited stays.
   useEffect(() => { reset(valuesOf(role), { keepDirtyValues: true }); }, [role, reset]);
   const readOnly = !!role.edit_block;
+  // The Role dropdown above already names the role, so the name is a field only where it can be changed: a role the company made itself.
+  const canRename = !readOnly && !role.is_system;
   const inherited = useMemo(() => inheritedOf(role, roles), [role, roles]);
   const parent = roles.find((currentRole) => currentRole.id === role.parent_role_id);
 
@@ -179,9 +181,8 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
       <RoleHeading role={role} parentName={parent?.name} />
       {readOnly && <p className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs"><Info className="size-3.5 shrink-0 text-primary" />{role.edit_block}</p>}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <ControlledField control={control} name="name" label="Role name" required maxLength={100}
-          disabled={readOnly || role.is_system} helperText={role.is_system ? 'System roles keep their name.' : undefined} />
+      <div className={cn('grid gap-4', canRename && 'md:grid-cols-2')}>
+        {canRename && <ControlledField control={control} name="name" label="Role name" required maxLength={100} />}
         <ControlledField control={control} name="description" label="Description" maxLength={255} disabled={readOnly} />
       </div>
 

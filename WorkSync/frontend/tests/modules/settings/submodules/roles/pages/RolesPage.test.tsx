@@ -29,12 +29,14 @@ describe('Roles & permissions page', () => {
     state.roles = [role({ id: 1, name: 'HR Manager', user_count: 2 }), role({ id: 2, key: 'b', name: 'Employee', auto_rule: 'all_users', description: 'Everyone', grants: { 'leave.holiday.view': 'own' } })];
     render(<RolesPage />);
     expect(screen.queryByRole('navigation', { name: 'Roles' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Role name/)).toHaveValue('HR Manager');
+    expect(screen.getByRole('heading', { name: 'HR Manager' })).toBeInTheDocument();
     expect(screen.getByText('2 active logins')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('combobox', { name: 'Role' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Employee' }));
-    expect(screen.getByLabelText(/Role name/)).toHaveValue('Employee');
-    expect(screen.getByText('Given automatically')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Employee' })).toBeInTheDocument();
+    // An automatic role has no logins of its own to count, so nothing stands beside the dropdown.
+    expect(screen.queryByText('Given automatically')).not.toBeInTheDocument();
+    expect(screen.queryByText(/active login/)).not.toBeInTheDocument();
   });
 
   it('every module has its own table whose header (module and action names) is sticky under the app header', () => {
@@ -50,7 +52,7 @@ describe('Roles & permissions page', () => {
     await userEvent.type(screen.getByPlaceholderText(/Search module, submodule or permission/), 'holi');
     await userEvent.click(screen.getByRole('combobox', { name: 'Role' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Employee' }));
-    expect(screen.getByLabelText(/Role name/)).toHaveValue('Employee');
+    expect(screen.getByRole('heading', { name: 'Employee' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Search module, submodule or permission/)).toHaveValue('holi');
   });
 });
