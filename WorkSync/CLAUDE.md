@@ -13,16 +13,16 @@
 - If the look you need is missing, adjust it with `className` on the common component. Changing the common component itself (a new variant, size or prop) needs the user's permission first.
 
 ## Commit and push (strict)
-- Before every `git commit` and every `git push`, on any branch (feature branches and `dev` alike), ask the user for permission and wait for the answer.
+- Before every `git commit` and every `git push`, on any branch (`main` included), ask the user for permission and wait for the answer.
 - When asking, list the changed files, any new dependencies, and the checks that were run.
 - Every time (when asking, and again in the report after "commit and push") give the file list as a table: **created** files (count) and **updated** files (count) with the total, one line each saying what it is for, and a second list of the **reusable components, hooks and helpers** the work used (common / ui components, shared hooks, shared module files) and which new reusable pieces were added. Never skip this, even for a small change.
 - An earlier approval does not cover later commits or pushes; ask again each time.
 - Never commit `.env`, uploads, or `WorkSync/docs/` (kept untracked on purpose).
 
 ## Branching (strict)
-- Every submodule is built on its own branch, created from the latest `dev`: `feature/<module>-<submodule>` (for example `feature/attendance-clock`).
-- When a submodule is finished, tested and approved by the user, it is merged into `dev`. The next submodule branches from the updated `dev`.
-- `main` receives `dev` only when the whole module is complete and the user says so (a fast-forward, after a final check on `dev`).
+- Every change is made directly on `main`, starting from the latest `origin/main`. Create another branch only when the user asks for one.
+- `main` is what everyone uses, so the checks under "Working method" pass before a commit is pushed there.
+- `dev` and the older `feature/...` branches stay as they are: do not merge into them, or from them into `main`, unless the user says so.
 - Never delete branches. Never force-push `dev` or `main`.
 
 ## Permissions
@@ -69,7 +69,7 @@
 - Demo data: use the existing tables and seeders only (no new demo database). Reload with `npm run db:reset-attendance` (attendance) or `npm run db:reset-leave` (leave); after manual testing delete the test rows and stop dev servers.
 - Dependencies: install only compatible ones, pin exact versions, and tell the user.
 - Screenshots and scratch files go in the scratchpad folder, never in the repo.
-- Commit messages end with the `Co-Authored-By` and `Claude-Session` lines given by the session. Do not merge into `dev` or `main` unless the user says so.
+- Commit messages end with the `Co-Authored-By` and `Claude-Session` lines given by the session. Do not merge branches unless the user says so (see Branching).
 
 ## Lists: ListPage and QuickFilters (strict, every module)
 - A page, tab or panel that shows records in a grid NEVER renders `DataTable` itself and never writes its own title bar, search, Filter button, applied-filter chips, selection bar or pagination wrapper. It gives its columns, rows, row actions and dialogs to the common `ListPage` (`components/common/ListPage.tsx`) and `DataTable` lives only inside it. `tests/guards/listPage.test.ts` fails otherwise.
