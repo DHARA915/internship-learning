@@ -15,7 +15,7 @@ export { sourceList, rejectionReasonList, stageTemplateList } from './submodules
 export type { StageTemplate } from './submodules/configuration/types/recruitmentConfig.types';
 export { StageTemplateFormDialog } from './submodules/configuration/components/StageTemplateFormDialog';
 export { pipelineService } from './submodules/pipeline/services/pipeline.service';
-export type { PipelineBoard, PipelineRecruitment } from './submodules/pipeline/types/pipeline.types';
+export type { MoveCandidateBody, PipelineBoard, PipelineRecruitment, RejectCandidateBody } from './submodules/pipeline/types/pipeline.types';
 export { skillZoneList } from './submodules/skill-zone/constants/skillZoneList';
 export { interviewService } from './submodules/interviews/services/interview.service';
 export type {

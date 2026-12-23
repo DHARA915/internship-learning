@@ -13,7 +13,7 @@ import { CANDIDATE_COLUMNS, CANDIDATE_PRIMARY_COLUMN } from '../../candidates/co
 import type { Candidate } from '../../candidates/types/candidate.types';
 import type { RecruitmentStage } from '../../recruitments/types/recruitment.types';
 import { StageFormDialog, type StageFormTarget } from '../../recruitments/components/StageFormDialog';
-import { usePipelineBoard, usePipelineMutations } from '../hooks/usePipeline';
+import { usePipelineBoard, usePipelineMutations } from '@/hooks/queries/recruitment/usePipeline';
 import { PipelineColumn } from './PipelineColumn';
 import { RejectCandidateDialog, type RejectTarget } from './RejectCandidateDialog';
 

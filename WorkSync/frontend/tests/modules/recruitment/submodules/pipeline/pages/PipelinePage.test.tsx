@@ -13,7 +13,7 @@ const BOARD = vi.hoisted(() => {
 });
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants, scopeOf: (key: string) => state.grants[key] ?? null }) }));
 vi.mock('@/hooks/common/useLiveRefresh', () => ({ useLiveRefresh: (...args: unknown[]) => state.live(...args) }));
-vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
+vi.mock('@/hooks/queries/recruitment/usePipeline', () => ({
   usePipelineRecruitments: () => ({ data: state.recruitments, isPending: false }),
   usePipelineBoard: (recruitmentId: number) => {
     state.boardRecruitmentId = recruitmentId;

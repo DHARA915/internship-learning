@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { queryKeys } from '@/hooks/queries/queryKeys';
-import { pipelineService } from '../services/pipeline.service';
-import type { MoveCandidateBody, RejectCandidateBody } from '../types/pipeline.types';
+import { pipelineService } from '@/modules/recruitment';
+import type { MoveCandidateBody, RejectCandidateBody } from '@/modules/recruitment';
+import { queryKeys } from '../queryKeys';
 
 /** Open recruitments the viewer has a board for (the picker above the board). */
 export const usePipelineRecruitments = () =>

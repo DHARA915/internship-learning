@@ -8,7 +8,7 @@ import { FormField } from '@/components/common/form-field';
 import { EmptyState } from '@/components/common/EmptyState';
 import { DashboardHeader } from '@/components/common/dashboard';
 import { PipelineBoard } from '../components/PipelineBoard';
-import { usePipelineRecruitments } from '../hooks/usePipeline';
+import { usePipelineRecruitments } from '@/hooks/queries/recruitment/usePipeline';
 import { useListValue } from '@/hooks/store/useListValue';
 
 /**

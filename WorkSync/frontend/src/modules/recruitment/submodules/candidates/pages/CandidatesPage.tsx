@@ -21,7 +21,7 @@ import { RecordDetailDialog } from '@/components/common/RecordDetailDialog';
 import { detailNav, factsFromColumns } from '@/components/common/recordDetail';
 import { STATE_LOOK, STATE_TONE } from '@/components/common/stateColors';
 import { LIVE_TOPICS } from '@/constants/liveTopics';
-import { usePipelineMutations } from '@/modules/recruitment/submodules/pipeline/hooks/usePipeline';
+import { usePipelineMutations } from '@/hooks/queries/recruitment/usePipeline';
 import { InterviewsPanel } from '@/modules/recruitment/submodules/interviews/components/InterviewsPanel';
 import { CandidateFormDialog, type CandidateFormTarget } from '../components/CandidateFormDialog';
 import { CandidateNotesPanel } from '../components/CandidateNotesPanel';

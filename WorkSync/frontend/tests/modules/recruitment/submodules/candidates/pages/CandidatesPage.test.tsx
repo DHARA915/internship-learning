@@ -18,7 +18,7 @@ vi.mock('@/hooks/queries/recruitment/useCandidates', () => ({
   useCandidateNoteMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
   useCandidateSkillZoneMutations: () => ({ add: { mutateAsync: vi.fn(), isPending: false }, remove: { mutate: vi.fn(), isPending: false } }),
 }));
-vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({ usePipelineMutations: () => ({ moveCandidate: { mutate: state.move, isPending: false }, withdrawCandidate: { mutate: state.withdraw, isPending: false }, rejectCandidate: { mutate: state.reject, isPending: false } }),
+vi.mock('@/hooks/queries/recruitment/usePipeline', () => ({ usePipelineMutations: () => ({ moveCandidate: { mutate: state.move, isPending: false }, withdrawCandidate: { mutate: state.withdraw, isPending: false }, rejectCandidate: { mutate: state.reject, isPending: false } }),
   usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),
 }));
 vi.mock('@/hooks/queries/recruitment/useRecruitments', () => ({

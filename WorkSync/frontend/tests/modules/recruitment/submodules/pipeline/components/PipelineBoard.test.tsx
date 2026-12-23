@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
   board: undefined as unknown, isPending: false, isError: false, refetch: vi.fn(), moveCandidate: { mutate: vi.fn(), isPending: false }, withdrawCandidate: { mutate: vi.fn(), isPending: false }, rejectCandidate: { mutate: vi.fn(), isPending: false },
   removeStage: vi.fn(), createStage: vi.fn(), updateStage: vi.fn(), stageUsage: undefined as unknown,
 }));
-vi.mock('@/modules/recruitment/submodules/pipeline/hooks/usePipeline', () => ({
+vi.mock('@/hooks/queries/recruitment/usePipeline', () => ({
   usePipelineBoard: () => ({ data: state.board, isPending: state.isPending, isError: state.isError, error: new Error('Could not load the board.'), refetch: state.refetch }),
   usePipelineMutations: () => ({ moveCandidate: state.moveCandidate, withdrawCandidate: state.withdrawCandidate, rejectCandidate: state.rejectCandidate }),
   usePipelineRejectionReasons: () => ({ data: [{ id: 1, name: 'Not a fit', is_active: true, created_at: '' }] }),

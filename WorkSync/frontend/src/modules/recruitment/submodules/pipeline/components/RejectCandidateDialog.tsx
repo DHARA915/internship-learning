@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, setServerErrors } from '@/components/common/form-field';
-import { usePipelineMutations, usePipelineRejectionReasons } from '../hooks/usePipeline';
+import { usePipelineMutations, usePipelineRejectionReasons } from '@/hooks/queries/recruitment/usePipeline';
 import { rejectCandidateSchema, type RejectCandidateValues } from '../schemas/pipeline.schema';
 import type { Candidate } from '../../candidates/types/candidate.types';
 
