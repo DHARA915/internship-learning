@@ -8,10 +8,10 @@ describe('navigation: the Career page', () => {
     expect(recruitment?.children?.find((child) => child.label === 'Career')).toMatchObject({ to: '/careers' });
   });
 
-  it('shows only to someone who holds the Open Recruitments permission', () => {
+  it('shows to every role, whatever recruitment permissions they hold', () => {
     const labelsFor = (allowed: string[]) => visibleNavigation((required) => [required].flat().some((key) => allowed.includes(String(key))))
       .find((module) => module.label === 'Recruitment')?.children?.map((child) => child.label) ?? [];
-    expect(labelsFor(['recruitment.open_recruitment.view'])).toEqual(['Career']);
-    expect(labelsFor(['recruitment.candidate.view'])).toEqual(['Candidates']);
+    expect(labelsFor([])).toEqual(['Career']);
+    expect(labelsFor(['recruitment.candidate.view'])).toEqual(['Candidates', 'Career']);
   });
 });

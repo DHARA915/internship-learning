@@ -88,7 +88,8 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Open Jobs', to: '/recruitment/open-jobs', permission: P.openJob.view },
       { label: 'Recruitments', to: '/recruitment/recruitments', permission: P.recruitment.view },
       // The public careers page: it opens outside the app shell (no login needed), so this is a link out, not a page of this module.
-      { label: 'Career', to: '/careers', permission: P.openRecruitment.view },
+      // No permission: anyone can open that page, so every role sees the link.
+      { label: 'Career', to: '/careers' },
       { label: 'Skill Zone', to: '/recruitment/skill-zone', permission: P.skillZone.view },
       { label: 'Configuration', to: '/recruitment/configuration', permission: P.recruitmentConfig.view },
     ],
