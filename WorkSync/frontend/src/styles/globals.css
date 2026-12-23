@@ -333,6 +333,18 @@
 .worksync-calendar .fc-daygrid-day-frame { min-height: 88px; }
 .worksync-calendar .fc-daygrid-event { margin: 1px 4px; border-radius: 6px; border-left-width: 3px; }
 
+/* On a phone a day is about 45px wide: the cell's words are smaller and wrap onto more lines instead of being cut after two letters. */
+@media (width < 48rem) {
+  .worksync-calendar .fc-col-header-cell-cushion { padding: 0.375rem 0; font-size: 0.6875rem; }
+  .worksync-calendar .fc-daygrid-day-frame { min-height: 72px; }
+  .worksync-calendar .fc-daygrid-event { margin: 1px; border-radius: 4px; border-left-width: 2px; }
+  .worksync-calendar .fc-daygrid-event :is(.fc-event-main, .fc-event-main *) { white-space: normal; overflow-wrap: break-word; hyphens: auto; font-size: 9px; line-height: 1.25; }
+  .worksync-calendar .fc-event-main > span { padding: 1px; }
+}
+@media (width < 22.5rem) {
+  .worksync-calendar .fc-daygrid-event :is(.fc-event-main, .fc-event-main *) { font-size: 8px; }
+}
+
 /* A calendar cell's colour (MonthGrid `tone`): the same state colours as the badges. */
 .worksync-calendar .fc-tone-leave { --fc-event-bg-color: color-mix(in oklab, var(--color-indigo-500) 14%, var(--card)); --fc-event-border-color: var(--color-indigo-500); }
 .worksync-calendar .fc-tone-pending { --fc-event-bg-color: var(--warning-soft); --fc-event-border-color: var(--warning); }

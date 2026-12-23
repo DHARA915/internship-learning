@@ -8,6 +8,7 @@ import { FormField } from '@/components/common/form-field';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
 import { cn } from '@/lib/cn';
 import { PageTitle } from '@/components/common/PageTitle';
+import { TOOLBAR_ROW, TOOLBAR_SEARCH } from '@/components/common/toolbarRow';
 import type { LiveTopic } from '@/constants/liveTopics';
 import { useLiveRefresh } from '@/hooks/common/useLiveRefresh';
 import { useColumnLayout } from '@/hooks/common/useColumnLayout';
@@ -120,8 +121,8 @@ export function ListPage<T extends { id: number }>({
       {!embedded && <PageTitle value={title} />}
       <div className={cn('flex flex-wrap items-center gap-3', embedded ? 'mb-3 justify-end' : 'mb-6 justify-between')}>
         {!embedded && <h1 className="text-lg font-semibold">{title}</h1>}
-        <div className="flex flex-wrap items-center gap-2">
-          {onSearch && <FormField type="search" name="search" value={searchText ?? ''} onChange={onSearch} placeholder={searchPlaceholder} />}
+        <div className={TOOLBAR_ROW}>
+          {onSearch && <FormField type="search" name="search" className={TOOLBAR_SEARCH.field} inputClassName={TOOLBAR_SEARCH.input} value={searchText ?? ''} onChange={onSearch} placeholder={searchPlaceholder} />}
           {toolbarStart}
           {onOpenFilter && (
             <Button variant="outline" onClick={onOpenFilter}>
@@ -137,7 +138,7 @@ export function ListPage<T extends { id: number }>({
       {tabs}
       {onRemoveFilter && onClearFilters && <AppliedFilters items={filters} onRemove={onRemoveFilter} onClearAll={onClearFilters} onSave={onSaveFilter} />}
       <div className="rounded-md bg-card p-2 shadow-card">
-        {(quickFilters || viewSwitch) && <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">{viewSwitch ?? <span />}{quickFilters}</div>}
+        {(quickFilters || viewSwitch) && <div className="mx-1 mb-3 flex flex-wrap items-center justify-between gap-2">{viewSwitch ?? <span className="max-md:hidden" />}{quickFilters}</div>}
         {selectionBar && <div className="mx-1 mb-3">{selectionBar}</div>}
         {error ? (
           <EmptyState title={error.message}>{onRetry && <Button variant="link" onClick={onRetry}>Retry</Button>}</EmptyState>

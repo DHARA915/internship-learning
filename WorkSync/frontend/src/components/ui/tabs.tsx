@@ -10,15 +10,18 @@ const listVariants = cva('flex flex-wrap', {
   defaultVariants: { look: 'pill' },
 });
 
+/** On a phone (below `md`) boxes and inner tabs share the width of their row, so a list that wraps has straight edges. */
+const PHONE_FILL = 'max-md:grow max-md:justify-center';
+
 const triggerVariants = cva('inline-flex items-center gap-2 whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50', {
   variants: {
     look: {
       /** Horilla profile tabs: outlined pills, solid brand when active. */
       pill: 'rounded-full border border-border bg-card px-4 py-1.5 text-[13px] text-foreground hover:border-primary-line hover:bg-accent hover:text-primary data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-white',
       /** Inner tabs with a count bubble: light box, soft brand when active. */
-      sub: 'rounded-md border border-border bg-card px-2.5 py-1.5 text-[13px] text-foreground hover:bg-accent data-[state=active]:border-primary-line data-[state=active]:bg-accent data-[state=active]:text-primary',
+      sub: `rounded-md border border-border bg-card px-2.5 py-1.5 text-[13px] text-foreground hover:bg-accent data-[state=active]:border-primary-line data-[state=active]:bg-accent data-[state=active]:text-primary ${PHONE_FILL}`,
       /** Horilla settings tabs (Employee → Configuration): square boxes, soft brand when active. */
-      box: 'rounded-sm border border-border bg-card px-2 py-2 text-sm text-foreground hover:text-primary data-[state=active]:bg-accent data-[state=active]:text-primary',
+      box: `rounded-sm border border-border bg-card px-2 py-2 text-sm text-foreground hover:text-primary data-[state=active]:bg-accent data-[state=active]:text-primary ${PHONE_FILL}`,
     },
   },
   defaultVariants: { look: 'pill' },

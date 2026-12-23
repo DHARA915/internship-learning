@@ -27,6 +27,25 @@ describe('DataTable', () => {
     expect(screen.getByLabelText('Select all on this page')).toHaveProperty('indeterminate', true);
   });
 
+  it('pins the checkbox, first and Actions columns from a tablet up only: on a phone the whole row scrolls and just the heading row stays', () => {
+    render(
+      <DataTable<Row> rows={rows} primaryColumn={{ key: 'name', header: 'Name' }} columns={[{ key: 'city', header: 'City' }]} rowActions={() => <RowActionButton label="Edit" />}
+        selection={{ selected: new Set(), onToggle: vi.fn(), onTogglePage: vi.fn(), label: (row) => row.name }} />,
+    );
+    const pinned = [screen.getByLabelText('Select Ada'), screen.getByText('Ada'), screen.getAllByRole('button', { name: 'Edit' })[0]!].map((element) => element.closest('td')!);
+    for (const cell of pinned) {
+      expect(cell).toHaveClass('md:sticky');
+      expect(cell).not.toHaveClass('sticky');
+    }
+    expect(pinned[0]).toHaveClass('md:left-0');
+    expect(pinned[1]).toHaveClass('md:left-9');
+    expect(pinned[2]).toHaveClass('md:right-0');
+    for (const heading of screen.getAllByRole('columnheader')) {
+      expect(heading).toHaveClass('sticky', 'top-0');
+      expect(heading.className.split(' ').filter((name) => /^(left|right)-/.test(name))).toEqual([]);
+    }
+  });
+
   it('shows the empty state when there are no rows', () => {
     render(<DataTable<Row> rows={[]} columns={[]} empty={<p>Nothing here</p>} />);
     expect(screen.getByText('Nothing here')).toBeInTheDocument();

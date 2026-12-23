@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { FormField } from '@/components/common/form-field';
+import { TOOLBAR_SEARCH } from '@/components/common/toolbarRow';
 import { AppliedFilters, type AppliedFilter } from '@/components/common/FilterDrawer';
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
@@ -45,7 +46,7 @@ export function FaqCategoryView({ categoryId, onBack }: { categoryId: number; on
 
   return (
     <TabPanel title={category ? `${category.title} FAQs` : 'FAQs'} top={back} actions={<>
-      <FormField type="search" name="search" inputClassName={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder={category ? `Search in ${category.title}` : 'Search'} />
+      <FormField type="search" name="search" className={TOOLBAR_SEARCH.field} inputClassName={TOOLBAR_SEARCH_CLASS} value={search} onChange={setSearch} placeholder={category ? `Search in ${category.title}` : 'Search'} />
       <FaqTagFilter value={tagIds} onChange={setTagIds} />
       {can(PERMISSIONS.faq.create) && <Button size="toolbar" onClick={() => setCreating(true)}><SquarePlus className="size-4" /> Create</Button>}
     </>}>

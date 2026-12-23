@@ -100,15 +100,15 @@ export default function LeaveCalendarPage({ employeeId: profileOf }: { employeeI
 
       {team && pinned === undefined && (
         <div className="mb-3 flex flex-wrap items-end gap-3">
-          <FormField type="select" name="employee" id="leave-cal-employee" label="Employee" value={employee} className="w-[240px]" placeholder="Everyone"
+          <FormField type="select" name="employee" id="leave-cal-employee" label="Employee" value={employee} className="w-[240px] max-md:w-[calc(50%-6px)]" placeholder="Everyone"
             options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={chooseEmployee} />
-          <FormField type="select" name="department" id="leave-cal-department" label="Department" value={department} className="w-[220px]" placeholder="All departments"
+          <FormField type="select" name="department" id="leave-cal-department" label="Department" value={department} className="w-[220px] max-md:w-[calc(50%-6px)]" placeholder="All departments"
             options={(lookups?.departments ?? []).map((item) => ({ value: String(item.id), label: item.name }))} onChange={chooseDepartment} />
           {(employee || department) && <Button variant="link" className="text-xs" onClick={() => { setEmployee(''); setDepartment(''); }}>Clear filters</Button>}
         </div>
       )}
 
-      <div className="rounded-md bg-card p-3 shadow-card">
+      <div className="rounded-md bg-card p-3 shadow-card max-md:p-2">
         <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
           <strong className={cn(STATE_LOOK.leave.text)}>{totals.approved}</strong> {onePerson ? 'day' : 'person-day'}{totals.approved === 1 ? '' : 's'} of approved leave · <strong className={cn(STATE_LOOK.pending.text)}>{totals.waiting}</strong> waiting for a decision · <strong className="text-foreground">{totals.holidays}</strong> holiday{totals.holidays === 1 ? '' : 's'} in {monthTitle(month)}
         </p>

@@ -68,10 +68,10 @@ export function PayslipDocument({ payslip }: { payslip: PayslipDetail }) {
             <p className="text-sm text-text-soft">{[payslip.badge_id, payslip.job_position, payslip.department].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
-        <div className="text-right">
+        <div className="text-right max-md:text-left">
           <p className="text-xs uppercase tracking-wide text-text-soft">Payslip</p>
           <p className="text-xl font-semibold text-text-strong">{monthLabel(payslip.period_start)}</p>
-          <p className="mt-1 flex items-center justify-end gap-2 text-xs text-text-soft">
+          <p className="mt-1 flex items-center justify-end gap-2 text-xs text-text-soft max-md:justify-start">
             {formatDate(payslip.period_start)} to {formatDate(payslip.period_end)}
             <Badge tone={status.tone} size="xs">{status.label}</Badge>
           </p>

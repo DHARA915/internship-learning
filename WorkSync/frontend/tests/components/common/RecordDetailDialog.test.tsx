@@ -73,6 +73,11 @@ describe('RecordDetailDialog', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).not.toHaveClass('mr-auto');
   });
 
+  it('lets the footer buttons take a second line on a phone, so none sticks out of the window', () => {
+    render(<RecordDetailDialog title="Details" onClose={vi.fn()} actions={[{ label: 'Move to In Progress', side: 'start', onClick: vi.fn() }, { label: 'Edit', onClick: vi.fn() }, { label: 'Delete', onClick: vi.fn() }]} />);
+    expect(screen.getByRole('button', { name: 'Delete' }).parentElement).toHaveClass('max-md:flex-wrap');
+  });
+
   it('has no footer without actions, and keeps an empty footer when an empty list is given', () => {
     const { rerender } = render(<RecordDetailDialog title="Details" onClose={vi.fn()} />);
     const dialog = screen.getByRole('dialog');

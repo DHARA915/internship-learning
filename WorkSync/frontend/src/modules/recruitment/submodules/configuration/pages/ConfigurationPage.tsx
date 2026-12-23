@@ -21,7 +21,7 @@ export default function ConfigurationPage() {
   const [tab, setTab] = useListValue<ConfigTab>('recruitment.configuration', 'tab', 'sources');
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 max-md:grid-cols-[minmax(0,1fr)]">
       <Tabs value={tab} onValueChange={(next) => setTab(next as ConfigTab)}>
         <TabsList look="box" aria-label="Recruitment configuration">
           {TABS.map((configTab) => <TabsTrigger key={configTab.value} value={configTab.value} look="box">{configTab.label}</TabsTrigger>)}

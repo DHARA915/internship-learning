@@ -19,7 +19,8 @@ export function HorizontalBarChart({ data, labelWidth = 120, color = chartColor(
   if (!data.length) return <NoData text={emptyText} />;
   const height = Math.max(160, data.length * rowHeight + 20);
   return (
-    <div style={{ height }}>
+    // On a phone the shortest bars are narrower than their figure, so the figures are smaller there.
+    <div style={{ height }} className="max-md:[&_.recharts-label-list_text]:text-[10px]">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, bottom: 0, left: 0 }} barCategoryGap="22%">
           <XAxis type="number" hide domain={[0, 'dataMax']} />

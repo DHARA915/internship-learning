@@ -43,9 +43,12 @@ export interface DetailAction { label: ReactNode; onClick: () => void; icon?: Re
 /** `footer`: the buttons sit in the window's footer as they are; `grid`: a full-width row that is two columns on a phone; `row`: a full-width row; `rowAuto`: a full-width row of buttons that keep their own width. */
 export type ActionsLayout = 'footer' | 'grid' | 'row' | 'rowAuto';
 
+/** Two facts a row on a phone: when one is left over at the end (usually the description) it takes the whole row instead of a narrow half. */
+const LAST_FILLS_ROW = 'max-sm:[&>:last-child:nth-child(odd)]:col-span-2';
+
 const FACTS: Record<FactsLayout, { list: string; empty?: string }> = {
-  stacked: { list: 'grid grid-cols-2 gap-4 sm:grid-cols-3', empty: '-' },
-  stackedFour: { list: 'grid grid-cols-2 gap-4 sm:grid-cols-4' },
+  stacked: { list: `grid grid-cols-2 gap-4 sm:grid-cols-3 ${LAST_FILLS_ROW}`, empty: '-' },
+  stackedFour: { list: `grid grid-cols-2 gap-4 sm:grid-cols-4 ${LAST_FILLS_ROW}` },
   compact: { list: 'mt-4 grid grid-cols-2 gap-x-6 gap-y-3' },
   inline: { list: 'mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2', empty: 'None' },
   inlineFixed: { list: 'mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2' },
@@ -165,7 +168,7 @@ export function RecordDetailDialog({ title, size, onClose, nav, heading, intro, 
     </>
   );
   const body = spaced ? <div className="space-y-5">{content}</div> : content;
-  const footer = actions ? (actionsLayout === 'footer' ? <>{buttons}</> : <div className={actionsLayout === 'grid' ? 'grid w-full grid-cols-2 gap-2 sm:flex' : 'flex w-full gap-2'}>{buttons}</div>) : undefined;
+  const footer = actions ? (actionsLayout === 'footer' ? <>{buttons}</> : <div className={actionsLayout === 'grid' ? 'grid w-full grid-cols-2 gap-2 sm:flex' : 'flex w-full gap-2 max-md:flex-wrap'}>{buttons}</div>) : undefined;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>

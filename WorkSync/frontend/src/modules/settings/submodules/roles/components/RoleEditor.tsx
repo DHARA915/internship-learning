@@ -124,7 +124,7 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
 
   const featureRow = (featureDef: FeatureDef, indent: boolean, columns: string[]) => (
     <tr key={featureDef.feature} className="border-t border-border">
-      <th scope="row" className={cn('bg-card py-1.5 pr-3 text-left font-medium break-words max-lg:sticky max-lg:left-0 max-lg:z-[1]', indent ? 'pl-10' : 'pl-7')}>{featureDef.label}</th>
+      <th scope="row" className={cn('bg-card py-1.5 pr-3 text-left font-medium break-words md:max-lg:sticky md:max-lg:left-0 md:max-lg:z-[1]', indent ? 'pl-10' : 'pl-7')}>{featureDef.label}</th>
       {columns.map((action) => {
         if (!featureDef.actions.includes(action)) return <td key={action} className="px-2 py-1.5" />;
         const key = `${featureDef.module}.${featureDef.feature}.${action}`;
@@ -226,9 +226,9 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
                     <col className="w-[24%]" />
                     {columns.map((action) => <col key={action} />)}
                   </colgroup>
-                  <thead className="sticky top-[75px] z-[5] bg-muted text-left shadow-[0_1px_0_0_var(--color-border)]">
+                  <thead className="sticky top-[75px] z-[5] bg-muted max-md:static text-left shadow-[0_1px_0_0_var(--color-border)]">
                     <tr>
-                      <th scope="col" className="rounded-tl-lg px-3 py-2 max-lg:sticky max-lg:left-0 max-lg:z-[1] max-lg:bg-muted">
+                      <th scope="col" className="rounded-tl-lg px-3 py-2 md:max-lg:sticky md:max-lg:left-0 md:max-lg:z-[1] md:max-lg:bg-muted">
                         <Button variant="bare" type="button" onClick={() => toggle(mod)} aria-expanded={modOpen}
                           className="flex items-center gap-2 text-[12.5px] font-semibold tracking-wide uppercase hover:text-primary">
                           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', modOpen && 'rotate-90')} />

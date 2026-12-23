@@ -63,10 +63,10 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
   const cellText = (day: CalendarDay) => {
     const overtime = day.approved_overtime_minutes > 0 ? `Overtime ${formatHoursMinutes(day.approved_overtime_minutes)}` : null;
     const leave = onePerson ? (day.leave ? leaveMarkLabel(day.leave) : null) : (day.on_leave > 0 ? `${day.on_leave} on leave` : null);
-    if (day.confirmed === 0) return { main: leave ?? '-', sub: null, overtime: null, leave: null, leaveOnly: true };
+    if (day.confirmed === 0) return { main: leave ?? '-', short: null, sub: null, overtime: null, leave: null, leaveOnly: true };
     return onePerson
-      ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}`, overtime, leave, leaveOnly: false }
-      : { main: `${day.confirmed} confirmed`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime, leave, leaveOnly: false };
+      ? { main: `${day.check_in_time ?? '-'} – ${day.check_out_time ?? '-'}`, short: null, sub: `${formatHoursMinutes(day.worked_minutes)} worked${day.day_credit ? ` · ${CREDIT_LABEL[day.day_credit]}` : ''}`, overtime, leave, leaveOnly: false }
+      : { main: `${day.confirmed} confirmed`, short: `${day.confirmed} day${day.confirmed === 1 ? '' : 's'}`, sub: `${formatHoursMinutes(day.worked_minutes)} worked`, overtime, leave, leaveOnly: false };
   };
 
   // One person's Half Day is amber (the Half Day badge colour), a leave-only day indigo, a full day green: a half day is seen at a glance.
@@ -75,7 +75,9 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
     const text = cellText(day);
     return (
       <>
-        <span className={cn('truncate font-medium tabular-nums', text.leaveOnly && STATE_LOOK.leave.text)}>{text.main}</span>
+        <span className={cn('truncate font-medium tabular-nums', text.leaveOnly && STATE_LOOK.leave.text, text.short && 'max-md:hidden')}>{text.main}</span>
+        {/* "confirmed" is wider than a phone's cell: there a team's day says "27 days" (the line above the calendar counts the same Confirmed days). */}
+        {text.short && <span aria-hidden className="font-medium tabular-nums md:hidden">{text.short}</span>}
         {text.sub && <span className="truncate text-[11px] opacity-80 tabular-nums">{text.sub}</span>}
         {text.overtime && <span className={cn('truncate text-[11px] font-semibold', STATE_LOOK.overtime.text)}>{text.overtime}</span>}
         {text.leave && <span className={cn('truncate text-[11px] font-semibold', STATE_LOOK.leave.text)}>{text.leave}</span>}
@@ -106,15 +108,15 @@ export default function AttendanceCalendarPage({ employeeId: profileOf }: { empl
 
       {team && pinned === undefined && (
         <div className="mb-3 flex flex-wrap items-end gap-3">
-          <FormField type="select" name="employee" id="cal-employee" label="Employee" value={employee} className="w-[240px]" placeholder="Everyone"
+          <FormField type="select" name="employee" id="cal-employee" label="Employee" value={employee} className="w-[240px] max-md:w-[calc(50%-6px)]" placeholder="Everyone"
             options={(lookups?.employees ?? []).map((person) => ({ value: String(person.id), label: person.name }))} onChange={chooseEmployee} />
-          <FormField type="select" name="department" id="cal-department" label="Department" value={department} className="w-[220px]" placeholder="All departments"
+          <FormField type="select" name="department" id="cal-department" label="Department" value={department} className="w-[220px] max-md:w-[calc(50%-6px)]" placeholder="All departments"
             options={(lookups?.departments ?? []).map((item) => ({ value: String(item.id), label: item.name }))} onChange={chooseDepartment} />
           {(employee || department) && <Button variant="link" className="text-xs" onClick={() => { setEmployee(''); setDepartment(''); }}>Clear filters</Button>}
         </div>
       )}
 
-      <div className="rounded-md bg-card p-3 shadow-card">
+      <div className="rounded-md bg-card p-3 shadow-card max-md:p-2">
         <p className="mb-3 text-sm text-text-soft" data-testid="calendar-totals">
           <strong className="text-foreground">{totals.days}</strong> Confirmed day{totals.days === 1 ? '' : 's'} · <strong className="text-foreground">{totals.credit}</strong> day{totals.credit === 1 ? '' : 's'} counted (Full 1, Half ½) · <strong className="text-foreground">{formatHoursMinutes(totals.minutes)}</strong> worked{totals.overtime > 0 && <> · <span className={cn('font-semibold', STATE_LOOK.overtime.text)}>Overtime {formatHoursMinutes(totals.overtime)}</span></>} in {monthTitle(month)}
         </p>

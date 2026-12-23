@@ -8,7 +8,8 @@ import type { SalaryComponentCalcType, SalaryComponentKind } from '../types/sala
 
 export interface PickableComponent { id: number; name: string; kind: SalaryComponentKind; calc_type: SalaryComponentCalcType; value: number; is_active: boolean }
 
-const GRID = 'grid grid-cols-[28px_minmax(0,1fr)_170px_150px] items-center gap-3 px-3';
+/** Four columns; on a phone the calculation goes under the component's name, so nothing overlaps or scrolls sideways. */
+const GRID = 'grid grid-cols-[28px_minmax(0,1fr)_170px_150px] items-center gap-3 px-3 max-md:grid-cols-[20px_minmax(0,1fr)_auto] max-md:gap-x-2.5 max-md:gap-y-0.5';
 
 interface SalaryComponentPickerProps {
   components: PickableComponent[];
@@ -50,7 +51,7 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
         <div className={`${GRID} sticky top-0 border-b border-border bg-muted py-2 text-xs font-semibold uppercase text-text-soft`}>
           <FormField type="checkbox" name="component-all" aria-label="Select all shown components" disabled={!shown.length}
             value={allShown} onChange={toggleShown} />
-          <span>Component</span><span>Type</span><span>Calculation</span>
+          <span>Component</span><span>Type</span><span className="max-md:hidden">Calculation</span>
         </div>
         {shown.length === 0 && <p className="px-3 py-6 text-center text-sm text-text-soft">{components.length ? 'No components match your search.' : 'No components yet. Create them in the Allowances and Deductions tabs first.'}</p>}
         {shown.map((component) => {
@@ -60,7 +61,7 @@ export function SalaryComponentPicker({ components, value, onChange, error }: Sa
               <FormField type="checkbox" name={`component-${id}`} aria-label={`Use ${component.name}`} value={chosen.has(id)} onChange={() => toggle(id)} />
               <span className="truncate font-medium">{component.name}{!component.is_active && <Badge tone="neutral" size="xs" className="ml-2">Inactive</Badge>}</span>
               <span><Badge tone={KIND_TONE[component.kind]} size="xs">{KIND_LABEL[component.kind]}</Badge></span>
-              <span className="text-text-soft">{describeValue(component.calc_type, component.value)}</span>
+              <span className="text-text-soft max-md:col-span-2 max-md:col-start-2 max-md:text-xs">{describeValue(component.calc_type, component.value)}</span>
             </div>
           );
         })}

@@ -119,10 +119,10 @@ export function ShiftRosterTab() {
               <table className="w-full min-w-max border-separate text-sm [border-spacing:3px]">
                 <thead>
                   <tr>
-                    <th scope="col" className={cn('sticky top-0 left-0 z-30 w-11 min-w-11 bg-card px-3 py-2.5', BOX)}>
+                    <th scope="col" className={cn('sticky top-0 z-20 w-11 min-w-11 bg-card px-3 py-2.5 md:left-0 md:z-30', BOX)}>
                       <FormField type="checkbox" name="select-all-employees" aria-label="Select all employees" value={picked.length === rowIds.length && rowIds.length > 0} onChange={toggleAll} />
                     </th>
-                    <th scope="col" className={cn('sticky top-0 left-11 z-30 min-w-[210px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Employee</th>
+                    <th scope="col" className={cn('sticky top-0 z-20 min-w-[210px] bg-card px-3 py-2.5 text-left font-semibold md:left-11 md:z-30', BOX)}>Employee</th>
                     <th scope="col" className={cn('sticky top-0 z-20 min-w-[130px] bg-card px-3 py-2.5 text-left font-semibold', BOX)}>Department</th>
                     {data.days.map((day) => {
                       const heading = dayHead(day);
@@ -143,10 +143,10 @@ export function ShiftRosterTab() {
                     const tint = mine ? 'bg-accent' : 'bg-card';
                     return (
                     <tr key={row.employee.id} aria-current={mine || undefined}>
-                      <td className={cn('sticky left-0 z-10 w-11 px-3 py-2', BOX, tint)}>
+                      <td className={cn('w-11 px-3 py-2 md:sticky md:left-0 md:z-10', BOX, tint)}>
                         <FormField type="checkbox" name="select-employee" aria-label={`Select ${row.employee.name}`} value={selected.has(row.employee.id)} onChange={() => toggle(row.employee.id)} />
                       </td>
-                      <th scope="row" className={cn('sticky left-11 z-10 px-3 py-2 text-left font-normal', BOX, tint)}>
+                      <th scope="row" className={cn('px-3 py-2 text-left font-normal md:sticky md:left-11 md:z-10', BOX, tint)}>
                         <span className="flex items-center gap-2"><PersonCell person={row.employee} />{mine && <Badge tone="accent" size="xs">You</Badge>}</span>
                       </th>
                       <td className={cn('px-3 py-2 text-text-soft', BOX, tint)}><span className="block max-w-[150px] truncate" title={row.employee.department ?? undefined}>{row.employee.department ?? '-'}</span></td>

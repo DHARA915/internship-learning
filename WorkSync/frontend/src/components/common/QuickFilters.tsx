@@ -28,12 +28,12 @@ interface QuickFiltersProps {
 export function QuickFilters({ items, values, onToggle, label = 'Quick filters' }: QuickFiltersProps) {
   if (!items.length) return null;
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+    <div className="flex flex-wrap gap-2 max-md:gap-1.5" role="group" aria-label={label}>
       {items.map((item) => {
         const active = values[item.key] === item.value;
         return (
           <Button key={`${item.key}-${item.value}`} variant="outline" size="sm" aria-pressed={active} onClick={() => onToggle(item.key, item.value)}
-            className={cn('h-[34px] px-4', active ? 'border-primary text-primary' : item.text)}>
+            className={cn('h-[34px] px-4 max-md:px-2.5', active ? 'border-primary text-primary' : item.text)}>
             {item.dot && <span className={cn('size-3 rounded-full', item.dot)} />} {item.label}
           </Button>
         );

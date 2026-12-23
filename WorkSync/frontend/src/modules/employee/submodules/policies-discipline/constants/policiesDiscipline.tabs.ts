@@ -1,4 +1,5 @@
 import { PERMISSIONS as P } from '@/hooks/auth/usePermission';
+import { TOOLBAR_SEARCH } from '@/components/common/toolbarRow';
 
 export type PolicyTab = 'policies' | 'faq' | 'disciplinary-actions';
 
@@ -13,7 +14,7 @@ export interface PolicyTabConfig {
 }
 
 /** Search box of the tab toolbars: Horilla's smaller 240×34 (the colours come from SearchInput). */
-export const TOOLBAR_SEARCH_CLASS = 'h-[34px] sm:w-[240px]';
+export const TOOLBAR_SEARCH_CLASS = `h-[34px] sm:w-[240px] ${TOOLBAR_SEARCH.input}`;
 
 /** Horilla Employee → Policies & Discipline, in Horilla's order. */
 export const POLICY_TABS: PolicyTabConfig[] = [

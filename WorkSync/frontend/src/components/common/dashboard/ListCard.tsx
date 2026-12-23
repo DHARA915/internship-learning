@@ -15,7 +15,7 @@ interface Props {
   children?: ReactNode;
 }
 
-/** A dashboard list panel (New Employees, Documents to Expire): header with count and "View all", rows below, an empty message. */
+/** A dashboard list panel (New Employees, Documents to Expire): header with count and "View all", rows below, an empty message. On a phone a long row wraps instead of being cut. */
 export function ListCard({ title, subtitle, count, to: linkTo, empty = 'Nothing to show', isEmpty, children }: Props) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
@@ -30,7 +30,7 @@ export function ListCard({ title, subtitle, count, to: linkTo, empty = 'Nothing 
         {linkTo && <Link to={linkTo} className="text-xs font-semibold text-primary hover:underline">View all</Link>}
       </div>
       <div className="border-t border-border">
-        {isEmpty ? <p className="px-5 py-8 text-center text-sm text-text-soft">{empty}</p> : <ul className="divide-y divide-border">{children}</ul>}
+        {isEmpty ? <p className="px-5 py-8 text-center text-sm text-text-soft">{empty}</p> : <ul className="divide-y divide-border max-md:[&_.truncate]:whitespace-normal">{children}</ul>}
       </div>
     </section>
   );

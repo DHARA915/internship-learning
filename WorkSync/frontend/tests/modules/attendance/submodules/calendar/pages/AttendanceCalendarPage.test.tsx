@@ -62,6 +62,9 @@ describe('Attendance calendar, by role', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Team Calendar' }));
     expect(state.month).toHaveBeenLastCalledWith({ month: currentMonth(), view: 'team' });
     expect(screen.getByLabelText(`${thisMonthDay(3)}: 5 confirmed, 40:00 worked`)).toBeInTheDocument();
+    // A phone's cell is too narrow for "confirmed", so it shows "5 days" there instead.
+    expect(screen.getByText('5 confirmed')).toHaveClass('max-md:hidden');
+    expect(screen.getByText('5 days')).toHaveClass('md:hidden');
     expect(screen.getByLabelText('Employee')).toBeInTheDocument();
     expect(screen.getByLabelText('Department')).toBeInTheDocument();
   });

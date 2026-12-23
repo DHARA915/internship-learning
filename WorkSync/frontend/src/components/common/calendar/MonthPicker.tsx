@@ -15,10 +15,10 @@ export function MonthPicker({ month, onGo, idPrefix = 'cal' }: { month: string; 
     return Array.from({ length: last - first + 1 }, (_year, index) => ({ value: String(last - index), label: String(last - index) }));
   }, [month, thisYear]);
   return (
-    <div className="flex items-end gap-2">
-      <FormField type="select" name={`${idPrefix}-month`} id={`${idPrefix}-month`} label="Month" value={String(Number(month.slice(5)))} className="w-[150px]"
+    <div className="flex items-end gap-2 max-md:w-full">
+      <FormField type="select" name={`${idPrefix}-month`} id={`${idPrefix}-month`} label="Month" value={String(Number(month.slice(5)))} className="w-[150px] max-md:w-auto max-md:min-w-0 max-md:flex-[1.3]"
         options={MONTH_OPTIONS} onChange={(value) => value && onGo(`${month.slice(0, 4)}-${String(value).padStart(2, '0')}`)} />
-      <FormField type="select" name={`${idPrefix}-year`} id={`${idPrefix}-year`} label="Year" value={month.slice(0, 4)} className="w-[100px]"
+      <FormField type="select" name={`${idPrefix}-year`} id={`${idPrefix}-year`} label="Year" value={month.slice(0, 4)} className="w-[100px] max-md:w-auto max-md:min-w-0 max-md:flex-1"
         options={yearOptions} onChange={(value) => value && onGo(`${value}-${month.slice(5)}`)} />
       <Button variant="outline" onClick={() => onGo(currentMonth())}>Today</Button>
     </div>

@@ -26,6 +26,16 @@ describe('ListPage', () => {
     expect(screen.getByText('Pune')).toBeInTheDocument();
   });
 
+  it('on a phone the search box shares the full width with the buttons; a toolbar without a search box stays beside the title', () => {
+    const { rerender } = render(<ListPage<Row> {...props} searchText="" onSearch={vi.fn()} onOpenFilter={vi.fn()} onCreate={vi.fn()} />);
+    const toolbar = screen.getByRole('button', { name: 'Create' }).parentElement!;
+    expect(toolbar).toContainElement(screen.getByRole('searchbox'));
+    expect(toolbar).toHaveClass('max-md:has-[input[type=search]]:w-full');
+    rerender(<QueryClientProvider client={new QueryClient()}><ListPage<Row> {...props} onCreate={vi.fn()} /></QueryClientProvider>);
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create' }).parentElement).not.toHaveClass('max-md:w-full');
+  });
+
   it('says so when there are no rows', () => {
     render(<ListPage<Row> {...props} rows={[]} />);
     expect(screen.getByText('Nobody')).toBeInTheDocument();

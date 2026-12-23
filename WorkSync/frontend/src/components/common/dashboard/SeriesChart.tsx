@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { cn } from '@/lib/cn';
 import { chartColor } from './chartPalette';
 import { NoData } from './NoData';
 
@@ -23,7 +24,8 @@ export function SeriesChart<Row extends object>({ data, xKey, series, type = 'ba
   const axis = { tick: { fontSize: 12, fill: '#6b7280' }, tickLine: false, axisLine: false } as const;
   const common = { data: data as Record<string, unknown>[], margin: { top: 8, right: 8, bottom: 0, left: -18 } };
   return (
-    <div style={{ height }}>
+    // Every bar keeps its label; a year's months, and amounts of six digits, only fit a phone in smaller letters.
+    <div style={{ height }} className={cn(type === 'bar' && data.length > 8 && 'max-md:[&_.recharts-cartesian-axis-tick-value]:text-[9px]')}>
       <ResponsiveContainer width="100%" height="100%">
         {type === 'line' ? (
           <LineChart {...common}>

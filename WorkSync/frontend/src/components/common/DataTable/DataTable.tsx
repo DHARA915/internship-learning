@@ -16,7 +16,7 @@ const cellClasses = 'h-10 max-w-[260px] truncate rounded-sm border border-line-c
 
 interface DataTableProps<T extends { id: number | string }> {
   rows: T[];
-  /** First column, pinned to the left (e.g. "Employee" with avatar). */
+  /** First column, pinned to the left from a tablet up (e.g. "Employee" with avatar). */
   primaryColumn?: DataTableColumn<T>;
   columns: DataTableColumn<T>[];
   sort?: { key: string; order: SortOrder };
@@ -55,7 +55,7 @@ function SortHead({ label, state }: { label: string; state: SortOrder | null }) 
 
 /**
  * Horilla data grid used by every list page: separated bordered cells, sortable headers,
- * pinned checkbox / primary / Actions columns, loading skeleton.
+ * pinned checkbox / primary / Actions columns (tablet and desktop), loading skeleton.
  */
 export function DataTable<T extends { id: number | string }>(dataTableProps: DataTableProps<T>) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(null);
@@ -71,7 +71,8 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
   const sel = dataTableProps.selection;
   const allOnPage = !!sel && dataTableProps.rows.length > 0 && dataTableProps.rows.every((row) => sel.selected.has(row.id));
   const someOnPage = !!sel && !allOnPage && dataTableProps.rows.some((row) => sel.selected.has(row.id));
-  const primaryLeft = sel ? 'left-9' : 'left-0';
+  // Checkbox, first and Actions columns are pinned to the sides from a tablet up (`md`). A phone is too narrow for that (they would cover every other column), so there the whole row scrolls sideways; only the header row stays, on top.
+  const primaryLeft = sel ? 'md:left-9' : 'md:left-0';
   const actionsWidth = dataTableProps.actionsWidth ?? 120;
   const showActions = !!dataTableProps.rowActions && (dataTableProps.actionsShown ?? !rowActionsEmpty(dataTableProps.rows, dataTableProps.rowActions));
   // Hidden, the column leaves only a narrow strip holding the column chooser, so the person can bring it back.
@@ -101,18 +102,18 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
     <>
       {handle}
       {sel && (
-        <td className={cn(cellClasses, 'sticky z-[1] w-8 min-w-8 px-0 text-center', reordering ? 'left-9' : 'left-0', edgeOf(row))} onClick={(event) => event.stopPropagation()}>
+        <td className={cn(cellClasses, 'w-8 min-w-8 px-0 text-center md:sticky md:z-[1]', reordering ? 'md:left-9' : 'md:left-0', edgeOf(row))} onClick={(event) => event.stopPropagation()}>
           <FormField type="checkbox" name="select-row" aria-label={`Select ${sel.label?.(row) ?? row.id}`} value={sel.selected.has(row.id)} onChange={() => sel.onToggle(row.id)} />
         </td>
       )}
-      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('sticky z-[1]', reordering && !sel ? 'left-9' : primaryLeft, !sel && edgeOf(row)))}
+      {dataTableProps.primaryColumn && cell(dataTableProps.primaryColumn, row, cn('md:sticky md:z-[1]', reordering && !sel ? 'md:left-9' : primaryLeft, !sel && edgeOf(row)))}
       {dataTableProps.columns.map((column, index) => cell(column, row, !sel && !dataTableProps.primaryColumn && index === 0 ? edgeOf(row) : ''))}
       {showActions && dataTableProps.rowActions && (
-        <td className={cn(cellClasses, 'sticky right-0 z-[1] max-w-none')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
+        <td className={cn(cellClasses, 'max-w-none md:sticky md:right-0 md:z-[1]')} style={{ width: actionsWidth }} onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center justify-start gap-1">{dataTableProps.rowActions(row)}</div>
         </td>
       )}
-      {actionsGutter && <td aria-hidden className={cn(cellClasses, 'sticky right-0 z-[1] w-10 min-w-10 max-w-none')} />}
+      {actionsGutter && <td aria-hidden className={cn(cellClasses, 'w-10 min-w-10 max-w-none md:sticky md:right-0 md:z-[1]')} />}
     </>
   );
   const renderRow = (row: T) => (
@@ -121,7 +122,7 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
     </tr>
   );
   const dragHandle = (attributes: ReturnType<typeof useSortable>['attributes'], listeners: ReturnType<typeof useSortable>['listeners']) => (
-    <td className={cn(cellClasses, 'sticky left-0 z-[1] w-8 min-w-8 cursor-grab touch-none px-0 text-center active:cursor-grabbing')} {...attributes} {...listeners}
+    <td className={cn(cellClasses, 'w-8 min-w-8 cursor-grab touch-none px-0 text-center active:cursor-grabbing md:sticky md:left-0 md:z-[1]')} {...attributes} {...listeners}
       onClick={(event) => event.stopPropagation()} aria-label="Drag to reorder">
       <GripVertical className="mx-auto size-4 text-muted-foreground" />
     </td>
@@ -147,20 +148,20 @@ export function DataTable<T extends { id: number | string }>(dataTableProps: Dat
       <table className="w-full border-separate border-spacing-[2px]">
         <thead>
           <tr>
-            {reordering && <th aria-label="Reorder" className={cn(headerCellClasses, 'left-0 z-[3] w-8 min-w-8 px-0')} />}
+            {reordering && <th aria-label="Reorder" className={cn(headerCellClasses, 'w-8 min-w-8 px-0 md:left-0 md:z-[3]')} />}
             {sel && (
-              <th className={cn(headerCellClasses, 'z-[3] w-8 min-w-8 px-0 text-center', reordering ? 'left-9' : 'left-0')}>
+              <th className={cn(headerCellClasses, 'w-8 min-w-8 px-0 text-center md:z-[3]', reordering ? 'md:left-9' : 'md:left-0')}>
                 <FormField type="checkbox" name="select-page" aria-label="Select all on this page" value={allOnPage} indeterminate={someOnPage} onChange={sel.onTogglePage} />
               </th>
             )}
-            {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(reordering && !sel ? 'left-9' : primaryLeft, 'z-[3]'))}
+            {dataTableProps.primaryColumn && header(dataTableProps.primaryColumn, cn(reordering && !sel ? 'md:left-9' : primaryLeft, 'md:z-[3]'))}
             {dataTableProps.columns.map((column) => header(column))}
             {showActions && (
-              <th className={cn(headerCellClasses, 'right-0 z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
+              <th className={cn(headerCellClasses, 'md:right-0 md:z-[3]')} style={{ width: actionsWidth, minWidth: actionsWidth }}>
                 <div className="flex items-center justify-between"><span className="flex-1 text-left">Actions</span>{dataTableProps.actionsHeader}</div>
               </th>
             )}
-            {actionsGutter && <th aria-label="Columns" className={cn(headerCellClasses, 'right-0 z-[3] w-10 min-w-10 px-1')}><div className="flex justify-center">{dataTableProps.actionsHeader}</div></th>}
+            {actionsGutter && <th aria-label="Columns" className={cn(headerCellClasses, 'w-10 min-w-10 px-1 md:right-0 md:z-[3]')}><div className="flex justify-center">{dataTableProps.actionsHeader}</div></th>}
           </tr>
         </thead>
         <tbody>

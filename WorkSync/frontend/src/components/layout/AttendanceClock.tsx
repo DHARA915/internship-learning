@@ -48,7 +48,7 @@ export function AttendanceClock() {
       )}
       {running ? (
         <Button size="toolbar" variant="ghost" disabled={busy} aria-label="Check out" title={`Checked in. Worked today ${formatWorked(worked)}`}
-          className="group h-10 min-w-[140px] rounded-md bg-danger-soft px-4 text-sm font-semibold tabular-nums text-danger-text hover:opacity-80"
+          className="group h-10 min-w-[140px] rounded-md bg-danger-soft px-4 max-sm:min-w-[116px] max-sm:px-3 text-sm font-semibold tabular-nums text-danger-text hover:opacity-80"
           onClick={() => checkOut.mutate(undefined, { onSuccess: (state) => toast.success(`Checked out. Worked today ${formatWorked(state.worked_seconds)}.`), onError: fail })}>
           <LogOut className="size-4" />
           <span className="group-hover:hidden group-focus-visible:hidden">{formatClock(worked)}</span>
@@ -56,7 +56,7 @@ export function AttendanceClock() {
         </Button>
       ) : (
         <Button size="toolbar" variant="ghost" disabled={busy} aria-label="Check in"
-          className="h-10 rounded-md bg-success-soft px-4 text-sm font-semibold text-success hover:opacity-80"
+          className="h-10 rounded-md bg-success-soft px-4 text-sm font-semibold text-success max-sm:px-3 hover:opacity-80"
           onClick={() => checkIn.mutate(undefined, { onSuccess: () => toast.success('Checked in.'), onError: fail })}>
           <LogIn className="size-4" /> Check-in
         </Button>

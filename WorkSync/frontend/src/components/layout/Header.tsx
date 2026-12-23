@@ -29,8 +29,12 @@ function Breadcrumbs() {
   const current = crumbs.at(-1)?.crumb ?? APP_NAME;
   return (
     <>
-    {/* Tablet and phone: only the page you are on, on one line (the full trail does not fit). */}
-    <p aria-current="page" className="min-w-0 truncate text-[14px] font-semibold text-primary lg:hidden">{current}</p>
+    {/* Tablet and phone: only the page you are on, on one line (the full trail does not fit). On a phone it is never cut: a name that does not fit in full beside the
+        clock wraps onto a second line, which this one-line box hides (the page shows its own title anyway). The empty span is what makes a long name wrap. */}
+    <p aria-current="page" className="min-w-0 text-[14px] font-semibold text-primary max-md:flex max-md:h-5 max-md:flex-wrap max-md:overflow-hidden md:truncate lg:hidden">
+      <span aria-hidden className="h-5 w-0 md:hidden" />
+      <span className="max-md:leading-5 max-md:whitespace-nowrap">{current}</span>
+    </p>
     <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.8px] font-medium lg:flex">
       <Link to={paths.root()} className="whitespace-nowrap text-foreground/80 hover:text-primary">{APP_NAME}</Link>
       {crumbs.map((crumb, index) => (
@@ -60,7 +64,7 @@ export function Header() {
   const dispatch = useAppDispatch();
 
   return (
-    <header className="fixed top-0 right-0 left-0 z-30 flex h-[75px] items-center justify-between gap-3 border-b border-line-header bg-header px-3 sm:px-5 lg:left-[208px]">
+    <header className="fixed top-0 right-0 left-0 z-30 flex h-[75px] items-center justify-between gap-3 border-b border-line-header bg-header px-3 max-md:gap-2 sm:px-5 lg:left-[208px]">
       <div className="flex min-w-0 items-center gap-3">
         <Button variant="bare" type="button" className="lg:hidden" aria-label="Open menu" onClick={() => dispatch(toggleSidebar())}><Menu className="size-5" /></Button>
         <Breadcrumbs />

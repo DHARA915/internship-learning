@@ -15,7 +15,7 @@ interface Props {
 export function AppliedFilters({ items, onRemove, onClearAll, onSave }: Props) {
   if (!items.length) return null;
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+    <div className="mb-4 flex flex-wrap items-center justify-end gap-2 max-md:justify-start">
       <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-[13px] font-bold text-white">Filters:</span>
       {items.map((appliedFilter) => (
         <span key={appliedFilter.key} className="inline-flex h-8 items-center gap-2 rounded-full border border-primary bg-card pr-1.5 pl-3 text-[13px] font-semibold text-foreground">
