@@ -5,10 +5,10 @@ import { ApiError } from '@/services/http/apiError';
 import { RoleEditor } from '@/modules/settings/submodules/roles/components/RoleEditor';
 import type { Role, RoleCatalog } from '@/modules/settings/submodules/roles/types/role.types';
 
-const state = vi.hoisted(() => ({ update: vi.fn(), remove: vi.fn() }));
+const state = vi.hoisted(() => ({ update: vi.fn(), remove: vi.fn(), viewer: { scopeOf: ((_key: string) => 'all') as (key: string) => string | null, isSuperAdmin: true } }));
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  usePermission: () => ({ scopeOf: () => 'all', isSuperAdmin: true, fields: { personal: 'edit', sensitive: 'edit' } }),
+  usePermission: () => ({ ...state.viewer, fields: { personal: 'edit', sensitive: 'edit' } }),
 }));
 vi.mock('@/hooks/queries/settings/useRoles', () => ({ useRoleMutations: () => ({ update: { mutate: state.update, isPending: false }, remove: { mutate: state.remove, isPending: false } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -24,7 +24,7 @@ const role: Role = {
   grants: { 'leave.holiday.view': 'all' }, fields: { personal: 'view', sensitive: 'hidden' }, edit_block: null,
 };
 const show = (patch: Partial<Role> = {}) => render(<RoleEditor role={{ ...role, ...patch }} roles={[role]} catalog={catalog} onDeleted={vi.fn()} />);
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => { vi.clearAllMocks(); state.viewer = { scopeOf: () => 'all', isSuperAdmin: true }; });
 
 describe('Role editor', () => {
   it('opens on the role, with Save and Discard off until something changes', () => {
@@ -74,6 +74,42 @@ describe('Role editor', () => {
     show({ edit_block: 'Only the Super Admin can change this role.' });
     expect(screen.getByLabelText(/Role name/)).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Save/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Role editor: a role built on another one', () => {
+  const executive: Role = { ...role, id: 2, key: 'hr_executive', name: 'HR Executive', grants: { 'leave.holiday.view': 'all', 'leave.holiday.create': 'own' }, fields: { personal: 'edit', sensitive: 'edit' } };
+  const manager: Role = { ...role, id: 3, key: 'hr_manager', name: 'HR Manager', parent_role_id: 2, grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } };
+  const showManager = (patch: Partial<Role> = {}) => render(<RoleEditor role={{ ...manager, ...patch }} roles={[executive, manager]} catalog={catalog} onDeleted={vi.fn()} />);
+  const scopes = ['Own', 'Direct reports', 'All reports', 'Department', 'Company', 'Everyone'];
+  const optionsOf = (label: string) => scopes.map((name) => within(screen.getByLabelText(label)).getByRole<HTMLOptionElement>('option', { name }));
+
+  it('the Super Admin can pick any scope, also at or below what the parent role gives', () => {
+    showManager();
+    expect(within(screen.getByLabelText('Holidays: View')).getByRole('option', { name: '↑ Everyone (inherited)' })).toBeInTheDocument();
+    for (const option of [...optionsOf('Holidays: View'), ...optionsOf('Holidays: Create')]) expect(option).toBeEnabled();
+  });
+
+  it('a narrower scope than the inherited one is saved for this role, and the empty choice goes back to the parent', async () => {
+    showManager();
+    await userEvent.selectOptions(screen.getByLabelText('Holidays: View'), 'own');
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    expect(state.update.mock.calls[0]?.[0].input.grants).toEqual([{ key: 'leave.holiday.view', scope: 'own' }]);
+    await userEvent.selectOptions(screen.getByLabelText('Holidays: View'), '');
+    expect(screen.getByRole('button', { name: /Save/ })).toBeDisabled();
+  });
+
+  it('shows what the nearest role above gives, not the widest one', () => {
+    const top: Role = { ...role, id: 1, key: 'employee', name: 'Employee', grants: { 'leave.holiday.view': 'all' } };
+    const middle: Role = { ...executive, parent_role_id: 1, grants: { 'leave.holiday.view': 'department' } };
+    render(<RoleEditor role={manager} roles={[top, middle, manager]} catalog={catalog} onDeleted={vi.fn()} />);
+    expect(within(screen.getByLabelText('Holidays: View')).getByRole('option', { name: '↑ Department (inherited)' })).toBeInTheDocument();
+  });
+
+  it('someone who is not the Super Admin still cannot hand out more than they hold', () => {
+    state.viewer = { scopeOf: () => 'direct_reports', isSuperAdmin: false };
+    showManager();
+    expect(optionsOf('Holidays: View').map((option) => option.disabled)).toEqual([false, false, true, true, true, true]);
   });
 });
 

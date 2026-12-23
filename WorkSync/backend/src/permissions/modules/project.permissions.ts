@@ -35,8 +35,8 @@ const EVERYTHING_IN_OWN_PROJECTS = grant('own', [...keysOf('dashboard'), ...keys
  * for every role, the same shape as create/edit/delete. The service layer narrows "edit/delete" further to the manager's own row: a plain
  * member — including an HR executive or manager who was only added as a member — can never edit or delete the project record, only view
  * it. HR (executive and manager alike) holds exactly what a reporting manager does: the projects they manage or were added to, nothing
- * company-wide — the one place in the whole app HR has no blanket administrative override. The two HR roles always change together here: the
- * HR manager's role is built on the HR executive's, so it can never see less (`20270222000001_hr_own_projects_only.ts`). Delete is "own" for every
+ * company-wide — the one place in the whole app HR has no blanket administrative override. Both HR roles hold it at "own"
+ * (`20270222000001_hr_own_projects_only.ts`); the Super Admin can give either one another scope in Roles & permissions. Delete is "own" for every
  * role that may create a project (reporting manager, HR executive, HR manager alike): a project's own manager, whoever they are, deletes it
  * (cascading its members, tasks and milestones, behind the usual usage-count confirmation).
  *
@@ -71,6 +71,7 @@ export const projectPermissions: ModuleDef<typeof PROJECT_KEYS> = {
   label: 'Project',
   features,
   keys: PROJECT_KEYS,
+  ownOrAll: true,
   defaultGrants: {
     employee: grant('own', [
       ...keysOf('dashboard'), ...keysOf('project', ['view']), ...keysOf('task', ['view', 'edit']),

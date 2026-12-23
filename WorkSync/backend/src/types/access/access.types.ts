@@ -1,9 +1,9 @@
 import type { FieldAccess, FieldGroup, Scope } from '../../permissions/index.js';
 
 /** A role the user holds (assigned, automatic or inherited). */
-export interface AccessRole { id: number; key: string; name: string; grants_all: boolean }
+export interface AccessRole { id: number; key: string; name: string; grants_all: boolean; /** The role it is built on. */ parent_role_id?: number | null }
 
-/** Everything a user may do, resolved from all their roles (wider scope / higher field access wins). */
+/** Everything a user may do, resolved from all their roles (see `rolesAccess`). */
 export interface ResolvedAccess {
   employeeId: number | null;
   /** Super Admin: every permission with scope "all". */

@@ -70,7 +70,7 @@ export const roleService = {
     if (perms.length !== keys.length) throw AppError.unprocessable('Unknown permission in the list');
     const permId = Object.fromEntries(perms.map((perm) => [perm.key, perm.id]));
 
-    // Effective result = inherited (parent chain) + the new own grants.
+    // Effective result: what the parent chain gives, with the role's own choices in its place (see `rolesAccess`).
     const inherited = role.parent_role_id ? await accessService.rolesAccess([role.parent_role_id]) : null;
     const after: RolesAccess = { grantsAll: false, roles: [], grants: { ...(inherited?.grants ?? {}) }, fields: { ...(inherited?.fields ?? { personal: 'hidden', sensitive: 'hidden' }) } };
     for (const grant of input.grants) after.grants[grant.key] = grant.scope;

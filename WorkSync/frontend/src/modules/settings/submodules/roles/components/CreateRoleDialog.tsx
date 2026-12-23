@@ -43,7 +43,7 @@ export function CreateRoleDialog({ open, roles, onClose, onCreated }: Props) {
           <ControlledField control={control} name="name" label="Role name" required maxLength={100} autoFocus />
           <ControlledField control={control} name="description" type="textarea" label="Description" maxLength={255} rows={2} />
           <ControlledField control={control} name="parent_role_id" type="select" label="Based on" options={parents} placeholder="Nothing (start empty)"
-            helperText="The new role gets everything the chosen role has, plus what you add." />
+            helperText="The new role gets everything the chosen role has. You can change any of it afterwards." />
           <Button variant="bare" type="submit" className="hidden" />
         </form>
       </DialogContent>

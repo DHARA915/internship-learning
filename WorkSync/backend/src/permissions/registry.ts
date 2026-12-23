@@ -11,7 +11,7 @@
  *
  * Adding a module: create its file in ./modules, then add it to MODULE_DEFS below. Nothing else changes.
  */
-import { ACTIONS, type FeatureDef, type Grants, type ModuleDef, type PermissionDef, type SystemRoleKey } from './permission.types.js';
+import { ACTIONS, type FeatureDef, type Grants, type ModuleDef, type PermissionDef, type Scope, type SystemRoleKey } from './permission.types.js';
 import { SYSTEM_ROLE_BASES, type SystemRoleBase } from './roles.js';
 import { employeePermissions } from './modules/employee.permissions.js';
 import { attendancePermissions } from './modules/attendance.permissions.js';
@@ -28,6 +28,11 @@ const MODULE_DEFS = [employeePermissions, attendancePermissions, leavePermission
 
 /** Module key and label, for the role editor. */
 export const MODULES = MODULE_DEFS.map((moduleDef) => ({ key: moduleDef.key, label: moduleDef.label }));
+
+const OWN_OR_ALL = new Set<string>(MODULE_DEFS.filter((moduleDef) => 'ownOrAll' in moduleDef && moduleDef.ownOrAll).map((moduleDef) => moduleDef.key));
+
+/** The scope a chosen one works as: in a module that only knows "own" and "all", anything narrower than "all" is "own", never everyone. */
+export const workingScope = (key: string, scope: Scope): Scope => (scope !== 'all' && OWN_OR_ALL.has(key.split('.')[0]!) ? 'own' : scope);
 
 /** Every feature and its actions, grouped by module and submodule as in the sidebar (each tab is its own row). */
 export const FEATURES: FeatureDef[] = MODULE_DEFS.flatMap((moduleDef) => moduleDef.features);

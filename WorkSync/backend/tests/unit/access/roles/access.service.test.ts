@@ -5,8 +5,8 @@ import { mayDecide } from '../../../../src/services/attendance/attendance.reques
 import { passwordProblem, generateTemporaryPassword } from '../../../../src/utils/password.js';
 import type { ResolvedAccess } from '../../../../src/types/access/access.types.js';
 
-// Only the HR rank lookups are mocked; the other tests here never reach the database.
-vi.mock('../../../../src/repositories/access/access.repository.js', () => ({ accessRepository: { ranksOf: vi.fn(), namesOf: vi.fn(), employeesWithPermission: vi.fn() } }));
+// Only the role and HR rank lookups are mocked; the other tests here never reach the database.
+vi.mock('../../../../src/repositories/access/access.repository.js', () => ({ accessRepository: { expand: vi.fn(), ranksOf: vi.fn(), namesOf: vi.fn(), employeesWithPermission: vi.fn() } }));
 
 const actor = (over: Partial<ResolvedAccess> = {}): ResolvedAccess => ({
   employeeId: 7, all: false, roles: [], grants: { 'employee.employee.view': 'all', 'employee.employee.edit': 'direct_reports' },
@@ -180,5 +180,64 @@ describe('accessService: the HR ladder applied to people', () => {
       expect(mayDecide(hrManager, waiting(HR_MANAGER_ID))).toBe(false);
       expect(mayDecide(admin, waiting(HR_MANAGER_ID))).toBe(true);
     });
+  });
+});
+
+describe('what a role gives (rolesAccess)', () => {
+  const EMPLOYEE = { id: 2, key: 'employee', name: 'Employee', grants_all: false, parent_role_id: null };
+  const MANAGER = { id: 3, key: 'reporting_manager', name: 'Reporting Manager', grants_all: false, parent_role_id: 2 };
+  const HR_EXECUTIVE = { id: 4, key: 'hr_executive', name: 'HR Executive', grants_all: false, parent_role_id: 2 };
+  const HR_MANAGER = { id: 5, key: 'hr_manager', name: 'HR Manager', grants_all: false, parent_role_id: 4 };
+  const VIEW = 'project.project.view';
+  const LEAVE = 'leave.leave_request.view';
+  type Expanded = Awaited<ReturnType<typeof accessRepository.expand>>;
+  const given = (roles: Expanded['roles'], grants: Expanded['grants'], fields: Expanded['fields'] = []) => vi.mocked(accessRepository.expand).mockResolvedValue({ roles, grants, fields });
+  const scope = (roleId: number, value: string, key = VIEW) => ({ role_id: roleId, key, scope: value });
+
+  it('a role that sets nothing itself takes what the role it is built on gives', async () => {
+    given([EMPLOYEE, HR_EXECUTIVE, HR_MANAGER], [scope(4, 'all'), scope(2, 'own', 'project.task.view')]);
+    expect((await accessService.rolesAccess([5])).grants).toEqual({ [VIEW]: 'all', 'project.task.view': 'own' });
+  });
+
+  it('its own scope replaces the inherited one, narrower as well as wider', async () => {
+    given([EMPLOYEE, HR_EXECUTIVE, HR_MANAGER], [scope(4, 'all'), scope(5, 'own')]);
+    expect((await accessService.rolesAccess([5])).grants[VIEW]).toBe('own');
+    given([EMPLOYEE, HR_EXECUTIVE, HR_MANAGER], [scope(4, 'own', LEAVE), scope(5, 'department', LEAVE)]);
+    expect((await accessService.rolesAccess([5])).grants[LEAVE]).toBe('department');
+  });
+
+  it('the nearest role in the chain decides, and the role above it is not changed', async () => {
+    given([EMPLOYEE, HR_EXECUTIVE, HR_MANAGER], [scope(2, 'all'), scope(4, 'own')]);
+    expect((await accessService.rolesAccess([5])).grants[VIEW]).toBe('own');
+    given([EMPLOYEE], [scope(2, 'all')]);
+    expect((await accessService.rolesAccess([2])).grants[VIEW]).toBe('all');
+  });
+
+  it('the Employee role every account holds does not bring back what the hand-picked role narrowed', async () => {
+    given([EMPLOYEE, HR_EXECUTIVE], [scope(2, 'all'), scope(4, 'own')]);
+    expect((await accessService.rolesAccess([2, 4])).grants[VIEW]).toBe('own');
+  });
+
+  it('two roles held side by side (HR Executive with direct reports): the wider one wins, as before', async () => {
+    given([EMPLOYEE, MANAGER, HR_EXECUTIVE], [scope(3, 'direct_reports', LEAVE), scope(4, 'own', LEAVE)]);
+    expect((await accessService.rolesAccess([2, 3, 4])).grants[LEAVE]).toBe('direct_reports');
+  });
+
+  it('Project and Recruitment know only own and everyone: a scope in between is "own", never everyone', async () => {
+    given([HR_EXECUTIVE], ['project.milestone.view', 'recruitment.candidate.view', 'recruitment.interview.view'].flatMap((key) => [scope(4, 'company', key)]).concat(scope(4, 'department', LEAVE), scope(4, 'all')));
+    expect((await accessService.rolesAccess([4])).grants).toEqual({
+      'project.milestone.view': 'own', 'recruitment.candidate.view': 'own', 'recruitment.interview.view': 'own', [LEAVE]: 'department', [VIEW]: 'all',
+    });
+  });
+
+  it('employee fields work the same way: "view" replaces an inherited "edit", "hidden" means nothing of its own', async () => {
+    const roles = [EMPLOYEE, HR_EXECUTIVE, HR_MANAGER];
+    given(roles, [], [{ role_id: 4, field_group: 'personal', access: 'edit' }, { role_id: 4, field_group: 'sensitive', access: 'edit' }, { role_id: 5, field_group: 'personal', access: 'view' }, { role_id: 5, field_group: 'sensitive', access: 'hidden' }]);
+    expect((await accessService.rolesAccess([5])).fields).toEqual({ personal: 'view', sensitive: 'edit' });
+  });
+
+  it('a Super Admin role still grants everything', async () => {
+    given([{ id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true, parent_role_id: null }, EMPLOYEE], [scope(2, 'own')]);
+    expect(await accessService.rolesAccess([1, 2])).toMatchObject({ grantsAll: true, fields: { personal: 'edit', sensitive: 'edit' } });
   });
 });

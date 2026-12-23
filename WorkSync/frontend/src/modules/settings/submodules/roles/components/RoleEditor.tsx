@@ -24,15 +24,15 @@ const valuesOf = (role: Role): RoleEditorValues => ({ name: role.name, descripti
 
 interface Inherited { grants: Record<string, Scope>; fields: Record<FieldGroup, FieldAccess> }
 
-/** What a role gets from its parent chain (wider scope / higher field access wins). */
+/** What a role gets from its parent chain when it sets nothing itself: the nearest role that sets a value decides (the server resolves it the same way). */
 function inheritedOf(role: Role, roles: Role[]): Inherited {
   const out: Inherited = { grants: {}, fields: { personal: 'hidden', sensitive: 'hidden' } };
   const seen = new Set<number>();
   for (let roleItem = roles.find((currentRole) => currentRole.id === role.parent_role_id); roleItem && !seen.has(roleItem.id); roleItem = roles.find((currentRole) => currentRole.id === roleItem!.parent_role_id)) {
     seen.add(roleItem.id);
-    for (const [key, value] of Object.entries(roleItem.grants)) if (scopeRank(value) > scopeRank(out.grants[key])) out.grants[key] = value;
+    for (const [key, value] of Object.entries(roleItem.grants)) out.grants[key] ??= value;
     for (const fieldGroup of Object.keys(out.fields) as FieldGroup[]) {
-      if (FIELD_ACCESS_ORDER.indexOf(roleItem.fields[fieldGroup]) > FIELD_ACCESS_ORDER.indexOf(out.fields[fieldGroup])) out.fields[fieldGroup] = roleItem.fields[fieldGroup];
+      if (out.fields[fieldGroup] === 'hidden') out.fields[fieldGroup] = roleItem.fields[fieldGroup];
     }
   }
   return out;
@@ -138,10 +138,11 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
                 title={grants[key] ? SCOPE_LABEL[grants[key]] : from ? `${SCOPE_LABEL[from]}, from ${parent?.name ?? 'the parent role'}` : 'Not granted'}
                 onChange={(event) => setGrant(key, event.target.value)}
                 className="peer absolute inset-0 z-[1] h-full cursor-pointer border-0 p-0 opacity-0 disabled:cursor-default disabled:opacity-0">
-                {/* "No access" is the way back from any grant. When a parent role already gives this permission it still applies here, so the empty choice says it is inherited. */}
+                {/* "No access" is the way back from any grant. When a parent role gives this permission the empty choice keeps the parent's scope; any other scope replaces it for this role,
+                    narrower or wider. Only a scope beyond the viewer's own is off, so a Super Admin can always pick any. */}
                 <option value="">{from ? `↑ ${SCOPE_LABEL[from]} (inherited)` : '— No access'}</option>
                 {SCOPE_ORDER.map((scope) => (
-                  <option key={scope} value={scope} disabled={scopeRank(scope) > scopeRank(mine) || scopeRank(scope) <= scopeRank(from)}>{SCOPE_LABEL[scope]}</option>
+                  <option key={scope} value={scope} disabled={scopeRank(scope) > scopeRank(mine)}>{SCOPE_LABEL[scope]}</option>
                 ))}
               </Select>
               <Badge aria-hidden tone={grants[key] ? 'accent' : 'neutral'} outlined={!grants[key]} size="xs"
@@ -213,7 +214,7 @@ export function RoleEditor({ role, roles, catalog, initialFilter = NO_PERMISSION
         </Tabs>
         <p className="text-xs text-muted-foreground">
           Pick how far each action reaches. <b>Own</b> = their own record · <b>Direct</b> = direct reports · <b>Team</b> = all reports · <b>Dept</b> = their department · <b>Company</b> · <b>All</b> = everyone.
-          {parent && <> A value marked ↑ comes from <b>{parent.name}</b>.</>} Click a module or submodule name to expand or collapse it.
+          {parent && <> A value marked ↑ comes from <b>{parent.name}</b>; pick another to replace it for this role only.</>} Click a module or submodule name to expand or collapse it.
         </p>
         {/* One table per module, with the columns that module uses and a header that stays in view while its rows scroll. Only a narrow screen scrolls sideways. */}
         <div className="space-y-4">
@@ -343,7 +344,7 @@ function RoleHeading({ role, parentName }: { role: Role; parentName?: string }) 
         {role.auto_rule && <Badge tone="success">Automatic</Badge>}
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {role.description}{parentName && <> · Includes everything in <b>{parentName}</b></>}
+        {role.description}{parentName && <> · Has everything <b>{parentName}</b> has, unless it is changed here</>}
         {role.auto_rule === 'all_users' && ' · Given to every login.'}
         {role.auto_rule === 'has_direct_reports' && ' · Given to anyone who is someone’s reporting manager.'}
       </p>

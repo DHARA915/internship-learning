@@ -26,7 +26,7 @@ export const accessRepository = {
         select id, key, name, grants_all, parent_role_id from roles where id = any(?::int[])
         union
         select p.id, p.key, p.name, p.grants_all, p.parent_role_id from roles p join tree t on t.parent_role_id = p.id
-      ) select distinct id, key, name, grants_all from tree order by id
+      ) select distinct id, key, name, grants_all, parent_role_id from tree order by id
     `, [roleIds]).then((result: { rows: AccessRole[] }) => result.rows);
     const ids = roles.map((role) => role.id);
     const [grants, fields] = await Promise.all([

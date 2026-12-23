@@ -37,6 +37,7 @@ export const recruitmentPermissions: ModuleDef<typeof RECRUITMENT_KEYS> = {
   label: 'Recruitment',
   features,
   keys: RECRUITMENT_KEYS,
+  ownOrAll: true,
   defaultGrants: {
     // Anyone can be asked to interview a candidate (they see those interviews and add feedback), or be made a stage manager of any stage:
     // they then see and move the candidates of the stages they manage, and nothing else.

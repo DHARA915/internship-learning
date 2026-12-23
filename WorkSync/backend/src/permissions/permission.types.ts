@@ -79,6 +79,8 @@ export interface ModuleDef<Keys = Record<string, Record<string, string>>> {
   features: FeatureDef[];
   keys: Keys;
   defaultGrants: Partial<Record<SystemRoleKey, Grants>>;
+  /** Its records belong to the people on them (a project's members, a stage's manager), not to a department: a scope between "own" and "all" counts as "own". */
+  ownOrAll?: true;
 }
 
 /** `scope` for every key in `keys`. */

@@ -1,4 +1,4 @@
-import { FIELD_ACCESS, FIELD_GROUPS, scopeRank, widerScope, type FieldAccess, type FieldGroup, type Scope } from '../../permissions/index.js';
+import { FIELD_ACCESS, FIELD_GROUPS, scopeRank, widerScope, workingScope, type FieldAccess, type FieldGroup, type Scope } from '../../permissions/index.js';
 import { accessRepository } from '../../repositories/access/access.repository.js';
 import { employeesInScope } from '../../repositories/access/access.scope.js';
 import { AppError } from '../../utils/AppError.js';
@@ -7,12 +7,36 @@ import type { ResolvedAccess, RolesAccess, ScopeCtx } from '../../types/access/a
 const NO_FIELDS = (): Record<FieldGroup, FieldAccess> => ({ personal: 'hidden', sensitive: 'hidden' });
 const higher = (first: FieldAccess, second: FieldAccess) => (FIELD_ACCESS.indexOf(first) >= FIELD_ACCESS.indexOf(second) ? first : second);
 
-/** Union of the given roles and their ancestors: wider scope / higher field access wins. */
+/** A role's id after the ids of the roles it is built on, the furthest one first. */
+function lineageOf(roleId: number, parentOf: Map<number, number | null | undefined>): number[] {
+  const lineage: number[] = [];
+  for (let id: number | null | undefined = roleId; id && !lineage.includes(id); id = parentOf.get(id)) lineage.unshift(id);
+  return lineage;
+}
+
+/**
+ * What the given roles allow together.
+ * - One role: what it sets itself replaces what it inherits from the role it is built on, wider or narrower, so a scope chosen in Roles & permissions always counts.
+ *   (Field access "hidden" means the role sets nothing of its own.)
+ * - Several roles at once (HR Executive who also has direct reports): the wider scope / higher field access wins. A role that another one of them is built on speaks
+ *   only through that one: every account also holds Employee, and it must not bring back what HR Executive narrowed.
+ */
 async function rolesAccess(roleIds: number[]): Promise<RolesAccess> {
   const { roles, grants, fields } = await accessRepository.expand(roleIds);
   const out: RolesAccess = { grantsAll: roles.some((role) => role.grants_all), grants: {}, fields: NO_FIELDS(), roles };
-  for (const grantRow of grants) out.grants[grantRow.key] = out.grants[grantRow.key] ? widerScope(out.grants[grantRow.key]!, grantRow.scope as Scope) : (grantRow.scope as Scope);
-  for (const fieldRow of fields) out.fields[fieldRow.field_group as FieldGroup] = higher(out.fields[fieldRow.field_group as FieldGroup], fieldRow.access as FieldAccess);
+  const parentOf = new Map(roles.map((role) => [role.id, role.parent_role_id]));
+  const builtOn = new Set(parentOf.values());
+  // Every role a grant was read for counts, listed or not: `covers` must never think a role gives less than it does.
+  const roleIdsRead = new Set([...parentOf.keys(), ...grants.map((grantRow) => grantRow.role_id), ...fields.map((fieldRow) => fieldRow.role_id)]);
+  for (const roleId of [...roleIdsRead].filter((id) => !builtOn.has(id))) {
+    const own: { grants: Record<string, Scope>; fields: Record<FieldGroup, FieldAccess> } = { grants: {}, fields: NO_FIELDS() };
+    for (const id of lineageOf(roleId, parentOf)) {
+      for (const grantRow of grants) if (grantRow.role_id === id) own.grants[grantRow.key] = workingScope(grantRow.key, grantRow.scope as Scope);
+      for (const fieldRow of fields) if (fieldRow.role_id === id && fieldRow.access !== 'hidden') own.fields[fieldRow.field_group as FieldGroup] = fieldRow.access as FieldAccess;
+    }
+    for (const [key, scope] of Object.entries(own.grants)) out.grants[key] = out.grants[key] ? widerScope(out.grants[key], scope) : scope;
+    for (const group of FIELD_GROUPS) out.fields[group] = higher(out.fields[group], own.fields[group]);
+  }
   if (out.grantsAll) out.fields = { personal: 'edit', sensitive: 'edit' };
   return out;
 }
