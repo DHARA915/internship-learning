@@ -23,6 +23,8 @@ import type { CompanyPayroll, OwnPayroll, PayrollDashboardView } from '../types/
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TAB_LABEL: Record<PayrollDashboardView, string> = { own: 'My Pay', company: 'Company Payroll' };
 const MONTH_OPTIONS = finishedMonths(12);
+/** Pay amounts are longer than the counts the common chart leaves room for: more room on the left, and a longer number is never cut off. */
+const AMOUNT_ROOM = 'md:pl-3 [&_.recharts-surface]:overflow-visible';
 const byMonth = (rows: { month: number; net: number; gross: number }[]) => MONTHS.map((month, index) => ({ month, net: rows.find((row) => row.month === index + 1)?.net ?? 0, gross: rows.find((row) => row.month === index + 1)?.gross ?? 0 }));
 
 /** My pay: the latest payslip, the year so far and my recent payslips (only confirmed and paid ones, as everywhere an employee sees pay). */
@@ -39,7 +41,9 @@ function OwnView({ own }: { own: OwnPayroll }) {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <ChartCard title="My net pay by month" subtitle={`${own.year.year}`}>
-            <SeriesChart data={months} xKey="month" type="bar" series={[{ key: 'net', label: 'Net pay', color: chartColor(3) }]} emptyText="No payslip this year yet" />
+            <div className={AMOUNT_ROOM}>
+              <SeriesChart data={months} xKey="month" type="bar" series={[{ key: 'net', label: 'Net pay', color: chartColor(3) }]} emptyText="No payslip this year yet" />
+            </div>
           </ChartCard>
         </div>
         <ListCard title="My Contract" subtitle="The one that pays you now" isEmpty={!own.contract} empty="You have no contract yet">
@@ -84,7 +88,9 @@ function CompanyView({ company, mayGenerate }: { company: CompanyPayroll; mayGen
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <ChartCard title="Payroll by month" subtitle={`Gross and net · ${company.year.year}`}>
-            <SeriesChart data={months} xKey="month" type="bar" series={[{ key: 'gross', label: 'Gross', color: chartColor(2) }, { key: 'net', label: 'Net', color: chartColor(3) }]} emptyText="No payslip this year yet" />
+            <div className={AMOUNT_ROOM}>
+              <SeriesChart data={months} xKey="month" type="bar" series={[{ key: 'gross', label: 'Gross', color: chartColor(2) }, { key: 'net', label: 'Net', color: chartColor(3) }]} emptyText="No payslip this year yet" />
+            </div>
           </ChartCard>
         </div>
         <ChartCard title="Payslip status" subtitle={monthLabel(company.month)}>

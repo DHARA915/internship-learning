@@ -85,6 +85,14 @@ describe('Payroll → Dashboard', () => {
     expect(state.asked).toHaveBeenCalledWith('company', '');
   });
 
+  it('both monthly charts leave room for pay amounts, so the first digits are not cut off', async () => {
+    state.scope = 'all';
+    render(<PayrollDashboardPage />);
+    expect(screen.getByText('series').parentElement).toHaveClass('[&_.recharts-surface]:overflow-visible');
+    await userEvent.click(screen.getByRole('tab', { name: 'My Pay' }));
+    expect(screen.getByText('series').parentElement).toHaveClass('[&_.recharts-surface]:overflow-visible');
+  });
+
   it('the month can be changed to an earlier finished month', async () => {
     state.scope = 'all';
     render(<PayrollDashboardPage />);
