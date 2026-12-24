@@ -6,15 +6,12 @@ import { FormField } from '@/components/common/form-field';
 import { ApiError } from '@/services/http/apiError';
 import { useLogin } from '@/hooks/queries/auth/useLogin';
 import { loginSchema, type LoginFormValues } from '../schemas/login.schema';
-import { DEMO_CREDENTIALS, isDemoMode } from '../constants/demo';
 
 interface LoginFormProps {
   onSuccess: () => void;
-  /** Demo mode: values to pre-fill (a chosen demo role). */
-  initial?: LoginFormValues;
 }
 
-export function LoginForm({ onSuccess, initial }: LoginFormProps) {
+export function LoginForm({ onSuccess }: LoginFormProps) {
   const login = useLogin();
   const {
     control,
@@ -23,10 +20,8 @@ export function LoginForm({ onSuccess, initial }: LoginFormProps) {
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    // Demo mode (development): pre-filled like the Horilla demo login.
-    defaultValues: isDemoMode ? (initial ?? DEMO_CREDENTIALS) : { username: '', password: '' },
+    defaultValues: { username: '', password: '' },
   });
-  const tone = isDemoMode ? 'demo' : 'default';
 
   const onSubmit = handleSubmit((values) =>
     login.mutate(values, {
@@ -48,13 +43,13 @@ export function LoginForm({ onSuccess, initial }: LoginFormProps) {
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Sign in">
       <Controller control={control} name="username" render={({ field }) => (
-        <FormField type="text" look="auth" className="mb-3" name="username" label="Username" size="lg" tone={tone} autoComplete="username"
-          placeholder="e.g. admin" value={field.value} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref}
+        <FormField type="text" look="auth" className="mb-3" name="username" label="Username" size="lg" autoComplete="username"
+          placeholder="Enter Username" value={field.value} onChange={(value) => field.onChange(value)} onBlur={field.onBlur} inputRef={field.ref}
           error={errors.username?.message} />
       )} />
 
       <Controller control={control} name="password" render={({ field }) => (
-        <FormField type="password" look="auth" name="password" label="Password" size="lg" tone={tone}
+        <FormField type="password" look="auth" name="password" label="Password" size="lg"
           autoComplete="current-password" placeholder="Enter Password" value={field.value} onChange={(value) => field.onChange(value)}
           onBlur={field.onBlur} inputRef={field.ref} error={errors.password?.message} />
       )} />

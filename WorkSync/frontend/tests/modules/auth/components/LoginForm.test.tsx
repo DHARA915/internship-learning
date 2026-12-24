@@ -26,37 +26,39 @@ describe('LoginForm', () => {
     login.mockReset();
   });
 
-  it('is pre-filled with the demo credentials in demo mode', () => {
+  it('starts empty: no login is filled in or shown on the page', () => {
     setup();
-    expect(screen.getByLabelText('Username')).toHaveValue('admin');
-    expect(screen.getByLabelText('Password')).toHaveValue('admin');
+    expect(screen.getByLabelText('Username')).toHaveValue('');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.queryByText(/demo credentials/i)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).not.toContain('Super Admin');
   });
 
   it('shows required-field errors without calling the API', async () => {
     const { user } = setup();
-    await user.clear(screen.getByLabelText('Username'));
-    await user.clear(screen.getByLabelText('Password'));
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     expect(await screen.findByText('Username is required')).toBeInTheDocument();
     expect(screen.getByText('Password is required')).toBeInTheDocument();
     expect(login).not.toHaveBeenCalled();
   });
 
-  it('signs in with admin / admin', async () => {
+  it('signs in with the typed username and password', async () => {
     login.mockResolvedValue({
       user: { id: 1, username: 'admin', email: null, fullName: 'Admin', employeeId: null, mustChangePassword: false },
       access: { roles: [{ key: 'super_admin', name: 'Super Admin' }], all: true, permissions: {}, fields: { personal: 'edit', sensitive: 'edit' } },
     });
     const { user, onSuccess } = setup();
+    await user.type(screen.getByLabelText('Username'), 'admin');
+    await user.type(screen.getByLabelText('Password'), 'a long and quiet river');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalled());
-    expect(login.mock.calls[0]?.[0]).toEqual({ username: 'admin', password: 'admin' });
+    expect(login.mock.calls[0]?.[0]).toEqual({ username: 'admin', password: 'a long and quiet river' });
   });
 
   it('shows the API message for wrong credentials', async () => {
     login.mockRejectedValue(new ApiError('Invalid username or password', 401));
     const { user, onSuccess } = setup();
-    await user.clear(screen.getByLabelText('Password'));
+    await user.type(screen.getByLabelText('Username'), 'admin');
     await user.type(screen.getByLabelText('Password'), 'wrong');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     expect(await screen.findByText('Invalid username or password')).toBeInTheDocument();
