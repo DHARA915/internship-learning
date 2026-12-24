@@ -67,22 +67,24 @@ async function itemsWithCan(access: ResolvedAccess, items: DocumentRequestItem[]
         reject: decider && documentRequestItem.status !== 'rejected',
         // A rejected document can be asked for again: the employee uploads a new file for the same request.
         request_again: approve.has(documentRequestItem.employee.id) && documentRequestItem.employee.id !== currentEmployeeId && accessService.mayActOn(access, documentRequestItem.employee.id) && documentRequestItem.status === 'rejected' && documentRequestItem.employee.is_active,
-        delete: del.has(documentRequestItem.employee.id) && delScope !== 'own',
+        delete: del.has(documentRequestItem.employee.id) && delScope !== 'own' && accessService.mayActOn(access, documentRequestItem.employee.id),
       },
     };
   });
 }
 export type DocumentItemWithCan = Awaited<ReturnType<typeof itemsWithCan>>[number];
 
-/** Request-level actions: edit / delete must reach every employee of the request (not only those the viewer sees). */
+/** Request-level actions: edit / delete must reach every employee of the request (not only those the viewer sees); delete takes their documents too, so all must be in the viewer's care. */
 async function groupsWithCan(access: ResolvedAccess, groups: DocumentRequest[]) {
   const scopes = { edit: accessService.scopeOf(access, documentRequestPermissions.edit), delete: accessService.scopeOf(access, documentRequestPermissions.delete) };
   const limited = Object.values(scopes).some((scope) => scope && scope !== 'all');
-  const pairs = limited ? await repo.groupEmployees(groups.map((group) => group.id)) : [];
+  const pairs = limited || !access.all ? await repo.groupEmployees(groups.map((group) => group.id)) : [];
+  await accessService.preloadRanks(pairs.map((pair) => pair.employee_id));
+  const inCare = (id: number) => pairs.filter((pair) => pair.document_request_id === id).every((pair) => accessService.mayActOn(access, pair.employee_id));
   const [edit, del] = await Promise.all([reach(access, documentRequestPermissions.edit, pairs.map((pair) => pair.employee_id)), reach(access, documentRequestPermissions.delete, pairs.map((pair) => pair.employee_id))]);
   const all = (set: Set<number>, scope: string | null, id: number) =>
     !!scope && (scope === 'all' || pairs.filter((pair) => pair.document_request_id === id).every((pair) => set.has(pair.employee_id)));
-  return groups.map((group) => ({ ...group, can: { edit: all(edit, scopes.edit, group.id), delete: all(del, scopes.delete, group.id) && scopes.delete !== 'own' } }));
+  return groups.map((group) => ({ ...group, can: { edit: all(edit, scopes.edit, group.id), delete: all(del, scopes.delete, group.id) && scopes.delete !== 'own' && inCare(group.id) } }));
 }
 
 /** Deletes an uploaded temp file when the request fails. */
@@ -118,9 +120,11 @@ export const documentRequestService = {
     return { ...(await itemsWithCan(access, [row]))[0]!, request };
   },
 
-  /** Form data for the Document Request dialog: employees in the create/edit scope. */
+  /** Form data for the Document Request dialog: employees in the create/edit scope whom the viewer looks after (never the viewer). */
   async options(access: ResolvedAccess) {
-    return repo.options(accessService.require(access, accessService.can(access, documentRequestPermissions.create) ? documentRequestPermissions.create : documentRequestPermissions.edit));
+    const options = await repo.options(accessService.require(access, accessService.can(access, documentRequestPermissions.create) ? documentRequestPermissions.create : documentRequestPermissions.edit));
+    const actable = await accessService.actableIds(access, options.employees.map((employee: { id: number }) => employee.id));
+    return { ...options, employees: options.employees.filter((employee: { id: number }) => actable.has(employee.id)) };
   },
 
   /** Creates a document request for the chosen (active) employees, one item per employee. */
@@ -128,6 +132,7 @@ export const documentRequestService = {
     const input = documentRequestSchema.parse(body);
     const employeeIds = [...new Set(input.employee_ids)];
     await accessService.requireReach(actor.access, documentRequestPermissions.create, employeeIds);
+    await accessService.assertMayActOn(actor.access, employeeIds, 'ask for a document from');
     const active = await repo.activeEmployees(employeeIds);
     if (active.size !== employeeIds.length) throw invalid({ employee_ids: 'Some selected employees are no longer active' });
     const id = await repo.createGroup({
@@ -151,6 +156,8 @@ export const documentRequestService = {
     }
     const added = [...wanted].filter((employeeId) => !current.some((itemRaw) => itemRaw.employee_id === employeeId));
     await accessService.requireReach(actor.access, documentRequestPermissions.edit, [...added, ...removed.map((itemRaw) => itemRaw.employee_id)]);
+    await accessService.assertMayActOn(actor.access, added, 'ask for a document from');
+    await accessService.assertMayActOn(actor.access, removed.map((itemRaw) => itemRaw.employee_id), 'take a document request away from');
     if (added.length && (await repo.activeEmployees(added)).size !== added.length) throw invalid({ employee_ids: 'Some selected employees are no longer active' });
     const files = await repo.updateGroup(id, input.version ?? before.version, {
       title: input.title, format: input.format, max_size_mb: input.max_size_mb, description: input.description, updated_by: actor.userId,

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { useEmployee, useEmployeeLookups, useEmployeeMutations, useNextBadge } from '@/hooks/queries/employee/useEmployees';
+import { NoAccess } from '@/components/common/can';
 import { PageLoader } from '@/components/common/PageLoader';
 import { paths } from '@/routes/paths';
 import { emptyEmployeeForm } from '../schemas/employee.schema';
@@ -29,6 +30,8 @@ export default function EmployeeFormPage() {
 
   if (mode === 'create' && badge.isPending) return <PageLoader inline />;
   if (mode === 'edit' && detail.isPending) return <PageLoader inline />;
+  // Opened by its address: your own record, or that of someone at or above you in HR, is not yours to edit.
+  if (mode === 'edit' && detail.data && !detail.data.can.edit) return <NoAccess />;
   if (mode === 'edit' && detail.isError) return <p className="p-10 text-center text-destructive">{(detail.error as Error).message}</p>;
 
   return (

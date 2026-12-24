@@ -13,7 +13,7 @@ const NONE = '';
 
 /**
  * One hand-picked role per login (radio buttons). Employee and Reporting Manager are added automatically on top.
- * A role the viewer couldn't grant is shown but disabled, so nobody can hand out more access than they have.
+ * A role the viewer can't give is shown but disabled, with why under the list (it holds more than they do, or only the Super Admin gives it).
  */
 export function RolePicker({ roles, value, onChange, disabled }: Props) {
   const current = value[0] ? String(value[0]) : NONE;
@@ -26,9 +26,7 @@ export function RolePicker({ roles, value, onChange, disabled }: Props) {
         onChange={(currentValue) => onChange(currentValue ? [Number(currentValue)] : [])}
         options={[{ value: NONE, label: 'None (Employee only)' }, ...roles.map((role) => ({ value: String(role.id), label: role.name, disabled: !role.assignable }))]}
         helperText={chosen?.description ?? undefined} />
-      {blocked.length > 0 && (
-        <p className="text-xs text-muted-foreground">You can't assign {blocked.map((assignableRole) => assignableRole.name).join(', ')}: {blocked.length === 1 ? 'it has' : 'they have'} permissions you don't have.</p>
-      )}
+      {blocked.map((role) => <p key={role.id} className="text-xs text-muted-foreground">{role.assign_block}.</p>)}
     </div>
   );
 }

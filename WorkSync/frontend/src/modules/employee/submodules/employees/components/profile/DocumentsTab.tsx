@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { PERMISSIONS, usePermission } from '@/hooks/auth/usePermission';
 import { Check, Download, FileText, FolderOpen, ImageIcon, LoaderCircle, Plus, Trash2, Upload } from 'lucide-react';
 import { formatDateTime } from '@/utils/date';
 import { useDocumentMutations, useEmployeeDocuments } from '@/hooks/queries/employee/useEmployeeProfile';
@@ -13,6 +12,7 @@ import { ControlledField, FieldWrapper, setServerErrors } from '@/components/com
 import { EmptyState } from '@/components/common/EmptyState';
 import { PageLoader } from '@/components/common/PageLoader';
 import { documentUploadSchema, type DocumentUploadValues } from '../../schemas/profile.schema';
+import type { EmployeeCan } from '../../types/employee.types';
 
 const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -70,21 +70,18 @@ function UploadDialog({ employeeId, open, onClose }: { employeeId: number; open:
   );
 }
 
-/** Documents tab: the employee's files (ID proofs, certificates …): upload, open / download, delete. */
-export function DocumentsTab({ employeeId }: { employeeId: number }) {
+/** Documents tab: the employee's files (ID proofs, certificates …): open / download, and upload / delete when the server says the viewer may (`can`). */
+export function DocumentsTab({ employeeId, can }: { employeeId: number; can: Pick<EmployeeCan, 'add_document' | 'delete_document'> }) {
   const { data: docs, isPending } = useEmployeeDocuments(employeeId);
   const { remove } = useDocumentMutations(employeeId);
   const [uploading, setUploading] = useState(false);
   const [confirm, setConfirm] = useState<{ id: number; title: string } | null>(null);
-  const { reaches } = usePermission();
-  const canUpload = reaches(PERMISSIONS.document.create, employeeId);
-  const canDelete = reaches(PERMISSIONS.document.delete, employeeId);
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2">
         <h2 className="text-[15px] font-semibold">Documents</h2>
-        {canUpload && <Button size="sm" onClick={() => setUploading(true)}><Plus className="size-3.5" /> Upload</Button>}
+        {can.add_document && <Button size="sm" onClick={() => setUploading(true)}><Plus className="size-3.5" /> Upload</Button>}
       </div>
       {isPending ? <PageLoader inline /> : !docs?.length ? (
         <EmptyState icon={FolderOpen} title="No documents have been uploaded for this employee" />
@@ -101,7 +98,7 @@ export function DocumentsTab({ employeeId }: { employeeId: number }) {
                   <p className="truncate text-[11px] text-muted-foreground">{formatDateTime(doc.created_at)}{doc.uploaded_by_name && ` · ${doc.uploaded_by_name}`}</p>
                 </div>
                 <a href={doc.file_url} download={doc.file_name} aria-label={`Download ${doc.title}`} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary"><Download className="size-3.5" /></a>
-                {canDelete && <Button variant="ghost" size="iconSm" aria-label={`Delete ${doc.title}`} onClick={() => setConfirm({ id: doc.id, title: doc.title })}
+                {can.delete_document && <Button variant="ghost" size="iconSm" aria-label={`Delete ${doc.title}`} onClick={() => setConfirm({ id: doc.id, title: doc.title })}
                   className="text-muted-foreground hover:bg-danger-soft hover:text-destructive"><Trash2 className="size-3.5" /></Button>}
               </li>
             );

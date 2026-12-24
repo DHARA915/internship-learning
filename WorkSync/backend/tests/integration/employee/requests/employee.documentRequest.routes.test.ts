@@ -43,7 +43,8 @@ async function signedIn(grant?: ReturnType<typeof grants>) {
 const person = (id: number) => ({ id, name: `E${id}`, badge_id: null, photo_url: null, is_active: true, department: null, job_position: null });
 const GROUP = { id: 3, title: 'Passport', format: 'pdf', max_size_mb: 1, description: null, version: 2, updated_by_name: 'Ahmed', created_at: '2026-12-01' };
 const ITEM = { id: 7, document_request_id: 3, employee: person(9), status: 'requested', file_url: null, file_name: null, version: 1, updated_by_name: null };
-const FORM = { title: 'Passport', employee_ids: [9, 11], format: 'pdf', max_size_mb: 1, version: 2 };
+// HR never asks themselves (employee 9 is signed in): the people asked are others.
+const FORM = { title: 'Passport', employee_ids: [10, 11], format: 'pdf', max_size_mb: 1, version: 2 };
 
 describe('/api/document-requests', () => {
   beforeEach(() => {
@@ -84,7 +85,7 @@ describe('/api/document-requests', () => {
     expect((await (await signedIn(EMPLOYEE)).post('/api/document-requests').send(FORM)).status).toBe(403);
     const testAgent = await signedIn(HR_EXEC);
     expect((await testAgent.post('/api/document-requests').send(FORM)).status).toBe(201);
-    expect(repo.createGroup).toHaveBeenCalledWith(expect.objectContaining({ title: 'Passport', format: 'pdf' }), [9, 11]);
+    expect(repo.createGroup).toHaveBeenCalledWith(expect.objectContaining({ title: 'Passport', format: 'pdf' }), [10, 11]);
     expect((await testAgent.delete('/api/document-requests/3')).status).toBe(403);
     expect((await testAgent.post('/api/document-requests').send({ title: ' ', employee_ids: [] })).status).toBe(422);
   });

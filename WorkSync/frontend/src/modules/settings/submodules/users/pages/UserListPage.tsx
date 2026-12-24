@@ -4,7 +4,7 @@ import { Ban, CircleCheck, EllipsisVertical, KeyRound, LogOut, ShieldCheck, Unlo
 import { useDebounce } from '@/hooks/common/useDebounce';
 import { useCurrentUser } from '@/hooks/queries/auth/useCurrentUser';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
-import { useAccountMutations, useAccounts, useAssignableRoles } from '@/hooks/queries/settings/useAccounts';
+import { useAccountMutations, useAccounts } from '@/hooks/queries/settings/useAccounts';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { Pagination } from '@/components/common/Pagination';
@@ -47,17 +47,12 @@ export default function UserListPage() {
   const [perPage, setPerPage] = useListValue<number>(LIST_KEY, 'perPage', 20);
   const list = useAccounts({ search: search || undefined, status: status || undefined, page, per_page: perPage });
   const canEdit = can(P.account.edit);
-  const { data: roles = [] } = useAssignableRoles(canEdit);
   const mutations = useAccountMutations();
 
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [temp, setTemp] = useState<(TemporaryPassword & { username: string; name: string }) | null>(null);
-
-  // Same rules as the server: never your own login, and never one holding roles you couldn't grant.
-  const assignable = new Set(roles.filter((role) => role.assignable).map((role) => role.id));
-  const manageable = (account: Account) => canEdit && account.id !== session?.user.id && account.roles.every((role) => assignable.has(role.id));
 
   const done = (msg: string) => ({ onSuccess: () => { toast.success(msg); setConfirm(null); }, onError: (error: Error) => { toast.error(error.message); setConfirm(null); } });
   const runConfirm = () => {
@@ -72,8 +67,8 @@ export default function UserListPage() {
   };
   const busy = mutations.resetPassword.isPending || mutations.revokeSessions.isPending || mutations.setActive.isPending;
 
-  const rowActions = canEdit ? (account: Account) => !manageable(account) ? (
-    <span className="px-2 text-[11px] text-muted-foreground" title={account.id === session?.user.id ? 'Use Change password for your own login' : 'This login has permissions you don’t have'}>—</span>
+  const rowActions = canEdit ? (account: Account) => !account.can.manage ? (
+    <span className="px-2 text-[11px] text-muted-foreground" title={account.id === session?.user.id ? 'Use Change password for your own login' : 'Only someone above them in HR can manage this login'}>—</span>
   ) : (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={`Actions for ${account.full_name}`}

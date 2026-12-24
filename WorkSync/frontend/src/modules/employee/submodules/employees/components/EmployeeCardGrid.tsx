@@ -4,9 +4,9 @@ import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { FormField } from '@/components/common/form-field';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import type { EmployeeListItem, EmployeeRowHandlers } from '../types/employee.types';
+import type { EmployeeListRow, EmployeeRowHandlers } from '../types/employee.types';
 
-interface Props extends EmployeeRowHandlers { rows: EmployeeListItem[]; selected: Set<number>; onToggle?: (id: number) => void }
+interface Props extends EmployeeRowHandlers { rows: EmployeeListRow[]; selected: Set<number>; onToggle?: (id: number) => void }
 
 /** Card view: avatar + status dot, "Name (Badge)", email, "Position - (Department)", kebab menu. */
 export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected, onToggle, ...rest }: Props) {
@@ -38,10 +38,10 @@ export const EmployeeCardGrid = memo(function EmployeeCardGrid({ rows, selected,
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                   <DropdownMenuItem onSelect={() => rest.onOpen(row)}>View</DropdownMenuItem>
-                  {rest.onEdit && <DropdownMenuItem onSelect={() => rest.onEdit?.(row)}>Edit</DropdownMenuItem>}
+                  {rest.onEdit && row.can.edit && <DropdownMenuItem onSelect={() => rest.onEdit?.(row)}>Edit</DropdownMenuItem>}
                   {rest.onExport && <DropdownMenuItem onSelect={() => rest.onExport?.(row)}>Export</DropdownMenuItem>}
-                  {rest.onToggleActive && <DropdownMenuItem onSelect={() => rest.onToggleActive?.(row)}>{row.is_active ? 'Archive' : 'Un-archive'}</DropdownMenuItem>}
-                  {rest.onDelete && <DropdownMenuItem tone="danger" onSelect={() => rest.onDelete?.(row)}>Delete</DropdownMenuItem>}
+                  {rest.onToggleActive && row.can.archive && <DropdownMenuItem onSelect={() => rest.onToggleActive?.(row)}>{row.is_active ? 'Archive' : 'Un-archive'}</DropdownMenuItem>}
+                  {rest.onDelete && row.can.delete && <DropdownMenuItem tone="danger" onSelect={() => rest.onDelete?.(row)}>Delete</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

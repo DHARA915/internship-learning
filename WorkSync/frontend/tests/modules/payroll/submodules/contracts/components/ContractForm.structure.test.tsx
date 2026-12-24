@@ -7,8 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractForm } from '@/modules/payroll/submodules/contracts/components/ContractForm';
 import type { ContractDetail } from '@/modules/payroll/submodules/contracts/types/contract.types';
 
-const state = vi.hoisted(() => ({ create: vi.fn(), structures: [] as unknown[], preview: undefined as unknown, fullTime: true, previewBody: undefined as unknown }));
-vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { managers: [{ id: 3, name: 'Daniel Nguyen' }], departments: [], jobPositions: [], jobRoles: [], shifts: [], workTypes: [] } }) }));
+const state = vi.hoisted(() => ({ create: vi.fn(), structures: [] as unknown[], preview: undefined as unknown, fullTime: true, previewBody: undefined as unknown, askedFor: vi.fn() }));
+// The server leaves out the viewer and, in HR, everyone they do not look after: the form offers exactly this list.
+vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: (permission: string) => { state.askedFor(permission); return { data: { employees: [{ id: 3, name: 'Daniel Nguyen' }] } }; } }));
 vi.mock('@/hooks/queries/payroll/useSalaryStructures', () => ({
   useSalaryStructureOptions: () => ({ data: state.structures }),
   useCtcPreview: (body: unknown) => { state.previewBody = body; return { data: state.preview, isFetching: false }; },
@@ -33,6 +34,23 @@ beforeEach(() => {
     { id: 2, name: 'Standard Employee', is_active: true, pay_type: 'monthly' }, { id: 3, name: 'Old Structure', is_active: false, pay_type: 'monthly' },
     { id: 4, name: 'Hourly Employee', is_active: true, pay_type: 'hourly' },
   ];
+});
+
+describe('Contract form: Employee', () => {
+  it('offers only the people whose contract the viewer may make, asked from the server with the create permission', async () => {
+    render(<ContractForm variant="dialog" onSaved={vi.fn()} />);
+    expect(state.askedFor).toHaveBeenLastCalledWith('payroll.contract.create');
+    await userEvent.click(screen.getByRole('combobox', { name: /^Employee/ }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual(['Daniel Nguyen']);
+  });
+
+  it('an existing contract keeps showing its own employee when the list no longer has them', () => {
+    const detail = { id: 9, employee_id: 40, salary_structure_id: 2, contract_name: 'C', contract_status: 'active', contract_start_date: '2024-01-01', wage_type: 'monthly', employee_name: 'Aisha Okafor',
+      daily_leave_amount_base: 'basic_pay', daily_leave_amount_divisor: 'working_days' } as unknown as ContractDetail;
+    render(<ContractForm variant="dialog" detail={detail} onSaved={vi.fn()} />);
+    expect(state.askedFor).toHaveBeenLastCalledWith('payroll.contract.edit');
+    expect(screen.getByRole('combobox', { name: /^Employee/ })).toHaveAttribute('placeholder', 'Aisha Okafor');
+  });
 });
 
 describe('Contract form: Salary Structure', () => {

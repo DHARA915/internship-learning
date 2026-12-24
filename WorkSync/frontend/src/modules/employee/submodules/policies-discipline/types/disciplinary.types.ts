@@ -21,6 +21,8 @@ export interface DisciplinaryAction {
   employee_count: number;
   /** Only the employees the viewer may see. */
   employees: DisciplinaryEmployee[];
+  /** What the viewer may do with it: they must look after everyone on it, so nobody takes an action off themselves. */
+  can: { edit: boolean; delete: boolean };
 }
 
 export interface DisciplinaryKind { id: number; name: string; action_type: ActionKind; block_login: boolean }

@@ -4,11 +4,11 @@ import { AppError } from '../../utils/AppError.js';
 import { generateTemporaryPassword } from '../../utils/password.js';
 import { accountRepository } from '../../repositories/access/access.account.repository.js';
 import { userRepository } from '../../repositories/auth/auth.user.repository.js';
-import { accessService } from './access.service.js';
+import { accessService, RANK, rankOfAccess } from './access.service.js';
 import { auditService } from '../audit/audit.log.service.js';
 import { hashPassword } from '../auth/auth.service.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
-import type { AccountListItem } from '../../types/access/access.account.types.js';
+import type { AccountListItem, AccountWithCan } from '../../types/access/access.account.types.js';
 import type { AccountQueryInput, CreateAccountInput } from '../../validators/access/access.validator.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
@@ -26,18 +26,28 @@ async function suggestUsername(email: string | null, badge: string | null, fallb
   throw AppError.conflict('Could not pick a free username. Please enter one.');
 }
 
-/** Roles must exist, be assignable by hand, and not give more than the actor holds. */
+/**
+ * Why the actor can't give this role, or null when they can. Nobody gives more than they hold, and the HR Manager role (or a role built on it) is given
+ * only by the Super Admin, who is also the only one above an HR Manager.
+ */
+async function giveBlock(actor: ResolvedAccess, role: { id: number; name: string }): Promise<string | null> {
+  if (actor.all) return null;
+  const target = await accessService.rolesAccess([role.id]);
+  if (!accessService.covers(actor, target)) return `You can't assign the ${role.name} role because it has permissions you don't have`;
+  return rankOfAccess({ all: target.grantsAll, roles: target.roles }) >= RANK.hrManager ? `Only the Super Admin can give the ${role.name} role` : null;
+}
+
+/** Roles must exist, be assignable by hand, and be the actor's to give. */
 async function checkAssignable(actor: ResolvedAccess, roleIds: number[]) {
   const roles = await accountRepository.manualRoles(roleIds);
   if (roles.length !== roleIds.length) throw AppError.unprocessable('Please correct the highlighted fields', { role_ids: 'A selected role does not exist or is automatic' });
   for (const row of roles) {
-    if (!accessService.covers(actor, await accessService.rolesAccess([row.id]))) {
-      throw AppError.forbidden(`You can't assign the ${row.name} role because it has permissions you don't have`);
-    }
+    const block = await giveBlock(actor, row);
+    if (block) throw AppError.forbidden(block);
   }
 }
 
-/** Loads an account the actor may manage: in scope, not their own, and every role it holds is within the actor's reach. */
+/** Loads an account the actor may manage: in scope, not their own, every role it holds is within the actor's reach, and its person is below the actor in HR (the HR ladder). */
 async function manageable(actor: Actor, id: number, opts: { allowSelf?: boolean } = {}): Promise<AccountListItem> {
   const account = await accountRepository.findById(id);
   if (!account) throw AppError.notFound(NOT_FOUND);
@@ -47,7 +57,30 @@ async function manageable(actor: Actor, id: number, opts: { allowSelf?: boolean 
   if (!accessService.covers(actor.access, await accessService.rolesAccess(account.roles.map((role) => role.id)))) {
     throw AppError.forbidden('This account has permissions you don\'t have, so you can\'t manage it');
   }
+  if (account.employee_id) await accessService.assertMayActOn(actor.access, [account.employee_id], 'manage the login of');
   return account;
+}
+
+/** The same rules as `manageable` for a whole list: adds `can.manage` to each row, so the page offers only what the server accepts. */
+async function withCan(viewer: { userId: number; access: ResolvedAccess }, accounts: AccountListItem[]): Promise<AccountWithCan[]> {
+  const { access, userId } = viewer;
+  const employeeIds = accounts.flatMap((account) => (account.employee_id ? [account.employee_id] : []));
+  await accessService.preloadRanks(employeeIds);
+  const reached = await accessService.reaching(access, PERMISSION_KEYS.account.edit, employeeIds);
+  const editsAll = accessService.scopeOf(access, PERMISSION_KEYS.account.edit) === 'all';
+  const rolesOf = (account: AccountListItem) => account.roles.map((role) => role.id).sort((first, second) => first - second);
+  const covered = new Map<string, boolean>();
+  for (const account of accounts) {
+    const roleSet = rolesOf(account).join();
+    if (!covered.has(roleSet)) covered.set(roleSet, access.all || accessService.covers(access, await accessService.rolesAccess(rolesOf(account))));
+  }
+  return accounts.map((account) => ({
+    ...account,
+    can: {
+      manage: account.id !== userId && covered.get(rolesOf(account).join())!
+        && (account.employee_id ? reached.has(account.employee_id) && accessService.mayActOn(access, account.employee_id) : editsAll),
+    },
+  }));
 }
 
 /** Keeps at least one active Super Admin. */
@@ -60,10 +93,10 @@ async function keepOneSuperAdmin(account: AccountListItem, removing: boolean) {
 
 /** Accounts → Accounts: logins for employees (one account per employee), roles, lockouts and sessions. */
 export const accountService = {
-  /** Lists accounts within the viewer's scope. */
-  async list(access: ResolvedAccess, queryBuilder: AccountQueryInput) {
-    const { rows, total } = await accountRepository.list(queryBuilder, accessService.require(access, PERMISSION_KEYS.account.view));
-    return { data: rows, total, page: queryBuilder.page, per_page: queryBuilder.per_page };
+  /** Lists accounts within the viewer's scope, each with whether the viewer may manage it. */
+  async list(viewer: { userId: number; access: ResolvedAccess }, queryBuilder: AccountQueryInput) {
+    const { rows, total } = await accountRepository.list(queryBuilder, accessService.require(viewer.access, PERMISSION_KEYS.account.view));
+    return { data: await withCan(viewer, rows), total, page: queryBuilder.page, per_page: queryBuilder.per_page };
   },
 
   /** Active employees who have no account yet, for the create-account picker. */
@@ -71,12 +104,15 @@ export const accountService = {
     return accountRepository.candidates(accessService.require(access, PERMISSION_KEYS.account.create), search);
   },
 
-  /** Roles the actor may assign by hand, for the role picker. */
+  /** Every role given by hand, for the role picker: `assign_block` says why the viewer can't give one. */
   async assignableRoles(access: ResolvedAccess) {
     accessService.require(access, PERMISSION_KEYS.account.view);
     const roles = await accountRepository.manualRoles();
     const out = [];
-    for (const row of roles) out.push({ ...row, assignable: accessService.covers(access, await accessService.rolesAccess([row.id])) });
+    for (const row of roles) {
+      const block = await giveBlock(access, row);
+      out.push({ ...row, assignable: !block, assign_block: block });
+    }
     return out;
   },
 

@@ -20,7 +20,7 @@ const actor = async (req: Request) => ({ userId: req.user!.id, access: await loa
 export const accessController = {
   /** Lists accounts within the viewer's scope. */
   async accounts(req: Request, res: Response) {
-    res.json(await accountService.list(await loadAccess(req), res.locals.query as AccountQueryInput));
+    res.json(await accountService.list(await actor(req), res.locals.query as AccountQueryInput));
   },
   /** Employees who can still be given a login (no account yet), for the create-account picker. */
   async candidates(req: Request, res: Response) {

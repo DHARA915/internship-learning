@@ -22,6 +22,9 @@ export interface DisciplinaryAction {
   employees: DisciplinaryEmployee[];
 }
 
+/** An action with what the viewer may do with it: they must look after everyone on it (the HR ladder). */
+export type DisciplinaryActionWithCan = DisciplinaryAction & { can: { edit: boolean; delete: boolean } };
+
 export interface DisciplinaryOptions {
   action_types: { id: number; name: string; action_type: string; block_login: boolean }[];
   employees: (DisciplinaryEmployee & {

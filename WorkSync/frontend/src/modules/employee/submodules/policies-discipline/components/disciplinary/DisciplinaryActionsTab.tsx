@@ -29,8 +29,6 @@ const LIST_KEY = 'employee.policies-discipline.disciplinary';
 const disciplinaryActionPermissions = PERMISSIONS.disciplinaryAction;
 type Row = DisciplinaryAction;
 
-/** Every employee on the action is within the user's scope (the server refuses edit / delete otherwise). */
-const whole = (disciplinaryAction: Row) => disciplinaryAction.employees.length === disciplinaryAction.employee_count;
 const yesNo = (enabled: boolean) => (enabled ? 'Yes' : 'No');
 const duration = (disciplinaryAction: Row) => (disciplinaryAction.unit_in === 'days' ? `${disciplinaryAction.days} day${disciplinaryAction.days === 1 ? '' : 's'}` : disciplinaryAction.unit_in === 'hours' ? `${disciplinaryAction.hours} hours` : null);
 const attachment = (disciplinaryAction: Row) => (disciplinaryAction.attachment_url
@@ -73,8 +71,8 @@ function filterSections(lookups: ReturnType<typeof useScopedLookups>['data'], ac
 export function DisciplinaryActionsTab({ tab }: { tab: PolicyTabConfig }) {
   const { can } = usePermission();
   const allowed = { create: can(disciplinaryActionPermissions.create), edit: can(disciplinaryActionPermissions.edit), delete: can(disciplinaryActionPermissions.delete) };
-  const canEdit = (disciplinaryAction: Row) => allowed.edit && whole(disciplinaryAction);
-  const canDelete = (disciplinaryAction: Row) => allowed.delete && whole(disciplinaryAction);
+  const canEdit = (disciplinaryAction: Row) => disciplinaryAction.can.edit;
+  const canDelete = (disciplinaryAction: Row) => disciplinaryAction.can.delete;
   const { data: lookups } = useScopedLookups(disciplinaryActionPermissions.view);
 
   // List: search, filters, sort.

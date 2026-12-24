@@ -9,6 +9,7 @@ import { auditService } from '../audit/audit.log.service.js';
 import { disciplinaryRepository as repo } from '../../repositories/employee/employee.disciplinary.repository.js';
 import { disciplinarySchema, type DisciplinaryInput, type DisciplinaryQuery } from '../../validators/employee/employee.disciplinary.validator.js';
 import type { ResolvedAccess } from '../../types/access/access.types.js';
+import type { DisciplinaryAction, DisciplinaryActionWithCan } from '../../types/employee/employee.disciplinary.types.js';
 import type { DeleteUsage } from '../../types/common.types.js';
 
 type Actor = { userId: number; access: ResolvedAccess; ip?: string | null };
@@ -61,11 +62,24 @@ async function parse(actor: Actor, data: unknown) {
   return { input, type, row: { action_type_id: input.action_type_id, description: input.description, start_date: input.start_date, ...length } };
 }
 
+/** An action is changed or deleted only by someone who looks after everyone on it (the HR ladder), so nobody takes one off themselves. */
+const requireCare = (access: ResolvedAccess, employeeIds: number[], what: 'change' | 'delete') =>
+  accessService.assertLooksAfter(access, employeeIds, `${what} a disciplinary action that is about you`, `${what} a disciplinary action of`);
+
+/** Adds what the viewer may do with each action: the permission, everyone on it in their scope, and everyone on it in their care. */
+async function withCan(access: ResolvedAccess, actions: DisciplinaryAction[]): Promise<DisciplinaryActionWithCan[]> {
+  await accessService.preloadRanks(actions.flatMap((action) => action.employees.map((employee) => employee.id)));
+  return actions.map((action) => {
+    const inCare = action.employees.length === action.employee_count && action.employees.every((employee) => accessService.mayActOn(access, employee.id));
+    return { ...action, can: { edit: inCare && accessService.can(access, disciplinaryActionPermissions.edit), delete: inCare && accessService.can(access, disciplinaryActionPermissions.delete) } };
+  });
+}
+
 /** Employee → Policies & Discipline → Disciplinary Actions. Every check runs against the employees on the action. */
 export const disciplinaryService = {
   /** Lists disciplinary actions within the viewer's scope. */
-  list(access: ResolvedAccess, queryBuilder: DisciplinaryQuery) {
-    return repo.list(queryBuilder, accessService.require(access, disciplinaryActionPermissions.view));
+  async list(access: ResolvedAccess, queryBuilder: DisciplinaryQuery) {
+    return withCan(access, await repo.list(queryBuilder, accessService.require(access, disciplinaryActionPermissions.view)));
   },
 
   /** Action types for the list filter. */
@@ -79,14 +93,14 @@ export const disciplinaryService = {
     const ctx = accessService.require(access, disciplinaryActionPermissions.view);
     const action = await repo.findById(id, ctx);
     if (!action || !action.employees.length) throw AppError.notFound(NOT_FOUND);
-    return action;
+    return (await withCan(access, [action]))[0]!;
   },
 
-  /** Form data: action types (login-blocking ones only with that permission) and the employees the create / edit scope reaches. */
+  /** Form data: action types (login-blocking ones only with that permission) and the employees the create / edit scope reaches and the viewer looks after. */
   async options(access: ResolvedAccess) {
     const disciplinaryOptions = await repo.options(accessService.require(access, accessService.can(access, disciplinaryActionPermissions.create) ? disciplinaryActionPermissions.create : disciplinaryActionPermissions.edit));
-    const self = access.all ? null : access.employeeId;
-    return { employees: disciplinaryOptions.employees.filter((employee) => employee.id !== self), action_types: accessService.can(access, disciplinaryActionPermissions.loginBlock) ? disciplinaryOptions.action_types : disciplinaryOptions.action_types.filter((action_type) => !action_type.block_login) };
+    const actable = await accessService.actableIds(access, disciplinaryOptions.employees.map((employee) => employee.id));
+    return { employees: disciplinaryOptions.employees.filter((employee) => actable.has(employee.id)), action_types: accessService.can(access, disciplinaryActionPermissions.loginBlock) ? disciplinaryOptions.action_types : disciplinaryOptions.action_types.filter((action_type) => !action_type.block_login) };
   },
 
   /** Create (and Duplicate, which may copy the source action's attachment). */
@@ -94,6 +108,7 @@ export const disciplinaryService = {
     try {
       const { input, row } = await parse(actor, data);
       await accessService.requireReach(actor.access, disciplinaryActionPermissions.create, input.employee_ids);
+      await accessService.assertMayActOn(actor.access, input.employee_ids, 'take a disciplinary action against');
       let attachment: Record<string, string | null> = file ? { attachment_url: fileUrl(file), attachment_name: file.originalname.slice(0, 255) } : {};
       if (!file && input.copy_attachment_from) {
         const source = await this.get(actor.access, input.copy_attachment_from);
@@ -113,9 +128,11 @@ export const disciplinaryService = {
   async update(actor: Actor, id: number, { data, file }: FormBody) {
     try {
       const before = await this.get(actor.access, id);
-      const { input, row } = await parse(actor, data);
       const current = await repo.employeeIds(id);
+      await requireCare(actor.access, current, 'change');
+      const { input, row } = await parse(actor, data);
       await accessService.requireReach(actor.access, disciplinaryActionPermissions.edit, [...current, ...input.employee_ids]);
+      await accessService.assertMayActOn(actor.access, input.employee_ids, 'take a disciplinary action against');
       const removeAttachment = !!input.remove_attachment;
       const attachment = file ? { attachment_url: fileUrl(file), attachment_name: file.originalname.slice(0, 255) }
         : removeAttachment ? { attachment_url: null, attachment_name: null } : {};
@@ -136,6 +153,7 @@ export const disciplinaryService = {
     if (!current.includes(employeeId)) throw AppError.notFound('Employee is not on this action');
     if (current.length === 1) throw AppError.unprocessable('An action needs at least one employee. Delete the action instead.');
     await accessService.requireReach(actor.access, disciplinaryActionPermissions.edit, current);
+    await requireCare(actor.access, current, 'change');
     await repo.removeEmployee(id, employeeId);
     await audit(actor, 'employee_removed', id, { employee_id: employeeId });
     return this.get(actor.access, id);
@@ -162,7 +180,9 @@ export const disciplinaryService = {
     for (const id of ids) {
       const found = await repo.findById(id, ctx);
       if (!found || !found.employees.length) throw AppError.notFound(NOT_FOUND);
-      await accessService.requireReach(actor.access, disciplinaryActionPermissions.delete, await repo.employeeIds(id));
+      const employeeIds = await repo.employeeIds(id);
+      await accessService.requireReach(actor.access, disciplinaryActionPermissions.delete, employeeIds);
+      await requireCare(actor.access, employeeIds, 'delete');
     }
     const files = await repo.remove(ids);
     files.forEach(removeUpload);

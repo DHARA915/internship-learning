@@ -5,7 +5,10 @@ import { EditRolesDialog } from '@/modules/settings/submodules/users/components/
 
 const state = vi.hoisted(() => ({ setRoles: vi.fn() }));
 vi.mock('@/hooks/queries/settings/useAccounts', () => ({
-  useAssignableRoles: () => ({ data: [{ id: 1, name: 'HR Executive', assignable: true }, { id: 2, name: 'Recruiter', assignable: true }] }),
+  useAssignableRoles: () => ({ data: [
+    { id: 1, name: 'HR Executive', assignable: true, assign_block: null }, { id: 2, name: 'Recruiter', assignable: true, assign_block: null },
+    { id: 3, name: 'HR Manager', assignable: false, assign_block: 'Only the Super Admin can give the HR Manager role' },
+  ] }),
   useAccountMutations: () => ({ setRoles: { mutate: state.setRoles, isPending: false } }),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -21,6 +24,12 @@ describe('Edit roles of a login', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Recruiter/ }));
     await userEvent.click(screen.getByRole('button', { name: /Save/ }));
     expect(state.setRoles).toHaveBeenCalledWith({ id: 5, roleIds: [2] }, expect.anything());
+  });
+
+  it('a role the viewer may not give is shown but cannot be picked, with why', () => {
+    render(<EditRolesDialog account={account} onClose={vi.fn()} />);
+    expect(screen.getByRole('radio', { name: /HR Manager/ })).toBeDisabled();
+    expect(screen.getByText('Only the Super Admin can give the HR Manager role.')).toBeInTheDocument();
   });
 
   it('saves the unchanged roles as they are', async () => {

@@ -3,7 +3,7 @@ import { AppError } from '../../utils/AppError.js';
 import { removeUpload, discardUpload } from '../../utils/removeUpload.js';
 import { csvCell } from '../../utils/csv.js';
 import { employeeRepository } from '../../repositories/employee/employee.employees.repository.js';
-import type { EmployeeListQuery, Paged, EmployeeListItem } from '../../types/employee/employee.employees.types.js';
+import type { EmployeeCan, EmployeeListQuery, Paged, EmployeeListItem } from '../../types/employee/employee.employees.types.js';
 import type { EmployeeInput } from '../../validators/employee/employee.employees.validator.js';
 import type { Actor } from '../../types/employee/employee.profile.types.js';
 import { employeeProfileService } from './employee.profile.service.js';
@@ -33,14 +33,36 @@ const EXPORT_COLUMNS: [string, keyof EmployeeListItem][] = [
   ['Active', 'is_active'],
 ];
 
-
+/**
+ * What the viewer may do with these employees' records: the permission reaches them and the HR ladder (access.service.ts) puts them in the viewer's care.
+ * Nobody changes their own record, HR changes only that of people below them (the HR Manager's is the Super Admin's), the Super Admin everyone's.
+ */
+async function rightsOver(access: ResolvedAccess, employeeIds: number[]) {
+  await accessService.preloadRanks(employeeIds);
+  const reach = (key: string) => accessService.reaching(access, key, employeeIds);
+  const [edit, archive, remove, addDocument, deleteDocument, createContract, editContract] = await Promise.all([
+    reach(PERMISSION_KEYS.employee.edit), reach(PERMISSION_KEYS.employee.archive), reach(PERMISSION_KEYS.employee.delete),
+    reach(PERMISSION_KEYS.document.create), reach(PERMISSION_KEYS.document.delete), reach(PERMISSION_KEYS.contract.create), reach(PERMISSION_KEYS.contract.edit),
+  ]);
+  return (employeeId: number): EmployeeCan => {
+    const acts = accessService.mayActOn(access, employeeId);
+    // Archiving or deleting the record you are signed in with, and your own contract, are refused to the Super Admin too.
+    const others = acts && !accessService.isSelf(access, employeeId);
+    return {
+      edit: acts && edit.has(employeeId), archive: others && archive.has(employeeId), delete: others && remove.has(employeeId),
+      add_document: acts && addDocument.has(employeeId), delete_document: acts && deleteDocument.has(employeeId),
+      create_contract: others && createContract.has(employeeId), edit_contract: others && editContract.has(employeeId),
+    };
+  };
+}
 
 /** Employee business rules. */
 export const employeeService = {
   /** Paged employee list, within the viewer's scope. */
-  async list(access: ResolvedAccess, employeeListQuery: EmployeeListQuery): Promise<Paged<EmployeeListItem>> {
+  async list(access: ResolvedAccess, employeeListQuery: EmployeeListQuery): Promise<Paged<EmployeeListItem & { can: EmployeeCan }>> {
     const { rows, total } = await employeeRepository.list(employeeListQuery, accessService.require(access, PERMISSION_KEYS.employee.view));
-    return { data: rows, total, page: employeeListQuery.page, per_page: employeeListQuery.per_page };
+    const canOf = await rightsOver(access, rows.map((row) => row.id));
+    return { data: rows.map((row) => ({ ...row, can: canOf(row.id) })), total, page: employeeListQuery.page, per_page: employeeListQuery.per_page };
   },
 
   /** Ids matching the current filters (e.g. for "select all" bulk actions). */
@@ -57,7 +79,7 @@ export const employeeService = {
   async get(access: ResolvedAccess, id: number) {
     const found = await this.load(id);
     await accessService.requireReach(access, PERMISSION_KEYS.employee.view, [id]);
-    return filterFields(found, accessService.fieldAccess(access, id));
+    return { ...filterFields(found, accessService.fieldAccess(access, id)), can: (await rightsOver(access, [id]))(id) };
   },
 
   /** The next auto-generated EMP#### badge id, shown on the Create form before saving. */
@@ -84,13 +106,12 @@ export const employeeService = {
     }
   },
 
-  /** Updates an employee; with `by`, the changed fields are saved to its History. */
+  /** Updates an employee, never your own record or that of someone at or above you in HR; with `by`, the changed fields are saved to its History. */
   async update(access: ResolvedAccess, id: number, input: EmployeeInput, actor?: Actor) {
     const before = await this.load(id);
-    await accessService.requireReach(access, PERMISSION_KEYS.employee.edit, [id]);
+    await this.requireCare(access, PERMISSION_KEYS.employee.edit, id);
     const fields = accessService.fieldAccess(access, id);
-    // Separation of duties: nobody edits their own bank details (Super Admin aside).
-    const groups = { personal: fields.personal === 'edit', bank: fields.sensitive === 'edit' && (access.all || !accessService.isSelf(access, id)) };
+    const groups = { personal: fields.personal === 'edit', bank: fields.sensitive === 'edit' };
     if (!input.personal.badge_id) throw AppError.unprocessable('Please correct the highlighted fields', { 'personal.badge_id': 'This field is required' });
     await this.checkManager(id, input.work.reporting_manager_id);
     input = { ...input, work: { ...input.work, ...(await this.checkOrg(input.work)) } };
@@ -99,6 +120,12 @@ export const employeeService = {
     const after = await this.load(id);
     if (actor) await employeeProfileService.record(id, before, after, actor);
     return filterFields(after, fields);
+  },
+
+  /** Before a change to someone's profile (details, photo): the permission reaches them and they are in the viewer's care. */
+  async requireCare(access: ResolvedAccess, key: string, id: number) {
+    await accessService.requireReach(access, key, [id]);
+    await accessService.assertLooksAfter(access, [id], 'edit your own profile', 'edit the profile of');
   },
 
   /** A shift or work type that a rotation moves by itself can't also be set by hand: the rotation would undo it at the next switch. */
@@ -166,6 +193,7 @@ export const employeeService = {
   async setActive(access: ResolvedAccess, ids: number[], isActive: boolean) {
     await accessService.requireReach(access, PERMISSION_KEYS.employee.archive, ids);
     if (ids.some((id) => accessService.isSelf(access, id))) throw AppError.forbidden("You can't archive your own record");
+    await accessService.assertMayActOn(access, ids, isActive ? 'un-archive' : 'archive');
     const updated = await employeeRepository.setActive(ids, isActive);
     if (!isActive) await accountRepository.deactivateForEmployees(ids);
     return { updated };
@@ -204,6 +232,7 @@ export const employeeService = {
   async remove(access: ResolvedAccess, ids: number[]) {
     await accessService.requireReach(access, PERMISSION_KEYS.employee.delete, ids);
     if (ids.some((id) => accessService.isSelf(access, id))) throw AppError.forbidden("You can't delete your own record");
+    await accessService.assertMayActOn(access, ids, 'delete');
     const { deleted, photos } = await employeeRepository.remove(ids);
     if (!deleted) throw AppError.notFound('Employee not found');
     photos.forEach(removeUpload);
@@ -213,7 +242,7 @@ export const employeeService = {
   /** Saves an uploaded photo (already validated by the upload middleware) and deletes the old file. */
   async setPhoto(access: ResolvedAccess, id: number, file: Express.Multer.File) {
     try {
-      await accessService.requireReach(access, PERMISSION_KEYS.employee.edit, [id]);
+      await this.requireCare(access, PERMISSION_KEYS.employee.edit, id);
     } catch (err) {
       discardUpload(file);
       throw err;
@@ -231,7 +260,7 @@ export const employeeService = {
 
   /** Removes an employee's photo and its stored file. */
   async removePhoto(access: ResolvedAccess, id: number) {
-    await accessService.requireReach(access, PERMISSION_KEYS.employee.edit, [id]);
+    await this.requireCare(access, PERMISSION_KEYS.employee.edit, id);
     const old = await employeeRepository.getPhoto(id);
     if (old === undefined) throw AppError.notFound('Employee not found');
     await employeeRepository.setPhoto(id, null);

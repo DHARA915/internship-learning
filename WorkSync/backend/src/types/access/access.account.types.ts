@@ -19,4 +19,7 @@ export interface AccountListItem {
   is_reporting_manager: boolean;
 }
 
+/** A login in the list, with whether the viewer may manage it (roles, password, sessions, active): never their own, nor that of someone at or above them in HR. */
+export type AccountWithCan = AccountListItem & { can: { manage: boolean } };
+
 export interface AccountQuery { search?: string; status?: 'active' | 'inactive' | 'locked'; page: number; per_page: number }

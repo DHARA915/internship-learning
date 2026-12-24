@@ -56,6 +56,20 @@ describe('GET /api/lookups/people (who a filter may offer)', () => {
     expect(repo.peopleInScope).toHaveBeenLastCalledWith({ scope: 'direct_reports', employeeId: 9 });
   });
 
+  it('the contract form offers everyone the viewer looks after, never the viewer: not even a Super Admin gets their own name', async () => {
+    const person = (id: number) => ({ ...PEOPLE.employees[0]!, id });
+    repo.peopleInScope.mockResolvedValue({ ...PEOPLE, employees: [person(9), person(21), person(22), person(23)] });
+    access.ranksOf.mockImplementation(async (ids: number[]) => new Map(ids.map((id) => [id, { 9: 3, 21: 3, 22: 2 }[id] ?? 1])));
+    const offered = async (agent: Awaited<ReturnType<typeof signedIn>>, permission: string) => (await agent.get(`/api/lookups/people?permission=${permission}`)).body.employees.map((employee: { id: number }) => employee.id);
+    const user = adminUser({ id: 5, username: 'daniel', employee_id: 9 });
+    const hrManager = await signedIn(grants('all', 'payroll.contract.create', 'payroll.contract.edit'));
+    access.expand.mockResolvedValue({ roles: [{ ...ROLE, key: 'hr_manager' }], grants: grants('all', 'payroll.contract.create', 'payroll.contract.edit') as never, fields: [] });
+    users.findById.mockResolvedValue(user);
+    expect(await offered(hrManager, 'payroll.contract.create')).toEqual([22, 23]);
+    expect(await offered(hrManager, 'payroll.contract.edit')).toEqual([22, 23]);
+    expect(await offered(await signedIn(), 'payroll.contract.create')).toEqual([21, 22, 23]);
+  });
+
   it('refuses a permission the viewer does not hold: nobody learns names they cannot see', async () => {
     const agent = await signedIn(grants('own', 'attendance.clock.use'));
     const res = await agent.get('/api/lookups/people?permission=payroll.contract.view');

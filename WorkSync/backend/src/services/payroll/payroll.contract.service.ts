@@ -31,13 +31,13 @@ const overlapMessage = (clash: { contract_name: string; contract_status: string;
   `This period shares a month with "${clash.contract_name}" (${statusLabel(clash.contract_status)}, ${clash.contract_start_date} to ${clash.contract_end_date ?? 'no end date'}). A month is paid from one contract only, so start this one in a later month than the other ends, or end that contract first.`;
 
 /**
- * Contracts are sensitive: the permission's scope must reach the contract's employee, and nobody changes
- * their own contract (separation of duties; Super Admin aside).
+ * Contracts are sensitive: the permission's scope must reach the contract's employee, and nobody makes or changes
+ * their own contract, whatever their role (separation of duties).
  */
 async function guard(access: ResolvedAccess, key: string, employeeIds: number[], write: boolean) {
   await accessService.requireReach(access, key, employeeIds);
-  if (write && !access.all && employeeIds.some((id) => accessService.isSelf(access, id))) {
-    throw AppError.forbidden("You can't change your own contract");
+  if (write && employeeIds.some((id) => accessService.isSelf(access, id))) {
+    throw AppError.forbidden(`You can't make or change your own contract. Ask ${accessService.whoLooksAfter(access)} to do it`);
   }
   // The HR ladder: an HR executive looks after employees and managers, the HR manager also after HR executives, the Super Admin after everyone.
   if (write) await accessService.assertMayActOn(access, employeeIds, 'change the contract of');
@@ -45,7 +45,7 @@ async function guard(access: ResolvedAccess, key: string, employeeIds: number[],
 
 /** What the viewer may do with a contract: edit (not an ended one) and delete, each with its permission and the HR ladder. */
 function canOf(access: ResolvedAccess, row: { employee_id: number; contract_status: string }) {
-  const acts = accessService.mayActOn(access, row.employee_id);
+  const acts = accessService.mayActOn(access, row.employee_id) && !accessService.isSelf(access, row.employee_id);
   return { edit: accessService.can(access, PERMISSION_KEYS.contract.edit) && acts && !isEnded(row.contract_status), delete: accessService.can(access, PERMISSION_KEYS.contract.delete) && acts };
 }
 

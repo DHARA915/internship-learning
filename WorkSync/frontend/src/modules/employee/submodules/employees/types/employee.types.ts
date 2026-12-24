@@ -20,7 +20,13 @@ export interface EmployeeListItem {
   company: string | null;
   date_joining: string | null;
 }
-export type EmployeePage = Paged<EmployeeListItem>;
+/** What the viewer may do with one employee's record, decided by the server: the permission, its scope and the HR ladder (nobody their own, the HR Manager's only the Super Admin). */
+export interface EmployeeCan {
+  edit: boolean; archive: boolean; delete: boolean; add_document: boolean; delete_document: boolean; create_contract: boolean; edit_contract: boolean;
+}
+/** A row of the Employees list. */
+export type EmployeeListRow = EmployeeListItem & { can: EmployeeCan };
+export type EmployeePage = Paged<EmployeeListRow>;
 
 /** Photo change chosen in the form: upload a new file, remove the current one, or keep it. */
 export type PhotoChange = { file: File } | { remove: true } | null;
@@ -105,6 +111,7 @@ export interface EmployeeDetail {
   /** What the viewer may do with each field group on this record; hidden groups come back empty. */
   field_access: Record<'personal' | 'sensitive', 'hidden' | 'view' | 'edit'>;
   restricted: ('personal' | 'sensitive')[];
+  can: EmployeeCan;
 }
 
 /** Row actions shared by the table and card views. */

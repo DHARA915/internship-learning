@@ -32,7 +32,7 @@ const TAB = { value: 'disciplinary-actions' as const, label: 'Disciplinary Actio
 const ACTION = {
   id: 5, action_type_id: 1, action_name: 'Verbal Warning', action_type: 'warning' as const, block_login: false, description: 'Late arrival',
   start_date: '2026-12-05', unit_in: null, days: null, hours: null, attachment_url: null, attachment_name: null, created_at: '2026-12-05',
-  employee_count: 1, employees: [{ id: 11, name: 'Jacob Allen', badge_id: 'E11', photo_url: null }],
+  employee_count: 1, employees: [{ id: 11, name: 'Jacob Allen', badge_id: 'E11', photo_url: null }], can: { edit: true, delete: true },
 };
 
 beforeEach(() => {
@@ -58,7 +58,16 @@ describe('Disciplinary Actions: delete-confirmation', () => {
 
   it('a viewer with only the view key has no Delete action', () => {
     state.grants = { [P.disciplinaryAction.view]: 'all' };
+    state.rows = [{ ...ACTION, can: { edit: false, delete: false } }];
     render(<DisciplinaryActionsTab tab={TAB} />);
     expect(screen.queryByRole('button', { name: 'Delete Verbal Warning' })).not.toBeInTheDocument();
+  });
+
+  it('HR sees an action about themselves (or someone at or above them) but gets no Edit, Delete or tick box for it', () => {
+    state.rows = [ACTION, { ...ACTION, id: 6, action_name: 'Suspension', employees: [{ id: 7, name: 'Olivia Bennett', badge_id: 'E7', photo_url: null }], can: { edit: false, delete: false } }];
+    render(<DisciplinaryActionsTab tab={TAB} />);
+    expect(screen.getByRole('button', { name: 'Edit Verbal Warning' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Suspension' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete Suspension' })).not.toBeInTheDocument();
   });
 });

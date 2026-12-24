@@ -21,14 +21,15 @@ const users = vi.mocked(userRepository);
 const access = vi.mocked(accessRepository);
 const repo = vi.mocked(contractRepository);
 const HR_EXECUTIVE = { id: 4, key: 'hr_executive', name: 'HR Executive', grants_all: false };
-const KEYS = ['payroll.contract.view', 'payroll.contract.edit', 'payroll.contract.delete'];
+const SUPER_ADMIN = { id: 1, key: 'super_admin', name: 'Super Admin', grants_all: true };
+const KEYS = ['payroll.contract.view', 'payroll.contract.create', 'payroll.contract.edit', 'payroll.contract.delete'];
 
-/** Signs in as employee 7 (an HR executive) holding contract view / edit / delete over everyone. */
-async function signedInAsHrExecutive() {
+/** Signs in as employee 7 (an HR executive unless another role is given) holding contract view / create / edit / delete over everyone. */
+async function signedInAsHrExecutive(role = HR_EXECUTIVE) {
   const user = adminUser({ id: 5, username: 'olivia', employee_id: 7 });
   users.findByLogin.mockResolvedValue(user);
   users.findById.mockResolvedValue(user);
-  access.expand.mockResolvedValue({ roles: [HR_EXECUTIVE], grants: KEYS.map((key) => ({ role_id: 4, key, scope: 'all' as const })), fields: [] });
+  access.expand.mockResolvedValue({ roles: [role], grants: KEYS.map((key) => ({ role_id: role.id, key, scope: 'all' as const })), fields: [] });
   const agent = request.agent(createApp());
   await agent.post('/api/auth/login').send({ username: 'olivia', password: 'admin' });
   return agent;
@@ -48,6 +49,22 @@ describe('contracts and the HR ladder', () => {
     expect(can[3]).toEqual({ edit: false, delete: false });
     expect(can[4]).toEqual({ edit: false, delete: false });
     expect(can[5]).toEqual({ edit: false, delete: true });
+  });
+
+  it('nobody makes or changes their own contract: not HR, not even a Super Admin who is also an employee', async () => {
+    const contract = { contract_name: 'Mine', employee_id: 7, contract_status: 'draft', contract_start_date: '2026-01-01', wage_type: 'hourly', hourly_wage: 90, daily_leave_amount_base: 'gross_pay', daily_leave_amount_divisor: 'working_days' };
+    repo.employeeIds.mockResolvedValue([7]);
+    for (const role of [HR_EXECUTIVE, { id: 5, key: 'hr_manager', name: 'HR Manager', grants_all: false }, SUPER_ADMIN]) {
+      const agent = await signedInAsHrExecutive(role);
+      const create = await agent.post('/api/contracts').send(contract);
+      expect(create.status).toBe(403);
+      expect(create.body.message).toMatch(/can't make or change your own contract\. Ask .*Super Admin/);
+      expect((await agent.put('/api/contracts/9').send(contract)).status).toBe(403);
+      expect((await agent.patch('/api/contracts/9/status').send({ contract_status: 'active' })).status).toBe(403);
+    }
+    expect(repo.create).not.toHaveBeenCalled();
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(repo.setStatus).not.toHaveBeenCalled();
   });
 
   it('an HR executive cannot edit, change the status of, or delete the contract of someone at or above their rank', async () => {

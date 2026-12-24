@@ -54,6 +54,12 @@ async function ensureEmployee(access: ResolvedAccess, id: number, key: string) {
   await accessService.requireReach(access, key, [id]);
 }
 
+/** For a write on someone's profile: they must also be in the viewer's care (nobody writes on their own profile, HR only on people below them). */
+async function ensureCare(access: ResolvedAccess, id: number, key: string) {
+  await ensureEmployee(access, id, key);
+  await accessService.assertLooksAfter(access, [id], 'change your own profile', 'change the profile of');
+}
+
 /** Profile tabs: Notes, Documents, History. */
 export const employeeProfileService = {
   /** Lists the employee's profile notes. */
@@ -63,12 +69,12 @@ export const employeeProfileService = {
   },
   /** Adds a note to the employee's profile. */
   async addNote(access: ResolvedAccess, id: number, description: string, actor: Actor) {
-    await ensureEmployee(access, id, PERMISSION_KEYS.note.create);
+    await ensureCare(access, id, PERMISSION_KEYS.note.create);
     return repo.createNote(id, description, actor);
   },
   /** Deletes a profile note. */
   async removeNote(access: ResolvedAccess, id: number, noteId: number) {
-    await ensureEmployee(access, id, PERMISSION_KEYS.note.delete);
+    await ensureCare(access, id, PERMISSION_KEYS.note.delete);
     if (!(await repo.deleteNote(id, noteId))) throw AppError.notFound('Note not found');
     return { deleted: 1 };
   },
@@ -81,7 +87,7 @@ export const employeeProfileService = {
   /** Attaches an uploaded file as a profile document; discards the upload if the permission check fails. */
   async addDocument(access: ResolvedAccess, id: number, title: string, file: Express.Multer.File, actor: Actor) {
     try {
-      await ensureEmployee(access, id, PERMISSION_KEYS.document.create);
+      await ensureCare(access, id, PERMISSION_KEYS.document.create);
     } catch (err) {
       discardUpload(file);
       throw err;
@@ -93,7 +99,7 @@ export const employeeProfileService = {
   },
   /** Deletes a profile document and its stored file. */
   async removeDocument(access: ResolvedAccess, id: number, docId: number) {
-    await ensureEmployee(access, id, PERMISSION_KEYS.document.delete);
+    await ensureCare(access, id, PERMISSION_KEYS.document.delete);
     const url = await repo.deleteDocument(id, docId);
     if (url === undefined) throw AppError.notFound('Document not found');
     removeUpload(url);

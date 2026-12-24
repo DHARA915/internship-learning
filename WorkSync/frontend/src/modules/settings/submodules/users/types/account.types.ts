@@ -17,6 +17,8 @@ export interface Account {
   roles: { id: number; key: string; name: string }[];
   /** Holds the automatic Reporting Manager role (an active employee reports to them). */
   is_reporting_manager: boolean;
+  /** From the server: may the viewer change its roles, password or state? Never their own, nor that of someone at or above them in HR. */
+  can: { manage: boolean };
 }
 
 export type AccountStatus = 'active' | 'inactive' | 'locked';
@@ -26,8 +28,8 @@ export interface AccountPage { data: Account[]; total: number; page: number; per
 /** An active employee without a login yet. */
 export interface AccountCandidate { id: number; badge_id: string | null; photo_url: string | null; name: string; email?: string | null }
 
-/** A role that can be assigned by hand; `assignable` is false when it holds permissions the viewer lacks. */
-export interface AssignableRole { id: number; key: string; name: string; description: string | null; grants_all: boolean; assignable: boolean }
+/** A role that is given by hand; when the viewer can't give it, `assignable` is false and `assign_block` says why (the server's words). */
+export interface AssignableRole { id: number; key: string; name: string; description: string | null; grants_all: boolean; assignable: boolean; assign_block: string | null }
 
 /** Shown once after creating a login or resetting a password. */
 export interface TemporaryPassword { temporary_password: string; expires_in_hours: number }

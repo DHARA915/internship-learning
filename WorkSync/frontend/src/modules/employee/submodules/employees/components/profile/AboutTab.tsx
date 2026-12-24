@@ -60,11 +60,10 @@ const Group = ({ title, children }: { title?: string; children: ReactNode }) => 
 export function AboutTab({ detail }: { detail: EmployeeDetail }) {
   const { employee: employee, work: work, bank: bank, summary: summary } = detail;
   const { data: lookups } = useEmployeeLookups();
-  const { reaches, isSelf } = usePermission();
+  const { reaches } = usePermission();
   // Salary comes from the contract; only ask for it when the viewer may see this employee's contract.
   const { data: contract } = useCurrentContract(reaches(PERMISSIONS.contract.view, employee.id) ? employee.id : undefined);
-  const editContract = reaches(PERMISSIONS.contract.edit, employee.id) && !isSelf(employee.id);
-  const createContract = reaches(PERMISSIONS.contract.create, employee.id) && !isSelf(employee.id);
+  const { edit_contract: editContract, create_contract: createContract } = detail.can;
   // The same Create / Edit window as Payroll → Contracts, so a contract is edited one way wherever it is opened from.
   const [contractWindow, setContractWindow] = useState<number | 'new' | null>(null);
   const tags = (lookups?.tags ?? []).filter((value) => detail.tag_ids.includes(value.id));

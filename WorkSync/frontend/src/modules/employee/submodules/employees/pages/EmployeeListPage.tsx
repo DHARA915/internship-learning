@@ -18,7 +18,7 @@ import { DeleteConfirmationDialog } from '@/components/common/DeleteConfirmation
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Pagination } from '@/components/common/Pagination';
 import { SelectionBar } from '@/components/common/SelectionBar';
-import { RowActionButton } from '@/components/common/DataTable';
+import { RowActionButton, RowActionSpacer } from '@/components/common/DataTable';
 import { ListPage } from '@/components/common/ListPage';
 import { QuickFilters, type QuickFilter } from '@/components/common/QuickFilters';
 import { ColumnChooser, orderColumns } from '@/components/common/ColumnChooser';
@@ -27,7 +27,7 @@ import { DEFAULT_EMPLOYEE_COLUMNS, DEFAULT_EMPLOYEE_SORT, EMPLOYEE_COLUMNS, EMPL
 import { employeeFilterSections } from '../constants/filters';
 import { employeeService } from '../services/employee.service';
 import { EmployeeCardGrid } from '../components/EmployeeCardGrid';
-import type { EmployeeFilters, EmployeeListItem, EmployeeRowHandlers, EmployeeSortKey } from '../types/employee.types';
+import type { EmployeeFilters, EmployeeListRow, EmployeeRowHandlers, EmployeeSortKey } from '../types/employee.types';
 import { STATE_LOOK } from '@/components/common/stateColors';
 
 type Confirm = { kind: 'delete' | 'archive' | 'unarchive'; ids: number[]; name?: string } | null;
@@ -123,17 +123,18 @@ export default function EmployeeListPage() {
     catch (error) { toast.error((error as Error).message); }
   };
 
-  const rowActions = (employeeListItem: EmployeeListItem) => (
+  // Which icons a row has comes from the server (`can`): nobody changes their own record, and the HR Manager's only the Super Admin.
+  const rowActions = (employeeListItem: EmployeeListRow) => (
     <>
       {handlers.onExport && <RowActionButton label={`Export ${employeeListItem.full_name}`} onClick={() => handlers.onExport?.(employeeListItem)}><Download /></RowActionButton>}
       <RowActionButton label={`View ${employeeListItem.full_name}`} onClick={() => handlers.onOpen(employeeListItem)}><Eye /></RowActionButton>
-      {handlers.onToggleActive && (
+      {handlers.onToggleActive && (!employeeListItem.can.archive ? <RowActionSpacer /> : (
         <RowActionButton tone="danger" label={`${employeeListItem.is_active ? 'Archive' : 'Un-archive'} ${employeeListItem.full_name}`} onClick={() => handlers.onToggleActive?.(employeeListItem)}>
           {employeeListItem.is_active ? <Archive /> : <ArchiveRestore />}
         </RowActionButton>
-      )}
-      {handlers.onEdit && <RowActionButton label={`Edit ${employeeListItem.full_name}`} onClick={() => handlers.onEdit?.(employeeListItem)}><SquarePen /></RowActionButton>}
-      {handlers.onDelete && <RowActionButton tone="danger" label={`Delete ${employeeListItem.full_name}`} onClick={() => handlers.onDelete?.(employeeListItem)}><Trash2 /></RowActionButton>}
+      ))}
+      {handlers.onEdit && (employeeListItem.can.edit ? <RowActionButton label={`Edit ${employeeListItem.full_name}`} onClick={() => handlers.onEdit?.(employeeListItem)}><SquarePen /></RowActionButton> : <RowActionSpacer />)}
+      {handlers.onDelete && (employeeListItem.can.delete ? <RowActionButton tone="danger" label={`Delete ${employeeListItem.full_name}`} onClick={() => handlers.onDelete?.(employeeListItem)}><Trash2 /></RowActionButton> : <RowActionSpacer />)}
     </>
   );
 
@@ -151,7 +152,7 @@ export default function EmployeeListPage() {
   const statusChips: QuickFilter[] = [{ key: 'is_active', value: 'false', label: 'Inactive', dot: 'bg-offline' }, { key: 'is_active', value: 'true', label: 'Active', dot: 'bg-online' }];
 
   return (
-    <ListPage<EmployeeListItem>
+    <ListPage<EmployeeListRow>
       title="Employees" searchText={searchText} onSearch={setSearchText} onOpenFilter={() => setFilterOpen(true)} filters={chips} onRemoveFilter={removeFilter} onClearFilters={clearAll} onSaveFilter={saveFilter}
       toolbarStart={(
         <div className="flex gap-1" role="group" aria-label="View mode">

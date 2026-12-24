@@ -43,6 +43,13 @@ export async function employeesInScope(ids: number[], ctx: ScopeCtx): Promise<bo
   return Number(row?.count ?? 0) === unique.length;
 }
 
+/** The ids among `ids` that are inside the scope (for the `can` flags of a list). */
+export async function employeeIdsInScope(ids: number[], ctx: ScopeCtx): Promise<Set<number>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length || ctx.scope === 'all') return new Set(unique);
+  return new Set((await applyEmployeeScope(db('employees as e').whereIn('e.id', unique), 'e.id', ctx).pluck('e.id')) as number[]);
+}
+
 /**
  * Narrows a query on `employees as e` to my own rows (`own`) or my team's, without mine (`team`); `ctx` carries the permission's scope.
  * Pages with "My ..." and a second tab for the team (Attendances, Leave Balance) use it.

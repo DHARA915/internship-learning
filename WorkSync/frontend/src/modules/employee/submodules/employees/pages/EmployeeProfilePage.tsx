@@ -42,7 +42,7 @@ function TabBody({ tab, detail }: { tab: ProfileTab; detail: EmployeeDetail }) {
     case 'work-type-shift': return <WorkTypeShiftTab employeeId={id} />;
     case 'attendance': return <AttendanceTab employeeId={id} />;
     case 'leave': return <LeaveTab employeeId={id} />;
-    case 'documents': return <DocumentsTab employeeId={id} />;
+    case 'documents': return <DocumentsTab employeeId={id} can={detail.can} />;
     case 'projects': return <ProjectsTab employeeId={id} />;
     case 'timesheet': return <TimesheetTab employeeId={id} />;
     case 'assets': return <AssetsTab employeeId={id} />;
@@ -109,11 +109,8 @@ export default function EmployeeProfilePage() {
     });
   };
 
-  // Nobody archives or deletes their own record (separation of duties; the server enforces it too).
-  const self = isSelf(id);
-  const canEdit = reaches(PERMISSIONS.employee.edit, id);
-  const canArchive = reaches(PERMISSIONS.employee.archive, id) && !self;
-  const canDelete = reaches(PERMISSIONS.employee.delete, id) && !self;
+  // From the server: nobody changes their own record, and the HR Manager's is changed only by the Super Admin (the HR ladder).
+  const { edit: canEdit, archive: canArchive, delete: canDelete } = data.can;
   const settings = !(canEdit || canArchive || canDelete) ? null : (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Employee actions" title="Employee actions"

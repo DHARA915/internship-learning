@@ -67,9 +67,9 @@ export const shiftRosterService = {
     const times = new Map(schedules.map((schedule) => [`${schedule.shift_id}:${schedule.day}`, schedule]));
     const scheduled = new Set(schedules.map((schedule) => schedule.shift_id));
     const override = new Map(overrides.map((currentOverride) => [`${currentOverride.employee_id}:${currentOverride.roster_date}`, currentOverride]));
-    const editable = editCtxScope ? await repo.inScope(ids, { scope: editCtxScope, employeeId: access.employeeId }) : new Set<number>();
-    // Your own days are set by someone above you (Super Admin aside).
-    if (!access.all && access.employeeId) editable.delete(access.employeeId);
+    const reached = editCtxScope ? await repo.inScope(ids, { scope: editCtxScope, employeeId: access.employeeId }) : new Set<number>();
+    // Your own days, and those of someone at or above you in HR, are set by someone above you (access.service.ts).
+    const editable = await accessService.actableIds(access, [...reached]);
     const date0 = today();
 
     const rows: RosterRow[] = employees.map((employee) => {
@@ -100,6 +100,7 @@ export const shiftRosterService = {
   async edit(actor: Actor, body: unknown) {
     const input = shiftRosterEntrySchema.parse(body);
     await accessService.requireReach(actor.access, shiftRosterPermissions.edit, [input.employee_id]);
+    if (!accessService.isSelf(actor.access, input.employee_id)) await accessService.assertMayActOn(actor.access, [input.employee_id], 'change the roster of');
     const errors: Record<string, string> = {};
     if (!actor.access.all && input.employee_id === actor.access.employeeId) errors.employee_id = "You can't change your own roster. Your reporting manager or HR does that.";
     const until = input.date_to ?? input.date_from;
@@ -122,7 +123,9 @@ export const shiftRosterService = {
   /** Form data for editing the roster: employees the viewer may change, and the shifts to choose from. */
   async options(access: ResolvedAccess) {
     const ctx = accessService.require(access, shiftRosterPermissions.edit);
-    return { employees: await repo.editable(ctx), shifts: await repo.shifts() };
+    const employees = await repo.editable(ctx);
+    const actable = await accessService.actableIds(access, employees.map((employee: { id: number }) => employee.id));
+    return { employees: employees.filter((employee: { id: number }) => actable.has(employee.id)), shifts: await repo.shifts() };
   },
 
   /** CSV export of the roster grid, each day a column with its shift or OFF. */

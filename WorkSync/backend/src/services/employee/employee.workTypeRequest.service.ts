@@ -60,8 +60,8 @@ async function withCan(access: ResolvedAccess, rows: WorkTypeRequest[]) {
         reject: decider && row.status !== 'canceled',
         // Only the employee edits their own request (an approver decides it, never rewrites it).
         edit: pending && row.employee.is_active && edit.has(row.employee.id) && access.employeeId === row.employee.id,
-        // Own-scope delete (employees) only withdraws a pending request.
-        delete: row.status !== 'approved' && del.has(row.employee.id) && (pending || delScope !== 'own'),
+        // Your own request is withdrawn only while it waits (a decided one is final, whatever your role); HR deletes the requests of people below them on the ladder.
+        delete: row.status !== 'approved' && del.has(row.employee.id) && (row.employee.id === currentEmployeeId ? pending : accessService.mayActOn(access, row.employee.id) && (pending || delScope !== 'own')),
         // Rejected (or declined / expired) requests are closed: their comments can be read, not added to.
         comment: row.status !== 'canceled',
       },

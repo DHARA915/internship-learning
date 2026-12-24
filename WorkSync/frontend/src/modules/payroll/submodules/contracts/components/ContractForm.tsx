@@ -5,7 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError } from '@/services/http/apiError';
-import { useEmployeeLookups } from '@/hooks/queries/employee/useEmployees';
+import { PERMISSIONS } from '@/hooks/auth/usePermission';
+import { useScopedLookups } from '@/hooks/queries/employee/useEmployees';
 import { fetchContractDefaults, useContractMutations } from '@/hooks/queries/payroll/useContracts';
 import { useCtcPreview, useSalaryStructureOptions } from '@/hooks/queries/payroll/useSalaryStructures';
 import { Button } from '@/components/ui/button';
@@ -59,7 +60,8 @@ interface Props {
 /** The Horilla contract form (all fields, document, toggles); used by the contract page and the Create / Edit dialog. */
 export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved, confirmStatusChange }: Props) {
   const contractId = detail?.id;
-  const { data: lookups } = useEmployeeLookups();
+  // Only the people whose contract the viewer may make: never their own, and in HR only people below them (the server checks it again).
+  const { data: lookups } = useScopedLookups(detail ? PERMISSIONS.contract.edit : PERMISSIONS.contract.create);
   const { create, update, document } = useContractMutations();
   const structureChoices = useSalaryStructureOptions();
   const [doc, setDoc] = useState<DocumentChange>(null);
@@ -118,13 +120,17 @@ export function ContractForm({ detail, defaultEmployeeId = '', variant, onSaved,
   [hourly, annualBasic, structureId, employerContributions, startDate, endDate]);
   const preview = useCtcPreview(previewBody);
   const options = useMemo(() => ({
-    employees: named(lookups?.managers),
+    // The contract's own employee stays listed when the list no longer has them (archived).
+    employees: [
+      ...named(lookups?.employees),
+      ...(detail && !lookups?.employees.some((employee) => employee.id === detail.employee_id) ? [{ value: String(detail.employee_id), label: detail.employee_name }] : []),
+    ],
     // Active structures; the one this contract already has stays offered even if it was made inactive since.
     structures: [
       ...(structureChoices.data ?? []).filter((structure) => structure.pay_type === wageType && (structure.is_active || structure.id === detail?.salary_structure_id))
         .map((structure) => ({ value: String(structure.id), label: structure.is_active ? structure.name : `${structure.name} (inactive)` })),
     ],
-  }), [lookups, structureChoices.data, detail?.salary_structure_id, wageType]);
+  }), [lookups, structureChoices.data, detail, wageType]);
 
   const placement = detail ? { department: detail.department, job_position: detail.job_position, job_role: detail.job_role } : (workInfo ?? { department: null, job_position: null, job_role: null });
   const placementFields: [string, string | null][] = [['Department', placement.department], ['Job Position', placement.job_position], ['Job Role', placement.job_role]];

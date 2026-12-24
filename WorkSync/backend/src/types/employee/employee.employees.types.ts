@@ -22,6 +22,11 @@ export interface EmployeeListItem {
   date_joining: DateLike | null;
 }
 
+/** What the viewer may do with one employee's record (permission, scope and the HR ladder). The screens offer only this and the server checks it again. */
+export interface EmployeeCan {
+  edit: boolean; archive: boolean; delete: boolean; add_document: boolean; delete_document: boolean; create_contract: boolean; edit_contract: boolean;
+}
+
 export interface EmployeeListQuery {
   page: number;
   per_page: number;

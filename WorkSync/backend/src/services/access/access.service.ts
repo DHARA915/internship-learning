@@ -1,6 +1,6 @@
 import { FIELD_ACCESS, FIELD_GROUPS, scopeRank, widerScope, workingScope, type FieldAccess, type FieldGroup, type Scope } from '../../permissions/index.js';
 import { accessRepository } from '../../repositories/access/access.repository.js';
-import { employeesInScope } from '../../repositories/access/access.scope.js';
+import { employeeIdsInScope, employeesInScope } from '../../repositories/access/access.scope.js';
 import { AppError } from '../../utils/AppError.js';
 import type { ResolvedAccess, RolesAccess, ScopeCtx } from '../../types/access/access.types.js';
 
@@ -112,6 +112,13 @@ export const accessService = {
     return ctx;
   },
 
+  /** The ids among `employeeIds` a permission's scope reaches (none when it is not granted): the first half of a row's `can` flags, `mayActOn` is the other. */
+  async reaching(access: ResolvedAccess, key: string, employeeIds: number[]): Promise<Set<number>> {
+    const scope = this.scopeOf(access, key);
+    if (!scope) return new Set();
+    return scope === 'all' ? new Set(employeeIds) : employeeIdsInScope(employeeIds, { scope, employeeId: access.employeeId });
+  },
+
   /** Field access on one employee's record: your own record is always readable. */
   fieldAccess(access: ResolvedAccess, employeeId: number): Record<FieldGroup, FieldAccess> {
     if (access.employeeId !== null && access.employeeId === employeeId) {
@@ -160,6 +167,18 @@ export const accessService = {
     const who = await accessRepository.namesOf(blocked);
     const reason = rankOfAccess(access) >= RANK.hrManager ? 'the Super Admin looks after the HR Manager' : 'the HR Manager or the Super Admin looks after HR staff';
     throw AppError.forbidden(`You cannot ${what} ${who.slice(0, 3).join(', ')}${who.length > 3 ? ` and ${who.length - 3} more` : ''} (${reason})`);
+  },
+
+  /** Who the viewer asks to change what they may not change on their own record. */
+  whoLooksAfter(access: ResolvedAccess): string {
+    if (access.all) return 'another Super Admin';
+    return rankOfAccess(access) >= RANK.hrManager ? 'the Super Admin' : 'the HR Manager or the Super Admin';
+  },
+
+  /** Like `assertMayActOn` for a person's record; for your own it says so in plain words (`own` reads "edit your own profile") and names who can do it. */
+  async assertLooksAfter(access: ResolvedAccess, employeeIds: number[], own: string, what: string) {
+    if (!access.all && employeeIds.some((employeeId) => this.isSelf(access, employeeId))) throw AppError.forbidden(`You can't ${own}. Ask ${this.whoLooksAfter(access)} to do it`);
+    await this.assertMayActOn(access, employeeIds, what);
   },
 
   /** The ids among `employeeIds` the viewer may act on (for pickers). */

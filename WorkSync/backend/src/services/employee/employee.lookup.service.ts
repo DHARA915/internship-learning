@@ -13,7 +13,7 @@ const PARENT_TABLE: Record<string, [string, string]> = {
 /** Pages where the viewer does something TO another person (assign leave, give a rotation, add a day): the list leaves out people the viewer stands level with or below. */
 const ACTS_ON_PEOPLE = new Set<string>([
   PERMISSION_KEYS.assignedLeave.create, PERMISSION_KEYS.assignedLeave.edit, PERMISSION_KEYS.rotatingShift.create, PERMISSION_KEYS.rotatingWorkType.create,
-  PERMISSION_KEYS.attendance.create, PERMISSION_KEYS.payslip.create,
+  PERMISSION_KEYS.attendance.create, PERMISSION_KEYS.payslip.create, PERMISSION_KEYS.contract.create, PERMISSION_KEYS.contract.edit, PERMISSION_KEYS.documentRequest.create,
 ]);
 
 const KNOWN_PERMISSIONS = new Set(PERMISSIONS.map((permission) => permission.key));
@@ -32,7 +32,9 @@ export const lookupService = {
     const people = await lookupRepository.peopleInScope(accessService.require(access, permission));
     if (!ACTS_ON_PEOPLE.has(permission)) return people;
     const actable = await accessService.actableIds(access, people.employees.map((employee) => employee.id));
-    return { ...people, employees: people.employees.filter((employee) => actable.has(employee.id)) };
+    // Nobody makes or changes their own contract, the Super Admin included.
+    const own = permission === PERMISSION_KEYS.contract.create || permission === PERMISSION_KEYS.contract.edit ? access.employeeId : null;
+    return { ...people, employees: people.employees.filter((employee) => actable.has(employee.id) && employee.id !== own) };
   },
 
   /** Creates a lookup value ("Create New …" in dropdowns). Job positions need a department, job roles a job position. */
