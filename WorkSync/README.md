@@ -76,29 +76,32 @@ psql -U postgres -c "CREATE DATABASE worksync OWNER worksync;"
 
 # 2. Backend  → http://localhost:5000/api/health
 cd backend
-cp .env.example .env          # Windows: copy .env.example .env
+cp -n .env.example .env       # first time only; -n keeps an .env you already have. Windows (PowerShell): if (!(Test-Path .env)) { copy .env.example .env }
 npm install
 npm run db:migrate            # creates the users table
-npm run db:seed               # admin user (admin / admin) + 30 demo employees, lookups and a month of demo check-ins / check-outs
+npm run db:seed               # Super Admin (prints a one-time password) + 30 demo employees, lookups and a month of demo check-ins / check-outs
 npm run dev
 
 # 3. Frontend → http://localhost:5173
 cd frontend
-cp .env.example .env          # Windows: copy .env.example .env
+cp -n .env.example .env       # first time only; -n keeps an .env you already have. Windows (PowerShell): if (!(Test-Path .env)) { copy .env.example .env }
 npm install
 npm run dev
 ```
 
 ## Sign in
 
-Open http://localhost:5173 → you are sent to **/login**. Development account: **admin / admin**
-(created by `npm run db:seed`; the "Demo Credentials" box only shows in development builds).
-**Change this password before any real deployment**, and set a private `JWT_SECRET` in `backend/.env`.
+Open http://localhost:5173 → you are sent to **/login**. The first `npm run db:seed` creates the Super Admin `admin` and prints a
+one-time password **once** in the terminal; the first sign-in asks for a new one (at least 15 characters). To choose it yourself, set
+`SEED_ADMIN_PASSWORD` in `backend/.env` before seeding. An admin who already exists keeps their password: change it in the app
+(account menu → Change password). Before any real deployment also set a private `JWT_SECRET` in `backend/.env`.
 
 How it works:
 - `POST /api/auth/login` checks the bcrypt-hashed password and sets an **httpOnly** session cookie
-  (signed JWT, not readable by JavaScript; `Secure` in production). Login is rate-limited (10 failed tries / 15 min / IP).
-- `GET /api/auth/me` returns the signed-in user (401 when signed out); `POST /api/auth/logout` clears the cookie.
+  (signed JWT, not readable by JavaScript; `Secure` in production). Login is rate-limited (10 failed tries / 15 min for one username from one
+  address, and 30 / min per address), so one person's wrong passwords never lock the others out.
+- `GET /api/auth/me` returns the signed-in user (401 when signed out); `POST /api/auth/logout` clears the cookie and
+  ends that session on the server (`revoked_tokens`), so a copy of it stops working at once; other devices stay signed in.
 - Frontend: `ProtectedRoute` redirects signed-out users to `/login?redirect=…`; `GuestRoute` keeps signed-in users off `/login`.
   The current user is cached by TanStack Query (`useCurrentUser`); a 401 from any API call signs the user out.
 
@@ -238,3 +241,25 @@ The endpoint and region are shown on the bucket page. Then, from `backend`:
 
 Uploads are still validated by the server, then moved to the bucket; the database keeps the same `/uploads/…` URLs. Files are only
 served through the API after the usual sign-in and permission checks, so the bucket never needs to be public.
+
+## Deploy on Render
+
+`render.yaml` (at the top of the repository) sets up the backend and the website. The database comes first and by hand, so your data is in it before the
+backend starts for the first time.
+
+1. **On your computer**, change the passwords of the accounts that will be online (account menu → Change password), then in `backend` run
+   `npm run db:migrate` and, with the bucket settings in `.env`, `npm run storage:migrate`.
+2. **On Render**, New → Postgres: region **Singapore** (as in `render.yaml`), and the same main version as `pg_dump --version` shows on your computer.
+3. **Copy the data** into it, once, while it is still empty (take the *External Database URL* from its page):
+   ```bash
+   pg_dump --no-owner --no-privileges -Fc "<DATABASE_URL in backend/.env>" -f worksync.dump
+   pg_restore --no-owner --no-privileges -d "<External Database URL>?sslmode=require" worksync.dump
+   ```
+   Keep `worksync.dump` private: it holds all the data (git ignores `*.dump`).
+4. **New → Blueprint**, choose this repository. Render reads `render.yaml` and asks for `DATABASE_URL` (the *Internal Database URL*) and the `S3_*` values.
+5. **Check the two addresses** Render gave. When a name was already taken it adds something to it: then put the real addresses in `render.yaml`
+   (the two `destination` lines and `CORS_ORIGIN`), commit and push.
+6. **Try it**: sign in with each role, open an old file, upload a new one.
+
+Never run `db:seed` or a `db:reset-...` command on the live database. A free web service sleeps when nobody uses it (the first visit then takes about a
+minute), and a free database expires after 30 days: keep the dump, and make a new one before that.

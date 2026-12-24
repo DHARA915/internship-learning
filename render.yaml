@@ -1,0 +1,78 @@
+# Render setup for WorkSync: the backend (API) and the frontend (website). Render reads this file: Dashboard → New → Blueprint.
+#
+# The database is NOT made here on purpose. Make it first and copy your data into it, then create this Blueprint: a backend that starts on an empty
+# database fills it with empty tables, and then your data can't be copied in any more. The steps are in WorkSync/README.md → "Deploy on Render".
+#
+# No password or key is written in this file, because the repository is public. Render asks for every `sync: false` value when the Blueprint is created.
+
+services:
+  - type: web
+    name: worksync-learning-api
+    runtime: node
+    plan: free
+    region: singapore # the database must be in the same region
+    rootDir: WorkSync/backend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run db:migrate && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL # the database's Internal Database URL
+        sync: false
+      - key: JWT_SECRET # Render makes a private random one
+        generateValue: true
+      - key: CORS_ORIGIN # the website's address
+        value: https://worksync-learning.onrender.com
+      - key: COMPANY_TIMEZONE
+        value: Asia/Kolkata
+      # Render's own network and Cloudflare, which stands in front of it (cloudflare.com/ips): what they add tells the server the visitor's address.
+      - key: TRUST_PROXY
+        value: loopback, linklocal, uniquelocal, 173.245.48.0/20, 103.21.244.0/22, 103.22.200.0/22, 103.31.4.0/22, 141.101.64.0/18, 108.162.192.0/18, 190.93.240.0/20, 188.114.96.0/20, 197.234.240.0/22, 198.41.128.0/17, 162.158.0.0/15, 104.16.0.0/13, 104.24.0.0/14, 172.64.0.0/13, 131.0.72.0/22, 2400:cb00::/32, 2606:4700::/32, 2803:f800::/32, 2405:b500::/32, 2405:8100::/32, 2a06:98c0::/29, 2c0f:f248::/32
+      # The same bucket as on your computer, so the files the data points to open here too.
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+
+  - type: web
+    name: worksync-learning
+    runtime: static
+    rootDir: WorkSync/frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    # The website passes API calls and files on to the backend, so the browser sees one address (the sign-in cookie needs that). The order matters.
+    # If Render gave the backend another address than this one, write that address here.
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://worksync-learning-api.onrender.com/api/*
+      - type: rewrite
+        source: /uploads/*
+        destination: https://worksync-learning-api.onrender.com/uploads/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options # nobody shows this site inside their own page
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 export const userRepositoryMock = () => ({
   userRepository: {
     findByLogin: vi.fn(), findById: vi.fn(), recordLogin: vi.fn(), recordFailedLogin: vi.fn(async () => false),
-    setPassword: vi.fn(async () => 2), bumpSessionVersion: vi.fn(async () => 2),
+    setPassword: vi.fn(async () => 2), bumpSessionVersion: vi.fn(async () => 2), isTokenRevoked: vi.fn(async () => false), revokeToken: vi.fn(async () => undefined),
   },
 });
 

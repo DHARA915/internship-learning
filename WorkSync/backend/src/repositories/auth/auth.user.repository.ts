@@ -40,6 +40,17 @@ export const userRepository = {
     return row.session_version as number;
   },
 
+  /** Whether this token (by its fingerprint) was signed out. */
+  async isTokenRevoked(tokenHash: string): Promise<boolean> {
+    return !!(await db('revoked_tokens').where({ token_hash: tokenHash }).first('token_hash'));
+  },
+
+  /** Signs out one token (by its fingerprint) until it would have expired, and forgets the ones that have expired since. */
+  async revokeToken(tokenHash: string, expiresAt: Date): Promise<void> {
+    await db('revoked_tokens').where('expires_at', '<', db.fn.now()).delete();
+    await db('revoked_tokens').insert({ token_hash: tokenHash, expires_at: expiresAt }).onConflict('token_hash').ignore();
+  },
+
   /** Signs out every session of the user. Returns the new session version. */
   async bumpSessionVersion(id: number): Promise<number> {
     const [row] = await db('users').where({ id }).update({ session_version: db.raw('session_version + 1'), updated_at: db.fn.now() }).returning('session_version');

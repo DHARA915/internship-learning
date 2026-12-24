@@ -17,9 +17,11 @@ export const authController = {
     res.json({ user, access: await authService.access(user) });
   },
 
-  /** Clears the session cookie; refused while the Attendance clock is still running. */
+  /** Ends this session on the server and clears its cookie; refused while the Attendance clock is still running. */
   async logout(req: Request, res: Response) {
-    await authService.assertCanLogout(req.cookies?.[env.AUTH_COOKIE_NAME] as string | undefined);
+    const token = req.cookies?.[env.AUTH_COOKIE_NAME] as string | undefined;
+    await authService.assertCanLogout(token);
+    await authService.endSession(token);
     const { maxAge: _maxAge, ...opts } = sessionCookieOptions();
     res.clearCookie(env.AUTH_COOKIE_NAME, opts);
     res.status(HTTP_STATUS.NO_CONTENT).end();

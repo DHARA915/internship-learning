@@ -1,1 +1,3 @@
 node_modules/
+# Database copies (pg_dump): they hold all the data
+*.dump

@@ -70,6 +70,30 @@ describe('session tokens', () => {
     expect(await authService.userFromToken(authService.signToken(1, 1))).toBeNull();
   });
 
+  it('ends one session only: its token is remembered by a fingerprint, never as it is, and another device keeps its own', async () => {
+    repo.findById.mockResolvedValue(adminUser());
+    const laptop = authService.signToken(1, 1);
+    const phone = authService.signToken(1, 1); // the same second: still a token of its own
+    expect(phone).not.toBe(laptop);
+    await authService.endSession(laptop);
+    const [hash, expiresAt] = repo.revokeToken.mock.calls[0]!;
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(laptop).not.toContain(hash);
+    expect(expiresAt.getTime()).toBeGreaterThan(Date.now() + 23 * 3600_000);
+    repo.isTokenRevoked.mockImplementation(async (tokenHash) => tokenHash === hash);
+    expect(await authService.userFromToken(laptop)).toBeNull();
+    expect((await authService.userFromToken(phone))?.username).toBe('admin');
+    repo.isTokenRevoked.mockImplementation(async () => false);
+  });
+
+  it('has nothing to end without a token this server signed, so nobody can fill the list', async () => {
+    repo.revokeToken.mockClear();
+    for (const token of [undefined, '', 'nonsense', authService.signToken(1, 1) + 'x']) await authService.endSession(token);
+    expect(repo.revokeToken).not.toHaveBeenCalled();
+    expect(authService.userIdOfToken(authService.signToken(7, 1))).toBe(7);
+    expect(authService.userIdOfToken('nonsense')).toBeNull();
+  });
+
   it('returns null for a tampered token', async () => {
     expect(await authService.userFromToken(authService.signToken(1, 1) + 'x')).toBeNull();
   });

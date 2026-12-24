@@ -10,18 +10,23 @@ import { employeeRepository } from '../../../../src/repositories/employee/employ
 import { employeeProfileRepository } from '../../../../src/repositories/employee/employee.profile.repository.js';
 import { uploadRepository } from '../../../../src/repositories/access/access.upload.repository.js';
 import { adminUser } from '../../../fixtures/users.js';
+import { logger } from '../../../../src/config/logger.js';
+import { readStored } from '../../../../src/utils/storage.js';
 
 /** The same routes with STORAGE_DRIVER=s3 and a fake bucket: uploads leave the disk, files are served back from the bucket. */
 const bucket = new Map<string, Buffer>();
 const log: string[] = [];
+const fake = vi.hoisted(() => ({ config: {} as Record<string, unknown>, refuse: null as Error | null }));
 
 vi.mock('@aws-sdk/client-s3', () => {
   const cmd = (name: string) => class { input: Record<string, unknown>; name = name; constructor(input: Record<string, unknown>) { this.input = input; } };
   return {
     S3Client: class {
+      constructor(config: Record<string, unknown>) { fake.config = config; }
       async send(item: { name: string; input: Record<string, unknown> }) {
         const key = item.input.Key as string;
         log.push(`${item.name} ${key}`);
+        if (fake.refuse) throw fake.refuse;
         if (item.name === 'PutObjectCommand') bucket.set(key, item.input.Body as Buffer);
         if (item.name === 'DeleteObjectCommand') bucket.delete(key);
         if (item.name === 'GetObjectCommand') {
@@ -53,7 +58,7 @@ const PDF = Buffer.from('%PDF-1.4\n%cloud test\n');
 
 describe('cloud storage (STORAGE_DRIVER=s3)', () => {
   beforeEach(() => {
-    vi.clearAllMocks(); bucket.clear(); log.length = 0;
+    vi.clearAllMocks(); bucket.clear(); log.length = 0; fake.refuse = null;
     vi.mocked(userRepository.findByLogin).mockResolvedValue(adminUser());
     vi.mocked(userRepository.findById).mockResolvedValue(adminUser());
     vi.mocked(employeeRepository.exists).mockResolvedValue({ id: 3 } as never);
@@ -84,6 +89,26 @@ describe('cloud storage (STORAGE_DRIVER=s3)', () => {
     expect((await agent.delete('/api/employees/3/documents/5')).status).toBe(200);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(bucket.has(key)).toBe(false);
+  });
+
+  it('sends no checksum headers of its own: Backblaze B2 and Cloudflare R2 have refused them, and then nothing is saved', async () => {
+    await readStored('employees/none.jpg');
+    expect(fake.config).toMatchObject({ requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
+  });
+
+  it('a bucket that refuses the file: the person is told it was not saved, nothing stays behind, and the reason is in the server log', async () => {
+    const logged = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const agent = request.agent(createApp());
+    await agent.post('/api/auth/login').send({ username: 'admin', password: 'admin' });
+    fake.refuse = new Error('The specified bucket does not exist');
+    const response = await agent.post('/api/employees/3/documents').field('title', 'Passport').attach('document', PDF, { filename: 'p.pdf', contentType: 'application/pdf' });
+    expect(response.status).toBe(422);
+    expect(response.body.errors.document).toBe('The file could not be saved. Please try again');
+    expect(employeeProfileRepository.createDocument).not.toHaveBeenCalled();
+    const staged = path.join(STAGING_ROOT, 'employee-documents');
+    expect(fs.existsSync(staged) ? fs.readdirSync(staged) : []).toEqual([]);
+    expect(logged).toHaveBeenCalledWith({ err: fake.refuse }, expect.stringContaining('S3_*'));
+    logged.mockRestore();
   });
 
   it('answers 404 for a file that is in neither place', async () => {

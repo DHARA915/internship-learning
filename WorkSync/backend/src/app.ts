@@ -21,17 +21,19 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  if (env.TRUST_PROXY) app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()), credentials: true }));
   app.use(compression());
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(pinoHttp({ logger, autoLogging: env.NODE_ENV !== 'test' }));
-  app.use('/api', apiLimiter);
 
+  // Before the limit: a host that gets "too many requests" from its health check would take the server for broken and restart it.
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', uptime: Math.round(process.uptime()), timestamp: new Date().toISOString() });
   });
+  app.use('/api', apiLimiter);
   app.use('/api', apiRouter);
   // Uploaded files — signed-in users only; contracts and documents also need a permission that reaches the employee.
   app.use('/uploads', authenticate, requirePasswordChanged, uploadAccess, express.static(UPLOAD_ROOT, {

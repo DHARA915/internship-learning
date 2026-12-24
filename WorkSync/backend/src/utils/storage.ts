@@ -19,6 +19,8 @@ let client: S3Client | undefined;
 const s3 = () => (client ??= new S3Client({
   region: env.S3_REGION, endpoint: env.S3_ENDPOINT, forcePathStyle: true,
   credentials: { accessKeyId: env.S3_ACCESS_KEY_ID!, secretAccessKey: env.S3_SECRET_ACCESS_KEY! },
+  // The SDK adds checksum headers of its own that some S3-compatible services (Backblaze B2, Cloudflare R2) have refused, and then no file is saved: send them only when a call needs them.
+  requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
 }));
 
 const TYPES: Record<string, string> = {

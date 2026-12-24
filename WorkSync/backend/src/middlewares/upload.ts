@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { logger } from '../config/logger.js';
 import { AppError } from '../utils/AppError.js';
 import { deleteStored, isCloud, storeFile } from '../utils/storage.js';
 import {
@@ -17,6 +18,8 @@ const destination = (dir: string) => (_req: Request, _file: Express.Multer.File,
 };
 
 const STORE_FAILED = 'The file could not be saved. Please try again';
+/** The person is only told that it failed; why (a wrong key, bucket name or region) goes to the server log for whoever runs it. */
+const logStoreFailure = (error: unknown) => logger.error({ err: error }, 'A file could not be saved in the storage bucket. Check STORAGE_DRIVER and the S3_* settings (npm run storage:check)');
 
 /** Checks the file's first bytes really match its type (the browser-sent type can be faked). */
 function matchesType(file: string, mime: string): boolean {
@@ -69,7 +72,7 @@ function singleUpload(uploadOptions: UploadOptions): RequestHandler {
         return next(fail(uploadOptions.invalid));
       }
       // Valid: move it to cloud storage (a no-op on the local driver).
-      storeFile(file).then(() => next(), () => { fs.rmSync(file, { force: true }); next(AppError.unprocessable(STORE_FAILED, { [uploadOptions.field]: STORE_FAILED })); });
+      storeFile(file).then(() => next(), (error: unknown) => { logStoreFailure(error); fs.rmSync(file, { force: true }); next(AppError.unprocessable(STORE_FAILED, { [uploadOptions.field]: STORE_FAILED })); });
     });
   };
 }
@@ -113,7 +116,8 @@ function multiUpload(options: Omit<UploadOptions, 'fields'> & { maxFiles: number
       if (err) { drop(); return next(err); }
       if (!files.length) return next(fail(options.missing));
       if (files.some((file) => !matchesType(file.path, file.mimetype))) { drop(); return next(fail(options.invalid)); }
-      Promise.all(files.map((file) => storeFile(file.path))).then(() => next(), () => {
+      Promise.all(files.map((file) => storeFile(file.path))).then(() => next(), (error: unknown) => {
+        logStoreFailure(error);
         files.forEach((file) => void deleteStored(file.path));
         next(AppError.unprocessable(STORE_FAILED, { [options.field]: STORE_FAILED }));
       });

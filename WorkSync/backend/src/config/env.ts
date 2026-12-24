@@ -9,6 +9,9 @@ const schema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   DATABASE_URL: z.string().default('postgres://worksync:worksync@localhost:5432/worksync'),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).default('info'),
+  // The proxies in front of the server, so the limits and the audit log see the visitor's own address: how many there are, or their addresses (comma-separated,
+  // also "loopback, linklocal, uniquelocal"). Empty = none. Never more than there are: a visitor could then write any address they like.
+  TRUST_PROXY: z.string().trim().optional().transform((value) => (value ? (/^\d+$/.test(value) ? Number(value) : value) : undefined)),
   // Auth: sign session tokens with a long random secret (>= 32 chars). Never commit a real one.
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').default(DEV_SECRET),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(24),

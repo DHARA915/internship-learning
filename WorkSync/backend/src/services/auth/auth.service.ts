@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
@@ -38,6 +39,9 @@ export const toAuthAccess = (resolvedAccess: ResolvedAccess): AuthAccess => ({
 /** Hashes a plaintext password with the configured bcrypt cost. */
 export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_COST);
 
+/** A token's fingerprint: what the list of signed-out tokens holds, so reading that list gives nobody a session. */
+const fingerprint = (token: string) => createHash('sha256').update(token).digest('hex');
+
 type Meta = { ip?: string | null };
 
 /** Login, session tokens and password changes. */
@@ -71,22 +75,36 @@ export const authService = {
   /** Signs a session JWT; `sessionVersion` is checked back on every request so "sign out everywhere" can invalidate it. */
   signToken(userId: number, sessionVersion: number): string {
     const payload: TokenPayload = { sub: String(userId), sv: sessionVersion };
-    return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.SESSION_TTL_HOURS * 3600, algorithm: 'HS256' });
+    // `jwtid` makes every token different: two devices that signed in within the same second must not share one, or signing out of one would end both.
+    return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.SESSION_TTL_HOURS * 3600, algorithm: 'HS256', jwtid: randomUUID() });
   },
 
-  /** The active user for a token, or null if it is invalid, expired or revoked (session version changed). */
+  /** The user id in a token this server signed and that has not expired, or null. No database: only for telling callers apart (rate limits), never for access. */
+  userIdOfToken(token: string | undefined): number | null {
+    if (!token) return null;
+    try { return Number((jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload).sub); } catch { return null; }
+  },
+
+  /** Ends this one session: a copy of its token stops working at once. The user's other devices stay signed in. */
+  async endSession(token: string | undefined): Promise<void> {
+    if (!token) return;
+    let expiresAt: number | undefined;
+    try { expiresAt = (jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as { exp?: number }).exp; } catch { return; /* not ours or already expired: nothing to end */ }
+    await userRepository.revokeToken(fingerprint(token), new Date((expiresAt ?? 0) * 1000));
+  },
+
   /** Signing out is refused while the Attendance clock is running (check out first). A missing or expired session can always sign out. */
   async assertCanLogout(token: string | undefined) {
     const user = token ? await this.userFromToken(token) : null;
     await attendanceClockService.assertCanLogout(user?.employeeId ?? null);
   },
 
-  /** Verifies the JWT and loads the user, returning null if it is invalid, expired, revoked, inactive or login-blocked. */
+  /** Verifies the JWT and loads the user, returning null if it is invalid, expired, signed out, revoked, inactive or login-blocked. */
   async userFromToken(token: string): Promise<AuthUser | null> {
     try {
       const { sub, sv: sessionVersion } = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
-      const user = await userRepository.findById(Number(sub));
-      if (!user?.is_active || user.session_version !== sessionVersion) return null;
+      const [user, signedOut] = await Promise.all([userRepository.findById(Number(sub)), userRepository.isTokenRevoked(fingerprint(token))]);
+      if (signedOut || !user?.is_active || user.session_version !== sessionVersion) return null;
       // A login-blocking disciplinary action (suspension, dismissal) also ends sessions already open.
       if (user.login_blocked) return null;
       return toAuthUser(user);

@@ -48,6 +48,10 @@
 - The UI offers only what the server's `can` flags allow; the server is the source of truth and re-checks on every write. Views a user cannot use are not shown.
 - Roles: employee (own), reporting manager (direct reports), HR executive and HR manager (all; delete only HR manager / admin), admin (no employee record).
 
+- Files under `/uploads` are refused unless a rule allows them (`uploadAccess.ts`): a new upload folder gets its own rule there, or nobody can open its files. Rules look at `uploadPathOf(req.path)`, never at `req.path` itself (one file can be written in many ways in an address).
+- Rate limits (`rateLimiter.ts`) are counted per signed-in person, else per address, and sign-in per username and address: one person never uses up another's. The visitor's address behind a host's proxies comes from `TRUST_PROXY`.
+- Signing out ends that one session on the server (`revoked_tokens`, a fingerprint of the token), "sign out everywhere" and a new password end them all (`session_version`). Session cookies never reach a log (`LOG_REDACTION`).
+
 ## Role hierarchy (strict)
 - The HR ladder is Super Admin > HR Manager > HR Executive > everyone else (`access.service.ts`: `RANK`, `mayActOnRank`). Whoever does something TO another person's record (assign leave or a rotation, decide a request, edit or delete an attendance day, change a balance) must stand strictly above that person: an HR executive acts on employees and managers only, the HR manager also on HR executives, the Super Admin on everyone including the HR manager. Nobody acts on their own record (Super Admin excepted). A reporting manager has no HR rank: the permission scope (their direct reports) decides.
 - Use `accessService` for every such flow, never a new `access.employeeId !== id` check: `preloadRanks(ids)` once per list, then `mayActOn(access, id)` for the row's `can` flags; `assertMayActOn(access, ids, 'assign leave to')` before every write (reads current ranks); `actableIds` for pickers. A page whose picker offers people to act on is added to `ACTS_ON_PEOPLE` in `employee.lookup.service.ts`.
