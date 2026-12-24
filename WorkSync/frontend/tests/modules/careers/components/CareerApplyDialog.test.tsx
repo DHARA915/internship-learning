@@ -5,7 +5,7 @@ import { CareerApplyDialog } from '@/modules/careers/components/CareerApplyDialo
 import type { CareerOpening } from '@/modules/careers/types/careers.types';
 
 const state = vi.hoisted(() => ({ apply: vi.fn() }));
-vi.mock('@/modules/careers/hooks/useCareerOpenings', () => ({ useApplyMutation: () => ({ mutateAsync: state.apply, isPending: false }) }));
+vi.mock('@/hooks/queries/careers/useCareerOpenings', () => ({ useApplyMutation: () => ({ mutateAsync: state.apply, isPending: false }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const OPENING: CareerOpening = {

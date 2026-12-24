@@ -8,7 +8,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 import { ApiError } from '@/services/http/apiError';
 import { COUNTRIES } from '@/constants/countries';
-import { useStates } from '@/hooks/common/useStates';
+import { useStates } from '@/hooks/queries/employee/useStates';
 import { Button } from '@/components/ui/button';
 import { ActionDialog } from '@/components/common/ActionDialog';
 import { FormField, type InputType } from '@/components/common/form-field';

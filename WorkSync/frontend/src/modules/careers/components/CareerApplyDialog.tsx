@@ -9,7 +9,7 @@ import { ControlledField, FieldWrapper, setServerErrors } from '@/components/com
 import { FileDrop } from '@/components/common/FileDrop';
 import { CandidateDetailsFields } from '@/components/common/candidate-details';
 import { careerApplicationSchema, type CareerApplicationValues } from '../schemas/careerApplication.schema';
-import { useApplyMutation } from '../hooks/useCareerOpenings';
+import { useApplyMutation } from '@/hooks/queries/careers/useCareerOpenings';
 import type { CareerApplicationInput, CareerOpening } from '../types/careers.types';
 
 const RESUME_TYPES: Record<string, string> = {

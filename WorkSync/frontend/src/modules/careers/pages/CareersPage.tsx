@@ -14,7 +14,7 @@ import { useDocumentTitle } from '@/hooks/common/useDocumentTitle';
 import { formatTimeAgo } from '@/utils/date';
 import { EMPLOYMENT_TYPE_LABEL } from '../constants/careers.options';
 import { CAREER_FILTER_SECTIONS } from '../constants/careers.filters';
-import { useCareerOpenings, useCareersLive } from '../hooks/useCareerOpenings';
+import { useCareerOpenings, useCareersLive } from '@/hooks/queries/careers/useCareerOpenings';
 import type { CareerOpening, EmploymentType } from '../types/careers.types';
 import { CareerApplyDialog } from '../components/CareerApplyDialog';
 import { CareerDetailDrawer } from '../components/CareerDetailDrawer';

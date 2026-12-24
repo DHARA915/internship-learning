@@ -3,13 +3,11 @@ import { Controller, useWatch, type Resolver } from 'react-hook-form';
 import { useDraftForm } from '@/hooks/common/useDraftForm';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ControlledField, FieldWrapper, setServerErrors } from '@/components/common/form-field';
 import { PERMISSIONS as P, usePermission } from '@/hooks/auth/usePermission';
-import { queryKeys } from '@/hooks/queries/queryKeys';
-import { useDisciplinaryMutations, useDisciplinaryOptions } from '@/hooks/queries/employee/useDisciplinaryActions';
+import { useDisciplinaryMutations, useDisciplinaryOptions, useRefreshDisciplinaryOptions } from '@/hooks/queries/employee/useDisciplinaryActions';
 import { DisciplinaryActionTypeFormDialog } from '../../../configuration/components/DisciplinaryActionTypeFormDialog';
 import { DESCRIPTION_MAX, disciplinarySchema, type DisciplinaryValues } from '../../schemas/disciplinary.schema';
 import type { DisciplinaryAction, DisciplinaryEmployee, DisciplinaryInput } from '../../types/disciplinary.types';
@@ -40,7 +38,7 @@ interface Props { target: DisciplinaryFormTarget; onClose: () => void }
  */
 export function DisciplinaryFormDialog({ target, onClose }: Props) {
   const { can } = usePermission();
-  const queryClient = useQueryClient();
+  const refreshOptions = useRefreshDisciplinaryOptions();
   const { data: options } = useDisciplinaryOptions(!!target);
   const { save } = useDisciplinaryMutations();
   const row = target && target.mode !== 'create' ? target.row : null;
@@ -158,7 +156,7 @@ export function DisciplinaryFormDialog({ target, onClose }: Props) {
       <DisciplinaryActionTypeFormDialog target={newType ? 'new' : null} onClose={() => setNewType(false)} allowAddAnother={false}
         createdMessage="Action type created successfully."
         onCreated={async (id) => {
-          await queryClient.invalidateQueries({ queryKey: queryKeys.disciplinaryActions.options() });
+          await refreshOptions();
           setValue('action_type_id', String(id), { shouldValidate: true });
           setNewType(false);
         }} />

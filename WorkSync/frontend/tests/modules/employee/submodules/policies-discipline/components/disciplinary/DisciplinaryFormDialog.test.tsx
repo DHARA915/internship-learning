@@ -12,11 +12,11 @@ vi.mock('@/hooks/queries/employee/useDisciplinaryActions', () => ({
     action_types: [{ id: 1, name: 'Warning', action_type: 'warning', block_login: false }, { id: 2, name: 'Suspension', action_type: 'suspension', block_login: true }],
   } }),
   useDisciplinaryMutations: () => ({ save: { mutateAsync: state.save, isPending: false } }),
+  useRefreshDisciplinaryOptions: () => vi.fn(),
 }));
 vi.mock('@/hooks/queries/employee/useConfiguration', () => ({ useConfigurationMutations: () => ({ create: { mutateAsync: vi.fn(), isPending: false }, update: { mutateAsync: vi.fn(), isPending: false } }) }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useEmployeeLookups: () => ({ data: { departments: [], jobPositions: [], jobRoles: [], shifts: [], employeeTypes: [], workTypes: [], companies: [] } }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@tanstack/react-query', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
 const today = new Date().toLocaleDateString('en-CA');
 const onClose = vi.fn();

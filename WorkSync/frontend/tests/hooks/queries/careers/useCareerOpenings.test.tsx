@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useCareersLive } from '@/modules/careers/hooks/useCareerOpenings';
+import { useCareersLive } from '@/hooks/queries/careers/useCareerOpenings';
 
 class FakeEventSource {
   static instances: FakeEventSource[] = [];

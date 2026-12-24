@@ -12,7 +12,7 @@ const OPENING: CareerOpening = {
 };
 
 const state = vi.hoisted(() => ({ openings: [] as CareerOpening[], params: undefined as CareerOpeningParams | undefined }));
-vi.mock('@/modules/careers/hooks/useCareerOpenings', () => ({
+vi.mock('@/hooks/queries/careers/useCareerOpenings', () => ({
   useCareerOpenings: (params: CareerOpeningParams) => { state.params = params; return { data: { data: state.openings, total: state.openings.length, page: 1, per_page: 50 }, isLoading: false, isPending: false }; },
   useCareersLive: () => undefined,
   useApplyMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),

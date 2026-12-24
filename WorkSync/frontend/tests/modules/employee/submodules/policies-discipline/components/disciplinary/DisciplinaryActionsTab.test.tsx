@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/hooks/auth/usePermission', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), usePermission: () => ({ can: (key: string) => key in state.grants }) }));
 vi.mock('@/hooks/queries/employee/useEmployees', () => ({ useScopedLookups: () => ({ data: undefined }) }));
 vi.mock('@/hooks/queries/employee/useDisciplinaryActions', () => ({
+  useRefreshDisciplinaryOptions: () => vi.fn(),
   useDisciplinaryActions: () => ({ data: state.rows, isLoading: false, error: null, refetch: vi.fn() }),
   useDisciplinaryActionTypes: () => ({ data: [] }),
   useDisciplinaryActionUsage: () => ({ data: state.usage, isPending: false }),
