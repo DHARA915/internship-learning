@@ -4,6 +4,7 @@ import { settingsRoutes } from '@/modules/settings';
 import { employeeRoutes } from '@/modules/employee';
 import { attendanceRoutes } from '@/modules/attendance';
 import { leaveRoutes } from '@/modules/leave';
+import { expenseRoutes } from '@/modules/expense/expense.routes';
 import { assetRoutes } from '@/modules/assets';
 import { payrollRoutes } from '@/modules/payroll';
 import { recruitmentRoutes } from '@/modules/recruitment';
@@ -11,7 +12,6 @@ import { projectRoutes } from '@/modules/project';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { GuestRoute } from './guards/GuestRoute';
 import { paths } from './paths';
-
 /**
  * Root router.
  *  /careers       → the public careers page: no login either way, no AppLayout, reachable whether signed in or not
@@ -39,6 +39,7 @@ export const router = createBrowserRouter([
           recruitmentRoutes,
           projectRoutes,
           settingsRoutes,
+          expenseRoutes
         ],
       },
     ],

@@ -87,6 +87,11 @@ export const PERMISSIONS = {
   assetDashboard: { view: 'asset.dashboard.view' },
   assetHistory: { view: 'asset.asset_history.view' },
   assetBatch: { view: 'asset.asset_batch.view', create: 'asset.asset_batch.create', edit: 'asset.asset_batch.edit', delete: 'asset.asset_batch.delete' },
+  // Claims
+  myExpenseClaim: { view: 'expense.my_claim.view', create: 'expense.my_claim.create', edit: 'expense.my_claim.edit', delete: 'expense.my_claim.delete' },
+  expenseApproval: { view: 'expense.approval.view', approve: 'expense.approval.approve' },
+  expensePayment: { view: 'expense.payment.view', approve: 'expense.payment.approve' },
+  expenseCategory: { view: 'expense.category.view', create: 'expense.category.create', edit: 'expense.category.edit', delete: 'expense.category.delete' },
   assetCategory: { view: 'asset.asset_category.view', create: 'asset.asset_category.create', edit: 'asset.asset_category.edit', delete: 'asset.asset_category.delete' },
   /** Attendance (mirrors the backend registry; a backend test checks every key exists). */
   attendanceClock: { use: 'attendance.clock.use' },

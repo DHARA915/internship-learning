@@ -13,6 +13,9 @@ export function buildOrgTree(members: OrgChartMember[], rootId: number): OrgNode
     if (orgChartMember.reporting_manager_id === null) continue;
     byManager.set(orgChartMember.reporting_manager_id, [...(byManager.get(orgChartMember.reporting_manager_id) ?? []), orgChartMember]);
   }
+
+  console.log('byManager', byManager);
+
   const root = members.find((member) => member.id === rootId);
   if (!root) return null;
   const seen = new Set<number>();

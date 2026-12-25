@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Building2, Monitor } from 'lucide-react';
+import { LayoutGrid, Users, CircleCheckBig, CircleX, Wallet, Smartphone, Building2, Monitor, Receipt} from 'lucide-react';
 import { PERMISSIONS as P, type PermissionReq } from '@/hooks/auth/usePermission';
 import { POLICIES_DISCIPLINE_PERMISSION, REQUESTS_PERMISSION, WORK_SCHEDULES_PERMISSION } from '@/modules/employee';
 
@@ -104,6 +104,13 @@ export const NAVIGATION: NavItem[] = [
       { label: 'Board', to: '/project/board', permission: P.task.view },
       { label: 'Milestones', to: '/project/milestones', permission: P.milestone.view },
       { label: 'Timesheets', to: '/project/timesheets', permission: P.timesheet.view },
+    ],
+  },
+  {
+    label: 'Expenses',
+    icon: Receipt,
+    children: [
+      { label: 'Expense Claims', to: '/expenses/claims', permission: [P.myExpenseClaim.view, P.expenseApproval.view, P.expensePayment.view] },
     ],
   },
 ];
