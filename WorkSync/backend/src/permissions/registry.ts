@@ -1,16 +1,3 @@
-/**
- * Access-control registry: the single source of truth for permissions.
- *
- * Each module declares its own features, typed keys and default role grants in ./modules/<module>.permissions.ts.
- * This file joins them, checks them, and exposes the catalog the app uses:
- *  - FEATURES / PERMISSIONS: every `module.feature.action` (the seeder copies them into the `permissions` table),
- *  - PERMISSION_KEYS: typed keys routes and services check (code checks keys, never role names),
- *  - SYSTEM_ROLES: the five system roles with their merged default grants (the seeder writes them only for a new role
- *    or a new permission, so changes made in Roles & Permissions are never overwritten),
- *  - MODULES / ACTIONS: labels for the role editor.
- *
- * Adding a module: create its file in ./modules, then add it to MODULE_DEFS below. Nothing else changes.
- */
 import { ACTIONS, type FeatureDef, type Grants, type ModuleDef, type PermissionDef, type Scope, type SystemRoleKey } from './permission.types.js';
 import { SYSTEM_ROLE_BASES, type SystemRoleBase } from './roles.js';
 import { employeePermissions } from './modules/employee.permissions.js';
@@ -18,13 +5,14 @@ import { attendancePermissions } from './modules/attendance.permissions.js';
 import { leavePermissions } from './modules/leave.permissions.js';
 import { assetPermissions } from './modules/asset.permissions.js';
 import { payrollPermissions } from './modules/payroll.permissions.js';
+import { expensePermissions } from './modules/expense.permissions.js';
 import { recruitmentPermissions } from './modules/recruitment.permissions.js';
 import { projectPermissions } from './modules/project.permissions.js';
 import { settingsPermissions } from './modules/settings.permissions.js';
 import { accessPermissions } from './modules/access.permissions.js';
 
 /** Every module, in sidebar order (the role editor shows them in this order). */
-const MODULE_DEFS = [employeePermissions, attendancePermissions, leavePermissions, assetPermissions, payrollPermissions, recruitmentPermissions, projectPermissions, settingsPermissions, accessPermissions] as const satisfies readonly ModuleDef<object>[];
+const MODULE_DEFS = [employeePermissions, attendancePermissions, leavePermissions, assetPermissions,expensePermissions, payrollPermissions, recruitmentPermissions, projectPermissions, settingsPermissions, accessPermissions] as const satisfies readonly ModuleDef<object>[];
 
 /** Module key and label, for the role editor. */
 export const MODULES = MODULE_DEFS.map((moduleDef) => ({ key: moduleDef.key, label: moduleDef.label }));
@@ -46,6 +34,7 @@ export const PERMISSION_KEYS = {
   ...attendancePermissions.keys,
   ...leavePermissions.keys,
   ...assetPermissions.keys,
+  ...expensePermissions.keys,
   ...payrollPermissions.keys,
   ...recruitmentPermissions.keys,
   ...projectPermissions.keys,

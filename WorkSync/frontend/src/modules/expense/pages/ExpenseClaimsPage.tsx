@@ -24,5 +24,5 @@ export default function ExpenseClaimsPage() {
     </Tabs>
   );
   // Each tab is a ListPage that receives `tabs` and renders it in its own `tabs` slot (see MyAssetsTab).
-  return view === 'mine' ? <MyClaimsTab tabs={tabs} /> : view === 'approvals' ? <ApprovalsTab tabs={tabs} /> : <PaymentsTab tabs={tabs} />;
+//   return view === 'mine' ? <MyClaimsTab tabs={tabs} /> : view === 'approvals' ? <ApprovalsTab tabs={tabs} /> : <PaymentsTab tabs={tabs} />;
 }
